@@ -103,6 +103,10 @@ Mark the charge flap once in the setup assistant with 4 to 8 points. P.Lumen the
 2. Open it on your phone. If Android asks, allow installs from your browser or file manager.
 3. Follow the setup assistant.
 
+<p align="center">
+  <img src="images/setup-assistant.gif" width="300" alt="Setup assistant, step by step">
+</p>
+
 After that, P.Lumen checks this page for new versions and installs updates itself (*Settings → Updates*).
 
 ## Sign in
