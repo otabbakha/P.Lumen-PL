@@ -81,6 +81,7 @@ Mark the charge flap once in the setup assistant with 4 to 8 points. P.Lumen the
 </p>
 <p align="center">
   <img src="images/notification.png" width="420" alt="Live charging notification">
+  <img src="images/shortcuts.png" width="300" alt="App shortcuts">
 </p>
 
 - Home screen widgets with a live charging view
