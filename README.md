@@ -13,6 +13,10 @@
   <a href="https://github.com/otabbakha/P.Lumen-PL/releases/latest"><b>Download the latest APK</b></a>
 </p>
 
+<p align="center">
+  <a href="https://ko-fi.com/omartabbakha"><img src="images/support.png" width="640" alt="Support P.Lumen on Ko-fi"></a>
+</p>
+
 > **Unofficial.** P.Lumen is an independent project. It is not affiliated with, endorsed by or connected to Stellantis, Peugeot or any of their brands. All trademarks belong to their respective owners. Use at your own risk.
 
 <p align="center">
@@ -138,7 +142,7 @@ Found a bug? Tap *Settings → Report a problem* in the app, or open an [issue](
 
 ## Support the project
 
-P.Lumen is free. If you like it, you can buy me a coffee on [Ko-fi](https://ko-fi.com/omartabbakha).
+P.Lumen is free. If you like it, you can buy me a coffee on [Ko-fi](https://ko-fi.com/omartabbakha). Every coffee helps me keep the app going.
 
 ## License
 
