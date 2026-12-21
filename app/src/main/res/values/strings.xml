@@ -696,12 +696,13 @@
     <string name="map_route_here">Route here</string>
     <string name="map_save_place">Save place</string>
     <string name="share_from_app">Shared from another app</string>
-    <string name="share_no_location">This shared text has no location P.Lumen can read. Try sharing the place as a map link.</string>
+    <string name="share_no_location">P.Lumen could not read a location from this. Short links (for example from Google Maps) do not contain one. Copy the coordinates and paste them into the search instead.</string>
     <string name="pick_move_map">Move the map</string>
     <string name="pick_use_point">Use this point</string>
     <string name="search_street">Street</string>
-    <string name="search_no_house">House number not found, the street is used.</string>
+    <string name="search_no_house">House number not found. Using the street instead.</string>
     <string name="search_move_pin">Move the pin on the map</string>
     <string name="place_on_map">Choose on map</string>
     <string name="place_car_pos">Car position</string>
+    <string name="search_coords">Coordinates</string>
 </resources>

@@ -92,7 +92,7 @@ object PlaceSearch {
     }
 
     /** The typed text has a house number ("Mühlweg 7", "7 rue …"). */
-    fun hasHouseNumber(query: String): Boolean = Regex("""(^|\s)\d+\s?[a-zA-Z]?(\s|,|$)""").containsMatchIn(query.trim())
+    fun hasHouseNumber(query: String): Boolean = Regex("""(^|\s)\d{1,4}\s?[a-zA-Z]?(\s|,|$)""").containsMatchIn(query.trim())
 }
 
 /** Place name for a point, filled in once it is known (null while loading or without a position). */

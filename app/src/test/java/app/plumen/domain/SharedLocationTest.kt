@@ -31,4 +31,21 @@ class SharedLocationTest {
         assertNull(at("geo:0,0"))
         assertNull(at("123.4, 500.1"))
     }
+
+    @Test fun addressesAreNotCoordinates() {
+        assertNull(at("Hauptstr. 5, 12345 Berlin"))
+        assertNull(at("Tisch für 4, 20 Uhr"))
+        assertNull(at("Version 1.2, 3.4"))
+        assertNull(at("geo:0,0?q=Straße 5, 12345 Ort"))
+        assertNull(at("https://maps.apple.com/?q=Hauptstr. 5, 12345 Berlin"))
+        assertNull(at("https://www.google.com/maps/dir/?api=1&destination=Hauptstr. 5, 12345 Berlin"))
+        assertNull(at("Lindenstraße 12, 80331 München\nhttps://maps.app.goo.gl/x"))
+        assertEquals(SharedPoint(48.1374, 11.5755), at("Meet here 48.1374, 11.5755 at 8"))
+    }
+
+    @Test fun searchTextForShortLinks() {
+        assertEquals("Lindenstraße 12, 80331 München", SharedLocation.searchText("Lindenstraße 12, 80331 München\nhttps://maps.app.goo.gl/x"))
+        assertEquals("Café Rot, Lindenstraße 12", SharedLocation.searchText("Café Rot\nLindenstraße 12\nhttps://maps.app.goo.gl/x"))
+        assertNull(SharedLocation.searchText("https://maps.app.goo.gl/x"))
+    }
 }

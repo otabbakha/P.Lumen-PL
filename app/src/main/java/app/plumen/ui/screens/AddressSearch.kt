@@ -20,6 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.plumen.R
+import app.plumen.domain.SharedLocation
 import app.plumen.ui.DotSpinner
 import app.plumen.ui.Field
 import app.plumen.ui.Fmt
@@ -53,9 +54,11 @@ internal fun AddressSearch(
     var failed by remember { mutableStateOf(false) }
     var run by remember { mutableStateOf(0) }
     var seenRun by remember { mutableStateOf(0) }
+    // Pasted coordinates ("48.1374, 11.5755" or a map link) are a hit of their own; no search needed.
+    val coords = remember(query) { SharedLocation.parse(query) }
     LaunchedEffect(query, run) {
         val q = query.trim()
-        if (q.length < 3 || picked) { searching = false; return@LaunchedEffect }
+        if (q.length < 3 || picked || coords != null) { searching = false; hits = null; return@LaunchedEffect }
         // Typing waits for a short pause; the magnifier searches at once.
         if (run == seenRun) delay(350) else seenRun = run
         searching = true
@@ -72,8 +75,16 @@ internal fun AddressSearch(
     Field(query, { fallback = null; onQuery(it) }, stringResource(R.string.route_search), onSearch = { run++ })
     if (searching && hits == null) Box(Modifier.fillMaxWidth().padding(10.dp), contentAlignment = Alignment.Center) { DotSpinner(22.dp, p.gold) }
     if (failed && !picked) Txt(stringResource(R.string.route_search_failed), size = 12, color = p.yellow, modifier = Modifier.padding(top = 6.dp, start = 4.dp))
+    if (!picked && coords != null) {
+        Spacer(Modifier.height(8.dp))
+        val name = Fmt.coords(coords.lat, coords.lon)
+        val coordsLabel = stringResource(R.string.search_coords)
+        SheetCard {
+            row { ListRow(Ic.crosshair, coords.label ?: name, sub = if (coords.label != null) name else coordsLabel, chevron = false) { fallback = null; onPick(Found(coords.label ?: name, "", coords.lat, coords.lon)) } }
+        }
+    }
     val list = hits
-    if (!picked && list != null && query.trim().length >= 3) {
+    if (!picked && coords == null && list != null && query.trim().length >= 3) {
         Spacer(Modifier.height(8.dp))
         if (list.isEmpty()) Txt(stringResource(R.string.route_no_results), size = 13, color = p.muted, modifier = Modifier.padding(4.dp))
         else SheetCard {

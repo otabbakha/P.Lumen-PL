@@ -695,7 +695,7 @@ FR = {
 'map_route_here': 'Itinéraire vers ce point',
 'map_save_place': 'Enregistrer le lieu',
 'share_from_app': 'Partagé depuis une autre application',
-'share_no_location': 'Ce texte partagé ne contient aucun lieu lisible par P.Lumen. Essayez de partager le lieu sous forme de lien de carte.',
+'share_no_location': "P.Lumen n'a pas pu lire de lieu ici. Les liens courts (par exemple de Google Maps) n'en contiennent pas. Copiez plutôt les coordonnées et collez-les dans la recherche.",
 'pick_move_map': 'Déplacez la carte',
 'pick_use_point': 'Utiliser ce point',
 'search_street': 'Rue',
@@ -703,4 +703,5 @@ FR = {
 'search_move_pin': 'Déplacer l\'épingle sur la carte',
 'place_on_map': 'Choisir sur la carte',
 'place_car_pos': 'Position de la voiture',
+'search_coords': 'Coordonnées',
 }

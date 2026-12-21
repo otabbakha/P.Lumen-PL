@@ -389,7 +389,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val _shared = MutableStateFlow<SharedIn?>(null)
     val shared = _shared.asStateFlow()
     fun openShared(text: String?) {
-        _shared.value = app.plumen.domain.SharedLocation.withLabel(text)?.let { SharedIn.Point(it) } ?: SharedIn.NoLocation
+        val loc = app.plumen.domain.SharedLocation
+        _shared.value = loc.withLabel(text)?.let { SharedIn.Point(it) }
+            ?: loc.searchText(text)?.let { SharedIn.Search(it) }
+            ?: SharedIn.NoLocation
         requestOpen("map")
     }
     fun consumeShared() { _shared.value = null }
@@ -606,5 +609,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 /** What another app shared: a position to show, or text without a readable position. */
 sealed interface SharedIn {
     data class Point(val point: app.plumen.domain.SharedPoint) : SharedIn
+    /** No position, but a name or address: the planner opens with it as the search. */
+    data class Search(val text: String) : SharedIn
     object NoLocation : SharedIn
 }

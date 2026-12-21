@@ -67,7 +67,7 @@ import org.osmdroid.views.MapView
  * Shows the place name (street and town) and the coordinates; "Use this point" hands it back.
  */
 @Composable
-internal fun PickOnMapDialog(title: String, startLat: Double, startLon: Double, onDismiss: () -> Unit, onPick: (Found) -> Unit) {
+internal fun PickOnMapDialog(title: String, startLat: Double, startLon: Double, startZoom: Double = 17.0, onDismiss: () -> Unit, onPick: (Found) -> Unit) {
     val p = P.c
     val ctx = LocalContext.current
     var center by remember { mutableStateOf(GeoPoint(startLat, startLon)) }
@@ -80,7 +80,7 @@ internal fun PickOnMapDialog(title: String, startLat: Double, startLon: Double, 
             zoomController.setVisibility(CustomZoomButtonsController.Visibility.NEVER)
             isTilesScaledToDpi = true
             minZoomLevel = 3.0; maxZoomLevel = 19.0
-            controller.setZoom(17.0)
+            controller.setZoom(startZoom)
             controller.setCenter(GeoPoint(startLat, startLon))
             addMapListener(DelayedMapListener(object : MapListener {
                 override fun onScroll(event: ScrollEvent?): Boolean { center = GeoPoint(mapCenter.latitude, mapCenter.longitude); return false }

@@ -116,8 +116,10 @@ internal fun PlaceSheet(vm: MainViewModel, start: MyPlace, isNew: Boolean, onDis
         }
         if (picking) {
             // Start at the chosen point, else at the car, else in the middle of Europe.
-            val (sl, so) = chosen?.let { it.lat to it.lon } ?: carAt ?: (50.0 to 10.0)
-            PickOnMapDialog(if (custom) name.ifBlank { stringResource(R.string.place_new) } else fixedName, sl, so, onDismiss = { picking = false }) { f ->
+            val start = chosen?.let { it.lat to it.lon } ?: carAt
+            // Without a car position or a choice, start zoomed out over Europe rather than on an empty field.
+            val (sl, so) = start ?: (50.0 to 10.0)
+            PickOnMapDialog(if (custom) name.ifBlank { stringResource(R.string.place_new) } else fixedName, sl, so, if (start != null) 17.0 else 5.0, onDismiss = { picking = false }) { f ->
                 picking = false; chosen = f; query = f.name
             }
         }

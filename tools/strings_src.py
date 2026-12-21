@@ -709,14 +709,15 @@ S = {
 "map_route_here": ('Route here', 'Route hierher'),
 "map_save_place": ('Save place', 'Ort speichern'),
 "share_from_app": ('Shared from another app', 'Aus einer anderen App geteilt'),
-"share_no_location": ('This shared text has no location P.Lumen can read. Try sharing the place as a map link.', 'Der geteilte Text enthält keinen Ort, den P.Lumen lesen kann. Teile den Ort am besten als Kartenlink.'),
+"share_no_location": ('P.Lumen could not read a location from this. Short links (for example from Google Maps) do not contain one. Copy the coordinates and paste them into the search instead.', 'P.Lumen konnte hier keinen Ort erkennen. Kurzlinks (zum Beispiel aus Google Maps) enthalten keinen. Kopiere stattdessen die Koordinaten und füge sie in die Suche ein.'),
 "pick_move_map": ('Move the map', 'Karte verschieben'),
 "pick_use_point": ('Use this point', 'Diesen Punkt verwenden'),
 "search_street": ('Street', 'Straße'),
-"search_no_house": ('House number not found, the street is used.', 'Hausnummer nicht gefunden, die Straße wird verwendet.'),
+"search_no_house": ('House number not found. Using the street instead.', 'Hausnummer nicht gefunden, die Straße wird verwendet.'),
 "search_move_pin": ('Move the pin on the map', 'Stecknadel auf der Karte verschieben'),
 "place_on_map": ('Choose on map', 'Auf Karte wählen'),
 "place_car_pos": ('Car position', 'Autoposition'),
+"search_coords": ('Coordinates', 'Koordinaten'),
 }
 
 def esc(t):

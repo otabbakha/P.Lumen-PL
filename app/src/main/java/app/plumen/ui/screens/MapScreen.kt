@@ -163,11 +163,13 @@ fun MapScreen(vm: MainViewModel, active: Boolean) {
     var dropped by remember { mutableStateOf<DroppedPin?>(null) }
     var saving by remember { mutableStateOf<app.plumen.domain.MyPlace?>(null) }
     var shareFailed by remember { mutableStateOf(false) }
+    var shareQuery by remember { mutableStateOf<String?>(null) }
     val shared by vm.shared.collectAsStateWithLifecycle()
     LaunchedEffect(shared) {
         when (val sh = shared) {
             null -> Unit
             is SharedIn.Point -> { dropped = DroppedPin(sh.point.lat, sh.point.lon, sh.point.label, shared = true); shareFailed = false; planned = null; vm.consumeShared() }
+            is SharedIn.Search -> { shareQuery = sh.text; shareFailed = false; dropped = null; planned = null; quickDest = null; quickFailed = null; planOpen = true; vm.consumeShared() }
             SharedIn.NoLocation -> { shareFailed = true; dropped = null; vm.consumeShared() }
         }
     }
@@ -221,13 +223,19 @@ fun MapScreen(vm: MainViewModel, active: Boolean) {
                     }
                 }
             }
-            // Shown once, until the first pin is dropped.
+            // Shown until the first pin is dropped or the tip is tapped away.
             if (showTip && planned == null) {
-                Txt(
-                    stringResource(R.string.map_drop_tip), size = 12, color = p.muted,
-                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 6.dp).clip(RoundedCornerShape(12.dp))
-                        .background(p.card.copy(alpha = 0.9f)).padding(horizontal = 10.dp, vertical = 5.dp),
-                )
+                Row(
+                    Modifier.padding(start = 16.dp, end = 16.dp, bottom = 6.dp).clip(RoundedCornerShape(12.dp))
+                        .background(p.card.copy(alpha = 0.9f))
+                        .clickable { showTip = false; tipPrefs.edit().putBoolean("tip_drop_pin", true).apply() }
+                        .padding(start = 10.dp, end = 6.dp, top = 5.dp, bottom = 5.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Txt(stringResource(R.string.map_drop_tip), size = 12, color = p.muted, modifier = Modifier.weight(1f, fill = false))
+                    Spacer(Modifier.width(6.dp))
+                    Icon(Ic.close, null, tint = p.muted, modifier = Modifier.size(14.dp))
+                }
             }
         }
 
@@ -276,8 +284,8 @@ fun MapScreen(vm: MainViewModel, active: Boolean) {
     saving?.let { pl -> PlaceSheet(vm, pl, isNew = true) { saving = null } }
 
     if (planOpen) {
-        PlanSheet(vm, electric, quickDest, quickFailed, onDismiss = { planOpen = false; quickDest = null; quickFailed = null }) { result ->
-            planOpen = false; quickDest = null; quickFailed = null
+        PlanSheet(vm, electric, quickDest, quickFailed, shareQuery, onDismiss = { planOpen = false; quickDest = null; quickFailed = null; shareQuery = null }) { result ->
+            planOpen = false; quickDest = null; quickFailed = null; shareQuery = null
             planned = result
         }
     }
@@ -408,7 +416,7 @@ private fun StopRow(i: Int, c: Charger, arrive: Double, depart: Double, minutes:
 /** Destination search, start, battery, reserve and charge level, then plan. */
 @Composable
 private fun PlanSheet(
-    vm: MainViewModel, electric: Boolean, initial: Found? = null, initialFailed: Int? = null,
+    vm: MainViewModel, electric: Boolean, initial: Found? = null, initialFailed: Int? = null, initialQuery: String? = null,
     onDismiss: () -> Unit, onPlanned: (Planned) -> Unit,
 ) {
     val p = P.c
@@ -417,7 +425,7 @@ private fun PlanSheet(
     val settings by vm.settings.collectAsStateWithLifecycle()
     val trips by vm.trips.collectAsStateWithLifecycle()
     val s = status
-    var query by rememberSaveable { mutableStateOf(initial?.name ?: "") }
+    var query by rememberSaveable { mutableStateOf(initial?.name ?: initialQuery ?: "") }
     var dest by remember { mutableStateOf(initial) }
     var minArrive by rememberSaveable { mutableStateOf(15) }
     var maxCharge by rememberSaveable { mutableStateOf(80) }
