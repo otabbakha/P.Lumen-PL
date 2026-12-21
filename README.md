@@ -89,8 +89,8 @@ Mark the charge flap once in the setup assistant with 4 to 8 points. P.Lumen the
 - Or connect your [evcc](https://evcc.io) charger to use its live price and charging sessions
 
 **Android Auto** (currently in the [beta](#beta-versions))
-- Battery, range, end of charge and outside temperature on your car's screen
-- Start climate or charging from the car, with a confirmation before anything is sent
+- Battery, range, time to your charge limit and outside temperature on your car's screen
+- Start climate or charging from the car, with a confirmation first (on by default)
 - Nearby charging stations from OpenStreetMap, with your preferred networks first, handed over to your navigation app
 - Set it up under *Settings → Android Auto*. Because P.Lumen doesn't come from the Play Store, you need to allow unknown sources in Android Auto once. The app shows you how.
 
@@ -134,7 +134,7 @@ Prefer to manage your apps in one place? Add P.Lumen to [Obtainium](https://gith
 
 ## Sign in
 
-1. In the setup assistant, choose your country and tap **Sign in**.
+1. In the setup assistant, choose your country and tap **Open sign-in page**.
 2. Sign in with your MyPeugeot account on the Stellantis page. Your password goes only to Stellantis.
 3. The browser passes the sign-in back to P.Lumen. If the official MyPeugeot app is installed it may catch this step. Turn it off for a moment, or copy the address of the error page (it contains `code=…`) and paste it into P.Lumen.
 
@@ -156,7 +156,7 @@ Stellantis allows only a few one-time codes per day. P.Lumen reuses its session,
 
 ## Feedback
 
-Found a bug? Tap *Settings → Report a problem* in the app, or open an [issue](https://github.com/otabbakha/P.Lumen-PL/issues). Please include your car model and app version.
+Found a bug? Tap *Settings → About → Report a problem* in the app, or open an [issue](https://github.com/otabbakha/P.Lumen-PL/issues). Please include your car model and app version.
 
 ## Support the project
 
@@ -182,7 +182,7 @@ A quick tour of the code:
 
 - `app/src/main/java/app/plumen/` – the app, written in Kotlin with Jetpack Compose
 - `app/src/main/java/app/plumen/remote/` – remote control, written from scratch based on the protocol description in [docs/remote-protocol.md](docs/remote-protocol.md)
-- `tools/strings_src.py` – all app texts in English, German and French in one place. Edit them there and run `python3 tools/strings_src.py` to regenerate the `strings.xml` files.
+- `tools/strings_src.py` (English and German) and `tools/strings_fr.py` (French) – all app texts. Edit them there and run `python3 -B tools/strings_src.py` to regenerate the `strings.xml` files.
 
 Official builds are signed in CI with a key that is not part of this repository. A build you make yourself has a different signature, so Android will not install it over the official app. Make a backup first (*Settings → Backup*), then uninstall the official app.
 
@@ -192,7 +192,7 @@ Bug reports, ideas and pull requests are welcome.
 
 - **Bugs and ideas:** open an [issue](https://github.com/otabbakha/P.Lumen-PL/issues). Your car model, powertrain and app version help a lot.
 - **Pull requests:** please keep them small and focused on one thing. Open an issue first for bigger changes, so we can agree on the approach before you spend time on it.
-- **Texts:** add or change texts in `tools/strings_src.py`, always in all three languages. If you don't speak one of them, say so in the pull request and we will help.
+- **Texts:** add or change texts in `tools/strings_src.py` and `tools/strings_fr.py`, always in all three languages. If you don't speak one of them, say so in the pull request and we will help.
 - **Your own work only:** please submit only code you wrote yourself, or code under a licence compatible with the GPL-3.0. Do not add brand logos, car pictures or other material owned by Stellantis.
 - **Keep your data private:** never post your VIN, tokens, PIN, SMS codes or full logs with account data in an issue.
 
