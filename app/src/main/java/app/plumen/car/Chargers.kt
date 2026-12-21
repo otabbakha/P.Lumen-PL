@@ -1,6 +1,7 @@
 package app.plumen.car
 
 import app.plumen.core.AppJson
+import app.plumen.data.PlugFilter
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonArray
@@ -34,8 +35,15 @@ data class Charger(
 /** Charging stations near a place, from OpenStreetMap (Overpass API; free, no key). */
 class Chargers(private val http: OkHttpClient) {
 
-    /** Nearest stations; those of a [preferred] network come first (still nearest first among them). */
-    suspend fun near(lat: Double, lon: Double, preferred: Set<String> = emptySet(), radiusKm: Int = 25, limit: Int = 6): List<Charger> = withContext(Dispatchers.IO) {
+    /**
+     * Nearest stations; those of a [preferred] network come first (still nearest first among them).
+     * [minKw] > 0 keeps only stations known to deliver at least that power; [plug] keeps only
+     * stations with that socket.
+     */
+    suspend fun near(
+        lat: Double, lon: Double, preferred: Set<String> = emptySet(), radiusKm: Int = 25, limit: Int = 6,
+        minKw: Int = 0, plug: PlugFilter = PlugFilter.ANY,
+    ): List<Charger> = withContext(Dispatchers.IO) {
         val q = "[out:json][timeout:20];node(around:${radiusKm * 1000},$lat,$lon)[\"amenity\"=\"charging_station\"];out 200;"
         val req = Request.Builder().url("https://overpass-api.de/api/interpreter")
             .post(okhttp3.FormBody.Builder().add("data", q).build())
@@ -43,7 +51,7 @@ class Chargers(private val http: OkHttpClient) {
             .build()
         val body = http.newCall(req).execute().use { r -> if (r.isSuccessful) r.body?.string().orEmpty() else "" }
         if (body.isEmpty()) return@withContext emptyList()
-        parse(body, lat, lon).map { it.copy(preferred = matches(it.operator, preferred)) }
+        filter(parse(body, lat, lon), minKw, plug).map { it.copy(preferred = matches(it.operator, preferred)) }
             .sortedWith(compareBy({ !it.preferred }, { it.distanceKm })).take(limit)
     }
 
@@ -53,6 +61,14 @@ class Chargers(private val http: OkHttpClient) {
             "EnBW", "Ionity", "Tesla", "Aral pulse", "EWE Go", "Fastned", "Allego", "Shell Recharge",
             "E.ON", "Mer", "Pfalzwerke", "TotalEnergies", "Electra", "Lidl", "Kaufland", "Stadtwerke",
         )
+
+        fun filter(list: List<Charger>, minKw: Int, plug: PlugFilter): List<Charger> = list.filter { c ->
+            (minKw <= 0 || (c.maxKw ?: 0.0) >= minKw) && when (plug) {
+                PlugFilter.ANY -> true
+                PlugFilter.CCS -> c.ccs
+                PlugFilter.TYPE2 -> c.type2
+            }
+        }
 
         private fun norm(s: String) = s.lowercase().filter { it.isLetterOrDigit() }
 

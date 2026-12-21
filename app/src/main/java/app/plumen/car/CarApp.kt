@@ -17,6 +17,7 @@ import androidx.car.app.model.DistanceSpan
 import androidx.car.app.model.GridItem
 import androidx.car.app.model.GridTemplate
 import androidx.car.app.model.ItemList
+import androidx.car.app.model.MessageTemplate
 import androidx.car.app.model.Metadata
 import androidx.car.app.model.Pane
 import androidx.car.app.model.PaneTemplate
@@ -57,6 +58,29 @@ private val CarContext.plumen get() = applicationContext as PLumenApp
 
 private fun CarContext.icon(res: Int, tint: CarColor = CarColor.DEFAULT) =
     CarIcon.Builder(IconCompat.createWithResource(this, res)).setTint(tint).build()
+
+/**
+ * Runs [cmd] from a button labelled [label]: asks first when "Ask before sending" is on
+ * (Settings › Android Auto), then sends it.
+ */
+private fun Screen.runCommand(cmd: Command, label: String) {
+    if (carContext.plumen.repository.settings.value.aaConfirm) {
+        screenManager.push(ConfirmScreen(carContext, label) { sendCommand(cmd) })
+    } else sendCommand(cmd)
+}
+
+/** "Climate on?" with Send / Cancel. [onSend] runs in the calling screen, which stays alive meanwhile. */
+class ConfirmScreen(ctx: CarContext, private val label: String, private val onSend: () -> Unit) : Screen(ctx) {
+    override fun onGetTemplate(): Template {
+        val c = carContext
+        return MessageTemplate.Builder(c.getString(R.string.aa_confirm_question, label))
+            .setTitle(label).setHeaderAction(Action.BACK)
+            .addAction(Action.Builder().setTitle(c.getString(R.string.aa_send)).setBackgroundColor(CarColor.PRIMARY)
+                .setOnClickListener { screenManager.pop(); onSend() }.build())
+            .addAction(Action.Builder().setTitle(c.getString(R.string.cancel)).setOnClickListener { screenManager.pop() }.build())
+            .build()
+    }
+}
 
 /** Sends [cmd] and shows the outcome as a short message on the car display. */
 private fun Screen.sendCommand(cmd: Command) {
@@ -117,19 +141,22 @@ class StatusScreen(ctx: CarContext) : Screen(ctx) {
                 pane.addRow(Row.Builder().setTitle(c.getString(R.string.aa_outside))
                     .addText(Fmt.n(t, 1) + " °C" + " · " + c.getString(R.string.updated_ago, Fmt.ago(s.updatedAt))).build())
             }
-            if (s.charging) pane.addAction(Action.Builder().setTitle(c.getString(R.string.aa_stop_charging))
-                .setOnClickListener { sendCommand(Command.CHARGE_STOP) }.build())
-            else if (s.plugged) pane.addAction(Action.Builder().setTitle(c.getString(R.string.aa_start_charging))
-                .setOnClickListener { sendCommand(Command.CHARGE_START) }.build())
-            pane.addAction(Action.Builder()
-                .setTitle(c.getString(if (s.preconditioning) R.string.aa_climate_off else R.string.aa_climate_on))
-                .setOnClickListener { sendCommand(if (s.preconditioning) Command.CLIMATE_OFF else Command.CLIMATE_ON) }.build())
+            if (repo.settings.value.aaRemote) {
+                if (s.charging || s.plugged) {
+                    val t = c.getString(if (s.charging) R.string.aa_stop_charging else R.string.aa_start_charging)
+                    pane.addAction(Action.Builder().setTitle(t)
+                        .setOnClickListener { runCommand(if (s.charging) Command.CHARGE_STOP else Command.CHARGE_START, t) }.build())
+                }
+                val t = c.getString(if (s.preconditioning) R.string.aa_climate_off else R.string.aa_climate_on)
+                pane.addAction(Action.Builder().setTitle(t)
+                    .setOnClickListener { runCommand(if (s.preconditioning) Command.CLIMATE_OFF else Command.CLIMATE_ON, t) }.build())
+            }
         }
         val strip = ActionStrip.Builder()
+        if (repo.settings.value.aaRemote) strip
             .addAction(Action.Builder().setTitle(c.getString(R.string.aa_remote)).setOnClickListener { screenManager.push(RemoteScreen(c)) }.build())
-            .addAction(Action.Builder().setTitle(c.getString(R.string.aa_chargers)).setOnClickListener { screenManager.push(ChargersScreen(c)) }.build())
-            .build()
-        return PaneTemplate.Builder(pane.build()).setTitle(title).setHeaderAction(Action.APP_ICON).setActionStrip(strip).build()
+        strip.addAction(Action.Builder().setTitle(c.getString(R.string.aa_chargers)).setOnClickListener { screenManager.push(ChargersScreen(c)) }.build())
+        return PaneTemplate.Builder(pane.build()).setTitle(title).setHeaderAction(Action.APP_ICON).setActionStrip(strip.build()).build()
     }
 }
 
@@ -146,18 +173,21 @@ class RemoteScreen(ctx: CarContext) : Screen(ctx) {
         val s = repo.status.value
         val items = ItemList.Builder()
         val climateOn = s?.preconditioning == true
-        items.addItem(GridItem.Builder().setTitle(c.getString(if (climateOn) R.string.aa_climate_off else R.string.aa_climate_on))
+        val climate = c.getString(if (climateOn) R.string.aa_climate_off else R.string.aa_climate_on)
+        items.addItem(GridItem.Builder().setTitle(climate)
             .setImage(c.icon(R.drawable.ic_q_fan, if (climateOn) CarColor.YELLOW else CarColor.DEFAULT))
-            .setOnClickListener { sendCommand(if (climateOn) Command.CLIMATE_OFF else Command.CLIMATE_ON) }.build())
+            .setOnClickListener { runCommand(if (climateOn) Command.CLIMATE_OFF else Command.CLIMATE_ON, climate) }.build())
         if (s?.plugged == true || s?.charging == true) {
             val charging = s.charging
-            items.addItem(GridItem.Builder().setTitle(c.getString(if (charging) R.string.aa_stop_charging else R.string.aa_start_charging))
+            val t = c.getString(if (charging) R.string.aa_stop_charging else R.string.aa_start_charging)
+            items.addItem(GridItem.Builder().setTitle(t)
                 .setImage(c.icon(R.drawable.ic_q_bolt, if (charging) CarColor.GREEN else CarColor.DEFAULT))
-                .setOnClickListener { sendCommand(if (charging) Command.CHARGE_STOP else Command.CHARGE_START) }.build())
+                .setOnClickListener { runCommand(if (charging) Command.CHARGE_STOP else Command.CHARGE_START, t) }.build())
         }
-        items.addItem(GridItem.Builder().setTitle(c.getString(R.string.action_wake))
+        val wake = c.getString(R.string.action_wake)
+        items.addItem(GridItem.Builder().setTitle(wake)
             .setImage(c.icon(R.drawable.ic_q_remote))
-            .setOnClickListener { sendCommand(Command.WAKE) }.build())
+            .setOnClickListener { runCommand(Command.WAKE, wake) }.build())
         items.addItem(GridItem.Builder().setTitle(c.getString(R.string.aa_chargers))
             .setImage(c.icon(R.drawable.ic_q_pin))
             .setOnClickListener { screenManager.push(ChargersScreen(c)) }.build())
@@ -176,8 +206,11 @@ class ChargersScreen(ctx: CarContext) : Screen(ctx) {
         lifecycleScope.launch {
             val s = repo.status.value
             val lat = s?.latitude; val lon = s?.longitude
+            val st = repo.settings.value
             list = if (lat == null || lon == null) emptyList()
-            else runCatching { Chargers(app.plumen.api.Http.client).near(lat, lon, repo.settings.value.preferredNetworks) }.getOrElse { failed = true; emptyList() }
+            else runCatching {
+                Chargers(app.plumen.api.Http.client).near(lat, lon, st.preferredNetworks, st.aaRadiusKm, st.aaCount, st.aaMinKw, st.aaPlug)
+            }.getOrElse { failed = true; emptyList() }
             invalidate()
         }
     }
@@ -188,7 +221,8 @@ class ChargersScreen(ctx: CarContext) : Screen(ctx) {
         val l = list
         if (l == null) return b.setLoading(true).build()
         val items = ItemList.Builder()
-        if (l.isEmpty()) items.setNoItemsMessage(c.getString(if (failed) R.string.aa_chargers_failed else R.string.aa_chargers_none))
+        if (l.isEmpty()) items.setNoItemsMessage(
+            if (failed) c.getString(R.string.aa_chargers_failed) else c.getString(R.string.aa_chargers_none, repo.settings.value.aaRadiusKm))
         l.forEachIndexed { i, ch ->
             val dist = SpannableString("  ").apply {
                 setSpan(DistanceSpan.create(Distance.create(ch.distanceKm, Distance.UNIT_KILOMETERS)), 0, 1, Spanned.SPAN_INCLUSIVE_INCLUSIVE)
@@ -208,9 +242,14 @@ class ChargersScreen(ctx: CarContext) : Screen(ctx) {
         return b.setItemList(items.build()).build()
     }
 
+    /** Hands the place to the chosen navigation app (Settings › Android Auto), else to the car's default. */
     private fun navigate(ch: Charger) {
         val uri = Uri.parse("geo:${ch.lat},${ch.lon}?q=${ch.lat},${ch.lon}(${Uri.encode(ch.name)})")
-        runCatching { carContext.startCarApp(Intent(CarContext.ACTION_NAVIGATE, uri)) }
+        val pkg = repo.settings.value.navApp
+        val chosen = pkg.isNotEmpty() && runCatching {
+            carContext.startCarApp(Intent(CarContext.ACTION_NAVIGATE, uri).setPackage(pkg))
+        }.isSuccess
+        if (!chosen) runCatching { carContext.startCarApp(Intent(CarContext.ACTION_NAVIGATE, uri)) }
             .onFailure { CarToast.makeText(carContext, R.string.aa_no_nav_app, CarToast.LENGTH_LONG).show() }
     }
 }

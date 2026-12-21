@@ -24,4 +24,15 @@ class ChargersTest {
         assertTrue(c.ccs)
         assertEquals(7.3, c.distanceKm, 0.3)
     }
+
+    @Test fun filtersByPowerAndPlug() {
+        val fast = Charger("A", 0.0, 0.0, 1.0, 2, 150.0, ccs = true, type2 = false)
+        val slow = Charger("B", 0.0, 0.0, 1.0, 2, 22.0, ccs = false, type2 = true)
+        val unknown = Charger("C", 0.0, 0.0, 1.0, null, null, ccs = false, type2 = false)
+        val all = listOf(fast, slow, unknown)
+        assertEquals(all, Chargers.filter(all, 0, app.plumen.data.PlugFilter.ANY))
+        assertEquals(listOf(fast), Chargers.filter(all, 50, app.plumen.data.PlugFilter.ANY))
+        assertEquals(listOf(slow), Chargers.filter(all, 0, app.plumen.data.PlugFilter.TYPE2))
+        assertEquals(listOf(fast), Chargers.filter(all, 0, app.plumen.data.PlugFilter.CCS))
+    }
 }

@@ -87,6 +87,7 @@ import app.plumen.ui.SheetCard
 import app.plumen.ui.SheetLine
 import app.plumen.ui.StepSlider
 import app.plumen.data.LockMode
+import app.plumen.data.PlugFilter
 import coil.compose.AsyncImage
 import java.io.File
 
@@ -94,7 +95,7 @@ enum class SettingsPage(val title: Int) {
     CONNECTION(R.string.set_connection), REMOTE(R.string.set_remote), CLOUD(R.string.set_cloud),
     VEHICLE(R.string.set_vehicle), WEATHER(R.string.weather), PRICES(R.string.set_prices), BATTERY(R.string.set_battery),
     NOTIFICATIONS(R.string.set_notifications), APP(R.string.set_app), UPDATES(R.string.set_updates), ABOUT(R.string.set_about),
-    BACKUP(R.string.set_backup), SECURITY(R.string.set_security),
+    BACKUP(R.string.set_backup), SECURITY(R.string.set_security), ANDROID_AUTO(R.string.set_android_auto),
 }
 
 /**
@@ -185,6 +186,7 @@ fun SettingsScreen(vm: MainViewModel, page: SettingsPage?, active: Boolean, navi
                     SettingsPage.ABOUT -> AboutPage(vm)
                     SettingsPage.BACKUP -> BackupPage(vm)
                     SettingsPage.SECURITY -> SecurityPage(vm)
+                    SettingsPage.ANDROID_AUTO -> AndroidAutoPage(vm) { navigate(it) }
                 }
                 BottomBarSpace()
             }
@@ -238,6 +240,8 @@ private fun SettingsMenu(vm: MainViewModel, navigate: (SettingsPage) -> Unit) {
         ListRow(Ic.battery, stringResource(R.string.set_battery)) { navigate(SettingsPage.BATTERY) }
         Divider()
         ListRow(Ic.bell, stringResource(R.string.set_notifications)) { navigate(SettingsPage.NOTIFICATIONS) }
+        Divider()
+        ListRow(Ic.car, stringResource(R.string.set_android_auto)) { navigate(SettingsPage.ANDROID_AUTO) }
         Divider()
         ListRow(Ic.shield, stringResource(R.string.set_security), value = stringResource(if (s.lockMode == LockMode.OFF) R.string.off else R.string.on)) { navigate(SettingsPage.SECURITY) }
         Divider()
@@ -656,6 +660,61 @@ private fun NotificationsPage(vm: MainViewModel) {
     }
 }
 
+// ---------------- Android Auto ----------------
+
+@Composable
+private fun AndroidAutoPage(vm: MainViewModel, open: (SettingsPage) -> Unit) {
+    val p = P.c
+    val ctx = LocalContext.current
+    val s by vm.settings.collectAsStateWithLifecycle()
+    val navApps = remember { app.plumen.car.NavApps.installed(ctx) }
+    Card(padding = 8.dp) {
+        ToggleRow(stringResource(R.string.aa_remote_on), stringResource(R.string.aa_remote_on_sub), s.aaRemote) { v -> vm.update { it.copy(aaRemote = v) } }
+        if (s.aaRemote) {
+            Divider()
+            ToggleRow(stringResource(R.string.aa_confirm), stringResource(R.string.aa_confirm_sub), s.aaConfirm) { v -> vm.update { it.copy(aaConfirm = v) } }
+        }
+    }
+    Spacer(Modifier.height(16.dp))
+    SectionLabel(stringResource(R.string.aa_chargers_section))
+    Card {
+        StepSlider(stringResource(R.string.aa_radius), s.aaRadiusKm, remember { listOf(10, 25, 50) }, { "$it km" }) { v -> vm.update { it.copy(aaRadiusKm = v) } }
+        Spacer(Modifier.height(12.dp))
+        val all = stringResource(R.string.aa_all)
+        StepSlider(stringResource(R.string.aa_min_kw), s.aaMinKw, remember { listOf(0, 11, 22, 50, 100, 150) }, { if (it == 0) all else "$it kW" }) { v -> vm.update { it.copy(aaMinKw = v) } }
+        Spacer(Modifier.height(12.dp))
+        StepSlider(stringResource(R.string.aa_count), s.aaCount, remember { listOf(3, 6, 10, 15) }, { "$it" }) { v -> vm.update { it.copy(aaCount = v) } }
+    }
+    Spacer(Modifier.height(12.dp))
+    SectionLabel(stringResource(R.string.aa_plug))
+    Segmented(
+        listOf(PlugFilter.ANY to stringResource(R.string.aa_plug_any), PlugFilter.CCS to "CCS", PlugFilter.TYPE2 to stringResource(R.string.plug_type2)),
+        s.aaPlug,
+    ) { v -> vm.update { it.copy(aaPlug = v) } }
+    Txt(stringResource(R.string.aa_chargers_note), size = 12, color = p.dim, modifier = Modifier.padding(top = 6.dp, start = 4.dp))
+    Spacer(Modifier.height(12.dp))
+    Card(padding = 8.dp) {
+        ListRow(
+            Ic.plug, stringResource(R.string.pref_networks),
+            value = if (s.preferredNetworks.isEmpty()) stringResource(R.string.off) else s.preferredNetworks.size.toString(),
+        ) { open(SettingsPage.PRICES) }
+    }
+    Spacer(Modifier.height(16.dp))
+    SectionLabel(stringResource(R.string.nav_app))
+    Card {
+        app.plumen.ui.ChipFlow {
+            Chip(stringResource(R.string.nav_app_default), s.navApp.isEmpty()) { vm.update { it.copy(navApp = "") } }
+            navApps.forEach { (pkg, label) -> Chip(label, s.navApp == pkg) { vm.update { it.copy(navApp = pkg) } } }
+        }
+    }
+    Txt(stringResource(R.string.nav_app_note), size = 12, color = p.dim, modifier = Modifier.padding(top = 6.dp, start = 4.dp))
+    Spacer(Modifier.height(16.dp))
+    SectionLabel(stringResource(R.string.aa_setup_title))
+    Card {
+        Txt(stringResource(R.string.aa_setup_text), size = 13, color = p.muted)
+    }
+}
+
 // ---------------- security ----------------
 
 @Composable
@@ -743,7 +802,7 @@ private fun AppPage(vm: MainViewModel) {
     val s by vm.settings.collectAsStateWithLifecycle()
     SectionLabel(stringResource(R.string.language))
     Segmented(
-        listOf(Language.SYSTEM to stringResource(R.string.system), Language.ENGLISH to "English", Language.GERMAN to "Deutsch"),
+        listOf(Language.SYSTEM to stringResource(R.string.system), Language.ENGLISH to "English", Language.GERMAN to "Deutsch", Language.FRENCH to "Français"),
         s.language,
     ) { v -> vm.update { it.copy(language = v) }; MainActivity.applyLanguage(v) }
     Spacer(Modifier.height(16.dp))

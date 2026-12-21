@@ -9,7 +9,7 @@ import kotlinx.coroutines.flow.asStateFlow
 enum class KwhCorrection { AUTOMATIC, ON, OFF }
 enum class ThemeMode { SYSTEM, DARK, LIGHT }
 enum class PriceMode { FIXED, TARIFF, DYNAMIC }
-enum class Language(val tag: String) { SYSTEM(""), ENGLISH("en"), GERMAN("de") }
+enum class Language(val tag: String) { SYSTEM(""), ENGLISH("en"), GERMAN("de"), FRENCH("fr") }
 
 /** User preferences. Nothing secret lives here (see [SecureStore]). */
 data class AppSettings(
@@ -46,6 +46,20 @@ data class AppSettings(
     val autoWake: Boolean = true,
     /** Charging networks to show first (matched against operator/network names). */
     val preferredNetworks: Set<String> = emptySet(),
+    /** Android Auto: offer remote commands (climate, charging) on the car display. */
+    val aaRemote: Boolean = true,
+    /** Android Auto: ask before a remote command is sent. */
+    val aaConfirm: Boolean = true,
+    /** Android Auto charger list: search radius in km. */
+    val aaRadiusKm: Int = 25,
+    /** Android Auto charger list: only stations with at least this power (kW); 0 = all. */
+    val aaMinKw: Int = 0,
+    /** Android Auto charger list: plug filter. */
+    val aaPlug: PlugFilter = PlugFilter.ANY,
+    /** Android Auto charger list: number of stations shown. */
+    val aaCount: Int = 6,
+    /** Package of the navigation app for "navigate to"; empty = system default. */
+    val navApp: String = "",
     val notifyService: Boolean = true,
     val selectedVehicleId: String = "",
     /** Index into the official vehicle images (0..11). */
@@ -165,6 +179,13 @@ class Settings(context: Context) {
             notifyAlerts = prefs.getBoolean("notify_alerts", d.notifyAlerts),
             autoWake = prefs.getBoolean("auto_wake", d.autoWake),
             preferredNetworks = prefs.getStringSet("pref_networks", d.preferredNetworks)!!.toSet(),
+            aaRemote = prefs.getBoolean("aa_remote", d.aaRemote),
+            aaConfirm = prefs.getBoolean("aa_confirm", d.aaConfirm),
+            aaRadiusKm = prefs.getInt("aa_radius", d.aaRadiusKm),
+            aaMinKw = prefs.getInt("aa_min_kw", d.aaMinKw),
+            aaPlug = runCatching { PlugFilter.valueOf(prefs.getString("aa_plug", d.aaPlug.name)!!) }.getOrDefault(d.aaPlug),
+            aaCount = prefs.getInt("aa_count", d.aaCount),
+            navApp = prefs.getString("nav_app", d.navApp) ?: "",
             notifyService = prefs.getBoolean("notify_service", d.notifyService),
             selectedVehicleId = prefs.getString("vehicle", d.selectedVehicleId)!!,
             imageIndex = prefs.getInt("image_index", d.imageIndex),
@@ -226,6 +247,13 @@ class Settings(context: Context) {
             .putBoolean("notify_alerts", s.notifyAlerts)
             .putBoolean("auto_wake", s.autoWake)
             .putStringSet("pref_networks", s.preferredNetworks)
+            .putBoolean("aa_remote", s.aaRemote)
+            .putBoolean("aa_confirm", s.aaConfirm)
+            .putInt("aa_radius", s.aaRadiusKm)
+            .putInt("aa_min_kw", s.aaMinKw)
+            .putString("aa_plug", s.aaPlug.name)
+            .putInt("aa_count", s.aaCount)
+            .putString("nav_app", s.navApp)
             .putBoolean("notify_service", s.notifyService)
             .putString("vehicle", s.selectedVehicleId)
             .putInt("image_index", s.imageIndex)
@@ -271,3 +299,6 @@ class Settings(context: Context) {
     private inline fun <reified E : Enum<E>> enumOr(name: String?, fallback: E): E =
         enumValues<E>().firstOrNull { it.name == name } ?: fallback
 }
+
+/** Which plug a listed charging station must have. */
+enum class PlugFilter { ANY, CCS, TYPE2 }

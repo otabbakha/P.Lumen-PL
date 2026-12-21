@@ -143,7 +143,7 @@ fun TripMap(points: List<GeoPoint>, modifier: Modifier = Modifier, interactive: 
         }
         // Required credit for the map data.
         androidx.compose.material3.Text(
-            "© OpenStreetMap", fontSize = androidx.compose.ui.unit.TextUnit(9f, androidx.compose.ui.unit.TextUnitType.Sp),
+            "© OpenStreetMap contributors", fontSize = androidx.compose.ui.unit.TextUnit(9f, androidx.compose.ui.unit.TextUnitType.Sp),
             color = Color(0xFF5D636D),
             modifier = Modifier.align(Alignment.BottomEnd).padding(4.dp).clip(RoundedCornerShape(4.dp))
                 .background(Color.White.copy(alpha = 0.75f)).padding(horizontal = 4.dp, vertical = 1.dp),

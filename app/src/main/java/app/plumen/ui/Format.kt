@@ -27,7 +27,7 @@ object Fmt {
     } ?: "–"
 
     fun date(d: LocalDate): String = d.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(loc))
-    fun shortDate(d: LocalDate): String = d.format(DateTimeFormatter.ofPattern(if (loc.language == "de") "d.M." else "MMM d", loc))
+    fun shortDate(d: LocalDate): String = d.format(DateTimeFormatter.ofPattern(when (loc.language) { "de" -> "d.M."; "fr" -> "d MMM"; else -> "MMM d" }, loc))
     fun dateTime(ts: Long?): String = ts?.let {
         Instant.ofEpochSecond(it).atZone(Stats.zone).format(DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT).withLocale(loc))
     } ?: "–"
