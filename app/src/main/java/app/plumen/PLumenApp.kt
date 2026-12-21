@@ -1,0 +1,44 @@
+package app.plumen
+
+import android.app.Application
+import app.plumen.api.Http
+import app.plumen.api.StellantisApi
+import app.plumen.api.StellantisAuth
+import app.plumen.data.SecureStore
+import app.plumen.data.Settings
+import app.plumen.db.AppDatabase
+import app.plumen.remote.RemoteControl
+import app.plumen.sync.Notifier
+import app.plumen.sync.Repository
+import app.plumen.sync.Scheduler
+import app.plumen.update.Updater
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+
+class PLumenApp : Application() {
+    val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    lateinit var repository: Repository
+        private set
+    lateinit var store: SecureStore
+        private set
+    val updater by lazy { Updater(Http.client) }
+    val backup by lazy { app.plumen.data.Backup(this, repository.db, repository.settings) }
+
+    override fun onCreate() {
+        super.onCreate()
+        app.plumen.core.CrashLog.install(this)
+        val settings = Settings(this)
+        store = SecureStore(this)
+        val auth = StellantisAuth(settings, store)
+        val api = StellantisApi(auth)
+        val remote = RemoteControl(auth, api, store, Http.client)
+        repository = Repository(this, settings, store, AppDatabase.create(this), auth, api, remote)
+        Notifier.createChannels(this)
+        Scheduler.schedulePolling(this)
+        Scheduler.scheduleUpdates(this, settings.value.autoUpdate)
+        Scheduler.scheduleBackup(this, backup.auto)
+        appScope.launch { repository.load() }
+    }
+}

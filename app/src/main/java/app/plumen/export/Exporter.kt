@@ -1,0 +1,71 @@
+package app.plumen.export
+
+import android.content.Context
+import android.content.Intent
+import android.graphics.Paint
+import android.graphics.pdf.PdfDocument
+import androidx.core.content.FileProvider
+import app.plumen.R
+import app.plumen.domain.Stats
+import app.plumen.domain.TripGroup
+import java.io.File
+import java.time.Instant
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+
+/** Exports the trip log as CSV or a simple A4 PDF and opens the share sheet. */
+object Exporter {
+    private val dt = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")
+
+    fun csv(ctx: Context, groups: List<TripGroup>) {
+        val f = file(ctx, "trips.csv")
+        f.bufferedWriter().use { w ->
+            w.write("start;end;distance_km;kwh;kwh_per_100km;fuel_l;start_odometer;end_odometer;category;merged_trips\n")
+            groups.sortedBy { it.startTs }.forEach { g ->
+                w.write(listOf(ts(g.startTs), ts(g.endTs), n(g.distanceKm), n(g.kwh), n(g.kwhPer100), n(g.fuelL),
+                    n(g.trips.first().startOdo), n(g.trips.last().endOdo), g.category.name.lowercase(), g.count.toString()).joinToString(";") + "\n")
+            }
+        }
+        share(ctx, f, "text/csv")
+    }
+
+    fun pdf(ctx: Context, groups: List<TripGroup>) {
+        val doc = PdfDocument()
+        val title = Paint().apply { textSize = 16f; isFakeBoldText = true }
+        val text = Paint().apply { textSize = 9.5f }
+        val rows = groups.sortedBy { it.startTs }
+        var page = 1; var y = 0f
+        var p: PdfDocument.Page? = null
+        fun newPage() {
+            p?.let { doc.finishPage(it) }
+            p = doc.startPage(PdfDocument.PageInfo.Builder(595, 842, page++).create())
+            p!!.canvas.drawText(ctx.getString(R.string.export_title), 40f, 50f, title)
+            p!!.canvas.drawText(listOf("Start", "End", "km", "kWh", "kWh/100", "Odometer", "Category").joinToString("    "), 40f, 75f, text)
+            y = 95f
+        }
+        newPage()
+        rows.forEach { g ->
+            if (y > 800) newPage()
+            val c = p!!.canvas
+            val cols = listOf(ts(g.startTs), ts(g.endTs).takeLast(5), n(g.distanceKm), n(g.kwh), n(g.kwhPer100), n(g.trips.first().startOdo), g.category.name.lowercase())
+            var x = 40f
+            listOf(95f, 45f, 45f, 45f, 55f, 70f, 70f).forEachIndexed { i, wdt -> c.drawText(cols[i], x, y, text); x += wdt }
+            y += 14f
+        }
+        p?.let { doc.finishPage(it) }
+        val f = file(ctx, "trips.pdf")
+        f.outputStream().use { doc.writeTo(it) }
+        doc.close()
+        share(ctx, f, "application/pdf")
+    }
+
+    private fun file(ctx: Context, name: String) = File(ctx.cacheDir, "exports").apply { mkdirs() }.let { File(it, name) }
+    private fun ts(t: Long) = Instant.ofEpochSecond(t).atZone(Stats.zone).format(dt)
+    private fun n(v: Double?) = v?.let { String.format(Locale.US, "%.1f", it) } ?: ""
+
+    private fun share(ctx: Context, f: File, mime: String) {
+        val uri = FileProvider.getUriForFile(ctx, ctx.packageName + ".files", f)
+        val i = Intent(Intent.ACTION_SEND).setType(mime).putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        ctx.startActivity(Intent.createChooser(i, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
+}

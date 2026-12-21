@@ -1,0 +1,536 @@
+package app.plumen.sync
+
+import androidx.room.withTransaction
+import android.content.Context
+import app.plumen.R
+import app.plumen.api.AuthExpiredException
+import app.plumen.api.LoginState
+import app.plumen.api.StellantisApi
+import app.plumen.api.StellantisAuth
+import app.plumen.api.VehicleInfo
+import app.plumen.core.AppJson
+import app.plumen.core.arr
+import app.plumen.core.bool
+import app.plumen.core.isoToEpoch
+import app.plumen.core.num
+import app.plumen.core.obj
+import app.plumen.core.str
+import app.plumen.data.SecureStore
+import app.plumen.data.Settings
+import app.plumen.db.AppDatabase
+import app.plumen.db.Charge
+import app.plumen.db.KeyValue
+import app.plumen.db.VehicleAlert
+import app.plumen.domain.ChargeDedupe
+import app.plumen.domain.DemoData
+import app.plumen.domain.ImportResult
+import app.plumen.domain.Stats
+import app.plumen.domain.StatusParser
+import app.plumen.domain.TripImporter
+import app.plumen.domain.VehicleStatus
+import app.plumen.remote.Command
+import app.plumen.remote.CommandResult
+import app.plumen.remote.RemoteControl
+import kotlinx.coroutines.flow.MutableStateFlow
+import app.plumen.weather.WeatherClient
+import app.plumen.weather.WeatherNow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+
+@Serializable
+data class StoredVehicle(val id: String, val vin: String, val label: String, val pictures: List<String>)
+
+@Serializable
+data class Maintenance(val km: Double?, val days: Double?, val fetchedAt: Long)
+
+@Serializable
+data class ChargeWatchState(val startedAt: Long = 0, val stopTries: Int = 0, val lastStopTry: Long = 0, val lastWake: Long = 0, val stoppedAtSoc: Double? = null)
+
+/**
+ * Single source of truth: talks to the cloud, keeps the database up to date and exposes state.
+ * Polling cadence (≈ 1/8 of what the HA integration does): parked every 15 min (Android minimum),
+ * charging every 2 min, near the charge limit every minute; trip history hourly and 15 min after parking;
+ * maintenance every 6 h, alerts every 30 min.
+ */
+class Repository(
+    private val ctx: Context,
+    val settings: Settings,
+    private val store: SecureStore,
+    val db: AppDatabase,
+    val auth: StellantisAuth,
+    private val api: StellantisApi,
+    val remote: RemoteControl,
+) {
+    private val lock = Mutex()
+    private val _status = MutableStateFlow<VehicleStatus?>(null)
+    val status: StateFlow<VehicleStatus?> = _status.asStateFlow()
+    private val _vehicles = MutableStateFlow<List<StoredVehicle>>(emptyList())
+    val vehicles: StateFlow<List<StoredVehicle>> = _vehicles.asStateFlow()
+    private val _maintenance = MutableStateFlow<Maintenance?>(null)
+    val maintenance: StateFlow<Maintenance?> = _maintenance.asStateFlow()
+    private val _loginState = MutableStateFlow(auth.state)
+    val loginState: StateFlow<LoginState> = _loginState.asStateFlow()
+    private val _lastError = MutableStateFlow<String?>(null)
+    val lastError: StateFlow<String?> = _lastError.asStateFlow()
+
+    val vehicleId: String get() = settings.value.selectedVehicleId
+    val vehicle: StoredVehicle? get() = _vehicles.value.firstOrNull { it.id == vehicleId }
+
+    /** Usable pack size: the configured value, otherwise the (corrected) capacity the car reports. */
+    val capacityKwh: Double? get() = settings.value.batteryKwh.takeIf { it > 0 } ?: _status.value?.energyCapacityKwh
+
+    val demo: Boolean get() = settings.value.demo
+
+    // ---------------- weather ----------------
+
+    private val weatherClient = WeatherClient(app.plumen.api.Http.client)
+    private val spotClient = app.plumen.domain.SpotClient(app.plumen.api.Http.client)
+
+    /** Average home price over a charging session, by the chosen price mode (spot prices fetched when dynamic). */
+    private suspend fun sessionPrice(start: Long, end: Long): Double {
+        val st = settings.value
+        val spot = if (st.priceMode == app.plumen.data.PriceMode.DYNAMIC)
+            runCatching { spotClient.prices(st.country, start, end) }.getOrDefault(emptyList()) else emptyList()
+        return app.plumen.domain.Pricing.average(st, start, end, spot)
+    }
+
+    private var spotCache: List<app.plumen.domain.SpotSlot> = emptyList()
+
+    /** Price per kWh at [ts] (default now); spot prices are cached for the dynamic mode. */
+    // ---------------- evcc (home Wi-Fi only) ----------------
+
+    /** Last evcc reading: price (€/kWh), when it was read, and whether the last try reached evcc. */
+    @kotlinx.serialization.Serializable
+    data class EvccState(val price: Double? = null, val at: Long = 0, val ok: Boolean = false, val tried: Long = 0, val error: String? = null)
+    private val evccClient = app.plumen.evcc.EvccClient()
+    private val _evcc = MutableStateFlow(EvccState())
+    val evcc: StateFlow<EvccState> = _evcc.asStateFlow()
+    fun normaliseEvcc(input: String) = evccClient.normalise(input)
+
+    /** Reads price and (if wanted) the finished home charges from evcc; keeps the last values when it is not reachable. */
+    suspend fun refreshEvcc() {
+        val st = settings.value
+        if (!st.evccOn || st.evccUrl.isBlank()) return
+        val now = System.currentTimeMillis() / 1000
+        val cur = if (_evcc.value.at == 0L) kv("evcc")?.let { runCatching { AppJson.decodeFromString(EvccState.serializer(), it) }.getOrNull() } ?: _evcc.value else _evcc.value
+        val next = try {
+            val price = evccClient.price(st.evccUrl)
+            if (st.evccImport) runCatching { importEvcc(st.evccUrl) }
+            cur.copy(price = price ?: cur.price, at = if (price != null) now else cur.at, ok = true, tried = now, error = null)
+        } catch (e: Exception) {
+            cur.copy(ok = false, tried = now, error = e.message)
+        }
+        _evcc.value = next
+        putKv("evcc", AppJson.encodeToString(EvccState.serializer(), next))
+    }
+
+    /** Home charges: energy and cost of each app charge from the evcc session that overlaps it. */
+    private suspend fun importEvcc(base: String) {
+        val sessions = evccClient.sessions(base)
+        if (sessions.isEmpty()) return
+        val dao = db.charges()
+        for (c in dao.since(vehicleId, System.currentTimeMillis() / 1000 - 60L * 86400)) {
+            val end = c.endTs ?: continue
+            val match = sessions.filter { it.start < end && it.end > c.startTs }
+            if (match.isEmpty()) continue
+            val kwh = match.sumOf { it.kwh }
+            val cost = match.mapNotNull { it.price }.takeIf { it.size == match.size }?.sum()
+            val per = cost?.let { if (kwh > 0) it / kwh else null } ?: match.mapNotNull { it.pricePerKwh }.firstOrNull() ?: c.pricePerKwh
+            if (kwh > 0 && (c.kwh != kwh || c.pricePerKwh != per)) dao.update(c.copy(kwh = kwh, pricePerKwh = per))
+        }
+    }
+
+    suspend fun priceNow(ts: Long = System.currentTimeMillis() / 1000): Double {
+        val st = settings.value
+        if (st.evccOn) {
+            if (_evcc.value.at == 0L) kv("evcc")?.let { runCatching { AppJson.decodeFromString(EvccState.serializer(), it) }.getOrNull() }?.let { _evcc.value = it }
+            _evcc.value.price?.let { return it } // the last price from evcc (also on the road)
+        }
+        if (st.priceMode == app.plumen.data.PriceMode.DYNAMIC && spotCache.none { ts >= it.start && ts < it.end })
+            runCatching { spotClient.prices(st.country, ts - 3600, ts + 86400) }.onSuccess { if (it.isNotEmpty()) spotCache = it }
+        return app.plumen.domain.Pricing.priceAt(st, ts, spotCache)
+    }
+    private val _weather = MutableStateFlow<WeatherNow?>(null)
+    val weather: StateFlow<WeatherNow?> = _weather.asStateFlow()
+
+    /** Current weather in the chosen town (never the vehicle's position); at most every 15 min unless [force]. */
+    suspend fun refreshWeather(force: Boolean = false) {
+        val st = settings.value
+        if (!st.weatherOn || st.weatherPlace.isEmpty()) { _weather.value = null; return }
+        val lat = st.weatherLat
+        val lon = st.weatherLon
+        val now = System.currentTimeMillis() / 1000
+        val cur = _weather.value
+        if (!force && cur != null && now - cur.fetchedAt < 900) return
+        runCatching { weatherClient.current(lat, lon) }.onSuccess {
+            _weather.value = it
+            putKv("weather", AppJson.encodeToString(WeatherNow.serializer(), it))
+        }
+    }
+
+    suspend fun searchPlaces(query: String, language: String) = weatherClient.search(query, language)
+
+    suspend fun load() {
+        if (demo) { applyDemo(); _loginState.value = auth.state; return }
+        kv("vehicles")?.let { _vehicles.value = runCatching { AppJson.decodeFromString(ListSerializer(StoredVehicle.serializer()), it) }.getOrDefault(emptyList()) }
+        kv("status:$vehicleId")?.let { _status.value = runCatching { AppJson.decodeFromString(VehicleStatus.serializer(), it) }.getOrNull() }
+        kv("maintenance:$vehicleId")?.let { _maintenance.value = runCatching { AppJson.decodeFromString(Maintenance.serializer(), it) }.getOrNull() }
+        _loginState.value = auth.state
+        kv("weather")?.let { _weather.value = runCatching { AppJson.decodeFromString(WeatherNow.serializer(), it) }.getOrNull() }
+    }
+
+    // ---------------- login ----------------
+
+    suspend fun connect(codeOrUrl: String) {
+        auth.exchangeCode(codeOrUrl)
+        _loginState.value = auth.state
+        refreshVehicles()
+        refresh(force = true)
+        importTrips(days = 40)
+    }
+
+    fun disconnect() {
+        auth.signOut()
+        remote.reset()
+        store.clear(SecureStore.CUSTOMER_ID)
+        _loginState.value = auth.state
+    }
+
+    suspend fun refreshVehicles(): List<StoredVehicle> {
+        val list = api.vehicles().map { StoredVehicle(it.id, it.vin, it.label, it.pictures) }
+        if (list.isNotEmpty()) {
+            _vehicles.value = list
+            putKv("vehicles", AppJson.encodeToString(ListSerializer(StoredVehicle.serializer()), list))
+            if (list.none { it.id == vehicleId }) selectVehicle(list.first().id)
+        }
+        return list
+    }
+
+    suspend fun selectVehicle(id: String) {
+        settings.update { it.copy(selectedVehicleId = id) }
+        _status.value = kv("status:$id")?.let { runCatching { AppJson.decodeFromString(VehicleStatus.serializer(), it) }.getOrNull() }
+        _maintenance.value = kv("maintenance:$id")?.let { runCatching { AppJson.decodeFromString(Maintenance.serializer(), it) }.getOrNull() }
+    }
+
+    // ---------------- polling ----------------
+
+    /** Fetches the status and everything that is due. Returns the new status, or null when not connected. */
+    suspend fun refresh(force: Boolean = false): VehicleStatus? = lock.withLock {
+        if (demo) return@withLock _status.value?.copy(fetchedAt = System.currentTimeMillis() / 1000, updatedAt = System.currentTimeMillis() / 1000 - 180)?.also { _status.value = it }
+        if (auth.state != LoginState.OK || vehicleId.isEmpty()) return@withLock null
+        val now = System.currentTimeMillis() / 1000
+        runCatching { refreshEvcc() } // home price first, so this poll already uses it
+        try {
+            if (vehicle == null) refreshVehicles()
+            val raw = api.status(vehicleId)
+            val s = settings.value
+            val new = StatusParser.parse(raw, now, s.kwhCorrection, s.batteryKwh.takeIf { it > 0 })
+            val prev = _status.value
+            putKv("raw:status:$vehicleId", raw.toString())
+            putKv("status:$vehicleId", AppJson.encodeToString(VehicleStatus.serializer(), new))
+            _status.value = new
+            _lastError.value = null
+            trackCharging(prev, new, now)
+            if (prev?.moving == true && !new.moving) putKv("park_at:$vehicleId", now.toString())
+            Live.after(ctx, this, prev, new, now)
+            if (force || now - (kv("maint_at:$vehicleId")?.toLongOrNull() ?: 0) > 6 * 3600) runCatching { refreshMaintenance(now) }
+            if (force || now - (kv("alerts_at:$vehicleId")?.toLongOrNull() ?: 0) > 1800) runCatching { refreshAlerts(now) }
+            val parkAt = kv("park_at:$vehicleId")?.toLongOrNull() ?: 0
+            val lastImport = kv("import_at:$vehicleId")?.toLongOrNull() ?: 0
+            if (now - lastImport > 3600 || (parkAt > lastImport && now - parkAt > 900)) runCatching { importTrips() }
+            new
+        } catch (e: AuthExpiredException) {
+            _loginState.value = LoginState.EXPIRED
+            if (settings.value.notifyAlerts) Notifier.show(ctx, Notifier.CH_ALERTS, 10, ctx.getString(R.string.notif_reconnect_title), ctx.getString(R.string.notif_reconnect_text))
+            null
+        } catch (e: Exception) {
+            _lastError.value = e.message
+            null
+        }
+    }
+
+    suspend fun importTrips(days: Int = 40): ImportResult? {
+        if (demo) return null
+        if (vehicleId.isEmpty()) return null
+        val now = System.currentTimeMillis() / 1000
+        val lastImport = kv("import_at:$vehicleId")?.toLongOrNull() ?: 0
+        val since = maxOf(now - days * 86400L, lastImport - 86400)
+        val factor = if (_status.value?.kwhCorrected == true) StatusParser.KWH_FACTOR else 1.0
+        val r = TripImporter(api, db.trips()).import(vehicleId, since, factor)
+        putKv("import_at:$vehicleId", now.toString())
+        putKv("import_result:$vehicleId", "${r.seen} read, ${r.added} added, ${r.timesFixed} times fixed, skipped ${r.skipped}")
+        return r
+    }
+
+    private suspend fun refreshMaintenance(now: Long) {
+        val j = api.maintenance(vehicleId)
+        putKv("raw:maintenance:$vehicleId", j.toString())
+        val m = Maintenance(j.num("mileageBeforeMaintenance"), j.num("daysBeforeMaintenance"), now)
+        _maintenance.value = m
+        putKv("maintenance:$vehicleId", AppJson.encodeToString(Maintenance.serializer(), m))
+        putKv("maint_at:$vehicleId", now.toString())
+        val soon = (m.km != null && m.km <= 1000) || (m.days != null && m.days <= 30)
+        if (soon && settings.value.notifyService && kv("maint_notified:$vehicleId") == null) {
+            Notifier.show(ctx, Notifier.CH_SERVICE, 20, ctx.getString(R.string.notif_service_title), ctx.getString(R.string.notif_service_text))
+            putKv("maint_notified:$vehicleId", now.toString())
+        }
+        if (!soon) db.kv().delete("maint_notified:$vehicleId")
+    }
+
+    /** Alerts: the shape for every model is not known, so this reads them defensively. */
+    private suspend fun refreshAlerts(now: Long) {
+        val j = api.alerts(vehicleId)
+        putKv("raw:alerts:$vehicleId", j.toString())
+        putKv("alerts_at:$vehicleId", now.toString())
+        val list = j.obj("_embedded").arr("alerts") ?: (j as? JsonArray) ?: JsonArray(emptyList())
+        val known = db.alerts().knownKeys(vehicleId).toSet()
+        db.alerts().deactivateAll(vehicleId)
+        list.forEach { x ->
+            val o = x as? JsonObject ?: return@forEach
+            val text = (o.str("message") ?: o.str("label") ?: o.str("description") ?: o.str("type") ?: "Alert").take(140)
+            val key = vehicleId + ":" + (o.str("id") ?: o.str("type") ?: text).take(60)
+            val active = o.bool("active") ?: true
+            db.alerts().upsert(VehicleAlert(key, vehicleId, text, o.str("type").orEmpty(), active,
+                isoToEpoch(o.str("startedAt") ?: o.str("createdAt")), now))
+            if (active && key !in known && settings.value.notifyAlerts)
+                Notifier.show(ctx, Notifier.CH_ALERTS, 1000 + (key.hashCode() and 0xfff), ctx.getString(R.string.notif_alert_title), text)
+        }
+    }
+
+    suspend fun rights(): String? = runCatching {
+        val vin = vehicle?.vin ?: return null
+        val j = api.rights(vin)
+        putKv("raw:rights:$vehicleId", j.toString())
+        j.toString()
+    }.getOrNull()
+
+    // ---------------- charging ----------------
+
+    /**
+     * A charging session lasts as long as the cable is plugged in: it starts when the car is
+     * plugged in (or starts charging) and ends when it is unplugged. Its price is the average of
+     * the prices at which the energy actually went in (updated on each poll while charging).
+     */
+    private var deduped = false
+
+    /** Merges sessions that are the same plug-in recorded twice (see [ChargeDedupe]). */
+    suspend fun dedupeCharges() {
+        if (vehicleId.isEmpty()) return
+        val dao = db.charges()
+        val plan = ChargeDedupe.plan(dao.all(vehicleId))
+        if (plan.empty) return
+        db.withTransaction {
+            plan.update.forEach { dao.update(it) }
+            plan.delete.forEach { dao.deleteById(it) }
+        }
+    }
+
+    private suspend fun trackCharging(prev: VehicleStatus?, new: VehicleStatus, now: Long) {
+        val dao = db.charges()
+        val running = dao.running(vehicleId)
+        val connected = new.plugged || new.charging
+        if (!deduped) { dedupeCharges(); deduped = true }
+        if (connected && running == null) {
+            // Still plugged in since the last session ended (no driving in between, e.g. an older
+            // app version closed it at the end of charging): continue that session.
+            val last = dao.lastFinished(vehicleId, now + 1)
+            if (last != null && last.odometerKm != null && new.odometerKm != null && new.odometerKm - last.odometerKm < 0.5 &&
+                now - (last.endTs ?: now) < 86400) {
+                dao.update(last.copy(endTs = null))
+                return trackCharging(prev, new, now)
+            }
+            // never record the same plug-in twice
+            val same = dao.near(vehicleId, now - ChargeDedupe.WINDOW_SEC, now + ChargeDedupe.WINDOW_SEC).maxByOrNull { it.startTs }
+            if (same != null) {
+                dao.update(same.copy(endTs = null))
+                return trackCharging(prev, new, now)
+            }
+            dao.insert(Charge(vehicleId = vehicleId, startTs = now, socStart = new.soc, socEnd = new.soc, odometerKm = new.odometerKm,
+                pricePerKwh = priceNow(now), latitude = new.latitude, longitude = new.longitude))
+            addChargeSample(now, now, new.soc)
+            putKv("watch:$vehicleId", AppJson.encodeToString(ChargeWatchState.serializer(), ChargeWatchState(startedAt = now)))
+        } else if (running != null) {
+            val before = dao.lastFinished(vehicleId, running.startTs)
+            if (before != null && before.endTs != null && running.startTs - before.endTs!! < 86400 &&
+                before.odometerKm != null && running.odometerKm != null && running.odometerKm - before.odometerKm < 0.5) {
+                // one plug-in split in two (see above): join them into the earlier session
+                dao.deleteById(running.id)
+                dao.update(before.copy(endTs = null, socEnd = listOfNotNull(before.socEnd, running.socEnd).maxOrNull()))
+                return trackCharging(prev, new, now)
+            }
+            val socEnd = listOfNotNull(new.soc, running.socEnd).maxOrNull()
+            val kwh = if (running.socStart != null && socEnd != null && capacityKwh != null) (socEnd - running.socStart).coerceAtLeast(0.0) / 100 * capacityKwh!! else null
+            val old = running.kwh ?: 0.0
+            val price = if (kwh != null && kwh > old + 1e-6) {
+                val p0 = if (old > 0) running.pricePerKwh ?: priceNow(now) else priceNow(now)
+                (p0 * old + (kwh - old) * priceNow(now)) / kwh
+            } else running.pricePerKwh
+            if (connected) { dao.update(running.copy(socEnd = socEnd, kwh = kwh, pricePerKwh = price)); addChargeSample(running.startTs, now, new.soc) }
+            else dao.update(running.copy(endTs = now, socEnd = socEnd, kwh = kwh, pricePerKwh = price ?: sessionPrice(running.startTs, now)))
+        }
+        // Refuel: fuel level jumps by at least 8 points while parked.
+        val pf = prev?.fuelLevel; val nf = new.fuelLevel
+        if (pf != null && nf != null && nf - pf >= 8 && !new.moving)
+            dao.insert(Charge(vehicleId = vehicleId, startTs = now, endTs = now, socStart = pf, socEnd = nf, odometerKm = new.odometerKm,
+                pricePerKwh = settings.value.fuelPrice, latitude = new.latitude, longitude = new.longitude, kind = "refuel"))
+    }
+
+    /**
+     * Charge-limit guard, called every 1–2 minutes while charging.
+     * Within 3 % of the limit: poll every minute and wake the car every 10 minutes.
+     * Limit reached while still charging: send "stop charging" (at most twice, 10 minutes apart) and notify.
+     * Independent of the limit: charging and the car's data older than 60 minutes → wake (at most hourly).
+     * Returns the delay in seconds until the next check, or null when the watch can end.
+     */
+    suspend fun chargeWatchTick(): Long? {
+        if (demo) return null
+        val s = refresh() ?: return null
+        if (!s.charging && !s.plugged) return null
+        if (!s.charging) return null
+        val now = System.currentTimeMillis() / 1000
+        val limit = settings.value.chargeLimit
+        var w = kv("watch:$vehicleId")?.let { runCatching { AppJson.decodeFromString(ChargeWatchState.serializer(), it) }.getOrNull() } ?: ChargeWatchState(startedAt = now)
+        val soc = s.soc
+        val near = limit > 0 && soc != null && soc >= limit - 3
+        val age = now - (s.updatedAt ?: s.fetchedAt)
+        if (s.moving || remote.block != app.plumen.remote.RemoteBlock.NONE) return if (near) 60 else 120
+        if (age > (if (near) 600 else 3600) && now - w.lastWake > (if (near) 600 else 3600)) {
+            w = w.copy(lastWake = now); saveWatch(w)
+            send(Command.WAKE)
+            return if (near) 60 else 120
+        }
+        if (limit > 0 && soc != null && soc >= limit && w.stopTries < 2 && now - w.lastStopTry >= 600) {
+            w = w.copy(stopTries = w.stopTries + 1, lastStopTry = now); saveWatch(w)
+            val r = send(Command.CHARGE_STOP)
+            if (r.ok) {
+                saveWatch(w.copy(stoppedAtSoc = soc))
+                if (settings.value.notifyCharging) Notifier.show(ctx, Notifier.CH_CHARGING, 30,
+                    ctx.getString(R.string.notif_limit_title, soc.toInt()), ctx.getString(R.string.notif_limit_text, limit))
+            }
+        }
+        return if (near) 60 else 120
+    }
+
+    private suspend fun saveWatch(w: ChargeWatchState) = putKv("watch:$vehicleId", AppJson.encodeToString(ChargeWatchState.serializer(), w))
+
+    // ---------------- commands ----------------
+
+    /** [delayedAt]: new start time (hour, minute) for delayed charging, sent with a charge command. */
+    /** [programs]: new preconditioning programs (command JSON) for [Command.PROGRAMS]. */
+    suspend fun send(cmd: Command, delayedAt: Pair<Int, Int>? = null, programs: String? = null): CommandResult {
+        val time = delayedAt?.let { (h, m) -> "PT${h}H${m}M" }
+        fun applied(s: VehicleStatus) = s.let { if (time != null) it.copy(nextDelayedTime = time) else it }
+            .let { if (programs != null) it.copy(programsJson = programs) else it }
+        if (demo) return sendDemo(cmd).also { r -> if (r.ok) _status.value = _status.value?.let(::applied) }
+        val vin = vehicle?.vin ?: return CommandResult(false, error = "no_vehicle")
+        val status = _status.value?.let(::applied)
+        val r = remote.send(cmd, status, vin)
+        if (r.ok) {
+            _status.value = _status.value?.let(::applied)
+            when (cmd) {
+                Command.LOCK -> _status.value = _status.value?.copy(doorsLocked = true)
+                Command.UNLOCK -> _status.value = _status.value?.copy(doorsLocked = false)
+                else -> Unit
+            }
+        }
+        putKv("last_command", "${System.currentTimeMillis() / 1000};${cmd.name};${r.ok};${r.error.orEmpty()}")
+        return r
+    }
+
+    /**
+     * Plugged in, but the car has not reported for over an hour: wake it so charging data stays
+     * current. At most once an hour, only with remote control set up (setting "autoWake").
+     */
+    suspend fun autoWakeIfStale(): Boolean {
+        val s = _status.value ?: return false
+        if (demo || !settings.value.autoWake || !s.plugged) return false
+        if (remote.block != app.plumen.remote.RemoteBlock.NONE) return false
+        val now = System.currentTimeMillis() / 1000
+        if (now - (s.updatedAt ?: now) < AUTO_WAKE_AFTER_S) return false
+        if (now - (kv("auto_wake:$vehicleId")?.toLongOrNull() ?: 0L) < AUTO_WAKE_AFTER_S) return false
+        putKv("auto_wake:$vehicleId", now.toString())
+        return send(Command.WAKE).ok
+    }
+
+    // ---------------- key/value helpers ----------------
+
+    /** Battery level at each poll during a charge ("ts:soc;ts:soc…"), for the charge curve. */
+    private suspend fun addChargeSample(startTs: Long, ts: Long, soc: Double?) {
+        if (soc == null) return
+        val key = "samples:$vehicleId:$startTs"
+        val old = kv(key).orEmpty()
+        val last = old.substringAfterLast(';').substringAfter(':', "").toDoubleOrNull()
+        if (last != null && old.substringAfterLast(';').substringBefore(':').toLongOrNull() == ts) return
+        putKv(key, (if (old.isEmpty()) "" else "$old;") + "$ts:${"%.1f".format(java.util.Locale.ROOT, soc)}")
+    }
+
+    /** The charge curve points (time, battery %) of a charge, oldest first. */
+    suspend fun chargeSamples(c: app.plumen.db.Charge): List<Pair<Long, Double>> =
+        kv("samples:${c.vehicleId}:${c.startTs}").orEmpty().split(';').mapNotNull {
+            val t = it.substringBefore(':').toLongOrNull(); val v = it.substringAfter(':', "").toDoubleOrNull()
+            if (t != null && v != null) t to v else null
+        }
+
+    suspend fun kv(key: String): String? = db.kv().get(key)
+    suspend fun putKv(key: String, value: String) = db.kv().put(KeyValue(key, value, System.currentTimeMillis() / 1000))
+
+    // ---------------- demo mode ----------------
+
+    /** Switches to the sample vehicle; seeds the sample trips and charges once. */
+    suspend fun enterDemo() {
+        // Store all sample data in one transaction first, then switch: the screens see the complete
+        // data set at once instead of a few hundred half-finished updates.
+        if (db.trips().all(DemoData.VEHICLE_ID).isEmpty()) {
+            val h = DemoData.history(Stats.zone, java.time.LocalDate.now(Stats.zone), settings.value.electricityPrice)
+            db.withTransaction {
+                h.trips.forEach { db.trips().insert(it) }
+                h.charges.forEach { db.charges().insert(it) }
+                putKv("demo:soc", h.soc.toString()); putKv("demo:odo", h.odometer.toString())
+            }
+        }
+        applyDemo()
+        settings.update { it.copy(demo = true, selectedVehicleId = DemoData.VEHICLE_ID) }
+    }
+
+    /** Back to the real account (the sample data stays stored under its own vehicle id). */
+    suspend fun exitDemo() {
+        settings.update { it.copy(demo = false, selectedVehicleId = "") }
+        _status.value = null; _maintenance.value = null
+        _vehicles.value = kv("vehicles")?.let { runCatching { AppJson.decodeFromString(ListSerializer(StoredVehicle.serializer()), it) }.getOrNull() }.orEmpty()
+        _vehicles.value.firstOrNull()?.let { selectVehicle(it.id) }
+    }
+
+    private suspend fun applyDemo() {
+        val now = System.currentTimeMillis() / 1000
+        val soc = kv("demo:soc")?.toDoubleOrNull() ?: 64.0
+        val odo = kv("demo:odo")?.toDoubleOrNull() ?: 23_480.0
+        _vehicles.value = listOf(DemoData.vehicle)
+        _status.value = DemoData.status(now, soc, charging = false, plugged = true, climate = false, odometer = odo).copy(doorsLocked = true)
+        _maintenance.value = DemoData.maintenance(now)
+    }
+
+    private suspend fun sendDemo(cmd: Command): CommandResult {
+        kotlinx.coroutines.delay(1500)
+        val s = _status.value ?: return CommandResult(false, error = "not_ready")
+        _status.value = when (cmd) {
+            Command.CLIMATE_ON -> s.copy(preconditioning = true)
+            Command.CLIMATE_OFF -> s.copy(preconditioning = false)
+            Command.CHARGE_START -> DemoData.status(System.currentTimeMillis() / 1000, s.soc ?: 64.0, charging = true, plugged = true, climate = s.preconditioning, odometer = s.odometerKm ?: 0.0).copy(nextDelayedTime = s.nextDelayedTime)
+            Command.CHARGE_STOP -> DemoData.status(System.currentTimeMillis() / 1000, s.soc ?: 64.0, charging = false, plugged = true, climate = s.preconditioning, odometer = s.odometerKm ?: 0.0).copy(nextDelayedTime = s.nextDelayedTime)
+            Command.WAKE -> s.copy(updatedAt = System.currentTimeMillis() / 1000)
+            Command.LOCK -> s.copy(doorsLocked = true)
+            Command.UNLOCK -> s.copy(doorsLocked = false)
+            Command.PROGRAMS, Command.HORN, Command.LIGHTS -> s
+        }
+        return CommandResult(true, "0")
+    }
+}
+
+/** Silence (no report from the car) after which a plugged-in car is woken, in seconds. */
+private const val AUTO_WAKE_AFTER_S = 3600L

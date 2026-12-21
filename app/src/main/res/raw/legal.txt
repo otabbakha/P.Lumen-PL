@@ -1,0 +1,47 @@
+# Terms of Use
+
+1. About P.Lumen. P.Lumen is a free app by Omar Tabbakha for owners of Stellantis vehicles. It is an unofficial app. It is not affiliated with, endorsed by or connected to Stellantis, Peugeot or any other Stellantis brand. All trademarks belong to their respective owners.
+
+2. Your account. To use live data and remote control, you sign in with your own MyPeugeot (or other Stellantis brand) account. You enter your password only on the Stellantis sign-in page. You are responsible for your account and for any vehicle you connect, and you may only connect vehicles you are allowed to use.
+
+3. Stellantis services. P.Lumen uses the services of Stellantis to read vehicle data and send commands. Their terms of use, availability and daily limits (for example on one-time codes) apply. Stellantis can change or stop these services at any time, and some functions may then stop working.
+
+4. Remote commands. Commands such as climate, charging, horn, lights and doors are sent at your own risk. A command can be delayed, rejected or fail without notice. Always check your car before you rely on it, especially for locking and charging.
+
+5. Data shown in the app. Range, consumption, costs, statistics and estimates are calculated from the data your car reports. They can be incomplete or wrong. Do not use them as the only basis for safety, tax or business decisions; check your trip log before you submit it anywhere.
+
+6. Licence. P.Lumen is free software by Omar Tabbakha, published under the GNU General Public License version 3 (GPL-3.0). You may use, study, share and change it under the terms of that licence; any version you share must also be published under the GPL-3.0 with its source code. The source code is available at github.com/otabbakha/P.Lumen-PL.
+
+7. No warranty. P.Lumen is provided as is, without warranty of any kind. It may contain errors and may be changed or discontinued at any time.
+
+8. Liability. To the extent permitted by law, the developer is not liable for damage caused by using the app, by commands that fail or by wrong data. This does not limit liability for intent, gross negligence or injury to life, body or health.
+
+9. Changes. These terms may change with new versions of the app. The app shows the current version, and important changes are shown before you continue.
+
+10. Law. German law applies, as far as this does not take away protection you have under the law of your country of residence.
+
+# Privacy Policy
+
+In short: P.Lumen has no server of its own and no ads, tracking or analytics. Your data stays on your phone. The app talks directly to the services listed below, and only when needed.
+
+What stays on your phone: sign-in tokens, remote control PIN and one-time codes (in encrypted storage); vehicle status, trips, charges, categories, prices and settings; pictures and the logo you chose, and crash reports. You can delete all of this at any time by signing out in Settings or uninstalling the app.
+
+Services the app contacts:
+- Stellantis (sign-in, vehicle data, remote control): your sign-in and the vehicle requests needed for these functions.
+- OpenStreetMap (trip map and place names): the map area shown, and the start and end positions of your trips to look up place names. Each position is looked up only once and then kept on your phone.
+- Peugeot image server: the picture request for your car's model and colour.
+- Open-Meteo (weather, only when turned on): your car's position rounded to about 1 km, or the fixed place you chose.
+- aWATTar (only with dynamic pricing): no personal data, only the price request.
+- GitHub (update checks): a request to the public download page.
+- Wikimedia Commons (only when you search a logo): the brand name.
+- Ko-fi (only when you tap Support): opens Ko-fi in your browser.
+
+Every request also reveals your device's IP address to that service, as with any internet connection. Each service handles data under its own privacy policy.
+
+Backups and problem reports. A backup file is created only when you choose to, and saved where you choose. It never contains your sign-in, PIN or tokens. A problem report opens your own email or messaging app; you decide whether to send it. It contains the app version, phone and car model and the error log, but no VIN, location or account data. If Android backup is turned on in your phone's settings, Android may also back up app data to your Google account.
+
+App lock. The app lock uses Android's own fingerprint, face or PIN unlock. P.Lumen never sees or stores your biometric data.
+
+Your rights. Because the developer does not receive your data, there is nothing stored with the developer to access or delete. For data held by Stellantis or the services above, contact them directly.
+
+Contact. Omar Tabbakha, omar.tabbakha@proton.me.

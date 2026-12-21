@@ -1,0 +1,43 @@
+package app.plumen.data
+
+import android.content.Context
+import android.content.SharedPreferences
+import androidx.security.crypto.EncryptedSharedPreferences
+import androidx.security.crypto.MasterKey
+
+/**
+ * Encrypted storage for everything secret: OAuth tokens, the remote-control key (inWebo state
+ * including the PIN), the MQTT token and the customer id. Backed by the Android Keystore.
+ */
+class SecureStore(context: Context) {
+    private val prefs: SharedPreferences = EncryptedSharedPreferences.create(
+        context,
+        "secure",
+        MasterKey.Builder(context).setKeyScheme(MasterKey.KeyScheme.AES256_GCM).build(),
+        EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+        EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM,
+    )
+
+    fun get(key: String): String? = prefs.getString(key, null)
+    fun put(key: String, value: String?) {
+        prefs.edit().apply { if (value == null) remove(key) else putString(key, value) }.apply()
+    }
+    fun getLong(key: String): Long = prefs.getLong(key, 0L)
+    fun putLong(key: String, value: Long) = prefs.edit().putLong(key, value).apply()
+    fun clear(vararg keys: String) = prefs.edit().apply { keys.forEach { remove(it) } }.apply()
+
+    companion object {
+        const val ACCESS_TOKEN = "access_token"
+        const val REFRESH_TOKEN = "refresh_token"
+        const val TOKEN_EXPIRY = "token_expiry"
+        const val ACCOUNT = "account"
+        const val LOGIN_STATE = "login_state"
+        const val OTP_STATE = "otp_state"
+        const val MQTT = "mqtt"
+        const val CUSTOMER_ID = "customer_id"
+        const val OTP_DAY = "otp_day"
+        const val OTP_COUNT = "otp_count"
+        const val REMOTE_REJECTED = "remote_rejected"
+        const val GITHUB_TOKEN = "github_token"
+    }
+}

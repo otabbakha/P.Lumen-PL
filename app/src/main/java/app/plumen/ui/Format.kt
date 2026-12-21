@@ -1,0 +1,47 @@
+package app.plumen.ui
+
+import android.text.format.DateUtils
+import app.plumen.domain.Stats
+import java.time.Instant
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
+import java.util.Locale
+import kotlin.math.abs
+import kotlin.math.roundToInt
+
+/** Number/date formatting, locale-aware (decimal comma in German). */
+object Fmt {
+    private val loc: Locale get() = Locale.getDefault()
+
+    fun n(v: Double?, digits: Int = 0): String = v?.let { String.format(loc, "%,.${digits}f", it) } ?: "–"
+    fun km(v: Double?, digits: Int = 0) = if (v == null) "–" else n(v, digits) + " km"
+    fun pct(v: Double?) = if (v == null) "–" else n(v) + " %"
+    fun kwh(v: Double?, digits: Int = 1) = if (v == null) "–" else n(v, digits) + " kWh"
+    fun litres(v: Double?, digits: Int = 1) = if (v == null) "–" else n(v, digits) + " L"
+    fun euro(v: Double?, digits: Int = 2) = if (v == null) "–" else n(v, digits) + " €"
+    fun signedPct(v: Double?) = if (v == null) "–" else (if (v >= 0) "+" else "−") + n(abs(v)) + " %"
+
+    fun time(ts: Long?): String = ts?.let {
+        Instant.ofEpochSecond(it).atZone(Stats.zone).format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(loc))
+    } ?: "–"
+
+    fun date(d: LocalDate): String = d.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(loc))
+    fun shortDate(d: LocalDate): String = d.format(DateTimeFormatter.ofPattern(if (loc.language == "de") "d.M." else "MMM d", loc))
+    fun dateTime(ts: Long?): String = ts?.let {
+        Instant.ofEpochSecond(it).atZone(Stats.zone).format(DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT).withLocale(loc))
+    } ?: "–"
+    fun weekday(d: LocalDate): String = d.format(DateTimeFormatter.ofPattern("EEE", loc))
+    fun monthName(month: Int): String = LocalDate.of(2000, month, 1).format(DateTimeFormatter.ofPattern("LLLL", loc))
+    fun month(year: Int, month: Int): String = LocalDate.of(year, month, 1).format(DateTimeFormatter.ofPattern("LLLL yyyy", loc))
+
+    /** "3 min ago" style, localised by the platform. */
+    fun ago(ts: Long?): String = ts?.let {
+        DateUtils.getRelativeTimeSpanString(it * 1000, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS).toString()
+    } ?: "–"
+
+    fun duration(sec: Long): String {
+        val m = (sec / 60.0).roundToInt()
+        return if (m >= 60) "${m / 60} h ${m % 60} min" else "$m min"
+    }
+}

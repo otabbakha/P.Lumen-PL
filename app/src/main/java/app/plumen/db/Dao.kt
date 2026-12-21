@@ -1,0 +1,112 @@
+package app.plumen.db
+
+import androidx.room.Dao
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.Query
+import androidx.room.Update
+import androidx.room.Upsert
+import kotlinx.coroutines.flow.Flow
+
+@Dao
+interface TripDao {
+    @Query("SELECT * FROM trips WHERE vehicleId = :vehicleId ORDER BY startTs DESC")
+    fun observe(vehicleId: String): Flow<List<Trip>>
+
+    @Query("SELECT * FROM trips WHERE vehicleId = :vehicleId AND endTs > :since ORDER BY startTs")
+    suspend fun since(vehicleId: String, since: Long): List<Trip>
+
+    @Query("SELECT * FROM trips WHERE vehicleId = :vehicleId ORDER BY startTs")
+    suspend fun all(vehicleId: String): List<Trip>
+
+    /** A trip whose kilometre range (±0.3 km) already covers [fromKm]..[toKm]. */
+    @Query("SELECT * FROM trips WHERE vehicleId = :vehicleId AND startOdo IS NOT NULL AND endOdo IS NOT NULL AND startOdo - 0.3 <= :fromKm AND endOdo + 0.3 >= :toKm LIMIT 1")
+    suspend fun covering(vehicleId: String, fromKm: Double, toKm: Double): Trip?
+
+    @Insert
+    suspend fun insert(t: Trip): Long
+
+    @Update
+    suspend fun update(t: Trip)
+
+    @Query("UPDATE trips SET category = :category WHERE id IN (:ids)")
+    suspend fun setCategory(ids: List<Long>, category: TripCategory)
+}
+
+@Dao
+interface ChargeDao {
+    @Query("SELECT * FROM charges WHERE vehicleId = :vehicleId ORDER BY startTs DESC")
+    fun observe(vehicleId: String): Flow<List<Charge>>
+
+    @Query("SELECT * FROM charges WHERE vehicleId = :vehicleId AND kind = 'charge' AND startTs >= :fromTs ORDER BY startTs DESC")
+    suspend fun since(vehicleId: String, fromTs: Long): List<Charge>
+
+    @Query("SELECT * FROM charges WHERE vehicleId = :vehicleId AND endTs IS NULL ORDER BY startTs DESC LIMIT 1")
+    suspend fun running(vehicleId: String): Charge?
+
+    @Query("SELECT * FROM charges WHERE vehicleId = :vehicleId ORDER BY startTs DESC LIMIT 1")
+    suspend fun latest(vehicleId: String): Charge?
+
+    @Insert
+    suspend fun insert(c: Charge): Long
+
+    @Update
+    suspend fun update(c: Charge)
+
+    /** The newest finished home charge before [beforeTs]. */
+    @Query("SELECT * FROM charges WHERE vehicleId = :vehicleId AND kind = 'charge' AND endTs IS NOT NULL AND startTs < :beforeTs ORDER BY startTs DESC LIMIT 1")
+    suspend fun lastFinished(vehicleId: String, beforeTs: Long): Charge?
+
+    @Query("DELETE FROM charges WHERE id = :id")
+    suspend fun deleteById(id: Long)
+
+    @Query("SELECT * FROM charges WHERE vehicleId = :vehicleId ORDER BY startTs")
+    suspend fun all(vehicleId: String): List<Charge>
+
+    /** Sessions of [vehicleId] that started between [fromTs] and [toTs]. */
+    @Query("SELECT * FROM charges WHERE vehicleId = :vehicleId AND kind = 'charge' AND startTs BETWEEN :fromTs AND :toTs")
+    suspend fun near(vehicleId: String, fromTs: Long, toTs: Long): List<Charge>
+}
+
+@Dao
+interface AlertDao {
+    @Query("SELECT * FROM alerts WHERE vehicleId = :vehicleId AND active = 1 ORDER BY firstSeen DESC")
+    fun observeActive(vehicleId: String): Flow<List<VehicleAlert>>
+
+    @Query("SELECT `key` FROM alerts WHERE vehicleId = :vehicleId")
+    suspend fun knownKeys(vehicleId: String): List<String>
+
+    @Query("UPDATE alerts SET active = 0 WHERE vehicleId = :vehicleId")
+    suspend fun deactivateAll(vehicleId: String)
+
+    @Upsert
+    suspend fun upsert(a: VehicleAlert)
+}
+
+@Dao
+interface KvDao {
+    @Query("SELECT value FROM kv WHERE `key` = :key")
+    suspend fun get(key: String): String?
+
+    @Query("SELECT value FROM kv WHERE `key` = :key")
+    fun observe(key: String): Flow<String?>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun put(kv: KeyValue)
+
+    @Query("DELETE FROM kv WHERE `key` = :key")
+    suspend fun delete(key: String)
+}
+
+/** Whole-table access for backup and restore. */
+@Dao
+interface BackupDao {
+    @Query("SELECT * FROM trips ORDER BY startTs") suspend fun trips(): List<Trip>
+    @Query("SELECT * FROM charges ORDER BY startTs") suspend fun charges(): List<Charge>
+    @Query("SELECT * FROM kv") suspend fun kv(): List<KeyValue>
+    @Query("DELETE FROM trips") suspend fun clearTrips()
+    @Query("DELETE FROM charges") suspend fun clearCharges()
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun putTrips(t: List<Trip>)
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun putCharges(c: List<Charge>)
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun putKv(k: List<KeyValue>)
+}

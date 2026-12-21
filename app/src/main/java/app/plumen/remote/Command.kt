@@ -1,0 +1,33 @@
+/*
+ * Implemented from docs/remote-protocol.md (clean-room).
+ * Copyright (c) 2026 Omar Tabbakha. Licensed under the GNU GPL v3 (see LICENSE).
+ */
+package app.plumen.remote
+
+/** Remote commands with their MQTT service path (spec section 5). */
+enum class Command(val service: String) {
+    CLIMATE_ON("/ThermalPrecond"),
+    CLIMATE_OFF("/ThermalPrecond"),
+    CHARGE_START("/VehCharge"),
+    CHARGE_STOP("/VehCharge"),
+    WAKE("/VehCharge/state"),
+    /** Stores new preconditioning programs; the current climate state is sent unchanged. */
+    PROGRAMS("/ThermalPrecond"),
+    HORN("/Horn"),
+    LIGHTS("/Lights"),
+    LOCK("/Doors"),
+    UNLOCK("/Doors"),
+}
+
+/** Why remote control cannot be used right now (spec section 6). */
+enum class RemoteBlock { NONE, NOT_CONNECTED, NOT_SET_UP, REJECTED }
+
+/**
+ * Outcome of a command. [code] is the vehicle's return code when one arrived. [error] is one of
+ * "rejected", "limit", "no_answer", "not_ready", "no_vehicle", "refused", "vehicle_error",
+ * "unknown_vehicle", "network", "failed".
+ */
+data class CommandResult(val ok: Boolean, val code: String? = null, val error: String? = null)
+
+/** Progress of a command shown under the buttons. */
+enum class CommandPhase { SENDING, WAITING }

@@ -1,0 +1,80 @@
+package app.plumen.db
+
+import androidx.room.Entity
+import androidx.room.Index
+import androidx.room.PrimaryKey
+import kotlinx.serialization.Serializable
+
+enum class TripCategory { PRIVATE, TAX, BUSINESS }
+
+@Serializable
+@Entity(tableName = "trips", indices = [Index("startTs"), Index("vehicleId")])
+data class Trip(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val vehicleId: String,
+    val startTs: Long,
+    val endTs: Long,
+    val distanceKm: Double,
+    val startOdo: Double? = null,
+    val endOdo: Double? = null,
+    /** Electric energy used (kWh, corrected). */
+    val kwh: Double? = null,
+    /** Fuel used (litres). */
+    val fuelL: Double? = null,
+    val avgSpeed: Double? = null,
+    val startSoc: Double? = null,
+    val endSoc: Double? = null,
+    val startLat: Double? = null,
+    val startLon: Double? = null,
+    val endLat: Double? = null,
+    val endLon: Double? = null,
+    val startAlt: Double? = null,
+    val endAlt: Double? = null,
+    val temp: Double? = null,
+    /** "live" (detected from status polling) or "cloud" (trip history). */
+    val source: String = "cloud",
+    val category: TripCategory = TripCategory.PRIVATE,
+) {
+    val durationSec get() = (endTs - startTs).coerceAtLeast(0)
+    val kwhPer100: Double? get() = kwh?.takeIf { distanceKm > 0 }?.let { it / distanceKm * 100 }
+    val altDiff: Double? get() = if (startAlt != null && endAlt != null) endAlt - startAlt else null
+}
+
+@Serializable
+@Entity(tableName = "charges", indices = [Index("startTs"), Index("vehicleId")])
+data class Charge(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val vehicleId: String,
+    val startTs: Long,
+    val endTs: Long? = null,
+    val socStart: Double? = null,
+    val socEnd: Double? = null,
+    val odometerKm: Double? = null,
+    /** Energy added (kWh), estimated from the state of charge and the pack size. */
+    val kwh: Double? = null,
+    /** Price per kWh used for this session (€/kWh). */
+    val pricePerKwh: Double? = null,
+    val latitude: Double? = null,
+    val longitude: Double? = null,
+    /** "charge" or "refuel". */
+    val kind: String = "charge",
+) {
+    val cost: Double? get() = if (kwh != null && pricePerKwh != null) kwh * pricePerKwh else null
+    val running get() = endTs == null
+}
+
+@Entity(tableName = "alerts")
+data class VehicleAlert(
+    @PrimaryKey val key: String,
+    val vehicleId: String,
+    val text: String,
+    val type: String,
+    val active: Boolean,
+    val since: Long?,
+    val firstSeen: Long,
+)
+
+/** Small key/value store for cached API data (last status, maintenance, raw responses, pictures…). */
+@Serializable
+@Entity(tableName = "kv")
+data class KeyValue(@PrimaryKey val key: String, val value: String, val updatedAt: Long)

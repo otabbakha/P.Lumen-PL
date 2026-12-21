@@ -1,0 +1,176 @@
+package app.plumen.data
+
+import android.content.Context
+import android.net.Uri
+import android.provider.DocumentsContract
+import androidx.room.withTransaction
+import app.plumen.BuildConfig
+import app.plumen.core.AppJson
+import app.plumen.db.AppDatabase
+import app.plumen.db.Charge
+import app.plumen.db.KeyValue
+import app.plumen.db.Trip
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.doubleOrNull
+import kotlinx.serialization.json.longOrNull
+import java.io.IOException
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.zip.GZIPInputStream
+import java.util.zip.GZIPOutputStream
+
+/** What a backup holds, shown before restoring. */
+data class BackupInfo(val created: Long, val vehicles: Int, val trips: Int, val charges: Int, val appVersion: String)
+
+@Serializable
+private data class BackupFile(
+    val format: String = FORMAT,
+    val version: Int = 1,
+    val created: Long,
+    val app: String,
+    val settings: Map<String, JsonElement>,
+    val trips: List<Trip>,
+    val charges: List<Charge>,
+    val kv: List<KeyValue>,
+)
+
+private const val FORMAT = "plumen-backup"
+
+/**
+ * One-file backup (.plumen, gzip-compressed JSON) of trips, charges, cached vehicle data and all
+ * settings. Sign-in data, the remote PIN and tokens are never included: they stay in the phone's
+ * encrypted storage, so after restoring on a new phone you sign in once.
+ */
+class Backup(private val ctx: Context, private val db: AppDatabase, private val settings: Settings) {
+    /** Choices about backups themselves; kept on this phone only (not inside a backup). */
+    private val local = ctx.getSharedPreferences("backup_local", Context.MODE_PRIVATE)
+    var auto: Boolean
+        get() = local.getBoolean("auto", false)
+        set(v) { local.edit().putBoolean("auto", v).apply() }
+    var folder: String?
+        get() = local.getString("folder", null)
+        set(v) { local.edit().putString("folder", v).apply() }
+    var folderName: String?
+        get() = local.getString("folder_name", null)
+        set(v) { local.edit().putString("folder_name", v).apply() }
+    var last: Long
+        get() = local.getLong("last", 0)
+        set(v) { local.edit().putLong("last", v).apply() }
+
+    fun fileName(now: Long = System.currentTimeMillis()): String =
+        "p-lumen-" + SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).format(Date(now)) + ".plumen"
+
+    /** Writes a backup to [uri] (a document the user picked) and returns its summary. */
+    suspend fun write(uri: Uri): BackupInfo = withContext(Dispatchers.IO) {
+        val dao = db.backup()
+        val file = BackupFile(
+            created = System.currentTimeMillis() / 1000,
+            app = BuildConfig.VERSION_NAME,
+            settings = settings.exportAll().mapNotNull { (k, v) -> encode(v)?.let { k to it } }.toMap(),
+            trips = dao.trips(),
+            charges = dao.charges(),
+            kv = dao.kv().filterNot { it.key.startsWith("raw:") },
+        )
+        val text = AppJson.encodeToString(BackupFile.serializer(), file)
+        val out = ctx.contentResolver.openOutputStream(uri, "wt") ?: throw IOException("open")
+        GZIPOutputStream(out).use { it.write(text.toByteArray()) }
+        last = file.created
+        info(file)
+    }
+
+    /** Creates a new backup file in the folder [tree] (picked once for automatic backups). */
+    suspend fun writeToFolder(tree: Uri): BackupInfo = withContext(Dispatchers.IO) {
+        val parent = DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
+        val doc = DocumentsContract.createDocument(ctx.contentResolver, parent, "application/octet-stream", fileName())
+            ?: throw IOException("create")
+        write(doc)
+    }
+
+    /** Reads the summary of a backup without changing anything. */
+    suspend fun peek(uri: Uri): BackupInfo = withContext(Dispatchers.IO) { info(read(uri)) }
+
+    /**
+     * Restores a backup. [replace]: the trips and charges on this phone are replaced; otherwise
+     * both are merged and entries that already exist (same vehicle and start) are skipped.
+     */
+    suspend fun restore(uri: Uri, replace: Boolean): BackupInfo = withContext(Dispatchers.IO) {
+        val file = read(uri)
+        val dao = db.backup()
+        db.withTransaction {
+            if (replace) {
+                dao.clearTrips(); dao.clearCharges()
+                dao.putTrips(file.trips); dao.putCharges(file.charges)
+            } else {
+                val haveT = dao.trips().map { it.vehicleId to it.startTs }.toSet()
+                dao.putTrips(file.trips.filter { (it.vehicleId to it.startTs) !in haveT }.map { it.copy(id = 0) })
+                val haveC = dao.charges()
+                dao.putCharges(file.charges.filter { f -> haveC.none { it.vehicleId == f.vehicleId && it.startTs == f.startTs } && !app.plumen.domain.ChargeDedupe.isDuplicate(f, haveC) }.map { it.copy(id = 0) })
+                val plan = app.plumen.domain.ChargeDedupe.plan(dao.charges())
+                plan.update.forEach { db.charges().update(it) }
+                plan.delete.forEach { db.charges().deleteById(it) }
+            }
+            dao.putKv(file.kv)
+        }
+        settings.importAll(file.settings.mapValues { decode(it.value) })
+        info(file)
+    }
+
+    private fun read(uri: Uri): BackupFile {
+        val input = ctx.contentResolver.openInputStream(uri) ?: throw IOException("open")
+        val text = input.use { raw ->
+            val buf = raw.buffered()
+            buf.mark(2)
+            val gz = buf.read() == 0x1f && buf.read() == 0x8b
+            buf.reset()
+            (if (gz) GZIPInputStream(buf) else buf).readBytes().toString(Charsets.UTF_8)
+        }
+        val file = runCatching { AppJson.decodeFromString(BackupFile.serializer(), text) }.getOrNull()
+        if (file == null || file.format != FORMAT) throw IOException("not a P.Lumen backup")
+        return file
+    }
+
+    private fun info(f: BackupFile) = BackupInfo(
+        created = f.created,
+        vehicles = (f.trips.map { it.vehicleId } + f.charges.map { it.vehicleId }).toSet().size,
+        trips = f.trips.size, charges = f.charges.size, appVersion = f.app,
+    )
+
+    // Settings values keep their type: {"t":"s|i|l|f|b|set","v":…}
+    private fun encode(v: Any?): JsonElement? {
+        val (t, value) = when (v) {
+            is String -> "s" to JsonPrimitive(v)
+            is Int -> "i" to JsonPrimitive(v)
+            is Long -> "l" to JsonPrimitive(v)
+            is Float -> "f" to JsonPrimitive(v)
+            is Boolean -> "b" to JsonPrimitive(v)
+            is Set<*> -> "set" to JsonArray(v.filterIsInstance<String>().map { JsonPrimitive(it) })
+            else -> return null
+        }
+        return JsonObject(mapOf("t" to JsonPrimitive(t), "v" to value))
+    }
+
+    private fun decode(e: JsonElement): Any? {
+        val o = e as? JsonObject ?: return null
+        val t = (o["t"] as? JsonPrimitive)?.contentOrNull
+        val v = o["v"]
+        val p = v as? JsonPrimitive
+        return when (t) {
+            "s" -> p?.contentOrNull
+            "i" -> p?.longOrNull?.toInt()
+            "l" -> p?.longOrNull
+            "f" -> p?.doubleOrNull?.toFloat()
+            "b" -> p?.booleanOrNull
+            "set" -> (v as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.contentOrNull }?.toSet()
+            else -> null
+        }
+    }
+}

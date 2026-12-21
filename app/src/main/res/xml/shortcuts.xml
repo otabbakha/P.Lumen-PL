@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="climate" android:enabled="true" android:icon="@drawable/ic_s_fan"
+        android:shortcutShortLabel="@string/shortcut_climate" android:shortcutLongLabel="@string/shortcut_climate">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="app.plumen" android:targetClass="app.plumen.MainActivity">
+            <extra android:name="plumen.command" android:value="CLIMATE_ON" />
+        </intent>
+    </shortcut>
+    <shortcut android:shortcutId="charge" android:enabled="true" android:icon="@drawable/ic_s_bolt"
+        android:shortcutShortLabel="@string/shortcut_charge" android:shortcutLongLabel="@string/shortcut_charge">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="app.plumen" android:targetClass="app.plumen.MainActivity">
+            <extra android:name="plumen.command" android:value="CHARGE_START" />
+        </intent>
+    </shortcut>
+    <shortcut android:shortcutId="location" android:enabled="true" android:icon="@drawable/ic_s_pin"
+        android:shortcutShortLabel="@string/shortcut_location" android:shortcutLongLabel="@string/shortcut_location">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="app.plumen" android:targetClass="app.plumen.MainActivity">
+            <extra android:name="plumen.tab" android:value="location" />
+        </intent>
+    </shortcut>
+    <shortcut android:shortcutId="stats" android:enabled="true" android:icon="@drawable/ic_s_stats"
+        android:shortcutShortLabel="@string/tab_stats" android:shortcutLongLabel="@string/tab_stats">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="app.plumen" android:targetClass="app.plumen.MainActivity">
+            <extra android:name="plumen.tab" android:value="stats" />
+        </intent>
+    </shortcut>
+</shortcuts>

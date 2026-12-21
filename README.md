@@ -5,7 +5,7 @@
 <h1 align="center">P.Lumen</h1>
 
 <p align="center">
-  <b>An unofficial companion app for Peugeot cars on Android</b><br>
+  <b>A free, open-source and unofficial companion app for Peugeot cars on Android</b><br>
   Electric, plug-in hybrid, mild hybrid and combustion.
 </p>
 
@@ -144,7 +144,28 @@ Found a bug? Tap *Settings → Report a problem* in the app, or open an [issue](
 
 P.Lumen is free. If you like it, you can buy me a coffee on [Ko-fi](https://ko-fi.com/omartabbakha). Every coffee helps me keep the app going.
 
+## Beta versions
+
+Every change is built automatically and published as the rolling [beta](https://github.com/otabbakha/P.Lumen-PL/releases/tag/beta) pre-release. To get betas in the app, choose *Settings → Updates → Beta*. Betas install over the last stable version without uninstalling.
+
+## Build from source
+
+Requirements: JDK 17 and the Android SDK (API 35).
+
+```
+./gradlew assembleDebug
+```
+
+The APK is in `app/build/outputs/apk/debug/`. Unit tests: `./gradlew testDebugUnitTest`.
+
+- `app/src/main/java/app/plumen/` – the app (Kotlin, Jetpack Compose)
+- `remote/` – remote control, written from the protocol description in [docs/remote-protocol.md](docs/remote-protocol.md)
+- `tools/strings_src.py` – English and German texts; run it to regenerate `strings.xml`
+
+Official builds are signed in CI. A build you make yourself has a different signature, so uninstall the official app before installing it (this deletes its data; use *Backup* first).
+
 ## License
 
-P.Lumen is free to use. The source code is not public.
-Copyright © 2026 Omar Tabbakha. All rights reserved.
+P.Lumen is free software: you can redistribute it and/or modify it under the terms of the [GNU General Public License version 3](LICENSE). It comes without any warranty.
+
+Copyright © 2026 Omar Tabbakha.

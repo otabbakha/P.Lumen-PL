@@ -1,0 +1,185 @@
+package app.plumen.sync
+
+import android.Manifest
+import android.app.PendingIntent
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
+import android.os.Bundle
+import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.ContextCompat
+import app.plumen.R
+import app.plumen.db.Charge
+import app.plumen.domain.Powertrain
+import app.plumen.domain.VehicleStatus
+import app.plumen.quick.QuickCommand
+import app.plumen.remote.Command
+import app.plumen.ui.Fmt
+import app.plumen.widget.Widgets
+import java.util.Calendar
+import kotlin.math.cos
+import kotlin.math.sqrt
+
+/**
+ * Everything that follows a fresh vehicle status: the ongoing charging notification (shown as a
+ * Live Update on Android 16 and in the Samsung Now Bar), the smart reminders and the widgets.
+ */
+object Live {
+    private const val ID_LIVE = 50
+    private const val ID_LIMIT = 30
+    private const val ID_INTERRUPTED = 31
+    private const val ID_LOW = 32
+    private const val ID_UNLOCKED = 33
+    private const val ID_FROST = 34
+
+    suspend fun after(ctx: Context, repo: Repository, prev: VehicleStatus?, new: VehicleStatus, now: Long) {
+        runCatching { charging(ctx, repo, prev, new, now) }
+        runCatching { reminders(ctx, repo, prev, new, now) }
+        runCatching { Widgets.updateAll(ctx) }
+    }
+
+    // ---------------- live charging ----------------
+
+    private suspend fun charging(ctx: Context, repo: Repository, prev: VehicleStatus?, new: VehicleStatus, now: Long) {
+        val s = repo.settings.value
+        val connected = new.plugged || new.charging
+        val nm = NotificationManagerCompat.from(ctx)
+        if (!connected) {
+            nm.cancel(ID_LIVE)
+            // Summary once the cable is pulled.
+            if (prev != null && (prev.plugged || prev.charging) && s.notifyCharging) {
+                val last = repo.db.charges().latest(repo.vehicleId)
+                if (last != null && last.kind == "charge" && last.endTs != null && (last.kwh ?: 0.0) > 0.2) {
+                    Notifier.show(ctx, Notifier.CH_CHARGING, ID_LIVE + 1,
+                        ctx.getString(R.string.notif_charge_done_title),
+                        listOfNotNull(
+                            "+" + Fmt.n(last.kwh, 1) + " kWh",
+                            Fmt.duration(last.endTs - last.startTs),
+                            last.cost?.let { Fmt.euro(it) },
+                        ).joinToString(" · "))
+                }
+            }
+            return
+        }
+        if (!s.liveCharging || !allowed(ctx)) { nm.cancel(ID_LIVE); return }
+        val session = repo.db.charges().running(repo.vehicleId)
+        val soc = new.soc?.toInt() ?: return
+        val limit = if (s.chargeLimit > 0) s.chargeLimit else 100
+        val name = repo.vehicle?.label ?: ctx.getString(R.string.app_name)
+        val title = if (new.charging) ctx.getString(R.string.live_charging_title, name, soc) else ctx.getString(R.string.live_plugged_title, name, soc)
+        val doneAt = new.reachAt(limit)
+        val parts = listOfNotNull(
+            power(session, now)?.let { "Ø " + Fmt.n(it, 1) + " kW" },
+            session?.kwh?.takeIf { it > 0.05 }?.let { "+" + Fmt.n(it, 1) + " kWh" },
+            if (new.charging) doneAt?.let { ctx.getString(R.string.full_at_short, Fmt.time(it)) } else null,
+            session?.cost?.takeIf { it > 0.01 }?.let { Fmt.euro(it) },
+        )
+        val open = PendingIntent.getActivity(ctx, 0, QuickCommand.open(ctx), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        val b = NotificationCompat.Builder(ctx, Notifier.CH_LIVE)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(title)
+            .setContentText(parts.joinToString(" · ").ifEmpty { ctx.getString(R.string.live_target, limit) })
+            .setSubText(ctx.getString(R.string.live_target, limit))
+            .setProgress(100, soc, false)
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .setShowWhen(false)
+            .setCategory(NotificationCompat.CATEGORY_PROGRESS)
+            .setContentIntent(open)
+            .addExtras(Bundle().apply {
+                // Android 16: ask for a promoted "Live Update" (status bar chip, lock screen; Samsung Now Bar).
+                putBoolean("android.requestPromotedOngoing", true)
+                putString("android.shortCriticalText", "$soc %")
+            })
+        if (new.charging) b.addAction(0, ctx.getString(R.string.live_stop), action(ctx, Command.CHARGE_STOP, 1))
+        else if (soc < limit) b.addAction(0, ctx.getString(R.string.action_charge), action(ctx, Command.CHARGE_START, 2))
+        runCatching { nm.notify(ID_LIVE, b.build()) }
+    }
+
+    /** Average charging power of the running session (kWh added / hours). */
+    private fun power(c: Charge?, now: Long): Double? {
+        val kwh = c?.kwh ?: return null
+        val h = (now - c.startTs) / 3600.0
+        if (h < 0.1 || kwh < 0.1) return null
+        return (kwh / h).takeIf { it in 0.5..350.0 }
+    }
+
+    // ---------------- reminders ----------------
+
+    private suspend fun reminders(ctx: Context, repo: Repository, prev: VehicleStatus?, new: VehicleStatus, now: Long) {
+        val s = repo.settings.value
+        val electric = new.powertrain != Powertrain.COMBUSTION
+        val soc = new.soc
+        val connected = new.plugged || new.charging
+        val limit = if (s.chargeLimit > 0) s.chargeLimit else 100
+        val cal = Calendar.getInstance()
+        val hour = cal.get(Calendar.HOUR_OF_DAY)
+        val today = "%d-%d".format(cal.get(Calendar.YEAR), cal.get(Calendar.DAY_OF_YEAR))
+        val vid = repo.vehicleId
+
+        // battery low and not plugged in (evenings, optionally only at home)
+        if (s.remindLow && electric && soc != null && !connected && !new.moving && soc < s.remindLowPct && hour >= s.remindLowHour) {
+            val home = !s.remindLowHome || s.weatherPlace.isEmpty() || near(new.latitude, new.longitude, s.weatherLat, s.weatherLon, 5.0)
+            if (home && repo.kv("rem_low:$vid") != today) {
+                repo.putKv("rem_low:$vid", today)
+                Notifier.show(ctx, Notifier.CH_REMINDERS, ID_LOW, ctx.getString(R.string.rem_low_title, soc.toInt()), ctx.getString(R.string.rem_low_text))
+            }
+        }
+        val session = if (connected) repo.db.charges().running(vid) else null
+        // charge limit reached
+        if (s.remindLimit && electric && connected && soc != null && soc >= limit && session != null &&
+            repo.kv("rem_limit:$vid") != session.startTs.toString()) {
+            repo.putKv("rem_limit:$vid", session.startTs.toString())
+            Notifier.show(ctx, Notifier.CH_CHARGING, ID_LIMIT, ctx.getString(R.string.notif_limit_title, soc.toInt()), ctx.getString(R.string.notif_limit_text, limit))
+        }
+        // charging stopped before the limit while still plugged in
+        if (s.remindInterrupted && electric && prev?.charging == true && !new.charging && new.plugged && soc != null && soc < limit - 2) {
+            Notifier.show(ctx, Notifier.CH_REMINDERS, ID_INTERRUPTED, ctx.getString(R.string.rem_interrupted_title), ctx.getString(R.string.rem_interrupted_text, soc.toInt()),
+                ctx.getString(R.string.action_charge) to action(ctx, Command.CHARGE_START, 12))
+        }
+        // not locked 10 minutes after parking
+        val parkAt = repo.kv("park_at:$vid")?.toLongOrNull()
+        if (s.remindUnlocked && new.doorsLocked == false && !new.moving && parkAt != null && now - parkAt >= 600 &&
+            repo.kv("rem_unlock:$vid") != parkAt.toString()) {
+            repo.putKv("rem_unlock:$vid", parkAt.toString())
+            Notifier.show(ctx, Notifier.CH_REMINDERS, ID_UNLOCKED, ctx.getString(R.string.rem_unlocked_title), ctx.getString(R.string.rem_unlocked_text),
+                ctx.getString(R.string.action_lock) to action(ctx, Command.LOCK, 13))
+        }
+        // frost in the morning
+        val temp = repo.weather.value?.tempC ?: new.outsideTemp
+        if (s.remindFrost && electric && hour in 6..8 && temp != null && temp < 0.5 && !new.moving && repo.kv("rem_frost:$vid") != today) {
+            repo.putKv("rem_frost:$vid", today)
+            Notifier.show(ctx, Notifier.CH_REMINDERS, ID_FROST, ctx.getString(R.string.rem_frost_title, Fmt.n(temp, 0)), ctx.getString(R.string.rem_frost_text),
+                ctx.getString(R.string.action_climate_on) to action(ctx, Command.CLIMATE_ON, 14))
+        }
+    }
+
+    private fun near(lat: Double?, lon: Double?, lat2: Double, lon2: Double, km: Double): Boolean {
+        if (lat == null || lon == null) return true
+        val dx = (lon - lon2) * 111.3 * cos(Math.toRadians(lat))
+        val dy = (lat - lat2) * 111.3
+        return sqrt(dx * dx + dy * dy) <= km
+    }
+
+    private fun allowed(ctx: Context) = Build.VERSION.SDK_INT < 33 ||
+        ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+
+    /** Notification button: in the background, or through the app when the app lock asks for an unlock first. */
+    fun action(ctx: Context, cmd: Command, code: Int): PendingIntent {
+        val locked = (ctx.applicationContext as app.plumen.PLumenApp).repository.settings.value.lockMode.onCommands
+        val flags = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        return if (locked) PendingIntent.getActivity(ctx, code, QuickCommand.open(ctx, cmd), flags)
+        else PendingIntent.getBroadcast(ctx, code, Intent(ctx, ActionReceiver::class.java).putExtra(QuickCommand.EXTRA, cmd.name), flags)
+    }
+}
+
+/** Buttons in notifications: sends the command (or opens the app first when the app lock asks for it). */
+class ActionReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        val cmd = intent.getStringExtra(QuickCommand.EXTRA)?.let { n -> Command.entries.firstOrNull { it.name == n } } ?: return
+        QuickCommand.run(context, cmd)
+    }
+}

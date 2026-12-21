@@ -1,0 +1,240 @@
+package app.plumen.ui.screens
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.shape.CircleShape
+import app.plumen.ui.StatTile
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.unit.dp
+import app.plumen.R
+import app.plumen.db.Charge
+import app.plumen.domain.Stats
+import app.plumen.ui.Divider
+import app.plumen.ui.Fmt
+import app.plumen.ui.Ic
+import app.plumen.ui.ListRow
+import app.plumen.ui.P
+import app.plumen.ui.Sheet
+import app.plumen.ui.SheetCard
+import app.plumen.ui.SheetLine
+import app.plumen.ui.Txt
+
+/** Details of one session: plugged in → unplugged, level, energy, price, cost. */
+@Composable
+fun ChargeSheet(c: Charge, vm: app.plumen.ui.MainViewModel, onDismiss: () -> Unit) {
+    val charge = c.kind == "charge"
+    val samples by androidx.compose.runtime.produceState<List<Pair<Long, Double>>>(emptyList(), c) { value = vm.repo.chargeSamples(c) }
+    Sheet(stringResource(if (charge) R.string.charging_session else R.string.refuel), onDismiss) {
+        if (charge && samples.size >= 2) {
+            ChargeCurve(samples, vm.repo.capacityKwh, vm.settings.value.chargeLimit)
+            Spacer(Modifier.height(12.dp))
+        }
+        SheetCard {
+            row { SheetLine(stringResource(if (charge) R.string.plugged_in else R.string.start), Fmt.dateTime(c.startTs), icon = Ic.plug) }
+            if (charge) row { SheetLine(stringResource(R.string.unplugged), if (c.running) stringResource(R.string.running) else Fmt.dateTime(c.endTs), icon = Ic.plug) }
+            row { SheetLine(stringResource(R.string.level), "${Fmt.n(c.socStart)} → ${Fmt.n(c.socEnd)} %", icon = Ic.battery) }
+            if (charge) row { SheetLine(stringResource(R.string.energy), Fmt.kwh(c.kwh), icon = Ic.bolt) }
+            if (charge) row { SheetLine(stringResource(R.string.battery_price), c.pricePerKwh?.let { Fmt.n(it * 100, 1) + " ct/kWh" } ?: "–", icon = Ic.euro) }
+            if (charge) {
+                val h = ((c.endTs ?: (System.currentTimeMillis() / 1000)) - c.startTs) / 3600.0
+                row { SheetLine(stringResource(R.string.duration), "%d h %02d min".format(h.toInt(), ((h - h.toInt()) * 60).toInt()), icon = Ic.clock) }
+                val avg = c.kwh?.takeIf { h > 0.1 && it > 0.1 }?.let { it / h }
+                if (avg != null) row { SheetLine(stringResource(R.string.avg_power), Fmt.n(avg, 1) + " kW", icon = Ic.gauge) }
+            }
+            row { SheetLine(stringResource(R.string.cost), Fmt.euro(c.cost), icon = Ic.coins) }
+            row { SheetLine(stringResource(R.string.row_odometer), Fmt.km(c.odometerKm), icon = Ic.gauge) }
+        }
+    }
+}
+
+/**
+ * All charging and refuelling sessions, laid out like the trips: three tiles for the last 30 days,
+ * then one card per calendar week (first one open) with the sessions by day.
+ */
+@Composable
+fun ChargesSheet(charges: List<Charge>, vm: app.plumen.ui.MainViewModel, onDismiss: () -> Unit) {
+    val p = P.c
+    var open by remember { mutableStateOf<Charge?>(null) }
+    val expanded = remember { mutableStateMapOf<Int, Boolean>() }
+    val weeks = remember(charges) { Stats.byWeek(charges.sortedByDescending { it.startTs }) { it.startTs } }
+    Sheet(stringResource(R.string.all_charges), onDismiss) {
+        if (weeks.isEmpty()) Txt(stringResource(R.string.no_charge_yet), color = p.muted, modifier = Modifier.padding(vertical = 16.dp))
+        else {
+            val since = System.currentTimeMillis() / 1000 - 30 * 86400L
+            val last30 = charges.filter { it.startTs >= since }
+            val sessions = last30.filter { it.kind == "charge" }
+            val cost = last30.mapNotNull { it.cost }
+            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                StatTile(stringResource(R.string.charges_30d), sessions.size.toString(), modifier = Modifier.weight(1f).fillMaxHeight())
+                StatTile(stringResource(R.string.energy), Fmt.kwh(sessions.mapNotNull { it.kwh }.sum(), 0), modifier = Modifier.weight(1f).fillMaxHeight())
+                StatTile(stringResource(R.string.cost), if (cost.isEmpty()) "–" else Fmt.euro(cost.sum()), modifier = Modifier.weight(1f).fillMaxHeight())
+            }
+        }
+        weeks.forEachIndexed { index, w ->
+            val key = w.year * 100 + w.week
+            val isOpen = expanded[key] ?: (index == 0)
+            val perDay = remember(w) { (0L..6L).map { d -> val day = w.from.plusDays(d); w.items.filter { Stats.date(it.startTs) == day }.sumOf { it.kwh ?: 0.0 } } }
+            val cost = w.items.mapNotNull { it.cost }
+            val n = w.items.count { it.kind == "charge" }
+            WeekCardShell(
+                w.week, w.from, w.to, isOpen, { expanded[key] = !isOpen },
+                total = Fmt.kwh(w.items.mapNotNull { it.kwh }.sum(), 1), perDay = perDay,
+                chips = {
+                    if (n > 0) WeekChip(chargesText(n))
+                    val refuels = w.items.size - n
+                    if (refuels > 0) WeekChip(stringResource(R.string.n_refuels, refuels))
+                    if (cost.isNotEmpty()) WeekChip(Fmt.euro(cost.sum()))
+                },
+            ) {
+                w.items.groupBy { Stats.date(it.startTs) }.forEach { (day, list) ->
+                    DayLabel(day)
+                    list.forEach { c -> ChargeEntry(c) { open = c } }
+                }
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+    }
+    open?.let { c -> ChargeSheet(c, vm) { open = null } }
+}
+
+/**
+ * One session in the week card: round icon (gold ring while charging), time from → to with a
+ * "running" pill, a bar from the level before (light) to the level after (green; fuel stays
+ * yellow), and energy and cost on the right.
+ */
+@Composable
+private fun ChargeEntry(c: Charge, onClick: () -> Unit) {
+    val p = P.c
+    val refuel = c.kind == "refuel"
+    val none = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    Divider()
+    Row(
+        Modifier.fillMaxWidth().clickable(interactionSource = none, indication = null, onClick = onClick).padding(vertical = 10.dp, horizontal = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            Modifier.size(34.dp).clip(CircleShape).border(1.5.dp, if (c.running) p.gold else p.border, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) { Icon(if (refuel) Ic.fuel else Ic.bolt, null, tint = if (c.running) p.gold else p.muted, modifier = Modifier.size(17.dp)) }
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Txt(Fmt.time(c.startTs), size = 14, weight = FontWeight.Medium, maxLines = 1)
+                if (!refuel) Txt(" → " + (if (c.running) "–" else Fmt.time(c.endTs)), size = 14, color = p.dim, maxLines = 1)
+                if (c.running) {
+                    Spacer(Modifier.width(6.dp))
+                    Box(
+                        Modifier.clip(RoundedCornerShape(10.dp)).background(p.gold.copy(alpha = 0.16f))
+                            .border(1.5.dp, p.gold, RoundedCornerShape(10.dp)).padding(horizontal = 8.dp),
+                    ) { Txt(stringResource(R.string.running), size = 11, color = p.gold, weight = FontWeight.SemiBold, maxLines = 1) }
+                }
+            }
+            Spacer(Modifier.height(6.dp))
+            SessionBar(c.socStart, c.socEnd, if (refuel) p.yellow else p.green)
+            Spacer(Modifier.height(3.dp))
+            Txt("${Fmt.n(c.socStart)} → ${Fmt.n(c.socEnd)} %", size = 11, color = p.dim, maxLines = 1)
+        }
+        Spacer(Modifier.width(12.dp))
+        Column(horizontalAlignment = Alignment.End) {
+            Txt(if (refuel) Fmt.euro(c.cost) else Fmt.kwh(c.kwh, 1), size = 15, weight = FontWeight.SemiBold, maxLines = 1)
+            if (!refuel) Txt(Fmt.euro(c.cost), size = 11, color = p.dim, maxLines = 1)
+        }
+    }
+}
+
+/** Level before (light) and what was added (colour) on one thin track, with the end dot of all bars. */
+@Composable
+private fun SessionBar(from: Double?, to: Double?, color: androidx.compose.ui.graphics.Color) {
+    val p = P.c
+    val empty = if (p.dark) p.surface else androidx.compose.ui.graphics.Color(0xFFD5D9DF)
+    val a = ((from ?: 0.0) / 100).toFloat().coerceIn(0f, 1f)
+    val b = ((to ?: from ?: 0.0) / 100).toFloat().coerceIn(a, 1f)
+    androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().height(6.dp)) {
+        val h = size.height; val r = androidx.compose.ui.geometry.CornerRadius(h / 2f)
+        drawRoundRect(empty, cornerRadius = r)
+        if (a > 0f) drawRoundRect(p.muted.copy(alpha = 0.35f), size = androidx.compose.ui.geometry.Size(size.width * b, h), cornerRadius = r)
+        if (b > a) drawRoundRect(color, androidx.compose.ui.geometry.Offset(size.width * a, 0f), androidx.compose.ui.geometry.Size(size.width * (b - a), h), r)
+        if (b < 0.97f) drawCircle(p.gold, 2.dp.toPx(), androidx.compose.ui.geometry.Offset(size.width - h / 2f, h / 2f))
+    }
+}
+
+/**
+ * Classic charge curve: battery % along the bottom, charging power (kW) on the right, the energy
+ * charged so far under the percentages and the charge limit as a dashed line. The points are the
+ * polls during the charge (the car gives no second-by-second values).
+ */
+@Composable
+private fun ChargeCurve(samples: List<Pair<Long, Double>>, capacity: Double?, limit: Int) {
+    val p = P.c
+    // power between two polls = energy added / time
+    val pts = samples.zipWithNext { a, b ->
+        val dh = (b.first - a.first) / 3600.0
+        val kw = if (capacity != null && dh > 0.01) ((b.second - a.second).coerceAtLeast(0.0) / 100 * capacity / dh).coerceIn(0.0, 350.0) else 0.0
+        b.second to kw
+    }.let { list -> listOf(samples.first().second to (list.firstOrNull()?.second ?: 0.0)) + list }
+    val maxKw = (pts.maxOf { it.second }.coerceAtLeast(1.0) / 2).let { kotlin.math.ceil(it) * 2 } // even steps
+    val startSoc = samples.first().second
+    val textMeasurer = androidx.compose.ui.text.rememberTextMeasurer()
+    val dim = p.dim; val line = p.border; val green = p.green; val act = p.active
+    app.plumen.ui.Card(padding = 12.dp) {
+        androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().height(170.dp)) {
+            val l = 4.dp.toPx(); val r = 40.dp.toPx(); val t = 10.dp.toPx(); val b = 38.dp.toPx()
+            val w = size.width - l - r; val h = size.height - t - b
+            fun x(soc: Double) = l + ((soc - 20) / 80).toFloat().coerceIn(0f, 1f) * w
+            fun y(kw: Double) = t + (1 - (kw / maxKw)).toFloat() * h
+            val small = androidx.compose.ui.text.TextStyle(fontSize = androidx.compose.ui.unit.TextUnit(10f, androidx.compose.ui.unit.TextUnitType.Sp), color = dim)
+            for (i in 0..4) {
+                val kw = maxKw * i / 4
+                drawLine(line, androidx.compose.ui.geometry.Offset(l, y(kw)), androidx.compose.ui.geometry.Offset(l + w, y(kw)), 1f)
+                drawText(textMeasurer, Fmt.n(kw, 0) + " kW", androidx.compose.ui.geometry.Offset(l + w + 6.dp.toPx(), y(kw) - 7.dp.toPx()), small)
+            }
+            for (soc in listOf(20, 40, 60, 80, 100)) {
+                val lay = textMeasurer.measure("$soc%", small)
+                drawText(lay, topLeft = androidx.compose.ui.geometry.Offset(x(soc.toDouble()) - lay.size.width / 2f, t + h + 6.dp.toPx()))
+                if (capacity != null && soc > startSoc && soc <= pts.last().first + 0.5) {
+                    val k = textMeasurer.measure("+" + Fmt.n((soc - startSoc) / 100 * capacity, 0) + " kWh", small.copy(fontSize = androidx.compose.ui.unit.TextUnit(9f, androidx.compose.ui.unit.TextUnitType.Sp)))
+                    drawText(k, topLeft = androidx.compose.ui.geometry.Offset(x(soc.toDouble()) - k.size.width / 2f, t + h + 20.dp.toPx()))
+                }
+            }
+            val path = androidx.compose.ui.graphics.Path()
+            pts.forEachIndexed { i, (soc, kw) -> if (i == 0) path.moveTo(x(soc), y(kw)) else path.lineTo(x(soc), y(kw)) }
+            val area = androidx.compose.ui.graphics.Path().apply {
+                addPath(path); lineTo(x(pts.last().first), y(0.0)); lineTo(x(pts.first().first), y(0.0)); close()
+            }
+            drawPath(area, green.copy(alpha = 0.16f))
+            drawPath(path, green, style = androidx.compose.ui.graphics.drawscope.Stroke(2.2.dp.toPx(), join = androidx.compose.ui.graphics.StrokeJoin.Round))
+            pts.forEach { (soc, kw) -> drawCircle(green, 2.2.dp.toPx(), androidx.compose.ui.geometry.Offset(x(soc), y(kw))) }
+            if (limit in 21..99) {
+                drawLine(act, androidx.compose.ui.geometry.Offset(x(limit.toDouble()), t), androidx.compose.ui.geometry.Offset(x(limit.toDouble()), t + h), 2.dp.toPx(),
+                    pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(6f, 6f)))
+            }
+        }
+    }
+}

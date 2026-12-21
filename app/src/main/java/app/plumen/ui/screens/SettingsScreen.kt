@@ -1,0 +1,924 @@
+package app.plumen.ui.screens
+
+import androidx.activity.BackEventCompat
+import androidx.activity.compose.PredictiveBackHandler
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.graphics.graphicsLayer
+import kotlin.coroutines.cancellation.CancellationException
+import kotlinx.coroutines.launch
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings as AndroidSettings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.border
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.plumen.BuildConfig
+import app.plumen.MainActivity
+import app.plumen.R
+import app.plumen.api.Countries
+import app.plumen.api.LoginState
+import app.plumen.data.KwhCorrection
+import app.plumen.data.PriceMode
+import app.plumen.data.Language
+import app.plumen.data.ThemeMode
+import app.plumen.remote.RemoteBlock
+import app.plumen.ui.Card
+import app.plumen.ui.Chip
+import app.plumen.ui.Divider
+import app.plumen.ui.Field
+import app.plumen.ui.Fmt
+import app.plumen.ui.Ic
+import app.plumen.ui.KeyValueLine
+import app.plumen.ui.ListRow
+import app.plumen.ui.MainViewModel
+import app.plumen.ui.P
+import app.plumen.ui.PButton
+import app.plumen.ui.Segmented
+import app.plumen.ui.SectionLabel
+import app.plumen.ui.ToggleRow
+import app.plumen.ui.Txt
+import app.plumen.ui.BottomBarSpace
+import app.plumen.ui.AppLock
+import app.plumen.ui.Sheet
+import app.plumen.ui.SheetCard
+import app.plumen.ui.SheetLine
+import app.plumen.ui.StepSlider
+import app.plumen.data.LockMode
+import coil.compose.AsyncImage
+import java.io.File
+
+enum class SettingsPage(val title: Int) {
+    CONNECTION(R.string.set_connection), REMOTE(R.string.set_remote), CLOUD(R.string.set_cloud),
+    VEHICLE(R.string.set_vehicle), WEATHER(R.string.weather), PRICES(R.string.set_prices), BATTERY(R.string.set_battery),
+    NOTIFICATIONS(R.string.set_notifications), APP(R.string.set_app), UPDATES(R.string.set_updates), ABOUT(R.string.set_about),
+    BACKUP(R.string.set_backup), SECURITY(R.string.set_security),
+}
+
+/**
+ * Settings menu and its sub-pages. Going back works like Android 16: while the back gesture is
+ * swiped from the screen edge, the sub-page follows the finger and the menu becomes visible behind
+ * it; letting go finishes the slide (or springs back if the gesture is cancelled). Opening a page
+ * slides it in from the right.
+ */
+@Composable
+fun SettingsScreen(vm: MainViewModel, page: SettingsPage?, active: Boolean, navigate: (SettingsPage?) -> Unit) {
+    val p = P.c
+    val scope = rememberCoroutineScope()
+    var shown by remember { mutableStateOf(page) }
+    val slide = remember { Animatable(if (page != null) 0f else 1f) }   // 0 = page fully shown, 1 = slid away
+    var dir by remember { mutableFloatStateOf(1f) }                     // +1 slides to the right, -1 to the left
+    val menuScroll = rememberScrollState()
+    LaunchedEffect(page) {
+        if (page != null) {
+            if (shown != page || slide.value > 0f) {
+                shown = page; dir = 1f
+                slide.snapTo(1f)
+                slide.animateTo(0f, tween(340, easing = FastOutSlowInEasing))
+            }
+        } else if (shown != null) {
+            slide.animateTo(1f, tween(260, easing = FastOutSlowInEasing))
+            shown = null
+        }
+    }
+    PredictiveBackHandler(enabled = active && page != null) { events ->
+        try {
+            events.collect { e ->
+                dir = if (e.swipeEdge == BackEventCompat.EDGE_RIGHT) -1f else 1f
+                slide.snapTo(e.progress * 0.85f)
+            }
+            navigate(null)
+        } catch (e: CancellationException) {
+            scope.launch { slide.animateTo(0f, tween(220, easing = FastOutSlowInEasing)) }
+            throw e
+        }
+    }
+
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val w = constraints.maxWidth.toFloat()
+        val k = slide.value
+        val current = shown
+        if (current == null || k > 0f) {
+            // the previous page (menu), waiting behind with a little parallax
+            Column(
+                Modifier.fillMaxSize()
+                    .graphicsLayer { translationX = -dir * (1f - k) * w * 0.22f; alpha = if (current == null) 1f else 0.55f + 0.45f * k }
+                    .verticalScroll(menuScroll).padding(horizontal = 8.dp),
+            ) {
+                Txt(stringResource(R.string.tab_settings), size = 26, weight = FontWeight.SemiBold, modifier = Modifier.padding(top = 22.dp, bottom = 14.dp))
+                SettingsMenu(vm, navigate)
+                BottomBarSpace()
+            }
+        }
+        if (current != null) {
+            val corner = (k * 4f).coerceAtMost(1f) * 28f
+            Column(
+                Modifier.fillMaxSize()
+                    .graphicsLayer {
+                        translationX = dir * k * w
+                        val sc = 1f - 0.06f * (k * 2f).coerceAtMost(1f)
+                        scaleX = sc; scaleY = sc
+                        shape = RoundedCornerShape(corner.dp); clip = corner > 0f
+                        shadowElevation = if (k > 0f) 16.dp.toPx() else 0f
+                    }
+                    .background(p.background)
+                    .verticalScroll(rememberScrollState()).padding(horizontal = 8.dp),
+            ) {
+                Row(Modifier.padding(top = 18.dp, bottom = 14.dp).clickable { navigate(null) }, verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Ic.back, stringResource(R.string.back), tint = p.muted, modifier = Modifier.size(24.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Txt(stringResource(current.title), size = 22, weight = FontWeight.SemiBold)
+                }
+                when (current) {
+                    SettingsPage.CONNECTION -> ConnectionPage(vm)
+                    SettingsPage.REMOTE -> RemotePage(vm)
+                    SettingsPage.CLOUD -> CloudPage(vm)
+                    SettingsPage.VEHICLE -> VehiclePage(vm)
+                    SettingsPage.WEATHER -> { val st by vm.settings.collectAsStateWithLifecycle(); WeatherSettings(vm, st) }
+                    SettingsPage.PRICES -> PricesPage(vm)
+                    SettingsPage.BATTERY -> BatteryPage(vm)
+                    SettingsPage.NOTIFICATIONS -> NotificationsPage(vm)
+                    SettingsPage.APP -> AppPage(vm)
+                    SettingsPage.UPDATES -> UpdatesPage(vm)
+                    SettingsPage.ABOUT -> AboutPage(vm)
+                    SettingsPage.BACKUP -> BackupPage(vm)
+                    SettingsPage.SECURITY -> SecurityPage(vm)
+                }
+                BottomBarSpace()
+            }
+        }
+    }
+}
+
+@Composable
+private fun SettingsMenu(vm: MainViewModel, navigate: (SettingsPage) -> Unit) {
+    val p = P.c
+    val login by vm.loginState.collectAsStateWithLifecycle()
+    val remote by vm.remote.collectAsStateWithLifecycle()
+    val s by vm.settings.collectAsStateWithLifecycle()
+    if (s.demo) {
+        Card(padding = 8.dp) {
+            ListRow(Ic.close, stringResource(R.string.end_demo), sub = stringResource(R.string.end_demo_sub), chevron = false) { vm.setDemo(false) }
+        }
+        Spacer(Modifier.height(12.dp))
+    }
+    Card(padding = 8.dp) {
+        ListRow(
+            Ic.link, stringResource(R.string.set_connection),
+            value = stringResource(when (login) { LoginState.OK -> R.string.connected; LoginState.EXPIRED -> R.string.expired; LoginState.NONE -> R.string.not_connected }),
+            valueColor = when (login) { LoginState.OK -> p.green; LoginState.EXPIRED -> p.red; LoginState.NONE -> p.muted },
+        ) { navigate(SettingsPage.CONNECTION) }
+        Divider()
+        ListRow(
+            Ic.remote, stringResource(R.string.set_remote),
+            value = stringResource(when (remote.block) { RemoteBlock.NONE -> R.string.ready; RemoteBlock.REJECTED -> R.string.rejected; else -> R.string.not_set_up }),
+            valueColor = when (remote.block) { RemoteBlock.NONE -> p.green; RemoteBlock.REJECTED -> p.red; else -> p.muted },
+        ) { navigate(SettingsPage.REMOTE) }
+        Divider()
+        ListRow(Ic.cloud, stringResource(R.string.set_cloud)) { navigate(SettingsPage.CLOUD) }
+    }
+    Spacer(Modifier.height(12.dp))
+    Card(padding = 8.dp) {
+        ListRow(Ic.image, stringResource(R.string.set_vehicle)) { navigate(SettingsPage.VEHICLE) }
+        Divider()
+        ListRow(Ic.cloudSun, stringResource(R.string.weather), value = if (s.weatherOn) s.weatherPlace.ifEmpty { stringResource(R.string.weather_choose_place) } else stringResource(R.string.off)) { navigate(SettingsPage.WEATHER) }
+        Divider()
+        val ev by vm.repo.evcc.collectAsStateWithLifecycle()
+        ListRow(Ic.euro, stringResource(R.string.set_prices), value = if (s.evccOn) {
+            // evcc is the price source: show it with its current price
+            "evcc" + (ev.price?.let { " · " + Fmt.n(it * 100, 1) + " ct/kWh" } ?: "")
+        } else when (s.priceMode) {
+            PriceMode.FIXED -> Fmt.n(s.electricityPrice, 2) + " €/kWh"
+            PriceMode.TARIFF -> stringResource(R.string.price_tariff)
+            PriceMode.DYNAMIC -> stringResource(R.string.price_dynamic)
+        }) { navigate(SettingsPage.PRICES) }
+        Divider()
+        ListRow(Ic.battery, stringResource(R.string.set_battery)) { navigate(SettingsPage.BATTERY) }
+        Divider()
+        ListRow(Ic.bell, stringResource(R.string.set_notifications)) { navigate(SettingsPage.NOTIFICATIONS) }
+        Divider()
+        ListRow(Ic.shield, stringResource(R.string.set_security), value = stringResource(if (s.lockMode == LockMode.OFF) R.string.off else R.string.on)) { navigate(SettingsPage.SECURITY) }
+        Divider()
+        ListRow(Ic.archive, stringResource(R.string.set_backup)) { navigate(SettingsPage.BACKUP) }
+        Divider()
+        ListRow(Ic.sliders, stringResource(R.string.set_app)) { navigate(SettingsPage.APP) }
+        Divider()
+        val upd by vm.updateUi.collectAsStateWithLifecycle()
+        ListRow(
+            Ic.download, stringResource(R.string.set_updates),
+            value = if (upd.release != null) stringResource(R.string.update_available) else BuildConfig.VERSION_NAME,
+            valueColor = if (upd.release != null) p.gold else p.muted,
+        ) { navigate(SettingsPage.UPDATES) }
+    }
+    Spacer(Modifier.height(12.dp))
+    Card(padding = 8.dp) {
+        ListRow(Ic.info, stringResource(R.string.set_about)) { navigate(SettingsPage.ABOUT) }
+    }
+}
+
+// ---------------- Peugeot connection ----------------
+
+@Composable
+private fun ConnectionPage(vm: MainViewModel) {
+    val p = P.c
+    val ctx = LocalContext.current
+    val login by vm.loginState.collectAsStateWithLifecycle()
+    val s by vm.settings.collectAsStateWithLifecycle()
+    val refreshing by vm.refreshing.collectAsStateWithLifecycle()
+    var code by remember { mutableStateOf("") }
+
+    Card {
+        KeyValueLine(stringResource(R.string.state), stringResource(when (login) { LoginState.OK -> R.string.connected; LoginState.EXPIRED -> R.string.expired; LoginState.NONE -> R.string.not_connected }))
+        if (vm.repo.auth.account.isNotEmpty()) KeyValueLine(stringResource(R.string.account), vm.repo.auth.account)
+        KeyValueLine(stringResource(R.string.brand), vm.repo.auth.brand.label)
+    }
+    Spacer(Modifier.height(12.dp))
+    SectionLabel(stringResource(R.string.country))
+    app.plumen.ui.ChipFlow {
+        Countries.all.forEach { c -> Chip(c.code.uppercase(), s.country == c.code) { vm.update { it.copy(country = c.code) } } }
+    }
+    Spacer(Modifier.height(14.dp))
+    SectionLabel(stringResource(R.string.login_steps))
+    Card {
+        Txt(stringResource(R.string.login_step1), size = 14, color = p.muted)
+        Spacer(Modifier.height(10.dp))
+        PButton(stringResource(R.string.open_login), Modifier.fillMaxWidth(), icon = Ic.link) {
+            runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(vm.repo.auth.authorizeUrl()))) }
+        }
+        Spacer(Modifier.height(14.dp))
+        Txt(stringResource(R.string.login_step2), size = 14, color = p.muted)
+        Spacer(Modifier.height(10.dp))
+        Field(code, { code = it }, stringResource(R.string.code_or_url), singleLine = false)
+        Spacer(Modifier.height(10.dp))
+        PButton(stringResource(if (refreshing) R.string.connecting else R.string.connect_button), Modifier.fillMaxWidth(), enabled = code.isNotBlank() && !refreshing) {
+            vm.connect(code); code = ""
+        }
+        Spacer(Modifier.height(8.dp))
+        Txt(stringResource(R.string.login_note), size = 12, color = p.dim)
+    }
+    if (login != LoginState.NONE) {
+        Spacer(Modifier.height(14.dp))
+        PButton(stringResource(R.string.disconnect), Modifier.fillMaxWidth()) { vm.disconnect() }
+    }
+    Spacer(Modifier.height(14.dp))
+    Card(padding = 8.dp) {
+        ToggleRow(stringResource(R.string.demo_mode), stringResource(R.string.demo_mode_sub), s.demo) { vm.setDemo(it) }
+    }
+}
+
+// ---------------- remote control (SMS + PIN) ----------------
+
+@Composable
+private fun RemotePage(vm: MainViewModel) {
+    val p = P.c
+    val remote by vm.remote.collectAsStateWithLifecycle()
+    val login by vm.loginState.collectAsStateWithLifecycle()
+    var sms by remember { mutableStateOf("") }
+    var pin by remember { mutableStateOf("") }
+    LaunchedEffect(Unit) { vm.updateRemoteInfo() }
+
+    Card {
+        KeyValueLine(stringResource(R.string.state), stringResource(when (remote.block) {
+            RemoteBlock.NONE -> R.string.ready; RemoteBlock.REJECTED -> R.string.rejected
+            RemoteBlock.NOT_CONNECTED -> R.string.not_connected; RemoteBlock.NOT_SET_UP -> R.string.not_set_up
+        }))
+        KeyValueLine(stringResource(R.string.codes_today), "${remote.codesToday} / 6")
+        Txt(stringResource(R.string.remote_explain), size = 12, color = p.dim, modifier = Modifier.padding(top = 6.dp))
+    }
+    if (login != LoginState.OK) {
+        Spacer(Modifier.height(12.dp))
+        Txt(stringResource(R.string.remote_need_login), color = p.muted)
+        return
+    }
+    Spacer(Modifier.height(14.dp))
+    SectionLabel(stringResource(if (remote.block == RemoteBlock.NONE) R.string.remote_redo else R.string.remote_setup))
+    Card {
+        Txt(stringResource(R.string.remote_step1), size = 14, color = p.muted)
+        Spacer(Modifier.height(10.dp))
+        PButton(stringResource(R.string.request_sms), Modifier.fillMaxWidth()) { vm.requestSms() }
+        Spacer(Modifier.height(14.dp))
+        Txt(stringResource(R.string.remote_step2), size = 14, color = p.muted)
+        Spacer(Modifier.height(10.dp))
+        Field(sms, { sms = it.trim() }, stringResource(R.string.sms_code))
+        Spacer(Modifier.height(8.dp))
+        Field(pin, { v -> pin = v.filter { it.isDigit() }.take(4) }, stringResource(R.string.app_pin), secret = true, number = true)
+        Spacer(Modifier.height(10.dp))
+        PButton(stringResource(R.string.activate), Modifier.fillMaxWidth(), enabled = sms.length >= 4 && pin.length == 4) {
+            vm.activateRemote(sms, pin) { sms = ""; pin = "" }
+        }
+        Spacer(Modifier.height(8.dp))
+        Txt(stringResource(R.string.secrets_note), size = 12, color = p.dim)
+    }
+    if (remote.block != RemoteBlock.NOT_SET_UP) {
+        Spacer(Modifier.height(14.dp))
+        PButton(stringResource(R.string.remote_reset), Modifier.fillMaxWidth()) { vm.resetRemote() }
+    }
+    val st by vm.settings.collectAsStateWithLifecycle()
+    if (st.unsupported.isNotEmpty()) {
+        Spacer(Modifier.height(14.dp))
+        Txt(stringResource(R.string.hidden_functions, st.unsupported.size), size = 12, color = p.dim)
+        Spacer(Modifier.height(8.dp))
+        PButton(stringResource(R.string.show_hidden_functions), Modifier.fillMaxWidth()) { vm.showHiddenCommands() }
+    }
+}
+
+// ---------------- cloud data (raw API answers) ----------------
+
+@Composable
+private fun CloudPage(vm: MainViewModel) {
+    val p = P.c
+    val ctx = LocalContext.current
+    val s by vm.settings.collectAsStateWithLifecycle()
+    val vid = s.selectedVehicleId
+    val keys = listOf(
+        R.string.cloud_status to "raw:status:$vid",
+        R.string.cloud_maintenance to "maintenance:$vid",
+        R.string.cloud_vehicles to "vehicles",
+        R.string.cloud_import to "import_result:$vid",
+        R.string.cloud_last_command to "last_command",
+    )
+    var shown by remember { mutableStateOf<Pair<String, String?>?>(null) }
+    var loadKey by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(loadKey) { loadKey?.let { k -> shown = k to vm.raw(k) } }
+
+    Txt(stringResource(R.string.cloud_explain), size = 13, color = p.muted)
+    Spacer(Modifier.height(12.dp))
+    Card(padding = 8.dp) {
+        keys.forEachIndexed { i, (label, key) ->
+            if (i > 0) Divider()
+            ListRow(Ic.cloud, stringResource(label), value = if (shown?.first == key) stringResource(R.string.selected) else null) { loadKey = key }
+        }
+    }
+    Spacer(Modifier.height(12.dp))
+    PButton(stringResource(R.string.import_history), Modifier.fillMaxWidth(), icon = Ic.download) { vm.importTrips() }
+    shown?.let { (key, value) ->
+        Spacer(Modifier.height(12.dp))
+        Card {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Txt(key, size = 12, color = p.dim, modifier = Modifier.weight(1f))
+                Icon(Ic.copy, stringResource(R.string.copy), tint = p.muted, modifier = Modifier.size(22.dp).clickable {
+                    val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                    cm.setPrimaryClip(ClipData.newPlainText(key, value.orEmpty()))
+                })
+            }
+            Spacer(Modifier.height(8.dp))
+            androidx.compose.material3.Text(
+                value?.let { pretty(it) } ?: stringResource(R.string.no_data),
+                fontFamily = FontFamily.Monospace, fontSize = 11.sp, color = p.muted,
+                modifier = Modifier.horizontalScroll(rememberScrollState()),
+            )
+        }
+    }
+}
+
+private fun pretty(raw: String): String = runCatching {
+    val el = app.plumen.core.AppJson.parseToJsonElement(raw)
+    kotlinx.serialization.json.Json { prettyPrint = true }.encodeToString(kotlinx.serialization.json.JsonElement.serializer(), el)
+}.getOrDefault(raw).take(20000)
+
+// ---------------- vehicle image & logo ----------------
+
+@Composable
+private fun VehiclePage(vm: MainViewModel) {
+    val p = P.c
+    val s by vm.settings.collectAsStateWithLifecycle()
+    val vehicles by vm.vehicles.collectAsStateWithLifecycle()
+    val pictures = vehicles.firstOrNull { it.id == s.selectedVehicleId }?.pictures.orEmpty()
+    val pick = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri -> if (uri != null) vm.saveLogo(uri) }
+
+    SectionLabel(stringResource(R.string.vehicle_image))
+    if (pictures.isEmpty()) Txt(stringResource(R.string.no_pictures), color = p.muted)
+    pictures.chunked(2).forEachIndexed { row, pair ->
+        Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            pair.forEachIndexed { col, url ->
+                val idx = row * 2 + col
+                val on = idx == s.imageIndex
+                AsyncImage(
+                    app.plumen.ui.carPictureUrl(url), null,
+                    Modifier.weight(1f).height(90.dp).clip(RoundedCornerShape(12.dp))
+                        .border(1.5.dp, if (on) p.gold else p.border, RoundedCornerShape(12.dp))
+                        .clickable { vm.update { it.copy(imageIndex = idx) } },
+                    contentScale = ContentScale.Fit,
+                )
+            }
+            if (pair.size == 1) Spacer(Modifier.weight(1f))
+        }
+    }
+    Txt(stringResource(R.string.pictures_note), size = 12, color = p.dim)
+    Spacer(Modifier.height(16.dp))
+    // Picture while plugged in: chosen separately, then the charging flap is marked once by a tap.
+    SectionLabel(stringResource(R.string.charge_image))
+    if (pictures.isNotEmpty()) {
+        Txt(stringResource(R.string.charge_image_hint), size = 12, color = p.dim)
+        Spacer(Modifier.height(8.dp))
+        pictures.chunked(2).forEachIndexed { row, pair ->
+            Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                pair.forEachIndexed { col, url ->
+                    val idx = row * 2 + col
+                    val on = idx == s.chargeImageIndex
+                    AsyncImage(
+                        app.plumen.ui.carPictureUrl(url), null,
+                        Modifier.weight(1f).height(90.dp).clip(RoundedCornerShape(12.dp))
+                            .border(1.5.dp, if (on) p.gold else p.border, RoundedCornerShape(12.dp))
+                            .clickable { vm.update { it.copy(chargeImageIndex = if (on) -1 else idx, chargePortX = -1f, chargePortY = -1f, chargeFlap = "") } },
+                        contentScale = ContentScale.Fit,
+                    )
+                }
+                if (pair.size == 1) Spacer(Modifier.weight(1f))
+            }
+        }
+        if (s.chargeImageIndex in pictures.indices) {
+            Spacer(Modifier.height(8.dp))
+            Card(padding = 12.dp) {
+                app.plumen.ui.FlapEditor(pictures[s.chargeImageIndex], s.chargeFlap) { f ->
+                    val c = app.plumen.ui.flapCentre(app.plumen.ui.parseFlap(f))
+                    vm.update { it.copy(chargeFlap = f, chargePortX = c.x, chargePortY = c.y) }
+                }
+            }
+        }
+    }
+    Spacer(Modifier.height(16.dp))
+    SectionLabel(stringResource(R.string.logo))
+    Card {
+        if (s.logoPath.isNotEmpty()) {
+            AsyncImage(File(s.logoPath.substringBefore("?")), null, Modifier.height(48.dp).fillMaxWidth(), contentScale = ContentScale.Fit)
+            Spacer(Modifier.height(10.dp))
+        } else {
+            Txt(stringResource(R.string.logo_text_default, vm.repo.auth.brand.label), size = 13, color = p.muted)
+            Spacer(Modifier.height(10.dp))
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            PButton(stringResource(R.string.logo_upload), Modifier.weight(1f), icon = Ic.image) { pick.launch("image/*") }
+            if (s.logoPath.isNotEmpty()) PButton(stringResource(R.string.remove), Modifier.weight(1f)) { vm.saveLogo(null) }
+        }
+        Spacer(Modifier.height(8.dp))
+        Txt(stringResource(R.string.logo_note), size = 12, color = p.dim)
+    }
+}
+
+// ---------------- prices ----------------
+
+@Composable
+private fun PricesPage(vm: MainViewModel) {
+    val p = P.c
+    val s by vm.settings.collectAsStateWithLifecycle()
+    val ctx = LocalContext.current
+    var el by remember { mutableStateOf(Fmt.n(s.electricityPrice, 2)) }
+    var low by remember { mutableStateOf(Fmt.n(s.lowPrice, 2)) }
+    var markup by remember { mutableStateOf(Fmt.n(s.dynamicMarkup, 2)) }
+    var fuel by remember { mutableStateOf(Fmt.n(s.fuelPrice, 2)) }
+    var now by remember { mutableStateOf<Double?>(null) }
+    LaunchedEffect(s.priceMode, s.electricityPrice, s.lowPrice, s.lowFrom, s.lowTo, s.dynamicMarkup) {
+        now = runCatching { vm.repo.priceNow() }.getOrNull()
+    }
+    fun hm(m: Int) = "%02d:%02d".format(m / 60, m % 60)
+    var picking by remember { mutableStateOf<Triple<String, Int, (Int) -> Unit>?>(null) }
+    picking?.let { (title, start, set) ->
+        app.plumen.ui.TimeWheelDialog(title, start / 60, start % 60, onDismiss = { picking = null }) { h, m, _ -> picking = null; set(h * 60 + m) }
+    }
+    val fromTitle = stringResource(R.string.low_from_title)
+    val toTitle = stringResource(R.string.low_to_title)
+
+    SectionLabel(stringResource(R.string.electricity))
+    // Source: manual prices or evcc (home Wi-Fi only; manual prices stay as the fallback)
+    Segmented(listOf(false to stringResource(R.string.source_manual), true to "evcc"), s.evccOn) { v -> vm.update { it.copy(evccOn = v) } }
+    Spacer(Modifier.height(10.dp))
+    if (s.evccOn) EvccCard(vm, s) else {
+    Segmented(
+        listOf(PriceMode.FIXED to stringResource(R.string.price_fixed), PriceMode.TARIFF to stringResource(R.string.price_tariff), PriceMode.DYNAMIC to stringResource(R.string.price_dynamic)),
+        s.priceMode,
+    ) { v -> vm.update { it.copy(priceMode = v) } }
+    Spacer(Modifier.height(10.dp))
+    Card {
+        when (s.priceMode) {
+            PriceMode.FIXED ->
+                Field(el, { v -> el = v; num(v)?.let { d -> vm.update { it.copy(electricityPrice = d) } } }, stringResource(R.string.price_electricity), number = true)
+            PriceMode.TARIFF -> {
+                Field(el, { v -> el = v; num(v)?.let { d -> vm.update { it.copy(electricityPrice = d) } } }, stringResource(R.string.price_high), number = true)
+                Spacer(Modifier.height(10.dp))
+                Field(low, { v -> low = v; num(v)?.let { d -> vm.update { it.copy(lowPrice = d) } } }, stringResource(R.string.price_low), number = true)
+                Spacer(Modifier.height(10.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    PButton(stringResource(R.string.low_from, hm(s.lowFrom)), Modifier.weight(1f), icon = Ic.clock) { picking = Triple(fromTitle, s.lowFrom) { m: Int -> vm.update { it.copy(lowFrom = m) } } }
+                    PButton(stringResource(R.string.low_to, hm(s.lowTo)), Modifier.weight(1f), icon = Ic.clock) { picking = Triple(toTitle, s.lowTo) { m: Int -> vm.update { it.copy(lowTo = m) } } }
+                }
+                Spacer(Modifier.height(8.dp))
+                Txt(stringResource(R.string.price_tariff_note), size = 12, color = p.dim)
+            }
+            PriceMode.DYNAMIC -> {
+                Field(markup, { v -> markup = v; num(v)?.let { d -> vm.update { it.copy(dynamicMarkup = d) } } }, stringResource(R.string.price_markup), number = true)
+                Spacer(Modifier.height(8.dp))
+                Txt(stringResource(R.string.price_dynamic_note), size = 12, color = p.dim)
+            }
+        }
+        Spacer(Modifier.height(10.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Txt(stringResource(R.string.price_now), size = 14, color = p.muted, modifier = Modifier.weight(1f))
+            Txt(now?.let { Fmt.n(it * 100, 1) + " ct/kWh" } ?: "–", size = 14, weight = FontWeight.Medium)
+        }
+    }
+    }
+    Spacer(Modifier.height(16.dp))
+    SectionLabel(stringResource(R.string.fuel_kind))
+    Card {
+        Field(fuel, { v -> fuel = v; num(v)?.let { d -> vm.update { it.copy(fuelPrice = d) } } }, stringResource(R.string.price_fuel), number = true)
+    }
+    Txt(stringResource(R.string.prices_note), size = 12, color = p.dim, modifier = Modifier.padding(top = 8.dp, start = 4.dp))
+}
+
+// ---------------- battery & energy ----------------
+
+@Composable
+private fun BatteryPage(vm: MainViewModel) {
+    val p = P.c
+    val s by vm.settings.collectAsStateWithLifecycle()
+    val status by vm.status.collectAsStateWithLifecycle()
+    var kwh by remember { mutableStateOf(if (s.batteryKwh > 0) Fmt.n(s.batteryKwh, 1) else "") }
+
+    SectionLabel(stringResource(R.string.kwh_correction))
+    Segmented(
+        listOf(KwhCorrection.AUTOMATIC to stringResource(R.string.automatic), KwhCorrection.ON to stringResource(R.string.on), KwhCorrection.OFF to stringResource(R.string.off)),
+        s.kwhCorrection,
+    ) { v -> vm.update { it.copy(kwhCorrection = v) } }
+    Txt(stringResource(R.string.kwh_correction_note), size = 12, color = p.dim, modifier = Modifier.padding(top = 6.dp))
+    Spacer(Modifier.height(16.dp))
+    app.plumen.ui.LimitSlider(stringResource(R.string.charge_limit), s.chargeLimit) { v -> vm.update { it.copy(chargeLimit = v) } }
+    Txt(stringResource(R.string.charge_limit_hint), size = 12, color = p.dim, modifier = Modifier.padding(top = 6.dp))
+    Spacer(Modifier.height(16.dp))
+    SectionLabel(stringResource(R.string.battery_size))
+    Card {
+        Field(kwh, { v -> kwh = v; vm.update { it.copy(batteryKwh = num(v) ?: 0.0) } }, stringResource(R.string.battery_size_field), number = true)
+        Spacer(Modifier.height(8.dp))
+        Txt(stringResource(R.string.battery_size_note, Fmt.kwh(status?.energyCapacityKwh)), size = 12, color = p.dim)
+    }
+    Spacer(Modifier.height(16.dp))
+    SectionLabel(stringResource(R.string.merge_trips))
+    Segmented(listOf(0 to stringResource(R.string.off), 5 to "5", 15 to "15", 30 to "30"), s.mergePauseMinutes) { v -> vm.update { it.copy(mergePauseMinutes = v) } }
+    Txt(stringResource(R.string.merge_trips_note), size = 12, color = p.dim, modifier = Modifier.padding(top = 6.dp))
+}
+
+// ---------------- notifications ----------------
+
+@Composable
+private fun NotificationsPage(vm: MainViewModel) {
+    val ctx = LocalContext.current
+    val s by vm.settings.collectAsStateWithLifecycle()
+    Card(padding = 8.dp) {
+        ToggleRow(stringResource(R.string.live_charging), stringResource(R.string.live_charging_sub), s.liveCharging) { v -> vm.update { it.copy(liveCharging = v) } }
+        Divider()
+        ToggleRow(stringResource(R.string.notify_charging), stringResource(R.string.notify_charging_sub), s.notifyCharging) { v -> vm.update { it.copy(notifyCharging = v) } }
+        Divider()
+        ToggleRow(stringResource(R.string.notify_alerts), stringResource(R.string.notify_alerts_sub), s.notifyAlerts) { v -> vm.update { it.copy(notifyAlerts = v) } }
+        Divider()
+        ToggleRow(stringResource(R.string.auto_wake), stringResource(R.string.auto_wake_sub), s.autoWake) { v -> vm.update { it.copy(autoWake = v) } }
+    }
+    Spacer(Modifier.height(14.dp))
+    SectionLabel(stringResource(R.string.reminders))
+    Card(padding = 8.dp) {
+        ToggleRow(stringResource(R.string.rem_low), stringResource(R.string.rem_low_sub, s.remindLowPct, s.remindLowHour), s.remindLow) { v -> vm.update { it.copy(remindLow = v) } }
+        if (s.remindLow) {
+            Column(Modifier.padding(horizontal = 4.dp)) {
+                StepSlider(stringResource(R.string.rem_low_limit), s.remindLowPct, remember { (10..50 step 5).toList() }, { "$it %" }) { v -> vm.update { it.copy(remindLowPct = v) } }
+                StepSlider(stringResource(R.string.rem_low_from), s.remindLowHour, remember { (16..23).toList() }, { "$it:00" }) { v -> vm.update { it.copy(remindLowHour = v) } }
+            }
+            ToggleRow(stringResource(R.string.rem_low_home), stringResource(R.string.rem_low_home_sub), s.remindLowHome) { v -> vm.update { it.copy(remindLowHome = v) } }
+        }
+        Divider()
+        ToggleRow(stringResource(R.string.rem_limit), stringResource(R.string.rem_limit_sub), s.remindLimit) { v -> vm.update { it.copy(remindLimit = v) } }
+        Divider()
+        ToggleRow(stringResource(R.string.rem_interrupted), stringResource(R.string.rem_interrupted_sub), s.remindInterrupted) { v -> vm.update { it.copy(remindInterrupted = v) } }
+        Divider()
+        ToggleRow(stringResource(R.string.rem_unlocked), stringResource(R.string.rem_unlocked_sub), s.remindUnlocked) { v -> vm.update { it.copy(remindUnlocked = v) } }
+        Divider()
+        ToggleRow(stringResource(R.string.notify_service), stringResource(R.string.notify_service_sub), s.notifyService) { v -> vm.update { it.copy(notifyService = v) } }
+        Divider()
+        ToggleRow(stringResource(R.string.rem_frost), stringResource(R.string.rem_frost_sub), s.remindFrost) { v -> vm.update { it.copy(remindFrost = v) } }
+    }
+    Spacer(Modifier.height(14.dp))
+    Card(padding = 8.dp) {
+        ListRow(Ic.battery, stringResource(R.string.battery_optimisation), sub = stringResource(R.string.battery_optimisation_sub)) {
+            runCatching { ctx.startActivity(Intent(AndroidSettings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) }
+        }
+    }
+}
+
+// ---------------- security ----------------
+
+@Composable
+private fun SecurityPage(vm: MainViewModel) {
+    val p = P.c
+    val s by vm.settings.collectAsStateWithLifecycle()
+    val ctx = LocalContext.current
+    val on = s.lockMode != LockMode.OFF
+    Card(padding = 8.dp) {
+        ToggleRow(stringResource(R.string.lock_title), stringResource(R.string.lock_title_sub), on) { v ->
+            val a = ctx as? androidx.fragment.app.FragmentActivity
+            if (v) vm.update { it.copy(lockMode = LockMode.COMMANDS) }
+            else if (a != null) AppLock.prompt(a, a.getString(R.string.lock_off_title), a.getString(R.string.lock_sub)) { vm.update { it.copy(lockMode = LockMode.OFF) } }
+        }
+        if (on) {
+            Spacer(Modifier.height(6.dp))
+            Segmented(
+                listOf(LockMode.OPEN to stringResource(R.string.lock_on_open), LockMode.COMMANDS to stringResource(R.string.lock_on_commands), LockMode.BOTH to stringResource(R.string.lock_both)),
+                s.lockMode,
+            ) { v -> vm.update { it.copy(lockMode = v) } }
+            Txt(stringResource(when (s.lockMode) { LockMode.OPEN -> R.string.lock_on_open_sub; LockMode.BOTH -> R.string.lock_both_sub; else -> R.string.lock_on_commands_sub }),
+                size = 12, color = p.dim, modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp))
+            val ctxM = LocalContext.current
+            Column(Modifier.padding(horizontal = 4.dp)) {
+                StepSlider(stringResource(R.string.lock_grace), s.lockGraceMin, remember { listOf(1, 2, 5, 10, 15, 30) }, { ctxM.getString(R.string.minutes_n, it) }) { v -> vm.update { it.copy(lockGraceMin = v) } }
+            }
+        }
+    }
+    Spacer(Modifier.height(10.dp))
+    Txt(stringResource(R.string.lock_note), size = 12, color = p.dim, modifier = Modifier.padding(horizontal = 4.dp))
+}
+
+// ---------------- backup ----------------
+
+@Composable
+private fun BackupPage(vm: MainViewModel) {
+    val p = P.c
+    val b by vm.backupUi.collectAsStateWithLifecycle()
+    LaunchedEffect(Unit) { vm.loadBackupUi() }
+    val create = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri -> if (uri != null) vm.backupTo(uri) }
+    val open = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) vm.pickRestore(uri) }
+    val ctx = LocalContext.current
+    val folder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        if (uri != null) vm.setBackupFolder(uri, uri.lastPathSegment?.substringAfterLast(':')?.ifEmpty { null } ?: uri.lastPathSegment)
+    }
+    Card(padding = 8.dp) {
+        ListRow(Ic.archive, stringResource(R.string.backup_last), sub = if (b.last > 0) Fmt.dateTime(b.last) else stringResource(R.string.backup_never), chevron = false)
+    }
+    Spacer(Modifier.height(12.dp))
+    PButton(stringResource(R.string.backup_create), Modifier.fillMaxWidth(), icon = Ic.upload, selected = true, busy = b.busy) { create.launch(vm.backupFileName()) }
+    Spacer(Modifier.height(8.dp))
+    PButton(stringResource(R.string.backup_restore), Modifier.fillMaxWidth(), icon = Ic.download, enabled = !b.busy) { open.launch(arrayOf("*/*")) }
+    Spacer(Modifier.height(14.dp))
+    Card(padding = 8.dp) {
+        ToggleRow(stringResource(R.string.backup_auto), stringResource(R.string.backup_auto_sub), b.auto) { v ->
+            if (v && b.folderName == null) folder.launch(null) else vm.setBackupAuto(v)
+        }
+        Divider()
+        ListRow(Ic.archive, stringResource(R.string.backup_folder), value = b.folderName ?: stringResource(R.string.choose)) { folder.launch(null) }
+    }
+    Spacer(Modifier.height(10.dp))
+    Txt(stringResource(R.string.backup_note), size = 12, color = p.dim, modifier = Modifier.padding(horizontal = 4.dp))
+
+    b.pending?.let { (_, info) ->
+        Sheet(stringResource(R.string.backup_restore), { vm.cancelRestore() }) {
+            SheetCard {
+                row { SheetLine(stringResource(R.string.backup_created), Fmt.dateTime(info.created), icon = Ic.calendar) }
+                row { SheetLine(stringResource(R.string.tab_trips), info.trips.toString(), icon = Ic.trips) }
+                row { SheetLine(stringResource(R.string.charges), info.charges.toString(), icon = Ic.bolt) }
+                row { SheetLine(stringResource(R.string.version), info.appVersion, icon = Ic.app) }
+            }
+            Spacer(Modifier.height(12.dp))
+            PButton(stringResource(R.string.backup_merge), Modifier.fillMaxWidth(), selected = true) { vm.restore(replace = false) }
+            Spacer(Modifier.height(8.dp))
+            PButton(stringResource(R.string.backup_replace), Modifier.fillMaxWidth()) { vm.restore(replace = true) }
+            Txt(stringResource(R.string.backup_replace_note), size = 12, color = p.dim, modifier = Modifier.padding(4.dp))
+        }
+    }
+}
+
+// ---------------- app settings: language + design ----------------
+
+@Composable
+private fun AppPage(vm: MainViewModel) {
+    val s by vm.settings.collectAsStateWithLifecycle()
+    SectionLabel(stringResource(R.string.language))
+    Segmented(
+        listOf(Language.SYSTEM to stringResource(R.string.system), Language.ENGLISH to "English", Language.GERMAN to "Deutsch"),
+        s.language,
+    ) { v -> vm.update { it.copy(language = v) }; MainActivity.applyLanguage(v) }
+    Spacer(Modifier.height(16.dp))
+    SectionLabel(stringResource(R.string.design))
+    Segmented(
+        listOf(ThemeMode.SYSTEM to stringResource(R.string.system), ThemeMode.DARK to stringResource(R.string.dark), ThemeMode.LIGHT to stringResource(R.string.light)),
+        s.theme,
+    ) { v -> vm.update { it.copy(theme = v) } }
+    Spacer(Modifier.height(16.dp))
+    // Runs the setup assistant again; sign-in, trips and charges stay as they are.
+    Card(padding = 8.dp) { ListRow(Ic.refresh, stringResource(R.string.run_setup_again)) { vm.update { it.copy(setupDone = false) } } }
+    if (BuildConfig.DONATE_URL.isNotEmpty()) {
+        Spacer(Modifier.height(16.dp))
+        var support by remember { mutableStateOf(false) }
+        Card(padding = 8.dp) { ListRow(Ic.heart, stringResource(R.string.support)) { support = true } }
+        if (support) SupportSheet { support = false }
+    }
+}
+
+@Composable
+private fun SupportSheet(onDismiss: () -> Unit) {
+    val p = P.c
+    val ctx = LocalContext.current
+    Sheet(stringResource(R.string.support), onDismiss) {
+        Icon(Ic.heart, null, tint = p.gold, modifier = Modifier.size(36.dp).align(Alignment.CenterHorizontally))
+        Spacer(Modifier.height(10.dp))
+        Txt(stringResource(R.string.support_text), size = 14, color = p.muted, modifier = Modifier.padding(horizontal = 4.dp))
+        Spacer(Modifier.height(14.dp))
+        PButton(stringResource(R.string.support_button), Modifier.fillMaxWidth(), icon = Ic.heart, selected = true) {
+            runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(BuildConfig.DONATE_URL))) }
+        }
+    }
+}
+
+// ---------------- updates ----------------
+
+@Composable
+private fun UpdatesPage(vm: MainViewModel) {
+    val p = P.c
+    val s by vm.settings.collectAsStateWithLifecycle()
+    val u by vm.updateUi.collectAsStateWithLifecycle()
+    LaunchedEffect(Unit) { if (u.release == null && !u.upToDate) vm.checkUpdate() }
+
+    SectionLabel(stringResource(R.string.installed))
+    Card(padding = 8.dp) {
+        ListRow(null, stringResource(R.string.version), value = BuildConfig.VERSION_NAME, chevron = false)
+        Divider()
+        Row(Modifier.fillMaxWidth().padding(vertical = 8.dp, horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Txt(stringResource(R.string.channel), size = 15, modifier = Modifier.weight(1f))
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Chip(stringResource(R.string.stable), !s.betaUpdates) { vm.update { it.copy(betaUpdates = false) } }
+                Chip(stringResource(R.string.beta), s.betaUpdates) { vm.update { it.copy(betaUpdates = true) } }
+            }
+        }
+        Divider()
+        ToggleRow(stringResource(R.string.check_automatically), stringResource(R.string.check_automatically_sub), s.autoUpdate) { vm.setAutoUpdate(it) }
+        Divider()
+        ListRow(null, stringResource(R.string.last_check), value = u.lastCheck?.let { Fmt.dateTime(it) } ?: "–", chevron = false)
+    }
+
+    u.release?.let { r ->
+        Spacer(Modifier.height(14.dp))
+        Card(Modifier.border(1.5.dp, p.gold, RoundedCornerShape(18.dp))) {
+            Txt(stringResource(R.string.update_available).uppercase(), size = 11, color = p.gold, weight = FontWeight.SemiBold, letter = 1f)
+            Spacer(Modifier.height(6.dp))
+            Row(verticalAlignment = Alignment.Bottom) {
+                Txt(stringResource(R.string.version_n, r.version), size = 20, weight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                Txt(listOfNotNull(Fmt.n(r.sizeBytes / 1_048_576.0) + " MB", r.publishedAt?.let { Fmt.date(app.plumen.domain.Stats.date(it)) }).joinToString(" · "), size = 13, color = p.muted)
+            }
+            if (r.prerelease) Txt(stringResource(R.string.beta), size = 12, color = p.gold)
+            if (r.notes.isNotEmpty()) {
+                Spacer(Modifier.height(8.dp))
+                Txt(r.notes.take(1200), size = 13, color = p.muted)
+            }
+            Spacer(Modifier.height(12.dp))
+            val prog = u.progress
+            PButton(stringResource(if (prog != null) R.string.downloading else R.string.download_install), Modifier.fillMaxWidth(), icon = Ic.download, enabled = prog == null) { vm.installUpdate() }
+            if (prog != null) {
+                Spacer(Modifier.height(10.dp))
+                app.plumen.ui.LevelBar(prog, p.blue)
+                Txt(stringResource(R.string.downloading_pct, (prog * 100).toInt()), size = 12, color = p.dim, modifier = Modifier.padding(top = 6.dp))
+            }
+        }
+    }
+    if (u.upToDate) {
+        Spacer(Modifier.height(10.dp))
+        Txt(stringResource(R.string.up_to_date), size = 13, color = p.green, modifier = Modifier.padding(horizontal = 4.dp))
+    }
+
+    Spacer(Modifier.height(14.dp))
+    PButton(stringResource(if (u.checking) R.string.checking else R.string.check_updates), Modifier.fillMaxWidth(), icon = Ic.refresh, busy = u.checking) { vm.checkUpdate(manual = true) }
+
+    Spacer(Modifier.height(10.dp))
+    Txt(stringResource(R.string.update_note), size = 12, color = p.dim, modifier = Modifier.padding(horizontal = 4.dp))
+}
+
+@Composable
+private fun AboutPage(vm: MainViewModel) {
+    val p = P.c
+    Card {
+        Icon(painterResource(R.drawable.logo_mark), null, tint = p.text, modifier = Modifier.size(96.dp).align(Alignment.CenterHorizontally))
+        Spacer(Modifier.height(12.dp))
+        Txt(stringResource(R.string.app_name) + " " + BuildConfig.VERSION_NAME, size = 16, weight = FontWeight.SemiBold)
+        Txt(stringResource(R.string.about_author), size = 13, color = P.c.text)
+        Spacer(Modifier.height(6.dp))
+        Txt(stringResource(R.string.unofficial), size = 13, color = p.muted)
+        Spacer(Modifier.height(10.dp))
+        Txt(stringResource(R.string.about_license), size = 13, color = p.muted)
+    }
+    Spacer(Modifier.height(14.dp))
+    val ctxR = LocalContext.current
+    Card(padding = 8.dp) {
+        ListRow(Ic.bug, stringResource(R.string.report_problem), sub = stringResource(R.string.report_problem_sub)) {
+            val text = vm.problemReport()
+            val send = Intent(Intent.ACTION_SEND).setType("text/plain")
+                .putExtra(Intent.EXTRA_SUBJECT, "P.Lumen " + BuildConfig.VERSION_NAME + " – problem report")
+                .putExtra(Intent.EXTRA_TEXT, text)
+            runCatching { ctxR.startActivity(Intent.createChooser(send, ctxR.getString(R.string.report_problem))) }
+        }
+    }
+    val ctx = LocalContext.current
+    var crash by remember { mutableStateOf(app.plumen.core.CrashLog.read(ctx)) }
+    crash?.let { text ->
+        Spacer(Modifier.height(14.dp))
+        SectionLabel(stringResource(R.string.last_crash))
+        Card {
+            Txt(stringResource(R.string.last_crash_sub), size = 13, color = p.muted)
+            Spacer(Modifier.height(8.dp))
+            Txt(text.lines().take(8).joinToString("\n"), size = 11, color = p.dim, maxLines = 8)
+            Spacer(Modifier.height(12.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                PButton(stringResource(R.string.copy), Modifier.weight(1f), icon = Ic.copy) {
+                    val cm = ctx.getSystemService(android.content.ClipboardManager::class.java)
+                    cm.setPrimaryClip(android.content.ClipData.newPlainText("P.Lumen crash", text))
+                }
+                PButton(stringResource(R.string.clear), Modifier.weight(1f), icon = Ic.close) {
+                    app.plumen.core.CrashLog.clear(ctx); crash = null
+                }
+            }
+        }
+    }
+}
+
+private fun num(v: String): Double? = v.trim().replace(',', '.').toDoubleOrNull()?.takeIf { it >= 0 }
+
+/** evcc as the price source: address, status, current price, import of home charges, connection test. */
+@Composable
+private fun EvccCard(vm: MainViewModel, s: app.plumen.data.AppSettings) {
+    val p = P.c
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val ev by vm.repo.evcc.collectAsStateWithLifecycle()
+    var url by remember { mutableStateOf(s.evccUrl) }
+    var testing by remember { mutableStateOf(false) }
+    fun test() {
+        vm.update { it.copy(evccUrl = vm.repo.normaliseEvcc(url)) }
+        url = vm.repo.normaliseEvcc(url)
+        scope.launch {
+            testing = true
+            kotlinx.coroutines.delay(150) // let the new address be saved first
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { vm.repo.refreshEvcc() }
+            testing = false
+        }
+    }
+    LaunchedEffect(Unit) { if (s.evccUrl.isNotBlank()) test() }
+    Card {
+        Field(url, { url = it }, stringResource(R.string.evcc_address))
+        Spacer(Modifier.height(6.dp))
+        SheetCard {
+            row {
+                SheetLine(
+                    stringResource(R.string.state),
+                    when {
+                        testing -> stringResource(R.string.updating)
+                        ev.ok -> stringResource(R.string.evcc_connected, Fmt.time(ev.tried))
+                        ev.tried > 0 -> stringResource(R.string.evcc_unreachable)
+                        else -> "–"
+                    },
+                    valueColor = if (ev.ok) p.green else p.muted, icon = Ic.wifi,
+                )
+            }
+            row { SheetLine(stringResource(R.string.price_now), ev.price?.let { Fmt.n(it * 100, 1) + " ct/kWh" } ?: "–", icon = Ic.bolt) }
+            if (ev.price != null && !ev.ok) row { SheetLine(stringResource(R.string.evcc_last_price), Fmt.dateTime(ev.at), icon = Ic.clock) }
+            row { ToggleRow(stringResource(R.string.evcc_import), stringResource(R.string.evcc_import_sub), s.evccImport) { v -> vm.update { it.copy(evccImport = v) } } }
+        }
+        Spacer(Modifier.height(10.dp))
+        PButton(stringResource(R.string.evcc_test), Modifier.fillMaxWidth(), busy = testing) { test() }
+        Spacer(Modifier.height(8.dp))
+        Txt(stringResource(R.string.evcc_hint), size = 12, color = p.dim)
+    }
+}

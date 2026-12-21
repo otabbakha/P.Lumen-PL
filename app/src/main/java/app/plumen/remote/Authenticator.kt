@@ -1,0 +1,218 @@
+/*
+ * Implemented from docs/remote-protocol.md (clean-room).
+ * Copyright (c) 2026 Omar Tabbakha. Licensed under the GNU GPL v3 (see LICENSE).
+ */
+package app.plumen.remote
+
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.Serializable
+import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import org.w3c.dom.Element
+import java.io.IOException
+import javax.xml.parsers.DocumentBuilderFactory
+
+/** Persistent state of the software authenticator (spec section 2, step 4). */
+@Serializable
+data class AuthenticatorState(
+    val deviceId: String,
+    val alea: String,
+    val serial: String,
+    /** Local AES-128 key as 32 hex characters. */
+    val kma: String,
+    val pin: String,
+    val id: String = "",
+    val lastsync: String = "0",
+    val k0: String = "",
+    val k1: String = "",
+    val sId: String = "[]",
+    val secVal: String = "",
+    /** "synchro" once a secret was registered, otherwise empty. */
+    val action: String = "",
+    val challenge: String = "",
+) {
+    internal val localKey: ByteArray get() = Crypto.unhex(kma)
+
+    companion object {
+        fun create(pin: String): AuthenticatorState {
+            val deviceId = Crypto.hex(Crypto.randomBytes(8))
+            val alea = Crypto.hex(Crypto.randomBytes(16))
+            val serial = "$deviceId/_/$alea"
+            return AuthenticatorState(deviceId, alea, serial, Crypto.localKeyHex(pin, serial), pin)
+        }
+    }
+}
+
+/** The authenticator server answered with an error: the enrolment is no longer valid. */
+class AuthenticatorRejectedException(message: String) : Exception(message)
+
+/** Parsed XML answer: root element name and first-occurrence key/value pairs. */
+internal class IwAnswer(val root: String, val values: Map<String, String>) {
+    operator fun get(key: String): String? = values[key]
+    fun nonEmpty(key: String): String? = values[key]?.takeIf { it.isNotEmpty() }
+    fun has(key: String) = values.containsKey(key)
+}
+
+/**
+ * Software authenticator of the inWebo type (spec section 3): activation and one-time codes.
+ * All network work runs on [Dispatchers.IO].
+ */
+class Authenticator(private val http: OkHttpClient) {
+
+    /** Runs the activation exchange (3.3) and returns the enrolled state. */
+    suspend fun activate(sms: String, pin: String): AuthenticatorState = withContext(Dispatchers.IO) {
+        var st = AuthenticatorState.create(pin)
+
+        // 1. setup
+        val setup = call(
+            "ActionSetup",
+            common(st, "activate") + listOf("action" to "ActionSetup", "code" to sms),
+        )
+        val kfactHex = setup.nonEmpty("Kfact") ?: throw AuthenticatorRejectedException("Kfact missing")
+        val kfact = Crypto.modulus(kfactHex)
+        val kiw = Crypto.modulus(Crypto.openWithPublicKey(setup.nonEmpty("Kiw") ?: throw AuthenticatorRejectedException("Kiw missing"), kfact))
+        st = st.copy(challenge = "")
+
+        // 2. finalize
+        val fin = call(
+            "ActionFinalize",
+            common(st, "activate") + listOf(
+                "action" to "ActionFinalize",
+                "lang" to "fr",
+                "ack" to "",
+                "serial" to st.serial,
+                "code" to sms,
+                "Kma" to Crypto.hex(Crypto.encryptForServer(st.localKey, kiw)),
+                "pin" to Crypto.hex(Crypto.encryptForServer(pin.toByteArray(Charsets.UTF_8), kiw)),
+                "name" to DEVICE_NAME,
+            ) + responses(st),
+        )
+        st = synchronise(st, fin)
+        val msN = fin["ms_n"]
+        if (msN.isNullOrEmpty() || msN == "0") return@withContext st
+
+        // 3. register a secret
+        st = st.copy(challenge = fin["challenge"].orEmpty(), action = SYNCHRO)
+        val m = Crypto.modulus(Crypto.openWithPublicKey(fin.nonEmpty("ms_key") ?: throw AuthenticatorRejectedException("ms_key missing"), kfact))
+        val rb = Crypto.randomBytes(16)
+        st = st.copy(secVal = Crypto.hex(Crypto.aesEncrypt(st.localKey, rb)), sId = fin["s_id"] ?: st.sId)
+        val ms = call(
+            "ActionFinalize",
+            listOf(
+                "action" to "ActionFinalize",
+                "mode" to "ms",
+                "ms_id0" to fin["ms_id"].orEmpty(),
+                "ms_val0" to Crypto.hex(Crypto.encryptForServer(rb, m)),
+                "macid" to MACID,
+                "id" to st.id,
+                "lastsync" to st.lastsync,
+                "ms_n" to "1",
+            ) + responses(st),
+        )
+        synchronise(st, ms).copy(challenge = "")
+    }
+
+    /**
+     * Generates one one-time code (3.4). Returns the code and the updated state, which the caller
+     * must persist.
+     */
+    suspend fun nextCode(state: AuthenticatorState): Pair<String, AuthenticatorState> = withContext(Dispatchers.IO) {
+        var st = state
+        var defi = ""
+        for (round in 0 until 2) {
+            val setup = call("ActionSetup", common(st, "otp") + listOf("action" to "ActionSetup", "sid" to st.sId))
+            st = st.copy(challenge = setup["challenge"].orEmpty())
+            val fin = call(
+                "ActionFinalize",
+                common(st, "otp") + listOf(
+                    "action" to "ActionFinalize",
+                    "lang" to "fr",
+                    "ack" to "",
+                    "keytype" to "0",
+                    "sid" to st.sId,
+                ) + responses(st),
+            )
+            st = synchronise(st, fin)
+            defi = fin["defi"].orEmpty()
+            if (!fin.has("J")) break
+        }
+        Crypto.otpCode(st.k1, defi, st.secVal) to st
+    }
+
+    // ---------------------------------------------------------------- protocol helpers
+
+    private fun common(st: AuthenticatorState, mode: String) = listOf(
+        "mode" to mode,
+        "id" to st.id,
+        "lastsync" to st.lastsync,
+        "version" to VERSION,
+        "macid" to MACID,
+    )
+
+    private fun responses(st: AuthenticatorState) = listOf(
+        "R0" to Crypto.r0(st.challenge, st.k0, st.serial),
+        "R1" to Crypto.r1(st.challenge, st.k0, st.k1),
+        "R2" to Crypto.r2(st.challenge, st.k0, st.pin, st.action == SYNCHRO),
+    )
+
+    private fun call(expectedRoot: String, params: List<Pair<String, String>>): IwAnswer {
+        val url = ENDPOINT.toHttpUrl().newBuilder().apply {
+            params.forEach { (k, v) -> addQueryParameter(k, v) }
+        }.build()
+        val req = Request.Builder().url(url).get().header("User-Agent", USER_AGENT).build()
+        val body = http.newCall(req).execute().use { r ->
+            if (!r.isSuccessful) throw IOException("authenticator HTTP ${r.code}")
+            r.body?.string().orEmpty()
+        }
+        val answer = parseAnswer(body)
+        if (answer.root != expectedRoot) throw AuthenticatorRejectedException("unexpected answer ${answer.root}")
+        val err = answer["err"]
+        if (err != "OK") throw AuthenticatorRejectedException("authenticator error ${err ?: "missing"}")
+        return answer
+    }
+
+    internal companion object {
+        const val ENDPOINT = "https://otp.mpsa.com/iwws/MAC"
+        const val USER_AGENT = "Dalvik/2.1.0 (Linux; U; Android 8.0.0; Android SDK built for x86_64 Build/OSR1.180418.004)"
+        const val VERSION = "Generator-1.0/0.2.11"
+        const val MACID = "bb8e981582b0f31353108fb020bead1c"
+        const val DEVICE_NAME = "Android SDK built for x86_64 / UNKNOWN"
+        const val SYNCHRO = "synchro"
+
+        /** Applies the "synchronising state" rules of 3.2. */
+        fun synchronise(st: AuthenticatorState, a: IwAnswer): AuthenticatorState {
+            var s = st
+            a.nonEmpty("id")?.let { s = s.copy(id = it) }
+            a.nonEmpty("K0")?.let { s = s.copy(k0 = Crypto.hex(Crypto.aesDecrypt(s.localKey, Crypto.unhex(it)))) }
+            a.nonEmpty("K1")?.let { s = s.copy(k1 = Crypto.hex(Crypto.aesDecrypt(s.localKey, Crypto.unhex(it)))) }
+            a.nonEmpty("dK1")?.let { s = s.copy(k1 = Crypto.nextK1(s.k1, it)) }
+            if (a.nonEmpty("s_n") != null) a.nonEmpty("Tsync")?.let { s = s.copy(lastsync = it) }
+            return s
+        }
+
+        /** Parses an authenticator answer with the JDK DOM parser. */
+        fun parseAnswer(xml: String): IwAnswer {
+            val f = DocumentBuilderFactory.newInstance()
+            runCatching { f.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true) }
+            runCatching { f.setFeature("http://xml.org/sax/features/external-general-entities", false) }
+            runCatching { f.setFeature("http://xml.org/sax/features/external-parameter-entities", false) }
+            f.isNamespaceAware = false
+            f.isExpandEntityReferences = false
+            val doc = try {
+                f.newDocumentBuilder().parse(org.xml.sax.InputSource(java.io.StringReader(xml.trim())))
+            } catch (e: Exception) {
+                throw IOException("authenticator answer is not XML", e)
+            }
+            val root = doc.documentElement
+            val values = LinkedHashMap<String, String>()
+            val children = root.childNodes
+            for (i in 0 until children.length) {
+                val n = children.item(i)
+                if (n is Element && !values.containsKey(n.tagName)) values[n.tagName] = n.textContent.orEmpty().trim()
+            }
+            return IwAnswer(root.tagName, values)
+        }
+    }
+}

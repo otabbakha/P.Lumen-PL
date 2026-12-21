@@ -1,0 +1,167 @@
+package app.plumen.domain
+
+import app.plumen.core.arr
+import app.plumen.core.bool
+import app.plumen.core.el
+import app.plumen.core.firstWith
+import app.plumen.core.isoDurationSeconds
+import app.plumen.core.isoToEpoch
+import app.plumen.core.num
+import app.plumen.core.obj
+import app.plumen.core.path
+import app.plumen.core.str
+import app.plumen.data.KwhCorrection
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonArray
+import kotlinx.serialization.json.putJsonObject
+
+/**
+ * Turns the raw status response into a [VehicleStatus].
+ *
+ * Corrections that are required for correct values (all verified on an e-2008):
+ *  - kWh values are reported too small on some vehicles; factor 1.343 (HA integration issue #272).
+ *  - SoH: `health.capacity` if present, otherwise `health.resistance`.
+ *  - "moving" only counts if the ignition is not "Stop" and the reading is younger than 15 minutes.
+ *  - `battery.voltage` is the 12 V battery state of charge in %, not volts.
+ */
+object StatusParser {
+    const val KWH_FACTOR = 1.343
+
+    fun parse(j: JsonElement, now: Long, correction: KwhCorrection, nominalKwh: Double?): VehicleStatus {
+        val energies = (j.arr("energies") ?: j.arr("energy")) ?: JsonArray(emptyList())
+        val el = energies.firstWith("type", "Electric")
+        val fuel = energies.firstWith("type", "Fuel")
+        val powertrain = when {
+            el != null && fuel != null -> Powertrain.PLUGIN_HYBRID
+            fuel != null -> Powertrain.COMBUSTION
+            else -> Powertrain.ELECTRIC
+        }
+        val ch = el.path("extension.electric.charging")
+        val battery = el.path("extension.electric.battery")
+        val kinetic = j.obj("kinetic")
+        val ignition = j.obj("ignition").str("type").orEmpty()
+        val kinAt = isoToEpoch(kinetic.str("createdAt"))
+        val moving = kinetic.bool("moving") == true && ignition != "Stop" && (kinAt == null || now - kinAt < 900)
+        val coords = j.obj("lastPosition").obj("geometry").arr("coordinates")
+        fun coord(i: Int) = (coords?.getOrNull(i) as? JsonPrimitive)?.contentOrNull?.toDoubleOrNull()
+        val ac = j.obj("preconditioning").obj("airConditioning")
+
+        val capRaw = battery.obj("load").num("capacity")?.div(1000)
+        val corrected = correctionOn(correction, capRaw, nominalKwh)
+        fun kwh(key: String): Double? {
+            val v = battery.obj("load").num(key) ?: return null
+            if (v < 1) return null
+            return v / 1000 * (if (corrected) KWH_FACTOR else 1.0)
+        }
+
+        return VehicleStatus(
+            fetchedAt = now,
+            updatedAt = isoToEpoch(el.str("updatedAt")) ?: isoToEpoch(j.str("updatedAt")),
+            powertrain = powertrain,
+            soc = el.num("level"),
+            rangeElectricKm = el.num("autonomy"),
+            fuelLevel = fuel.num("level"),
+            rangeFuelKm = fuel.num("autonomy"),
+            odometerKm = j.obj("odometer").num("mileage"),
+            odometerAt = isoToEpoch(j.obj("odometer").str("createdAt")),
+            moving = moving,
+            movingAt = kinAt,
+            ignition = ignition,
+            charging = ch.str("status") == "InProgress",
+            plugged = ch.bool("plugged") == true,
+            chargingMode = ch.str("chargingMode"),
+            chargingRate = ch.num("chargingRate"),
+            remainingChargeSec = isoDurationSeconds(ch.str("remainingTime")),
+            nextDelayedTime = ch.str("nextDelayedTime"),
+            latitude = coord(1),
+            longitude = coord(0),
+            altitude = coord(2),
+            outsideTemp = j.obj("environment").obj("air").num("temp"),
+            soh = soh(battery),
+            energyNowKwh = kwh("residual"),
+            energyCapacityKwh = kwh("capacity"),
+            kwhCorrected = corrected,
+            battery12v = j.obj("battery").num("voltage"),
+            preconditioning = ac.str("status") in setOf("Enabled", "Running", "On"),
+            programsJson = programs(ac).toString(),
+            adBlueKm = findAdBlue(j),
+            doorsLocked = doorsLocked(j),
+        )
+    }
+
+    /** Automatic: correct when the raw capacity is clearly below the pack size and the corrected value fits. */
+    fun correctionOn(mode: KwhCorrection, capRawKwh: Double?, nominalKwh: Double?): Boolean = when (mode) {
+        KwhCorrection.ON -> true
+        KwhCorrection.OFF -> false
+        KwhCorrection.AUTOMATIC -> when {
+            capRawKwh == null -> false
+            nominalKwh != null && nominalKwh > 0 -> capRawKwh < nominalKwh * 0.85 && capRawKwh * KWH_FACTOR <= nominalKwh * 1.15
+            // Without a configured pack size: the known affected models report ~33.5 kWh for a ~45 kWh pack.
+            else -> capRawKwh in 30.0..40.0
+        }
+    }
+
+    fun soh(battery: JsonElement?): Double? {
+        val h = battery.obj("health")
+        val cap = h.num("capacity")
+        val v = if (cap != null && cap in 50.0..110.0) cap else h.num("resistance")
+        return v?.takeIf { it in 50.0..110.0 }
+    }
+
+    /** Programs in command shape; empty slots must be sent too, otherwise the car deletes them. */
+    fun programs(ac: JsonObject?): JsonObject {
+        val slots = (1..4).associateWith { Triple(IntArray(7), Pair(34, 7), 0) }.toMutableMap()
+        val days = listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
+        (ac.arr("programs") ?: JsonArray(emptyList())).forEach { p ->
+            val slot = p.num("slot")?.toInt() ?: return@forEach
+            val dayList = (p.obj("occurence").el("day") as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.contentOrNull } ?: return@forEach
+            val m = Regex("""PT(?:(\d+)H)?(?:(\d+)M)?""").find(p.str("start").orEmpty()) ?: return@forEach
+            if (slot !in 1..4) return@forEach
+            slots[slot] = Triple(
+                IntArray(7) { if (days[it] in dayList) 1 else 0 },
+                Pair(m.groupValues[1].toIntOrNull() ?: 0, m.groupValues[2].toIntOrNull() ?: 0),
+                if (p.bool("enabled") == true) 1 else 0,
+            )
+        }
+        return buildJsonObject {
+            slots.toSortedMap().forEach { (i, s) ->
+                putJsonObject("program$i") {
+                    putJsonArray("day") { s.first.forEach { add(JsonPrimitive(it)) } }
+                    put("hour", s.second.first)
+                    put("minute", s.second.second)
+                    put("on", s.third)
+                }
+            }
+        }
+    }
+
+    /** Lock state from doorsState.lockedState(s); null when the vehicle reports none. */
+    fun doorsLocked(j: JsonElement?): Boolean? {
+        val d = j.obj("doorsState")
+        val list = (d.arr("lockedStates") ?: d.arr("lockedState"))?.mapNotNull { (it as? JsonPrimitive)?.contentOrNull } ?: return null
+        if (list.isEmpty()) return null
+        return list.any { it == "Locked" || it == "SuperLocked" }
+    }
+
+    /** Number of active preconditioning programs (for display). */
+    fun activePrograms(programsJson: String?): Int =
+        Regex(""""on"\s*:\s*1""").findAll(programsJson.orEmpty()).count()
+
+    private fun findAdBlue(j: JsonElement?): Double? {
+        fun walk(e: JsonElement?): Double? = when (e) {
+            is JsonObject -> e.entries.firstNotNullOfOrNull { (k, v) ->
+                if (k.contains("adblue", ignoreCase = true)) (v as? JsonObject)?.num("autonomy") ?: (v as? JsonPrimitive)?.contentOrNull?.toDoubleOrNull()
+                else walk(v)
+            }
+            is JsonArray -> e.firstNotNullOfOrNull { walk(it) }
+            else -> null
+        }
+        return walk(j)
+    }
+}

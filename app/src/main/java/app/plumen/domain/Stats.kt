@@ -1,0 +1,232 @@
+package app.plumen.domain
+
+import app.plumen.db.Charge
+import app.plumen.db.Trip
+import app.plumen.db.TripCategory
+import java.time.DayOfWeek
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.temporal.IsoFields
+import java.time.temporal.TemporalAdjusters
+import kotlin.math.exp
+
+/** Several trips with short pauses in between, shown as one. */
+data class TripGroup(val trips: List<Trip>) {
+    val first get() = trips.first()
+    val startTs get() = trips.first().startTs
+    val endTs get() = trips.last().endTs
+    val distanceKm get() = trips.sumOf { it.distanceKm }
+    val kwh: Double? get() = trips.mapNotNull { it.kwh }.takeIf { it.isNotEmpty() }?.sum()
+    val fuelL: Double? get() = trips.mapNotNull { it.fuelL }.takeIf { it.isNotEmpty() }?.sum()
+    val kwhPer100: Double? get() = kwh?.takeIf { distanceKm > 0 }?.let { it / distanceKm * 100 }
+    val drivingSec get() = trips.sumOf { it.durationSec }
+    val startSoc get() = trips.first().startSoc
+    val endSoc get() = trips.last().endSoc
+    val altDiff: Double? get() = trips.mapNotNull { it.altDiff }.takeIf { it.isNotEmpty() }?.sum()
+    val temp: Double? get() = trips.mapNotNull { it.temp }.takeIf { it.isNotEmpty() }?.average()
+    val category get() = trips.first().category
+    val count get() = trips.size
+    val ids get() = trips.map { it.id }
+}
+
+data class WeekGroup<T>(val year: Int, val week: Int, val from: LocalDate, val to: LocalDate, val items: List<T>)
+
+data class PeriodStats(
+    val distanceKm: Double, val trips: Int, val kwh: Double, val fuelL: Double,
+    val kwhPer100: Double?, val lPer100: Double?, val cost: Double, val costPer100: Double?,
+    val kmPerTrip: Double?, val elevationGain: Double, val byCategory: Map<TripCategory, Double>,
+    val hasCost: Boolean = cost > 0,
+)
+
+data class SinceLastCharge(
+    val charge: Charge?, val drivenKm: Double, val socUsed: Double?, val kwhUsed: Double?, val kwhPer100: Double?,
+)
+
+data class Cycle(
+    val charge: Charge, val next: Charge?, val drivenKm: Double, val socUsed: Double?, val kwhUsed: Double?,
+    val kwhPer100: Double?, val estimateKm: Double?, val days: Double,
+) {
+    /** Positive = got further than estimated. */
+    val scorePct: Double? get() = estimateKm?.takeIf { it > 0 }?.let { (drivenKm - it) / it * 100 }
+}
+
+data class DayBar(val date: LocalDate, val km: Double)
+
+object Stats {
+    val zone: ZoneId get() = ZoneId.systemDefault()
+    fun date(ts: Long): LocalDate = Instant.ofEpochSecond(ts).atZone(zone).toLocalDate()
+
+    /** Merges consecutive trips separated by less than [pauseMin] minutes (newest first in, newest first out). */
+    fun merge(trips: List<Trip>, pauseMin: Int): List<TripGroup> {
+        val asc = trips.sortedBy { it.startTs }
+        val out = mutableListOf<MutableList<Trip>>()
+        for (t in asc) {
+            val last = out.lastOrNull()?.last()
+            if (last != null && pauseMin > 0 && t.startTs - last.endTs in 0..(pauseMin * 60L) && t.category == last.category) out.last() += t
+            else out += mutableListOf(t)
+        }
+        return out.map { TripGroup(it) }.reversed()
+    }
+
+    fun <T> byWeek(items: List<T>, ts: (T) -> Long): List<WeekGroup<T>> =
+        items.groupBy { val d = date(ts(it)); d.get(IsoFields.WEEK_BASED_YEAR) * 100 + d.get(IsoFields.WEEK_OF_WEEK_BASED_YEAR) }
+            .map { (k, list) ->
+                val d = date(ts(list.first()))
+                val from = d.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+                WeekGroup(k / 100, k % 100, from, from.plusDays(6), list)
+            }
+            .sortedByDescending { it.year * 100 + it.week }
+
+    /**
+     * Statistics of a period, calculated like the dashboard: consumption only over trips with a
+     * known energy use, costs only over trips with a known cost (cost per 100 km over those
+     * kilometres), elevation = sum of the climbs. A trip's electricity costs the price of the
+     * charge before it (that charge's own tariff), else [fallbackKwh].
+     */
+    fun period(trips: List<Trip>, charges: List<Charge>, from: LocalDate, toExclusive: LocalDate, fallbackKwh: Double, pricePerL: Double): PeriodStats {
+        val sel = trips.filter { val d = date(it.startTs); !d.isBefore(from) && d.isBefore(toExclusive) }
+        val homeCharges = charges.filter { it.kind == "charge" && it.pricePerKwh != null }.sortedBy { it.startTs }
+        val km = sel.sumOf { it.distanceKm }
+        val withKwh = sel.filter { it.kwh != null && it.distanceKm > 0 }
+        val withFuel = sel.filter { it.fuelL != null && it.distanceKm > 0 }
+        val kwh = withKwh.sumOf { it.kwh!! }
+        val fuel = withFuel.sumOf { it.fuelL!! }
+        val kmKwh = withKwh.sumOf { it.distanceKm }
+        val kmFuel = withFuel.sumOf { it.distanceKm }
+        var cost = 0.0; var kmCost = 0.0
+        sel.forEach { t ->
+            tripCost(t, homeCharges, fallbackKwh, pricePerL)?.let { cost += it; kmCost += t.distanceKm }
+        }
+        return PeriodStats(
+            distanceKm = km, trips = sel.size, kwh = kwh, fuelL = fuel,
+            kwhPer100 = if (kmKwh > 0) kwh / kmKwh * 100 else null,
+            lPer100 = if (kmFuel > 0) fuel / kmFuel * 100 else null,
+            cost = cost, costPer100 = if (kmCost > 0) cost / kmCost * 100 else null,
+            kmPerTrip = if (sel.isNotEmpty()) km / sel.size else null,
+            elevationGain = sel.sumOf { (it.altDiff ?: 0.0).coerceAtLeast(0.0) },
+            byCategory = TripCategory.entries.associateWith { c -> sel.filter { it.category == c }.sumOf { it.distanceKm } },
+            hasCost = kmCost > 0,
+        )
+    }
+
+    /** Cost of one trip, or null when its energy use is unknown. [homeCharges] sorted by start, oldest first. */
+    fun tripCost(t: Trip, homeCharges: List<Charge>, fallbackKwh: Double, pricePerL: Double): Double? {
+        if (t.kwh == null && t.fuelL == null) return null
+        val price = homeCharges.lastOrNull { it.startTs <= t.startTs }?.pricePerKwh ?: fallbackKwh
+        return (t.kwh ?: 0.0) * price + (t.fuelL ?: 0.0) * pricePerL
+    }
+
+    fun monthRange(year: Int, month: Int): Pair<LocalDate, LocalDate> {
+        val from = LocalDate.of(year, month, 1)
+        return from to from.plusMonths(1)
+    }
+
+    fun sinceLastCharge(trips: List<Trip>, charges: List<Charge>, socNow: Double?, capacityKwh: Double?): SinceLastCharge {
+        val last = charges.filter { it.kind == "charge" }.maxByOrNull { it.startTs }
+        val after = last?.endTs ?: last?.startTs ?: 0
+        val km = trips.filter { it.startTs >= after }.sumOf { it.distanceKm }
+        val used = last?.socEnd?.let { e -> socNow?.let { (e - it).coerceAtLeast(0.0) } }
+        val kwh = if (used != null && capacityKwh != null) used / 100 * capacityKwh else null
+        return SinceLastCharge(last, km, used, kwh, if (kwh != null && km >= 5) kwh / km * 100 else null)
+    }
+
+    /** Charge-to-charge cycles, newest first. The running cycle ends "now" with the current state of charge. */
+    fun cycles(trips: List<Trip>, charges: List<Charge>, socNow: Double?, capacityKwh: Double?, now: Long): List<Cycle> {
+        val asc = charges.filter { it.kind == "charge" && it.endTs != null }.sortedBy { it.startTs }
+        return asc.mapIndexed { i, c ->
+            val next = asc.getOrNull(i + 1)
+            val from = c.endTs ?: c.startTs
+            val to = next?.startTs ?: now
+            val seg = trips.filter { it.startTs in from until to }
+            val km = seg.sumOf { it.distanceKm }
+            val endSoc = next?.socStart ?: socNow
+            val used = c.socEnd?.let { e -> endSoc?.let { (e - it).coerceAtLeast(0.0) } }
+            val kwh = if (used != null && capacityKwh != null) used / 100 * capacityKwh else null
+            val prior = trips.filter { it.startTs < from }
+            val cons = consumptionAt(prior, seg.mapNotNull { it.temp }.takeIf { it.isNotEmpty() }?.average(), from)
+            val est = if (kwh != null && cons != null && cons > 0) kwh / cons * 100 else null
+            Cycle(c, next, km, used, kwh, if (kwh != null && km >= 5) kwh / km * 100 else null, est, (to - from) / 86400.0)
+        }.reversed()
+    }
+
+    /**
+     * Own consumption (kWh/100 km) at [temp] from earlier trips of the last 12 months: weighted by
+     * distance and softly by temperature distance (Gaussian, σ = 4 °C). Null below 25 km of data.
+     */
+    fun consumptionAt(trips: List<Trip>, temp: Double?, before: Long): Double? {
+        val sel = trips.filter { it.startTs in (before - 365 * 86400L) until before && (it.kwh ?: 0.0) > 0 && it.distanceKm >= 2 }
+        if (temp != null) {
+            var num = 0.0; var den = 0.0
+            sel.filter { it.temp != null }.forEach { t ->
+                val w = exp(-((t.temp!! - temp) / 4.0).let { it * it })
+                num += w * t.kwh!!; den += w * t.distanceKm
+            }
+            if (den >= 25) return num / den * 100
+        }
+        val km = sel.sumOf { it.distanceKm }
+        return if (km >= 25) sel.sumOf { it.kwh!! } / km * 100 else null
+    }
+
+    /** Own range estimate in km from the state of charge, the pack size and the consumption at the current temperature. */
+    fun ownRange(trips: List<Trip>, soc: Double?, capacityKwh: Double?, temp: Double?, now: Long): Pair<Double, Double>? {
+        val cons = consumptionAt(trips, temp, now + 1) ?: return null
+        if (soc == null || capacityKwh == null || cons <= 0) return null
+        return soc / 100 * capacityKwh / cons * 100 to cons
+    }
+
+    /** Efficiency of one trip compared with the own average at its temperature (+ = more efficient). */
+    fun ecoPct(group: TripGroup, history: List<Trip>): Double? {
+        val per = group.kwhPer100 ?: return null
+        if (group.distanceKm < 2) return null
+        val expected = consumptionAt(history, group.temp, group.startTs) ?: return null
+        return (expected - per) / expected * 100
+    }
+
+    /** Temperature bands for "consumption by temperature" (°C, lower bound inclusive). */
+    val tempBands: List<Pair<String, ClosedFloatingPointRange<Double>>> = listOf(
+        "<0" to -100.0..-0.000001, "0–5" to 0.0..4.999999, "5–10" to 5.0..9.999999, "10–15" to 10.0..14.999999,
+        "15–20" to 15.0..19.999999, "20–25" to 20.0..24.999999, ">25" to 25.0..100.0,
+    )
+
+    /**
+     * Average consumption per outside-temperature band, from trips of at least 5 km since [from]
+     * (null = all). kWh/100 km, or L/100 km when [fuel] is true. Null for a band without data.
+     */
+    fun byTemperature(trips: List<Trip>, from: Long?, fuel: Boolean): List<Double?> {
+        val sel = trips.filter { it.distanceKm >= 5 && it.temp != null && (from == null || it.startTs >= from) && (if (fuel) it.fuelL != null else it.kwh != null) }
+        return tempBands.map { (_, range) ->
+            val band = sel.filter { it.temp!! in range }
+            val km = band.sumOf { it.distanceKm }
+            if (km <= 0) null else band.sumOf { if (fuel) it.fuelL!! else it.kwh!! } / km * 100
+        }
+    }
+
+    fun perDay(trips: List<Trip>, days: Int, today: LocalDate): List<DayBar> {
+        val byDay = trips.groupBy { date(it.startTs) }.mapValues { (_, v) -> v.sumOf { it.distanceKm } }
+        return (days - 1 downTo 0).map { today.minusDays(it.toLong()) }.map { DayBar(it, byDay[it] ?: 0.0) }
+    }
+
+    /** Real and estimated range at 100 % from finished cycles that used at least 5 %. */
+    fun rangeAt100(cycles: List<Cycle>): Pair<Double?, Double?> {
+        val done = cycles.filter { it.next != null && (it.socUsed ?: 0.0) >= 5 }
+        val used = done.sumOf { it.socUsed!! }
+        val real = if (used > 0) done.sumOf { it.drivenKm } / used * 100 else null
+        val withEst = done.filter { it.estimateKm != null }
+        val ue = withEst.sumOf { it.socUsed!! }
+        val est = if (ue > 0) withEst.sumOf { it.estimateKm!! } / ue * 100 else null
+        return real to est
+    }
+
+    /** Average speed while driving (km/h). */
+    fun avgSpeed(trips: List<Trip>): Double? {
+        val h = trips.sumOf { it.durationSec } / 3600.0
+        return if (h > 0) trips.sumOf { it.distanceKm } / h else null
+    }
+
+    fun tripsIn(trips: List<Trip>, from: LocalDate, toExclusive: LocalDate) =
+        trips.filter { val d = date(it.startTs); !d.isBefore(from) && d.isBefore(toExclusive) }
+
+    fun cyclesIn(cycles: List<Cycle>, from: LocalDate, toExclusive: LocalDate) =
+        cycles.filter { val d = date(it.charge.startTs); !d.isBefore(from) && d.isBefore(toExclusive) }
+}

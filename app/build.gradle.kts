@@ -1,0 +1,108 @@
+plugins {
+    alias(libs.plugins.android.application)
+    alias(libs.plugins.kotlin.android)
+    alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.kotlin.serialization)
+    alias(libs.plugins.ksp)
+}
+
+android {
+    namespace = "app.plumen"
+    compileSdk = 35
+
+    defaultConfig {
+        applicationId = "app.plumen"
+        minSdk = 26
+        targetSdk = 35
+        // The version comes from CI (.github/workflows): releases "1.2.3", betas "1.2.4-beta.N".
+        // versionCode: (major·10000 + minor·100 + patch)·100 + 99 for a release, + N (1–98) for a
+        // beta, so every beta installs over the last release and the next release over its betas.
+        val ver = (findProperty("appVersion") as String?) ?: "0.1.0"
+        val parts = ver.substringBefore('-').split('.').map { it.toIntOrNull() ?: 0 } + listOf(0, 0, 0)
+        val pre = ver.substringAfter('-', "")
+        val betaN = Regex("""beta\.(\d+)""").find(pre)?.groupValues?.get(1)?.toIntOrNull()
+        val step = when { pre.isEmpty() -> 99; betaN != null -> betaN.coerceIn(1, 98); else -> 1 }
+        versionName = ver
+        versionCode = (parts[0] * 10000 + parts[1] * 100 + parts[2]) * 100 + step
+        buildConfigField("String", "UPDATE_REPO", "\"otabbakha/P.Lumen-PL\"")
+        // Donation page (Ko-fi); empty = the "Support the project" row is hidden.
+        buildConfigField("String", "DONATE_URL", "\"https://ko-fi.com/omartabbakha\"")
+        // The OAuth redirect scheme of the official Stellantis apps (see README).
+        manifestPlaceholders["oauthScheme"] = "mymap"
+    }
+
+    signingConfigs {
+        // The keystore is derived in CI from the SIGNING_SEED secret (tools/derive_keystore.py).
+        val store = System.getenv("SIGNING_KEYSTORE")
+        if (store != null && file(store).exists()) {
+            create("release") {
+                storeFile = file(store)
+                storeType = "pkcs12"
+                storePassword = System.getenv("SIGNING_PASSWORD")
+                keyAlias = "plumen"
+                keyPassword = System.getenv("SIGNING_PASSWORD")
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
+            // No R8: the code is open source, and builds are faster without shrinking.
+            isMinifyEnabled = false
+            isShrinkResources = false
+        }
+    }
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+    kotlinOptions { jvmTarget = "17" }
+    buildFeatures {
+        compose = true
+        buildConfig = true
+    }
+    androidResources {
+        generateLocaleConfig = true
+    }
+    packaging {
+        resources.excludes += "/META-INF/{AL2.0,LGPL2.1}"
+    }
+}
+
+ksp {
+    arg("room.schemaLocation", "$projectDir/schemas")
+}
+
+dependencies {
+    implementation(libs.androidx.core.ktx)
+    implementation(libs.androidx.appcompat)
+    implementation(libs.androidx.activity.compose)
+    implementation(libs.androidx.biometric)
+    implementation(libs.androidx.glance.appwidget)
+    implementation(libs.androidx.car.app)
+    implementation(libs.androidx.lifecycle.runtime)
+    implementation(libs.androidx.lifecycle.runtime.compose)
+    implementation(libs.androidx.lifecycle.viewmodel.compose)
+    implementation(platform(libs.androidx.compose.bom))
+    implementation(libs.androidx.compose.ui)
+    implementation(libs.androidx.compose.ui.graphics)
+    implementation(libs.androidx.compose.ui.tooling.preview)
+    implementation(libs.androidx.compose.foundation)
+    implementation(libs.androidx.compose.material3)
+    implementation(libs.androidx.navigation.compose)
+    implementation(libs.androidx.room.runtime)
+    implementation(libs.androidx.room.ktx)
+    ksp(libs.androidx.room.compiler)
+    implementation(libs.androidx.work.runtime)
+    implementation(libs.androidx.security.crypto)
+    implementation(libs.okhttp)
+    implementation(libs.kotlinx.serialization.json)
+    implementation(libs.kotlinx.coroutines.android)
+    implementation(libs.coil.compose)
+    implementation(libs.osmdroid)
+    implementation(libs.paho.mqtt)
+    implementation(libs.haze)
+    debugImplementation(libs.androidx.compose.ui.tooling)
+    testImplementation(libs.junit)
+}
