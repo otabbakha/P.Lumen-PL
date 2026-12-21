@@ -597,6 +597,8 @@
     <string name="map_where_to">Where to?</string>
     <string name="map_nearby">Nearby chargers</string>
     <string name="map_nearby_none">No chargers found nearby.</string>
+    <string name="map_nearby_failed">Chargers could not be loaded</string>
+    <string name="map_nearby_retry">The map server is busy. Tap to try again.</string>
     <string name="map_no_position">Your car has not sent a position yet.</string>
     <string name="route_plan_title">Plan a route</string>
     <string name="route_destination">Destination</string>
@@ -623,6 +625,8 @@
     <string name="route_no_stop">No charging stop needed.</string>
     <string name="route_unreachable">No fast charger in reach for part of the route. Lower the reserve or charge to a higher level.</string>
     <string name="route_failed">The route could not be planned. Check your connection and try again.</string>
+    <string name="route_search_failed">Search is not available right now. Check your connection.</string>
+    <string name="route_chargers_failed">Route found, but the chargers along it could not be loaded. The map server is busy, try again in a moment.</string>
     <string name="route_stop_title">Charging stop %1$d</string>
     <string name="route_alternatives">Alternatives</string>
     <string name="route_on_route">on the route</string>
