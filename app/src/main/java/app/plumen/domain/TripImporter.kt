@@ -222,17 +222,21 @@ class TripImporter(private val api: StellantisApi, private val trips: TripDao) {
             return out.takeIf { it != saved }
         }
 
+        /** Start and end of a history entry (field names differ by brand and version); null without a start. */
+        fun times(o: JsonObject): Pair<Long, Long>? {
+            val ts = o.obj("timestamps")
+            val duration = o.num("duration")?.toLong() ?: 0
+            val end = isoToEpoch(o.str("stoppedAt") ?: o.str("endDate") ?: ts.str("end") ?: ts.str("stoppedAt"))
+            val start = isoToEpoch(o.str("startedAt") ?: o.str("startDate") ?: ts.str("start") ?: ts.str("startedAt"))
+                ?: end?.takeIf { duration > 0 }?.let { it - duration }
+                ?: isoToEpoch(o.str("createdAt")) ?: return null
+            return start to (end ?: (start + duration))
+        }
+
         /** Parses one entry of the trip history. Returns null for unusable entries. */
         fun parse(raw: JsonElement, vehicleId: String, kwhFactor: Double): Trip? {
             val o = raw as? JsonObject ?: return null
-            val ts = o.obj("timestamps")
-            val duration = o.num("duration")?.toLong() ?: 0
-            var start = isoToEpoch(o.str("startedAt") ?: o.str("startDate") ?: ts.str("start") ?: ts.str("startedAt"))
-            var end = isoToEpoch(o.str("stoppedAt") ?: o.str("endDate") ?: ts.str("end") ?: ts.str("stoppedAt"))
-            if (start == null && end != null && duration > 0) start = end - duration
-            if (start == null) start = isoToEpoch(o.str("createdAt"))
-            if (start == null) return null
-            if (end == null) end = start + duration
+            val (start, end) = times(o) ?: return null
             val dist = o.num("distance") ?: return null
             if (dist < 0.1) return null
             var kwh: Double? = null

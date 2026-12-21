@@ -84,12 +84,24 @@ class TripImportRulesTest {
         assertEquals("[]", TripRawLog.add(s, emptyList(), now + TripRawLog.KEEP_SEC + 1_801))
     }
 
+    @Test fun rawLogTellsTripsApartByAnyStartField() {
+        fun t(json: String) = AppJson.parseToJsonElement(json)
+        val list = listOf(
+            t("""{"timestamps":{"startedAt":"2026-12-21T08:00:00Z"},"distance":1}"""),
+            t("""{"timestamps":{"startedAt":"2026-12-21T09:00:00Z"},"distance":2}"""),
+            t("""{"stoppedAt":"2026-12-21T11:00:00Z","duration":600,"distance":3}"""),
+        )
+        val s = TripRawLog.add(null, list, 1_000)
+        assertEquals(3, count(s))
+        assertEquals(s, TripRawLog.add(s, list, 1_900))
+    }
+
     @Test fun rawLogIsLimitedAndDropsTheOldestTrips() {
-        val list = (10..99).map { raw("2026-10-${it}T08:00:00Z", 5.0, ""","note":"${"x".repeat(5_000)}"""") }
+        val list = (10..99).map { raw("20${it}-10-10T08:00:00Z", 5.0, ""","note":"${"x".repeat(5_000)}"""") }
         val s = TripRawLog.add(null, list, 1_000)
         assertTrue(s.length <= TripRawLog.MAX_CHARS + 2)
-        assertTrue("2026-10-99T" in s)
-        assertFalse("2026-10-10T" in s)
+        assertTrue("2099-10-10T" in s)
+        assertFalse("2010-10-10T" in s)
     }
 
     @Test fun reportHasNoPlacesOrTimes() {

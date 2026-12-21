@@ -56,7 +56,7 @@ object TripRawLog {
 
     private fun time(e: JsonObject): Long = e.num("at")?.toLong() ?: 0
 
-    /** Start of the trip (sorts by time), otherwise its id. */
+    /** Start of the trip as the import reads it (padded, so it sorts by time), otherwise its id. */
     private fun key(t: JsonObject?): String =
-        t.str("startedAt") ?: t.str("startDate") ?: t.obj("timestamps").str("start") ?: t.str("createdAt") ?: t.str("id").orEmpty()
+        t?.let { TripImporter.times(it) }?.first?.toString()?.padStart(12, '0') ?: t.str("id").orEmpty()
 }

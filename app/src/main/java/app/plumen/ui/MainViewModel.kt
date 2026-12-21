@@ -512,7 +512,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 if (repo.status.value == null) repo.refresh()
                 repo.importTrips(days = 400, fillAll = true)
             }
-            if (r == null && !repo.demo) { say(R.string.msg_failed, repo.lastError.value); return@launch }
+            if (r == null && !repo.demo) {
+                repo.lastError.value?.let { say(R.string.msg_failed, it) } ?: say(R.string.msg_no_vehicle_data)
+                return@launch
+            }
             say(R.string.msg_import_done, (r?.added ?: 0).toString(), (r?.filled ?: 0).toString())
         } catch (e: Exception) { say(R.string.msg_failed, e.message) } finally { _refreshing.value = false }
     }

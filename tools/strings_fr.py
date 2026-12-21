@@ -709,6 +709,7 @@ FR = {
 'share_google_open': 'Ouvrir chez Google',
 'share_google_search': 'Rechercher plutôt le texte',
 'share_google_loading': 'Lecture du lien chez Google…',
+'msg_no_vehicle_data': 'Pas encore de données du véhicule. Veuillez réessayer plus tard.',
 'est_from_battery': 'Calculé à partir du niveau de batterie',
 'est_unknown': 'Pas encore connu. Le niveau de batterie a trop peu changé pour le calculer.',
 'est_footnote': '\u2248 calculé à partir du niveau de batterie.',
