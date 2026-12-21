@@ -89,8 +89,8 @@ Markiere die Ladeklappe einmal im Einrichtungsassistenten mit 4 bis 8 Punkten. D
 - Oder verbinde deine [evcc](https://evcc.io)-Wallbox, um ihren Live-Preis und ihre Ladevorgänge zu nutzen
 
 **Android Auto** (vorerst in der [Beta](#beta-versionen))
-- Akku, Reichweite, Ladeende und Außentemperatur auf dem Display deines Autos
-- Klima oder Laden vom Auto aus starten, mit einer Rückfrage, bevor etwas gesendet wird
+- Akku, Reichweite, Restzeit bis zum Ladelimit und Außentemperatur auf dem Display deines Autos
+- Klima oder Laden vom Auto aus starten, standardmäßig mit Rückfrage
 - Ladestationen in der Nähe aus OpenStreetMap, deine bevorzugten Ladenetze zuerst, mit Übergabe an deine Navi-App
 - Einrichten unter *Einstellungen → Android Auto*. Weil P.Lumen nicht aus dem Play Store kommt, musst du in Android Auto einmal unbekannte Quellen erlauben. Die App zeigt dir, wie das geht.
 
@@ -110,7 +110,7 @@ Markiere die Ladeklappe einmal im Einrichtungsassistenten mit 4 bis 8 Punkten. D
 - App-Sperre mit Fingerabdruck oder Gesichtserkennung
 - Sicherung und Wiederherstellung
 - Englisch, Deutsch und Französisch (Französisch vorerst in der Beta), mit dunklem und hellem Design
-- Eingebaute Update-Suche und ein Knopf *Fehler melden*, der einen fertigen Bericht erstellt, den du selbst verschickst, ohne VIN, Standort oder Kontodaten
+- Eingebaute Update-Suche und ein Knopf *Fehler melden*, der einen fertigen Bericht erstellt, den du selbst verschickst, ohne FIN, Standort oder Kontodaten
 
 ## Voraussetzungen
 
@@ -134,7 +134,7 @@ Du verwaltest deine Apps lieber an einem Ort? Füge P.Lumen mit [einem Tipp](htt
 
 ## Anmelden
 
-1. Wähle im Einrichtungsassistenten dein Land und tippe auf **Anmelden**.
+1. Wähle im Einrichtungsassistenten dein Land und tippe auf **Anmeldung öffnen**.
 2. Melde dich auf der Seite von Stellantis mit deinem MyPeugeot-Konto an. Dein Passwort geht nur an Stellantis.
 3. Der Browser gibt die Anmeldung an P.Lumen zurück. Ist die offizielle MyPeugeot-App installiert, fängt sie diesen Schritt eventuell ab. Deaktiviere sie dann kurz, oder kopiere die Adresse der Fehlerseite (sie enthält `code=…`) und füge sie in P.Lumen ein.
 
@@ -156,7 +156,7 @@ Stellantis erlaubt nur wenige Einmalcodes pro Tag. P.Lumen nutzt seine Sitzung w
 
 ## Feedback
 
-Einen Fehler gefunden? Tippe in der App auf *Einstellungen → Fehler melden*, oder eröffne ein [Issue](https://github.com/otabbakha/P.Lumen-PL/issues). Bitte nenne dein Automodell und die App-Version.
+Einen Fehler gefunden? Tippe in der App auf *Einstellungen → Über → Fehler melden*, oder eröffne ein [Issue](https://github.com/otabbakha/P.Lumen-PL/issues). Bitte nenne dein Automodell und die App-Version.
 
 ## Das Projekt unterstützen
 
@@ -182,7 +182,7 @@ Ein kurzer Überblick über den Code:
 
 - `app/src/main/java/app/plumen/` – die App, geschrieben in Kotlin mit Jetpack Compose
 - `app/src/main/java/app/plumen/remote/` – die Fernsteuerung, von Grund auf neu geschrieben nach der Protokollbeschreibung in [docs/remote-protocol.md](docs/remote-protocol.md)
-- `tools/strings_src.py` – alle App-Texte auf Englisch, Deutsch und Französisch an einem Ort. Ändere sie dort und führe `python3 tools/strings_src.py` aus, um die `strings.xml`-Dateien neu zu erzeugen.
+- `tools/strings_src.py` (Englisch und Deutsch) und `tools/strings_fr.py` (Französisch) – alle App-Texte. Ändere sie dort und führe `python3 -B tools/strings_src.py` aus, um die `strings.xml`-Dateien neu zu erzeugen.
 
 Offizielle Builds werden in der CI mit einem Schlüssel signiert, der nicht in diesem Repository liegt. Ein selbst gebauter Build hat eine andere Signatur, deshalb installiert Android ihn nicht über die offizielle App. Erstelle zuerst eine Sicherung (*Einstellungen → Sicherung*) und deinstalliere dann die offizielle App.
 
@@ -192,9 +192,9 @@ Fehlermeldungen, Ideen und Pull Requests sind willkommen.
 
 - **Fehler und Ideen:** Eröffne ein [Issue](https://github.com/otabbakha/P.Lumen-PL/issues). Automodell, Antrieb und App-Version helfen sehr.
 - **Pull Requests:** Bitte klein halten und auf eine Sache beschränken. Eröffne bei größeren Änderungen zuerst ein Issue, damit wir den Weg absprechen, bevor du Zeit investierst.
-- **Texte:** Neue oder geänderte Texte gehören in `tools/strings_src.py`, immer in allen drei Sprachen. Wenn du eine davon nicht sprichst, schreib es in den Pull Request, dann helfen wir.
+- **Texte:** Neue oder geänderte Texte gehören in `tools/strings_src.py` und `tools/strings_fr.py`, immer in allen drei Sprachen. Wenn du eine davon nicht sprichst, schreib es in den Pull Request, dann helfen wir.
 - **Nur eigene Arbeit:** Reiche bitte nur Code ein, den du selbst geschrieben hast oder der unter einer mit der GPL-3.0 vereinbaren Lizenz steht. Füge keine Markenlogos, Autobilder oder anderes Material von Stellantis hinzu.
-- **Deine Daten bleiben privat:** Poste nie deine VIN, Tokens, PIN, SMS-Codes oder vollständige Logs mit Kontodaten in einem Issue.
+- **Deine Daten bleiben privat:** Poste nie deine FIN, Tokens, PIN, SMS-Codes oder vollständige Logs mit Kontodaten in einem Issue.
 
 Mit deinem Beitrag stimmst du zu, dass er wie das restliche Projekt unter der GPL-3.0 veröffentlicht wird.
 

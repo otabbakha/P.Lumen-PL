@@ -89,8 +89,8 @@ Marquez une seule fois la trappe de recharge dans l'assistant de configuration, 
 - Ou connectez votre borne [evcc](https://evcc.io) pour utiliser son prix en direct et ses sessions de recharge
 
 **Android Auto** (pour l'instant dans la [bêta](#versions-bêta))
-- Batterie, autonomie, fin de recharge et température extérieure sur l'écran de votre voiture
-- Lancer la clim ou la recharge depuis la voiture, avec une confirmation avant tout envoi
+- Batterie, autonomie, temps restant jusqu'à la limite de charge et température extérieure sur l'écran de votre voiture
+- Lancer la clim ou la recharge depuis la voiture, avec confirmation (activée par défaut)
 - Bornes de recharge à proximité depuis OpenStreetMap, vos réseaux préférés en premier, transmises à votre appli de navigation
 - À configurer dans *Réglages → Android Auto*. Comme P.Lumen ne vient pas du Play Store, vous devez autoriser une fois les sources inconnues dans Android Auto. L'appli vous montre comment faire.
 
@@ -134,7 +134,7 @@ Vous préférez gérer vos applis au même endroit ? Ajoutez P.Lumen à [Obtain
 
 ## Connexion
 
-1. Dans l'assistant de configuration, choisissez votre pays et appuyez sur **Connexion**.
+1. Dans l'assistant de configuration, choisissez votre pays et appuyez sur **Ouvrir la page de connexion**.
 2. Connectez-vous avec votre compte MyPeugeot sur la page de Stellantis. Votre mot de passe n'est transmis qu'à Stellantis.
 3. Le navigateur renvoie la connexion à P.Lumen. Si l'appli officielle MyPeugeot est installée, elle peut intercepter cette étape. Désactivez-la un instant, ou copiez l'adresse de la page d'erreur (elle contient `code=…`) et collez-la dans P.Lumen.
 
@@ -156,7 +156,7 @@ Stellantis n'autorise que quelques codes à usage unique par jour. P.Lumen réut
 
 ## Retours
 
-Vous avez trouvé un bug ? Appuyez sur *Réglages → Signaler un problème* dans l'appli, ou ouvrez une [issue](https://github.com/otabbakha/P.Lumen-PL/issues). Indiquez si possible le modèle de votre voiture et la version de l'appli.
+Vous avez trouvé un bug ? Appuyez sur *Réglages → À propos → Signaler un problème* dans l'appli, ou ouvrez une [issue](https://github.com/otabbakha/P.Lumen-PL/issues). Indiquez si possible le modèle de votre voiture et la version de l'appli.
 
 ## Soutenir le projet
 
@@ -182,7 +182,7 @@ Petit tour du code :
 
 - `app/src/main/java/app/plumen/` – l'appli, écrite en Kotlin avec Jetpack Compose
 - `app/src/main/java/app/plumen/remote/` – le contrôle à distance, écrit de zéro à partir de la description du protocole dans [docs/remote-protocol.md](docs/remote-protocol.md)
-- `tools/strings_src.py` – tous les textes de l'appli en anglais, allemand et français, au même endroit. Modifiez-les là, puis lancez `python3 tools/strings_src.py` pour régénérer les fichiers `strings.xml`.
+- `tools/strings_src.py` (anglais et allemand) et `tools/strings_fr.py` (français) – tous les textes de l'appli. Modifiez-les là, puis lancez `python3 -B tools/strings_src.py` pour régénérer les fichiers `strings.xml`.
 
 Les versions officielles sont signées dans la CI avec une clé qui ne fait pas partie de ce dépôt. Une version que vous compilez vous-même a une autre signature, et Android refusera de l'installer par-dessus l'appli officielle. Faites d'abord une sauvegarde (*Réglages → Sauvegarde*), puis désinstallez l'appli officielle.
 
@@ -192,7 +192,7 @@ Les signalements de bugs, les idées et les pull requests sont les bienvenus.
 
 - **Bugs et idées :** ouvrez une [issue](https://github.com/otabbakha/P.Lumen-PL/issues). Le modèle de votre voiture, sa motorisation et la version de l'appli aident beaucoup.
 - **Pull requests :** gardez-les courtes et centrées sur un seul sujet. Pour les changements plus importants, ouvrez d'abord une issue, pour qu'on se mette d'accord avant que vous y passiez du temps.
-- **Textes :** ajoutez ou modifiez les textes dans `tools/strings_src.py`, toujours dans les trois langues. Si vous ne parlez pas l'une d'elles, dites-le dans la pull request et nous vous aiderons.
+- **Textes :** ajoutez ou modifiez les textes dans `tools/strings_src.py` et `tools/strings_fr.py`, toujours dans les trois langues. Si vous ne parlez pas l'une d'elles, dites-le dans la pull request et nous vous aiderons.
 - **Uniquement votre propre travail :** proposez seulement du code que vous avez écrit vous-même, ou du code sous une licence compatible avec la GPL-3.0. N'ajoutez pas de logos de marque, de photos de voitures ni d'autres contenus appartenant à Stellantis.
 - **Protégez vos données :** ne publiez jamais votre VIN, vos jetons, votre code PIN, vos codes SMS ou des journaux complets contenant des données de compte dans une issue.
 
