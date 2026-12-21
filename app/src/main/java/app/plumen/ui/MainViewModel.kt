@@ -385,6 +385,18 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun requestOpen(where: String) { _openRequest.value = where }
     fun consumeOpen() { _openRequest.value = null }
 
+    /** A place shared from another app (map link, geo:), shown on the map tab. */
+    private val _shared = MutableStateFlow<SharedIn?>(null)
+    val shared = _shared.asStateFlow()
+    fun openShared(text: String?) {
+        val loc = app.plumen.domain.SharedLocation
+        _shared.value = loc.withLabel(text)?.let { SharedIn.Point(it) }
+            ?: loc.searchText(text)?.let { SharedIn.Search(it) }
+            ?: SharedIn.NoLocation
+        requestOpen("map")
+    }
+    fun consumeShared() { _shared.value = null }
+
     private fun doSend(cmd: Command, delayedAt: Pair<Int, Int>?, programs: String?, onOk: (() -> Unit)?) = viewModelScope.launch {
         if (_busy.value != null) return@launch
         _busy.value = cmd
@@ -592,4 +604,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             else -> null
         }
     }
+}
+
+/** What another app shared: a position to show, or text without a readable position. */
+sealed interface SharedIn {
+    data class Point(val point: app.plumen.domain.SharedPoint) : SharedIn
+    /** No position, but a name or address: the planner opens with it as the search. */
+    data class Search(val text: String) : SharedIn
+    object NoLocation : SharedIn
 }

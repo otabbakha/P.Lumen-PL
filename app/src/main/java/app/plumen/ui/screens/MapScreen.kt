@@ -82,6 +82,7 @@ import app.plumen.ui.PlaceSearch
 import app.plumen.ui.SectionLabel
 import app.plumen.ui.Sheet
 import app.plumen.ui.SheetCard
+import app.plumen.ui.SharedIn
 import app.plumen.ui.SheetLine
 import app.plumen.ui.StatTile
 import app.plumen.ui.StepSlider
@@ -142,6 +143,40 @@ fun MapScreen(vm: MainViewModel, active: Boolean) {
     var stopOpen by remember { mutableStateOf<Int?>(null) }
     BackHandler(enabled = active && planned != null) { planned = null }
 
+    /** Plans the route to [d] at once (chips, dropped pin); on failure the planner opens with it and the error. */
+    fun quickPlan(id: String, d: Found) {
+        if (quickBusy != null) return
+        if (lat == null || lon == null) { quickDest = d; quickFailed = null; planOpen = true; return }
+        quickBusy = id
+        scope.launch {
+            val result = planTrip(lat, lon, d, planInput(vm, settings, s, 15, 80, consumption), electric)
+            quickBusy = null
+            result.onSuccess { planned = it }.onFailure { e ->
+                quickDest = d
+                quickFailed = if (e is ChargersUnavailable) R.string.route_chargers_failed else R.string.route_failed
+                planOpen = true
+            }
+        }
+    }
+
+    // A pin dropped by a long press, or a place shared from another app.
+    var dropped by remember { mutableStateOf<DroppedPin?>(null) }
+    var saving by remember { mutableStateOf<app.plumen.domain.MyPlace?>(null) }
+    var shareFailed by remember { mutableStateOf(false) }
+    var shareQuery by remember { mutableStateOf<String?>(null) }
+    val shared by vm.shared.collectAsStateWithLifecycle()
+    LaunchedEffect(shared) {
+        when (val sh = shared) {
+            null -> Unit
+            is SharedIn.Point -> { dropped = DroppedPin(sh.point.lat, sh.point.lon, sh.point.label, shared = true); shareFailed = false; planned = null; vm.consumeShared() }
+            is SharedIn.Search -> { shareQuery = sh.text; shareFailed = false; dropped = null; planned = null; quickDest = null; quickFailed = null; planOpen = true; vm.consumeShared() }
+            SharedIn.NoLocation -> { shareFailed = true; dropped = null; vm.consumeShared() }
+        }
+    }
+    LaunchedEffect(shareFailed) { if (shareFailed) { delay(10_000); shareFailed = false } }
+    val tipPrefs = remember { ctx.getSharedPreferences("ui", Context.MODE_PRIVATE) }
+    var showTip by remember { mutableStateOf(!tipPrefs.getBoolean("tip_drop_pin", false)) }
+
     val navigate: (Double, Double, String) -> Unit = { la, lo, name -> openNav(ctx, la, lo, name, settings.navApp) }
 
     Box(Modifier.fillMaxSize().background(p.background)) {
@@ -151,6 +186,11 @@ fun MapScreen(vm: MainViewModel, active: Boolean) {
             planned = planned,
             onCharger = { c -> navigate(c.lat, c.lon, c.name) },
             onStop = { i -> stopOpen = i },
+            dropped = dropped?.let { GeoPoint(it.lat, it.lon) },
+            onLongPress = { g ->
+                dropped = DroppedPin(g.latitude, g.longitude, null, shared = false); shareFailed = false
+                if (showTip) { showTip = false; tipPrefs.edit().putBoolean("tip_drop_pin", true).apply() }
+            },
             modifier = Modifier.fillMaxSize(),
         )
 
@@ -179,23 +219,22 @@ fun MapScreen(vm: MainViewModel, active: Boolean) {
                 ) {
                     places.forEach { pl ->
                         val name = placeName(pl)
-                        Chip(name, selected = quickBusy == pl.id, icon = placeIcon(pl.kind)) {
-                            if (quickBusy != null) return@Chip
-                            val d = Found(name, pl.address, pl.lat, pl.lon)
-                            if (lat == null || lon == null) { quickDest = d; quickFailed = null; planOpen = true; return@Chip }
-                            quickBusy = pl.id
-                            scope.launch {
-                                val result = planTrip(lat, lon, d, planInput(vm, settings, s, 15, 80, consumption), electric)
-                                quickBusy = null
-                                result.onSuccess { planned = it }.onFailure { e ->
-                                    // On failure the planner opens with this destination and says what went wrong.
-                                    quickDest = d
-                                    quickFailed = if (e is ChargersUnavailable) R.string.route_chargers_failed else R.string.route_failed
-                                    planOpen = true
-                                }
-                            }
-                        }
+                        Chip(name, selected = quickBusy == pl.id, icon = placeIcon(pl.kind)) { quickPlan(pl.id, Found(name, pl.address, pl.lat, pl.lon)) }
                     }
+                }
+            }
+            // Shown until the first pin is dropped or the tip is tapped away.
+            if (showTip && planned == null) {
+                Row(
+                    Modifier.padding(start = 16.dp, end = 16.dp, bottom = 6.dp).clip(RoundedCornerShape(12.dp))
+                        .background(p.card.copy(alpha = 0.9f))
+                        .clickable { showTip = false; tipPrefs.edit().putBoolean("tip_drop_pin", true).apply() }
+                        .padding(start = 10.dp, end = 6.dp, top = 5.dp, bottom = 5.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Txt(stringResource(R.string.map_drop_tip), size = 12, color = p.muted, modifier = Modifier.weight(1f, fill = false))
+                    Spacer(Modifier.width(6.dp))
+                    Icon(Ic.close, null, tint = p.muted, modifier = Modifier.size(14.dp))
                 }
             }
         }
@@ -210,7 +249,15 @@ fun MapScreen(vm: MainViewModel, active: Boolean) {
         BoxWithConstraints(Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding().padding(bottom = BottomBarHeight + 10.dp, start = 12.dp, end = 12.dp)) {
             val maxPanel = maxHeight * 0.62f
             val pl = planned
-            if (pl != null) {
+            if (shareFailed) {
+                Card(padding = 14.dp, modifier = Modifier.clickable { shareFailed = false }) {
+                    Row(verticalAlignment = Alignment.Top) {
+                        Icon(Ic.info, null, tint = p.muted, modifier = Modifier.size(20.dp))
+                        Spacer(Modifier.width(12.dp))
+                        Txt(stringResource(R.string.share_no_location), size = 14, color = p.muted, modifier = Modifier.weight(1f))
+                    }
+                }
+            } else if (pl != null) {
                 ResultPanel(pl, electric, Modifier.heightIn(max = maxPanel), onStop = { stopOpen = it }) {
                     val first = pl.plan.stops.firstOrNull()?.at?.charger
                     if (first != null) navigate(first.lat, first.lon, first.name) else navigate(pl.dest.lat, pl.dest.lon, pl.dest.name)
@@ -223,9 +270,22 @@ fun MapScreen(vm: MainViewModel, active: Boolean) {
         }
     }
 
+    dropped?.let { d ->
+        DropSheet(
+            d, car = if (lat != null && lon != null) lat to lon else null, busy = quickBusy == DROP_ID,
+            onDismiss = { dropped = null },
+            onRoute = { f -> dropped = null; quickPlan(DROP_ID, f) },
+            onSave = { f ->
+                dropped = null
+                saving = app.plumen.domain.MyPlace(java.util.UUID.randomUUID().toString(), app.plumen.domain.PlaceKind.CUSTOM, address = f.name, detail = f.detail, lat = f.lat, lon = f.lon)
+            },
+        )
+    }
+    saving?.let { pl -> PlaceSheet(vm, pl, isNew = true) { saving = null } }
+
     if (planOpen) {
-        PlanSheet(vm, electric, quickDest, quickFailed, onDismiss = { planOpen = false; quickDest = null; quickFailed = null }) { result ->
-            planOpen = false; quickDest = null; quickFailed = null
+        PlanSheet(vm, electric, quickDest, quickFailed, shareQuery, onDismiss = { planOpen = false; quickDest = null; quickFailed = null; shareQuery = null }) { result ->
+            planOpen = false; quickDest = null; quickFailed = null; shareQuery = null
             planned = result
         }
     }
@@ -237,6 +297,36 @@ fun MapScreen(vm: MainViewModel, active: Boolean) {
             val chosen = pl.chosen.filterKeys { it < idx } + (idx to pick)
             planned = pl.copy(plan = RoutePlanner.plan(pl.plan.road, pl.candidates, pl.input, chosen), chosen = chosen)
             stopOpen = null
+        }
+    }
+}
+
+private const val DROP_ID = "drop"
+
+/** A point on the map the user picked: by long press, or shared from another app (with its name, if any). */
+private data class DroppedPin(val lat: Double, val lon: Double, val label: String?, val shared: Boolean)
+
+/** Sheet for a dropped or shared pin: name (or coordinates), distance from the car, Route here and Save place. */
+@Composable
+private fun DropSheet(d: DroppedPin, car: Pair<Double, Double>?, busy: Boolean, onDismiss: () -> Unit, onRoute: (Found) -> Unit, onSave: (Found) -> Unit) {
+    val p = P.c
+    val place by app.plumen.ui.rememberPlace(d.lat, d.lon)
+    val coords = Fmt.coords(d.lat, d.lon)
+    val title = d.label ?: place?.let { stringResource(R.string.map_near, it) } ?: coords
+    val sub = coords + (car?.let { (la, lo) -> " · " + stringResource(R.string.map_from_car, Fmt.km(app.plumen.domain.MyPlaces.distanceM(la, lo, d.lat, d.lon) / 1000.0, 1)) } ?: "")
+    Sheet(title, onDismiss) {
+        if (d.shared) Row(Modifier.padding(start = 4.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Ic.link, null, tint = p.gold, modifier = Modifier.size(16.dp))
+            Spacer(Modifier.width(8.dp))
+            Txt(stringResource(R.string.share_from_app), size = 13, color = p.gold)
+        }
+        Txt(sub, size = 13, color = p.muted, modifier = Modifier.padding(start = 4.dp))
+        Spacer(Modifier.height(16.dp))
+        // Name for route and place: the shared name, else street and town, else the coordinates.
+        val f = Found(d.label ?: place ?: coords, if (d.label != null) place.orEmpty() else "", d.lat, d.lon)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            PButton(stringResource(R.string.map_route_here), Modifier.weight(1f), icon = Ic.flag, selected = true, busy = busy) { onRoute(f) }
+            PButton(stringResource(R.string.map_save_place), Modifier.weight(1f), icon = Ic.bookmark) { onSave(f) }
         }
     }
 }
@@ -326,7 +416,7 @@ private fun StopRow(i: Int, c: Charger, arrive: Double, depart: Double, minutes:
 /** Destination search, start, battery, reserve and charge level, then plan. */
 @Composable
 private fun PlanSheet(
-    vm: MainViewModel, electric: Boolean, initial: Found? = null, initialFailed: Int? = null,
+    vm: MainViewModel, electric: Boolean, initial: Found? = null, initialFailed: Int? = null, initialQuery: String? = null,
     onDismiss: () -> Unit, onPlanned: (Planned) -> Unit,
 ) {
     val p = P.c
@@ -335,7 +425,7 @@ private fun PlanSheet(
     val settings by vm.settings.collectAsStateWithLifecycle()
     val trips by vm.trips.collectAsStateWithLifecycle()
     val s = status
-    var query by rememberSaveable { mutableStateOf(initial?.name ?: "") }
+    var query by rememberSaveable { mutableStateOf(initial?.name ?: initialQuery ?: "") }
     var dest by remember { mutableStateOf(initial) }
     var minArrive by rememberSaveable { mutableStateOf(15) }
     var maxCharge by rememberSaveable { mutableStateOf(80) }
@@ -350,6 +440,7 @@ private fun PlanSheet(
         AddressSearch(
             query, { query = it; dest = null; failed = null }, picked = dest != null,
             near = s?.latitude?.let { la -> s.longitude?.let { lo -> la to lo } },
+            shareHint = initialQuery != null && query == initialQuery,
         ) { f -> dest = f; query = f.name; failed = null }
         Spacer(Modifier.height(14.dp))
         SheetCard {
@@ -471,7 +562,8 @@ private fun StopSheet(pl: Planned, index: Int, onDismiss: () -> Unit, onPick: (C
 @Composable
 private fun OsmMap(
     car: GeoPoint?, chargers: List<Charger>, planned: Planned?,
-    onCharger: (Charger) -> Unit, onStop: (Int) -> Unit, modifier: Modifier,
+    onCharger: (Charger) -> Unit, onStop: (Int) -> Unit,
+    dropped: GeoPoint?, onLongPress: (GeoPoint) -> Unit, modifier: Modifier,
 ) {
     val p = P.c
     val ctx = LocalContext.current
@@ -498,9 +590,20 @@ private fun OsmMap(
     val d = ctx.resources.displayMetrics.density
     val ring = p.active.toArgb(); val silver = p.silver.toArgb(); val gold = p.gold.toArgb()
     val paper = p.card.toArgb(); val ink = p.text.toArgb()
+    // A long press anywhere drops a pin; the map is shown so the pin is in view.
+    val press = androidx.compose.runtime.rememberUpdatedState(onLongPress)
+    val events = remember {
+        org.osmdroid.views.overlay.MapEventsOverlay(object : org.osmdroid.events.MapEventsReceiver {
+            override fun singleTapConfirmedHelper(p: GeoPoint?) = false
+            override fun longPressHelper(p: GeoPoint?): Boolean { p?.let { press.value(it) }; return p != null }
+        })
+    }
+    LaunchedEffect(dropped) { dropped?.let { map.controller.animateTo(it) } }
+    val pinDark = Color(0xFF121418).toArgb()
     AndroidView({ map }, modifier) { m ->
         m.overlayManager.tilesOverlay.setColorFilter(if (p.dark) DARK_TILES else null)
         m.overlays.clear()
+        m.overlays.add(events)
         val plan = planned?.plan
         if (plan != null) {
             m.overlays.add(Polyline(m).apply {
@@ -521,11 +624,38 @@ private fun OsmMap(
             m.overlays.add(marker(m, GeoPoint(c.lat, c.lon), pin(ctx, paper, col, col, BOLT, null)) { onCharger(c) })
         }
         if (car != null) m.overlays.add(marker(m, car, carDot(ctx, gold, paper)) { })
+        if (dropped != null) m.overlays.add(Marker(m).apply {
+            position = dropped; icon = dropPin(ctx, gold, pinDark)
+            setAnchor(Marker.ANCHOR_CENTER, DROP_TIP)
+            setInfoWindow(null)
+            setOnMarkerClickListener { _, _ -> true }
+        })
         m.invalidate()
     }
 }
 
 private const val BOLT = "M13 2L4 14h7l-1 8 9-12h-7z"
+
+/** Where the tip of the drop pin is, as a fraction of its height (path y 14.5 of 24, drawn from y 2.5). */
+internal const val DROP_TIP = 12f / 13f
+
+/** Gold teardrop pin with a dark dot, as in the map tab icon. */
+internal fun dropPin(ctx: Context, gold: Int, dot: Int): Drawable {
+    val d = ctx.resources.displayMetrics.density
+    val w = (30 * d).toInt(); val h = (w * 13f / 9f).toInt()
+    val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+    val c = android.graphics.Canvas(bmp)
+    // Path box: x 7.8..16.2, y 3.5..14.5; drawn into x 7.5..16.5, y 2.5..15.5 (with stroke room).
+    val sc = w / 9f
+    c.scale(sc, sc); c.translate(-7.5f, -2.5f)
+    val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    val pth = androidx.core.graphics.PathParser.createPathFromPathData(Ic.DROP_PIN)
+    paint.color = gold; c.drawPath(pth, paint)
+    paint.style = Paint.Style.STROKE; paint.strokeWidth = 0.6f; paint.color = dot; paint.strokeJoin = Paint.Join.ROUND
+    c.drawPath(pth, paint)
+    paint.style = Paint.Style.FILL; c.drawCircle(12f, 7.6f, 1.6f, paint)
+    return BitmapDrawable(ctx.resources, bmp)
+}
 private const val FLAG = "M5 21V4M5 4h11l-2 4 2 4H5"
 
 private fun marker(m: MapView, at: GeoPoint, icon: Drawable, onClick: () -> Unit) = Marker(m).apply {

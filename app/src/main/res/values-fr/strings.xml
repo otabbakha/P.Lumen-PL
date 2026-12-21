@@ -670,7 +670,6 @@
     <string name="place_name">Nom</string>
     <string name="place_fixed">fixe</string>
     <string name="place_address">Adresse</string>
-    <string name="place_use_car">Utiliser la position actuelle de la voiture</string>
     <string name="place_delete">Supprimer</string>
     <string name="terms_update_title">Politique de confidentialité mise à jour</string>
     <string name="terms_update_body">Pour la carte et le planificateur d\'itinéraire, P.Lumen utilise désormais d\'autres services OpenStreetMap.</string>
@@ -690,4 +689,19 @@
     <string name="depart_only_home_sub">Disponible lorsque votre voiture est garée au domicile.</string>
     <string name="depart_resting">En pause jusqu\'au retour de votre voiture au domicile.</string>
     <string name="price_road_no_home">Le prix AC en déplacement s\'applique dès que votre domicile est défini.</string>
+    <string name="map_drop_tip">Appuyez longuement n\'importe où sur la carte pour placer une épingle.</string>
+    <string name="map_near">Près de %1$s</string>
+    <string name="map_from_car">À %1$s de votre voiture</string>
+    <string name="map_route_here">Itinéraire vers ce point</string>
+    <string name="map_save_place">Enregistrer le lieu</string>
+    <string name="share_from_app">Partagé depuis une autre application</string>
+    <string name="share_no_location">P.Lumen n\'a pas pu lire de lieu ici. Les liens courts (par exemple de Google Maps) n\'en contiennent pas. Copiez plutôt les coordonnées et collez-les dans la recherche.</string>
+    <string name="pick_move_map">Déplacez la carte</string>
+    <string name="pick_use_point">Utiliser ce point</string>
+    <string name="search_street">Rue</string>
+    <string name="search_no_house">Numéro introuvable, la rue est utilisée.</string>
+    <string name="search_move_pin">Déplacer l\'épingle sur la carte</string>
+    <string name="place_on_map">Choisir sur la carte</string>
+    <string name="place_car_pos">Position de la voiture</string>
+    <string name="search_coords">Coordonnées</string>
 </resources>

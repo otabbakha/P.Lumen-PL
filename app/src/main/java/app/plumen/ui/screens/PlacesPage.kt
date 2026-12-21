@@ -79,7 +79,7 @@ internal fun PlacesPage(vm: MainViewModel) {
 
 /** One place: name (fixed for Home and Work), address search or the car's position, Delete and Save. */
 @Composable
-private fun PlaceSheet(vm: MainViewModel, start: MyPlace, isNew: Boolean, onDismiss: () -> Unit) {
+internal fun PlaceSheet(vm: MainViewModel, start: MyPlace, isNew: Boolean, onDismiss: () -> Unit) {
     val p = P.c
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -100,14 +100,27 @@ private fun PlaceSheet(vm: MainViewModel, start: MyPlace, isNew: Boolean, onDism
         AddressSearch(query, { query = it; chosen = null }, picked = chosen != null, near = carAt) { f -> chosen = f; query = f.name }
         chosen?.detail?.takeIf { it.isNotBlank() }?.let { Txt(it, size = 12, color = p.dim, modifier = Modifier.padding(top = 6.dp, start = 4.dp)) }
         Spacer(Modifier.height(12.dp))
-        PButton(stringResource(R.string.place_use_car), Modifier.fillMaxWidth(), icon = Ic.locate, enabled = carAt != null && !locating, busy = locating) {
-            val (la, lo) = carAt ?: return@PButton
-            locating = true
-            scope.launch {
-                // Street and town from OpenStreetMap; the position alone when that is not reachable.
-                val label = Places.name(ctx, la, lo) ?: String.format(Locale.US, "%.5f, %.5f", la, lo)
-                chosen = Found(label, "", la, lo); query = label
-                locating = false
+        var picking by remember { mutableStateOf(false) }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            PButton(stringResource(R.string.place_on_map), Modifier.weight(1f), icon = Ic.map) { picking = true }
+            PButton(stringResource(R.string.place_car_pos), Modifier.weight(1f), icon = Ic.locate, enabled = carAt != null && !locating, busy = locating) {
+                val (la, lo) = carAt ?: return@PButton
+                locating = true
+                scope.launch {
+                    // Street and town from OpenStreetMap; the position alone when that is not reachable.
+                    val label = Places.name(ctx, la, lo) ?: String.format(Locale.US, "%.5f, %.5f", la, lo)
+                    chosen = Found(label, "", la, lo); query = label
+                    locating = false
+                }
+            }
+        }
+        if (picking) {
+            // Start at the chosen point, else at the car, else in the middle of Europe.
+            val start = chosen?.let { it.lat to it.lon } ?: carAt
+            // Without a car position or a choice, start zoomed out over Europe rather than on an empty field.
+            val (sl, so) = start ?: (50.0 to 10.0)
+            PickOnMapDialog(if (custom) name.ifBlank { stringResource(R.string.place_new) } else fixedName, sl, so, if (start != null) 17.0 else 5.0, onDismiss = { picking = false }) { f ->
+                picking = false; chosen = f; query = f.name
             }
         }
         Spacer(Modifier.height(16.dp))

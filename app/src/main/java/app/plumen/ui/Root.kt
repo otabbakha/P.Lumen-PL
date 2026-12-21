@@ -149,6 +149,7 @@ fun PLumenRoot(vm: MainViewModel) {
     LaunchedEffect(openReq) {
         when (openReq) {
             "stats" -> { go(Tab.STATS); vm.consumeOpen() }
+            "map" -> { go(Tab.MAP); vm.consumeOpen() }
             "location" -> go(Tab.VEHICLE)   // the vehicle screen opens the location sheet and consumes it
         }
     }

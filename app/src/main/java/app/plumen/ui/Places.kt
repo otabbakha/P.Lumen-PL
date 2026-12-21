@@ -50,7 +50,11 @@ object Places {
 }
 
 /** A place found by name: what to show, and where it is. */
-data class Found(val name: String, val detail: String, val lat: Double, val lon: Double)
+data class Found(
+    val name: String, val detail: String, val lat: Double, val lon: Double,
+    /** A whole street (no house); with a house number typed, the search fell back to the street. */
+    val streetOnly: Boolean = false,
+)
 
 /**
  * Destination suggestions while typing, from Photon by komoot (OpenStreetMap data, made for
@@ -83,9 +87,12 @@ object PlaceSearch {
             val name = v("name") ?: street ?: return@mapNotNull null
             val place = listOfNotNull(v("postcode")?.let { pc -> v("city")?.let { "$pc $it" } ?: pc } ?: v("city"), v("country"))
             val detail = (listOfNotNull(street.takeIf { v("name") != null && it != name }) + place).joinToString(", ")
-            Found(name, detail, c.getDouble(1), c.getDouble(0))
+            Found(name, detail, c.getDouble(1), c.getDouble(0), streetOnly = v("type") == "street")
         }.distinctBy { "${it.name}|${it.detail}" }
     }
+
+    /** The typed text has a house number ("Mühlweg 7", "7 rue …"). */
+    fun hasHouseNumber(query: String): Boolean = Regex("""(^|\s)\d{1,4}\s?[a-zA-Z]?(\s|,|$)""").containsMatchIn(query.trim())
 }
 
 /** Place name for a point, filled in once it is known (null while loading or without a position). */

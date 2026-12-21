@@ -671,7 +671,6 @@
     <string name="place_name">Name</string>
     <string name="place_fixed">fixed</string>
     <string name="place_address">Address</string>
-    <string name="place_use_car">Use car\'s current position</string>
     <string name="place_delete">Delete</string>
     <string name="terms_update_title">Privacy policy updated</string>
     <string name="terms_update_body">For the map and route planner, P.Lumen now uses more OpenStreetMap services.</string>
@@ -691,4 +690,19 @@
     <string name="depart_only_home_sub">Available when your car is parked at Home.</string>
     <string name="depart_resting">Resting until your car is back at Home.</string>
     <string name="price_road_no_home">The AC price on the road applies once Home is set.</string>
+    <string name="map_drop_tip">Long-press anywhere on the map to drop a pin.</string>
+    <string name="map_near">Near %1$s</string>
+    <string name="map_from_car">%1$s from your car</string>
+    <string name="map_route_here">Route here</string>
+    <string name="map_save_place">Save place</string>
+    <string name="share_from_app">Shared from another app</string>
+    <string name="share_no_location">P.Lumen could not read a location from this. Short links (for example from Google Maps) do not contain one. Copy the coordinates and paste them into the search instead.</string>
+    <string name="pick_move_map">Move the map</string>
+    <string name="pick_use_point">Use this point</string>
+    <string name="search_street">Street</string>
+    <string name="search_no_house">House number not found. Using the street instead.</string>
+    <string name="search_move_pin">Move the pin on the map</string>
+    <string name="place_on_map">Choose on map</string>
+    <string name="place_car_pos">Car position</string>
+    <string name="search_coords">Coordinates</string>
 </resources>
