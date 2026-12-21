@@ -20,10 +20,10 @@ object Exporter {
     fun csv(ctx: Context, groups: List<TripGroup>) {
         val f = file(ctx, "trips.csv")
         f.bufferedWriter().use { w ->
-            w.write("start;end;distance_km;kwh;kwh_per_100km;fuel_l;start_odometer;end_odometer;category;merged_trips\n")
+            w.write("start;end;distance_km;kwh;kwh_per_100km;fuel_l;start_odometer;end_odometer;category;merged_trips;estimated\n")
             groups.sortedBy { it.startTs }.forEach { g ->
                 w.write(listOf(ts(g.startTs), ts(g.endTs), n(g.distanceKm), n(g.kwh), n(g.kwhPer100), n(g.fuelL),
-                    n(g.trips.first().startOdo), n(g.trips.last().endOdo), g.category.name.lowercase(), g.count.toString()).joinToString(";") + "\n")
+                    n(g.trips.first().startOdo), n(g.trips.last().endOdo), g.category.name.lowercase(), g.count.toString(), if (g.kwhEstimated) "yes" else "no").joinToString(";") + "\n")
             }
         }
         share(ctx, f, "text/csv")
@@ -47,10 +47,14 @@ object Exporter {
         rows.forEach { g ->
             if (y > 800) newPage()
             val c = p!!.canvas
-            val cols = listOf(ts(g.startTs), ts(g.endTs).takeLast(5), n(g.distanceKm), n(g.kwh), n(g.kwhPer100), n(g.trips.first().startOdo), g.category.name.lowercase())
+            val cols = listOf(ts(g.startTs), ts(g.endTs).takeLast(5), n(g.distanceKm), est(g, n(g.kwh)), est(g, n(g.kwhPer100)), n(g.trips.first().startOdo), g.category.name.lowercase())
             var x = 40f
             listOf(95f, 45f, 45f, 45f, 55f, 70f, 70f).forEachIndexed { i, wdt -> c.drawText(cols[i], x, y, text); x += wdt }
             y += 14f
+        }
+        if (rows.any { it.kwhEstimated }) {
+            if (y > 800) newPage()
+            p!!.canvas.drawText(ctx.getString(R.string.est_footnote), 40f, y + 10f, text)
         }
         p?.let { doc.finishPage(it) }
         val f = file(ctx, "trips.pdf")
@@ -58,6 +62,9 @@ object Exporter {
         doc.close()
         share(ctx, f, "application/pdf")
     }
+
+    /** "≈ " in front of a PDF value that contains an estimate (never for empty cells). */
+    private fun est(g: TripGroup, v: String) = if (g.kwhEstimated && v.isNotEmpty()) "\u2248 $v" else v
 
     private fun file(ctx: Context, name: String) = File(ctx.cacheDir, "exports").apply { mkdirs() }.let { File(it, name) }
     private fun ts(t: Long) = Instant.ofEpochSecond(t).atZone(Stats.zone).format(dt)

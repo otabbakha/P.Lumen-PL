@@ -710,4 +710,7 @@
     <string name="share_google_open">Open at Google</string>
     <string name="share_google_search">Search the text instead</string>
     <string name="share_google_loading">Reading the link at Google…</string>
+    <string name="est_from_battery">Calculated from the battery level</string>
+    <string name="est_unknown">Not known yet. The battery level changed too little to calculate it.</string>
+    <string name="est_footnote">≈ calculated from the battery level.</string>
 </resources>

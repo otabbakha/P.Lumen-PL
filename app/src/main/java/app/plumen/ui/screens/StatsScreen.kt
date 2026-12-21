@@ -376,7 +376,7 @@ private fun CyclesMonths(cycles: List<Cycle>, trips: List<app.plumen.db.Trip>, t
     val yStats = Stats.period(trips, emptyList(), yFrom, yTo, 0.0, 0.0)
     val (yReal, yEst) = Stats.rangeAt100(Stats.cyclesIn(cycles, yFrom, yTo))
     TileGrid(
-        { m -> StatTile(stringResource(R.string.avg_consumption) + " " + today.year, kwh100(yStats.kwhPer100), sub = "kWh/100 km", modifier = m) },
+        { m -> StatTile(stringResource(R.string.avg_consumption) + " " + today.year, Fmt.approx(yStats.kwhEstimated, kwh100(yStats.kwhPer100)), sub = "kWh/100 km", modifier = m) },
         { m -> StatTile(stringResource(R.string.avg_speed_short), Fmt.n(Stats.avgSpeed(yTrips)), sub = "km/h", modifier = m) },
         { m -> StatTile(stringResource(R.string.range_at_100), Fmt.n(yReal), sub = stringResource(R.string.real_vs_estimate, Fmt.n(yEst)), modifier = m, valueColor = rangeColor(yReal, yEst)) },
         { m -> StatTile(stringResource(R.string.driven), Fmt.n(yStats.distanceKm), sub = "km · " + tripsText(yStats.trips), modifier = m) },
@@ -396,7 +396,7 @@ private fun CyclesMonths(cycles: List<Cycle>, trips: List<app.plumen.db.Trip>, t
                 Txt(if (from.year == today.year) Fmt.monthName(from.monthValue) else Fmt.month(from.year, from.monthValue), size = 15, weight = FontWeight.Medium, modifier = Modifier.weight(1f))
                 Box(Modifier.width(56.dp)) { MiniBar(((st.kwhPer100 ?: 0.0) / maxCons).toFloat(), p.blue) }
                 Spacer(Modifier.width(8.dp))
-                Txt(kwh100(st.kwhPer100) + " kWh", size = 14)
+                Txt(Fmt.approx(st.kwhEstimated, kwh100(st.kwhPer100)) + " kWh", size = 14)
                 Spacer(Modifier.width(10.dp))
                 Txt(ch?.let { Fmt.signedPct(it) } ?: "–", size = 13, weight = FontWeight.SemiBold,
                     color = when { ch == null -> p.dim; ch > 5 -> p.red; ch < -5 -> p.green; else -> p.muted })
@@ -441,7 +441,7 @@ private fun CyclesYear(cycles: List<Cycle>, trips: List<app.plumen.db.Trip>, tod
     val vb = b?.let { val (f, t) = yr(it); Stats.avgSpeed(Stats.tripsIn(trips, f, t)) }
     fun pair(x: String, y: String?) = if (y == null) x else "$x / $y"
     TileGrid(
-        { m -> StatTile(stringResource(R.string.avg_consumption), pair(kwh100(sa.kwhPer100), sb?.let { kwh100(it.kwhPer100) }), sub = "kWh/100 km", modifier = m) },
+        { m -> StatTile(stringResource(R.string.avg_consumption), pair(Fmt.approx(sa.kwhEstimated, kwh100(sa.kwhPer100)), sb?.let { Fmt.approx(it.kwhEstimated, kwh100(it.kwhPer100)) }), sub = "kWh/100 km", modifier = m) },
         { m -> StatTile(stringResource(R.string.avg_speed_short), pair(Fmt.n(va), b?.let { Fmt.n(vb) }), sub = "km/h", modifier = m) },
         { m -> StatTile(stringResource(R.string.range_real), pair(Fmt.n(ra.first), rb?.let { Fmt.n(it.first) }), sub = stringResource(R.string.real_vs_estimate, Fmt.n(ra.second)), modifier = m) },
         { m -> StatTile(stringResource(R.string.driven), pair(Fmt.n(sa.distanceKm), sb?.let { Fmt.n(it.distanceKm) }), sub = "km", modifier = m) },
@@ -457,7 +457,7 @@ private fun CyclesYear(cycles: List<Cycle>, trips: List<app.plumen.db.Trip>, tod
         Column(Modifier.fillMaxWidth().padding(vertical = 10.dp, horizontal = 4.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Txt(Fmt.monthName(mo), size = 15, weight = FontWeight.Medium, modifier = Modifier.weight(1f))
-                Txt(pair(kwh100(ma.kwhPer100), mb?.let { kwh100(it.kwhPer100) }) + " kWh", size = 14)
+                Txt(pair(Fmt.approx(ma.kwhEstimated, kwh100(ma.kwhPer100)), mb?.let { Fmt.approx(it.kwhEstimated, kwh100(it.kwhPer100)) }) + " kWh", size = 14)
                 if (ch != null) Txt("  " + Fmt.signedPct(ch), size = 13, weight = FontWeight.SemiBold, color = if (ch > 0) p.red else p.green)
             }
             Txt(
@@ -519,7 +519,7 @@ private fun MonthConsumption(trips: List<app.plumen.db.Trip>, today: LocalDate, 
         }
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Txt(Fmt.monthName(today.monthValue) + " · Ø " + (c?.let { Fmt.n(it, 1) + " " + unit } ?: "–"), size = 14, weight = FontWeight.Medium, maxLines = 1,
+            Txt(Fmt.monthName(today.monthValue) + " · Ø " + (c?.let { Fmt.approx(!combustion && cur.kwhEstimated, Fmt.n(it, 1)) + " " + unit } ?: "–"), size = 14, weight = FontWeight.Medium, maxLines = 1,
                 color = if (shown) p.text else p.muted)
             Spacer(Modifier.height(8.dp))
             val max = (maxOf(c ?: 0.0, pc ?: 0.0) * 1.08).takeIf { it > 0 } ?: 1.0
@@ -529,7 +529,7 @@ private fun MonthConsumption(trips: List<app.plumen.db.Trip>, today: LocalDate, 
             Spacer(Modifier.height(4.dp))
             Row(Modifier.fillMaxWidth().alpha(fade)) {
                 Txt("Ø " + (speed?.let { Fmt.n(it) } ?: "–") + " km/h", size = 12, color = p.dim, modifier = Modifier.weight(1f))
-                Txt(stringResource(R.string.previous_month_value, pc?.let { Fmt.n(it, 1) } ?: "–"), size = 12, color = p.dim)
+                Txt(stringResource(R.string.previous_month_value, pc?.let { Fmt.approx(!combustion && prev.kwhEstimated, Fmt.n(it, 1)) } ?: "–"), size = 12, color = p.dim)
             }
             Spacer(Modifier.height(6.dp))
             Row(Modifier.padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -600,7 +600,7 @@ private fun <T> Picker(text: String, options: List<Pair<T, String>>, modifier: M
 @Composable
 private fun consumption(st: PeriodStats, combustion: Boolean): String =
     if (combustion) st.lPer100?.let { Fmt.n(it, 1) + " L/100" } ?: "–"
-    else st.kwhPer100?.let { Fmt.n(it, 1) + " kWh/100" } ?: "–"
+    else st.kwhPer100?.let { Fmt.approx(st.kwhEstimated, Fmt.n(it, 1)) + " kWh/100" } ?: "–"
 
 /** Category colours, the same everywhere: private grey, tax blue, business green. */
 @Composable

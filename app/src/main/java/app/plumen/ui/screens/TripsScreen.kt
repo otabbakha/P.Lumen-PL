@@ -153,7 +153,7 @@ private fun DayBars(trips: List<app.plumen.db.Trip>) {
         val dayTrips = trips.filter { Stats.date(it.startTs) == day.date }
         // Average over the trips with a known energy use only.
         val day100 = app.plumen.domain.TripGroup(dayTrips.sortedBy { it.startTs }).takeIf { dayTrips.isNotEmpty() }
-        val cons = day100?.kwhPer100?.let { Fmt.n(it, 1) + " kWh/100" } ?: day100?.lPer100?.let { Fmt.n(it, 1) + " L/100" }
+        val cons = day100?.kwhPer100?.let { Fmt.approx(day100.kwhEstimated, Fmt.n(it, 1) + " kWh/100") } ?: day100?.lPer100?.let { Fmt.n(it, 1) + " L/100" }
         Row(Modifier.fillMaxWidth().height(44.dp)) {
             Column(Modifier.weight(1f)) {
                 Txt(Fmt.weekday(day.date) + ", " + Fmt.shortDate(day.date), size = 12, weight = FontWeight.SemiBold)
@@ -242,7 +242,7 @@ private fun WeekCard(
         total = Fmt.km(groups.sumOf { it.distanceKm }), perDay = perDay,
         chips = {
             WeekChip(tripsText(groups.size))
-            (st.kwhPer100?.let { Fmt.n(it, 1) + " kWh/100" } ?: st.lPer100?.let { Fmt.n(it, 1) + " L/100" })?.let { WeekChip(it) }
+            (st.kwhPer100?.let { Fmt.approx(st.kwhEstimated, Fmt.n(it, 1) + " kWh/100") } ?: st.lPer100?.let { Fmt.n(it, 1) + " L/100" })?.let { WeekChip(it) }
             if (st.hasCost) WeekChip(Fmt.euro(st.cost))
         },
         below = {
@@ -270,7 +270,7 @@ private fun TripRow(g: TripGroup, history: List<app.plumen.db.Trip>, onClick: ()
     val from by rememberPlace(first.startLat, first.startLon)
     val to by rememberPlace(last.endLat, last.endLon)
     val eco = remember(g, history) { Stats.ecoPct(g, history) }
-    val cons = g.kwhPer100?.let { Fmt.n(it, 1) + " kWh/100" } ?: g.lPer100?.let { Fmt.n(it, 1) + " L/100" }
+    val cons = g.kwhPer100?.let { Fmt.approx(g.kwhEstimated, Fmt.n(it, 1) + " kWh/100") } ?: g.lPer100?.let { Fmt.n(it, 1) + " L/100" }
     val none = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
     Divider()
     Row(Modifier.fillMaxWidth().clickable(interactionSource = none, indication = null, onClick = onClick).padding(vertical = 10.dp, horizontal = 2.dp)) {
@@ -348,9 +348,24 @@ private fun TripSheet(g: TripGroup, history: List<app.plumen.db.Trip>, vm: MainV
             row { SheetLine(stringResource(R.string.distance), Fmt.km(g.distanceKm, 1), icon = Ic.route) }
             row { SheetLine(stringResource(R.string.duration), Fmt.duration(g.drivingSec), icon = Ic.clock) }
             row { SheetLine(stringResource(R.string.avg_speed), Fmt.n(speed) + " km/h", icon = Ic.gauge) }
-            g.kwh?.let { v -> row { SheetLine(stringResource(R.string.energy), Fmt.kwh(v) + "  (" + Fmt.n(g.kwhPer100, 1) + " kWh/100)", icon = Ic.bolt) } }
+            val est = g.kwhEstimated
+            g.kwh?.let { v ->
+                row {
+                    Column {
+                        SheetLine(stringResource(R.string.energy), Fmt.approx(est, Fmt.kwh(v)) + "  (" + Fmt.approx(est, Fmt.n(g.kwhPer100, 1) + " kWh/100") + ")", icon = Ic.bolt)
+                        if (est) EnergyNote(stringResource(R.string.est_from_battery))
+                    }
+                }
+            }
+            // Battery levels known but the drop too small to calculate the energy.
+            if (g.kwh == null && g.fuelL == null && g.startSoc != null && g.endSoc != null) row {
+                Column {
+                    SheetLine(stringResource(R.string.energy), "–", valueColor = p.dim, icon = Ic.bolt)
+                    EnergyNote(stringResource(R.string.est_unknown))
+                }
+            }
             g.fuelL?.let { v -> row { SheetLine(stringResource(R.string.fuel_used), Fmt.litres(v), icon = Ic.fuel) } }
-            if (g.startSoc != null || g.endSoc != null) row { SheetLine(stringResource(R.string.level), "${Fmt.n(g.startSoc)} → ${Fmt.n(g.endSoc)} %", icon = Ic.battery) }
+            if (g.startSoc != null && g.endSoc != null) row { SheetLine(stringResource(R.string.level), "${Fmt.n(g.startSoc)} → ${Fmt.n(g.endSoc)} %", icon = Ic.battery) }
             g.altDiff?.let { v -> row { SheetLine(stringResource(R.string.elevation), (if (v >= 0) "+" else "") + Fmt.n(v) + " m", icon = Ic.mountain) } }
             g.temp?.let { v -> row { SheetLine(stringResource(R.string.row_outside), Fmt.n(v) + " °C", icon = Ic.thermo) } }
             eco?.let { e -> row { SheetLine(stringResource(R.string.efficiency), Fmt.signedPct(e), valueColor = if (e >= 0) p.green else p.red, icon = Ic.leaf) } }
@@ -391,4 +406,10 @@ internal fun routeUrl(g: TripGroup): String {
     sb.append("&destination=${last.endLat},${last.endLon}")
     if (stops.isNotEmpty()) sb.append("&waypoints=").append(android.net.Uri.encode(stops.joinToString("|")))
     return sb.toString()
+}
+
+/** Small dim note under the energy line, indented to the line's text. */
+@Composable
+private fun EnergyNote(text: String) {
+    Txt(text, size = 12, color = P.c.dim, modifier = Modifier.padding(start = 32.dp, bottom = 8.dp, end = 4.dp))
 }

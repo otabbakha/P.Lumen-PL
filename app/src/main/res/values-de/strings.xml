@@ -709,4 +709,7 @@
     <string name="share_google_open">Bei Google öffnen</string>
     <string name="share_google_search">Stattdessen den Text suchen</string>
     <string name="share_google_loading">Link wird bei Google gelesen …</string>
+    <string name="est_from_battery">Aus dem Akkustand berechnet</string>
+    <string name="est_unknown">Noch unbekannt. Der Akkustand hat sich zu wenig geändert, um ihn zu berechnen.</string>
+    <string name="est_footnote">≈ aus dem Akkustand berechnet.</string>
 </resources>

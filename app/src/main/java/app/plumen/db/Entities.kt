@@ -35,6 +35,8 @@ data class Trip(
     /** "live" (detected from status polling) or "cloud" (trip history). */
     val source: String = "cloud",
     val category: TripCategory = TripCategory.PRIVATE,
+    /** [kwh] was calculated from the battery level, not reported by the trip history. */
+    val kwhEstimated: Boolean = false,
 ) {
     val durationSec get() = (endTs - startTs).coerceAtLeast(0)
     val kwhPer100: Double? get() = kwh?.takeIf { distanceKm > 0 }?.let { it / distanceKm * 100 }

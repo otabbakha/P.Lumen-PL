@@ -12,6 +12,9 @@ import kotlin.math.roundToInt
 
 /** Number/date formatting, locale-aware (decimal comma in German). */
 object Fmt {
+    /** "≈ " in front of a value that contains energy calculated from the battery level. */
+    fun approx(estimated: Boolean, text: String): String = if (estimated) "\u2248 $text" else text
+
     private val loc: Locale get() = Locale.getDefault()
 
     fun n(v: Double?, digits: Int = 0): String = v?.let { String.format(loc, "%,.${digits}f", it) } ?: "–"
