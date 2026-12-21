@@ -114,9 +114,14 @@ fun MapScreen(vm: MainViewModel, active: Boolean) {
     val pluggable = drive != Powertrain.COMBUSTION
 
     var nearby by remember { mutableStateOf<List<Charger>?>(null) }
-    LaunchedEffect(lat, lon, active, settings.preferredNetworks) {
+    var nearbyFailed by remember { mutableStateOf(false) }
+    var retry by remember { mutableStateOf(0) }
+    LaunchedEffect(lat, lon, active, settings.preferredNetworks, retry) {
         if (!active || lat == null || lon == null || !pluggable || nearby != null) return@LaunchedEffect
-        nearby = runCatching { Chargers(Http.client).near(lat, lon, settings.preferredNetworks, radiusKm = 15, limit = 25) }.getOrDefault(emptyList())
+        nearbyFailed = false
+        // A failed request is shown as such (with "try again"), never as "no chargers nearby".
+        runCatching { Chargers(Http.client).near(lat, lon, settings.preferredNetworks, radiusKm = 15, limit = 25) }
+            .onSuccess { nearby = it }.onFailure { nearbyFailed = true }
     }
 
     var planOpen by rememberSaveable { mutableStateOf(false) }
@@ -169,7 +174,7 @@ fun MapScreen(vm: MainViewModel, active: Boolean) {
             } else if (lat == null || lon == null) {
                 Card(padding = 14.dp) { Txt(stringResource(R.string.map_no_position), size = 14, color = p.muted) }
             } else if (pluggable) {
-                NearbyCard(nearby) { c -> navigate(c.lat, c.lon, c.name) }
+                NearbyCard(nearby, nearbyFailed, onRetry = { retry++ }) { c -> navigate(c.lat, c.lon, c.name) }
             }
         }
     }
@@ -194,11 +199,12 @@ fun MapScreen(vm: MainViewModel, active: Boolean) {
 
 /** Two nearest chargers (preferred networks first), floating above the bar. */
 @Composable
-private fun NearbyCard(list: List<Charger>?, onPick: (Charger) -> Unit) {
+private fun NearbyCard(list: List<Charger>?, failed: Boolean, onRetry: () -> Unit, onPick: (Charger) -> Unit) {
     val p = P.c
     Card(padding = 12.dp) {
         SectionLabel(stringResource(R.string.map_nearby))
         when {
+            failed -> ListRow(Ic.refresh, stringResource(R.string.map_nearby_failed), sub = stringResource(R.string.map_nearby_retry), chevron = false, onClick = onRetry)
             list == null -> Box(Modifier.fillMaxWidth().padding(8.dp), contentAlignment = Alignment.Center) { DotSpinner(22.dp, p.gold) }
             list.isEmpty() -> Txt(stringResource(R.string.map_nearby_none), size = 13, color = p.muted, modifier = Modifier.padding(4.dp))
             else -> list.take(2).forEachIndexed { i, c ->

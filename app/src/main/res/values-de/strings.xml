@@ -596,6 +596,8 @@
     <string name="map_where_to">Wohin?</string>
     <string name="map_nearby">Ladestationen in der Nähe</string>
     <string name="map_nearby_none">Keine Ladestationen in der Nähe gefunden.</string>
+    <string name="map_nearby_failed">Ladestationen konnten nicht geladen werden</string>
+    <string name="map_nearby_retry">Der Kartenserver ist ausgelastet. Tippe, um es erneut zu versuchen.</string>
     <string name="map_no_position">Dein Auto hat noch keine Position gesendet.</string>
     <string name="route_plan_title">Route planen</string>
     <string name="route_destination">Ziel</string>

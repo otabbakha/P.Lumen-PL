@@ -610,6 +610,8 @@ S = {
 "map_where_to": ('Where to?', 'Wohin?'),
 "map_nearby": ('Nearby chargers', 'Ladestationen in der Nähe'),
 "map_nearby_none": ('No chargers found nearby.', 'Keine Ladestationen in der Nähe gefunden.'),
+"map_nearby_failed": ('Chargers could not be loaded', 'Ladestationen konnten nicht geladen werden'),
+"map_nearby_retry": ('The map server is busy. Tap to try again.', 'Der Kartenserver ist ausgelastet. Tippe, um es erneut zu versuchen.'),
 "map_no_position": ('Your car has not sent a position yet.', 'Dein Auto hat noch keine Position gesendet.'),
 "route_plan_title": ('Plan a route', 'Route planen'),
 "route_destination": ('Destination', 'Ziel'),
