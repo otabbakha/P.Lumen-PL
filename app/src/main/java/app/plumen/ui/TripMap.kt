@@ -50,7 +50,7 @@ fun tripPoints(g: TripGroup): List<GeoPoint> = buildList {
 private var osmReady = false
 
 /** Dark mode: tiles inverted and dimmed so the map sits calmly on the dark sheet. */
-private val DARK_TILES = android.graphics.ColorMatrixColorFilter(
+internal val DARK_TILES = android.graphics.ColorMatrixColorFilter(
     floatArrayOf(
         -0.75f, 0f, 0f, 0f, 215f,
         0f, -0.75f, 0f, 0f, 220f,
@@ -60,7 +60,7 @@ private val DARK_TILES = android.graphics.ColorMatrixColorFilter(
 )
 
 /** OpenStreetMap needs a user agent and a place for its tile cache; no account, no key. */
-private fun setUpOsm(ctx: Context) {
+internal fun setUpOsm(ctx: Context) {
     if (osmReady) return
     val c = Configuration.getInstance()
     c.load(ctx, ctx.getSharedPreferences("osmdroid", Context.MODE_PRIVATE))
@@ -70,7 +70,7 @@ private fun setUpOsm(ctx: Context) {
     osmReady = true
 }
 
-private fun dot(ctx: Context, sizeDp: Int, fill: Int, stroke: Int, strokeDp: Float) = GradientDrawable().apply {
+internal fun dot(ctx: Context, sizeDp: Int, fill: Int, stroke: Int, strokeDp: Float) = GradientDrawable().apply {
     val d = ctx.resources.displayMetrics.density
     shape = GradientDrawable.OVAL
     setColor(fill)

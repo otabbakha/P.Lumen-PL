@@ -55,6 +55,24 @@ class Chargers(private val http: OkHttpClient) {
             .sortedWith(compareBy({ !it.preferred }, { it.distanceKm })).take(limit)
     }
 
+    /**
+     * Fast chargers (CCS or at least 50 kW) within [radiusM] of a route, given as points about
+     * every few km. One Overpass query along the whole line.
+     */
+    suspend fun alongRoute(points: List<Pair<Double, Double>>, radiusM: Int = 2500): List<Charger> = withContext(Dispatchers.IO) {
+        if (points.isEmpty()) return@withContext emptyList()
+        val line = points.joinToString(",") { (la, lo) -> String.format(java.util.Locale.US, "%.5f,%.5f", la, lo) }
+        val q = "[out:json][timeout:40];node(around:$radiusM,$line)[\"amenity\"=\"charging_station\"];out 2000;"
+        val req = Request.Builder().url("https://overpass-api.de/api/interpreter")
+            .post(okhttp3.FormBody.Builder().add("data", q).build())
+            .header("User-Agent", "P.Lumen (Android)")
+            .build()
+        val body = http.newCall(req).execute().use { r -> if (r.isSuccessful) r.body?.string().orEmpty() else "" }
+        if (body.isEmpty()) return@withContext emptyList()
+        val first = points.first()
+        parse(body, first.first, first.second).filter { it.ccs || (it.maxKw ?: 0.0) >= 50 }
+    }
+
     companion object {
         /** Common networks in Germany and Europe, offered as "preferred" choices. */
         val NETWORKS = listOf(
