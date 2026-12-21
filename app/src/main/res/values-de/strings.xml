@@ -672,7 +672,7 @@
     <string name="place_address">Adresse</string>
     <string name="place_delete">Löschen</string>
     <string name="terms_update_title">Datenschutz aktualisiert</string>
-    <string name="terms_update_body">Für Karte und Routenplaner nutzt P.Lumen jetzt weitere OpenStreetMap-Dienste.</string>
+    <string name="terms_update_body">Für Karte und Routenplaner nutzt P.Lumen jetzt weitere OpenStreetMap-Dienste. Geteilte Google-Maps-Kurzlinks werden nur nach deiner Bestätigung bei Google geöffnet.</string>
     <string name="terms_update_read">Lesen</string>
     <string name="ok">OK</string>
     <string name="price_at_home">Zuhause</string>
@@ -704,4 +704,9 @@
     <string name="place_on_map">Auf Karte wählen</string>
     <string name="place_car_pos">Autoposition</string>
     <string name="search_coords">Koordinaten</string>
+    <string name="share_google_title">Link bei Google öffnen?</string>
+    <string name="share_google_body">Dieser Kurzlink enthält den Ort nicht. Um ihn zu lesen, muss P.Lumen den Link einmal bei Google öffnen. Google sieht dabei den Link und deine IP-Adresse.</string>
+    <string name="share_google_open">Bei Google öffnen</string>
+    <string name="share_google_search">Stattdessen den Text suchen</string>
+    <string name="share_google_loading">Link wird bei Google gelesen …</string>
 </resources>

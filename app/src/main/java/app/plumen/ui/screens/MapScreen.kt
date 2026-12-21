@@ -164,11 +164,15 @@ fun MapScreen(vm: MainViewModel, active: Boolean) {
     var saving by remember { mutableStateOf<app.plumen.domain.MyPlace?>(null) }
     var shareFailed by remember { mutableStateOf(false) }
     var shareQuery by remember { mutableStateOf<String?>(null) }
+    // A Google Maps short link waiting for the user's OK, and the running lookup once given.
+    var asking by remember { mutableStateOf<SharedIn.Ask?>(null) }
+    var resolving by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
     val shared by vm.shared.collectAsStateWithLifecycle()
     LaunchedEffect(shared) {
         when (val sh = shared) {
             null -> Unit
             is SharedIn.Point -> { dropped = DroppedPin(sh.point.lat, sh.point.lon, sh.point.label, shared = true); shareFailed = false; planned = null; vm.consumeShared() }
+            is SharedIn.Ask -> { resolving?.cancel(); resolving = null; asking = sh; shareFailed = false; dropped = null; planned = null; vm.consumeShared() }
             is SharedIn.Search -> { shareQuery = sh.text; shareFailed = false; dropped = null; planned = null; quickDest = null; quickFailed = null; planOpen = true; vm.consumeShared() }
             SharedIn.NoLocation -> { shareFailed = true; dropped = null; vm.consumeShared() }
         }
@@ -283,6 +287,31 @@ fun MapScreen(vm: MainViewModel, active: Boolean) {
     }
     saving?.let { pl -> PlaceSheet(vm, pl, isNew = true) { saving = null } }
 
+    asking?.let { ask ->
+        val searchText = { text: String -> shareQuery = text; quickDest = null; quickFailed = null; planOpen = true }
+        GoogleAskSheet(
+            ask, busy = resolving != null,
+            onDismiss = { resolving?.cancel(); resolving = null; asking = null },
+            onSearch = { asking = null; ask.text?.let(searchText) },
+            onOpen = {
+                resolving = scope.launch {
+                    val r = runCatching { app.plumen.api.ShortLinks.resolve(ask.link) }
+                        .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }
+                        .getOrDefault(app.plumen.api.ShortLinks.Result.Nothing)
+                    resolving = null; asking = null
+                    when (r) {
+                        is app.plumen.api.ShortLinks.Result.Point -> {
+                            val label = r.point.label ?: ask.text?.takeIf { it.length <= 80 }
+                            dropped = DroppedPin(r.point.lat, r.point.lon, label, shared = true)
+                        }
+                        is app.plumen.api.ShortLinks.Result.Text -> searchText(ask.text ?: r.text)
+                        app.plumen.api.ShortLinks.Result.Nothing -> ask.text?.let(searchText) ?: run { shareFailed = true }
+                    }
+                }
+            },
+        )
+    }
+
     if (planOpen) {
         PlanSheet(vm, electric, quickDest, quickFailed, shareQuery, onDismiss = { planOpen = false; quickDest = null; quickFailed = null; shareQuery = null }) { result ->
             planOpen = false; quickDest = null; quickFailed = null; shareQuery = null
@@ -328,6 +357,37 @@ private fun DropSheet(d: DroppedPin, car: Pair<Double, Double>?, busy: Boolean, 
             PButton(stringResource(R.string.map_route_here), Modifier.weight(1f), icon = Ic.flag, selected = true, busy = busy) { onRoute(f) }
             PButton(stringResource(R.string.map_save_place), Modifier.weight(1f), icon = Ic.bookmark) { onSave(f) }
         }
+    }
+}
+
+/** Asks before a shared Google Maps short link is opened at Google; shows the lookup while it runs. */
+@Composable
+private fun GoogleAskSheet(ask: SharedIn.Ask, busy: Boolean, onDismiss: () -> Unit, onSearch: () -> Unit, onOpen: () -> Unit) {
+    val p = P.c
+    Sheet(stringResource(R.string.share_google_title), onDismiss) {
+        Row(Modifier.padding(start = 4.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Ic.link, null, tint = p.gold, modifier = Modifier.size(16.dp))
+            Spacer(Modifier.width(8.dp))
+            Txt(stringResource(R.string.share_from_app), size = 13, color = p.gold)
+        }
+        if (busy) {
+            Row(Modifier.fillMaxWidth().padding(vertical = 18.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                DotSpinner(22.dp, p.gold)
+                Spacer(Modifier.width(12.dp))
+                Txt(stringResource(R.string.share_google_loading), size = 14, color = p.muted)
+            }
+            PButton(stringResource(R.string.cancel), Modifier.fillMaxWidth(), onClick = onDismiss)
+            return@Sheet
+        }
+        Txt(stringResource(R.string.share_google_body), size = 14, color = p.muted, modifier = Modifier.padding(start = 4.dp))
+        Spacer(Modifier.height(10.dp))
+        ask.text?.let { Txt("\u201C$it\u201D", size = 12, color = p.dim, maxLines = 2, modifier = Modifier.padding(start = 4.dp)) }
+        Txt(ask.link.substringAfter("://").let { if (it.length > 32) it.take(31) + "\u2026" else it }, size = 12, color = p.dim, maxLines = 1, modifier = Modifier.padding(start = 4.dp))
+        Spacer(Modifier.height(16.dp))
+        PButton(stringResource(R.string.share_google_open), Modifier.fillMaxWidth(), icon = Ic.link, selected = true, onClick = onOpen)
+        Spacer(Modifier.height(8.dp))
+        if (ask.text != null) PButton(stringResource(R.string.share_google_search), Modifier.fillMaxWidth(), icon = Ic.search, onClick = onSearch)
+        else PButton(stringResource(R.string.cancel), Modifier.fillMaxWidth(), onClick = onDismiss)
     }
 }
 

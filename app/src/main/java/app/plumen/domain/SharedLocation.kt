@@ -28,6 +28,13 @@ object SharedLocation {
         return pair(t)
     }
 
+    private val SHORT = Regex("""https?://(?:maps\.app\.goo\.gl|goo\.gl/maps)/[^\s]+""", RegexOption.IGNORE_CASE)
+
+    /** A Google Maps short link in the text: it holds no position, only Google can tell where it points. */
+    fun shortLink(text: String?): String? = SHORT.find(text.orEmpty())?.value
+
+    fun isShortLink(url: String): Boolean = SHORT.matches(url)
+
     /**
      * Text to search for when a share has no readable position but names a place,
      * e.g. "Lindenstraße 12, 80331 München\nhttps://maps.app.goo.gl/…". Null if nothing is left.

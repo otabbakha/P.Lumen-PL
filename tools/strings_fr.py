@@ -672,7 +672,7 @@ FR = {
 'place_address': 'Adresse',
 'place_delete': 'Supprimer',
 'terms_update_title': 'Politique de confidentialité mise à jour',
-'terms_update_body': "Pour la carte et le planificateur d'itinéraire, P.Lumen utilise désormais d'autres services OpenStreetMap.",
+'terms_update_body': "Pour la carte et le planificateur d'itinéraire, P.Lumen utilise désormais d'autres services OpenStreetMap. Les liens courts Google Maps partagés ne sont ouverts chez Google qu'après votre confirmation.",
 'terms_update_read': 'Lire',
 'ok': 'OK',
 'price_at_home': 'Au domicile',
@@ -704,4 +704,9 @@ FR = {
 'place_on_map': 'Choisir sur la carte',
 'place_car_pos': 'Position de la voiture',
 'search_coords': 'Coordonnées',
+'share_google_title': 'Ouvrir le lien chez Google\xa0?',
+'share_google_body': "Ce lien court ne contient pas le lieu. Pour le lire, P.Lumen doit ouvrir le lien une fois chez Google. Google voit alors le lien et votre adresse IP.",
+'share_google_open': 'Ouvrir chez Google',
+'share_google_search': 'Rechercher plutôt le texte',
+'share_google_loading': 'Lecture du lien chez Google…',
 }

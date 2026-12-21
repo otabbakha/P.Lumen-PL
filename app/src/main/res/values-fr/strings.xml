@@ -672,7 +672,7 @@
     <string name="place_address">Adresse</string>
     <string name="place_delete">Supprimer</string>
     <string name="terms_update_title">Politique de confidentialité mise à jour</string>
-    <string name="terms_update_body">Pour la carte et le planificateur d\'itinéraire, P.Lumen utilise désormais d\'autres services OpenStreetMap.</string>
+    <string name="terms_update_body">Pour la carte et le planificateur d\'itinéraire, P.Lumen utilise désormais d\'autres services OpenStreetMap. Les liens courts Google Maps partagés ne sont ouverts chez Google qu\'après votre confirmation.</string>
     <string name="terms_update_read">Lire</string>
     <string name="ok">OK</string>
     <string name="price_at_home">Au domicile</string>
@@ -704,4 +704,9 @@
     <string name="place_on_map">Choisir sur la carte</string>
     <string name="place_car_pos">Position de la voiture</string>
     <string name="search_coords">Coordonnées</string>
+    <string name="share_google_title">Ouvrir le lien chez Google ?</string>
+    <string name="share_google_body">Ce lien court ne contient pas le lieu. Pour le lire, P.Lumen doit ouvrir le lien une fois chez Google. Google voit alors le lien et votre adresse IP.</string>
+    <string name="share_google_open">Ouvrir chez Google</string>
+    <string name="share_google_search">Rechercher plutôt le texte</string>
+    <string name="share_google_loading">Lecture du lien chez Google…</string>
 </resources>

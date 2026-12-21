@@ -686,7 +686,7 @@ S = {
 "place_address": ('Address', 'Adresse'),
 "place_delete": ('Delete', 'Löschen'),
 "terms_update_title": ('Privacy policy updated', 'Datenschutz aktualisiert'),
-"terms_update_body": ('For the map and route planner, P.Lumen now uses more OpenStreetMap services.', 'Für Karte und Routenplaner nutzt P.Lumen jetzt weitere OpenStreetMap-Dienste.'),
+"terms_update_body": ('For the map and route planner, P.Lumen now uses more OpenStreetMap services. Shared Google Maps short links are opened at Google only after you confirm.', 'Für Karte und Routenplaner nutzt P.Lumen jetzt weitere OpenStreetMap-Dienste. Geteilte Google-Maps-Kurzlinks werden nur nach deiner Bestätigung bei Google geöffnet.'),
 "terms_update_read": ('Read', 'Lesen'),
 "ok": ('OK', 'OK'),
 "price_at_home": ('At home', 'Zuhause'),
@@ -718,6 +718,11 @@ S = {
 "place_on_map": ('Choose on map', 'Auf Karte wählen'),
 "place_car_pos": ('Car position', 'Autoposition'),
 "search_coords": ('Coordinates', 'Koordinaten'),
+"share_google_title": ('Open link at Google?', 'Link bei Google öffnen?'),
+"share_google_body": ('This short link does not contain the location. To read it, P.Lumen has to open the link at Google once. Google then sees the link and your IP address.', 'Dieser Kurzlink enthält den Ort nicht. Um ihn zu lesen, muss P.Lumen den Link einmal bei Google öffnen. Google sieht dabei den Link und deine IP-Adresse.'),
+"share_google_open": ('Open at Google', 'Bei Google öffnen'),
+"share_google_search": ('Search the text instead', 'Stattdessen den Text suchen'),
+"share_google_loading": ('Reading the link at Google…', 'Link wird bei Google gelesen …'),
 }
 
 def esc(t):
