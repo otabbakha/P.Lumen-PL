@@ -91,12 +91,12 @@ Marquez une seule fois la trappe de recharge dans l'assistant de configuration, 
 - Dans la bêta : choisissez électrique, hybride rechargeable ou thermique pour ne voir que les prix qui correspondent à votre voiture, avec un prix à part pour la recharge rapide DC
 - Dans la bêta : l'AC ou le DC est détecté pour chaque recharge et peut être modifié, et vous pouvez saisir vous-même le prix d'une recharge (laissez le champ vide pour que l'appli le fixe)
 
-**Planifier le départ** (pour l'instant dans la [bêta](#versions-bêta))
+**Planifier le départ** (électrique et hybride rechargeable, pour l'instant dans la [bêta](#versions-bêta))
 - Indiquez à P.Lumen quand vous partez (aujourd'hui ou demain), le niveau de batterie souhaité et si la voiture doit être préclimatisée
 - P.Lumen affiche à l'avance quand la recharge commence, jusqu'où elle va et quand la batterie est prête, et lance la clim 20 minutes avant le départ
 - La recharge se fait dans le créneau le moins cher : le plus tard possible avec un prix fixe, sinon pendant vos heures creuses ou les heures les moins chères du prix dynamique
 - Si le temps ne suffit pas, l'appli vous prévient et indique le niveau que vous atteindrez au départ
-- La voiture doit être branchée et le contrôle à distance configuré. Un seul départ est planifié à la fois.
+- Pour la recharge, la voiture doit être branchée, et le contrôle à distance doit être configuré. Un seul départ est planifié à la fois.
 
 **Carte et planificateur d'itinéraire** (pour l'instant dans la [bêta](#versions-bêta))
 - Un onglet *Carte* avec votre voiture et les bornes à proximité sur OpenStreetMap, vos réseaux préférés mis en avant

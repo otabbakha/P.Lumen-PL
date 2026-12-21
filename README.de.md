@@ -91,12 +91,12 @@ Markiere die Ladeklappe einmal im Einrichtungsassistenten mit 4 bis 8 Punkten. D
 - In der Beta: Wähle Elektro, Plug-in-Hybrid oder Verbrenner, dann siehst du nur die Preise, die zu deinem Auto passen, mit eigenem Preis fürs DC-Schnellladen
 - In der Beta: AC oder DC wird bei jeder Ladung erkannt und lässt sich ändern, und den Preis einer einzelnen Ladung kannst du selbst eintragen (leer lassen, dann setzt die App ihn)
 
-**Abfahrt planen** (vorerst in der [Beta](#beta-versionen))
+**Abfahrt planen** (Elektro und Plug-in-Hybrid, vorerst in der [Beta](#beta-versionen))
 - Sag P.Lumen, wann du losfährst (heute oder morgen), wie voll der Akku sein soll und ob das Auto vorklimatisiert werden soll
 - P.Lumen zeigt vorher, wann das Laden beginnt, wie weit geladen wird und wann der Akku bereit ist, und schaltet die Klimatisierung 20 Minuten vor der Abfahrt ein
 - Geladen wird im günstigsten Zeitfenster: bei festem Preis so spät wie möglich, sonst in deinen Niedertarif-Stunden oder den günstigsten Stunden des dynamischen Preises
 - Reicht die Zeit nicht, warnt dich die App und nennt den Akkustand, den du bis zur Abfahrt erreichst
-- Dein Auto muss angesteckt und die Fernsteuerung eingerichtet sein. Geplant wird immer eine Abfahrt.
+- Zum Laden muss dein Auto angesteckt sein, und die Fernsteuerung muss eingerichtet sein. Geplant wird immer eine Abfahrt.
 
 **Karte und Routenplaner** (vorerst in der [Beta](#beta-versionen))
 - Ein Reiter *Karte* mit deinem Auto und Ladestationen in der Nähe auf OpenStreetMap, deine bevorzugten Ladenetze hervorgehoben
