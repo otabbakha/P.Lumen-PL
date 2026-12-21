@@ -68,6 +68,7 @@ internal fun AddressSearch(
     var fallback by remember { mutableStateOf<Found?>(null) }
     var moving by remember { mutableStateOf(false) }
     val numbered = PlaceSearch.hasHouseNumber(query)
+    val streetLabel = stringResource(R.string.search_street)
     Field(query, { fallback = null; onQuery(it) }, stringResource(R.string.route_search), onSearch = { run++ })
     if (searching && hits == null) Box(Modifier.fillMaxWidth().padding(10.dp), contentAlignment = Alignment.Center) { DotSpinner(22.dp, p.gold) }
     if (failed && !picked) Txt(stringResource(R.string.route_search_failed), size = 12, color = p.yellow, modifier = Modifier.padding(top = 6.dp, start = 4.dp))
@@ -78,7 +79,7 @@ internal fun AddressSearch(
         else SheetCard {
             list.forEach { f ->
                 val street = f.streetOnly && numbered
-                val sub = listOfNotNull(stringResource(R.string.search_street).takeIf { street }, f.detail.ifBlank { null }).joinToString(" · ").ifBlank { null }
+                val sub = listOfNotNull(streetLabel.takeIf { street }, f.detail.ifBlank { null }).joinToString(" · ").ifBlank { null }
                 row { ListRow(Ic.pin, f.name, sub = sub, chevron = false) { hits = null; fallback = f.takeIf { street }; onPick(f) } }
             }
         }
