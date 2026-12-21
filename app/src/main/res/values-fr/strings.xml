@@ -5,7 +5,7 @@
     <string name="tab_stats">Statistiques</string>
     <string name="tab_trips">Trajets</string>
     <string name="tab_settings">Réglages</string>
-    <string name="unofficial">Application non officielle. Elle n\'est ni affiliée à Stellantis ou Peugeot, ni approuvée par eux. Toutes les marques appartiennent à leurs propriétaires respectifs.</string>
+    <string name="unofficial">Application non officielle. Elle n\'est ni affiliée à Stellantis ou à ses marques (Peugeot, Citroën, DS, Opel, Vauxhall), ni approuvée par eux. Toutes les marques appartiennent à leurs propriétaires respectifs.</string>
     <string name="switch_vehicle">Changer de véhicule</string>
     <string name="state_unknown">Pas encore de données</string>
     <string name="state_charging">En charge</string>
@@ -70,7 +70,7 @@
     <string name="login_expired">Connexion expirée</string>
     <string name="login_expired_sub">Reconnectez-vous pour que vos données restent à jour.</string>
     <string name="connect_title">Connecter votre compte</string>
-    <string name="connect_text">Connectez-vous avec votre compte MyPeugeot. Vous saisissez votre mot de passe uniquement sur la page de connexion de Stellantis ; il n\'arrive jamais dans cette application.</string>
+    <string name="connect_text">Connectez-vous avec votre compte %1$s. Vous saisissez votre mot de passe uniquement sur la page de connexion de Stellantis ; il n\'arrive jamais dans cette application.</string>
     <string name="connect_button">Connecter</string>
     <string name="since_charge">Depuis la dernière recharge</string>
     <string name="since_refuel">Depuis le dernier plein</string>
@@ -127,7 +127,7 @@
     <string name="open_route">Ouvrir l\'itinéraire dans une carte</string>
     <string name="export_title">Carnet de trajets P.Lumen</string>
     <string name="back">Retour</string>
-    <string name="set_connection">Connexion Peugeot</string>
+    <string name="set_connection">Connexion au compte</string>
     <string name="set_remote">Contrôle à distance</string>
     <string name="set_cloud">Données cloud</string>
     <string name="set_vehicle">Image du véhicule et logo</string>
@@ -146,20 +146,20 @@
     <string name="brand">Marque</string>
     <string name="country">Pays</string>
     <string name="login_steps">Connexion</string>
-    <string name="login_step1">1. Ouvrez la page de connexion de Stellantis et connectez-vous avec votre compte MyPeugeot.</string>
+    <string name="login_step1">1. Ouvrez la page de connexion de Stellantis et connectez-vous avec votre compte %1$s.</string>
     <string name="login_step2">2. En général, l\'application se connecte d\'elle-même. Si le navigateur affiche une page d\'erreur à la place, copiez son adresse (elle contient code=…) et collez-la ici.</string>
     <string name="open_login">Ouvrir la page de connexion</string>
     <string name="code_or_url">Adresse ou code</string>
     <string name="connecting">Connexion…</string>
-    <string name="login_note">Si l\'application officielle MyPeugeot est installée, elle peut intercepter la connexion. Désactivez-la un instant ou utilisez le champ d\'adresse.</string>
+    <string name="login_note">Si l\'application officielle %1$s est installée, elle peut intercepter la connexion. Désactivez-la un instant ou utilisez le champ d\'adresse.</string>
     <string name="disconnect">Se déconnecter</string>
     <string name="codes_today">Codes à usage unique aujourd\'hui</string>
     <string name="remote_explain">Les commandes parviennent à votre voiture via le service à distance de Stellantis. Chaque nouvelle session nécessite un code à usage unique, et Stellantis en autorise environ six par jour.</string>
     <string name="remote_need_login">Connectez d\'abord votre compte.</string>
     <string name="remote_setup">Configurer</string>
     <string name="remote_redo">Configurer à nouveau</string>
-    <string name="remote_step1">1. Demandez un code SMS. Il est envoyé au numéro de téléphone de votre compte MyPeugeot.</string>
-    <string name="remote_step2">2. Saisissez le code SMS et le code PIN à 4 chiffres de votre application MyPeugeot.</string>
+    <string name="remote_step1">1. Demandez un code SMS. Il est envoyé au numéro de téléphone de votre compte %1$s.</string>
+    <string name="remote_step2">2. Saisissez le code SMS et le code PIN à 4 chiffres de votre application %1$s.</string>
     <string name="request_sms">Demander un code SMS</string>
     <string name="sms_code">Code SMS</string>
     <string name="app_pin">Code PIN de l\'application</string>
@@ -499,7 +499,6 @@
     <string name="setup_demo">Essayer la démo</string>
     <string name="setup_car_title">Quelle voiture conduisez-vous ?</string>
     <string name="setup_car_sub">Cela détermine ce que P.Lumen affiche. Une fois connecté, nous le vérifions avec votre voiture.</string>
-    <string name="setup_soon">bientôt disponible</string>
     <string name="setup_drive">Motorisation</string>
     <string name="drive_ev">Électrique</string>
     <string name="drive_ev_sub">Batterie uniquement</string>
@@ -519,7 +518,7 @@
     <string name="setup_logo_as_text">Texte</string>
     <string name="setup_logo_as_image">Image</string>
     <string name="setup_terms_title">Avant de commencer</string>
-    <string name="setup_terms_1">P.Lumen est une application non officielle. Elle n\'est affiliée ni à Stellantis ni à Peugeot.</string>
+    <string name="setup_terms_1">P.Lumen est une application non officielle. Elle n\'est affiliée ni à Stellantis ni à aucune de ses marques.</string>
     <string name="setup_terms_2">Votre connexion, votre PIN et vos données restent sur ce téléphone. Il n\'y a pas de serveur P.Lumen.</string>
     <string name="setup_terms_3">Les commandes envoyées à votre voiture passent par le service Stellantis. Ses conditions et ses limites quotidiennes s\'appliquent.</string>
     <string name="setup_terms_agree">J\'ai lu et j\'accepte les conditions d\'utilisation et la politique de confidentialité.</string>
@@ -527,7 +526,7 @@
     <string name="privacy_policy">Politique de confidentialité</string>
     <string name="terms_title">Conditions d\'utilisation et politique de confidentialité</string>
     <string name="setup_account_title">Connecter votre compte</string>
-    <string name="setup_account_sub">Connectez-vous avec votre compte MyPeugeot. Vous saisissez votre mot de passe uniquement sur la page de connexion de Stellantis ; il n\'arrive jamais dans cette application.</string>
+    <string name="setup_account_sub">Connectez-vous avec le compte de l\'application de votre voiture : MyPeugeot, MyCitroën, MyDS, MyOpel ou MyVauxhall. Vous saisissez votre mot de passe uniquement sur la page de connexion de Stellantis ; il n\'arrive jamais dans cette application.</string>
     <string name="setup_picture_title">Choisissez votre image</string>
     <string name="setup_picture_sub">Ces images proviennent de votre compte. Vous pourrez changer cela plus tard dans les réglages.</string>
     <string name="setup_no_pictures">Les images apparaissent une fois votre compte connecté. Vous pourrez en choisir une plus tard dans les réglages.</string>
@@ -581,4 +580,5 @@
     <string name="nav_app_note">Si votre voiture ne peut pas ouvrir l\'application choisie, Android Auto utilise son application de navigation par défaut.</string>
     <string name="aa_setup_title">Configurer Android Auto</string>
     <string name="aa_setup_text">P.Lumen n\'est pas installé depuis le Play Store, Android Auto le masque donc au départ. Pour l\'afficher : ouvrez les paramètres d\'Android Auto sur votre téléphone, touchez dix fois le numéro de version en bas pour débloquer les paramètres pour les développeurs, puis activez « Sources inconnues » dans le menu (⋮ › Paramètres pour les développeurs). Reconnectez ensuite votre téléphone à la voiture.</string>
+    <string name="country_change_note">Le pays de votre compte. Si vous le modifiez, ou la marque, reconnectez-vous ensuite.</string>
 </resources>

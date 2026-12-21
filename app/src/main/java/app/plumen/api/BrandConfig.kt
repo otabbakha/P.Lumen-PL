@@ -1,45 +1,46 @@
 package app.plumen.api
 
+import java.util.Locale
+
+/** Login settings of one country in an official Stellantis app. */
+data class CountryLogin(val locale: String, val clientId: String, val clientSecret: String)
+
 /**
- * Login settings of the official Stellantis apps. The values are public: they ship inside
- * the official apps.
+ * Login settings of an official Stellantis app (MyPeugeot, MyCitroën, MyDS, MyOpel, MyVauxhall).
+ * The values are public: they ship inside the official apps. All five brands use the same
+ * connected-car service; only the sign-in page and the client id differ (per brand and country).
  * This project is unofficial and not affiliated with Stellantis.
  */
 data class BrandConfig(
     val id: String,
     val label: String,
+    /** Name of the official app, as users know their account ("MyPeugeot"). */
+    val appName: String,
     val oauthBase: String,
     val realm: String,
     val scheme: String,
-    val clientId: String,
-    val clientSecret: String,
+    /** Lower-case country code -> login settings. */
+    val countries: Map<String, CountryLogin>,
 ) {
     fun redirectUri(country: String) = "$scheme://oauth2redirect/${country.lowercase()}"
+
+    /** The country if this brand serves it, else Great Britain, else the first one. */
+    fun countryOrDefault(code: String?): String =
+        code?.lowercase()?.takeIf { it in countries } ?: "gb".takeIf { it in countries } ?: countries.keys.first()
+
+    fun login(code: String?): CountryLogin = countries.getValue(countryOrDefault(code))
 }
 
 object Brands {
-    val PEUGEOT = BrandConfig(
-        id = "peugeot",
-        label = "Peugeot",
-        oauthBase = "https://idpcvs.peugeot.com/am/oauth2",
-        realm = "clientsB2CPeugeot",
-        scheme = "mymap",
-        clientId = "1eebc2d5-5df3-459b-a624-20abfcf82530",
-        clientSecret = "T5tP7iS0cO8sC0lA2iE2aR7gK6uE5rF3lJ8pC3nO1pR7tL8vU1",
-    )
-
-    /** Further brands (Citroën, DS, Opel, Vauxhall) use the same protocol and are added here. */
-    val all = listOf(PEUGEOT)
-    fun byId(id: String?) = all.firstOrNull { it.id == id } ?: PEUGEOT
+    val all: List<BrandConfig> get() = BrandData.all
+    fun byId(id: String?) = all.firstOrNull { it.id == id } ?: all.first()
 }
 
-data class Country(val code: String, val locale: String)
-
 object Countries {
-    val all = listOf(
-        Country("de", "de-DE"), Country("at", "de-AT"), Country("ch", "de-CH"),
-        Country("gb", "en-GB"), Country("fr", "fr-FR"), Country("it", "it-IT"),
-        Country("es", "es-ES"), Country("nl", "nl-NL"), Country("be", "fr-BE"),
-    )
-    fun byCode(code: String?) = all.firstOrNull { it.code == code } ?: all.first()
+    /** Country name in the app language ("Deutschland", "France"). */
+    fun name(code: String, locale: Locale = Locale.getDefault()): String =
+        Locale("", code.uppercase()).getDisplayCountry(locale).ifEmpty { code.uppercase() }
+
+    /** The phone's country, used as the first choice in the setup. */
+    fun phone(): String = Locale.getDefault().country.lowercase()
 }

@@ -13,14 +13,17 @@ class AuthExpiredException : Exception("expired")
 
 /**
  * OAuth login exactly like the official app: the user signs in on the brand's login page in the
- * browser, the page redirects to mymap://oauth2redirect/<country>?code=..., and the code is
+ * browser, the page redirects to <brand scheme>://oauth2redirect/<country>?code=... (mymap:// for Peugeot), and the code is
  * exchanged for tokens here. Credentials never pass through any third-party server.
  */
 class StellantisAuth(private val settings: Settings, private val store: SecureStore) {
     private val mutex = Mutex()
 
     val brand get() = Brands.byId(settings.value.brandId)
-    val country get() = Countries.byCode(settings.value.country)
+    /** Country actually used for the login: the chosen one if the brand serves it. */
+    val country: String get() = brand.countryOrDefault(settings.value.country)
+    /** Client id, secret and locale of the brand's official app in that country. */
+    val login: CountryLogin get() = brand.login(settings.value.country)
 
     val state: LoginState
         get() = runCatching { LoginState.valueOf(store.get(SecureStore.LOGIN_STATE) ?: "NONE") }.getOrDefault(LoginState.NONE)
@@ -30,16 +33,16 @@ class StellantisAuth(private val settings: Settings, private val store: SecureSt
     fun authorizeUrl(): String {
         val b = brand
         val q = linkedMapOf(
-            "client_id" to b.clientId,
+            "client_id" to login.clientId,
             "response_type" to "code",
-            "redirect_uri" to b.redirectUri(country.code),
+            "redirect_uri" to b.redirectUri(country),
             "scope" to "openid profile email",
-            "locale" to country.locale,
+            "locale" to login.locale,
         )
         return b.oauthBase + "/authorize?" + q.entries.joinToString("&") { "${it.key}=${Http.enc(it.value)}" }
     }
 
-    /** Accepts the bare code or the complete mymap://… address. */
+    /** Accepts the bare code or the complete redirect address (mymap://…, mymacsdk://…). */
     fun extractCode(input: String): String? {
         val raw = input.trim()
         val m = Regex("""[?&]code=([^&#\s]+)""").find(raw)
@@ -51,7 +54,7 @@ class StellantisAuth(private val settings: Settings, private val store: SecureSt
         val code = extractCode(input) ?: throw ApiException("code")
         val r = Http.postForm(
             brand.oauthBase + "/access_token", mapOf("Authorization" to basic()),
-            mapOf("grant_type" to "authorization_code", "code" to code, "redirect_uri" to brand.redirectUri(country.code)),
+            mapOf("grant_type" to "authorization_code", "code" to code, "redirect_uri" to brand.redirectUri(country)),
         )
         if (!r.ok || !storeTokens(r)) throw ApiException("login", r.code)
         store.put(SecureStore.ACCOUNT, maskedEmail(r.obj.str("id_token")))
@@ -91,7 +94,7 @@ class StellantisAuth(private val settings: Settings, private val store: SecureSt
         return true
     }
 
-    private fun basic() = "Basic " + Base64.getEncoder().encodeToString("${brand.clientId}:${brand.clientSecret}".toByteArray())
+    private fun basic() = "Basic " + Base64.getEncoder().encodeToString("${login.clientId}:${login.clientSecret}".toByteArray())
 
     companion object {
         /** "john.doe@example.com" → "john…@example.com" (only for display). */

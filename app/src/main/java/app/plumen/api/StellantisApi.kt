@@ -23,7 +23,7 @@ class StellantisApi(private val auth: StellantisAuth) {
     private val remoteToken = "https://api.groupe-psa.com/connectedcar/v4/virtualkey/remoteaccess/token"
 
     private fun withQuery(url: String, extra: Map<String, String> = emptyMap()): String {
-        val q = linkedMapOf("client_id" to auth.brand.clientId, "locale" to auth.country.locale) + extra
+        val q = linkedMapOf("client_id" to auth.login.clientId, "locale" to auth.login.locale) + extra
         return url + (if ("?" in url) "&" else "?") + q.entries.joinToString("&") { "${it.key}=${Http.enc(it.value)}" }
     }
 

@@ -196,7 +196,7 @@ fun VehicleScreen(vm: MainViewModel, openSettings: (SettingsPage) -> Unit) {
 
         if (login != LoginState.OK && s == null) {
             Spacer(Modifier.height(40.dp))
-            ConnectCard(login == LoginState.EXPIRED, onDemo = { vm.setDemo(true) }) { openSettings(SettingsPage.CONNECTION) }
+            ConnectCard(login == LoginState.EXPIRED, vm.repo.auth.brand.appName, onDemo = { vm.setDemo(true) }) { openSettings(SettingsPage.CONNECTION) }
             return@Column
         }
         if (login == LoginState.EXPIRED) {
@@ -505,13 +505,13 @@ private fun InfoCell(label: String, end: Boolean = false, value: @Composable () 
 }
 
 @Composable
-private fun ConnectCard(expired: Boolean, onDemo: () -> Unit, onClick: () -> Unit) {
+private fun ConnectCard(expired: Boolean, appName: String, onDemo: () -> Unit, onClick: () -> Unit) {
     Card {
         Icon(painterResource(R.drawable.logo_mark), null, tint = P.c.text, modifier = Modifier.size(88.dp).align(Alignment.CenterHorizontally))
         Spacer(Modifier.height(14.dp))
         Txt(stringResource(if (expired) R.string.login_expired else R.string.connect_title), size = 18, weight = FontWeight.SemiBold)
         Spacer(Modifier.height(6.dp))
-        Txt(stringResource(R.string.connect_text), size = 14, color = P.c.muted)
+        Txt(stringResource(R.string.connect_text, appName), size = 14, color = P.c.muted)
         Spacer(Modifier.height(14.dp))
         PButton(stringResource(R.string.connect_button), Modifier.fillMaxWidth(), icon = Ic.link, onClick = onClick)
         Spacer(Modifier.height(8.dp))
