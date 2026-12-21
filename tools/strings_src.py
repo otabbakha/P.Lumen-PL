@@ -723,6 +723,9 @@ S = {
 "share_google_open": ('Open at Google', 'Bei Google öffnen'),
 "share_google_search": ('Search the text instead', 'Stattdessen den Text suchen'),
 "share_google_loading": ('Reading the link at Google…', 'Link wird bei Google gelesen …'),
+"est_from_battery": ('Calculated from the battery level', 'Aus dem Akkustand berechnet'),
+"est_unknown": ('Not known yet. The battery level changed too little to calculate it.', 'Noch unbekannt. Der Akkustand hat sich zu wenig geändert, um ihn zu berechnen.'),
+"est_footnote": ('\u2248 calculated from the battery level.', '\u2248 aus dem Akkustand berechnet.'),
 }
 
 def esc(t):

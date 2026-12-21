@@ -122,7 +122,7 @@ class TripImporter(private val api: StellantisApi, private val trips: TripDao) {
 
         /** A saved trip that still lacks its energy use (or positions) and is long enough to have one. */
         fun hasGaps(t: Trip): Boolean =
-            t.distanceKm >= MIN_FILL_KM && ((t.kwh == null && t.fuelL == null) || t.startLat == null || t.endLat == null)
+            t.distanceKm >= MIN_FILL_KM && (((t.kwh == null || t.kwhEstimated) && t.fuelL == null) || t.startLat == null || t.endLat == null)
 
         /**
          * [saved] with the gaps that [fresh] can fill: energy use and positions, only where [saved]
@@ -133,12 +133,15 @@ class TripImporter(private val api: StellantisApi, private val trips: TripDao) {
         fun fillGaps(saved: Trip, fresh: Trip): Trip? {
             if (saved.distanceKm < MIN_FILL_KM || kotlin.math.abs(saved.distanceKm - fresh.distanceKm) > 0.5) return null
             // Electricity and fuel separately, so a plug-in hybrid gets the part that was missing.
-            val kwh = saved.kwh ?: fresh.kwh?.takeIf { it > 0 }
+            // A value calculated from the battery level counts as a gap: the measured one replaces it.
+            val measuredKwh = saved.kwh.takeIf { !saved.kwhEstimated }
+            val kwh = measuredKwh ?: fresh.kwh?.takeIf { it > 0 } ?: saved.kwh
+            val estimated = measuredKwh == null && kwh != null && kwh == saved.kwh && saved.kwhEstimated
             val fuel = saved.fuelL ?: fresh.fuelL?.takeIf { it > 0 }
             val start = saved.startLat == null && fresh.startLat != null && fresh.startLon != null
             val end = saved.endLat == null && fresh.endLat != null && fresh.endLon != null
             val out = saved.copy(
-                kwh = kwh, fuelL = fuel,
+                kwh = kwh, kwhEstimated = estimated, fuelL = fuel,
                 startLat = if (start) fresh.startLat else saved.startLat,
                 startLon = if (start) fresh.startLon else saved.startLon,
                 startAlt = if (start) saved.startAlt ?: fresh.startAlt else saved.startAlt,

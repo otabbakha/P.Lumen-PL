@@ -26,6 +26,8 @@ import app.plumen.domain.DemoData
 import app.plumen.domain.ImportResult
 import app.plumen.domain.Stats
 import app.plumen.domain.StatusParser
+import app.plumen.domain.SocLog
+import app.plumen.domain.SocPoint
 import app.plumen.domain.TripImporter
 import app.plumen.domain.VehicleStatus
 import app.plumen.remote.Command
@@ -298,6 +300,7 @@ class Repository(
             val parkAt = kv("park_at:$vehicleId")?.toLongOrNull() ?: 0
             val lastImport = kv("import_at:$vehicleId")?.toLongOrNull() ?: 0
             if (now - lastImport > 3600 || (parkAt > lastImport && now - parkAt > 900)) runCatching { importTrips() }
+            runCatching { recordSoc(new, now); estimateTrips(now) }
             new
         } catch (e: AuthExpiredException) {
             _loginState.value = LoginState.EXPIRED
@@ -306,6 +309,30 @@ class Repository(
         } catch (e: Exception) {
             _lastError.value = e.message
             null
+        }
+    }
+
+    /** Keeps the battery level of each reading (only on the phone, 7 days) for [estimateTrips]. */
+    private suspend fun recordSoc(s: VehicleStatus, now: Long) {
+        val soc = s.soc ?: return
+        val key = "${SocLog.KEY}:$vehicleId"
+        val p = SocPoint(s.updatedAt ?: s.fetchedAt, soc, s.charging, s.preconditioning)
+        putKv(key, SocLog.encode(SocLog.add(SocLog.decode(kv(key)), p, now)))
+    }
+
+    /**
+     * Electric cars: trips of the last days without a consumption from the trip history get the
+     * battery levels around them and, from a drop of 2 % on, the energy calculated from them
+     * (marked as estimated; a measured value from the history replaces it later).
+     */
+    suspend fun estimateTrips(now: Long = System.currentTimeMillis() / 1000) {
+        if (demo || vehicleId.isEmpty()) return
+        if (_status.value?.powertrain != app.plumen.domain.Powertrain.ELECTRIC) return
+        val log = SocLog.decode(kv("${SocLog.KEY}:$vehicleId")).takeIf { it.isNotEmpty() } ?: return
+        val cap = capacityKwh
+        db.trips().since(vehicleId, now - SocLog.KEEP_SEC).forEach { t ->
+            if (t.kwh != null && !t.kwhEstimated && t.startSoc != null && t.endSoc != null) return@forEach
+            SocLog.apply(t, SocLog.estimate(log, t, cap))?.let { db.trips().update(it) }
         }
     }
 
@@ -320,6 +347,7 @@ class Repository(
         val since = TripImporter.importSince(now, days, lastImport, fillAll, gap?.startTs)
         val factor = if (_status.value?.kwhCorrected == true) StatusParser.KWH_FACTOR else 1.0
         val r = TripImporter(api, db.trips()).import(vehicleId, since, factor, fillAll)
+        runCatching { estimateTrips(now) }
         putKv("import_at:$vehicleId", now.toString())
         putKv("import_result:$vehicleId", "${r.seen} read, ${r.added} added, ${r.filled} filled, ${r.timesFixed} times fixed, skipped ${r.skipped}" + if (r.pageLimitReached) ", page limit reached (older trips not read)" else "")
         return r

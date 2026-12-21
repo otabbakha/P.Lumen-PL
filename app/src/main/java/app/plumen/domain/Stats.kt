@@ -22,6 +22,8 @@ data class TripGroup(val trips: List<Trip>) {
     /** Over the trips with a known energy use only, so a trip without one does not lower the average. */
     val kwhPer100: Double? get() = per100(trips.filter { it.kwh != null }) { it.kwh!! }
     val lPer100: Double? get() = per100(trips.filter { it.fuelL != null }) { it.fuelL!! }
+    /** At least one energy value in it was calculated from the battery level (shown with "≈"). */
+    val kwhEstimated: Boolean get() = trips.any { it.kwh != null && it.kwhEstimated }
     val drivingSec get() = trips.sumOf { it.durationSec }
     val startSoc get() = trips.first().startSoc
     val endSoc get() = trips.last().endSoc
@@ -44,6 +46,8 @@ data class PeriodStats(
     val kwhPer100: Double?, val lPer100: Double?, val cost: Double, val costPer100: Double?,
     val kmPerTrip: Double?, val elevationGain: Double, val byCategory: Map<TripCategory, Double>,
     val hasCost: Boolean = cost > 0,
+    /** At least one energy value in it was calculated from the battery level (shown with "≈"). */
+    val kwhEstimated: Boolean = false,
 )
 
 data class SinceLastCharge(
@@ -114,6 +118,7 @@ object Stats {
             elevationGain = sel.sumOf { (it.altDiff ?: 0.0).coerceAtLeast(0.0) },
             byCategory = TripCategory.entries.associateWith { c -> sel.filter { it.category == c }.sumOf { it.distanceKm } },
             hasCost = kmCost > 0,
+            kwhEstimated = withKwh.any { it.kwhEstimated },
         )
     }
 
