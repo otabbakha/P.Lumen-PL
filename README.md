@@ -91,6 +91,13 @@ Mark the charge flap once in the setup assistant with 4 to 8 points. P.Lumen the
 - In the beta: choose electric, plug-in hybrid or combustion to see only the prices that fit your car, with a separate price for DC fast charging
 - In the beta: AC or DC is detected for every charge and can be changed, and you can enter the price of a single charge yourself (leave it empty to let the app set it)
 
+**Plan departure** (currently in the [beta](#beta-versions))
+- Tell P.Lumen when you leave (today or tomorrow), how full the battery should be, and whether to pre-heat or pre-cool the car
+- P.Lumen shows in advance when charging starts, how far it charges and when the battery is ready, and turns on climate 20 minutes before you leave
+- Charging runs in the cheapest window: as late as possible with a fixed price, otherwise in your off-peak hours or the cheapest hours of the dynamic price
+- If there isn't enough time, the app warns you and tells you the level you will reach
+- Your car needs to be plugged in, and remote control must be set up. It plans one departure at a time.
+
 **Map and route planner** (currently in the [beta](#beta-versions))
 - A *Map* tab with your car and nearby chargers on OpenStreetMap, with your preferred networks highlighted
 - Route planner with fast-charging stops: search a destination, set your arrival reserve and how far to charge at most
