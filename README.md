@@ -4,6 +4,8 @@
 
 <h1 align="center">P.Lumen</h1>
 
+<p align="center"><b>English</b> · <a href="README.de.md">Deutsch</a> · <a href="README.fr.md">Français</a></p>
+
 <p align="center">
   <b>A free, open-source and unofficial companion app for Peugeot cars on Android</b><br>
   Electric, plug-in hybrid, mild hybrid and combustion.
@@ -34,7 +36,7 @@
 
 ## Why P.Lumen
 
-P.Lumen talks directly to the Stellantis Connected Car services from your phone. There is no server in between: your sign-in, tokens and PIN stay on your device. It uses no Google services, and maps come from OpenStreetMap.
+P.Lumen talks directly to the Stellantis Connected Car services from your phone. There is no P.Lumen server in between: your sign-in, tokens and PIN stay on your device. It doesn't need Google Play Services, and maps come from OpenStreetMap.
 
 The whole app is open source. Everything you need to read, check or build it yourself is in this repository.
 
@@ -68,7 +70,7 @@ Mark the charge flap once in the setup assistant with 4 to 8 points. P.Lumen the
 - Since your last charge or refuel
 - Monthly and yearly figures for distance, consumption, energy, cost and elevation
 - Consumption by outside temperature
-- Every charge with its charge curve, energy and cost, grouped by week
+- Every charge with its energy and cost, grouped by week, plus the charge curve when the app followed it live
 - Charging cycles by week, month and year
 
 <p align="center">
@@ -86,6 +88,12 @@ Mark the charge flap once in the setup assistant with 4 to 8 points. P.Lumen the
 - Fixed price, peak and off-peak tariff, or dynamic price
 - Or connect your [evcc](https://evcc.io) charger to use its live price and charging sessions
 
+**Android Auto** (currently in the [beta](#beta-versions))
+- Battery, range, end of charge and outside temperature on your car's screen
+- Start climate or charging from the car, with a confirmation before anything is sent
+- Nearby charging stations from OpenStreetMap, with your preferred networks first, handed over to your navigation app
+- Set it up under *Settings → Android Auto*. Because P.Lumen doesn't come from the Play Store, you need to allow unknown sources in Android Auto once. The app shows you how.
+
 **Made for everyday use**
 
 <p align="center">
@@ -101,8 +109,8 @@ Mark the charge flap once in the setup assistant with 4 to 8 points. P.Lumen the
 - App shortcuts and Quick Settings tiles
 - App lock with fingerprint or face unlock
 - Backup and restore
-- English, German and French, with dark and light themes
-- Built-in update check, plus a *Report a problem* button that sends no personal data
+- English, German and French (French currently in the beta), with dark and light themes
+- Built-in update check, plus a *Report a problem* button that opens a ready-made report you send yourself, with no VIN, location or account data
 
 ## Requirements
 
@@ -156,7 +164,7 @@ P.Lumen is free. If you like it, you can buy me a coffee on [Ko-fi](https://ko-f
 
 ## Beta versions
 
-Every change is built automatically and published as the rolling [beta](https://github.com/otabbakha/P.Lumen-PL/releases/tag/beta) pre-release. To get betas in the app, choose *Settings → Updates → Beta*. Betas install over the last stable version without uninstalling.
+Every change that is merged into the main branch is tested and published as the rolling [beta](https://github.com/otabbakha/P.Lumen-PL/releases/tag/beta) pre-release. To get betas in the app, choose *Settings → Updates → Beta*. Betas install over the last stable version without uninstalling.
 
 ## Build from source
 

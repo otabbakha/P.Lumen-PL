@@ -1,0 +1,243 @@
+<p align="center">
+  <img src="images/logo.png" width="96" alt="P.Lumen-Logo">
+</p>
+
+<h1 align="center">P.Lumen</h1>
+
+<p align="center"><a href="README.md">English</a> · <b>Deutsch</b> · <a href="README.fr.md">Français</a></p>
+
+<p align="center">
+  <b>Eine kostenlose, quelloffene und inoffizielle App für Peugeot-Fahrzeuge auf Android</b><br>
+  Elektro, Plug-in-Hybrid, Mild-Hybrid und Verbrenner.
+</p>
+
+<p align="center">
+  <a href="https://github.com/otabbakha/P.Lumen-PL/releases/latest"><b>Neueste APK herunterladen</b></a>
+  &nbsp;·&nbsp;
+  <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/otabbakha/P.Lumen-PL">Über Obtainium installieren</a>
+  &nbsp;·&nbsp;
+  <a href="#selbst-bauen">Selbst bauen</a>
+  &nbsp;·&nbsp;
+  <a href="LICENSE">GPL-3.0</a>
+</p>
+
+<p align="center">
+  <a href="https://ko-fi.com/omartabbakha"><img src="images/support.png" width="640" alt="P.Lumen auf Ko-fi unterstützen"></a>
+</p>
+
+> **Inoffiziell.** P.Lumen ist ein unabhängiges Hobbyprojekt. Es ist weder mit Stellantis, Peugeot oder einer ihrer Marken verbunden noch von ihnen unterstützt oder beauftragt. „Peugeot“, „MyPeugeot“ und „Stellantis“ sind Marken ihrer jeweiligen Inhaber und werden hier nur genannt, um zu beschreiben, mit welchen Autos die App funktioniert. Nutzung auf eigene Gefahr.
+
+<p align="center">
+  <img src="images/vehicle.png" width="200" alt="Fahrzeug">
+  <img src="images/statistics.png" width="200" alt="Statistik">
+  <img src="images/trips.png" width="200" alt="Fahrten">
+  <img src="images/settings.png" width="200" alt="Einstellungen">
+</p>
+
+## Warum P.Lumen
+
+P.Lumen spricht direkt von deinem Handy mit den Connected-Car-Diensten von Stellantis. Dazwischen gibt es keinen P.Lumen-Server: Anmeldung, Tokens und PIN bleiben auf deinem Gerät. Die App braucht keine Google Play Services, und die Karten kommen von OpenStreetMap.
+
+Die ganze App ist Open Source. Alles, was du zum Lesen, Prüfen oder Selbstbauen brauchst, liegt in diesem Repository.
+
+## Funktionen
+
+<p align="center">
+  <img src="images/buttons.gif" width="480" alt="Animierte Knöpfe der Fernsteuerung">
+</p>
+
+**Dein Auto auf einen Blick**
+- Reichweite, Akku- und Tankstand, passend zu deinem Antrieb (Elektro, Plug-in-Hybrid, Mild-Hybrid, Verbrenner)
+- Live-Ladeansicht mit Leistung, Zeit bis zum Ladelimit und voraussichtlichem Ladeende
+- Fernsteuerung: Klima, Laden starten und stoppen, Aufwecken, dazu Hupe, Licht und Schlösser, wenn dein Auto sie unterstützt
+- Ladelimit: P.Lumen beendet das Laden bei dem Wert, den du einstellst
+- Klimaprogramme und verzögertes Laden mit einer einfachen Zeitauswahl
+- Standort auf einer OpenStreetMap-Karte, Wartungserinnerung, 12-V-Batterie, Warnungen und Akkugesundheit
+- Wetter und Außentemperatur am Standort deines Autos
+
+**Dein Ladekabel, an deinem Auto**
+
+Markiere die Ladeklappe einmal im Einrichtungsassistenten mit 4 bis 8 Punkten. Danach zeichnet P.Lumen das Ladekabel direkt in das Bild deines Autos, mit einem Licht, das beim Laden grün pulsiert.
+
+<p align="center">
+  <img src="images/setup.png" width="480" alt="Ladeklappe im Einrichtungsassistenten markieren">
+</p>
+<p align="center">
+  <img src="images/cable.png" width="480" alt="Ladekabel am Auto">
+</p>
+
+**Statistik**
+- Seit der letzten Ladung oder Tankung
+- Monats- und Jahreswerte für Strecke, Verbrauch, Energie, Kosten und Höhenmeter
+- Verbrauch nach Außentemperatur
+- Jede Ladung mit Energie und Kosten, nach Wochen gruppiert, dazu die Ladekurve, wenn die App die Ladung live verfolgt hat
+- Ladezyklen nach Woche, Monat und Jahr
+
+<p align="center">
+  <img src="images/temperature.png" width="400" alt="Verbrauch nach Außentemperatur">
+</p>
+
+**Fahrten**
+- Kilometer pro Tag
+- Fahrten nach Kalenderwoche gruppiert, kurze Stopps werden zu einer Fahrt zusammengefasst
+- Streckenkarte für jede Fahrt
+- Kategorien Privat, Steuer und Dienst mit Filtern
+- Export als CSV oder PDF
+
+**Strompreise**
+- Festpreis, HT/NT-Tarif oder dynamischer Preis
+- Oder verbinde deine [evcc](https://evcc.io)-Wallbox, um ihren Live-Preis und ihre Ladevorgänge zu nutzen
+
+**Android Auto** (vorerst in der [Beta](#beta-versionen))
+- Akku, Reichweite, Ladeende und Außentemperatur auf dem Display deines Autos
+- Klima oder Laden vom Auto aus starten, mit einer Rückfrage, bevor etwas gesendet wird
+- Ladestationen in der Nähe aus OpenStreetMap, deine bevorzugten Ladenetze zuerst, mit Übergabe an deine Navi-App
+- Einrichten unter *Einstellungen → Android Auto*. Weil P.Lumen nicht aus dem Play Store kommt, musst du in Android Auto einmal unbekannte Quellen erlauben. Die App zeigt dir, wie das geht.
+
+**Für jeden Tag gemacht**
+
+<p align="center">
+  <img src="images/widgets.png" width="420" alt="Widgets auf dem Startbildschirm">
+</p>
+<p align="center">
+  <img src="images/notification.png" width="420" alt="Live-Lade-Benachrichtigung">
+  <img src="images/shortcuts.png" width="300" alt="App-Verknüpfungen">
+</p>
+
+- Widgets für den Startbildschirm mit Live-Ladeansicht
+- Benachrichtigungen bei Ladelimit, niedrigem Akku, Warnungen und Wartung
+- App-Verknüpfungen und Kacheln für die Schnelleinstellungen
+- App-Sperre mit Fingerabdruck oder Gesichtserkennung
+- Sicherung und Wiederherstellung
+- Englisch, Deutsch und Französisch (Französisch vorerst in der Beta), mit dunklem und hellem Design
+- Eingebaute Update-Suche und ein Knopf *Fehler melden*, der einen fertigen Bericht erstellt, den du selbst verschickst, ohne VIN, Standort oder Kontodaten
+
+## Voraussetzungen
+
+- Android 8.0 oder neuer
+- Ein MyPeugeot-Konto mit verbundenem Auto
+- Für die Fernsteuerung die 4-stellige PIN aus der MyPeugeot-App und Zugriff auf die Handynummer deines Kontos für den SMS-Code
+
+## Installation
+
+1. Lade die neueste `p-lumen-x.y.z.apk` unter [Releases](https://github.com/otabbakha/P.Lumen-PL/releases/latest) herunter.
+2. Öffne sie auf deinem Handy. Wenn Android fragt, erlaube die Installation aus deinem Browser oder Dateimanager.
+3. Folge dem Einrichtungsassistenten.
+
+<p align="center">
+  <img src="images/setup-assistant.gif" width="300" alt="Der Einrichtungsassistent Schritt für Schritt">
+</p>
+
+Danach sucht P.Lumen auf dieser Seite selbst nach neuen Versionen und installiert Updates (*Einstellungen → Updates*).
+
+Du verwaltest deine Apps lieber an einem Ort? Füge P.Lumen mit [einem Tipp](https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/otabbakha/P.Lumen-PL) zu [Obtainium](https://github.com/ImranR98/Obtainium) hinzu, oder füge dort `https://github.com/otabbakha/P.Lumen-PL` ein.
+
+## Anmelden
+
+1. Wähle im Einrichtungsassistenten dein Land und tippe auf **Anmelden**.
+2. Melde dich auf der Seite von Stellantis mit deinem MyPeugeot-Konto an. Dein Passwort geht nur an Stellantis.
+3. Der Browser gibt die Anmeldung an P.Lumen zurück. Ist die offizielle MyPeugeot-App installiert, fängt sie diesen Schritt eventuell ab. Deaktiviere sie dann kurz, oder kopiere die Adresse der Fehlerseite (sie enthält `code=…`) und füge sie in P.Lumen ein.
+
+Erst mal umschauen? Wähle **Demo ansehen**, um die App ohne Konto mit Beispieldaten zu sehen.
+
+## Fernsteuerung
+
+1. Öffne *Einstellungen → Fernsteuerung* und tippe auf **SMS-Code anfordern**.
+2. Gib den SMS-Code und deine MyPeugeot-PIN ein und tippe auf **Aktivieren**.
+
+Stellantis erlaubt nur wenige Einmalcodes pro Tag. P.Lumen nutzt seine Sitzung weiter, deshalb brauchst du im Alltag nur sehr wenige Codes.
+
+## Gut zu wissen
+
+- **Akku-Optimierung.** Damit Ladelimit und Benachrichtigungen zuverlässig funktionieren, nimm P.Lumen von der Akku-Optimierung aus (*Einstellungen → Benachrichtigungen*).
+- **Fernsteuerung in manchen Netzen.** Manche VPNs und Netzwerke blockieren die Verbindung, die die Fernsteuerung nutzt. Ein Wechsel zwischen WLAN und mobilen Daten hilft meistens.
+- **Autobilder** werden während der Nutzung aus deinem eigenen Konto geladen. Die App enthält keine Markenlogos.
+- **Marken.** Unterstützt wird vorerst nur Peugeot.
+
+## Feedback
+
+Einen Fehler gefunden? Tippe in der App auf *Einstellungen → Fehler melden*, oder eröffne ein [Issue](https://github.com/otabbakha/P.Lumen-PL/issues). Bitte nenne dein Automodell und die App-Version.
+
+## Das Projekt unterstützen
+
+P.Lumen ist kostenlos. Wenn dir die App gefällt, kannst du mir auf [Ko-fi](https://ko-fi.com/omartabbakha) einen Kaffee spendieren. Jeder Kaffee hilft mir, die App weiterzuentwickeln.
+
+## Beta-Versionen
+
+Jede Änderung im Hauptzweig wird getestet und als laufende [Beta](https://github.com/otabbakha/P.Lumen-PL/releases/tag/beta) veröffentlicht. Um Betas in der App zu bekommen, wähle *Einstellungen → Updates → Beta*. Betas installieren sich ohne Deinstallieren über die letzte stabile Version.
+
+## Selbst bauen
+
+Du brauchst JDK 17 und das Android SDK mit API-Level 35. Android Studio bringt beides mit. Gradle lädt der Wrapper selbst herunter.
+
+```
+git clone https://github.com/otabbakha/P.Lumen-PL.git
+cd P.Lumen-PL
+./gradlew assembleDebug
+```
+
+Die APK liegt danach in `app/build/outputs/apk/debug/`. Die Unit-Tests startest du mit `./gradlew testDebugUnitTest`.
+
+Ein kurzer Überblick über den Code:
+
+- `app/src/main/java/app/plumen/` – die App, geschrieben in Kotlin mit Jetpack Compose
+- `app/src/main/java/app/plumen/remote/` – die Fernsteuerung, von Grund auf neu geschrieben nach der Protokollbeschreibung in [docs/remote-protocol.md](docs/remote-protocol.md)
+- `tools/strings_src.py` – alle App-Texte auf Englisch, Deutsch und Französisch an einem Ort. Ändere sie dort und führe `python3 tools/strings_src.py` aus, um die `strings.xml`-Dateien neu zu erzeugen.
+
+Offizielle Builds werden in der CI mit einem Schlüssel signiert, der nicht in diesem Repository liegt. Ein selbst gebauter Build hat eine andere Signatur, deshalb installiert Android ihn nicht über die offizielle App. Erstelle zuerst eine Sicherung (*Einstellungen → Sicherung*) und deinstalliere dann die offizielle App.
+
+## Mitmachen
+
+Fehlermeldungen, Ideen und Pull Requests sind willkommen.
+
+- **Fehler und Ideen:** Eröffne ein [Issue](https://github.com/otabbakha/P.Lumen-PL/issues). Automodell, Antrieb und App-Version helfen sehr.
+- **Pull Requests:** Bitte klein halten und auf eine Sache beschränken. Eröffne bei größeren Änderungen zuerst ein Issue, damit wir den Weg absprechen, bevor du Zeit investierst.
+- **Texte:** Neue oder geänderte Texte gehören in `tools/strings_src.py`, immer in allen drei Sprachen. Wenn du eine davon nicht sprichst, schreib es in den Pull Request, dann helfen wir.
+- **Nur eigene Arbeit:** Reiche bitte nur Code ein, den du selbst geschrieben hast oder der unter einer mit der GPL-3.0 vereinbaren Lizenz steht. Füge keine Markenlogos, Autobilder oder anderes Material von Stellantis hinzu.
+- **Deine Daten bleiben privat:** Poste nie deine VIN, Tokens, PIN, SMS-Codes oder vollständige Logs mit Kontodaten in einem Issue.
+
+Mit deinem Beitrag stimmst du zu, dass er wie das restliche Projekt unter der GPL-3.0 veröffentlicht wird.
+
+## Lizenz
+
+Copyright © 2026 Omar Tabbakha
+
+P.Lumen ist freie Software: Du kannst sie unter den Bedingungen der [GNU General Public License Version 3](LICENSE), wie von der Free Software Foundation veröffentlicht, weitergeben und verändern. Sie wird in der Hoffnung verbreitet, dass sie nützlich ist, aber ohne jede Gewährleistung, sogar ohne die implizite Gewährleistung der Marktreife oder der Eignung für einen bestimmten Zweck.
+
+Kurz gesagt: Du darfst P.Lumen nutzen, untersuchen, weitergeben und verändern. Wenn du eine veränderte Version weitergibst, musst du auch ihren Quellcode unter der GPL-3.0 weitergeben und die Urheberrechtshinweise beibehalten.
+
+Rechtlich verbindlich ist nur der englische Lizenztext in [LICENSE](LICENSE).
+
+## Software und Dienste von Dritten
+
+P.Lumen baut auf diesen Open-Source-Bibliotheken auf. Jede behält ihre eigene Lizenz.
+
+| Bibliothek | Lizenz |
+| --- | --- |
+| [Android Jetpack](https://developer.android.com/jetpack) (AndroidX, Jetpack Compose, Room, WorkManager, Glance, Biometric, Security, Car App Library) | Apache 2.0 |
+| [Kotlin](https://kotlinlang.org), [kotlinx.coroutines](https://github.com/Kotlin/kotlinx.coroutines), [kotlinx.serialization](https://github.com/Kotlin/kotlinx.serialization) | Apache 2.0 |
+| [OkHttp](https://github.com/square/okhttp) | Apache 2.0 |
+| [Coil](https://github.com/coil-kt/coil) | Apache 2.0 |
+| [osmdroid](https://github.com/osmdroid/osmdroid) | Apache 2.0 |
+| [Haze](https://github.com/chrisbanes/haze) | Apache 2.0 |
+| [Eclipse Paho MQTT client](https://github.com/eclipse/paho.mqtt.java) | EPL 2.0 / EDL 1.0 |
+
+Die App nutzt außerdem Daten dieser Dienste:
+
+- **Kartendaten** © [OpenStreetMap](https://www.openstreetmap.org/copyright)-Mitwirkende, verfügbar unter der Open Database License (ODbL). Ortsnamen kommen von [Nominatim](https://nominatim.org).
+- **Wetterdaten** von [Open-Meteo](https://open-meteo.com), lizenziert unter CC BY 4.0.
+- **Strompreise** von [aWATTar](https://www.awattar.de), wenn der dynamische Preis eingeschaltet ist.
+- **Markenlogos**, die du im Einrichtungsassistenten auswählst, kommen von [Wikimedia Commons](https://commons.wikimedia.org) und stehen unter ihrer eigenen Lizenz. Sie sind nicht Teil der App.
+- **Autobilder** werden während der Nutzung vom Bildserver des Herstellers für dein eigenes Auto geladen. Sie sind weder Teil der App noch dieses Repositorys.
+
+## Danksagungen
+
+P.Lumen gäbe es nicht ohne die Menschen, die herausgefunden haben, wie die Dienste von Stellantis funktionieren, und ihr Wissen offen geteilt haben:
+
+- [psa_car_controller](https://github.com/flobz/psa_car_controller) von flobz (GPL-3.0), für die Grundlagenarbeit an der Stellantis-API und der Fernsteuerung
+- [Stellantis Vehicles for Home Assistant](https://github.com/andreadegiovine/homeassistant-stellantis-vehicles) von andreadegiovine (MIT)
+- [evcc](https://evcc.io), dessen offene API es P.Lumen ermöglicht, Live-Preise und Ladevorgänge deiner Wallbox anzuzeigen
+
+P.Lumen enthält keinen Code aus diesen Projekten. Die Fernsteuerung wurde von Grund auf neu geschrieben, auf Basis der Beschreibung in [docs/remote-protocol.md](docs/remote-protocol.md). Das Wissen hinter dieser Beschreibung stammt aus der Arbeit der Community, vor allem von psa_car_controller.
+
+Danke auch an alle, die Betas testen und Fehler melden.
