@@ -83,6 +83,7 @@ import app.plumen.ui.StatTile
 import app.plumen.ui.StepSlider
 import app.plumen.ui.Txt
 import app.plumen.ui.setUpOsm
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.osmdroid.tileprovider.tilesource.TileSourceFactory
@@ -122,7 +123,7 @@ fun MapScreen(vm: MainViewModel, active: Boolean) {
         nearbyFailed = false
         // A failed request is shown as such (with "try again"), never as "no chargers nearby".
         runCatching { Chargers(Http.client).near(lat, lon, settings.preferredNetworks, radiusKm = 15, limit = 25) }
-            .onSuccess { nearby = it }.onFailure { nearbyFailed = true }
+            .onSuccess { nearby = it }.onFailure { if (it is CancellationException) throw it; nearbyFailed = true }
     }
 
     var planOpen by rememberSaveable { mutableStateOf(false) }
@@ -306,7 +307,8 @@ private fun PlanSheet(vm: MainViewModel, electric: Boolean, onDismiss: () -> Uni
         delay(350)
         searching = true
         runCatching { PlaceSearch.find(q, s?.latitude, s?.longitude) }
-            .onSuccess { hits = it; searchFailed = false }.onFailure { searchFailed = true }
+            // Typing on cancels the running request: that is not a failure, so let it through.
+            .onSuccess { hits = it; searchFailed = false }.onFailure { if (it is CancellationException) throw it; searchFailed = true }
         searching = false
     }
     val search: () -> Unit = { searchRun++ }
@@ -381,14 +383,14 @@ private suspend fun planTrip(lat: Double, lon: Double, dest: Found, input: PlanI
     // Corridor search: points every 3 km with a 2.5 km radius leave no gaps along the road.
     val coarse = Routing.sample(road.points, 3.0)
     val fine = Routing.sample(road.points, 0.5)
-    val chargers = try { Chargers(Http.client).alongRoute(coarse.map { it.lat to it.lon }) } catch (e: Exception) { throw ChargersUnavailable(e) }
+    val chargers = try { Chargers(Http.client).alongRoute(coarse.map { it.lat to it.lon }) } catch (e: CancellationException) { throw e } catch (e: Exception) { throw ChargersUnavailable(e) }
     val candidates = chargers.map { c ->
         val (along, off) = Routing.project(fine, c.lat, c.lon)
         // Way there and back, roads are about a third longer than the straight line.
         Candidate(c.copy(preferred = Chargers.matches(c.operator, input.preferred)), along, off * 2 * 1.3)
     }
     Planned(RoutePlanner.plan(road, candidates, input), candidates, input, dest)
-}
+}.onFailure { if (it is CancellationException) throw it }
 
 /** One stop: the chosen station and the alternatives; another choice plans the rest again. */
 @Composable
