@@ -584,4 +584,17 @@
     <string name="choice_differs">Vous êtes connecté avec %1$s (%2$s). Reconnectez-vous pour appliquer votre nouveau choix.</string>
     <string name="msg_login_wrong_brand">Cette connexion provient de l\'application %1$s, mais une autre marque est choisie. Vérifiez la marque et reconnectez-vous.</string>
     <string name="price_dynamic_country">Les prix dynamiques ne sont disponibles que pour l\'Allemagne et l\'Autriche. Dans les autres pays, P.Lumen afficherait les prix allemands : choisissez plutôt « Fixe » ou « Tarif HP/HC ».</string>
+    <string name="your_car">Votre voiture</string>
+    <string name="price_dc">Prix DC par défaut (€/kWh)</string>
+    <string name="price_dc_note">Utilisé pour la recharge rapide (DC). Vous pouvez le modifier pour chaque recharge.</string>
+    <string name="charge_ac">AC</string>
+    <string name="charge_dc">DC</string>
+    <string name="charge_kind_note">Détecté automatiquement. Appuyez pour le modifier.</string>
+    <string name="charge_price">Prix (€/kWh)</string>
+    <string name="charge_price_note">Laissez vide pour que l\'application fixe le prix.</string>
+    <string name="msg_hidden_no_reply">Votre voiture n\'a pas réagi à deux reprises, le bouton est donc masqué. Vous pouvez le réafficher dans Réglages › Image du véhicule et logo.</string>
+    <string name="horn_lights">Klaxon et feux</string>
+    <string name="hidden">Masqués</string>
+    <string name="horn_lights_sub">Votre voiture n\'a pas réagi à deux reprises</string>
+    <string name="show_again">Réafficher</string>
 </resources>

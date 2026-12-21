@@ -67,6 +67,7 @@ import app.plumen.data.ThemeMode
 import app.plumen.remote.RemoteBlock
 import app.plumen.ui.Card
 import app.plumen.ui.Chip
+import app.plumen.domain.Powertrain
 import app.plumen.ui.Divider
 import app.plumen.ui.Field
 import app.plumen.ui.Fmt
@@ -387,11 +388,13 @@ private fun RemotePage(vm: MainViewModel) {
         PButton(stringResource(R.string.remote_reset), Modifier.fillMaxWidth()) { vm.resetRemote() }
     }
     val st by vm.settings.collectAsStateWithLifecycle()
-    if (st.unsupported.isNotEmpty()) {
+    // Horn and lights have their own row under Settings › Vehicle.
+    val hidden = st.unsupported - MainViewModel.HORN_LIGHTS
+    if (hidden.isNotEmpty()) {
         Spacer(Modifier.height(14.dp))
-        Txt(stringResource(R.string.hidden_functions, st.unsupported.size), size = 12, color = p.dim)
+        Txt(stringResource(R.string.hidden_functions, hidden.size), size = 12, color = p.dim)
         Spacer(Modifier.height(8.dp))
-        PButton(stringResource(R.string.show_hidden_functions), Modifier.fillMaxWidth()) { vm.showHiddenCommands() }
+        PButton(stringResource(R.string.show_hidden_functions), Modifier.fillMaxWidth()) { vm.update { it.copy(unsupported = it.unsupported - hidden) } }
     }
 }
 
@@ -527,6 +530,15 @@ private fun VehiclePage(vm: MainViewModel) {
         Spacer(Modifier.height(8.dp))
         Txt(stringResource(R.string.logo_note), size = 12, color = p.dim)
     }
+    // Horn and lights hidden because the car did not respond (or refused them): show them again.
+    val hiddenHl = s.unsupported.intersect(MainViewModel.HORN_LIGHTS)
+    if (hiddenHl.isNotEmpty()) {
+        Spacer(Modifier.height(16.dp))
+        Card(padding = 8.dp) {
+            ListRow(Ic.horn, stringResource(R.string.horn_lights), value = stringResource(R.string.hidden), sub = stringResource(R.string.horn_lights_sub), chevron = false)
+            PButton(stringResource(R.string.show_again), Modifier.fillMaxWidth().padding(bottom = 6.dp), icon = Ic.refresh) { vm.showHornAndLights() }
+        }
+    }
 }
 
 // ---------------- prices ----------------
@@ -551,7 +563,21 @@ private fun PricesPage(vm: MainViewModel) {
     }
     val fromTitle = stringResource(R.string.low_from_title)
     val toTitle = stringResource(R.string.low_to_title)
+    var dc by remember { mutableStateOf(Fmt.n(s.dcPrice, 2)) }
+    // Which prices matter depends on the powertrain: preset from the car, changeable here.
+    val status by vm.status.collectAsStateWithLifecycle()
+    val reported = status?.powertrain ?: Powertrain.ELECTRIC
+    val drive = s.priceDrive ?: reported
+    val electric = drive != Powertrain.COMBUSTION
+    val fuelled = drive != Powertrain.ELECTRIC
 
+    SectionLabel(stringResource(R.string.your_car))
+    Segmented(
+        listOf(Powertrain.ELECTRIC to stringResource(R.string.drive_ev), Powertrain.PLUGIN_HYBRID to stringResource(R.string.drive_phev), Powertrain.COMBUSTION to stringResource(R.string.drive_ice)),
+        drive,
+    ) { v -> vm.update { it.copy(priceDrive = v.takeIf { d -> d != reported }) } }
+    Spacer(Modifier.height(16.dp))
+    if (electric) {
     SectionLabel(stringResource(R.string.electricity))
     // Source: manual prices or evcc (home Wi-Fi only; manual prices stay as the fallback)
     Segmented(listOf(false to stringResource(R.string.source_manual), true to "evcc"), s.evccOn) { v -> vm.update { it.copy(evccOn = v) } }
@@ -594,12 +620,23 @@ private fun PricesPage(vm: MainViewModel) {
         }
     }
     }
-    Spacer(Modifier.height(16.dp))
-    SectionLabel(stringResource(R.string.fuel_kind))
+    Spacer(Modifier.height(10.dp))
     Card {
-        Field(fuel, { v -> fuel = v; num(v)?.let { d -> vm.update { it.copy(fuelPrice = d) } } }, stringResource(R.string.price_fuel), number = true)
+        Field(dc, { v -> dc = v; num(v)?.let { d -> vm.update { it.copy(dcPrice = d) } } }, stringResource(R.string.price_dc), number = true)
+        Spacer(Modifier.height(8.dp))
+        Txt(stringResource(R.string.price_dc_note), size = 12, color = p.dim)
     }
-    Txt(stringResource(R.string.prices_note), size = 12, color = p.dim, modifier = Modifier.padding(top = 8.dp, start = 4.dp))
+    Spacer(Modifier.height(16.dp))
+    }
+    if (fuelled) {
+        SectionLabel(stringResource(R.string.fuel_kind))
+        Card {
+            Field(fuel, { v -> fuel = v; num(v)?.let { d -> vm.update { it.copy(fuelPrice = d) } } }, stringResource(R.string.price_fuel), number = true)
+        }
+        Spacer(Modifier.height(16.dp))
+    }
+    Txt(stringResource(R.string.prices_note), size = 12, color = p.dim, modifier = Modifier.padding(start = 4.dp))
+    if (!electric) return
     Spacer(Modifier.height(16.dp))
     SectionLabel(stringResource(R.string.pref_networks))
     Card {
@@ -844,12 +881,6 @@ private fun AppPage(vm: MainViewModel) {
     Spacer(Modifier.height(16.dp))
     // Runs the setup assistant again; sign-in, trips and charges stay as they are.
     Card(padding = 8.dp) { ListRow(Ic.refresh, stringResource(R.string.run_setup_again)) { vm.update { it.copy(setupDone = false) } } }
-    if (BuildConfig.DONATE_URL.isNotEmpty()) {
-        Spacer(Modifier.height(16.dp))
-        var support by remember { mutableStateOf(false) }
-        Card(padding = 8.dp) { ListRow(Ic.heart, stringResource(R.string.support)) { support = true } }
-        if (support) SupportSheet { support = false }
-    }
 }
 
 @Composable
@@ -944,6 +975,9 @@ private fun AboutPage(vm: MainViewModel) {
     }
     Spacer(Modifier.height(14.dp))
     val ctxR = LocalContext.current
+    var support by remember { mutableStateOf(false) }
+    // The report lists the car's contract services (which remote functions it has); read them once here.
+    LaunchedEffect(Unit) { if (!vm.repo.demo) vm.repo.rightsIfStale() }
     Card(padding = 8.dp) {
         ListRow(Ic.bug, stringResource(R.string.report_problem), sub = stringResource(R.string.report_problem_sub)) {
             val text = vm.problemReport()
@@ -952,7 +986,12 @@ private fun AboutPage(vm: MainViewModel) {
                 .putExtra(Intent.EXTRA_TEXT, text)
             runCatching { ctxR.startActivity(Intent.createChooser(send, ctxR.getString(R.string.report_problem))) }
         }
+        if (BuildConfig.DONATE_URL.isNotEmpty()) {
+            Divider()
+            ListRow(Ic.heart, stringResource(R.string.support)) { support = true }
+        }
     }
+    if (support) SupportSheet { support = false }
     val ctx = LocalContext.current
     var crash by remember { mutableStateOf(app.plumen.core.CrashLog.read(ctx)) }
     crash?.let { text ->

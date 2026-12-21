@@ -598,6 +598,19 @@ S = {
 "choice_differs": ("You're signed in with %1$s (%2$s). Sign in again to use your new choice.", 'Du bist mit %1$s (%2$s) angemeldet. Melde dich neu an, damit deine neue Auswahl gilt.'),
 "msg_login_wrong_brand": ('This sign-in came from the %1$s app, but another brand is chosen. Check the brand and sign in again.', 'Diese Anmeldung kam aus der %1$s-App, gewählt ist aber eine andere Marke. Prüfe die Marke und melde dich neu an.'),
 "price_dynamic_country": ('Dynamic prices are only available for Germany and Austria. In other countries, P.Lumen would show German prices, so choose “Fixed” or “Tariff” instead.', 'Dynamische Preise gibt es nur für Deutschland und Österreich. In anderen Ländern würde P.Lumen deutsche Preise zeigen, wähle dann besser „Festpreis“ oder „Tarif“.'),
+"your_car": ('Your car', 'Dein Auto'),
+"price_dc": ('Default DC price (€/kWh)', 'Standardpreis DC (€/kWh)'),
+"price_dc_note": ('Used for fast charging (DC). You can change it for each charge.', 'Gilt fürs Schnellladen (DC). Du kannst ihn bei jeder Ladung ändern.'),
+"charge_ac": ('AC', 'AC'),
+"charge_dc": ('DC', 'DC'),
+"charge_kind_note": ('Detected automatically. Tap to change it.', 'Automatisch erkannt. Tippe, um es zu ändern.'),
+"charge_price": ('Price (€/kWh)', 'Preis (€/kWh)'),
+"charge_price_note": ('Leave empty to let the app set the price.', 'Leer lassen, dann setzt die App den Preis.'),
+"msg_hidden_no_reply": ("Your car didn't respond twice, so the button is now hidden. You can show it again under Settings › Vehicle image and logo.", 'Dein Auto hat zweimal nicht reagiert, deshalb ist der Knopf jetzt ausgeblendet. Unter Einstellungen › Fahrzeugbild und Logo kannst du ihn wieder einblenden.'),
+"horn_lights": ('Horn and lights', 'Hupe und Licht'),
+"hidden": ('Hidden', 'Ausgeblendet'),
+"horn_lights_sub": ("Your car didn't respond twice", 'Dein Auto hat zweimal nicht reagiert'),
+"show_again": ('Show again', 'Wieder einblenden'),
 }
 
 def esc(t):

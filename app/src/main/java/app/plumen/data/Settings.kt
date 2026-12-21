@@ -34,6 +34,10 @@ data class AppSettings(
     val dynamicMarkup: Double = 0.18,
     /** Fuel price in €/L. */
     val fuelPrice: Double = 1.75,
+    /** Default price for DC fast charging in €/kWh; each charge can be changed on its own. */
+    val dcPrice: Double = 0.59,
+    /** Powertrain the prices page is set up for; null = as the car reports it. */
+    val priceDrive: app.plumen.domain.Powertrain? = null,
     /** Electricity price from evcc (home Wi-Fi only) instead of the manual prices. */
     val evccOn: Boolean = false,
     /** evcc address in the home network, e.g. http://192.168.1.20:7070 */
@@ -172,6 +176,8 @@ class Settings(context: Context) {
             lowTo = prefs.getInt("low_to", d.lowTo),
             dynamicMarkup = prefs.getFloat("dynamic_markup", d.dynamicMarkup.toFloat()).toDouble(),
             fuelPrice = prefs.getFloat("fuel_price", d.fuelPrice.toFloat()).toDouble(),
+            dcPrice = prefs.getFloat("dc_price", d.dcPrice.toFloat()).toDouble(),
+            priceDrive = prefs.getString("price_drive", null)?.let { v -> app.plumen.domain.Powertrain.entries.firstOrNull { it.name == v } },
             evccOn = prefs.getBoolean("evcc_on", d.evccOn),
             evccUrl = prefs.getString("evcc_url", d.evccUrl) ?: "",
             evccImport = prefs.getBoolean("evcc_import", d.evccImport),
@@ -240,6 +246,8 @@ class Settings(context: Context) {
             .putInt("low_to", s.lowTo)
             .putFloat("dynamic_markup", s.dynamicMarkup.toFloat())
             .putFloat("fuel_price", s.fuelPrice.toFloat())
+            .putFloat("dc_price", s.dcPrice.toFloat())
+            .putString("price_drive", s.priceDrive?.name)
             .putBoolean("evcc_on", s.evccOn)
             .putString("evcc_url", s.evccUrl)
             .putBoolean("evcc_import", s.evccImport)

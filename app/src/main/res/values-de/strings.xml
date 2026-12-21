@@ -584,4 +584,17 @@
     <string name="choice_differs">Du bist mit %1$s (%2$s) angemeldet. Melde dich neu an, damit deine neue Auswahl gilt.</string>
     <string name="msg_login_wrong_brand">Diese Anmeldung kam aus der %1$s-App, gewählt ist aber eine andere Marke. Prüfe die Marke und melde dich neu an.</string>
     <string name="price_dynamic_country">Dynamische Preise gibt es nur für Deutschland und Österreich. In anderen Ländern würde P.Lumen deutsche Preise zeigen, wähle dann besser „Festpreis“ oder „Tarif“.</string>
+    <string name="your_car">Dein Auto</string>
+    <string name="price_dc">Standardpreis DC (€/kWh)</string>
+    <string name="price_dc_note">Gilt fürs Schnellladen (DC). Du kannst ihn bei jeder Ladung ändern.</string>
+    <string name="charge_ac">AC</string>
+    <string name="charge_dc">DC</string>
+    <string name="charge_kind_note">Automatisch erkannt. Tippe, um es zu ändern.</string>
+    <string name="charge_price">Preis (€/kWh)</string>
+    <string name="charge_price_note">Leer lassen, dann setzt die App den Preis.</string>
+    <string name="msg_hidden_no_reply">Dein Auto hat zweimal nicht reagiert, deshalb ist der Knopf jetzt ausgeblendet. Unter Einstellungen › Fahrzeugbild und Logo kannst du ihn wieder einblenden.</string>
+    <string name="horn_lights">Hupe und Licht</string>
+    <string name="hidden">Ausgeblendet</string>
+    <string name="horn_lights_sub">Dein Auto hat zweimal nicht reagiert</string>
+    <string name="show_again">Wieder einblenden</string>
 </resources>
