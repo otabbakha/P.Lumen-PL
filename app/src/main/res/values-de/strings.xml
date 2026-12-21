@@ -469,7 +469,7 @@
     <string name="charges">Ladungen</string>
     <string name="backup_merge">Mit diesem Handy zusammenführen</string>
     <string name="backup_replace">Daten auf diesem Handy ersetzen</string>
-    <string name="backup_replace_note">Zusammenführen behält alles hier und ergänzt Fehlendes; vorhandene Fahrten werden übersprungen.</string>
+    <string name="backup_replace_note">Zusammenführen behält alles hier und ergänzt, was fehlt, auch fehlende Werte in vorhandenen Fahrten.</string>
     <string name="toast_backup_done">Sicherung gespeichert (%1$s Fahrten)</string>
     <string name="toast_restore_done">Sicherung wiederhergestellt (%1$s Fahrten)</string>
     <string name="toast_backup_failed">Sicherung fehlgeschlagen: %1$s</string>
@@ -709,6 +709,7 @@
     <string name="share_google_open">Bei Google öffnen</string>
     <string name="share_google_search">Stattdessen den Text suchen</string>
     <string name="share_google_loading">Link wird bei Google gelesen …</string>
+    <string name="msg_no_vehicle_data">Noch keine Fahrzeugdaten. Bitte versuche es später noch einmal.</string>
     <string name="est_from_battery">Aus dem Akkustand berechnet</string>
     <string name="est_unknown">Noch unbekannt. Der Akkustand hat sich zu wenig geändert, um ihn zu berechnen.</string>
     <string name="est_footnote">≈ aus dem Akkustand berechnet.</string>

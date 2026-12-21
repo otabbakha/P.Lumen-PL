@@ -47,6 +47,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 
 @Serializable
@@ -291,6 +292,7 @@ class Repository(
             putKv("raw:status:$vehicleId", raw.toString())
             putKv("status:$vehicleId", AppJson.encodeToString(VehicleStatus.serializer(), new))
             _status.value = new
+            if (new.energyCapacityKwh != null) putKv("kwh_corrected:$vehicleId", new.kwhCorrected.toString())
             _lastError.value = null
             trackCharging(prev, new, now)
             if (prev?.moving == true && !new.moving) putKv("park_at:$vehicleId", now.toString())
@@ -318,7 +320,7 @@ class Repository(
         // Only with the car's own time: the fetch time of an old reading would place it wrongly.
         val ts = s.updatedAt ?: return
         val key = "${SocLog.KEY}:$vehicleId"
-        val p = SocPoint(ts, soc, s.charging, s.preconditioning, s.odometerKm)
+        val p = SocPoint(ts, soc, s.charging, s.preconditioning, SocLog.mileageAt(ts, s.odometerKm, s.odometerAt))
         putKv(key, SocLog.encode(SocLog.add(SocLog.decode(kv(key)), p, now)))
     }
 
@@ -332,8 +334,8 @@ class Repository(
         if (_status.value?.powertrain != app.plumen.domain.Powertrain.ELECTRIC) return
         val log = SocLog.decode(kv("${SocLog.KEY}:$vehicleId")).takeIf { it.isNotEmpty() } ?: return
         val cap = capacityKwh
-        // One day more than the log keeps, so a chain is never cut at its start.
-        val trips = db.trips().since(vehicleId, now - SocLog.KEEP_SEC - 86400)
+        // One day more than the log reaches back, so a chain is never cut at its start.
+        val trips = db.trips().since(vehicleId, minOf(now - SocLog.KEEP_SEC, log.first().ts) - 86400)
         val est = SocLog.estimateAll(log, trips, cap)
         trips.forEach { t -> SocLog.apply(t, est[t.id])?.let { db.trips().update(it) } }
     }
@@ -342,16 +344,26 @@ class Repository(
     suspend fun importTrips(days: Int = 40, fillAll: Boolean = false): ImportResult? {
         if (demo) return null
         if (vehicleId.isEmpty()) return null
+        // Without any status it is unknown whether this car's energy values need the correction.
+        if (_status.value == null) return null
         val now = System.currentTimeMillis() / 1000
         val lastImport = kv("import_at:$vehicleId")?.toLongOrNull() ?: 0
         // Reach back to the oldest recent trip that still lacks its consumption (at most 48 h).
         val gap = db.trips().since(vehicleId, now - TripImporter.FILL_WINDOW_SEC).firstOrNull { TripImporter.hasGaps(it) }
         val since = TripImporter.importSince(now, days, lastImport, fillAll, gap?.startTs)
-        val factor = if (_status.value?.kwhCorrected == true) StatusParser.KWH_FACTOR else 1.0
-        val r = TripImporter(api, db.trips()).import(vehicleId, since, factor, fillAll)
+        val remembered = kv("kwh_corrected:$vehicleId")?.toBooleanStrictOrNull() ?: _status.value?.takeIf { it.energyCapacityKwh != null }?.kwhCorrected
+        val factor = StatusParser.tripFactor(settings.value.kwhCorrection, remembered)
+        val vid = vehicleId
+        val raw = mutableListOf<JsonElement>()
+        val r = try {
+            TripImporter(api, db.trips()).import(vid, since, factor, fillAll, now) { raw += it }
+        } finally {
+            // What was read is kept too when a later page failed.
+            if (raw.isNotEmpty()) runCatching { putKv("raw:trips:$vid", app.plumen.domain.TripRawLog.add(kv("raw:trips:$vid"), raw, now)) }
+        }
         runCatching { estimateTrips(now) }
         putKv("import_at:$vehicleId", now.toString())
-        putKv("import_result:$vehicleId", "${r.seen} read, ${r.added} added, ${r.filled} filled, ${r.timesFixed} times fixed, skipped ${r.skipped}" + if (r.pageLimitReached) ", page limit reached (older trips not read)" else "")
+        putKv("import_result:$vehicleId", "${r.seen} read, ${r.added} added, ${r.filled} filled, ${r.extended} extended, ${r.timesFixed} times fixed, skipped ${r.skipped}, possible doubles ${r.possibleDoubles}, energy without correction ${r.uncorrected}, factor $factor" + if (r.pageLimitReached) ", page limit reached (older trips not read)" else "")
         return r
     }
 

@@ -469,7 +469,7 @@
     <string name="charges">Recharges</string>
     <string name="backup_merge">Fusionner avec ce téléphone</string>
     <string name="backup_replace">Remplacer les données de ce téléphone</string>
-    <string name="backup_replace_note">La fusion conserve tout ce qui se trouve ici et ajoute ce qui manque ; les trajets déjà présents sont ignorés.</string>
+    <string name="backup_replace_note">La fusion conserve tout ce qui se trouve ici et ajoute ce qui manque, y compris les valeurs absentes des trajets existants.</string>
     <string name="toast_backup_done">Sauvegarde enregistrée (%1$s trajets)</string>
     <string name="toast_restore_done">Sauvegarde restaurée (%1$s trajets)</string>
     <string name="toast_backup_failed">Échec de la sauvegarde : %1$s</string>
@@ -709,6 +709,7 @@
     <string name="share_google_open">Ouvrir chez Google</string>
     <string name="share_google_search">Rechercher plutôt le texte</string>
     <string name="share_google_loading">Lecture du lien chez Google…</string>
+    <string name="msg_no_vehicle_data">Pas encore de données du véhicule. Veuillez réessayer plus tard.</string>
     <string name="est_from_battery">Calculé à partir du niveau de batterie</string>
     <string name="est_unknown">Pas encore connu. Le niveau de batterie a trop peu changé pour le calculer.</string>
     <string name="est_footnote">≈ calculé à partir du niveau de batterie.</string>

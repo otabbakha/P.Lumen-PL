@@ -166,8 +166,7 @@ class SocLogTest {
 
     @Test fun logKeepsSevenDaysAndNeverRunsBackwards() {
         val now = 2_000_000L
-        var log = SocLog.add(emptyList(), SocPoint(now - SocLog.KEEP_SEC - 1, 90.0), now)
-        assertTrue(log.isEmpty())
+        var log = emptyList<SocPoint>()
         log = SocLog.add(log, SocPoint(now - 20, 82.0), now)
         log = SocLog.add(log, SocPoint(now - 10, 80.0), now)
         log = SocLog.add(log, SocPoint(now - 10, 81.0, charging = true), now)
@@ -194,6 +193,25 @@ class SocLogTest {
         // An older log (e.g. from a backup) without the readings around the trip.
         assertTrue(SocLog.estimateAll(listOf(SocPoint(1_000, 90.0)), listOf(old), cap).isEmpty())
         assertTrue(SocLog.estimateAll(emptyList(), listOf(old), cap).isEmpty())
+    }
+
+    @Test fun parkedForWeeksKeepsTheLastReading() {
+        val parked = 1_000_000L
+        val now = parked + 20 * 86_400
+        var log = listOf(SocPoint(parked - 5_000, 90.0), SocPoint(parked, 77.0, odo = 1_000.0))
+        // The car reports nothing new: only the newest old reading stays.
+        log = SocLog.add(log, SocPoint(parked, 77.0, odo = 1_000.0), now)
+        assertEquals(listOf(parked), log.map { it.ts })
+        val t = odo(trip(start = now, end = now + 2_000), 1_000.0)
+        log = SocLog.add(log, SocPoint(now + 2_060, 59.0, odo = 1_036.8), now + 2_100)
+        assertEquals(8.28, one(log, t)!!.kwh!!, 1e-9)
+    }
+
+    @Test fun mileageOnlyFromTheSameTime() {
+        assertEquals(1_000.0, SocLog.mileageAt(5_000, 1_000.0, 4_800)!!, 1e-9)
+        assertNull(SocLog.mileageAt(5_000, 1_000.0, 4_000))
+        assertNull(SocLog.mileageAt(5_000, 1_000.0, 6_000))
+        assertNull(SocLog.mileageAt(5_000, 1_000.0, null))
     }
 
     @Test fun historyValueReplacesTheEstimate() {

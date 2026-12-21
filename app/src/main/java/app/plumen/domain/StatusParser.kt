@@ -95,6 +95,17 @@ object StatusParser {
         )
     }
 
+    /**
+     * The factor for the energy of trips. A status without the capacity (the car does not send it
+     * every time) says nothing in automatic mode, so then the [remembered] result of the last
+     * status that had it counts.
+     */
+    fun tripFactor(mode: KwhCorrection, remembered: Boolean?): Double = when (mode) {
+        KwhCorrection.ON -> KWH_FACTOR
+        KwhCorrection.OFF -> 1.0
+        KwhCorrection.AUTOMATIC -> if (remembered == true) KWH_FACTOR else 1.0
+    }
+
     /** Automatic: correct when the raw capacity is clearly below the pack size and the corrected value fits. */
     fun correctionOn(mode: KwhCorrection, capRawKwh: Double?, nominalKwh: Double?): Boolean = when (mode) {
         KwhCorrection.ON -> true

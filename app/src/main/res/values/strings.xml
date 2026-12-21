@@ -470,7 +470,7 @@
     <string name="charges">Charges</string>
     <string name="backup_merge">Merge with this phone</string>
     <string name="backup_replace">Replace data on this phone</string>
-    <string name="backup_replace_note">Merge keeps everything here and adds what is missing; trips that already exist are skipped.</string>
+    <string name="backup_replace_note">Merge keeps everything here and adds what is missing, including values that existing trips lack.</string>
     <string name="toast_backup_done">Backup saved (%1$s trips)</string>
     <string name="toast_restore_done">Backup restored (%1$s trips)</string>
     <string name="toast_backup_failed">Backup failed: %1$s</string>
@@ -710,6 +710,7 @@
     <string name="share_google_open">Open at Google</string>
     <string name="share_google_search">Search the text instead</string>
     <string name="share_google_loading">Reading the link at Google…</string>
+    <string name="msg_no_vehicle_data">No vehicle data yet. Please try again later.</string>
     <string name="est_from_battery">Calculated from the battery level</string>
     <string name="est_unknown">Not known yet. The battery level changed too little to calculate it.</string>
     <string name="est_footnote">≈ calculated from the battery level.</string>
