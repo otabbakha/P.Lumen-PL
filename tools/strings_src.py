@@ -348,7 +348,6 @@ S = {
 "by_temperature_hint_fuel": ('Average L/100 km by outside temperature (°C), trips of 5 km or more.', 'Ø L/100 km nach Außentemperatur (°C), nur Fahrten ab 5 km.'),
 "all_time": ("All", "Gesamt"),
 # build 4: prices, statistics, since last charge
-"electricity": ("Electricity", "Strom"),
 "fuel_kind": ("Fuel", "Kraftstoff"),
 "price_fixed": ("Fixed", "Festpreis"),
 "price_tariff": ("Tariff", "Tarif"),
@@ -600,7 +599,6 @@ S = {
 "price_dynamic_country": ('Dynamic prices are only available for Germany and Austria. In other countries, P.Lumen would show German prices, so choose “Fixed” or “Tariff” instead.', 'Dynamische Preise gibt es nur für Deutschland und Österreich. In anderen Ländern würde P.Lumen deutsche Preise zeigen, wähle dann besser „Festpreis“ oder „Tarif“.'),
 "your_car": ('Your car', 'Dein Auto'),
 "price_dc": ('Default DC price (€/kWh)', 'Standardpreis DC (€/kWh)'),
-"price_dc_note": ('Used for fast charging (DC). You can change it for each charge.', 'Gilt fürs Schnellladen (DC). Du kannst ihn bei jeder Ladung ändern.'),
 "charge_ac": ('AC', 'AC'),
 "charge_dc": ('DC', 'DC'),
 "charge_kind_note": ('Detected automatically. Tap to change it.', 'Automatisch erkannt. Tippe, um es zu ändern.'),
@@ -692,6 +690,20 @@ S = {
 "terms_update_body": ('For the map and route planner, P.Lumen now uses more OpenStreetMap services.', 'Für Karte und Routenplaner nutzt P.Lumen jetzt weitere OpenStreetMap-Dienste.'),
 "terms_update_read": ('Read', 'Lesen'),
 "ok": ('OK', 'OK'),
+"price_at_home": ('At home', 'Zuhause'),
+"on_the_road": ('On the road', 'Unterwegs'),
+"price_home_note": ('Applies only when your car charges at Home (within about 200 m). Same for evcc.', 'Gilt nur, wenn dein Auto zu Hause lädt (im Umkreis von etwa 200 m). Das gilt auch für evcc.'),
+"price_set_home": ('Set Home so the home price only applies there', 'Lege Zuhause fest, damit der Heimpreis nur dort gilt'),
+"price_ac_road": ('Default AC price (€/kWh)', 'Standardpreis AC unterwegs (€/kWh)'),
+"price_road_note": ('Used for every charge away from Home. You can change both per charge.', 'Gilt für jede Ladung außerhalb von Zuhause. Du kannst beide bei jeder Ladung ändern.'),
+"charge_place": ('Place', 'Ort'),
+"charge_price_empty_home": ('Empty: home price, %1$s.', 'Leer: Heimpreis, %1$s.'),
+"charge_price_empty_ac": ('Empty: default AC price on the road, %1$s.', 'Leer: Standardpreis AC unterwegs, %1$s.'),
+"charge_price_empty_dc": ('Empty: default DC price, %1$s.', 'Leer: Standardpreis DC, %1$s.'),
+"depart_only_home": ('Only at Home', 'Nur zu Hause'),
+"depart_only_home_sub": ('Available when your car is parked at Home.', 'Verfügbar, wenn dein Auto zu Hause steht.'),
+"depart_resting": ('Resting until your car is back at Home.', 'Ruht, bis dein Auto wieder zu Hause ist.'),
+"price_road_no_home": ('The AC price on the road applies once Home is set.', 'Der AC-Preis unterwegs gilt erst, wenn Zuhause festgelegt ist.'),
 }
 
 def esc(t):

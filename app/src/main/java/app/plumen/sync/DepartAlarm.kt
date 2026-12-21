@@ -49,8 +49,10 @@ class DepartReceiver : BroadcastReceiver() {
                 val repo = app.repository
                 val plan = repo.departure()
                 val now = System.currentTimeMillis() / 1000
+                // Away from Home the plan rests (it stays saved and works again at Home).
+                val away = intent.action != DepartAlarm.ACTION_FINISH && repo.carAtHome() == false
                 when (intent.action) {
-                    DepartAlarm.ACTION_CHARGE -> if (plan?.startTs != null && now >= plan.startTs - 600 && now < plan.departTs) {
+                    DepartAlarm.ACTION_CHARGE -> if (!away && plan?.startTs != null && now >= plan.startTs - 600 && now < plan.departTs) {
                         // Only if the car is plugged in and has not started by itself.
                         val s = runCatching { repo.refresh() }.getOrNull()
                         if (s != null && s.plugged && !s.charging) {
@@ -58,7 +60,7 @@ class DepartReceiver : BroadcastReceiver() {
                             if (r.ok) Scheduler.startChargeWatch(context, 90)
                         } else if (s?.charging == true) Scheduler.startChargeWatch(context, 90)
                     }
-                    DepartAlarm.ACTION_CLIMATE -> if (plan?.precondition == true && plan.climateTs != null && now >= plan.climateTs - 600 && now < plan.departTs) {
+                    DepartAlarm.ACTION_CLIMATE -> if (!away && plan?.precondition == true && plan.climateTs != null && now >= plan.climateTs - 600 && now < plan.departTs) {
                         repo.send(Command.CLIMATE_ON)
                     }
                     DepartAlarm.ACTION_FINISH -> repo.finishDeparture()

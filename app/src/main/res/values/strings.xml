@@ -340,7 +340,6 @@
     <string name="by_temperature_hint">Average kWh/100 km by outside temperature (°C), trips of 5 km or more.</string>
     <string name="by_temperature_hint_fuel">Average L/100 km by outside temperature (°C), trips of 5 km or more.</string>
     <string name="all_time">All</string>
-    <string name="electricity">Electricity</string>
     <string name="fuel_kind">Fuel</string>
     <string name="price_fixed">Fixed</string>
     <string name="price_tariff">Tariff</string>
@@ -587,7 +586,6 @@
     <string name="price_dynamic_country">Dynamic prices are only available for Germany and Austria. In other countries, P.Lumen would show German prices, so choose “Fixed” or “Tariff” instead.</string>
     <string name="your_car">Your car</string>
     <string name="price_dc">Default DC price (€/kWh)</string>
-    <string name="price_dc_note">Used for fast charging (DC). You can change it for each charge.</string>
     <string name="charge_ac">AC</string>
     <string name="charge_dc">DC</string>
     <string name="charge_kind_note">Detected automatically. Tap to change it.</string>
@@ -679,4 +677,18 @@
     <string name="terms_update_body">For the map and route planner, P.Lumen now uses more OpenStreetMap services.</string>
     <string name="terms_update_read">Read</string>
     <string name="ok">OK</string>
+    <string name="price_at_home">At home</string>
+    <string name="on_the_road">On the road</string>
+    <string name="price_home_note">Applies only when your car charges at Home (within about 200 m). Same for evcc.</string>
+    <string name="price_set_home">Set Home so the home price only applies there</string>
+    <string name="price_ac_road">Default AC price (€/kWh)</string>
+    <string name="price_road_note">Used for every charge away from Home. You can change both per charge.</string>
+    <string name="charge_place">Place</string>
+    <string name="charge_price_empty_home">Empty: home price, %1$s.</string>
+    <string name="charge_price_empty_ac">Empty: default AC price on the road, %1$s.</string>
+    <string name="charge_price_empty_dc">Empty: default DC price, %1$s.</string>
+    <string name="depart_only_home">Only at Home</string>
+    <string name="depart_only_home_sub">Available when your car is parked at Home.</string>
+    <string name="depart_resting">Resting until your car is back at Home.</string>
+    <string name="price_road_no_home">The AC price on the road applies once Home is set.</string>
 </resources>

@@ -108,11 +108,7 @@ class Repository(
     /** The user switched a charge between AC and DC: a price the app chose follows the new kind. */
     suspend fun setChargeDc(shown: Charge, dc: Boolean): Charge {
         val c = db.charges().byId(shown.id) ?: shown
-        val price = when {
-            c.priceManual -> c.pricePerKwh
-            dc -> settings.value.dcPrice
-            else -> sessionPrice(c.startTs, c.endTs ?: System.currentTimeMillis() / 1000)
-        }
+        val price = if (c.priceManual) c.pricePerKwh else appPrice(c.copy(dc = dc))
         val next = c.copy(dc = dc, pricePerKwh = price)
         db.charges().update(next)
         return next
@@ -126,10 +122,27 @@ class Repository(
         val c = db.charges().byId(shown.id) ?: shown
         val next = if (perKwh != null) c.copy(pricePerKwh = perKwh, priceManual = true) else c.copy(
             priceManual = false,
-            pricePerKwh = if (c.dc == true) settings.value.dcPrice else sessionPrice(c.startTs, c.endTs ?: System.currentTimeMillis() / 1000),
+            pricePerKwh = appPrice(c),
         )
         db.charges().update(next)
         return next
+    }
+
+    // ---------------- Home: home price and evcc only for charges at Home ----------------
+
+    suspend fun home(): MyPlace? = MyPlaces.home(MyPlaces.decode(kv(MyPlaces.KEY)))
+
+    /** Was this charge at Home (plug-in position)? null = Home not set or no position. */
+    suspend fun chargeAtHome(c: Charge): Boolean? = MyPlaces.atHome(home(), c.latitude, c.longitude)
+
+    /** Is the car at Home now? null = Home not set or no position. */
+    suspend fun carAtHome(): Boolean? = MyPlaces.atHome(home(), _status.value?.latitude, _status.value?.longitude)
+
+    /** The price the app chooses for a charge without an own price: DC, AC on the road, or the home price of the session. */
+    suspend fun appPrice(c: Charge): Double? = when (MyPlaces.priceSource(c.dc, chargeAtHome(c))) {
+        MyPlaces.Source.DC -> settings.value.dcPrice
+        MyPlaces.Source.AC_ROAD -> settings.value.acPrice
+        MyPlaces.Source.HOME -> sessionPrice(c.startTs, c.endTs ?: System.currentTimeMillis() / 1000)
     }
 
     private suspend fun sessionPrice(start: Long, end: Long): Double {
@@ -177,6 +190,7 @@ class Repository(
         for (c in dao.since(vehicleId, System.currentTimeMillis() / 1000 - 60L * 86400)) {
             val end = c.endTs ?: continue
             if (c.priceManual || c.dc == true) continue // typed-in prices and fast charging are not home sessions
+            if (chargeAtHome(c) == false) continue // charged away from Home: not an evcc session
             val match = sessions.filter { it.start < end && it.end > c.startTs }
             if (match.isEmpty()) continue
             val kwh = match.sumOf { it.kwh }
@@ -400,7 +414,11 @@ class Repository(
             }
             val dc = chargeKind(new)
             dao.insert(Charge(vehicleId = vehicleId, startTs = now, socStart = new.soc, socEnd = new.soc, odometerKm = new.odometerKm,
-                pricePerKwh = if (dc == true) settings.value.dcPrice else priceNow(now), latitude = new.latitude, longitude = new.longitude, dc = dc))
+                pricePerKwh = when (MyPlaces.priceSource(dc, MyPlaces.atHome(home(), new.latitude, new.longitude))) {
+                    MyPlaces.Source.DC -> settings.value.dcPrice
+                    MyPlaces.Source.AC_ROAD -> settings.value.acPrice
+                    MyPlaces.Source.HOME -> priceNow(now)
+                }, latitude = new.latitude, longitude = new.longitude, dc = dc))
             addChargeSample(now, now, new.soc)
             putKv("watch:$vehicleId", AppJson.encodeToString(ChargeWatchState.serializer(), ChargeWatchState(startedAt = now)))
         } else if (running != null) {
@@ -417,9 +435,11 @@ class Repository(
             val old = running.kwh ?: 0.0
             // AC/DC is only known while charging; once known (or set by the user) it stays.
             val dc = running.dc ?: chargeKind(new)
+            val road = chargeAtHome(running) == false
             val price = when {
                 running.priceManual -> running.pricePerKwh
                 dc == true -> settings.value.dcPrice
+                road -> settings.value.acPrice
                 kwh != null && kwh > old + 1e-6 -> {
                     val p0 = if (old > 0) running.pricePerKwh ?: priceNow(now) else priceNow(now)
                     (p0 * old + (kwh - old) * priceNow(now)) / kwh
@@ -508,6 +528,19 @@ class Repository(
     suspend fun finishDeparture() {
         val plan = storedDeparture() ?: return
         if (!plan.delayedSet || System.currentTimeMillis() / 1000 < plan.departTs) return
+        if (remote.block != app.plumen.remote.RemoteBlock.NONE) return
+        if (restoreDelayed(plan)) putKv("depart:$vehicleId", AppJson.encodeToString(app.plumen.domain.DeparturePlan.serializer(), plan.copy(delayedSet = false)))
+    }
+
+    /**
+     * Away from Home before the departure: a plan that set the car's delayed charging would hold
+     * back a public AC charge until its start time. Put the car's own setting back once; the plan
+     * stays saved and rests (its alarms do nothing away from Home).
+     */
+    suspend fun restDepartureAway() {
+        val plan = storedDeparture() ?: return
+        if (!plan.delayedSet || System.currentTimeMillis() / 1000 >= plan.departTs) return
+        if (carAtHome() != false) return
         if (remote.block != app.plumen.remote.RemoteBlock.NONE) return
         if (restoreDelayed(plan)) putKv("depart:$vehicleId", AppJson.encodeToString(app.plumen.domain.DeparturePlan.serializer(), plan.copy(delayedSet = false)))
     }

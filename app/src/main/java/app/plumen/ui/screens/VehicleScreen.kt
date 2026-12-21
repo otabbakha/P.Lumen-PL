@@ -295,14 +295,24 @@ fun VehicleScreen(vm: MainViewModel, openSettings: (SettingsPage) -> Unit) {
         // ---- quiet list; rows with › open a sheet
         Spacer(Modifier.height(18.dp))
         Card(padding = 8.dp) {
+            // Seen from Home (Settings › Map › My places): null when Home is not set.
+            val places by vm.places.collectAsStateWithLifecycle()
+            val atHome = app.plumen.domain.MyPlaces.atHome(app.plumen.domain.MyPlaces.home(places), s?.latitude, s?.longitude)
             if (s?.latitude != null) {
-                ListRow(Ic.pin, stringResource(R.string.row_location), value = stringResource(R.string.show)) { sheet = VSheet.LOCATION }
+                ListRow(Ic.pin, stringResource(R.string.row_location), value = stringResource(if (atHome == true) R.string.place_home else R.string.show)) { sheet = VSheet.LOCATION }
                 Divider()
             }
             if (electric) {
-                ListRow(
+                // Plan departure charges at Home: away from Home the row rests. A saved plan stays
+                // and can still be opened (to see or delete it).
+                if (atHome == false && departure == null) ListRow(
+                    Ic.calendar, stringResource(R.string.row_depart), value = stringResource(R.string.depart_only_home),
+                    sub = stringResource(R.string.depart_only_home_sub), valueColor = P.c.dim, chevron = false, dimmed = true,
+                )
+                else ListRow(
                     Ic.calendar, stringResource(R.string.row_depart),
                     value = departure?.let { departLabel(it.departTs) } ?: stringResource(R.string.off),
+                    sub = if (atHome == false) stringResource(R.string.depart_resting) else null,
                 ) { sheet = VSheet.DEPART }
                 Divider()
             }
@@ -361,7 +371,11 @@ fun VehicleScreen(vm: MainViewModel, openSettings: (SettingsPage) -> Unit) {
                 onSetup = { sheet = null; needSetup() },
             ) { list -> vm.savePrograms(Programs.toJson(list)) { } }
         }
-        VSheet.DEPART -> DepartSheet(vm, ready, needSetup) { sheet = null }
+        VSheet.DEPART -> {
+            val places by vm.places.collectAsStateWithLifecycle()
+            val away = app.plumen.domain.MyPlaces.atHome(app.plumen.domain.MyPlaces.home(places), s?.latitude, s?.longitude) == false
+            DepartSheet(vm, ready, needSetup, away) { sheet = null }
+        }
         VSheet.WEATHER -> Sheet(stringResource(R.string.weather), { sheet = null }) {
             WeatherSettings(vm, settings)
         }

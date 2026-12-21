@@ -339,7 +339,6 @@
     <string name="by_temperature_hint">Ø kWh/100 km nach Außentemperatur (°C), nur Fahrten ab 5 km.</string>
     <string name="by_temperature_hint_fuel">Ø L/100 km nach Außentemperatur (°C), nur Fahrten ab 5 km.</string>
     <string name="all_time">Gesamt</string>
-    <string name="electricity">Strom</string>
     <string name="fuel_kind">Kraftstoff</string>
     <string name="price_fixed">Festpreis</string>
     <string name="price_tariff">Tarif</string>
@@ -586,7 +585,6 @@
     <string name="price_dynamic_country">Dynamische Preise gibt es nur für Deutschland und Österreich. In anderen Ländern würde P.Lumen deutsche Preise zeigen, wähle dann besser „Festpreis“ oder „Tarif“.</string>
     <string name="your_car">Dein Auto</string>
     <string name="price_dc">Standardpreis DC (€/kWh)</string>
-    <string name="price_dc_note">Gilt fürs Schnellladen (DC). Du kannst ihn bei jeder Ladung ändern.</string>
     <string name="charge_ac">AC</string>
     <string name="charge_dc">DC</string>
     <string name="charge_kind_note">Automatisch erkannt. Tippe, um es zu ändern.</string>
@@ -678,4 +676,18 @@
     <string name="terms_update_body">Für Karte und Routenplaner nutzt P.Lumen jetzt weitere OpenStreetMap-Dienste.</string>
     <string name="terms_update_read">Lesen</string>
     <string name="ok">OK</string>
+    <string name="price_at_home">Zuhause</string>
+    <string name="on_the_road">Unterwegs</string>
+    <string name="price_home_note">Gilt nur, wenn dein Auto zu Hause lädt (im Umkreis von etwa 200 m). Das gilt auch für evcc.</string>
+    <string name="price_set_home">Lege Zuhause fest, damit der Heimpreis nur dort gilt</string>
+    <string name="price_ac_road">Standardpreis AC unterwegs (€/kWh)</string>
+    <string name="price_road_note">Gilt für jede Ladung außerhalb von Zuhause. Du kannst beide bei jeder Ladung ändern.</string>
+    <string name="charge_place">Ort</string>
+    <string name="charge_price_empty_home">Leer: Heimpreis, %1$s.</string>
+    <string name="charge_price_empty_ac">Leer: Standardpreis AC unterwegs, %1$s.</string>
+    <string name="charge_price_empty_dc">Leer: Standardpreis DC, %1$s.</string>
+    <string name="depart_only_home">Nur zu Hause</string>
+    <string name="depart_only_home_sub">Verfügbar, wenn dein Auto zu Hause steht.</string>
+    <string name="depart_resting">Ruht, bis dein Auto wieder zu Hause ist.</string>
+    <string name="price_road_no_home">Der AC-Preis unterwegs gilt erst, wenn Zuhause festgelegt ist.</string>
 </resources>
