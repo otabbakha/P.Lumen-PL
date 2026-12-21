@@ -44,7 +44,7 @@ class SocLogTest {
     }
 
     @Test fun readingsTooFarAwayGiveNothing() {
-        assertNull(one(listOf(SocPoint(10_000 - 3_601, 77.0), SocPoint(12_500, 59.0)), trip()))
+        assertNull(one(listOf(SocPoint(500_000 - SocLog.MAX_PARKED_SEC - 1, 77.0), SocPoint(502_500, 59.0)), trip(start = 500_000, end = 502_000)))
         assertNull(one(listOf(SocPoint(9_000, 77.0), SocPoint(12_000 + 3_601, 59.0)), trip()))
     }
 
@@ -122,6 +122,21 @@ class SocLogTest {
         val log = listOf(SocPoint(9_000, 77.0), SocPoint(12_500, 59.0))
         val old = trip(kwh = 5.0, estimated = true)
         assertTrue(SocLog.estimateAll(log, listOf(old), cap, logFrom = 9_500).isEmpty())
+    }
+
+    // Parked since 10:02, next trip 17:56–18:38: the car slept, its last reading is hours old.
+    @Test fun parkedCarWithAnOldReadingIsEstimated() {
+        val start = 100_000L; val end = start + 42 * 60
+        val t = trip(start = start, end = end)
+        assertEquals(8.28, one(listOf(SocPoint(start - 8 * 3600, 77.0), SocPoint(end + 60, 59.0)), t)!!.kwh!!, 1e-9)
+        // The last report can carry a time just before the end of the trip.
+        assertEquals(8.28, one(listOf(SocPoint(start - 8 * 3600, 77.0), SocPoint(end - 90, 59.0)), t)!!.kwh!!, 1e-9)
+    }
+
+    @Test fun importedValueIsNotRecalculated() {
+        val t = trip(kwh = 8.3, estimated = true).copy(source = "live", startSoc = 77.0, endSoc = 59.0)
+        assertTrue(SocLog.estimateAll(listOf(SocPoint(9_000, 77.0), SocPoint(12_500, 60.0)), listOf(t), cap).isEmpty())
+        assertTrue(SocLog.estimateAll(listOf(SocPoint(9_000, 77.0), SocPoint(12_500, 77.0)), listOf(t), cap).isEmpty())
     }
 
     @Test fun logKeepsSevenDaysAndNeverRunsBackwards() {

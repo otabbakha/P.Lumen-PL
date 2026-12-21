@@ -100,7 +100,8 @@ class Backup(private val ctx: Context, private val db: AppDatabase, private val 
 
     /**
      * Restores a backup. [replace]: the trips and charges on this phone are replaced; otherwise
-     * both are merged and entries that already exist (same vehicle and start) are skipped.
+     * both are merged: entries that already exist are not added again, but saved trips get the
+     * consumption and battery levels they are missing.
      */
     suspend fun restore(uri: Uri, replace: Boolean): BackupInfo = withContext(Dispatchers.IO) {
         val file = read(uri)
@@ -110,8 +111,9 @@ class Backup(private val ctx: Context, private val db: AppDatabase, private val 
                 dao.clearTrips(); dao.clearCharges()
                 dao.putTrips(file.trips); dao.putCharges(file.charges)
             } else {
-                val haveT = dao.trips().map { it.vehicleId to it.startTs }.toSet()
-                dao.putTrips(file.trips.filter { (it.vehicleId to it.startTs) !in haveT }.map { it.copy(id = 0) })
+                val merge = app.plumen.domain.TripMerge.plan(dao.trips(), file.trips)
+                dao.putTrips(merge.insert)
+                merge.update.forEach { db.trips().update(it) }
                 val haveC = dao.charges()
                 dao.putCharges(file.charges.filter { f -> haveC.none { it.vehicleId == f.vehicleId && it.startTs == f.startTs } && !app.plumen.domain.ChargeDedupe.isDuplicate(f, haveC) }.map { it.copy(id = 0) })
                 val plan = app.plumen.domain.ChargeDedupe.plan(dao.charges())
