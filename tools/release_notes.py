@@ -8,7 +8,10 @@ import subprocess
 import sys
 
 last = sys.argv[1]
-log = subprocess.run(["git", "log", "--format=%x00%s%n%b", f"{last}..HEAD"], capture_output=True, text=True).stdout
+# Without that tag (no release yet), the whole history counts.
+known = subprocess.run(["git", "rev-parse", "--verify", "--quiet", f"{last}^{{commit}}"], capture_output=True).returncode == 0
+span = f"{last}..HEAD" if known else "HEAD"
+log = subprocess.run(["git", "log", "--format=%x00%s%n%b", span], capture_output=True, text=True, check=True).stdout
 lines, seen = [], set()
 for entry in log.split("\x00")[1:]:
     parts = [p.strip() for p in entry.strip().splitlines()]
