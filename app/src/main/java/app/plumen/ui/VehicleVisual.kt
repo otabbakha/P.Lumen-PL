@@ -26,7 +26,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.PathMeasure
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
@@ -194,6 +193,8 @@ fun VehicleImage(
     modifier: Modifier = Modifier,
     plugged: Boolean = false,
     charging: Boolean = false,
+    /** DC fast charging (CCS plug, red, faster light); otherwise AC. */
+    dc: Boolean = false,
     rate: Double? = null,
     portX: Float = -1f,
     portY: Float = -1f,
@@ -248,7 +249,7 @@ fun VehicleImage(
                 )
             }
         }
-        geo?.let { g -> if (cable) ChargeCable(g, charging, Modifier.matchParentSize()) }
+        geo?.let { g -> if (cable) ChargeCable(g, charging, dc, Modifier.matchParentSize()) }
     }
 }
 
@@ -345,15 +346,20 @@ fun measureCar(b: Bitmap, portX: Float, portY: Float, flap: List<Offset>? = null
  * Charging cable after Omar's sketch, laid out from the measured picture: the flap is shown open
  * (dark recess with the Type 2 socket), a Type 2 gun sits in the socket and points down, the cable bends
  * softly to the ground in front of the wheel, runs forward with one loop and fades out well before the
- * screen edge (never into the level bar). While charging, the gun's LED breathes green and light
- * runs along the cable; plugged in without charging, the LED glows steady gold.
+ * screen edge (never into the level bar). While charging, light runs along the one cable path from
+ * the far end through the loop into the plug and the gun's LED breathes: AC in green with short, slow
+ * dashes and a Type 2 gun; DC in red with long, fast dashes, a slightly thicker cable and a CCS gun
+ * (Type 2 on top, two thick DC pins below). Plugged in without charging, the LED glows steady gold.
+ * With animations turned off in the system, the dashes stand still.
  */
 @Composable
-private fun ChargeCable(g: CarGeometry, charging: Boolean, modifier: Modifier) {
+private fun ChargeCable(g: CarGeometry, charging: Boolean, dc: Boolean, modifier: Modifier) {
     val p = P.c
+    val still = rememberAnimationsOff()
     val flow = rememberInfiniteTransition(label = "cable")
-    val t by flow.animateFloat(0f, 1f, infiniteRepeatable(tween(2200, easing = LinearEasing), RepeatMode.Restart), label = "flow")
-    val led by flow.animateFloat(0.35f, 1f, infiniteRepeatable(tween(800), RepeatMode.Reverse), label = "led")
+    val t by flow.animateFloat(0f, 1f, infiniteRepeatable(tween(if (dc) 800 else 2600, easing = LinearEasing), RepeatMode.Restart), label = "flow")
+    val led by flow.animateFloat(0.35f, 1f, infiniteRepeatable(tween(if (dc) 400 else 800), RepeatMode.Reverse), label = "led")
+    val light = if (dc) p.red else p.green
     val shape = remember(g) { cablePoints(g) }
     Canvas(modifier) {
         val k = size.width / g.w
@@ -398,7 +404,7 @@ private fun ChargeCable(g: CarGeometry, charging: Boolean, modifier: Modifier) {
         fun fade(col: Color) = androidx.compose.ui.graphics.Brush.horizontalGradient(
             0f to col.copy(alpha = 0f), 1f to col, startX = end.x * k, endX = fadeFrom.x * k,
         )
-        val thick = maxOf(5f, g.w / 120f) * k
+        val thick = maxOf(5f, g.w / 120f) * k * (if (dc) 1.25f else 1f)
         val round = Stroke(thick, cap = StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round)
         translate(-dir * 2f * k, 4f * k) {
             drawPath(path, fade(Color.Black.copy(alpha = if (p.dark) 0.30f else 0.16f)), style = Stroke(thick + 5f * k, cap = StrokeCap.Round, join = round.join))
@@ -407,17 +413,14 @@ private fun ChargeCable(g: CarGeometry, charging: Boolean, modifier: Modifier) {
         drawPath(path, fade(Color(0xFF1B1E22)), style = round)
         translate(-0.8f * k, -thick * 0.28f) { drawPath(path, fade(Color.White.copy(alpha = 0.2f)), style = Stroke(thick * 0.28f, cap = StrokeCap.Round, join = round.join)) }
         if (charging) {
-            val m = PathMeasure().apply { setPath(path, false) }
-            val l = m.length
-            for (i in 0 until 2) {
-                val f = (t + i / 2f) % 1f
-                val head = l * (1f - f) * 0.62f // only along the visible part
-                val seg = Path()
-                m.getSegment((head - l * 0.05f).coerceAtLeast(0f), head, seg, true)
-                val a = (1f - kotlin.math.abs(f - 0.5f) * 1.4f).coerceIn(0.2f, 1f)
-                drawPath(seg, p.green.copy(alpha = 0.20f * a), style = Stroke(thick + 4.dp.toPx(), cap = StrokeCap.Round))
-                drawPath(seg, p.green.copy(alpha = 0.85f * a), style = Stroke(1.8f.dp.toPx(), cap = StrokeCap.Round))
-            }
+            // Dashes run toward the path start (the plug): a growing phase moves the pattern backwards.
+            val dash = (if (dc) 36f else 8f).dp.toPx(); val gap = (if (dc) 40f else 60f).dp.toPx()
+            val phase = if (still) 0f else t * (dash + gap)
+            val dashes = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(dash, gap), phase)
+            drawPath(path, fade(light.copy(alpha = if (dc) 0.35f else 0.20f)),
+                style = Stroke(thick + (if (dc) 6f else 4f).dp.toPx(), cap = StrokeCap.Round, pathEffect = dashes))
+            drawPath(path, fade(light.copy(alpha = 0.9f)),
+                style = Stroke((if (dc) 2.4f else 1.8f).dp.toPx(), cap = StrokeCap.Round, pathEffect = dashes))
         }
 
         // ---- plug head in the socket: metal collar and dark face
@@ -482,9 +485,19 @@ private fun ChargeCable(g: CarGeometry, charging: Boolean, modifier: Modifier) {
                 )
                 drawLine(Color.Black.copy(alpha = 0.5f), Offset(hl * .2f, -w), Offset(hl * .2f, w), 0.8f * k) // seam between head and grip
             }
-            // LED light bar on the back of the gun: green and breathing while charging, gold (light: blue) and steady when only plugged in
-            val on = if (charging) led else 1f
-            val lc = if (charging) p.green else p.gold
+            if (dc) {
+                // CCS: below the Type 2 part the gun carries two thick DC pins, side by side
+                val pr = w * .17f
+                for (sy in listOf(-1f, 1f)) {
+                    val pc = Offset(hl * .02f, sy * w * .24f)
+                    drawCircle(Color(0xFF0B0C0E), pr, pc)
+                    drawCircle(androidx.compose.ui.graphics.Brush.radialGradient(listOf(Color(0xFFB9BEC6), Color(0xFF4A4F57)), pc, pr * .6f), pr * .55f, pc)
+                    drawCircle(Color.White.copy(alpha = 0.25f), pr, pc, style = Stroke(0.7f * k))
+                }
+            }
+            // LED light bar on the back of the gun: green (DC: red) and breathing while charging, gold (light: blue) and steady when only plugged in
+            val on = if (charging && !still) led else 1f
+            val lc = if (charging) light else p.gold
             val lx = hl * .3f; val ly = -w * .5f
             drawRoundRect(Color(0xFF0D0E10), Offset(lx - hl * .07f, ly - 1.3f * k), Size(hl * .14f, 2.6f * k), CornerRadius(1.3f * k))
             val bar = Path().apply { addRoundRect(androidx.compose.ui.geometry.RoundRect(lx - hl * .06f, ly - .8f * k, lx + hl * .06f, ly + .8f * k, CornerRadius(.8f * k))) }
@@ -593,4 +606,13 @@ fun weatherIcon(sky: Sky, day: Boolean) = when (sky) {
     Sky.RAIN -> Ic.rain
     Sky.SNOW -> Ic.snow
     Sky.THUNDER -> Ic.thunder
+}
+
+/** True when the system turned animations off (developer options or accessibility "remove animations"). */
+@Composable
+private fun rememberAnimationsOff(): Boolean {
+    val ctx = LocalContext.current
+    return remember {
+        android.provider.Settings.Global.getFloat(ctx.contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
+    }
 }

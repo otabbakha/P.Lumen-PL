@@ -50,6 +50,9 @@ data class VehicleStatus(
             Powertrain.PLUGIN_HYBRID -> listOfNotNull(rangeElectricKm, rangeFuelKm).takeIf { it.isNotEmpty() }?.sum()
         }
 
+    /** DC fast charging: the car reports the charging mode "Quick" (AC is "Slow"). No value counts as AC. */
+    val dcCharging: Boolean get() = chargingMode.equals("Quick", ignoreCase = true)
+
     /** Epoch seconds when charging to 100 % is expected to finish. */
     val chargeDoneAt: Long?
         get() = remainingChargeSec?.let { (updatedAt ?: fetchedAt) + it }
