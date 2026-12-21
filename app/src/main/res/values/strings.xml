@@ -673,7 +673,7 @@
     <string name="place_address">Address</string>
     <string name="place_delete">Delete</string>
     <string name="terms_update_title">Privacy policy updated</string>
-    <string name="terms_update_body">For the map and route planner, P.Lumen now uses more OpenStreetMap services.</string>
+    <string name="terms_update_body">To open shared Google Maps short links, P.Lumen now asks before contacting Google.</string>
     <string name="terms_update_read">Read</string>
     <string name="ok">OK</string>
     <string name="price_at_home">At home</string>
@@ -705,4 +705,9 @@
     <string name="place_on_map">Choose on map</string>
     <string name="place_car_pos">Car position</string>
     <string name="search_coords">Coordinates</string>
+    <string name="share_google_title">Open link at Google?</string>
+    <string name="share_google_body">This short link does not contain the location. To read it, P.Lumen has to open the link at Google once. Google then sees the link and your IP address.</string>
+    <string name="share_google_open">Open at Google</string>
+    <string name="share_google_search">Search the text instead</string>
+    <string name="share_google_loading">Reading the link at Google…</string>
 </resources>

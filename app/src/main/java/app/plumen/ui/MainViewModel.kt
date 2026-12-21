@@ -391,6 +391,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun openShared(text: String?) {
         val loc = app.plumen.domain.SharedLocation
         _shared.value = loc.withLabel(text)?.let { SharedIn.Point(it) }
+            ?: loc.shortLink(text)?.let { SharedIn.Ask(it, loc.searchText(text)) }
             ?: loc.searchText(text)?.let { SharedIn.Search(it) }
             ?: SharedIn.NoLocation
         requestOpen("map")
@@ -611,5 +612,7 @@ sealed interface SharedIn {
     data class Point(val point: app.plumen.domain.SharedPoint) : SharedIn
     /** No position, but a name or address: the planner opens with it as the search. */
     data class Search(val text: String) : SharedIn
+    /** A Google Maps short link: ask before opening it at Google ([text] is what came with it, if anything). */
+    data class Ask(val link: String, val text: String?) : SharedIn
     object NoLocation : SharedIn
 }
