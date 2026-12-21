@@ -116,6 +116,7 @@ Markiere die Ladeklappe einmal im Einrichtungsassistenten mit 4 bis 8 Punkten. D
 - Verfügbarkeit und Preise der Ladestationen sind nicht live, und P.Lumen navigiert nicht selbst. Routen kommen von OSRM, Ladestationen von OpenStreetMap, ohne Google.
 
 <p align="center">
+  <img src="images/map.png" width="260" alt="Karte mit Ladestationen in der Nähe">
   <img src="images/route.png" width="260" alt="Routenplaner mit Ladestopps">
 </p>
 

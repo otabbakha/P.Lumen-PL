@@ -116,6 +116,7 @@ Mark the charge flap once in the setup assistant with 4 to 8 points. P.Lumen the
 - Charger availability and prices are not live, and P.Lumen does not navigate by itself. Routes come from OSRM, chargers from OpenStreetMap, no Google.
 
 <p align="center">
+  <img src="images/map.png" width="260" alt="Map with nearby chargers">
   <img src="images/route.png" width="260" alt="Route planner with charging stops">
 </p>
 

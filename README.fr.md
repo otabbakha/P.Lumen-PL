@@ -116,6 +116,7 @@ Marquez une seule fois la trappe de recharge dans l'assistant de configuration, 
 - La disponibilité et les prix des bornes ne sont pas en direct, et P.Lumen ne fait pas de navigation guidée. Les itinéraires viennent d'OSRM, les bornes d'OpenStreetMap, sans Google.
 
 <p align="center">
+  <img src="images/map.png" width="260" alt="Carte avec les bornes à proximité">
   <img src="images/route.png" width="260" alt="Planificateur d'itinéraire avec arrêts de recharge">
 </p>
 
