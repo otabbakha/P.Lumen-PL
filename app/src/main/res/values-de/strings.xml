@@ -590,7 +590,8 @@
     <string name="charge_ac">AC</string>
     <string name="charge_dc">DC</string>
     <string name="charge_kind_note">Automatisch erkannt. Tippe, um es zu ändern.</string>
-    <string name="charge_price">Preis (ct/kWh)</string>
+    <string name="charge_price">Preis (€/kWh)</string>
+    <string name="charge_price_note">Leer lassen, dann setzt die App den Preis.</string>
     <string name="msg_hidden_no_reply">Dein Auto hat zweimal nicht reagiert, deshalb ist der Knopf jetzt ausgeblendet. Unter Einstellungen › Fahrzeugbild und Logo kannst du ihn wieder einblenden.</string>
     <string name="horn_lights">Hupe und Licht</string>
     <string name="hidden">Ausgeblendet</string>

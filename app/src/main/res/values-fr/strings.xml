@@ -590,7 +590,8 @@
     <string name="charge_ac">AC</string>
     <string name="charge_dc">DC</string>
     <string name="charge_kind_note">Détecté automatiquement. Appuyez pour le modifier.</string>
-    <string name="charge_price">Prix (ct/kWh)</string>
+    <string name="charge_price">Prix (€/kWh)</string>
+    <string name="charge_price_note">Laissez vide pour que l\'application fixe le prix.</string>
     <string name="msg_hidden_no_reply">Votre voiture n\'a pas réagi à deux reprises, le bouton est donc masqué. Vous pouvez le réafficher dans Réglages › Image du véhicule et logo.</string>
     <string name="horn_lights">Klaxon et feux</string>
     <string name="hidden">Masqués</string>

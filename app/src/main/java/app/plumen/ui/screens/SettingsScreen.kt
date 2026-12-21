@@ -977,7 +977,7 @@ private fun AboutPage(vm: MainViewModel) {
     val ctxR = LocalContext.current
     var support by remember { mutableStateOf(false) }
     // The report lists the car's contract services (which remote functions it has); read them once here.
-    LaunchedEffect(Unit) { if (!vm.repo.demo) vm.repo.rights() }
+    LaunchedEffect(Unit) { if (!vm.repo.demo) vm.repo.rightsIfStale() }
     Card(padding = 8.dp) {
         ListRow(Ic.bug, stringResource(R.string.report_problem), sub = stringResource(R.string.report_problem_sub)) {
             val text = vm.problemReport()

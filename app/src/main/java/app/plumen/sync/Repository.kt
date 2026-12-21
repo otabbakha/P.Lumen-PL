@@ -114,10 +114,16 @@ class Repository(
         return next
     }
 
-    /** The user typed a price (€/kWh) for one charge; it is kept from now on. */
-    suspend fun setChargePrice(shown: Charge, perKwh: Double): Charge {
+    /**
+     * The user typed a price (€/kWh) for one charge; it is kept from now on. null (empty field)
+     * hands the price back to the app: DC price or the home price of the session.
+     */
+    suspend fun setChargePrice(shown: Charge, perKwh: Double?): Charge {
         val c = db.charges().byId(shown.id) ?: shown
-        val next = c.copy(pricePerKwh = perKwh, priceManual = true)
+        val next = if (perKwh != null) c.copy(pricePerKwh = perKwh, priceManual = true) else c.copy(
+            priceManual = false,
+            pricePerKwh = if (c.dc == true) settings.value.dcPrice else sessionPrice(c.startTs, c.endTs ?: System.currentTimeMillis() / 1000),
+        )
         db.charges().update(next)
         return next
     }
@@ -331,6 +337,13 @@ class Repository(
             if (active && key !in known && settings.value.notifyAlerts)
                 Notifier.show(ctx, Notifier.CH_ALERTS, 1000 + (key.hashCode() and 0xfff), ctx.getString(R.string.notif_alert_title), text)
         }
+    }
+
+    /** Fetches the car's service rights again only when the stored copy is older than a day. */
+    suspend fun rightsIfStale() {
+        val at = db.kv().get("raw:rights:at:$vehicleId")?.toLongOrNull() ?: 0L
+        if (System.currentTimeMillis() / 1000 - at < 86400) return
+        if (rights() != null) putKv("raw:rights:at:$vehicleId", (System.currentTimeMillis() / 1000).toString())
     }
 
     suspend fun rights(): String? = runCatching {

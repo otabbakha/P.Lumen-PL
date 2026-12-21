@@ -56,21 +56,25 @@ fun ChargeSheet(shown: Charge, vm: app.plumen.ui.MainViewModel, onDismiss: () ->
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     val charge = c.kind == "charge"
     val samples by androidx.compose.runtime.produceState<List<Pair<Long, Double>>>(emptyList(), shown) { value = vm.repo.chargeSamples(shown) }
-    var priceText by remember(shown.id) { mutableStateOf(c.pricePerKwh?.let { Fmt.n(it * 100, 1) } ?: "") }
+    var priceText by remember(shown.id) { mutableStateOf(c.pricePerKwh?.let { Fmt.n(it, 2) } ?: "") }
     Sheet(stringResource(if (charge) R.string.charging_session else R.string.refuel), onDismiss) {
         if (charge) {
             app.plumen.ui.Segmented(listOf(false to stringResource(R.string.charge_ac), true to stringResource(R.string.charge_dc)), c.dc == true) { v ->
                 scope.launch {
                     c = vm.repo.setChargeDc(c, v)
-                    if (!c.priceManual) priceText = c.pricePerKwh?.let { Fmt.n(it * 100, 1) } ?: ""
+                    if (!c.priceManual) priceText = c.pricePerKwh?.let { Fmt.n(it, 2) } ?: ""
                 }
             }
             Txt(stringResource(R.string.charge_kind_note), size = 12, color = p.dim, modifier = Modifier.padding(top = 6.dp, start = 4.dp))
             Spacer(Modifier.height(12.dp))
             app.plumen.ui.Field(priceText, { v ->
                 priceText = v
-                v.trim().replace(',', '.').toDoubleOrNull()?.takeIf { it >= 0 }?.let { ct -> scope.launch { c = vm.repo.setChargePrice(c, ct / 100) } }
+                val t = v.trim().replace(',', '.')
+                // Empty = the app chooses the price again; otherwise only valid numbers are saved.
+                if (t.isEmpty()) scope.launch { c = vm.repo.setChargePrice(c, null) }
+                else t.toDoubleOrNull()?.takeIf { it >= 0 }?.let { eur -> scope.launch { c = vm.repo.setChargePrice(c, eur) } }
             }, stringResource(R.string.charge_price), number = true)
+            Txt(stringResource(R.string.charge_price_note), size = 12, color = p.dim, modifier = Modifier.padding(top = 6.dp, start = 4.dp))
             Spacer(Modifier.height(12.dp))
         }
         if (charge && samples.size >= 2) {

@@ -591,7 +591,8 @@
     <string name="charge_ac">AC</string>
     <string name="charge_dc">DC</string>
     <string name="charge_kind_note">Detected automatically. Tap to change it.</string>
-    <string name="charge_price">Price (ct/kWh)</string>
+    <string name="charge_price">Price (€/kWh)</string>
+    <string name="charge_price_note">Leave empty to let the app set the price.</string>
     <string name="msg_hidden_no_reply">Your car didn\'t respond twice, so the button is now hidden. You can show it again under Settings › Vehicle image and logo.</string>
     <string name="horn_lights">Horn and lights</string>
     <string name="hidden">Hidden</string>
