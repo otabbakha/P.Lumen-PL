@@ -4,9 +4,12 @@
 
 <h1 align="center">P.Lumen</h1>
 
+<p align="center"><b>English</b> · <a href="README.de.md">Deutsch</a> · <a href="README.fr.md">Français</a></p>
+
 <p align="center">
-  <b>A free, open-source and unofficial companion app for Peugeot, Citroën, DS, Opel and Vauxhall cars on Android</b><br>
-  Electric, plug-in hybrid, mild hybrid and combustion.
+  <b>A free, open-source and unofficial companion app for Peugeot cars on Android</b><br>
+  Electric, plug-in hybrid, mild hybrid and combustion.<br>
+  Citroën, DS, Opel and Vauxhall: looking for testers.
 </p>
 
 <p align="center">
@@ -34,7 +37,7 @@
 
 ## Why P.Lumen
 
-P.Lumen talks directly to the Stellantis Connected Car services from your phone. There is no server in between: your sign-in, tokens and PIN stay on your device. It uses no Google services, and maps come from OpenStreetMap.
+P.Lumen talks directly to the Stellantis Connected Car services from your phone. There is no P.Lumen server in between: your sign-in, tokens and PIN stay on your device. It doesn't need Google Play Services, and maps come from OpenStreetMap.
 
 The whole app is open source. Everything you need to read, check or build it yourself is in this repository.
 
@@ -68,7 +71,7 @@ Mark the charge flap once in the setup assistant with 4 to 8 points. P.Lumen the
 - Since your last charge or refuel
 - Monthly and yearly figures for distance, consumption, energy, cost and elevation
 - Consumption by outside temperature
-- Every charge with its charge curve, energy and cost, grouped by week
+- Every charge with its energy and cost, grouped by week, plus the charge curve when the app followed it live
 - Charging cycles by week, month and year
 
 <p align="center">
@@ -86,6 +89,12 @@ Mark the charge flap once in the setup assistant with 4 to 8 points. P.Lumen the
 - Fixed price, peak and off-peak tariff, or dynamic price
 - Or connect your [evcc](https://evcc.io) charger to use its live price and charging sessions
 
+**Android Auto** (currently in the [beta](#beta-versions))
+- Battery, range, time to your charge limit and outside temperature on your car's screen
+- Start climate or charging from the car, with a confirmation first (on by default)
+- Nearby charging stations from OpenStreetMap, with your preferred networks first, handed over to your navigation app
+- Set it up under *Settings → Android Auto*. Because P.Lumen doesn't come from the Play Store, you need to allow unknown sources in Android Auto once. The app shows you how.
+
 **Made for everyday use**
 
 <p align="center">
@@ -101,13 +110,13 @@ Mark the charge flap once in the setup assistant with 4 to 8 points. P.Lumen the
 - App shortcuts and Quick Settings tiles
 - App lock with fingerprint or face unlock
 - Backup and restore
-- English, German and French, with dark and light themes
-- Built-in update check, plus a *Report a problem* button that sends no personal data
+- English, German and French (French currently in the beta), with dark and light themes
+- Built-in update check, plus a *Report a problem* button that opens a ready-made report you send yourself, with no VIN, location or account data
 
 ## Requirements
 
 - Android 8.0 or newer
-- A connected car from Peugeot, Citroën, DS, Opel or Vauxhall, and its app account (MyPeugeot, MyCitroën, MyDS, MyOpel or MyVauxhall)
+- A connected car from Peugeot, Citroën, DS, Opel or Vauxhall, and its app account (MyPeugeot, MyCitroën, MyDS, myOpel or myVauxhall)
 - For remote control, the 4-digit PIN from that app and access to the phone number on your account for the SMS code
 
 ## Install
@@ -126,8 +135,8 @@ Prefer to manage your apps in one place? Add P.Lumen to [Obtainium](https://gith
 
 ## Sign in
 
-1. In the setup assistant, choose your brand and country and tap **Sign in**.
-2. Sign in with your MyPeugeot, MyCitroën, MyDS, MyOpel or MyVauxhall account on the Stellantis page. Your password goes only to Stellantis.
+1. In the setup assistant, choose your brand and country and tap **Open sign-in page**. You can change both later under *Settings → Account connection*.
+2. Sign in with your MyPeugeot, MyCitroën, MyDS, myOpel or myVauxhall account on the Stellantis page. Your password goes only to Stellantis.
 3. The browser passes the sign-in back to P.Lumen. If your brand's official app is installed it may catch this step. Turn it off for a moment, or copy the address of the error page (it contains `code=…`) and paste it into P.Lumen.
 
 Want to look around first? Choose **Try the demo** to see the app with sample data, without an account.
@@ -144,11 +153,11 @@ Stellantis allows only a few one-time codes per day. P.Lumen reuses its session,
 - **Battery optimisation.** For a reliable charge limit and notifications, allow P.Lumen to ignore battery optimisation (*Settings → Notifications*).
 - **Remote commands on some networks.** Some VPNs and networks block the connection that remote commands use. Switching between Wi-Fi and mobile data usually helps.
 - **Car pictures** are loaded from your own account while the app runs. The app contains no brand logos.
-- **Brands.** Peugeot is tested daily. Citroën, DS, Opel and Vauxhall use the same Stellantis service and are supported, but are still waiting for testers: please report how it works with your car. Fiat, Jeep and Alfa Romeo use a different system and are not supported.
+- **Brands.** Peugeot is tested every day. Citroën, DS, Opel and Vauxhall use the same Stellantis service and should work too (currently in the beta), but we are still looking for testers. Please tell us how it works with your car. Fiat, Jeep, Alfa Romeo and other brands that use Uconnect run on a different system and are not supported.
 
 ## Feedback
 
-Found a bug? Tap *Settings → Report a problem* in the app, or open an [issue](https://github.com/otabbakha/P.Lumen-PL/issues). Please include your car model and app version.
+Found a bug? Tap *Settings → About → Report a problem* in the app, or open an [issue](https://github.com/otabbakha/P.Lumen-PL/issues). Please include your car model and app version.
 
 ## Support the project
 
@@ -156,7 +165,7 @@ P.Lumen is free. If you like it, you can buy me a coffee on [Ko-fi](https://ko-f
 
 ## Beta versions
 
-Every change is built automatically and published as the rolling [beta](https://github.com/otabbakha/P.Lumen-PL/releases/tag/beta) pre-release. To get betas in the app, choose *Settings → Updates → Beta*. Betas install over the last stable version without uninstalling.
+Every change that is merged into the main branch is tested and published as the rolling [beta](https://github.com/otabbakha/P.Lumen-PL/releases/tag/beta) pre-release. To get betas in the app, choose *Settings → Updates → Beta*. Betas install over the last stable version without uninstalling.
 
 ## Build from source
 
@@ -174,7 +183,7 @@ A quick tour of the code:
 
 - `app/src/main/java/app/plumen/` – the app, written in Kotlin with Jetpack Compose
 - `app/src/main/java/app/plumen/remote/` – remote control, written from scratch based on the protocol description in [docs/remote-protocol.md](docs/remote-protocol.md)
-- `tools/strings_src.py` – all app texts in English, German and French in one place. Edit them there and run `python3 tools/strings_src.py` to regenerate the `strings.xml` files.
+- `tools/strings_src.py` (English and German) and `tools/strings_fr.py` (French) – all app texts. Edit them there and run `python3 -B tools/strings_src.py` to regenerate the `strings.xml` files.
 
 Official builds are signed in CI with a key that is not part of this repository. A build you make yourself has a different signature, so Android will not install it over the official app. Make a backup first (*Settings → Backup*), then uninstall the official app.
 
@@ -184,7 +193,7 @@ Bug reports, ideas and pull requests are welcome.
 
 - **Bugs and ideas:** open an [issue](https://github.com/otabbakha/P.Lumen-PL/issues). Your car model, powertrain and app version help a lot.
 - **Pull requests:** please keep them small and focused on one thing. Open an issue first for bigger changes, so we can agree on the approach before you spend time on it.
-- **Texts:** add or change texts in `tools/strings_src.py`, always in all three languages. If you don't speak one of them, say so in the pull request and we will help.
+- **Texts:** add or change texts in `tools/strings_src.py` and `tools/strings_fr.py`, always in all three languages. If you don't speak one of them, say so in the pull request and we will help.
 - **Your own work only:** please submit only code you wrote yourself, or code under a licence compatible with the GPL-3.0. Do not add brand logos, car pictures or other material owned by Stellantis.
 - **Keep your data private:** never post your VIN, tokens, PIN, SMS codes or full logs with account data in an issue.
 
