@@ -6,6 +6,7 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <!-- Android 16: lets the charging notification appear as a Live Update. -->
     <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS" />
@@ -57,6 +58,15 @@
 
         <!-- Buttons in notifications (stop charging, lock, climate on…). -->
         <receiver android:name=".sync.ActionReceiver" android:exported="false" />
+
+        <!-- Planned departure: alarms for charging and climate, set again after a restart. -->
+        <receiver android:name=".sync.DepartReceiver" android:exported="false" />
+        <receiver android:name=".sync.DepartBootReceiver" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
 
         <!-- Home screen widgets. -->
         <receiver android:name=".widget.SmallWidgetReceiver" android:exported="true" android:label="@string/widget_small_name">

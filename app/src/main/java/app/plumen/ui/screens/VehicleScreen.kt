@@ -79,7 +79,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.intOrNull
 import java.io.File
 
-private enum class VSheet { VEHICLES, LOCATION, CLIMATE, CHARGING, SERVICE, ALERTS, WEATHER }
+private enum class VSheet { VEHICLES, LOCATION, DEPART, CLIMATE, CHARGING, SERVICE, ALERTS, WEATHER }
 
 @Composable
 fun VehicleScreen(vm: MainViewModel, openSettings: (SettingsPage) -> Unit) {
@@ -98,6 +98,8 @@ fun VehicleScreen(vm: MainViewModel, openSettings: (SettingsPage) -> Unit) {
     val trips by vm.trips.collectAsStateWithLifecycle()
     val weather by vm.weather.collectAsStateWithLifecycle()
     var sheet by remember { mutableStateOf<VSheet?>(null) }
+    val departure by vm.departure.collectAsStateWithLifecycle()
+    androidx.compose.runtime.LaunchedEffect(Unit) { vm.loadDeparture() }
     val openReq by vm.openRequest.collectAsStateWithLifecycle()
     androidx.compose.runtime.LaunchedEffect(openReq) {
         if (openReq == "location") { sheet = VSheet.LOCATION; vm.consumeOpen() }
@@ -298,6 +300,13 @@ fun VehicleScreen(vm: MainViewModel, openSettings: (SettingsPage) -> Unit) {
                 Divider()
             }
             if (electric) {
+                ListRow(
+                    Ic.calendar, stringResource(R.string.row_depart),
+                    value = departure?.let { departLabel(it.departTs) } ?: stringResource(R.string.off),
+                ) { sheet = VSheet.DEPART }
+                Divider()
+            }
+            if (electric) {
                 val programs = app.plumen.domain.StatusParser.activePrograms(s?.programsJson)
                 ListRow(Ic.clock, stringResource(R.string.row_climate_schedule), value = if (programs > 0) stringResource(R.string.n_active, programs) else stringResource(R.string.off)) { sheet = VSheet.CLIMATE }
                 Divider()
@@ -352,6 +361,7 @@ fun VehicleScreen(vm: MainViewModel, openSettings: (SettingsPage) -> Unit) {
                 onSetup = { sheet = null; needSetup() },
             ) { list -> vm.savePrograms(Programs.toJson(list)) { } }
         }
+        VSheet.DEPART -> DepartSheet(vm, ready, needSetup) { sheet = null }
         VSheet.WEATHER -> Sheet(stringResource(R.string.weather), { sheet = null }) {
             WeatherSettings(vm, settings)
         }
