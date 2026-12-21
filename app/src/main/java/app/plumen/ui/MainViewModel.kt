@@ -234,6 +234,42 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         update { it.copy(delayedStart = true) }
     }
 
+    // ---------------- departure plan ----------------
+
+    private val _departure = MutableStateFlow<app.plumen.domain.DeparturePlan?>(null)
+    val departure: StateFlow<app.plumen.domain.DeparturePlan?> = _departure.asStateFlow()
+    fun loadDeparture() = viewModelScope.launch { _departure.value = withContext(Dispatchers.IO) { repo.departure() } }
+
+    /**
+     * Saves a departure plan: the car gets the charging start as its delayed start time (or
+     * starts at once when there is no time to wait); the plan is kept only when the car accepted.
+     */
+    fun saveDeparture(plan: app.plumen.domain.DeparturePlan) {
+        val keep: () -> Unit = {
+            viewModelScope.launch {
+                withContext(Dispatchers.IO) { repo.saveDeparture(plan) }
+                _departure.value = plan
+                say(R.string.msg_depart_saved)
+            }
+        }
+        val start = plan.startTs
+        val now = System.currentTimeMillis() / 1000
+        when {
+            start == null -> keep()
+            start <= now + 120 -> send(Command.CHARGE_START) { keep() }
+            else -> {
+                val t = java.time.Instant.ofEpochSecond(start).atZone(app.plumen.domain.Stats.zone)
+                send(Command.CHARGE_STOP, delayedAt = t.hour to t.minute) { update { it.copy(delayedStart = true) }; keep() }
+            }
+        }
+    }
+
+    fun removeDeparture() = viewModelScope.launch {
+        withContext(Dispatchers.IO) { repo.saveDeparture(null) }
+        _departure.value = null
+        say(R.string.msg_depart_removed)
+    }
+
     /** Saves the climate programs (command JSON with program1…program4) in the vehicle. */
     fun savePrograms(json: String, onOk: () -> Unit) = send(Command.PROGRAMS, programs = json, onOk = onOk)
 
