@@ -660,4 +660,22 @@
     <string name="hidden">Masqués</string>
     <string name="horn_lights_sub">Votre voiture n\'a pas réagi à deux reprises</string>
     <string name="show_again">Réafficher</string>
+    <string name="set_map">Carte</string>
+    <string name="set_places">Mes lieux</string>
+    <string name="place_home">Domicile</string>
+    <string name="place_work">Travail</string>
+    <string name="place_not_set">Non défini</string>
+    <string name="place_yours">Vos lieux</string>
+    <string name="place_add">Ajouter un lieu</string>
+    <string name="place_note">Reste uniquement sur votre téléphone et fait partie de la sauvegarde.</string>
+    <string name="place_new">Nouveau lieu</string>
+    <string name="place_name">Nom</string>
+    <string name="place_fixed">fixe</string>
+    <string name="place_address">Adresse</string>
+    <string name="place_use_car">Utiliser la position actuelle de la voiture</string>
+    <string name="place_delete">Supprimer</string>
+    <string name="terms_update_title">Politique de confidentialité mise à jour</string>
+    <string name="terms_update_body">Pour la carte et le planificateur d\'itinéraire, P.Lumen utilise désormais d\'autres services OpenStreetMap.</string>
+    <string name="terms_update_read">Lire</string>
+    <string name="ok">OK</string>
 </resources>

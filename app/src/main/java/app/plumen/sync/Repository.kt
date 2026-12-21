@@ -31,6 +31,10 @@ import app.plumen.domain.VehicleStatus
 import app.plumen.remote.Command
 import app.plumen.remote.CommandResult
 import app.plumen.remote.RemoteControl
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+import app.plumen.domain.MyPlace
+import app.plumen.domain.MyPlaces
 import kotlinx.coroutines.flow.MutableStateFlow
 import app.plumen.weather.WeatherClient
 import app.plumen.weather.WeatherNow
@@ -588,6 +592,18 @@ class Repository(
             val t = it.substringBefore(':').toLongOrNull(); val v = it.substringAfter(':', "").toDoubleOrNull()
             if (t != null && v != null) t to v else null
         }
+
+    // ---------------- my places (Home, Work, own places; kv, so they are in the backup) ----------------
+
+    /** Saved places, Home and Work first; follows restores of a backup too. */
+    val places: Flow<List<MyPlace>> =
+        db.kv().observe(MyPlaces.KEY).map { MyPlaces.sorted(MyPlaces.decode(it)) }
+
+    suspend fun savePlace(p: MyPlace) =
+        putKv(MyPlaces.KEY, MyPlaces.encode(MyPlaces.put(MyPlaces.decode(kv(MyPlaces.KEY)), p)))
+
+    suspend fun deletePlace(id: String) =
+        putKv(MyPlaces.KEY, MyPlaces.encode(MyPlaces.remove(MyPlaces.decode(kv(MyPlaces.KEY)), id)))
 
     suspend fun kv(key: String): String? = db.kv().get(key)
     suspend fun putKv(key: String, value: String) = db.kv().put(KeyValue(key, value, System.currentTimeMillis() / 1000))

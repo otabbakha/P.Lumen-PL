@@ -94,6 +94,11 @@ object Ic {
     val unlock = line("unlock", "M5 11h14v10H5z", "M8 11V7a4 4 0 0 1 7.5-2", "M12 15v2")
     val batteryOutline = line("batteryOutline", "M7 6h10a6 6 0 0 1 0 12H7a6 6 0 0 1 0-12z")
     val route = line("route", circle(6f, 19f, 2f), circle(18f, 5f, 2f), "M8 19h7.5a3.5 3.5 0 0 0 0-7h-7a3.5 3.5 0 0 1 0-7H16")
+    val home = line("home", "M3 11l9-7 9 7", "M5 10v10h14V10", "M10 20v-5h4v5")
+    val work = line("work", "M3 8h18v12H3z", "M9 8V5h6v3", "M3 13h18") // briefcase
+    val locate = line("locate", circle(12f, 12f, 3f), "M12 2v3M12 19v3M2 12h3M19 12h3", circle(12f, 12f, 7f))
+    val doc = line("doc", "M6 3h9l4 4v14H6z", "M14 3v5h5", "M9 12h7M9 16h7")
+    val plus = line("plus", "M12 5v14M5 12h14")
     val map = line("map", "M9 4L3 6v14l6-2 6 2 6-2V4l-6 2z", "M9 4v14", "M15 6v14") // folded map
     val search = line("search", circle(11f, 11f, 7f), "M20 20l-4-4")
     val star = line("star", "M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z")

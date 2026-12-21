@@ -11,6 +11,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -54,6 +55,8 @@ import app.plumen.R
 import app.plumen.api.Http
 import app.plumen.car.Charger
 import app.plumen.car.Chargers
+import app.plumen.domain.MyPlace
+import app.plumen.domain.PlaceKind
 import app.plumen.domain.Powertrain
 import app.plumen.domain.Stats
 import app.plumen.route.Candidate
@@ -63,6 +66,7 @@ import app.plumen.route.Routing
 import app.plumen.route.TripPlan
 import app.plumen.ui.BottomBarHeight
 import app.plumen.ui.Card
+import app.plumen.ui.Chip
 import app.plumen.ui.DARK_TILES
 import app.plumen.ui.Divider
 import app.plumen.ui.DotSpinner
@@ -100,7 +104,7 @@ private data class Planned(val plan: TripPlan, val candidates: List<Candidate>, 
 /**
  * Map tab: OpenStreetMap over the whole screen with the car, fast chargers nearby and a route
  * planner with charging stops. Routes come from the OSRM car router of openstreetmap.de, chargers
- * from OpenStreetMap (Overpass), place search from Nominatim. No Google, no key.
+ * from OpenStreetMap (Overpass), place search from Photon. No Google, no key.
  */
 @Composable
 fun MapScreen(vm: MainViewModel, active: Boolean) {
@@ -128,6 +132,13 @@ fun MapScreen(vm: MainViewModel, active: Boolean) {
 
     var planOpen by rememberSaveable { mutableStateOf(false) }
     var planned by remember { mutableStateOf<Planned?>(null) }
+    // A place chip: the place being planned, and destination/error to open the planner with.
+    var quickBusy by remember { mutableStateOf<String?>(null) }
+    var quickDest by remember { mutableStateOf<Found?>(null) }
+    var quickFailed by remember { mutableStateOf<Int?>(null) }
+    val scope = rememberCoroutineScope()
+    val trips by vm.trips.collectAsStateWithLifecycle()
+    val consumption = remember(trips, s?.outsideTemp) { Stats.consumptionAt(trips, s?.outsideTemp, System.currentTimeMillis() / 1000 + 1) } ?: DEFAULT_CONSUMPTION
     var stopOpen by remember { mutableStateOf<Int?>(null) }
     BackHandler(enabled = active && planned != null) { planned = null }
 
@@ -143,25 +154,56 @@ fun MapScreen(vm: MainViewModel, active: Boolean) {
             modifier = Modifier.fillMaxSize(),
         )
 
-        // Search field floating at the top: opens the route planner.
-        Row(
-            Modifier.align(Alignment.TopCenter).padding(12.dp).fillMaxWidth()
-                .clip(RoundedCornerShape(24.dp)).background(p.card).border(1.5.dp, p.border, RoundedCornerShape(24.dp))
-                .clickable { planOpen = true }.padding(horizontal = 16.dp, vertical = 13.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(Ic.search, null, tint = p.muted, modifier = Modifier.size(20.dp))
-            Spacer(Modifier.width(12.dp))
-            Txt(planned?.dest?.name ?: stringResource(R.string.map_where_to), size = 15, color = if (planned != null) p.text else p.muted, maxLines = 1, modifier = Modifier.weight(1f))
-            if (planned != null) {
-                Icon(Ic.close, null, tint = p.muted, modifier = Modifier.size(20.dp).clip(CircleShape).clickable { planned = null })
+        val places by vm.places.collectAsStateWithLifecycle()
+        val showChips = planned == null && places.isNotEmpty()
+        Column(Modifier.align(Alignment.TopCenter).fillMaxWidth()) {
+            // Search field floating at the top: opens the route planner.
+            Row(
+                Modifier.padding(12.dp).fillMaxWidth()
+                    .clip(RoundedCornerShape(24.dp)).background(p.card).border(1.5.dp, p.border, RoundedCornerShape(24.dp))
+                    .clickable { planOpen = true }.padding(horizontal = 16.dp, vertical = 13.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(Ic.search, null, tint = p.muted, modifier = Modifier.size(20.dp))
+                Spacer(Modifier.width(12.dp))
+                Txt(planned?.dest?.name ?: stringResource(R.string.map_where_to), size = 15, color = if (planned != null) p.text else p.muted, maxLines = 1, modifier = Modifier.weight(1f))
+                if (planned != null) {
+                    Icon(Ic.close, null, tint = p.muted, modifier = Modifier.size(20.dp).clip(CircleShape).clickable { planned = null })
+                }
+            }
+            // My places: one tap plans the route there (with the planner's usual values).
+            if (showChips) {
+                Row(
+                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(start = 12.dp, end = 12.dp, bottom = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    places.forEach { pl ->
+                        val name = placeName(pl)
+                        Chip(name, selected = quickBusy == pl.id, icon = placeIcon(pl.kind)) {
+                            if (quickBusy != null) return@Chip
+                            val d = Found(name, pl.address, pl.lat, pl.lon)
+                            if (lat == null || lon == null) { quickDest = d; quickFailed = null; planOpen = true; return@Chip }
+                            quickBusy = pl.id
+                            scope.launch {
+                                val result = planTrip(lat, lon, d, planInput(vm, settings, s, 15, 80, consumption), electric)
+                                quickBusy = null
+                                result.onSuccess { planned = it }.onFailure { e ->
+                                    // On failure the planner opens with this destination and says what went wrong.
+                                    quickDest = d
+                                    quickFailed = if (e is ChargersUnavailable) R.string.route_chargers_failed else R.string.route_failed
+                                    planOpen = true
+                                }
+                            }
+                        }
+                    }
+                }
             }
         }
 
         // OSM credit, required for the map data.
         Txt(
             "© OpenStreetMap", size = 9, color = Color(0xFF5D636D),
-            modifier = Modifier.align(Alignment.TopEnd).padding(top = 72.dp, end = 12.dp).clip(RoundedCornerShape(4.dp))
+            modifier = Modifier.align(Alignment.TopEnd).padding(top = if (showChips) 118.dp else 72.dp, end = 12.dp).clip(RoundedCornerShape(4.dp))
                 .background(Color.White.copy(alpha = 0.75f)).padding(horizontal = 4.dp, vertical = 1.dp),
         )
 
@@ -182,8 +224,8 @@ fun MapScreen(vm: MainViewModel, active: Boolean) {
     }
 
     if (planOpen) {
-        PlanSheet(vm, electric, onDismiss = { planOpen = false }) { result ->
-            planOpen = false
+        PlanSheet(vm, electric, quickDest, quickFailed, onDismiss = { planOpen = false; quickDest = null; quickFailed = null }) { result ->
+            planOpen = false; quickDest = null; quickFailed = null
             planned = result
         }
     }
@@ -283,52 +325,32 @@ private fun StopRow(i: Int, c: Charger, arrive: Double, depart: Double, minutes:
 
 /** Destination search, start, battery, reserve and charge level, then plan. */
 @Composable
-private fun PlanSheet(vm: MainViewModel, electric: Boolean, onDismiss: () -> Unit, onPlanned: (Planned) -> Unit) {
+private fun PlanSheet(
+    vm: MainViewModel, electric: Boolean, initial: Found? = null, initialFailed: Int? = null,
+    onDismiss: () -> Unit, onPlanned: (Planned) -> Unit,
+) {
     val p = P.c
     val scope = rememberCoroutineScope()
     val status by vm.status.collectAsStateWithLifecycle()
     val settings by vm.settings.collectAsStateWithLifecycle()
     val trips by vm.trips.collectAsStateWithLifecycle()
     val s = status
-    var query by rememberSaveable { mutableStateOf("") }
-    var hits by remember { mutableStateOf<List<Found>?>(null) }
-    var dest by remember { mutableStateOf<Found?>(null) }
+    var query by rememberSaveable { mutableStateOf(initial?.name ?: "") }
+    var dest by remember { mutableStateOf(initial) }
     var minArrive by rememberSaveable { mutableStateOf(15) }
     var maxCharge by rememberSaveable { mutableStateOf(80) }
     var busy by remember { mutableStateOf(false) }
-    var failed by remember { mutableStateOf<Int?>(null) }
-    var searching by remember { mutableStateOf(false) }
-    var searchFailed by remember { mutableStateOf(false) }
-    var searchRun by remember { mutableStateOf(0) }
-    // Suggestions while typing, shortly after the last key (Photon is made for this).
-    LaunchedEffect(query, searchRun) {
-        val q = query.trim()
-        if (q.length < 3 || dest != null) { searching = false; return@LaunchedEffect }
-        delay(350)
-        searching = true
-        runCatching { PlaceSearch.find(q, s?.latitude, s?.longitude) }
-            // Typing on cancels the running request: that is not a failure, so let it through.
-            .onSuccess { hits = it; searchFailed = false }.onFailure { if (it is CancellationException) throw it; searchFailed = true }
-        searching = false
-    }
-    val search: () -> Unit = { searchRun++ }
+    var failed by remember { mutableStateOf(initialFailed) }
     val now = System.currentTimeMillis() / 1000
     val own = remember(trips, s?.outsideTemp) { Stats.consumptionAt(trips, s?.outsideTemp, now + 1) }
     val consumption = own ?: DEFAULT_CONSUMPTION
 
     Sheet(stringResource(R.string.route_plan_title), onDismiss) {
         SectionLabel(stringResource(R.string.route_destination))
-        Field(query, { query = it; dest = null; failed = null }, stringResource(R.string.route_search), onSearch = search)
-        if (searching && hits == null) Box(Modifier.fillMaxWidth().padding(10.dp), contentAlignment = Alignment.Center) { DotSpinner(22.dp, p.gold) }
-        if (searchFailed && dest == null) Txt(stringResource(R.string.route_search_failed), size = 12, color = p.yellow, modifier = Modifier.padding(top = 6.dp, start = 4.dp))
-        val list = hits
-        if (dest == null && list != null) {
-            Spacer(Modifier.height(8.dp))
-            if (list.isEmpty()) Txt(stringResource(R.string.route_no_results), size = 13, color = p.muted, modifier = Modifier.padding(4.dp))
-            else SheetCard {
-                list.forEach { f -> row { ListRow(Ic.pin, f.name, sub = f.detail.ifBlank { null }, chevron = false) { dest = f; query = f.name; hits = null; failed = null } } }
-            }
-        }
+        AddressSearch(
+            query, { query = it; dest = null; failed = null }, picked = dest != null,
+            near = s?.latitude?.let { la -> s.longitude?.let { lo -> la to lo } },
+        ) { f -> dest = f; query = f.name; failed = null }
         Spacer(Modifier.height(14.dp))
         SheetCard {
             row { SheetLine(stringResource(R.string.route_start), stringResource(R.string.route_current_location), icon = Ic.pin) }
@@ -358,18 +380,29 @@ private fun PlanSheet(vm: MainViewModel, electric: Boolean, onDismiss: () -> Uni
             val (la, lo) = from ?: return@PButton
             busy = true; failed = null
             scope.launch {
-                val input = PlanInput(
-                    startSoc = s?.soc ?: 50.0, minArriveSoc = minArrive, maxChargeSoc = maxCharge,
-                    capacityKwh = vm.repo.capacityKwh ?: 50.0, consumption = consumption,
-                    dcPrice = settings.dcPrice, preferred = settings.preferredNetworks,
-                )
-                val result = planTrip(la, lo, d, input, electric)
+                val result = planTrip(la, lo, d, planInput(vm, settings, s, minArrive, maxCharge, consumption), electric)
                 busy = false
                 result.onSuccess(onPlanned).onFailure { e -> failed = if (e is ChargersUnavailable) R.string.route_chargers_failed else R.string.route_failed }
             }
         }
     }
 }
+
+private fun planInput(vm: MainViewModel, settings: app.plumen.data.AppSettings, s: app.plumen.domain.VehicleStatus?, minArrive: Int, maxCharge: Int, consumption: Double) = PlanInput(
+    startSoc = s?.soc ?: 50.0, minArriveSoc = minArrive, maxChargeSoc = maxCharge,
+    capacityKwh = vm.repo.capacityKwh ?: 50.0, consumption = consumption,
+    dcPrice = settings.dcPrice, preferred = settings.preferredNetworks,
+)
+
+/** Name shown for a saved place: Home and Work from the app texts, own places as typed. */
+@Composable
+internal fun placeName(p: MyPlace): String = when (p.kind) {
+    PlaceKind.HOME -> stringResource(R.string.place_home)
+    PlaceKind.WORK -> stringResource(R.string.place_work)
+    PlaceKind.CUSTOM -> p.name
+}
+
+internal fun placeIcon(k: PlaceKind) = when (k) { PlaceKind.HOME -> Ic.home; PlaceKind.WORK -> Ic.work; PlaceKind.CUSTOM -> Ic.pin }
 
 /** kWh/100 km when there are not enough own trips yet. */
 private const val DEFAULT_CONSUMPTION = 18.0

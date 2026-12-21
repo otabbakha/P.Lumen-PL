@@ -396,7 +396,7 @@ fun <T> Segmented(options: List<Pair<T, String>>, selected: T, modifier: Modifie
 }
 
 @Composable
-fun Chip(text: String, selected: Boolean, dot: Color? = null, onClick: () -> Unit) {
+fun Chip(text: String, selected: Boolean, dot: Color? = null, icon: ImageVector? = null, onClick: () -> Unit) {
     val p = P.c
     val interaction = remember { MutableInteractionSource() }
     val shape = RoundedCornerShape(20.dp)
@@ -412,6 +412,10 @@ fun Chip(text: String, selected: Boolean, dot: Color? = null, onClick: () -> Uni
         if (dot != null) {
             Box(Modifier.size(8.dp).clip(CircleShape).background(dot))
             Spacer(Modifier.width(7.dp))
+        }
+        if (icon != null) {
+            Icon(icon, null, tint = if (selected) p.text else p.muted, modifier = Modifier.size(16.dp))
+            Spacer(Modifier.width(6.dp))
         }
         Txt(text, size = 13, color = if (selected) p.text else p.muted, weight = FontWeight.Medium)
     }
@@ -551,7 +555,7 @@ fun TileGrid(vararg tiles: @Composable (Modifier) -> Unit) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun Sheet(title: String, onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+fun Sheet(title: String, onDismiss: () -> Unit, scroll: androidx.compose.foundation.ScrollState = rememberScrollState(), content: @Composable ColumnScope.() -> Unit) {
     val p = P.c
     val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     ModalBottomSheet(
@@ -562,7 +566,7 @@ fun Sheet(title: String, onDismiss: () -> Unit, content: @Composable ColumnScope
         Column(
             Modifier
                 .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(scroll)
                 .padding(horizontal = 8.dp)
                 .padding(bottom = 24.dp)
                 .navigationBarsPadding(),

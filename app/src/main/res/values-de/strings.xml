@@ -660,4 +660,22 @@
     <string name="hidden">Ausgeblendet</string>
     <string name="horn_lights_sub">Dein Auto hat zweimal nicht reagiert</string>
     <string name="show_again">Wieder einblenden</string>
+    <string name="set_map">Karte</string>
+    <string name="set_places">Meine Orte</string>
+    <string name="place_home">Zuhause</string>
+    <string name="place_work">Arbeit</string>
+    <string name="place_not_set">Nicht festgelegt</string>
+    <string name="place_yours">Deine Orte</string>
+    <string name="place_add">Ort hinzufügen</string>
+    <string name="place_note">Bleibt nur auf deinem Handy und ist Teil der Sicherung.</string>
+    <string name="place_new">Neuer Ort</string>
+    <string name="place_name">Name</string>
+    <string name="place_fixed">fest</string>
+    <string name="place_address">Adresse</string>
+    <string name="place_use_car">Autoposition übernehmen</string>
+    <string name="place_delete">Löschen</string>
+    <string name="terms_update_title">Datenschutz aktualisiert</string>
+    <string name="terms_update_body">Für Karte und Routenplaner nutzt P.Lumen jetzt weitere OpenStreetMap-Dienste.</string>
+    <string name="terms_update_read">Lesen</string>
+    <string name="ok">OK</string>
 </resources>
