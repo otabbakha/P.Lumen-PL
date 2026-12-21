@@ -686,7 +686,7 @@ S = {
 "place_address": ('Address', 'Adresse'),
 "place_delete": ('Delete', 'Löschen'),
 "terms_update_title": ('Privacy policy updated', 'Datenschutz aktualisiert'),
-"terms_update_body": ('To open shared Google Maps short links, P.Lumen now asks before contacting Google.', 'Für geteilte Google-Maps-Kurzlinks fragt P.Lumen jetzt nach, bevor die App Google kontaktiert.'),
+"terms_update_body": ('For the map and route planner, P.Lumen now uses more OpenStreetMap services. Shared Google Maps short links are opened at Google only after you confirm.', 'Für Karte und Routenplaner nutzt P.Lumen jetzt weitere OpenStreetMap-Dienste. Geteilte Google-Maps-Kurzlinks werden nur nach deiner Bestätigung bei Google geöffnet.'),
 "terms_update_read": ('Read', 'Lesen'),
 "ok": ('OK', 'OK'),
 "price_at_home": ('At home', 'Zuhause'),

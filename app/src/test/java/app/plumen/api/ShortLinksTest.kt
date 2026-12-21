@@ -1,6 +1,7 @@
 package app.plumen.api
 
 import app.plumen.domain.SharedLocation
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -24,6 +25,12 @@ class ShortLinksTest {
         assertTrue(ShortLinks.isGoogle("www.google.co.uk"))
         assertFalse(ShortLinks.isGoogle("google.com.evil.example"))
         assertFalse(ShortLinks.isGoogle("notgoogle.example"))
+    }
+
+    @Test fun alwaysHttps() {
+        assertEquals("https://maps.app.goo.gl/abc", ShortLinks.secure("http://maps.app.goo.gl/abc".toHttpUrl()).toString())
+        assertEquals("https://www.google.com/maps/place/X", ShortLinks.secure("http://www.google.com/maps/place/X".toHttpUrl()).toString())
+        assertEquals("https://www.google.com/maps", ShortLinks.secure("https://www.google.com/maps".toHttpUrl()).toString())
     }
 
     @Test fun placeNames() {

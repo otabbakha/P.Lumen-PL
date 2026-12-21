@@ -672,7 +672,7 @@ FR = {
 'place_address': 'Adresse',
 'place_delete': 'Supprimer',
 'terms_update_title': 'Politique de confidentialité mise à jour',
-'terms_update_body': "Pour ouvrir les liens courts Google Maps partagés, P.Lumen vous demande désormais votre accord avant de contacter Google.",
+'terms_update_body': "Pour la carte et le planificateur d'itinéraire, P.Lumen utilise désormais d'autres services OpenStreetMap. Les liens courts Google Maps partagés ne sont ouverts chez Google qu'après votre confirmation.",
 'terms_update_read': 'Lire',
 'ok': 'OK',
 'price_at_home': 'Au domicile',

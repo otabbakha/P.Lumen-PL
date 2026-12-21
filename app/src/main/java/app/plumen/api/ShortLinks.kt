@@ -2,12 +2,20 @@ package app.plumen.api
 
 import app.plumen.domain.SharedLocation
 import app.plumen.domain.SharedPoint
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.suspendCancellableCoroutine
+import okhttp3.Call
+import okhttp3.Callback
 import okhttp3.CookieJar
+import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.Request
+import okhttp3.Response
+import java.io.IOException
 import java.net.URLDecoder
+import kotlin.coroutines.coroutineContext
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
 
 /**
  * Opens a Google Maps short link (maps.app.goo.gl, goo.gl/maps) to learn where it points.
@@ -32,21 +40,37 @@ object ShortLinks {
             .build()
     }
 
-    suspend fun resolve(link: String): Result = withContext(Dispatchers.IO) {
-        var url = link.toHttpUrlOrNull() ?: return@withContext Result.Nothing
-        if (!SharedLocation.isShortLink(url.toString())) return@withContext Result.Nothing
+    suspend fun resolve(link: String): Result {
+        if (!SharedLocation.isShortLink(link)) return Result.Nothing
+        var url = link.toHttpUrlOrNull()?.let(::secure) ?: return Result.Nothing
         var text: String? = null
         repeat(MAX_HOPS) {
-            val req = Request.Builder().url(url).get().header("Accept", "text/html").build()
-            val location = client.newCall(req).execute().use { r -> if (r.isRedirect) r.header("Location") else null }
-                ?: return@withContext text?.let { Result.Text(it) } ?: Result.Nothing
-            val next = url.resolve(location) ?: return@withContext Result.Nothing
-            SharedLocation.parse(next.toString())?.let { return@withContext Result.Point(it) }
+            // Cancel stops here, and also aborts a request that is still running.
+            coroutineContext.ensureActive()
+            val location = redirectOf(url) ?: return text?.let { Result.Text(it) } ?: Result.Nothing
+            val next = url.resolve(location)?.let(::secure) ?: return Result.Nothing
+            SharedLocation.parse(next.toString())?.let { return Result.Point(it) }
             text = placeName(next.toString()) ?: text
-            if (!isGoogle(next.host)) return@withContext text?.let { Result.Text(it) } ?: Result.Nothing
+            if (!isGoogle(next.host)) return text?.let { Result.Text(it) } ?: Result.Nothing
             url = next
         }
-        text?.let { Result.Text(it) } ?: Result.Nothing
+        return text?.let { Result.Text(it) } ?: Result.Nothing
+    }
+
+    /** Always HTTPS, also for every redirect: nothing about the link goes over the network unencrypted. */
+    internal fun secure(url: HttpUrl): HttpUrl = if (url.isHttps) url else url.newBuilder().scheme("https").port(443).build()
+
+    /** One request; only the Location header of a redirect is read. Cancelling the coroutine cancels the call. */
+    private suspend fun redirectOf(url: HttpUrl): String? = suspendCancellableCoroutine { cont ->
+        val call = client.newCall(Request.Builder().url(url).get().header("Accept", "text/html").build())
+        cont.invokeOnCancellation { call.cancel() }
+        call.enqueue(object : Callback {
+            override fun onFailure(call: Call, e: IOException) { if (cont.isActive) cont.resumeWithException(e) }
+            override fun onResponse(call: Call, response: Response) {
+                val loc = response.use { if (it.isRedirect) it.header("Location") else null }
+                if (cont.isActive) cont.resume(loc)
+            }
+        })
     }
 
     /** Name from …/maps/place/Name/… or ?q=Name (also inside an encoded continue= address). */
