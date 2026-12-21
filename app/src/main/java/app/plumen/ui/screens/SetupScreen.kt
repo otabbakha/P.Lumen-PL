@@ -243,15 +243,18 @@ private fun Welcome(vm: MainViewModel, onStart: () -> Unit) {
 private fun CarStep(vm: MainViewModel) {
     val p = P.c
     val s by vm.settings.collectAsStateWithLifecycle()
+    // Not signed in yet: start with the phone's country when the brand serves it.
+    LaunchedEffect(Unit) {
+        if (vm.repo.auth.state != app.plumen.api.LoginState.NONE) return@LaunchedEffect
+        val phone = app.plumen.api.Countries.phone()
+        if (phone != s.country && phone in Brands.byId(s.brandId).countries) vm.update { it.copy(country = phone) }
+    }
     SectionLabel(stringResource(R.string.brand))
     ChipFlow {
-        Brands.all.forEach { b -> Chip(b.label, s.brandId == b.id) { vm.update { it.copy(brandId = b.id) } } }
-        listOf("Citroën", "DS", "Opel", "Vauxhall").forEach { name ->
-            Box(Modifier.clip(RoundedCornerShape(50)).border(1.dp, p.border.copy(alpha = 0.5f), RoundedCornerShape(50)).padding(horizontal = 14.dp, vertical = 8.dp)) {
-                Txt("$name · " + stringResource(R.string.setup_soon), size = 13, color = p.dim)
-            }
-        }
+        Brands.all.forEach { b -> Chip(b.label, s.brandId == b.id) { vm.update { it.copy(brandId = b.id, country = b.countryOrDefault(it.country)) } } }
     }
+    Spacer(Modifier.height(12.dp))
+    Card(padding = 8.dp) { CountryPicker(vm) }
     Spacer(Modifier.height(20.dp))
     SectionLabel(stringResource(R.string.setup_drive))
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -440,7 +443,7 @@ private fun AccountPage(vm: MainViewModel, index: Int, count: Int, onBack: () ->
             return@Page
         }
         Card(padding = 14.dp) {
-            Txt(stringResource(R.string.login_step1), size = 14, color = p.muted)
+            Txt(stringResource(R.string.login_step1, vm.repo.auth.chosenBrand.appName), size = 14, color = p.muted)
             Spacer(Modifier.height(10.dp))
             PButton(stringResource(R.string.open_login), Modifier.fillMaxWidth(), icon = Ic.link, selected = true) {
                 runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(vm.repo.auth.authorizeUrl()))) }
@@ -456,7 +459,7 @@ private fun AccountPage(vm: MainViewModel, index: Int, count: Int, onBack: () ->
             ) { vm.connect(code); code = "" }
         }
         Spacer(Modifier.height(10.dp))
-        Txt(stringResource(R.string.login_note), size = 12, color = p.dim)
+        Txt(stringResource(R.string.login_note, vm.repo.auth.chosenBrand.appName), size = 12, color = p.dim)
     }
 }
 

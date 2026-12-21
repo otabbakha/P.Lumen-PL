@@ -8,7 +8,8 @@
 
 <p align="center">
   <b>Une appli Android gratuite, open source et non officielle pour les voitures Peugeot</b><br>
-  Électrique, hybride rechargeable, hybride léger et thermique.
+  Électrique, hybride rechargeable, hybride léger et thermique.<br>
+  Citroën, DS, Opel et Vauxhall : testeurs recherchés.
 </p>
 
 <p align="center">
@@ -25,7 +26,7 @@
   <a href="https://ko-fi.com/omartabbakha"><img src="images/support.png" width="640" alt="Soutenir P.Lumen sur Ko-fi"></a>
 </p>
 
-> **Non officielle.** P.Lumen est un projet personnel indépendant. Il n'est pas affilié à Stellantis, à Peugeot ni à aucune de leurs marques, et n'est pas approuvé par elles. « Peugeot », « MyPeugeot » et « Stellantis » sont des marques de leurs propriétaires respectifs et ne sont citées ici que pour indiquer avec quelles voitures l'appli fonctionne. Utilisation à vos propres risques.
+> **Non officielle.** P.Lumen est un projet personnel indépendant. Il n'est pas affilié à Stellantis ni à aucune de ses marques, et n'est pas approuvé par elles. « Stellantis », « Peugeot », « Citroën », « DS », « Opel », « Vauxhall » et les noms de leurs applis sont des marques de leurs propriétaires respectifs et ne sont citées ici que pour indiquer avec quelles voitures l'appli fonctionne. Utilisation à vos propres risques.
 
 <p align="center">
   <img src="images/vehicle.png" width="200" alt="Véhicule">
@@ -115,8 +116,8 @@ Marquez une seule fois la trappe de recharge dans l'assistant de configuration, 
 ## Configuration requise
 
 - Android 8.0 ou plus récent
-- Un compte MyPeugeot avec une voiture connectée
-- Pour le contrôle à distance : le code PIN à 4 chiffres de l'appli MyPeugeot et l'accès au numéro de téléphone de votre compte pour recevoir le code SMS
+- Une voiture connectée Peugeot, Citroën, DS, Opel ou Vauxhall, et un compte dans l'appli officielle de la marque (MyPeugeot, MyCitroën, MyDS, myOpel ou myVauxhall)
+- Pour le contrôle à distance : le code PIN à 4 chiffres de cette appli et l'accès au numéro de téléphone de votre compte pour recevoir le code SMS
 
 ## Installation
 
@@ -134,16 +135,16 @@ Vous préférez gérer vos applis au même endroit ? Ajoutez P.Lumen à [Obtain
 
 ## Connexion
 
-1. Dans l'assistant de configuration, choisissez votre pays et appuyez sur **Ouvrir la page de connexion**.
-2. Connectez-vous avec votre compte MyPeugeot sur la page de Stellantis. Votre mot de passe n'est transmis qu'à Stellantis.
-3. Le navigateur renvoie la connexion à P.Lumen. Si l'appli officielle MyPeugeot est installée, elle peut intercepter cette étape. Désactivez-la un instant, ou copiez l'adresse de la page d'erreur (elle contient `code=…`) et collez-la dans P.Lumen.
+1. Dans l'assistant de configuration, choisissez votre marque et votre pays, puis appuyez sur **Ouvrir la page de connexion**. Vous pourrez changer les deux plus tard dans *Réglages → Connexion au compte*.
+2. Connectez-vous avec votre compte MyPeugeot, MyCitroën, MyDS, myOpel ou myVauxhall sur la page de Stellantis. Votre mot de passe n'est transmis qu'à Stellantis.
+3. Le navigateur renvoie la connexion à P.Lumen. Si l'appli officielle de votre marque est installée, elle peut intercepter cette étape. Désactivez-la un instant, ou copiez l'adresse de la page d'erreur (elle contient `code=…`) et collez-la dans P.Lumen.
 
 Envie de jeter un œil d'abord ? Choisissez **Essayer la démo** pour découvrir l'appli avec des données d'exemple, sans compte.
 
 ## Contrôle à distance
 
 1. Ouvrez *Réglages → Contrôle à distance* et appuyez sur **Demander un code SMS**.
-2. Saisissez le code SMS et votre code PIN MyPeugeot, puis appuyez sur **Activer**.
+2. Saisissez le code SMS et le code PIN de l'appli de votre marque, puis appuyez sur **Activer**.
 
 Stellantis n'autorise que quelques codes à usage unique par jour. P.Lumen réutilise sa session, donc un usage normal ne demande que très peu de codes.
 
@@ -152,7 +153,7 @@ Stellantis n'autorise que quelques codes à usage unique par jour. P.Lumen réut
 - **Optimisation de la batterie.** Pour que la limite de charge et les notifications fonctionnent de façon fiable, autorisez P.Lumen à ignorer l'optimisation de la batterie (*Réglages → Notifications*).
 - **Contrôle à distance sur certains réseaux.** Certains VPN et réseaux bloquent la connexion utilisée par les commandes à distance. Passer du Wi-Fi aux données mobiles (ou l'inverse) aide en général.
 - **Les photos de la voiture** sont chargées depuis votre propre compte pendant l'utilisation. L'appli ne contient aucun logo de marque.
-- **Marques.** Seul Peugeot est pris en charge pour le moment.
+- **Marques.** Peugeot est testé tous les jours. Citroën, DS, Opel et Vauxhall utilisent le même service Stellantis et devraient aussi fonctionner (pour l'instant dans la bêta), mais nous cherchons encore des testeurs. Dites-nous comment ça se passe avec votre voiture. Fiat, Jeep, Alfa Romeo et les autres marques qui utilisent Uconnect reposent sur un autre système et ne sont pas prises en charge.
 
 ## Retours
 
@@ -235,7 +236,7 @@ L'appli utilise aussi des données de ces services :
 P.Lumen n'existerait pas sans les personnes qui ont compris le fonctionnement des services de Stellantis et l'ont partagé ouvertement :
 
 - [psa_car_controller](https://github.com/flobz/psa_car_controller) de flobz (GPL-3.0), pour le travail de fond sur l'API Stellantis et le contrôle à distance
-- [Stellantis Vehicles for Home Assistant](https://github.com/andreadegiovine/homeassistant-stellantis-vehicles) d'andreadegiovine (MIT)
+- [Stellantis Vehicles for Home Assistant](https://github.com/andreadegiovine/homeassistant-stellantis-vehicles) d'andreadegiovine (MIT), dont P.Lumen utilise comme données le tableau des paramètres de connexion publics des applis officielles par marque et par pays ([tools/data/stellantis_brands.json](tools/data/stellantis_brands.json))
 - [evcc](https://evcc.io), dont l'API ouverte permet à P.Lumen d'afficher les prix en direct et les sessions de recharge de votre borne
 
 P.Lumen ne contient aucun code de ces projets. Le contrôle à distance a été écrit de zéro, à partir de la description dans [docs/remote-protocol.md](docs/remote-protocol.md). Les connaissances derrière cette description viennent du travail de la communauté, en particulier de psa_car_controller.

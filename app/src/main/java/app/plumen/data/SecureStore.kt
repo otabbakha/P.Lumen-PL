@@ -32,6 +32,9 @@ class SecureStore(context: Context) {
         const val TOKEN_EXPIRY = "token_expiry"
         const val ACCOUNT = "account"
         const val LOGIN_STATE = "login_state"
+        /** Brand and country the current tokens were issued for (their client id). */
+        const val LOGIN_BRAND = "login_brand"
+        const val LOGIN_COUNTRY = "login_country"
         const val OTP_STATE = "otp_state"
         const val MQTT = "mqtt"
         const val CUSTOMER_ID = "customer_id"

@@ -8,7 +8,8 @@
 
 <p align="center">
   <b>Eine kostenlose, quelloffene und inoffizielle App für Peugeot-Fahrzeuge auf Android</b><br>
-  Elektro, Plug-in-Hybrid, Mild-Hybrid und Verbrenner.
+  Elektro, Plug-in-Hybrid, Mild-Hybrid und Verbrenner.<br>
+  Citroën, DS, Opel und Vauxhall: Tester gesucht.
 </p>
 
 <p align="center">
@@ -25,7 +26,7 @@
   <a href="https://ko-fi.com/omartabbakha"><img src="images/support.png" width="640" alt="P.Lumen auf Ko-fi unterstützen"></a>
 </p>
 
-> **Inoffiziell.** P.Lumen ist ein unabhängiges Hobbyprojekt. Es ist weder mit Stellantis, Peugeot oder einer ihrer Marken verbunden noch von ihnen unterstützt oder beauftragt. „Peugeot“, „MyPeugeot“ und „Stellantis“ sind Marken ihrer jeweiligen Inhaber und werden hier nur genannt, um zu beschreiben, mit welchen Autos die App funktioniert. Nutzung auf eigene Gefahr.
+> **Inoffiziell.** P.Lumen ist ein unabhängiges Hobbyprojekt. Es ist weder mit Stellantis oder einer seiner Marken verbunden noch von ihnen unterstützt oder beauftragt. „Stellantis“, „Peugeot“, „Citroën“, „DS“, „Opel“, „Vauxhall“ und die Namen ihrer Apps sind Marken ihrer jeweiligen Inhaber und werden hier nur genannt, um zu beschreiben, mit welchen Autos die App funktioniert. Nutzung auf eigene Gefahr.
 
 <p align="center">
   <img src="images/vehicle.png" width="200" alt="Fahrzeug">
@@ -115,8 +116,8 @@ Markiere die Ladeklappe einmal im Einrichtungsassistenten mit 4 bis 8 Punkten. D
 ## Voraussetzungen
 
 - Android 8.0 oder neuer
-- Ein MyPeugeot-Konto mit verbundenem Auto
-- Für die Fernsteuerung die 4-stellige PIN aus der MyPeugeot-App und Zugriff auf die Handynummer deines Kontos für den SMS-Code
+- Ein vernetztes Auto von Peugeot, Citroën, DS, Opel oder Vauxhall und ein Konto in der offiziellen App der Marke (MyPeugeot, MyCitroën, MyDS, myOpel oder myVauxhall)
+- Für die Fernsteuerung die 4-stellige PIN aus dieser App und Zugriff auf die Handynummer deines Kontos für den SMS-Code
 
 ## Installation
 
@@ -134,16 +135,16 @@ Du verwaltest deine Apps lieber an einem Ort? Füge P.Lumen mit [einem Tipp](htt
 
 ## Anmelden
 
-1. Wähle im Einrichtungsassistenten dein Land und tippe auf **Anmeldung öffnen**.
-2. Melde dich auf der Seite von Stellantis mit deinem MyPeugeot-Konto an. Dein Passwort geht nur an Stellantis.
-3. Der Browser gibt die Anmeldung an P.Lumen zurück. Ist die offizielle MyPeugeot-App installiert, fängt sie diesen Schritt eventuell ab. Deaktiviere sie dann kurz, oder kopiere die Adresse der Fehlerseite (sie enthält `code=…`) und füge sie in P.Lumen ein.
+1. Wähle im Einrichtungsassistenten deine Marke und dein Land und tippe auf **Anmeldung öffnen**. Beides kannst du später unter *Einstellungen → Kontoverbindung* ändern.
+2. Melde dich auf der Seite von Stellantis mit deinem Konto von MyPeugeot, MyCitroën, MyDS, myOpel oder myVauxhall an. Dein Passwort geht nur an Stellantis.
+3. Der Browser gibt die Anmeldung an P.Lumen zurück. Ist die offizielle App deiner Marke installiert, fängt sie diesen Schritt eventuell ab. Deaktiviere sie dann kurz, oder kopiere die Adresse der Fehlerseite (sie enthält `code=…`) und füge sie in P.Lumen ein.
 
 Erst mal umschauen? Wähle **Demo ansehen**, um die App ohne Konto mit Beispieldaten zu sehen.
 
 ## Fernsteuerung
 
 1. Öffne *Einstellungen → Fernsteuerung* und tippe auf **SMS-Code anfordern**.
-2. Gib den SMS-Code und deine MyPeugeot-PIN ein und tippe auf **Aktivieren**.
+2. Gib den SMS-Code und die PIN aus der App deiner Marke ein und tippe auf **Aktivieren**.
 
 Stellantis erlaubt nur wenige Einmalcodes pro Tag. P.Lumen nutzt seine Sitzung weiter, deshalb brauchst du im Alltag nur sehr wenige Codes.
 
@@ -152,7 +153,7 @@ Stellantis erlaubt nur wenige Einmalcodes pro Tag. P.Lumen nutzt seine Sitzung w
 - **Akku-Optimierung.** Damit Ladelimit und Benachrichtigungen zuverlässig funktionieren, nimm P.Lumen von der Akku-Optimierung aus (*Einstellungen → Benachrichtigungen*).
 - **Fernsteuerung in manchen Netzen.** Manche VPNs und Netzwerke blockieren die Verbindung, die die Fernsteuerung nutzt. Ein Wechsel zwischen WLAN und mobilen Daten hilft meistens.
 - **Autobilder** werden während der Nutzung aus deinem eigenen Konto geladen. Die App enthält keine Markenlogos.
-- **Marken.** Unterstützt wird vorerst nur Peugeot.
+- **Marken.** Peugeot wird jeden Tag getestet. Citroën, DS, Opel und Vauxhall nutzen denselben Stellantis-Dienst und sollten ebenfalls funktionieren (vorerst in der Beta), wir suchen aber noch Tester. Bitte sag uns, wie es mit deinem Auto läuft. Fiat, Jeep, Alfa Romeo und andere Marken mit Uconnect laufen über ein anderes System und werden nicht unterstützt.
 
 ## Feedback
 
@@ -235,7 +236,7 @@ Die App nutzt außerdem Daten dieser Dienste:
 P.Lumen gäbe es nicht ohne die Menschen, die herausgefunden haben, wie die Dienste von Stellantis funktionieren, und ihr Wissen offen geteilt haben:
 
 - [psa_car_controller](https://github.com/flobz/psa_car_controller) von flobz (GPL-3.0), für die Grundlagenarbeit an der Stellantis-API und der Fernsteuerung
-- [Stellantis Vehicles for Home Assistant](https://github.com/andreadegiovine/homeassistant-stellantis-vehicles) von andreadegiovine (MIT)
+- [Stellantis Vehicles for Home Assistant](https://github.com/andreadegiovine/homeassistant-stellantis-vehicles) von andreadegiovine (MIT), dessen Tabelle der öffentlichen Anmeldeeinstellungen der offiziellen Apps je Marke und Land P.Lumen als Daten nutzt ([tools/data/stellantis_brands.json](tools/data/stellantis_brands.json))
 - [evcc](https://evcc.io), dessen offene API es P.Lumen ermöglicht, Live-Preise und Ladevorgänge deiner Wallbox anzuzeigen
 
 P.Lumen enthält keinen Code aus diesen Projekten. Die Fernsteuerung wurde von Grund auf neu geschrieben, auf Basis der Beschreibung in [docs/remote-protocol.md](docs/remote-protocol.md). Das Wissen hinter dieser Beschreibung stammt aus der Arbeit der Community, vor allem von psa_car_controller.

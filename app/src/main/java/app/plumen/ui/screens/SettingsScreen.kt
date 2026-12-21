@@ -262,7 +262,28 @@ private fun SettingsMenu(vm: MainViewModel, navigate: (SettingsPage) -> Unit) {
     }
 }
 
-// ---------------- Peugeot connection ----------------
+// ---------------- account connection ----------------
+
+/** Country of the brand account; the list holds the countries the brand's official app serves. */
+@Composable
+internal fun CountryPicker(vm: MainViewModel) {
+    val s by vm.settings.collectAsStateWithLifecycle()
+    val brand = app.plumen.api.Brands.byId(s.brandId)
+    val current = brand.countryOrDefault(s.country)
+    val locale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
+    var open by remember { mutableStateOf(false) }
+    ListRow(Ic.pin, stringResource(R.string.country), value = Countries.name(current, locale)) { open = true }
+    if (open) {
+        val list = remember(brand, locale) { brand.countries.keys.map { it to Countries.name(it, locale) }.sortedBy { it.second } }
+        Sheet(stringResource(R.string.country), onDismiss = { open = false }) {
+            list.forEach { (code, name) ->
+                ListRow(null, name, value = if (code == current) stringResource(R.string.selected) else null, valueColor = P.c.active, chevron = false) {
+                    vm.update { it.copy(country = code) }; open = false
+                }
+            }
+        }
+    }
+}
 
 @Composable
 private fun ConnectionPage(vm: MainViewModel) {
@@ -279,14 +300,20 @@ private fun ConnectionPage(vm: MainViewModel) {
         KeyValueLine(stringResource(R.string.brand), vm.repo.auth.brand.label)
     }
     Spacer(Modifier.height(12.dp))
-    SectionLabel(stringResource(R.string.country))
-    app.plumen.ui.ChipFlow {
-        Countries.all.forEach { c -> Chip(c.code.uppercase(), s.country == c.code) { vm.update { it.copy(country = c.code) } } }
+    Card(padding = 8.dp) { CountryPicker(vm) }
+    val auth = vm.repo.auth
+    if (auth.choiceDiffers) {
+        Txt(
+            stringResource(R.string.choice_differs, auth.brand.label, Countries.name(auth.country)),
+            size = 12, color = p.yellow, modifier = Modifier.padding(top = 6.dp, start = 4.dp),
+        )
+    } else {
+        Txt(stringResource(R.string.country_change_note), size = 12, color = p.dim, modifier = Modifier.padding(top = 6.dp, start = 4.dp))
     }
     Spacer(Modifier.height(14.dp))
     SectionLabel(stringResource(R.string.login_steps))
     Card {
-        Txt(stringResource(R.string.login_step1), size = 14, color = p.muted)
+        Txt(stringResource(R.string.login_step1, vm.repo.auth.chosenBrand.appName), size = 14, color = p.muted)
         Spacer(Modifier.height(10.dp))
         PButton(stringResource(R.string.open_login), Modifier.fillMaxWidth(), icon = Ic.link) {
             runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(vm.repo.auth.authorizeUrl()))) }
@@ -300,7 +327,7 @@ private fun ConnectionPage(vm: MainViewModel) {
             vm.connect(code); code = ""
         }
         Spacer(Modifier.height(8.dp))
-        Txt(stringResource(R.string.login_note), size = 12, color = p.dim)
+        Txt(stringResource(R.string.login_note, vm.repo.auth.chosenBrand.appName), size = 12, color = p.dim)
     }
     if (login != LoginState.NONE) {
         Spacer(Modifier.height(14.dp))
@@ -339,11 +366,11 @@ private fun RemotePage(vm: MainViewModel) {
     Spacer(Modifier.height(14.dp))
     SectionLabel(stringResource(if (remote.block == RemoteBlock.NONE) R.string.remote_redo else R.string.remote_setup))
     Card {
-        Txt(stringResource(R.string.remote_step1), size = 14, color = p.muted)
+        Txt(stringResource(R.string.remote_step1, vm.repo.auth.brand.appName), size = 14, color = p.muted)
         Spacer(Modifier.height(10.dp))
         PButton(stringResource(R.string.request_sms), Modifier.fillMaxWidth()) { vm.requestSms() }
         Spacer(Modifier.height(14.dp))
-        Txt(stringResource(R.string.remote_step2), size = 14, color = p.muted)
+        Txt(stringResource(R.string.remote_step2, vm.repo.auth.brand.appName), size = 14, color = p.muted)
         Spacer(Modifier.height(10.dp))
         Field(sms, { sms = it.trim() }, stringResource(R.string.sms_code))
         Spacer(Modifier.height(8.dp))
@@ -555,6 +582,9 @@ private fun PricesPage(vm: MainViewModel) {
                 Field(markup, { v -> markup = v; num(v)?.let { d -> vm.update { it.copy(dynamicMarkup = d) } } }, stringResource(R.string.price_markup), number = true)
                 Spacer(Modifier.height(8.dp))
                 Txt(stringResource(R.string.price_dynamic_note), size = 12, color = p.dim)
+                if (s.country !in setOf("de", "at")) {
+                    Txt(stringResource(R.string.price_dynamic_country), size = 12, color = p.yellow, modifier = Modifier.padding(top = 4.dp))
+                }
             }
         }
         Spacer(Modifier.height(10.dp))

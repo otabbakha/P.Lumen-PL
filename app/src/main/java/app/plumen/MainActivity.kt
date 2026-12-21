@@ -79,7 +79,7 @@ class MainActivity : AppCompatActivity() {
     }
 
 
-    /** The Stellantis login redirects to mymap://oauth2redirect/…?code=… which lands here. */
+    /** The Stellantis login redirects to <brand scheme>://oauth2redirect/…?code=… (mymap, mymacsdk, mymdssdk, mymopsdk, mymvxsdk), which lands here. */
     private fun handleRedirect(intent: Intent?) {
         val data = intent?.data ?: return
         if (data.host == "oauth2redirect" && data.getQueryParameter("code") != null) {
