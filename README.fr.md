@@ -92,9 +92,9 @@ Marquez une seule fois la trappe de recharge dans l'assistant de configuration, 
 - Dans la bêta : l'AC ou le DC est détecté pour chaque recharge et peut être modifié, et vous pouvez saisir vous-même le prix d'une recharge (laissez le champ vide pour que l'appli le fixe)
 
 **Carte et planificateur d'itinéraire** (pour l'instant dans la [bêta](#versions-bêta))
-- Un onglet *Carte* avec votre voiture et les bornes rapides à proximité sur OpenStreetMap, vos réseaux préférés mis en avant
-- Planificateur d'itinéraire avec arrêts de recharge : cherchez une destination, réglez la réserve à l'arrivée et le niveau de charge maximal
-- La consommation est calculée à partir de vos propres trajets, à la température extérieure actuelle
+- Un onglet *Carte* avec votre voiture et les bornes à proximité sur OpenStreetMap, vos réseaux préférés mis en avant
+- Planificateur d'itinéraire avec arrêts de recharge rapide : cherchez une destination, réglez la réserve à l'arrivée et le niveau de charge maximal
+- La consommation est calculée à partir de vos propres trajets, à la température extérieure actuelle, dès qu'il y en a assez
 - Vous voyez la distance, la durée recharge comprise, la batterie à l'arrivée et chaque arrêt avec sa puissance, son temps de charge et son coût approximatif
 - Choisissez une autre borne si vous le souhaitez, puis transmettez l'itinéraire à votre appli de navigation
 - La disponibilité et les prix des bornes ne sont pas en direct, et P.Lumen ne fait pas de navigation guidée. Les itinéraires viennent d'OSRM, les bornes d'OpenStreetMap, sans Google.

@@ -92,9 +92,9 @@ Markiere die Ladeklappe einmal im Einrichtungsassistenten mit 4 bis 8 Punkten. D
 - In der Beta: AC oder DC wird bei jeder Ladung erkannt und lässt sich ändern, und den Preis einer einzelnen Ladung kannst du selbst eintragen (leer lassen, dann setzt die App ihn)
 
 **Karte und Routenplaner** (vorerst in der [Beta](#beta-versionen))
-- Ein Reiter *Karte* mit deinem Auto und Schnellladern in der Nähe auf OpenStreetMap, deine bevorzugten Ladenetze hervorgehoben
-- Routenplaner mit Ladestopps: Ziel suchen, Reserve bei Ankunft und maximales Laden einstellen
-- Der Verbrauch kommt aus deinen eigenen Fahrten bei der aktuellen Außentemperatur
+- Ein Reiter *Karte* mit deinem Auto und Ladestationen in der Nähe auf OpenStreetMap, deine bevorzugten Ladenetze hervorgehoben
+- Routenplaner mit Schnellladestopps: Ziel suchen, Reserve bei Ankunft und maximales Laden einstellen
+- Der Verbrauch kommt aus deinen eigenen Fahrten bei der aktuellen Außentemperatur, sobald genug davon da sind
 - Du siehst Strecke, Zeit inklusive Laden, Akku bei Ankunft und jeden Stopp mit Leistung, Ladezeit und ungefähren Kosten
 - Wähle bei Bedarf eine andere Station und übergib die Route dann an deine Navi-App
 - Verfügbarkeit und Preise der Ladestationen sind nicht live, und P.Lumen navigiert nicht selbst. Routen kommen von OSRM, Ladestationen von OpenStreetMap, ohne Google.

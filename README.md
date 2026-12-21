@@ -92,9 +92,9 @@ Mark the charge flap once in the setup assistant with 4 to 8 points. P.Lumen the
 - In the beta: AC or DC is detected for every charge and can be changed, and you can enter the price of a single charge yourself (leave it empty to let the app set it)
 
 **Map and route planner** (currently in the [beta](#beta-versions))
-- A *Map* tab with your car and nearby fast chargers on OpenStreetMap, with your preferred networks highlighted
-- Route planner with charging stops: search a destination, set your arrival reserve and how far to charge at most
-- Consumption comes from your own trips at the current outside temperature
+- A *Map* tab with your car and nearby chargers on OpenStreetMap, with your preferred networks highlighted
+- Route planner with fast-charging stops: search a destination, set your arrival reserve and how far to charge at most
+- Consumption comes from your own trips at the current outside temperature, once there are enough of them
 - See distance, time including charging, battery on arrival, and every stop with its power, charging time and approximate cost
 - Pick another station if you like, then hand the route over to your navigation app
 - Charger availability and prices are not live, and P.Lumen does not navigate by itself. Routes come from OSRM, chargers from OpenStreetMap, no Google.
