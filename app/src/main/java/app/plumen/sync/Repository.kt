@@ -302,7 +302,7 @@ class Repository(
             val parkAt = kv("park_at:$vehicleId")?.toLongOrNull() ?: 0
             val lastImport = kv("import_at:$vehicleId")?.toLongOrNull() ?: 0
             if (now - lastImport > 3600 || (parkAt > lastImport && now - parkAt > 900)) runCatching { importTrips() }
-            runCatching { recordSoc(new, now); estimateTrips(now) }
+            runCatching { recordSoc(new, raw, now); estimateTrips(now) }
             new
         } catch (e: AuthExpiredException) {
             _loginState.value = LoginState.EXPIRED
@@ -315,12 +315,12 @@ class Repository(
     }
 
     /** Keeps the battery level of each reading (only on the phone, 7 days) for [estimateTrips]. */
-    private suspend fun recordSoc(s: VehicleStatus, now: Long) {
+    private suspend fun recordSoc(s: VehicleStatus, raw: JsonElement, now: Long) {
         val soc = s.soc ?: return
         // Only with the car's own time: the fetch time of an old reading would place it wrongly.
         val ts = s.updatedAt ?: return
         val key = "${SocLog.KEY}:$vehicleId"
-        val p = SocPoint(ts, soc, s.charging, s.preconditioning, SocLog.mileageAt(ts, s.odometerKm, s.odometerAt))
+        val p = SocPoint(ts, soc, s.charging, s.preconditioning, SocLog.mileageAt(ts, s.odometerKm, s.odometerAt), StatusParser.batteryLoad(raw))
         putKv(key, SocLog.encode(SocLog.add(SocLog.decode(kv(key)), p, now)))
     }
 

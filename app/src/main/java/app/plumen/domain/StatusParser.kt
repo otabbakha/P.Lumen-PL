@@ -95,6 +95,15 @@ object StatusParser {
         )
     }
 
+    /** The energy values of the battery exactly as reported; null when there are none. */
+    fun batteryLoad(j: JsonElement): BatteryLoad? {
+        val el = (j.arr("energies") ?: j.arr("energy")).firstWith("type", "Electric")
+        val battery = el.path("extension.electric.battery")
+        val load = battery.obj("load")
+        val r = BatteryLoad(load.num("residual"), load.num("capacity"), battery.obj("health").num("capacity"), isoToEpoch(load.str("createdAt") ?: load.str("updatedAt")))
+        return r.takeIf { it.residualWh != null || it.capacityWh != null || it.healthPct != null }
+    }
+
     /**
      * The factor for the energy of trips. A status without the capacity (the car does not send it
      * every time) says nothing in automatic mode, so then the [remembered] result of the last
