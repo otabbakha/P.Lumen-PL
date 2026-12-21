@@ -65,12 +65,13 @@ object SocLog {
         val out = HashMap<Long, Estimate>()
         chains(log, trips.sortedBy { it.startTs }).forEach { chain ->
             // No estimate possible (any more): an earlier one is removed.
-            val none = { chain.filter { it.kwhEstimated }.forEach { out[it.id] = Estimate(null, null, null) } }
+            val none = { chain.filter { it.kwhEstimated || it.startSoc != null || it.endSoc != null }.forEach { out[it.id] = Estimate(null, null, null) } }
             val first = chain.first(); val last = chain.last()
             if (first.startTs - MAX_GAP_SEC < logFrom) return@forEach
-            val before = log.lastOrNull { it.ts <= first.startTs }
-            val after = log.firstOrNull { it.ts >= last.endTs }
-            if (before == null || after == null || first.startTs - before.ts > MAX_GAP_SEC || after.ts - last.endTs > MAX_GAP_SEC ||
+            // No reading before or after (not yet, or an older log came back from a backup): leave as is.
+            val before = log.lastOrNull { it.ts <= first.startTs } ?: return@forEach
+            val after = log.firstOrNull { it.ts >= last.endTs } ?: return@forEach
+            if (first.startTs - before.ts > MAX_GAP_SEC || after.ts - last.endTs > MAX_GAP_SEC ||
                 log.any { it.ts in before.ts..after.ts && it.charging } || before.precond || before.soc - after.soc <= 0) {
                 none(); return@forEach
             }
@@ -83,7 +84,7 @@ object SocLog {
                 val share = if (rest != null && rest > 0 && km > 0 && t in open && t.distanceKm >= MIN_KM) rest * t.distanceKm / km else null
                 val e = Estimate(if (t === first) before.soc else null, if (t === last) after.soc else null, share)
                 // An earlier estimate is always recalculated, so a trip that later joined a chain gives up its old value.
-                if (t.distanceKm >= MIN_KM && (e.startSoc != null || e.endSoc != null || e.kwh != null) || t.kwhEstimated) out[t.id] = e
+                if (t.distanceKm >= MIN_KM && (e.startSoc != null || e.endSoc != null || e.kwh != null) || t.kwhEstimated || t.startSoc != null || t.endSoc != null) out[t.id] = e
             }
         }
         return out
@@ -102,15 +103,17 @@ object SocLog {
 
     /**
      * [trip] with the battery levels and, where the history has none, the calculated energy
-     * (marked as estimated; an earlier estimate is replaced by this one, also by none). A measured
-     * energy is never replaced. Null when nothing changes.
+     * (marked as estimated; an earlier estimate is replaced by this one, also by none). The trip
+     * history has no battery levels, so they come from the log and are set anew each time (a trip
+     * that joined a chain in front takes over the start level). A measured energy is never
+     * replaced, and a trip with one only gets missing levels. Null when nothing changes.
      */
     fun apply(trip: Trip, e: Estimate?): Trip? {
         if (e == null) return null
         val measured = trip.kwh != null && !trip.kwhEstimated
         val out = trip.copy(
-            startSoc = trip.startSoc ?: e.startSoc,
-            endSoc = trip.endSoc ?: e.endSoc,
+            startSoc = if (measured) trip.startSoc ?: e.startSoc else e.startSoc,
+            endSoc = if (measured) trip.endSoc ?: e.endSoc else e.endSoc,
             kwh = if (measured) trip.kwh else e.kwh?.let { Math.round(it * 100) / 100.0 },
             kwhEstimated = !measured && e.kwh != null,
         )

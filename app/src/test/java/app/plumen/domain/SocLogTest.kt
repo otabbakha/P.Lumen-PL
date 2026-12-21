@@ -137,6 +137,25 @@ class SocLogTest {
         assertEquals(log, SocLog.decode(SocLog.encode(log)))
     }
 
+    @Test fun tripJoiningInFrontTakesTheStartLevel() {
+        val log = listOf(SocPoint(9_900, 80.0), SocPoint(12_100, 70.0))
+        val b = SocLog.apply(trip(id = 2, km = 10.0, start = 11_200, end = 12_000), SocLog.estimateAll(log, listOf(trip(id = 2, km = 10.0, start = 11_200, end = 12_000)), cap)[2])!!
+        assertEquals(80.0, b.startSoc!!, 1e-9)
+        val a = trip(id = 1, km = 10.0, start = 10_000, end = 11_000)
+        val est = SocLog.estimateAll(log, listOf(a, b), cap)
+        val b2 = SocLog.apply(b, est[2])!!
+        assertNull(b2.startSoc)
+        assertEquals(70.0, b2.endSoc!!, 1e-9)
+        assertEquals(80.0, SocLog.apply(a, est[1])!!.startSoc!!, 1e-9)
+    }
+
+    @Test fun missingReadingsChangeNothing() {
+        val old = trip(kwh = 8.28, estimated = true).copy(startSoc = 77.0, endSoc = 59.0)
+        // An older log (e.g. from a backup) without the readings around the trip.
+        assertTrue(SocLog.estimateAll(listOf(SocPoint(1_000, 90.0)), listOf(old), cap).isEmpty())
+        assertTrue(SocLog.estimateAll(emptyList(), listOf(old), cap).isEmpty())
+    }
+
     @Test fun historyValueReplacesTheEstimate() {
         val saved = trip(kwh = 8.28, estimated = true)
         val filled = TripImporter.fillGaps(saved, trip(kwh = 7.1))!!

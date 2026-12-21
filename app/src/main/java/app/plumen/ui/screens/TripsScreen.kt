@@ -365,7 +365,7 @@ private fun TripSheet(g: TripGroup, history: List<app.plumen.db.Trip>, vm: MainV
                 }
             }
             g.fuelL?.let { v -> row { SheetLine(stringResource(R.string.fuel_used), Fmt.litres(v), icon = Ic.fuel) } }
-            if (g.startSoc != null || g.endSoc != null) row { SheetLine(stringResource(R.string.level), "${Fmt.n(g.startSoc)} → ${Fmt.n(g.endSoc)} %", icon = Ic.battery) }
+            if (g.startSoc != null && g.endSoc != null) row { SheetLine(stringResource(R.string.level), "${Fmt.n(g.startSoc)} → ${Fmt.n(g.endSoc)} %", icon = Ic.battery) }
             g.altDiff?.let { v -> row { SheetLine(stringResource(R.string.elevation), (if (v >= 0) "+" else "") + Fmt.n(v) + " m", icon = Ic.mountain) } }
             g.temp?.let { v -> row { SheetLine(stringResource(R.string.row_outside), Fmt.n(v) + " °C", icon = Ic.thermo) } }
             eco?.let { e -> row { SheetLine(stringResource(R.string.efficiency), Fmt.signedPct(e), valueColor = if (e >= 0) p.green else p.red, icon = Ic.leaf) } }
