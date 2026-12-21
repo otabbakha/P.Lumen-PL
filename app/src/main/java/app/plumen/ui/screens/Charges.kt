@@ -36,7 +36,9 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import app.plumen.R
 import app.plumen.db.Charge
+import app.plumen.domain.MyPlaces
 import app.plumen.domain.Stats
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.plumen.ui.Divider
 import app.plumen.ui.Fmt
 import app.plumen.ui.Ic
@@ -57,6 +59,12 @@ fun ChargeSheet(shown: Charge, vm: app.plumen.ui.MainViewModel, onDismiss: () ->
     val charge = c.kind == "charge"
     val samples by androidx.compose.runtime.produceState<List<Pair<Long, Double>>>(emptyList(), shown) { value = vm.repo.chargeSamples(shown) }
     var priceText by remember(shown.id) { mutableStateOf(c.pricePerKwh?.let { Fmt.n(it, 2) } ?: "") }
+    // Where it was charged (plug-in position, seen from Home) and the price the app would use.
+    val places by vm.places.collectAsStateWithLifecycle()
+    val settings by vm.settings.collectAsStateWithLifecycle()
+    val atHome = MyPlaces.atHome(MyPlaces.home(places), c.latitude, c.longitude)
+    val source = MyPlaces.priceSource(c.dc, atHome)
+    val appPrice by androidx.compose.runtime.produceState<Double?>(null, c.dc, atHome, settings) { value = vm.repo.appPrice(c) }
     Sheet(stringResource(if (charge) R.string.charging_session else R.string.refuel), onDismiss) {
         if (charge) {
             app.plumen.ui.Segmented(listOf(false to stringResource(R.string.charge_ac), true to stringResource(R.string.charge_dc)), c.dc == true) { v ->
@@ -75,6 +83,17 @@ fun ChargeSheet(shown: Charge, vm: app.plumen.ui.MainViewModel, onDismiss: () ->
                 else t.toDoubleOrNull()?.takeIf { it >= 0 }?.let { eur -> scope.launch { c = vm.repo.setChargePrice(c, eur) } }
             }, stringResource(R.string.charge_price), number = true)
             Txt(stringResource(R.string.charge_price_note), size = 12, color = p.dim, modifier = Modifier.padding(top = 6.dp, start = 4.dp))
+            if (priceText.isBlank()) appPrice?.let { ap ->
+                val v = Fmt.n(ap, 2) + " €/kWh"
+                Txt(
+                    when (source) {
+                        MyPlaces.Source.HOME -> stringResource(R.string.charge_price_empty_home, v)
+                        MyPlaces.Source.AC_ROAD -> stringResource(R.string.charge_price_empty_ac, v)
+                        MyPlaces.Source.DC -> stringResource(R.string.charge_price_empty_dc, v)
+                    },
+                    size = 12, color = p.dim, modifier = Modifier.padding(top = 2.dp, start = 4.dp),
+                )
+            }
             Spacer(Modifier.height(12.dp))
         }
         if (charge && samples.size >= 2) {
@@ -82,6 +101,9 @@ fun ChargeSheet(shown: Charge, vm: app.plumen.ui.MainViewModel, onDismiss: () ->
             Spacer(Modifier.height(12.dp))
         }
         SheetCard {
+            if (charge && atHome != null) row {
+                SheetLine(stringResource(R.string.charge_place), stringResource(if (atHome) R.string.place_home else R.string.on_the_road), icon = if (atHome) Ic.home else Ic.pin)
+            }
             row { SheetLine(stringResource(if (charge) R.string.plugged_in else R.string.start), Fmt.dateTime(c.startTs), icon = Ic.plug) }
             if (charge) row { SheetLine(stringResource(R.string.unplugged), if (c.running) stringResource(R.string.running) else Fmt.dateTime(c.endTs), icon = Ic.plug) }
             row { SheetLine(stringResource(R.string.level), "${Fmt.n(c.socStart)} → ${Fmt.n(c.socEnd)} %", icon = Ic.battery) }
@@ -107,6 +129,8 @@ fun ChargesSheet(charges: List<Charge>, vm: app.plumen.ui.MainViewModel, onDismi
     val p = P.c
     var open by remember { mutableStateOf<Charge?>(null) }
     val expanded = remember { mutableStateMapOf<Int, Boolean>() }
+    val places by vm.places.collectAsStateWithLifecycle()
+    val home = MyPlaces.home(places)
     val weeks = remember(charges) { Stats.byWeek(charges.sortedByDescending { it.startTs }) { it.startTs } }
     Sheet(stringResource(R.string.all_charges), onDismiss) {
         if (weeks.isEmpty()) Txt(stringResource(R.string.no_charge_yet), color = p.muted, modifier = Modifier.padding(vertical = 16.dp))
@@ -139,7 +163,7 @@ fun ChargesSheet(charges: List<Charge>, vm: app.plumen.ui.MainViewModel, onDismi
             ) {
                 w.items.groupBy { Stats.date(it.startTs) }.forEach { (day, list) ->
                     DayLabel(day)
-                    list.forEach { c -> ChargeEntry(c) { open = c } }
+                    list.forEach { c -> ChargeEntry(c, MyPlaces.atHome(home, c.latitude, c.longitude)) { open = c } }
                 }
             }
         }
@@ -149,12 +173,12 @@ fun ChargesSheet(charges: List<Charge>, vm: app.plumen.ui.MainViewModel, onDismi
 }
 
 /**
- * One session in the week card: round icon (gold ring while charging), time from → to with a
+ * One session in the week card: round icon (home or pin when Home is set; gold ring while charging), time from → to with a
  * "running" pill, a bar from the level before (light) to the level after (green; fuel stays
  * yellow), and energy and cost on the right.
  */
 @Composable
-private fun ChargeEntry(c: Charge, onClick: () -> Unit) {
+private fun ChargeEntry(c: Charge, atHome: Boolean?, onClick: () -> Unit) {
     val p = P.c
     val refuel = c.kind == "refuel"
     val none = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
@@ -166,7 +190,7 @@ private fun ChargeEntry(c: Charge, onClick: () -> Unit) {
         Box(
             Modifier.size(34.dp).clip(CircleShape).border(1.5.dp, if (c.running) p.gold else p.border, CircleShape),
             contentAlignment = Alignment.Center,
-        ) { Icon(if (refuel) Ic.fuel else Ic.bolt, null, tint = if (c.running) p.gold else p.muted, modifier = Modifier.size(17.dp)) }
+        ) { Icon(when { refuel -> Ic.fuel; atHome == true -> Ic.home; atHome == false -> Ic.pin; else -> Ic.bolt }, null, tint = if (c.running) p.gold else p.muted, modifier = Modifier.size(17.dp)) }
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {

@@ -436,7 +436,7 @@ fun ChipFlow(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
 @Composable
 fun ListRow(
     icon: ImageVector?, title: String, value: String? = null, sub: String? = null,
-    valueColor: Color = P.c.muted, chevron: Boolean = true, onClick: (() -> Unit)? = null,
+    valueColor: Color = P.c.muted, chevron: Boolean = true, dimmed: Boolean = false, onClick: (() -> Unit)? = null,
 ) {
     val p = P.c
     Row(
@@ -448,11 +448,11 @@ fun ListRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (icon != null) {
-            Icon(icon, null, tint = p.muted, modifier = Modifier.size(20.dp))
+            Icon(icon, null, tint = if (dimmed) p.dim else p.muted, modifier = Modifier.size(20.dp))
             Spacer(Modifier.width(14.dp))
         }
         Column(Modifier.weight(1f)) {
-            Txt(title, size = 15, maxLines = 1)
+            Txt(title, size = 15, maxLines = 1, color = if (dimmed) p.dim else p.text)
             if (sub != null) Txt(sub, size = 12, color = p.dim, maxLines = 2)
         }
         if (value != null) Txt(value, size = 14, color = valueColor, maxLines = 1)

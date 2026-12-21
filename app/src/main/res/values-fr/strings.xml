@@ -339,7 +339,6 @@
     <string name="by_temperature_hint">Moyenne en kWh/100 km selon la température extérieure (°C), trajets de 5 km ou plus.</string>
     <string name="by_temperature_hint_fuel">Moyenne en L/100 km selon la température extérieure (°C), trajets de 5 km ou plus.</string>
     <string name="all_time">Tout</string>
-    <string name="electricity">Électricité</string>
     <string name="fuel_kind">Carburant</string>
     <string name="price_fixed">Fixe</string>
     <string name="price_tariff">Tarif HP/HC</string>
@@ -586,7 +585,6 @@
     <string name="price_dynamic_country">Les prix dynamiques ne sont disponibles que pour l\'Allemagne et l\'Autriche. Dans les autres pays, P.Lumen afficherait les prix allemands : choisissez plutôt « Fixe » ou « Tarif HP/HC ».</string>
     <string name="your_car">Votre voiture</string>
     <string name="price_dc">Prix DC par défaut (€/kWh)</string>
-    <string name="price_dc_note">Utilisé pour la recharge rapide (DC). Vous pouvez le modifier pour chaque recharge.</string>
     <string name="charge_ac">AC</string>
     <string name="charge_dc">DC</string>
     <string name="charge_kind_note">Détecté automatiquement. Appuyez pour le modifier.</string>
@@ -678,4 +676,16 @@
     <string name="terms_update_body">Pour la carte et le planificateur d\'itinéraire, P.Lumen utilise désormais d\'autres services OpenStreetMap.</string>
     <string name="terms_update_read">Lire</string>
     <string name="ok">OK</string>
+    <string name="price_at_home">Au domicile</string>
+    <string name="on_the_road">En déplacement</string>
+    <string name="price_home_note">S\'applique uniquement lorsque votre voiture se recharge au domicile (dans un rayon d\'environ 200 m). Il en va de même pour evcc.</string>
+    <string name="price_set_home">Définissez votre domicile pour que le prix domicile ne s\'applique que là</string>
+    <string name="price_ac_road">Prix AC par défaut (€/kWh)</string>
+    <string name="price_road_note">Utilisés pour chaque recharge hors du domicile. Vous pouvez modifier les deux à chaque recharge.</string>
+    <string name="charge_place">Lieu</string>
+    <string name="charge_price_empty_home">Vide : prix domicile, %1$s.</string>
+    <string name="charge_price_empty_ac">Vide : prix AC par défaut en déplacement, %1$s.</string>
+    <string name="charge_price_empty_dc">Vide : prix DC par défaut, %1$s.</string>
+    <string name="depart_only_home">Uniquement au domicile</string>
+    <string name="depart_only_home_sub">Disponible lorsque votre voiture est garée au domicile.</string>
 </resources>

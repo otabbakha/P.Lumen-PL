@@ -295,12 +295,20 @@ fun VehicleScreen(vm: MainViewModel, openSettings: (SettingsPage) -> Unit) {
         // ---- quiet list; rows with › open a sheet
         Spacer(Modifier.height(18.dp))
         Card(padding = 8.dp) {
+            // Seen from Home (Settings › Map › My places): null when Home is not set.
+            val places by vm.places.collectAsStateWithLifecycle()
+            val atHome = app.plumen.domain.MyPlaces.atHome(app.plumen.domain.MyPlaces.home(places), s?.latitude, s?.longitude)
             if (s?.latitude != null) {
-                ListRow(Ic.pin, stringResource(R.string.row_location), value = stringResource(R.string.show)) { sheet = VSheet.LOCATION }
+                ListRow(Ic.pin, stringResource(R.string.row_location), value = stringResource(if (atHome == true) R.string.place_home else R.string.show)) { sheet = VSheet.LOCATION }
                 Divider()
             }
             if (electric) {
-                ListRow(
+                // Plan departure charges at Home: away from Home the row rests (a saved plan stays).
+                if (atHome == false) ListRow(
+                    Ic.calendar, stringResource(R.string.row_depart), value = stringResource(R.string.depart_only_home),
+                    sub = stringResource(R.string.depart_only_home_sub), valueColor = P.c.dim, chevron = false, dimmed = true,
+                )
+                else ListRow(
                     Ic.calendar, stringResource(R.string.row_depart),
                     value = departure?.let { departLabel(it.departTs) } ?: stringResource(R.string.off),
                 ) { sheet = VSheet.DEPART }

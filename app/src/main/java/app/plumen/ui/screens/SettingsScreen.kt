@@ -180,7 +180,7 @@ fun SettingsScreen(vm: MainViewModel, page: SettingsPage?, active: Boolean, navi
                     SettingsPage.CLOUD -> CloudPage(vm)
                     SettingsPage.VEHICLE -> VehiclePage(vm)
                     SettingsPage.WEATHER -> { val st by vm.settings.collectAsStateWithLifecycle(); WeatherSettings(vm, st) }
-                    SettingsPage.PRICES -> PricesPage(vm)
+                    SettingsPage.PRICES -> PricesPage(vm) { navigate(it) }
                     SettingsPage.BATTERY -> BatteryPage(vm)
                     SettingsPage.NOTIFICATIONS -> NotificationsPage(vm)
                     SettingsPage.APP -> AppPage(vm)
@@ -552,7 +552,7 @@ private fun VehiclePage(vm: MainViewModel) {
 // ---------------- prices ----------------
 
 @Composable
-private fun PricesPage(vm: MainViewModel) {
+private fun PricesPage(vm: MainViewModel, open: (SettingsPage) -> Unit) {
     val p = P.c
     val s by vm.settings.collectAsStateWithLifecycle()
     val ctx = LocalContext.current
@@ -572,6 +572,9 @@ private fun PricesPage(vm: MainViewModel) {
     val fromTitle = stringResource(R.string.low_from_title)
     val toTitle = stringResource(R.string.low_to_title)
     var dc by remember { mutableStateOf(Fmt.n(s.dcPrice, 2)) }
+    var ac by remember { mutableStateOf(Fmt.n(s.acPrice, 2)) }
+    val places by vm.places.collectAsStateWithLifecycle()
+    val homeSet = app.plumen.domain.MyPlaces.home(places) != null
     // Which prices matter depends on the powertrain: preset from the car, changeable here.
     val status by vm.status.collectAsStateWithLifecycle()
     val reported = status?.powertrain ?: Powertrain.ELECTRIC
@@ -586,7 +589,7 @@ private fun PricesPage(vm: MainViewModel) {
     ) { v -> vm.update { it.copy(priceDrive = v.takeIf { d -> d != reported }) } }
     Spacer(Modifier.height(16.dp))
     if (electric) {
-    SectionLabel(stringResource(R.string.electricity))
+    SectionLabel(stringResource(R.string.price_at_home))
     // Source: manual prices or evcc (home Wi-Fi only; manual prices stay as the fallback)
     Segmented(listOf(false to stringResource(R.string.source_manual), true to "evcc"), s.evccOn) { v -> vm.update { it.copy(evccOn = v) } }
     Spacer(Modifier.height(10.dp))
@@ -628,12 +631,20 @@ private fun PricesPage(vm: MainViewModel) {
         }
     }
     }
-    Spacer(Modifier.height(10.dp))
-    Card {
-        Field(dc, { v -> dc = v; num(v)?.let { d -> vm.update { it.copy(dcPrice = d) } } }, stringResource(R.string.price_dc), number = true)
-        Spacer(Modifier.height(8.dp))
-        Txt(stringResource(R.string.price_dc_note), size = 12, color = p.dim)
+    // Home price and evcc count only at Home; without Home everything stays as before.
+    if (homeSet) HintLine(Ic.home, stringResource(R.string.price_home_note))
+    else {
+        Spacer(Modifier.height(10.dp))
+        Card(padding = 8.dp) { ListRow(Ic.home, stringResource(R.string.price_set_home)) { open(SettingsPage.PLACES) } }
     }
+    Spacer(Modifier.height(16.dp))
+    SectionLabel(stringResource(R.string.on_the_road))
+    Card {
+        Field(ac, { v -> ac = v; num(v)?.let { d -> vm.update { it.copy(acPrice = d) } } }, stringResource(R.string.price_ac_road), number = true)
+        Spacer(Modifier.height(10.dp))
+        Field(dc, { v -> dc = v; num(v)?.let { d -> vm.update { it.copy(dcPrice = d) } } }, stringResource(R.string.price_dc), number = true)
+    }
+    HintLine(Ic.pin, stringResource(R.string.price_road_note))
     Spacer(Modifier.height(16.dp))
     }
     if (fuelled) {
@@ -657,6 +668,17 @@ private fun PricesPage(vm: MainViewModel) {
         }
     }
     Txt(stringResource(R.string.pref_networks_note), size = 12, color = p.dim, modifier = Modifier.padding(top = 8.dp, start = 4.dp))
+}
+
+/** Small note under a card, with a line icon in front. */
+@Composable
+private fun HintLine(icon: androidx.compose.ui.graphics.vector.ImageVector, text: String) {
+    val p = P.c
+    Row(Modifier.padding(top = 8.dp, start = 4.dp), verticalAlignment = Alignment.Top) {
+        Icon(icon, null, tint = p.dim, modifier = Modifier.size(16.dp).padding(top = 1.dp))
+        Spacer(Modifier.width(8.dp))
+        Txt(text, size = 12, color = p.dim, modifier = Modifier.weight(1f))
+    }
 }
 
 // ---------------- battery & energy ----------------
