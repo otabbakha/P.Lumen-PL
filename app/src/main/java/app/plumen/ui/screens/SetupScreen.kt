@@ -50,6 +50,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -84,7 +86,7 @@ import kotlinx.coroutines.launch
 import java.io.File
 
 /** Version of the terms the user accepts in the setup; raise it when the terms change. */
-const val TERMS_VERSION = 2
+const val TERMS_VERSION = 3
 
 private enum class Step { SPLASH, WELCOME, CAR, LOGO, TERMS, ACCOUNT, PICTURE, CHARGING, DONE }
 
@@ -402,20 +404,83 @@ private fun TermLine(icon: ImageVector, text: String) {
     }
 }
 
-/** Full terms of use and privacy policy (English, bundled with the app). */
+/**
+ * Full terms of use and privacy policy (English, bundled with the app). [atServices]: opened from the
+ * update notice; starts at "Services the app contacts", and lines starting with "+ " (new in this
+ * version) get a gold dot.
+ */
 @Composable
-fun LegalSheet(onDismiss: () -> Unit) {
+fun LegalSheet(atServices: Boolean = false, onDismiss: () -> Unit) {
     val p = P.c
     val ctx = LocalContext.current
     val text = remember { runCatching { ctx.resources.openRawResource(R.raw.legal).bufferedReader().use { it.readText() } }.getOrDefault("") }
-    Sheet(stringResource(R.string.terms_title), onDismiss) {
+    val scroll = rememberScrollState()
+    var servicesY by remember { mutableStateOf<Int?>(null) }
+    LaunchedEffect(servicesY) { if (atServices) servicesY?.let { scroll.animateScrollTo(it) } }
+    Sheet(stringResource(R.string.terms_title), onDismiss, scroll) {
         text.split("\n\n").forEach { block ->
             val b = block.trim()
-            if (b.startsWith("# ")) {
-                Spacer(Modifier.height(6.dp))
-                Txt(b.removePrefix("# "), size = 17, weight = FontWeight.SemiBold)
-            } else Txt(b, size = 13, color = p.muted)
+            when {
+                b.startsWith("# ") -> {
+                    Spacer(Modifier.height(6.dp))
+                    Txt(b.removePrefix("# "), size = 17, weight = FontWeight.SemiBold)
+                }
+                b.lines().any { it.startsWith("- ") || it.startsWith("+ ") } -> Column(
+                    Modifier.onGloballyPositioned { if (b.startsWith(SERVICES)) servicesY = it.positionInParent().y.toInt() },
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    b.lines().forEach { line ->
+                        // New services get a gold dot only when opened from the update notice.
+                        val bullet = line.startsWith("- ") || line.startsWith("+ ")
+                        val new = atServices && line.startsWith("+ ")
+                        if (bullet) Row(verticalAlignment = Alignment.Top) {
+                            Box(Modifier.width(14.dp).padding(top = 6.dp)) {
+                                if (new) Box(Modifier.size(8.dp).clip(CircleShape).background(p.gold))
+                                else Box(Modifier.padding(start = 2.dp).size(4.dp).clip(CircleShape).background(p.muted))
+                            }
+                            Txt(line.substring(2), size = 13, color = p.muted, modifier = Modifier.weight(1f))
+                        } else Txt(line, size = 13, color = p.muted)
+                    }
+                }
+                else -> Txt(b, size = 13, color = p.muted)
+            }
             Spacer(Modifier.height(10.dp))
+        }
+    }
+}
+
+/** First words of the services block in legal.txt. */
+private const val SERVICES = "Services the app contacts"
+
+/**
+ * Shown once to existing users when the terms changed (accepted version older than [TERMS_VERSION]).
+ * New users accept the current version in the setup assistant. Read and OK both count as read;
+ * a tap beside the card does not close it.
+ */
+@Composable
+fun TermsUpdateDialog(vm: MainViewModel) {
+    val p = P.c
+    var read by remember { mutableStateOf(false) }
+    val accept = { vm.update { it.copy(termsAccepted = TERMS_VERSION) } }
+    if (read) { LegalSheet(atServices = true) { read = false; accept() }; return }
+    androidx.compose.ui.window.Dialog(
+        onDismissRequest = {},
+        properties = androidx.compose.ui.window.DialogProperties(dismissOnBackPress = false, dismissOnClickOutside = false),
+    ) {
+        val shape = RoundedCornerShape(28.dp)
+        Column(
+            Modifier.fillMaxWidth().clip(shape).background(p.card).border(1.dp, p.border.copy(alpha = 0.6f), shape).padding(22.dp),
+        ) {
+            Icon(Ic.shield, null, tint = p.gold, modifier = Modifier.size(28.dp))
+            Spacer(Modifier.height(12.dp))
+            Txt(stringResource(R.string.terms_update_title), size = 20, weight = FontWeight.SemiBold)
+            Spacer(Modifier.height(6.dp))
+            Txt(stringResource(R.string.terms_update_body), size = 14, color = p.muted)
+            Spacer(Modifier.height(18.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                PButton(stringResource(R.string.terms_update_read), Modifier.weight(1f)) { read = true }
+                PButton(stringResource(R.string.ok), Modifier.weight(1f), selected = true) { accept() }
+            }
         }
     }
 }

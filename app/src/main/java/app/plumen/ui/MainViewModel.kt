@@ -499,6 +499,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun update(block: (AppSettings) -> AppSettings) = repo.settings.update(block)
 
+    /** Home, Work and own places for the map (Settings › Map › My places). */
+    val places: StateFlow<List<app.plumen.domain.MyPlace>> = repo.places
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    fun savePlace(p: app.plumen.domain.MyPlace) { viewModelScope.launch { repo.savePlace(p) } }
+    fun deletePlace(id: String) { viewModelScope.launch { repo.deletePlace(id) } }
+
     suspend fun raw(key: String): String? = withContext(Dispatchers.IO) { repo.kv(key) }
 
     /** Logo candidates for [brand] from Wikimedia Commons (thumbnail URLs, PNG renderings of SVGs included). */

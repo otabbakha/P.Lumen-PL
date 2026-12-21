@@ -610,7 +610,7 @@ fun weatherIcon(sky: Sky, day: Boolean) = when (sky) {
 
 /** True when the system turned animations off (developer options or accessibility "remove animations"). */
 @Composable
-private fun rememberAnimationsOff(): Boolean {
+internal fun rememberAnimationsOff(): Boolean {
     val ctx = LocalContext.current
     return remember {
         android.provider.Settings.Global.getFloat(ctx.contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f

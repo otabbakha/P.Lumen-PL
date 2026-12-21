@@ -18,6 +18,7 @@ import kotlin.math.PI
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.translate
@@ -220,6 +221,8 @@ fun PLumenRoot(vm: MainViewModel) {
             if (t.good == true) openSettings(SettingsPage.UPDATES)
         }
         if (locked) LockCover()
+        // Changed terms: shown once to people who accepted an older version.
+        else if (settings.termsAccepted < app.plumen.ui.screens.TERMS_VERSION) app.plumen.ui.screens.TermsUpdateDialog(vm)
     }
 }
 
@@ -406,7 +409,55 @@ private fun TabIcon(t: Tab, tint: Color, a: Float) {
                 }
             }
         }
+        Tab.MAP -> {
+            val parser = { d: String -> androidx.compose.ui.graphics.vector.PathParser().parsePathString(d).toPath() }
+            val sheet = androidx.compose.runtime.remember { parser(MAP_SHEET) }
+            val pin = androidx.compose.runtime.remember { parser(MAP_PIN) }
+            val still = rememberAnimationsOff()
+            androidx.compose.foundation.Canvas(Modifier.size(22.dp)) {
+                val u = size.width / 24f
+                val m = if (still) MapMotion.REST else mapMotion(a)
+                scale(u, u, pivot = androidx.compose.ui.geometry.Offset.Zero) {
+                    val thin = androidx.compose.ui.graphics.drawscope.Stroke(2f, cap = androidx.compose.ui.graphics.StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round)
+                    val pinNow = androidx.compose.ui.graphics.Path().apply { addPath(pin, androidx.compose.ui.geometry.Offset(0f, m.pinY)) }
+                    // The pin hides the map lines behind it, whatever the bar or pill colour is.
+                    clipPath(pinNow, androidx.compose.ui.graphics.ClipOp.Difference) {
+                        translate(0f, m.mapY) {
+                            scale(1f, m.mapScaleY, pivot = androidx.compose.ui.geometry.Offset(12f, 21f)) { drawPath(sheet, tint, style = thin) }
+                        }
+                    }
+                    if (m.pinAlpha > 0f) {
+                        drawPath(pinNow, tint, alpha = m.pinAlpha, style = thin)
+                        drawCircle(tint, 1.5f, androidx.compose.ui.geometry.Offset(12f, 7.6f + m.pinY), alpha = m.pinAlpha, style = thin)
+                    }
+                }
+            }
+        }
         else -> Icon(t.icon, null, tint = tint, modifier = Modifier.size(22.dp).tabMotion(t, a))
+    }
+}
+
+private const val MAP_SHEET = "M3 11l5-2 6 2 5-2v10l-5 2-6-2-5 2zM8 9v10M14 11v10"
+private const val MAP_PIN = "M12 14.5s-4.2-3.6-4.2-6.8a4.2 4.2 0 0 1 8.4 0c0 3.2-4.2 6.8-4.2 6.8z"
+
+/** Map tab: the pin drops onto the map, which gives way under it and springs back. */
+internal data class MapMotion(val pinY: Float, val pinAlpha: Float, val mapY: Float, val mapScaleY: Float) {
+    companion object { val REST = MapMotion(0f, 1f, 0f, 1f) }
+}
+
+/** Keyframes of the map tab at progress [a] (0..1 of 900 ms, 1 = at rest). */
+internal fun mapMotion(a: Float): MapMotion {
+    if (a >= 1f) return MapMotion.REST
+    fun seg(from: Float, to: Float) = FastOutSlowInEasing.transform(((a - from) / (to - from)).coerceIn(0f, 1f))
+    fun lerp(x: Float, y: Float, t: Float) = x + (y - x) * t
+    return when {
+        a < 0.47f -> {
+            val t = androidx.compose.animation.core.EaseIn.transform(a / 0.47f)
+            MapMotion(lerp(-15f, 0f, t), t, 0f, 1f)
+        }
+        a < 0.64f -> { val t = seg(0.47f, 0.64f); MapMotion(lerp(0f, 2f, t), 1f, lerp(0f, 1.5f, t), lerp(1f, 0.92f, t)) }
+        a < 0.80f -> { val t = seg(0.64f, 0.80f); MapMotion(lerp(2f, -1.5f, t), 1f, lerp(1.5f, -1f, t), lerp(0.92f, 1.02f, t)) }
+        else -> { val t = seg(0.80f, 1f); MapMotion(lerp(-1.5f, 0f, t), 1f, lerp(-1f, 0f, t), lerp(1.02f, 1f, t)) }
     }
 }
 
@@ -438,8 +489,7 @@ private fun Modifier.tabMotion(t: Tab, a: Float): Modifier {
         Tab.TRIPS -> drawWithContent {
             clipRect(right = size.width * FastOutSlowInEasing.transform((a / 0.8f).coerceIn(0f, 1f))) { this@drawWithContent.drawContent() }
         }
-        // The map unfolds.
-        Tab.MAP -> graphicsLayer { scaleX = 0.4f + 0.6f * EaseOutBack.transform(a) }
+        Tab.MAP -> this   // drawn in TabIcon
         // The gear turns.
         Tab.SETTINGS -> graphicsLayer { rotationZ = 180f * FastOutSlowInEasing.transform(a) }
     }

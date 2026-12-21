@@ -97,6 +97,7 @@ enum class SettingsPage(val title: Int) {
     VEHICLE(R.string.set_vehicle), WEATHER(R.string.weather), PRICES(R.string.set_prices), BATTERY(R.string.set_battery),
     NOTIFICATIONS(R.string.set_notifications), APP(R.string.set_app), UPDATES(R.string.set_updates), ABOUT(R.string.set_about),
     BACKUP(R.string.set_backup), SECURITY(R.string.set_security), ANDROID_AUTO(R.string.set_android_auto),
+    PLACES(R.string.set_places),
 }
 
 /**
@@ -188,6 +189,7 @@ fun SettingsScreen(vm: MainViewModel, page: SettingsPage?, active: Boolean, navi
                     SettingsPage.BACKUP -> BackupPage(vm)
                     SettingsPage.SECURITY -> SecurityPage(vm)
                     SettingsPage.ANDROID_AUTO -> AndroidAutoPage(vm) { navigate(it) }
+                    SettingsPage.PLACES -> PlacesPage(vm)
                 }
                 BottomBarSpace()
             }
@@ -256,6 +258,12 @@ private fun SettingsMenu(vm: MainViewModel, navigate: (SettingsPage) -> Unit) {
             value = if (upd.release != null) stringResource(R.string.update_available) else BuildConfig.VERSION_NAME,
             valueColor = if (upd.release != null) p.gold else p.muted,
         ) { navigate(SettingsPage.UPDATES) }
+    }
+    Spacer(Modifier.height(16.dp))
+    SectionLabel(stringResource(R.string.set_map))
+    Card(padding = 8.dp) {
+        val places by vm.places.collectAsStateWithLifecycle()
+        ListRow(Ic.pin, stringResource(R.string.set_places), value = places.size.takeIf { it > 0 }?.toString()) { navigate(SettingsPage.PLACES) }
     }
     Spacer(Modifier.height(12.dp))
     Card(padding = 8.dp) {
@@ -976,6 +984,7 @@ private fun AboutPage(vm: MainViewModel) {
     Spacer(Modifier.height(14.dp))
     val ctxR = LocalContext.current
     var support by remember { mutableStateOf(false) }
+    var legal by remember { mutableStateOf(false) }
     // The report lists the car's contract services (which remote functions it has); read them once here.
     LaunchedEffect(Unit) { if (!vm.repo.demo) vm.repo.rightsIfStale() }
     Card(padding = 8.dp) {
@@ -990,8 +999,11 @@ private fun AboutPage(vm: MainViewModel) {
             Divider()
             ListRow(Ic.heart, stringResource(R.string.support)) { support = true }
         }
+        Divider()
+        ListRow(Ic.doc, stringResource(R.string.terms_title)) { legal = true }
     }
     if (support) SupportSheet { support = false }
+    if (legal) LegalSheet { legal = false }
     val ctx = LocalContext.current
     var crash by remember { mutableStateOf(app.plumen.core.CrashLog.read(ctx)) }
     crash?.let { text ->

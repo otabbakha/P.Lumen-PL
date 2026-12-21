@@ -661,4 +661,22 @@
     <string name="hidden">Hidden</string>
     <string name="horn_lights_sub">Your car didn\'t respond twice</string>
     <string name="show_again">Show again</string>
+    <string name="set_map">Map</string>
+    <string name="set_places">My places</string>
+    <string name="place_home">Home</string>
+    <string name="place_work">Work</string>
+    <string name="place_not_set">Not set</string>
+    <string name="place_yours">Your places</string>
+    <string name="place_add">Add place</string>
+    <string name="place_note">Stays only on your phone and is part of the backup.</string>
+    <string name="place_new">New place</string>
+    <string name="place_name">Name</string>
+    <string name="place_fixed">fixed</string>
+    <string name="place_address">Address</string>
+    <string name="place_use_car">Use car\'s current position</string>
+    <string name="place_delete">Delete</string>
+    <string name="terms_update_title">Privacy policy updated</string>
+    <string name="terms_update_body">For the map and route planner, P.Lumen now uses more OpenStreetMap services.</string>
+    <string name="terms_update_read">Read</string>
+    <string name="ok">OK</string>
 </resources>
