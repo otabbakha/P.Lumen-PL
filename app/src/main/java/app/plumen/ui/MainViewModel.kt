@@ -243,28 +243,47 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /**
      * Saves a departure plan: the car gets the charging start as its delayed start time (or
      * starts at once when there is no time to wait); the plan is kept only when the car accepted.
+     * The car's own delayed-charging setting is remembered and put back after the departure.
      */
-    fun saveDeparture(plan: app.plumen.domain.DeparturePlan) {
-        val keep: () -> Unit = {
+    fun saveDeparture(plan: app.plumen.domain.DeparturePlan) = viewModelScope.launch {
+        val old = withContext(Dispatchers.IO) { repo.storedDeparture() }
+        val s = status.value
+        // What to put back later: from an earlier plan that already changed it, else the car's state now.
+        val base = if (old?.delayedSet == true) plan.copy(prevDelayed = old.prevDelayed, prevHour = old.prevHour, prevMinute = old.prevMinute)
+        else {
+            val (h, m) = app.plumen.remote.RemoteControl.delayedTime(s)
+            plan.copy(prevDelayed = settings.value.delayedStart ?: app.plumen.remote.RemoteControl.hasDelayedTime(s), prevHour = h, prevMinute = m)
+        }
+        val keep: (app.plumen.domain.DeparturePlan) -> Unit = { p ->
             viewModelScope.launch {
-                withContext(Dispatchers.IO) { repo.saveDeparture(plan) }
-                _departure.value = plan
+                withContext(Dispatchers.IO) { repo.saveDeparture(p) }
+                _departure.value = p
                 say(R.string.msg_depart_saved)
             }
         }
         val start = plan.startTs
         val now = System.currentTimeMillis() / 1000
         when {
-            start == null -> keep()
-            start <= now + 120 -> send(Command.CHARGE_START) { keep() }
+            start == null -> {
+                // No charging needed: an earlier plan's change goes back now.
+                if (old?.delayedSet == true) withContext(Dispatchers.IO) { repo.restoreDelayed(old) }
+                keep(base.copy(delayedSet = false))
+            }
+            start <= now + 120 -> send(Command.CHARGE_START) { keep(base.copy(delayedSet = true)) }
             else -> {
                 val t = java.time.Instant.ofEpochSecond(start).atZone(app.plumen.domain.Stats.zone)
-                send(Command.CHARGE_STOP, delayedAt = t.hour to t.minute) { update { it.copy(delayedStart = true) }; keep() }
+                send(Command.CHARGE_STOP, delayedAt = t.hour to t.minute) { update { it.copy(delayedStart = true) }; keep(base.copy(delayedSet = true)) }
             }
         }
     }
 
+    /** Removes the plan and puts the car's delayed charging back as it was. */
     fun removeDeparture() = viewModelScope.launch {
+        val old = withContext(Dispatchers.IO) { repo.storedDeparture() }
+        if (old?.delayedSet == true && !withContext(Dispatchers.IO) { repo.restoreDelayed(old) }) {
+            say(R.string.msg_command_failed, "")
+            return@launch
+        }
         withContext(Dispatchers.IO) { repo.saveDeparture(null) }
         _departure.value = null
         say(R.string.msg_depart_removed)

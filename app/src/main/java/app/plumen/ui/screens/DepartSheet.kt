@@ -101,7 +101,8 @@ fun DepartSheet(vm: MainViewModel, ready: Boolean, needSetup: () -> Unit, onDism
                     else -> ListRow(
                         Ic.bolt,
                         if (start <= now + 120) stringResource(R.string.depart_charge_now) else stringResource(R.string.depart_charge_at, Fmt.time(start)),
-                        sub = stringResource(R.string.depart_charge_sub, Fmt.pct(plan.fromSoc), Fmt.pct(target.toDouble()), Fmt.time(plan.readyTs)),
+                        sub = plan.reachSoc?.let { stringResource(R.string.depart_charge_short, Fmt.pct(plan.fromSoc), Fmt.pct(it)) }
+                            ?: stringResource(R.string.depart_charge_sub, Fmt.pct(plan.fromSoc), Fmt.pct(target.toDouble()), Fmt.time(plan.readyTs)),
                         chevron = false,
                     )
                 }
@@ -116,6 +117,9 @@ fun DepartSheet(vm: MainViewModel, ready: Boolean, needSetup: () -> Unit, onDism
                     )
                 }
             }
+        }
+        plan.reachSoc?.let { r ->
+            Txt(stringResource(R.string.depart_too_short, Fmt.pct(r)), size = 12, color = p.yellow, modifier = Modifier.padding(top = 8.dp, start = 4.dp))
         }
         Spacer(Modifier.height(16.dp))
         PButton(stringResource(R.string.depart_save), Modifier.fillMaxWidth(), icon = Ic.check) {

@@ -479,11 +479,33 @@ class Repository(
     // ---------------- departure plan ----------------
 
     /** The planned departure of the selected car, until one hour after it. */
-    suspend fun departure(): app.plumen.domain.DeparturePlan? {
+    suspend fun departure(): app.plumen.domain.DeparturePlan? =
+        storedDeparture()?.takeIf { it.departTs + 3600 > System.currentTimeMillis() / 1000 }
+
+    /** The stored plan, also after its departure (it may still have a setting to put back). */
+    suspend fun storedDeparture(): app.plumen.domain.DeparturePlan? {
         val raw = kv("depart:$vehicleId").orEmpty()
         if (raw.isEmpty()) return null
-        val p = runCatching { AppJson.decodeFromString(app.plumen.domain.DeparturePlan.serializer(), raw) }.getOrNull() ?: return null
-        return p.takeIf { it.departTs + 3600 > System.currentTimeMillis() / 1000 }
+        return runCatching { AppJson.decodeFromString(app.plumen.domain.DeparturePlan.serializer(), raw) }.getOrNull()
+    }
+
+    /**
+     * Puts the car's delayed charging back to how it was before [plan] changed it: the old start
+     * time, or delayed charging off when there was none. True when nothing (more) is to be done.
+     */
+    suspend fun restoreDelayed(plan: app.plumen.domain.DeparturePlan): Boolean {
+        if (!plan.delayedSet) return true
+        val r = if (plan.prevDelayed) send(Command.CHARGE_STOP, delayedAt = plan.prevHour to plan.prevMinute) else send(Command.CHARGE_START)
+        if (r.ok) settings.update { it.copy(delayedStart = plan.prevDelayed) }
+        return r.ok
+    }
+
+    /** After the departure: restore the car's own delayed charging once (called by the poll and an alarm). */
+    suspend fun finishDeparture() {
+        val plan = storedDeparture() ?: return
+        if (!plan.delayedSet || System.currentTimeMillis() / 1000 < plan.departTs) return
+        if (remote.block != app.plumen.remote.RemoteBlock.NONE) return
+        if (restoreDelayed(plan)) putKv("depart:$vehicleId", AppJson.encodeToString(app.plumen.domain.DeparturePlan.serializer(), plan.copy(delayedSet = false)))
     }
 
     /** Saves (or with null removes) the departure plan and sets the phone alarms for it. */

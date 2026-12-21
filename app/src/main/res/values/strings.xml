@@ -639,6 +639,8 @@
     <string name="depart_charge_at">Start charging at %1$s</string>
     <string name="depart_charge_now">Start charging right away</string>
     <string name="depart_charge_sub">%1$s → %2$s, ready by %3$s</string>
+    <string name="depart_charge_short">%1$s → about %2$s by departure</string>
+    <string name="depart_too_short">Not enough time: by departure the battery reaches about %1$s.</string>
     <string name="depart_no_charge">No charging needed</string>
     <string name="depart_no_charge_sub">The battery is already at %1$s.</string>
     <string name="depart_no_level">Battery level not known yet</string>
@@ -647,7 +649,7 @@
     <string name="depart_climate_sub_plain">Ready at departure</string>
     <string name="depart_save">Save plan</string>
     <string name="depart_remove">Remove plan</string>
-    <string name="depart_note">Works only while the car is plugged in. Times follow your charge limit and the cheaper tariff hours if set.</string>
+    <string name="depart_note">Charging works only while the car is plugged in. Times follow your charge limit and the cheaper tariff hours if set.</string>
     <string name="msg_depart_saved">Departure plan saved</string>
     <string name="msg_depart_removed">Departure plan removed</string>
     <string name="msg_hidden_no_reply">Your car didn\'t respond twice, so the button is now hidden. You can show it again under Settings › Vehicle image and logo.</string>

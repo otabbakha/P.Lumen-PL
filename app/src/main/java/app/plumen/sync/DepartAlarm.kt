@@ -18,15 +18,19 @@ import kotlinx.coroutines.launch
 object DepartAlarm {
     const val ACTION_CHARGE = "app.plumen.DEPART_CHARGE"
     const val ACTION_CLIMATE = "app.plumen.DEPART_CLIMATE"
+    const val ACTION_FINISH = "app.plumen.DEPART_FINISH"
 
     fun schedule(ctx: Context, plan: DeparturePlan?) {
         val am = ctx.getSystemService(AlarmManager::class.java) ?: return
         am.cancel(pending(ctx, ACTION_CHARGE))
         am.cancel(pending(ctx, ACTION_CLIMATE))
+        am.cancel(pending(ctx, ACTION_FINISH))
         if (plan == null) return
         val now = System.currentTimeMillis() / 1000
         plan.startTs?.takeIf { it > now + 60 }?.let { am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, it * 1000, pending(ctx, ACTION_CHARGE)) }
         plan.climateTs?.takeIf { it > now }?.let { am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, it * 1000, pending(ctx, ACTION_CLIMATE)) }
+        // Shortly after departure: put the car's own delayed charging back (the poll does it too).
+        if (plan.delayedSet) am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, (maxOf(plan.departTs, now) + 300) * 1000, pending(ctx, ACTION_FINISH))
     }
 
     private fun pending(ctx: Context, action: String): PendingIntent = PendingIntent.getBroadcast(
@@ -57,6 +61,7 @@ class DepartReceiver : BroadcastReceiver() {
                     DepartAlarm.ACTION_CLIMATE -> if (plan?.precondition == true && plan.climateTs != null && now >= plan.climateTs - 600 && now < plan.departTs) {
                         repo.send(Command.CLIMATE_ON)
                     }
+                    DepartAlarm.ACTION_FINISH -> repo.finishDeparture()
                 }
             } finally {
                 done.finish()
@@ -72,7 +77,7 @@ class DepartBootReceiver : BroadcastReceiver() {
         val app = context.applicationContext as PLumenApp
         val done = goAsync()
         app.appScope.launch {
-            try { DepartAlarm.schedule(context, app.repository.departure()) } finally { done.finish() }
+            try { DepartAlarm.schedule(context, app.repository.storedDeparture()) } finally { done.finish() }
         }
     }
 }

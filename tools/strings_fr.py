@@ -651,7 +651,9 @@ FR = {
 'depart_climate_sub_plain': 'Prête au départ',
 'depart_save': 'Enregistrer le plan',
 'depart_remove': 'Supprimer le plan',
-'depart_note': 'Fonctionne uniquement lorsque la voiture est branchée. Les horaires suivent votre limite de charge et, si elles sont définies, les heures creuses.',
+'depart_note': 'La recharge ne fonctionne que si la voiture est branchée. Les horaires suivent votre limite de charge et, si elles sont définies, les heures creuses.',
 'msg_depart_saved': 'Plan de départ enregistré',
 'msg_depart_removed': 'Plan de départ supprimé',
+'depart_charge_short': '%1$s → environ %2$s au départ',
+'depart_too_short': 'Pas assez de temps\xa0: au départ, la batterie atteindra environ %1$s.',
 }

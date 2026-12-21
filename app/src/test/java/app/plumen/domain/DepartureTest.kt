@@ -50,4 +50,11 @@ class DepartureTest {
         )
         assertEquals(7.4, Departure.homeKw(curves, 50.0)!!, 0.01)
     }
+
+    @Test fun tooLittleTimeSaysWhatIsReached() {
+        // 1 h left at 5 kW on 50 kWh = +10 %: 60 % → 70 %, not 80 %
+        val p = Departure.plan(at(21, 20), at(21, 21), 60.0, 80, false, 50.0, 5.0, AppSettings())
+        assertEquals(at(21, 20), p.startTs)
+        assertEquals(70.0, p.reachSoc!!, 0.01)
+    }
 }

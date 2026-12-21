@@ -638,6 +638,8 @@
     <string name="depart_charge_at">Lancer la recharge à %1$s</string>
     <string name="depart_charge_now">Lancer la recharge tout de suite</string>
     <string name="depart_charge_sub">%1$s → %2$s, prête à %3$s</string>
+    <string name="depart_charge_short">%1$s → environ %2$s au départ</string>
+    <string name="depart_too_short">Pas assez de temps : au départ, la batterie atteindra environ %1$s.</string>
     <string name="depart_no_charge">Aucune recharge nécessaire</string>
     <string name="depart_no_charge_sub">La batterie est déjà à %1$s.</string>
     <string name="depart_no_level">Niveau de batterie encore inconnu</string>
@@ -646,7 +648,7 @@
     <string name="depart_climate_sub_plain">Prête au départ</string>
     <string name="depart_save">Enregistrer le plan</string>
     <string name="depart_remove">Supprimer le plan</string>
-    <string name="depart_note">Fonctionne uniquement lorsque la voiture est branchée. Les horaires suivent votre limite de charge et, si elles sont définies, les heures creuses.</string>
+    <string name="depart_note">La recharge ne fonctionne que si la voiture est branchée. Les horaires suivent votre limite de charge et, si elles sont définies, les heures creuses.</string>
     <string name="msg_depart_saved">Plan de départ enregistré</string>
     <string name="msg_depart_removed">Plan de départ supprimé</string>
     <string name="msg_hidden_no_reply">Votre voiture n\'a pas réagi à deux reprises, le bouton est donc masqué. Vous pouvez le réafficher dans Réglages › Image du véhicule et logo.</string>

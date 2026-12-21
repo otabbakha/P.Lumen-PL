@@ -20,6 +20,14 @@ data class DeparturePlan(
     val readyTs: Long? = null,
     val climateTs: Long? = null,
     val fromSoc: Double? = null,
+    /** Set when charging cannot reach [target] before departure: the level expected by then (%). */
+    val reachSoc: Double? = null,
+    /** P.Lumen changed the car's delayed-charging setting for this plan and must put it back afterwards. */
+    val delayedSet: Boolean = false,
+    /** The car's delayed charging before the plan: on/off and its start time. */
+    val prevDelayed: Boolean = false,
+    val prevHour: Int = 23,
+    val prevMinute: Int = 0,
 )
 
 object Departure {
@@ -54,7 +62,9 @@ object Departure {
         val dur = (kwh / kw.coerceIn(1.0, 22.0) * 3600).toLong()
         val latest = departTs - dur - BUFFER_SEC
         val start = if (latest <= now) now else cheapestStart(now, latest, dur, settings, spot)
-        return DeparturePlan(departTs, target, precondition, start, start + dur, climate, from)
+        // Not enough time left: say how full the battery gets by departure.
+        val reach = if (start + dur > departTs) (from + (departTs - start).coerceAtLeast(0) / 3600.0 * kw.coerceIn(1.0, 22.0) / capacityKwh.coerceAtLeast(10.0) * 100).coerceAtMost(target.toDouble()) else null
+        return DeparturePlan(departTs, target, precondition, start, start + dur, climate, from, reach)
     }
 
     private fun cheapestStart(now: Long, latest: Long, dur: Long, s: AppSettings, spot: List<SpotSlot>): Long {
