@@ -94,11 +94,8 @@ jobs:
           echo "version=$V" >> "$GITHUB_OUTPUT"
           echo "release=$REL" >> "$GITHUB_OUTPUT"
           echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
-          # Notes for the public pages: the commit titles since the last release, no links.
-          {
-            echo "Changes since ${LAST#v}:"; echo
-            git log --no-merges --format='- %s' "$LAST..HEAD" 2>/dev/null | grep -v -iE '^- (merge|wip)' | head -40
-          } > notes.md
+          # Notes for the public pages: the changes since the last release (PR titles), no links.
+          python3 tools/release_notes.py "$LAST" > notes.md
 
       - name: APK
         run: |
@@ -106,6 +103,11 @@ jobs:
           mkdir -p out
           cp app/build/outputs/apk/release/*.apk "out/p-lumen-$APP_VERSION.apk"
           cp notes.md out/notes.md
+
+      # Phones only accept an update signed with the same key as the installed app.
+      - name: Signature
+        if: github.event_name != 'pull_request'
+        run: python3 tools/check_signature.py out/*.apk
 
       - uses: actions/upload-artifact@v4
         with:
@@ -135,10 +137,11 @@ jobs:
           name: test-reports
           path: app/build/reports/
 
-  # Every non-release build replaces the rolling "beta" pre-release on the public page;
+  # Every non-release build of main replaces the rolling "beta" pre-release on the public page;
   # the app offers it when Settings > Updates > Beta is on.
   beta:
-    if: github.event_name != 'pull_request' && needs.build.outputs.release != 'true'
+    # Only from main, i.e. after review and merge; feature branches are built and tested only.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.build.outputs.release != 'true'
     needs: build
     runs-on: ubuntu-latest
     permissions:
