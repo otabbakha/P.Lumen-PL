@@ -82,7 +82,7 @@ Markiere die Ladeklappe einmal im Einrichtungsassistenten mit 4 bis 8 Punkten. D
 - Kilometer pro Tag
 - Fahrten nach Kalenderwoche gruppiert, kurze Stopps werden zu einer Fahrt zusammengefasst
 - Streckenkarte für jede Fahrt
-- In der [Beta](#beta-versionen): Liefert Stellantis bei einem Elektroauto keinen Verbrauch für eine Fahrt, schätzt P.Lumen ihn aus dem Akkustand vor und nach der Fahrt und markiert ihn mit ≈ (nur neue Fahrten)
+- In der [Beta](#beta-versionen): Liefert Stellantis bei einem Elektroauto keinen Verbrauch für eine Fahrt, schätzt P.Lumen ihn aus dem Akkustand vor und nach der Fahrt und markiert ihn mit ≈. Das gilt für neue Fahrten; fehlende Werte älterer Fahrten lassen sich aus einer Sicherungsdatei ergänzen (*Sicherung → Aus Datei wiederherstellen → Mit diesem Handy zusammenführen*), wenn sie dort stehen
 - Kategorien Privat, Steuer und Dienst mit Filtern
 - Export als CSV oder PDF
 
