@@ -537,7 +537,7 @@ S = {
 "privacy_policy": ('Privacy Policy', 'Datenschutz'),
 "terms_title": ('Terms of Use and Privacy Policy', 'Nutzungsbedingungen und Datenschutz'),
 "setup_account_title": ('Connect your account', 'Konto verbinden'),
-"setup_account_sub": ("Sign in with the account of your car's app: MyPeugeot, MyCitroën, MyDS, MyOpel or MyVauxhall. You enter your password only on the Stellantis sign-in page; it never reaches this app.", 'Melde dich mit dem Konto der App deines Autos an: MyPeugeot, MyCitroën, MyDS, MyOpel oder MyVauxhall. Dein Passwort gibst du nur auf der Anmeldeseite von Stellantis ein, die App sieht es nie.'),
+"setup_account_sub": ("Sign in with the account of your car's app: MyPeugeot, MyCitroën, MyDS, myOpel or myVauxhall. You enter your password only on the Stellantis sign-in page; it never reaches this app.", 'Melde dich mit dem Konto der App deines Autos an: MyPeugeot, MyCitroën, MyDS, myOpel oder myVauxhall. Dein Passwort gibst du nur auf der Anmeldeseite von Stellantis ein, die App sieht es nie.'),
 "setup_picture_title": ('Choose your picture', 'Wähle dein Bild'),
 "setup_picture_sub": ('These pictures come from your account. You can change this later in Settings.', 'Die Bilder kommen aus deinem Konto. Du kannst das später in den Einstellungen ändern.'),
 "setup_no_pictures": ('Pictures appear once your account is connected. You can choose one later in Settings.', 'Bilder erscheinen, sobald dein Konto verbunden ist. Du kannst später in den Einstellungen eins wählen.'),

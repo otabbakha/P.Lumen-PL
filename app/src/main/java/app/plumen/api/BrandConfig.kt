@@ -6,7 +6,7 @@ import java.util.Locale
 data class CountryLogin(val locale: String, val clientId: String, val clientSecret: String)
 
 /**
- * Login settings of an official Stellantis app (MyPeugeot, MyCitroën, MyDS, MyOpel, MyVauxhall).
+ * Login settings of an official Stellantis app (MyPeugeot, MyCitroën, MyDS, myOpel, myVauxhall).
  * The values are public: they ship inside the official apps. All five brands use the same
  * connected-car service; only the sign-in page and the client id differ (per brand and country).
  * This project is unofficial and not affiliated with Stellantis.

@@ -16,8 +16,8 @@ BRANDS = [
     ("MyPeugeot", "peugeot", "Peugeot", "MyPeugeot"),
     ("MyCitroen", "citroen", "Citroën", "MyCitroën"),
     ("MyDS", "ds", "DS", "MyDS"),
-    ("MyOpel", "opel", "Opel", "MyOpel"),
-    ("MyVauxhall", "vauxhall", "Vauxhall", "MyVauxhall"),
+    ("MyOpel", "opel", "Opel", "myOpel"),
+    ("MyVauxhall", "vauxhall", "Vauxhall", "myVauxhall"),
 ]
 
 def q(s):
