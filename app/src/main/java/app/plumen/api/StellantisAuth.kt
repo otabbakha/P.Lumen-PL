@@ -22,6 +22,18 @@ class WrongBrandException(val brand: String) : Exception("brand $brand")
 class StellantisAuth(private val settings: Settings, private val store: SecureStore) {
     private val mutex = Mutex()
 
+    init {
+        // Sign-ins from before brand and country were stored all used Peugeot with the legacy
+        // client id. Record that once, so a later country change can't break the token refresh.
+        if (state != LoginState.NONE && store.get(SecureStore.LOGIN_BRAND) == null) {
+            val peugeot = Brands.byId("peugeot")
+            val c = peugeot.countryOrDefault(settings.value.country)
+            val legacy = peugeot.login(c).clientId == LEGACY_CLIENT_ID
+            store.put(SecureStore.LOGIN_BRAND, peugeot.id)
+            store.put(SecureStore.LOGIN_COUNTRY, if (legacy) c else "gb")
+        }
+    }
+
     /** Brand and country chosen in the settings; used for the next sign-in. */
     val chosenBrand get() = Brands.byId(settings.value.brandId)
     val chosenCountry: String get() = chosenBrand.countryOrDefault(settings.value.country)
@@ -124,6 +136,9 @@ class StellantisAuth(private val settings: Settings, private val store: SecureSt
     private fun basic(l: CountryLogin) = "Basic " + Base64.getEncoder().encodeToString("${l.clientId}:${l.clientSecret}".toByteArray())
 
     companion object {
+        /** Client id every Peugeot sign-in used before brand and country were stored. */
+        private const val LEGACY_CLIENT_ID = "1eebc2d5-5df3-459b-a624-20abfcf82530"
+
         /** "john.doe@example.com" → "john…@example.com" (only for display). */
         fun maskedEmail(idToken: String?): String = try {
             val payload = idToken!!.split(".")[1]

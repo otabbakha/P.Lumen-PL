@@ -582,7 +582,7 @@ private fun PricesPage(vm: MainViewModel) {
                 Field(markup, { v -> markup = v; num(v)?.let { d -> vm.update { it.copy(dynamicMarkup = d) } } }, stringResource(R.string.price_markup), number = true)
                 Spacer(Modifier.height(8.dp))
                 Txt(stringResource(R.string.price_dynamic_note), size = 12, color = p.dim)
-                if (vm.repo.auth.country !in setOf("de", "at")) {
+                if (s.country !in setOf("de", "at")) {
                     Txt(stringResource(R.string.price_dynamic_country), size = 12, color = p.yellow, modifier = Modifier.padding(top = 4.dp))
                 }
             }
