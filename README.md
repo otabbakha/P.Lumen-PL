@@ -12,6 +12,8 @@
 <p align="center">
   <a href="https://github.com/otabbakha/P.Lumen-PL/releases/latest"><b>Download the latest APK</b></a>
   &nbsp;·&nbsp;
+  <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/otabbakha/P.Lumen-PL">Get it on Obtainium</a>
+  &nbsp;·&nbsp;
   <a href="#build-from-source">Build from source</a>
   &nbsp;·&nbsp;
   <a href="LICENSE">GPL-3.0</a>
@@ -119,6 +121,8 @@ Mark the charge flap once in the setup assistant with 4 to 8 points. P.Lumen the
 </p>
 
 After that, P.Lumen checks this page for new versions and installs updates itself (*Settings → Updates*).
+
+Prefer to manage your apps in one place? Add P.Lumen to [Obtainium](https://github.com/ImranR98/Obtainium) with [one tap](https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/otabbakha/P.Lumen-PL), or paste `https://github.com/otabbakha/P.Lumen-PL` into it.
 
 ## Sign in
 
