@@ -109,6 +109,7 @@ Marquez une seule fois la trappe de recharge dans l'assistant de configuration, 
 
 **Carte et planificateur d'itinéraire** (pour l'instant dans la [bêta](#versions-bêta))
 - Un onglet *Carte* avec votre voiture et les bornes à proximité sur OpenStreetMap, vos réseaux préférés mis en avant
+- Mes lieux : enregistrez Domicile, Travail et vos propres lieux dans *Réglages → Carte → Mes lieux*. Ils apparaissent comme raccourcis sur la carte, et un appui lance le calcul de l'itinéraire.
 - Planificateur d'itinéraire avec arrêts de recharge rapide : cherchez une destination, réglez la réserve à l'arrivée et le niveau de charge maximal
 - La consommation est calculée à partir de vos propres trajets, à la température extérieure actuelle, dès qu'il y en a assez
 - Vous voyez la distance, la durée recharge comprise, la batterie à l'arrivée et chaque arrêt avec sa puissance, son temps de charge et son coût approximatif

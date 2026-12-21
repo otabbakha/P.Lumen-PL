@@ -109,6 +109,7 @@ Mark the charge flap once in the setup assistant with 4 to 8 points. P.Lumen the
 
 **Map and route planner** (currently in the [beta](#beta-versions))
 - A *Map* tab with your car and nearby chargers on OpenStreetMap, with your preferred networks highlighted
+- My places: save Home, Work and your own places under *Settings → Map → My places*. They appear as chips on the map, and one tap plans the route.
 - Route planner with fast-charging stops: search a destination, set your arrival reserve and how far to charge at most
 - Consumption comes from your own trips at the current outside temperature, once there are enough of them
 - See distance, time including charging, battery on arrival, and every stop with its power, charging time and approximate cost
