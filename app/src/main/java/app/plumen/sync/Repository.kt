@@ -315,8 +315,10 @@ class Repository(
     /** Keeps the battery level of each reading (only on the phone, 7 days) for [estimateTrips]. */
     private suspend fun recordSoc(s: VehicleStatus, now: Long) {
         val soc = s.soc ?: return
+        // Only with the car's own time: the fetch time of an old reading would place it wrongly.
+        val ts = s.updatedAt ?: return
         val key = "${SocLog.KEY}:$vehicleId"
-        val p = SocPoint(s.updatedAt ?: s.fetchedAt, soc, s.charging, s.preconditioning)
+        val p = SocPoint(ts, soc, s.charging, s.preconditioning)
         putKv(key, SocLog.encode(SocLog.add(SocLog.decode(kv(key)), p, now)))
     }
 
@@ -330,10 +332,10 @@ class Repository(
         if (_status.value?.powertrain != app.plumen.domain.Powertrain.ELECTRIC) return
         val log = SocLog.decode(kv("${SocLog.KEY}:$vehicleId")).takeIf { it.isNotEmpty() } ?: return
         val cap = capacityKwh
-        db.trips().since(vehicleId, now - SocLog.KEEP_SEC).forEach { t ->
-            if (t.kwh != null && !t.kwhEstimated && t.startSoc != null && t.endSoc != null) return@forEach
-            SocLog.apply(t, SocLog.estimate(log, t, cap))?.let { db.trips().update(it) }
-        }
+        // One day more than the log keeps, so a chain is never cut at its start.
+        val trips = db.trips().since(vehicleId, now - SocLog.KEEP_SEC - 86400)
+        val est = SocLog.estimateAll(log, trips, cap, logFrom = now - SocLog.KEEP_SEC)
+        trips.forEach { t -> SocLog.apply(t, est[t.id])?.let { db.trips().update(it) } }
     }
 
     /** [fillAll]: also fill missing consumption of older trips (the manual history import). */

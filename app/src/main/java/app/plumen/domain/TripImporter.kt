@@ -135,8 +135,9 @@ class TripImporter(private val api: StellantisApi, private val trips: TripDao) {
             // Electricity and fuel separately, so a plug-in hybrid gets the part that was missing.
             // A value calculated from the battery level counts as a gap: the measured one replaces it.
             val measuredKwh = saved.kwh.takeIf { !saved.kwhEstimated }
-            val kwh = measuredKwh ?: fresh.kwh?.takeIf { it > 0 } ?: saved.kwh
-            val estimated = measuredKwh == null && kwh != null && kwh == saved.kwh && saved.kwhEstimated
+            val freshKwh = fresh.kwh?.takeIf { it > 0 }
+            val kwh = measuredKwh ?: freshKwh ?: saved.kwh
+            val estimated = measuredKwh == null && freshKwh == null && saved.kwhEstimated
             val fuel = saved.fuelL ?: fresh.fuelL?.takeIf { it > 0 }
             val start = saved.startLat == null && fresh.startLat != null && fresh.startLon != null
             val end = saved.endLat == null && fresh.endLat != null && fresh.endLon != null

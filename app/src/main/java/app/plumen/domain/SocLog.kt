@@ -33,36 +33,77 @@ object SocLog {
     fun encode(list: List<SocPoint>): String =
         list.joinToString(";") { "${it.ts},${String.format(Locale.US, "%.1f", it.soc)},${if (it.charging) 1 else 0},${if (it.precond) 1 else 0}" }
 
-    /** [list] with [p] added (a reading with the same time replaces the earlier one), sorted, older than 7 days dropped. */
-    fun add(list: List<SocPoint>, p: SocPoint, now: Long): List<SocPoint> =
-        (list.filter { it.ts != p.ts } + p).filter { it.ts >= now - KEEP_SEC }.sortedBy { it.ts }
+    /**
+     * [list] with [p] added at the end, older than 7 days dropped. A reading that is not newer than
+     * the last one is ignored, so the log never runs backwards.
+     */
+    fun add(list: List<SocPoint>, p: SocPoint, now: Long): List<SocPoint> {
+        val kept = list.filter { it.ts >= now - KEEP_SEC }.sortedBy { it.ts }
+        if (p.ts < now - KEEP_SEC || (kept.lastOrNull()?.ts ?: Long.MIN_VALUE) >= p.ts) return kept
+        return kept + p
+    }
 
-    /** Battery levels around a trip, and its energy if the drop is large enough. */
-    data class Estimate(val startSoc: Double, val endSoc: Double, val kwh: Double?)
+    /** Battery levels around a trip (only real readings, so null inside a chain) and its energy. */
+    data class Estimate(val startSoc: Double?, val endSoc: Double?, val kwh: Double?)
 
     /**
-     * Estimate for [trip] from [log]: the last reading at or before the start and the first at or
-     * after the end, each at most an hour away. Nothing when the car charged in between, when it
-     * was preconditioning before leaving (that energy is not the trip's), or when the level did
-     * not drop. The energy only from a drop of [MIN_DROP] % on.
+     * Estimates for [trips] from [log], by trip id. Trips with no reading between them form a
+     * chain: the battery level can only be read before the first and after the last, so the drop
+     * belongs to the whole chain. Its energy, minus what the trip history measured for trips of the
+     * chain, is shared out by kilometres among the trips without a measured value, so the trips
+     * together never use more than the battery lost.
+     *
+     * The readings: the last at or before the start and the first at or after the end, each at
+     * most an hour away. Nothing when the car charged in between, when it was preconditioning
+     * before leaving (that energy is not the trip's), or when the level did not drop. The energy
+     * only from a drop of [MIN_DROP] % on.
+     *
+     * [logFrom]: the log is complete only from here (older readings are dropped), so chains that
+     * start less than an hour after it are left as they are.
      */
-    fun estimate(log: List<SocPoint>, trip: Trip, capacityKwh: Double?): Estimate? {
-        if (trip.distanceKm < MIN_KM) return null
-        val before = log.lastOrNull { it.ts <= trip.startTs } ?: return null
-        val after = log.firstOrNull { it.ts >= trip.endTs } ?: return null
-        if (trip.startTs - before.ts > MAX_GAP_SEC || after.ts - trip.endTs > MAX_GAP_SEC) return null
-        val span = log.filter { it.ts in before.ts..after.ts }
-        if (span.any { it.charging }) return null
-        if (before.precond) return null
-        val drop = before.soc - after.soc
-        if (drop <= 0) return null
-        val kwh = if (drop >= MIN_DROP && capacityKwh != null && capacityKwh > 0) drop / 100 * capacityKwh else null
-        return Estimate(before.soc, after.soc, kwh)
+    fun estimateAll(log: List<SocPoint>, trips: List<Trip>, capacityKwh: Double?, logFrom: Long = Long.MIN_VALUE): Map<Long, Estimate> {
+        val out = HashMap<Long, Estimate>()
+        chains(log, trips.sortedBy { it.startTs }).forEach { chain ->
+            // No estimate possible (any more): an earlier one is removed.
+            val none = { chain.filter { it.kwhEstimated }.forEach { out[it.id] = Estimate(null, null, null) } }
+            val first = chain.first(); val last = chain.last()
+            if (first.startTs - MAX_GAP_SEC < logFrom) return@forEach
+            val before = log.lastOrNull { it.ts <= first.startTs }
+            val after = log.firstOrNull { it.ts >= last.endTs }
+            if (before == null || after == null || first.startTs - before.ts > MAX_GAP_SEC || after.ts - last.endTs > MAX_GAP_SEC ||
+                log.any { it.ts in before.ts..after.ts && it.charging } || before.precond || before.soc - after.soc <= 0) {
+                none(); return@forEach
+            }
+            val drop = before.soc - after.soc
+            val total = if (drop >= MIN_DROP && capacityKwh != null && capacityKwh > 0) drop / 100 * capacityKwh else null
+            val open = chain.filter { it.kwh == null || it.kwhEstimated }
+            val rest = total?.let { t -> t - chain.filter { it.kwh != null && !it.kwhEstimated }.sumOf { it.kwh!! } }
+            val km = open.sumOf { it.distanceKm }
+            chain.forEach { t ->
+                val share = if (rest != null && rest > 0 && km > 0 && t in open && t.distanceKm >= MIN_KM) rest * t.distanceKm / km else null
+                val e = Estimate(if (t === first) before.soc else null, if (t === last) after.soc else null, share)
+                // An earlier estimate is always recalculated, so a trip that later joined a chain gives up its old value.
+                if (t.distanceKm >= MIN_KM && (e.startSoc != null || e.endSoc != null || e.kwh != null) || t.kwhEstimated) out[t.id] = e
+            }
+        }
+        return out
+    }
+
+    /** Groups [sorted] trips into chains: a new chain starts where a reading lies between two trips. */
+    private fun chains(log: List<SocPoint>, sorted: List<Trip>): List<List<Trip>> {
+        val out = mutableListOf<MutableList<Trip>>()
+        sorted.forEach { t ->
+            val cur = out.lastOrNull()
+            val prev = cur?.last()
+            if (prev != null && log.none { it.ts in prev.endTs..t.startTs }) cur.add(t) else out.add(mutableListOf(t))
+        }
+        return out
     }
 
     /**
      * [trip] with the battery levels and, where the history has none, the calculated energy
-     * (marked as estimated). A measured energy is never replaced. Null when nothing changes.
+     * (marked as estimated; an earlier estimate is replaced by this one, also by none). A measured
+     * energy is never replaced. Null when nothing changes.
      */
     fun apply(trip: Trip, e: Estimate?): Trip? {
         if (e == null) return null
@@ -70,8 +111,8 @@ object SocLog {
         val out = trip.copy(
             startSoc = trip.startSoc ?: e.startSoc,
             endSoc = trip.endSoc ?: e.endSoc,
-            kwh = if (measured) trip.kwh else e.kwh?.let { Math.round(it * 100) / 100.0 } ?: trip.kwh,
-            kwhEstimated = if (measured) false else (e.kwh != null || trip.kwhEstimated),
+            kwh = if (measured) trip.kwh else e.kwh?.let { Math.round(it * 100) / 100.0 },
+            kwhEstimated = !measured && e.kwh != null,
         )
         return out.takeIf { it != trip }
     }
