@@ -301,11 +301,19 @@ private fun ConnectionPage(vm: MainViewModel) {
     }
     Spacer(Modifier.height(12.dp))
     Card(padding = 8.dp) { CountryPicker(vm) }
-    Txt(stringResource(R.string.country_change_note), size = 12, color = p.dim, modifier = Modifier.padding(top = 6.dp, start = 4.dp))
+    val auth = vm.repo.auth
+    if (auth.choiceDiffers) {
+        Txt(
+            stringResource(R.string.choice_differs, auth.brand.label, Countries.name(auth.country)),
+            size = 12, color = p.yellow, modifier = Modifier.padding(top = 6.dp, start = 4.dp),
+        )
+    } else {
+        Txt(stringResource(R.string.country_change_note), size = 12, color = p.dim, modifier = Modifier.padding(top = 6.dp, start = 4.dp))
+    }
     Spacer(Modifier.height(14.dp))
     SectionLabel(stringResource(R.string.login_steps))
     Card {
-        Txt(stringResource(R.string.login_step1, vm.repo.auth.brand.appName), size = 14, color = p.muted)
+        Txt(stringResource(R.string.login_step1, vm.repo.auth.chosenBrand.appName), size = 14, color = p.muted)
         Spacer(Modifier.height(10.dp))
         PButton(stringResource(R.string.open_login), Modifier.fillMaxWidth(), icon = Ic.link) {
             runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(vm.repo.auth.authorizeUrl()))) }
@@ -319,7 +327,7 @@ private fun ConnectionPage(vm: MainViewModel) {
             vm.connect(code); code = ""
         }
         Spacer(Modifier.height(8.dp))
-        Txt(stringResource(R.string.login_note, vm.repo.auth.brand.appName), size = 12, color = p.dim)
+        Txt(stringResource(R.string.login_note, vm.repo.auth.chosenBrand.appName), size = 12, color = p.dim)
     }
     if (login != LoginState.NONE) {
         Spacer(Modifier.height(14.dp))
@@ -574,6 +582,9 @@ private fun PricesPage(vm: MainViewModel) {
                 Field(markup, { v -> markup = v; num(v)?.let { d -> vm.update { it.copy(dynamicMarkup = d) } } }, stringResource(R.string.price_markup), number = true)
                 Spacer(Modifier.height(8.dp))
                 Txt(stringResource(R.string.price_dynamic_note), size = 12, color = p.dim)
+                if (vm.repo.auth.country !in setOf("de", "at")) {
+                    Txt(stringResource(R.string.price_dynamic_country), size = 12, color = p.yellow, modifier = Modifier.padding(top = 4.dp))
+                }
             }
         }
         Spacer(Modifier.height(10.dp))

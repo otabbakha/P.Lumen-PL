@@ -204,6 +204,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         try {
             withContext(Dispatchers.IO) { repo.connect(input) }
             say(R.string.msg_connected)
+        } catch (e: app.plumen.api.WrongBrandException) {
+            say(R.string.msg_login_wrong_brand, e.brand)
         } catch (e: Exception) {
             say(R.string.msg_login_failed, e.message)
         } finally { _refreshing.value = false; updateRemoteInfo() }

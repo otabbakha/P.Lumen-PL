@@ -580,5 +580,8 @@ FR = {
 'nav_app_note': "Si votre voiture ne peut pas ouvrir l'application choisie, Android Auto utilise son application de navigation par défaut.",
 'aa_setup_title': 'Configurer Android Auto',
 'aa_setup_text': "P.Lumen n'est pas installé depuis le Play Store, Android Auto le masque donc au départ. Pour l'afficher\xa0: ouvrez les paramètres d'Android Auto sur votre téléphone, touchez dix fois le numéro de version en bas pour débloquer les paramètres pour les développeurs, puis activez «\xa0Sources inconnues\xa0» dans le menu (⋮ › Paramètres pour les développeurs). Reconnectez ensuite votre téléphone à la voiture.",
-'country_change_note': 'Le pays de votre compte. Si vous le modifiez, ou la marque, reconnectez-vous ensuite.',
+'country_change_note': "La marque et le pays s'appliquent à partir de votre prochaine connexion.",
+'choice_differs': 'Vous êtes connecté avec %1$s (%2$s). Reconnectez-vous pour appliquer votre nouveau choix.',
+'msg_login_wrong_brand': "Cette connexion provient de l'application %1$s, mais une autre marque est choisie. Vérifiez la marque et reconnectez-vous.",
+'price_dynamic_country': "Les prix dynamiques ne sont disponibles que pour l'Allemagne et l'Autriche. Dans les autres pays, P.Lumen afficherait les prix allemands\xa0: choisissez plutôt « Fixe » ou « Tarif HP/HC ».",
 }

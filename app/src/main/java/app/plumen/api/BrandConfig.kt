@@ -28,7 +28,20 @@ data class BrandConfig(
     fun countryOrDefault(code: String?): String =
         code?.lowercase()?.takeIf { it in countries } ?: "gb".takeIf { it in countries } ?: countries.keys.first()
 
-    fun login(code: String?): CountryLogin = countries.getValue(countryOrDefault(code))
+    fun login(code: String?): CountryLogin {
+        val c = countryOrDefault(code)
+        val base = countries.getValue(c)
+        return base.copy(locale = localeFor(c, base.locale, Locale.getDefault().language))
+    }
+
+    companion object {
+        /** Countries with several official languages: the official apps follow the phone language there. */
+        private val MULTILINGUAL = mapOf("ch" to setOf("de", "fr", "it"), "be" to setOf("fr", "nl"), "lu" to setOf("fr", "de"))
+
+        /** "de-CH" on a German phone in Switzerland, "fr-CH" on a French one; else the app's own locale. */
+        fun localeFor(country: String, appLocale: String, phoneLanguage: String): String =
+            if (phoneLanguage in MULTILINGUAL[country].orEmpty()) "$phoneLanguage-${country.uppercase()}" else appLocale
+    }
 }
 
 object Brands {

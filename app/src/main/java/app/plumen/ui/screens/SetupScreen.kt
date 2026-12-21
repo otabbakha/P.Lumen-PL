@@ -443,7 +443,7 @@ private fun AccountPage(vm: MainViewModel, index: Int, count: Int, onBack: () ->
             return@Page
         }
         Card(padding = 14.dp) {
-            Txt(stringResource(R.string.login_step1, vm.repo.auth.brand.appName), size = 14, color = p.muted)
+            Txt(stringResource(R.string.login_step1, vm.repo.auth.chosenBrand.appName), size = 14, color = p.muted)
             Spacer(Modifier.height(10.dp))
             PButton(stringResource(R.string.open_login), Modifier.fillMaxWidth(), icon = Ic.link, selected = true) {
                 runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(vm.repo.auth.authorizeUrl()))) }
@@ -459,7 +459,7 @@ private fun AccountPage(vm: MainViewModel, index: Int, count: Int, onBack: () ->
             ) { vm.connect(code); code = "" }
         }
         Spacer(Modifier.height(10.dp))
-        Txt(stringResource(R.string.login_note, vm.repo.auth.brand.appName), size = 12, color = p.dim)
+        Txt(stringResource(R.string.login_note, vm.repo.auth.chosenBrand.appName), size = 12, color = p.dim)
     }
 }
 

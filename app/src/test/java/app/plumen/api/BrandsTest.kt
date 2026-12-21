@@ -25,4 +25,11 @@ class BrandsTest {
         assertEquals("peugeot", Brands.byId("unknown").id)
         assertEquals("peugeot", Brands.byId(null).id)
     }
+
+    @Test fun multilingualCountriesFollowThePhone() {
+        assertEquals("de-CH", BrandConfig.localeFor("ch", "fr-CH", "de"))
+        assertEquals("fr-CH", BrandConfig.localeFor("ch", "fr-CH", "en"))
+        assertEquals("nl-BE", BrandConfig.localeFor("be", "fr-BE", "nl"))
+        assertEquals("de-DE", BrandConfig.localeFor("de", "de-DE", "fr"))
+    }
 }

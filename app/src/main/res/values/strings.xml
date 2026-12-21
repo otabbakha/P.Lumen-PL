@@ -581,5 +581,8 @@
     <string name="nav_app_note">If your car can\'t open the chosen app, Android Auto uses its default navigation app.</string>
     <string name="aa_setup_title">Setting up Android Auto</string>
     <string name="aa_setup_text">P.Lumen isn\'t installed from the Play Store, so Android Auto hides it at first. To show it: open the Android Auto settings on your phone, tap the version number at the bottom ten times to unlock the developer settings, then turn on \"Unknown sources\" in the menu (⋮ › Developer settings). Reconnect your phone to the car.</string>
-    <string name="country_change_note">The country of your account. If you change it, or the brand, sign in again.</string>
+    <string name="country_change_note">Brand and country apply from your next sign-in.</string>
+    <string name="choice_differs">You\'re signed in with %1$s (%2$s). Sign in again to use your new choice.</string>
+    <string name="msg_login_wrong_brand">This sign-in came from the %1$s app, but another brand is chosen. Check the brand and sign in again.</string>
+    <string name="price_dynamic_country">Dynamic prices are only available for Germany and Austria. In other countries, P.Lumen would show German prices, so choose “Fixed” or “Tariff” instead.</string>
 </resources>

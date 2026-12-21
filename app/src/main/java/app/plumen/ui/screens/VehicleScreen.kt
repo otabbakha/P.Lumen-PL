@@ -196,7 +196,7 @@ fun VehicleScreen(vm: MainViewModel, openSettings: (SettingsPage) -> Unit) {
 
         if (login != LoginState.OK && s == null) {
             Spacer(Modifier.height(40.dp))
-            ConnectCard(login == LoginState.EXPIRED, vm.repo.auth.brand.appName, onDemo = { vm.setDemo(true) }) { openSettings(SettingsPage.CONNECTION) }
+            ConnectCard(login == LoginState.EXPIRED, vm.repo.auth.chosenBrand.appName, onDemo = { vm.setDemo(true) }) { openSettings(SettingsPage.CONNECTION) }
             return@Column
         }
         if (login == LoginState.EXPIRED) {

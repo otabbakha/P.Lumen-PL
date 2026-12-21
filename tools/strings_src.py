@@ -594,7 +594,10 @@ S = {
 "nav_app_note": ('If your car can\'t open the chosen app, Android Auto uses its default navigation app.', 'Kann dein Auto die gewählte App nicht öffnen, nimmt Android Auto seine Standard-Navi-App.'),
 "aa_setup_title": ('Setting up Android Auto', 'Android Auto einrichten'),
 "aa_setup_text": ('P.Lumen isn\'t installed from the Play Store, so Android Auto hides it at first. To show it: open the Android Auto settings on your phone, tap the version number at the bottom ten times to unlock the developer settings, then turn on "Unknown sources" in the menu (⋮ › Developer settings). Reconnect your phone to the car.', 'P.Lumen kommt nicht aus dem Play Store, deshalb blendet Android Auto die App erst einmal aus. So wird sie sichtbar: Öffne auf dem Handy die Android-Auto-Einstellungen, tippe unten zehnmal auf die Versionsnummer, um die Entwicklereinstellungen freizuschalten, und schalte dann im Menü (⋮ › Entwicklereinstellungen) „Unbekannte Quellen“ ein. Verbinde das Handy danach neu mit dem Auto.'),
-"country_change_note": ('The country of your account. If you change it, or the brand, sign in again.', 'Das Land deines Kontos. Änderst du es oder die Marke, melde dich danach neu an.'),
+"country_change_note": ('Brand and country apply from your next sign-in.', 'Marke und Land gelten ab der nächsten Anmeldung.'),
+"choice_differs": ("You're signed in with %1$s (%2$s). Sign in again to use your new choice.", 'Du bist mit %1$s (%2$s) angemeldet. Melde dich neu an, damit deine neue Auswahl gilt.'),
+"msg_login_wrong_brand": ('This sign-in came from the %1$s app, but another brand is chosen. Check the brand and sign in again.', 'Diese Anmeldung kam aus der %1$s-App, gewählt ist aber eine andere Marke. Prüfe die Marke und melde dich neu an.'),
+"price_dynamic_country": ('Dynamic prices are only available for Germany and Austria. In other countries, P.Lumen would show German prices, so choose “Fixed” or “Tariff” instead.', 'Dynamische Preise gibt es nur für Deutschland und Österreich. In anderen Ländern würde P.Lumen deutsche Preise zeigen, wähle dann besser „Festpreis“ oder „Tarif“.'),
 }
 
 def esc(t):
