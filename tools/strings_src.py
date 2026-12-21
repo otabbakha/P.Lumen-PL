@@ -479,7 +479,7 @@ S = {
 "charges": ("Charges", "Ladungen"),
 "backup_merge": ("Merge with this phone", "Mit diesem Handy zusammenführen"),
 "backup_replace": ("Replace data on this phone", "Daten auf diesem Handy ersetzen"),
-"backup_replace_note": ("Merge keeps everything here and adds what is missing; trips that already exist are skipped.", "Zusammenführen behält alles hier und ergänzt Fehlendes; vorhandene Fahrten werden übersprungen."),
+"backup_replace_note": ("Merge keeps everything here and adds what is missing, including values that existing trips lack.", "Zusammenführen behält alles hier und ergänzt, was fehlt, auch fehlende Werte in vorhandenen Fahrten."),
 "toast_backup_done": ("Backup saved (%1$s trips)", "Sicherung gespeichert (%1$s Fahrten)"),
 "toast_restore_done": ("Backup restored (%1$s trips)", "Sicherung wiederhergestellt (%1$s Fahrten)"),
 "toast_backup_failed": ("Backup failed: %1$s", "Sicherung fehlgeschlagen: %1$s"),

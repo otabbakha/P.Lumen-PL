@@ -469,7 +469,7 @@
     <string name="charges">Ladungen</string>
     <string name="backup_merge">Mit diesem Handy zusammenführen</string>
     <string name="backup_replace">Daten auf diesem Handy ersetzen</string>
-    <string name="backup_replace_note">Zusammenführen behält alles hier und ergänzt Fehlendes; vorhandene Fahrten werden übersprungen.</string>
+    <string name="backup_replace_note">Zusammenführen behält alles hier und ergänzt, was fehlt, auch fehlende Werte in vorhandenen Fahrten.</string>
     <string name="toast_backup_done">Sicherung gespeichert (%1$s Fahrten)</string>
     <string name="toast_restore_done">Sicherung wiederhergestellt (%1$s Fahrten)</string>
     <string name="toast_backup_failed">Sicherung fehlgeschlagen: %1$s</string>
