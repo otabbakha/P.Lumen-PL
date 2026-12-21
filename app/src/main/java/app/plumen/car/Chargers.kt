@@ -44,9 +44,16 @@ class Chargers(private val http: OkHttpClient) {
         lat: Double, lon: Double, preferred: Set<String> = emptySet(), radiusKm: Int = 25, limit: Int = 6,
         minKw: Int = 0, plug: PlugFilter = PlugFilter.ANY,
     ): List<Charger> = withContext(Dispatchers.IO) {
-        // nwr + center: also charging parks mapped as areas. Errors throw, so "none found" is never a server problem.
-        val q = "[out:json][timeout:25];nwr(around:${radiusKm * 1000},$lat,$lon)[\"amenity\"=\"charging_station\"];out center 500 qt;"
-        filter(parse(query(q), lat, lon), minKw, plug).map { it.copy(preferred = matches(it.operator, preferred)) }
+        // Small circle first, wider only if it holds too few: no output limit is needed, so the
+        // nearest station is never cut off in a city. nwr + center: also parks mapped as areas.
+        // Errors throw, so "none found" is never a server problem.
+        var found = emptyList<Charger>()
+        for (r in listOf(2, 8, radiusKm).filter { it <= radiusKm }.distinct()) {
+            val q = "[out:json][timeout:25];nwr(around:${r * 1000},$lat,$lon)[\"amenity\"=\"charging_station\"];out center;"
+            found = filter(parse(query(q), lat, lon), minKw, plug)
+            if (found.size >= limit) break
+        }
+        found.map { it.copy(preferred = matches(it.operator, preferred)) }
             .sortedWith(compareBy({ !it.preferred }, { it.distanceKm })).take(limit)
     }
 
@@ -73,12 +80,15 @@ class Chargers(private val http: OkHttpClient) {
      * server answers 429/504, or 200 with a "remark" about a timeout and no results: both count
      * as errors, never as "no chargers".
      */
+    /** At most 20 s per server, so a dead server does not hold up the next one. */
+    private val perServer = http.newBuilder().callTimeout(20, java.util.concurrent.TimeUnit.SECONDS).build()
+
     private fun query(q: String): String {
         var last: Exception? = null
         for (url in SERVERS) {
             try {
                 val req = Request.Builder().url(url).post(okhttp3.FormBody.Builder().add("data", q).build()).header("User-Agent", UA).build()
-                val body = http.newCall(req).execute().use { r ->
+                val body = perServer.newCall(req).execute().use { r ->
                     if (!r.isSuccessful) throw java.io.IOException("Overpass HTTP ${r.code}")
                     r.body?.string().orEmpty()
                 }

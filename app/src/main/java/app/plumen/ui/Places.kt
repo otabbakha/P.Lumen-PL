@@ -52,36 +52,39 @@ object Places {
 /** A place found by name: what to show, and where it is. */
 data class Found(val name: String, val detail: String, val lat: Double, val lon: Double)
 
-/** Places by name (destination search), from OpenStreetMap (Nominatim), one request per second at most. */
+/**
+ * Destination suggestions while typing, from Photon by komoot (OpenStreetMap data, made for
+ * search-as-you-type; Nominatim does not allow that). Places near [nearLat]/[nearLon] come first.
+ */
 object PlaceSearch {
-    private val lock = Mutex()
-    private var last = 0L
-
     suspend fun find(query: String, nearLat: Double?, nearLon: Double?): List<Found> = withContext(Dispatchers.IO) {
         val q = query.trim()
         if (q.length < 3) return@withContext emptyList()
-        lock.withLock {
-            val wait = 1100 - (System.currentTimeMillis() - last)
-            if (wait > 0) delay(wait)
-            last = System.currentTimeMillis()
-            val near = if (nearLat != null && nearLon != null)
-                String.format(Locale.US, "&viewbox=%.3f,%.3f,%.3f,%.3f", nearLon - 2, nearLat + 2, nearLon + 2, nearLat - 2) else ""
-            val url = "https://nominatim.openstreetmap.org/search?format=jsonv2&limit=6&addressdetails=1&q=" +
-                java.net.URLEncoder.encode(q, "UTF-8") + near + "&accept-language=" + Locale.getDefault().language
-            val req = okhttp3.Request.Builder().url(url).header("User-Agent", "P.Lumen/" + app.plumen.BuildConfig.VERSION_NAME + " (Android app)").build()
-            val body = runCatching { app.plumen.api.Http.client.newCall(req).execute().use { if (it.isSuccessful) it.body?.string() else null } }.getOrNull()
-                ?: return@withContext emptyList()
-            runCatching {
-                val arr = org.json.JSONArray(body)
-                (0 until arr.length()).mapNotNull { i ->
-                    val o = arr.getJSONObject(i)
-                    val full = o.optString("display_name")
-                    val name = o.optString("name").ifBlank { full.substringBefore(",") }
-                    val detail = full.split(",").map { it.trim() }.filter { it.isNotEmpty() && it != name }.take(3).joinToString(", ")
-                    Found(name, detail, o.optString("lat").toDoubleOrNull() ?: return@mapNotNull null, o.optString("lon").toDoubleOrNull() ?: return@mapNotNull null)
-                }
-            }.getOrDefault(emptyList())
+        val lang = Locale.getDefault().language.takeIf { it in setOf("de", "en", "fr") } ?: "default"
+        val near = if (nearLat != null && nearLon != null) String.format(Locale.US, "&lat=%.3f&lon=%.3f", nearLat, nearLon) else ""
+        val url = "https://photon.komoot.io/api/?limit=6&lang=$lang&q=" + java.net.URLEncoder.encode(q, "UTF-8") + near
+        val req = okhttp3.Request.Builder().url(url).header("User-Agent", "P.Lumen/" + app.plumen.BuildConfig.VERSION_NAME + " (Android app)").build()
+        val body = app.plumen.api.Http.client.newCall(req).execute().use {
+            if (!it.isSuccessful) throw java.io.IOException("Photon HTTP ${it.code}")
+            it.body?.string().orEmpty()
         }
+        parsePhoton(body)
+    }
+
+    /** "Obere Bergstraße 17" with "91788 Pappenheim, Germany" below; coordinates from the point. */
+    fun parsePhoton(json: String): List<Found> {
+        val arr = org.json.JSONObject(json).optJSONArray("features") ?: return emptyList()
+        return (0 until arr.length()).mapNotNull { i ->
+            val f = arr.getJSONObject(i)
+            val c = f.optJSONObject("geometry")?.optJSONArray("coordinates") ?: return@mapNotNull null
+            val pr = f.optJSONObject("properties") ?: return@mapNotNull null
+            fun v(k: String) = pr.optString(k).takeIf { it.isNotBlank() }
+            val street = v("street")?.let { st -> v("housenumber")?.let { "$st $it" } ?: st }
+            val name = v("name") ?: street ?: return@mapNotNull null
+            val place = listOfNotNull(v("postcode")?.let { pc -> v("city")?.let { "$pc $it" } ?: pc } ?: v("city"), v("country"))
+            val detail = (listOfNotNull(street.takeIf { v("name") != null && it != name }) + place).joinToString(", ")
+            Found(name, detail, c.getDouble(1), c.getDouble(0))
+        }.distinctBy { "${it.name}|${it.detail}" }
     }
 }
 

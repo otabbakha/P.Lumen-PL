@@ -83,6 +83,7 @@ import app.plumen.ui.StatTile
 import app.plumen.ui.StepSlider
 import app.plumen.ui.Txt
 import app.plumen.ui.setUpOsm
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.osmdroid.tileprovider.tilesource.TileSourceFactory
 import org.osmdroid.util.BoundingBox
@@ -294,33 +295,36 @@ private fun PlanSheet(vm: MainViewModel, electric: Boolean, onDismiss: () -> Uni
     var minArrive by rememberSaveable { mutableStateOf(15) }
     var maxCharge by rememberSaveable { mutableStateOf(80) }
     var busy by remember { mutableStateOf(false) }
-    var failed by remember { mutableStateOf(false) }
+    var failed by remember { mutableStateOf<Int?>(null) }
     var searching by remember { mutableStateOf(false) }
-    // Searched only when the user asks (search key or magnifier): Nominatim allows no search-as-you-type.
-    val search: () -> Unit = {
+    var searchFailed by remember { mutableStateOf(false) }
+    var searchRun by remember { mutableStateOf(0) }
+    // Suggestions while typing, shortly after the last key (Photon is made for this).
+    LaunchedEffect(query, searchRun) {
         val q = query.trim()
-        if (q.length >= 3 && !searching) {
-            searching = true
-            scope.launch {
-                hits = runCatching { PlaceSearch.find(q, s?.latitude, s?.longitude) }.getOrDefault(emptyList())
-                searching = false
-            }
-        }
+        if (q.length < 3 || dest != null) { searching = false; return@LaunchedEffect }
+        delay(350)
+        searching = true
+        runCatching { PlaceSearch.find(q, s?.latitude, s?.longitude) }
+            .onSuccess { hits = it; searchFailed = false }.onFailure { searchFailed = true }
+        searching = false
     }
+    val search: () -> Unit = { searchRun++ }
     val now = System.currentTimeMillis() / 1000
     val own = remember(trips, s?.outsideTemp) { Stats.consumptionAt(trips, s?.outsideTemp, now + 1) }
     val consumption = own ?: DEFAULT_CONSUMPTION
 
     Sheet(stringResource(R.string.route_plan_title), onDismiss) {
         SectionLabel(stringResource(R.string.route_destination))
-        Field(query, { query = it; dest = null; hits = null; failed = false }, stringResource(R.string.route_search), onSearch = search)
-        if (searching) Box(Modifier.fillMaxWidth().padding(10.dp), contentAlignment = Alignment.Center) { DotSpinner(22.dp, p.gold) }
+        Field(query, { query = it; dest = null; failed = null }, stringResource(R.string.route_search), onSearch = search)
+        if (searching && hits == null) Box(Modifier.fillMaxWidth().padding(10.dp), contentAlignment = Alignment.Center) { DotSpinner(22.dp, p.gold) }
+        if (searchFailed && dest == null) Txt(stringResource(R.string.route_search_failed), size = 12, color = p.yellow, modifier = Modifier.padding(top = 6.dp, start = 4.dp))
         val list = hits
         if (dest == null && list != null) {
             Spacer(Modifier.height(8.dp))
             if (list.isEmpty()) Txt(stringResource(R.string.route_no_results), size = 13, color = p.muted, modifier = Modifier.padding(4.dp))
             else SheetCard {
-                list.forEach { f -> row { ListRow(Ic.pin, f.name, sub = f.detail.ifBlank { null }, chevron = false) { dest = f; query = f.name; hits = null } } }
+                list.forEach { f -> row { ListRow(Ic.pin, f.name, sub = f.detail.ifBlank { null }, chevron = false) { dest = f; query = f.name; hits = null; failed = null } } }
             }
         }
         Spacer(Modifier.height(14.dp))
@@ -344,13 +348,13 @@ private fun PlanSheet(vm: MainViewModel, electric: Boolean, onDismiss: () -> Uni
                 )
             }
         }
-        if (failed) Txt(stringResource(R.string.route_failed), size = 12, color = p.yellow, modifier = Modifier.padding(top = 10.dp, start = 4.dp))
+        failed?.let { f -> Txt(stringResource(f), size = 12, color = p.yellow, modifier = Modifier.padding(top = 10.dp, start = 4.dp)) }
         Spacer(Modifier.height(16.dp))
         val from = s?.latitude?.let { la -> s.longitude?.let { lo -> la to lo } }
         PButton(stringResource(R.string.route_plan), Modifier.fillMaxWidth(), icon = Ic.route, enabled = dest != null && from != null && !busy, busy = busy) {
             val d = dest ?: return@PButton
             val (la, lo) = from ?: return@PButton
-            busy = true; failed = false
+            busy = true; failed = null
             scope.launch {
                 val input = PlanInput(
                     startSoc = s?.soc ?: 50.0, minArriveSoc = minArrive, maxChargeSoc = maxCharge,
@@ -359,7 +363,7 @@ private fun PlanSheet(vm: MainViewModel, electric: Boolean, onDismiss: () -> Uni
                 )
                 val result = planTrip(la, lo, d, input, electric)
                 busy = false
-                if (result == null) failed = true else onPlanned(result)
+                result.onSuccess(onPlanned).onFailure { e -> failed = if (e is ChargersUnavailable) R.string.route_chargers_failed else R.string.route_failed }
             }
         }
     }
@@ -368,19 +372,22 @@ private fun PlanSheet(vm: MainViewModel, electric: Boolean, onDismiss: () -> Uni
 /** kWh/100 km when there are not enough own trips yet. */
 private const val DEFAULT_CONSUMPTION = 18.0
 
-private suspend fun planTrip(lat: Double, lon: Double, dest: Found, input: PlanInput, electric: Boolean): Planned? {
-    val road = Routing.road(lat, lon, dest.lat, dest.lon) ?: return null
-    if (!electric) return Planned(TripPlan(road, emptyList(), road.km, road.minutes, road.minutes, input.startSoc, true), emptyList(), input, dest)
+/** The route was found, but the chargers along it could not be loaded (map server busy). */
+private class ChargersUnavailable(cause: Throwable) : Exception(cause)
+
+private suspend fun planTrip(lat: Double, lon: Double, dest: Found, input: PlanInput, electric: Boolean): Result<Planned> = runCatching {
+    val road = Routing.road(lat, lon, dest.lat, dest.lon) ?: throw java.io.IOException("no route")
+    if (!electric) return@runCatching Planned(TripPlan(road, emptyList(), road.km, road.minutes, road.minutes, input.startSoc, true), emptyList(), input, dest)
     // Corridor search: points every 3 km with a 2.5 km radius leave no gaps along the road.
     val coarse = Routing.sample(road.points, 3.0)
     val fine = Routing.sample(road.points, 0.5)
-    val chargers = runCatching { Chargers(Http.client).alongRoute(coarse.map { it.lat to it.lon }) }.getOrNull() ?: return null
+    val chargers = try { Chargers(Http.client).alongRoute(coarse.map { it.lat to it.lon }) } catch (e: Exception) { throw ChargersUnavailable(e) }
     val candidates = chargers.map { c ->
         val (along, off) = Routing.project(fine, c.lat, c.lon)
         // Way there and back, roads are about a third longer than the straight line.
         Candidate(c.copy(preferred = Chargers.matches(c.operator, input.preferred)), along, off * 2 * 1.3)
     }
-    return Planned(RoutePlanner.plan(road, candidates, input), candidates, input, dest)
+    Planned(RoutePlanner.plan(road, candidates, input), candidates, input, dest)
 }
 
 /** One stop: the chosen station and the alternatives; another choice plans the rest again. */
