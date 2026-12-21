@@ -93,6 +93,35 @@ class Repository(
     private val spotClient = app.plumen.domain.SpotClient(app.plumen.api.Http.client)
 
     /** Average home price over a charging session, by the chosen price mode (spot prices fetched when dynamic). */
+    /** AC (false) or DC (true) while the car charges and reports a mode; null otherwise. */
+    private fun chargeKind(s: VehicleStatus): Boolean? = when {
+        !s.charging -> null
+        s.chargingMode.equals("Quick", true) -> true
+        s.chargingMode.equals("Slow", true) -> false
+        else -> null
+    }
+
+    /** The user switched a charge between AC and DC: a price the app chose follows the new kind. */
+    suspend fun setChargeDc(shown: Charge, dc: Boolean): Charge {
+        val c = db.charges().byId(shown.id) ?: shown
+        val price = when {
+            c.priceManual -> c.pricePerKwh
+            dc -> settings.value.dcPrice
+            else -> sessionPrice(c.startTs, c.endTs ?: System.currentTimeMillis() / 1000)
+        }
+        val next = c.copy(dc = dc, pricePerKwh = price)
+        db.charges().update(next)
+        return next
+    }
+
+    /** The user typed a price (€/kWh) for one charge; it is kept from now on. */
+    suspend fun setChargePrice(shown: Charge, perKwh: Double): Charge {
+        val c = db.charges().byId(shown.id) ?: shown
+        val next = c.copy(pricePerKwh = perKwh, priceManual = true)
+        db.charges().update(next)
+        return next
+    }
+
     private suspend fun sessionPrice(start: Long, end: Long): Double {
         val st = settings.value
         val spot = if (st.priceMode == app.plumen.data.PriceMode.DYNAMIC)
@@ -137,6 +166,7 @@ class Repository(
         val dao = db.charges()
         for (c in dao.since(vehicleId, System.currentTimeMillis() / 1000 - 60L * 86400)) {
             val end = c.endTs ?: continue
+            if (c.priceManual || c.dc == true) continue // typed-in prices and fast charging are not home sessions
             val match = sessions.filter { it.start < end && it.end > c.startTs }
             if (match.isEmpty()) continue
             val kwh = match.sumOf { it.kwh }
@@ -351,8 +381,9 @@ class Repository(
                 dao.update(same.copy(endTs = null))
                 return trackCharging(prev, new, now)
             }
+            val dc = chargeKind(new)
             dao.insert(Charge(vehicleId = vehicleId, startTs = now, socStart = new.soc, socEnd = new.soc, odometerKm = new.odometerKm,
-                pricePerKwh = priceNow(now), latitude = new.latitude, longitude = new.longitude))
+                pricePerKwh = if (dc == true) settings.value.dcPrice else priceNow(now), latitude = new.latitude, longitude = new.longitude, dc = dc))
             addChargeSample(now, now, new.soc)
             putKv("watch:$vehicleId", AppJson.encodeToString(ChargeWatchState.serializer(), ChargeWatchState(startedAt = now)))
         } else if (running != null) {
@@ -367,12 +398,19 @@ class Repository(
             val socEnd = listOfNotNull(new.soc, running.socEnd).maxOrNull()
             val kwh = if (running.socStart != null && socEnd != null && capacityKwh != null) (socEnd - running.socStart).coerceAtLeast(0.0) / 100 * capacityKwh!! else null
             val old = running.kwh ?: 0.0
-            val price = if (kwh != null && kwh > old + 1e-6) {
-                val p0 = if (old > 0) running.pricePerKwh ?: priceNow(now) else priceNow(now)
-                (p0 * old + (kwh - old) * priceNow(now)) / kwh
-            } else running.pricePerKwh
-            if (connected) { dao.update(running.copy(socEnd = socEnd, kwh = kwh, pricePerKwh = price)); addChargeSample(running.startTs, now, new.soc) }
-            else dao.update(running.copy(endTs = now, socEnd = socEnd, kwh = kwh, pricePerKwh = price ?: sessionPrice(running.startTs, now)))
+            // AC/DC is only known while charging; once known (or set by the user) it stays.
+            val dc = running.dc ?: chargeKind(new)
+            val price = when {
+                running.priceManual -> running.pricePerKwh
+                dc == true -> settings.value.dcPrice
+                kwh != null && kwh > old + 1e-6 -> {
+                    val p0 = if (old > 0) running.pricePerKwh ?: priceNow(now) else priceNow(now)
+                    (p0 * old + (kwh - old) * priceNow(now)) / kwh
+                }
+                else -> running.pricePerKwh
+            }
+            if (connected) { dao.update(running.copy(socEnd = socEnd, kwh = kwh, pricePerKwh = price, dc = dc)); addChargeSample(running.startTs, now, new.soc) }
+            else dao.update(running.copy(endTs = now, socEnd = socEnd, kwh = kwh, pricePerKwh = price ?: sessionPrice(running.startTs, now), dc = dc))
         }
         // Refuel: fuel level jumps by at least 8 points while parked.
         val pf = prev?.fuelLevel; val nf = new.fuelLevel

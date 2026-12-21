@@ -33,6 +33,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
 import app.plumen.R
 import app.plumen.db.Charge
 import app.plumen.domain.Stats
@@ -48,10 +49,30 @@ import app.plumen.ui.Txt
 
 /** Details of one session: plugged in → unplugged, level, energy, price, cost. */
 @Composable
-fun ChargeSheet(c: Charge, vm: app.plumen.ui.MainViewModel, onDismiss: () -> Unit) {
+fun ChargeSheet(shown: Charge, vm: app.plumen.ui.MainViewModel, onDismiss: () -> Unit) {
+    val p = P.c
+    // Changes (AC/DC, price) are saved at once and shown here straight away.
+    var c by remember(shown.id) { mutableStateOf(shown) }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
     val charge = c.kind == "charge"
-    val samples by androidx.compose.runtime.produceState<List<Pair<Long, Double>>>(emptyList(), c) { value = vm.repo.chargeSamples(c) }
+    val samples by androidx.compose.runtime.produceState<List<Pair<Long, Double>>>(emptyList(), shown) { value = vm.repo.chargeSamples(shown) }
+    var priceText by remember(shown.id) { mutableStateOf(c.pricePerKwh?.let { Fmt.n(it * 100, 1) } ?: "") }
     Sheet(stringResource(if (charge) R.string.charging_session else R.string.refuel), onDismiss) {
+        if (charge) {
+            app.plumen.ui.Segmented(listOf(false to stringResource(R.string.charge_ac), true to stringResource(R.string.charge_dc)), c.dc == true) { v ->
+                scope.launch {
+                    c = vm.repo.setChargeDc(c, v)
+                    if (!c.priceManual) priceText = c.pricePerKwh?.let { Fmt.n(it * 100, 1) } ?: ""
+                }
+            }
+            Txt(stringResource(R.string.charge_kind_note), size = 12, color = p.dim, modifier = Modifier.padding(top = 6.dp, start = 4.dp))
+            Spacer(Modifier.height(12.dp))
+            app.plumen.ui.Field(priceText, { v ->
+                priceText = v
+                v.trim().replace(',', '.').toDoubleOrNull()?.takeIf { it >= 0 }?.let { ct -> scope.launch { c = vm.repo.setChargePrice(c, ct / 100) } }
+            }, stringResource(R.string.charge_price), number = true)
+            Spacer(Modifier.height(12.dp))
+        }
         if (charge && samples.size >= 2) {
             ChargeCurve(samples, vm.repo.capacityKwh, vm.settings.value.chargeLimit)
             Spacer(Modifier.height(12.dp))
@@ -61,7 +82,6 @@ fun ChargeSheet(c: Charge, vm: app.plumen.ui.MainViewModel, onDismiss: () -> Uni
             if (charge) row { SheetLine(stringResource(R.string.unplugged), if (c.running) stringResource(R.string.running) else Fmt.dateTime(c.endTs), icon = Ic.plug) }
             row { SheetLine(stringResource(R.string.level), "${Fmt.n(c.socStart)} → ${Fmt.n(c.socEnd)} %", icon = Ic.battery) }
             if (charge) row { SheetLine(stringResource(R.string.energy), Fmt.kwh(c.kwh), icon = Ic.bolt) }
-            if (charge) row { SheetLine(stringResource(R.string.battery_price), c.pricePerKwh?.let { Fmt.n(it * 100, 1) + " ct/kWh" } ?: "–", icon = Ic.euro) }
             if (charge) {
                 val h = ((c.endTs ?: (System.currentTimeMillis() / 1000)) - c.startTs) / 3600.0
                 row { SheetLine(stringResource(R.string.duration), "%d h %02d min".format(h.toInt(), ((h - h.toInt()) * 60).toInt()), icon = Ic.clock) }
@@ -148,6 +168,15 @@ private fun ChargeEntry(c: Charge, onClick: () -> Unit) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Txt(Fmt.time(c.startTs), size = 14, weight = FontWeight.Medium, maxLines = 1)
                 if (!refuel) Txt(" → " + (if (c.running) "–" else Fmt.time(c.endTs)), size = 14, color = p.dim, maxLines = 1)
+                if (!refuel) {
+                    // AC or DC; not known counts as AC, like the cable on the car picture
+                    val dc = c.dc == true
+                    val col = if (dc) p.active else p.silver
+                    Spacer(Modifier.width(6.dp))
+                    Box(Modifier.clip(RoundedCornerShape(10.dp)).border(1.5.dp, col, RoundedCornerShape(10.dp)).padding(horizontal = 7.dp)) {
+                        Txt(stringResource(if (dc) R.string.charge_dc else R.string.charge_ac), size = 11, color = col, weight = FontWeight.SemiBold, maxLines = 1)
+                    }
+                }
                 if (c.running) {
                     Spacer(Modifier.width(6.dp))
                     Box(

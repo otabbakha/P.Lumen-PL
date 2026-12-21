@@ -311,6 +311,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             appendLine("Remote: ${remote.value.block} · unsupported: ${st.unsupported.joinToString().ifEmpty { "–" }}")
             appendLine("Last command: ${last?.substringAfter(';') ?: "–"}")
             appendLine("Last error: ${repo.lastError.value ?: "–"}")
+            // Services of the car's contract (which remote functions it has); no VIN, see the mask below.
+            val rights = runCatching { kotlinx.coroutines.runBlocking { repo.kv("raw:rights:${st.selectedVehicleId}") } }.getOrNull()
+            appendLine("Rights: " + (rights?.let { rightsSummary(it) } ?: "–"))
             // Picture links help with picture problems (background, shadow); anything that looks like a VIN is masked.
             val vin = Regex("\\b[A-HJ-NPR-Z0-9]{17}\\b", RegexOption.IGNORE_CASE)
             vehicles.value.firstOrNull { it.id == st.selectedVehicleId }?.pictures.orEmpty().take(4).forEachIndexed { i, u ->
@@ -347,7 +350,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     _phase.value = CommandPhase.WAITING
                     val confirmed = waitForCar(cmd, sentAt, delayedAt)
                     _phase.value = null
-                    say(if (confirmed) R.string.msg_command_ok else R.string.msg_command_unconfirmed)
+                    if (!confirmed && noReply(cmd)) say(R.string.msg_hidden_no_reply)
+                    else say(if (confirmed) R.string.msg_command_ok else R.string.msg_command_unconfirmed)
+                    if (confirmed) featureOf(cmd)?.let { repo.putKv("noreply:$it", "0") }
                 }
                 if (cmd == Command.CHARGE_START || cmd == Command.WAKE) Scheduler.startChargeWatch(getApplication(), 90)
             } else say(
@@ -361,6 +366,25 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 r.code ?: r.error,
             )
         } finally { _busy.value = null; _phase.value = null; updateRemoteInfo() }
+    }
+
+    /**
+     * Horn and lights give no state to wait for, and some cars accept them without doing anything.
+     * Two misses in a row (no report from the car in time) hide the button; true when it was hidden now.
+     */
+    private suspend fun noReply(cmd: Command): Boolean {
+        val f = featureOf(cmd)?.takeIf { it == "HORN" || it == "LIGHTS" } ?: return false
+        val n = (repo.kv("noreply:$f")?.toIntOrNull() ?: 0) + 1
+        repo.putKv("noreply:$f", n.toString())
+        if (n < 2) return false
+        update { it.copy(unsupported = it.unsupported + f) }
+        return true
+    }
+
+    /** Shows horn and lights again (Settings › Vehicle) and starts counting from zero. */
+    fun showHornAndLights() = viewModelScope.launch {
+        HORN_LIGHTS.forEach { repo.putKv("noreply:$it", "0") }
+        update { it.copy(unsupported = it.unsupported - HORN_LIGHTS) }
     }
 
     /** Where a running command is: sent to Stellantis, or waiting for the car to show it. */
@@ -383,7 +407,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         return false
     }
 
-    fun showHiddenCommands() = update { it.copy(unsupported = emptySet()) }
 
     fun refreshWeather() = viewModelScope.launch(Dispatchers.IO) { runCatching { repo.refreshWeather(force = true) } }
 
@@ -483,6 +506,21 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 else -> fresh
             }
         }
+
+        val HORN_LIGHTS = setOf("HORN", "LIGHTS")
+
+        /** "code name [mqtt services]" per service of a rights answer, one line each, VINs masked. */
+        fun rightsSummary(raw: String): String = runCatching {
+            val vin = Regex("\\b[A-HJ-NPR-Z0-9]{17}\\b", RegexOption.IGNORE_CASE)
+            val units = (app.plumen.core.AppJson.parseToJsonElement(raw) as? kotlinx.serialization.json.JsonObject)
+                ?.get("services") as? kotlinx.serialization.json.JsonObject ?: return@runCatching raw.take(600).replace(vin, "<vin>")
+            units.values.flatMap { (it as? kotlinx.serialization.json.JsonArray).orEmpty() }.mapNotNull { e ->
+                val o = e as? kotlinx.serialization.json.JsonObject ?: return@mapNotNull null
+                fun str(k: String) = (o[k] as? kotlinx.serialization.json.JsonPrimitive)?.content
+                val mqtt = (o["mqtt_services"] as? kotlinx.serialization.json.JsonArray)?.joinToString(",") { (it as? kotlinx.serialization.json.JsonPrimitive)?.content ?: it.toString() }
+                listOfNotNull(str("code"), str("name"), mqtt?.let { "[$it]" }).joinToString(" ")
+            }.distinct().joinToString("\n  ", prefix = "\n  ").replace(vin, "<vin>")
+        }.getOrElse { "–" }
 
         fun featureOf(cmd: Command): String? = when (cmd) {
             Command.HORN -> "HORN"

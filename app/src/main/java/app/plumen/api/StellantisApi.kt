@@ -35,11 +35,12 @@ class StellantisApi(private val auth: StellantisAuth) {
     )
 
     /** GET with one retry after a forced token refresh on 401. */
-    suspend fun getJson(pathOrUrl: String, query: Map<String, String> = emptyMap()): JsonElement {
+    suspend fun getJson(pathOrUrl: String, query: Map<String, String> = emptyMap(), accept: String? = null): JsonElement {
         val url = if (pathOrUrl.startsWith("http")) pathOrUrl else base + pathOrUrl
         val full = if (pathOrUrl.startsWith("http") && "client_id=" in pathOrUrl) pathOrUrl else withQuery(url, query)
-        var r = Http.get(full, headers())
-        if (r.code == 401) r = Http.get(full, headers(force = true))
+        fun h(m: Map<String, String>) = if (accept != null) m + ("Accept" to accept) else m
+        var r = Http.get(full, h(headers()))
+        if (r.code == 401) r = Http.get(full, h(headers(force = true)))
         if (!r.ok) throw ApiException("http ${r.code}", r.code)
         return r.json ?: JsonObject(emptyMap())
     }
@@ -65,7 +66,7 @@ class StellantisApi(private val auth: StellantisAuth) {
         else getJson("/vehicles/$vehicleId/trips", buildMap { if (fromIso != null) put("timestamps", "$fromIso/"); put("distance", "0.1-") })
 
     /** Services the contract enables for this VIN (e.g. NAS01 preconditioning, NBM01 charge control). */
-    suspend fun rights(vin: String) = getJson("$cvs/rights/vehicle/$vin")
+    suspend fun rights(vin: String) = getJson("$cvs/rights/vehicle/$vin", accept = "application/json")
 
     // ---- remote-control setup ----
 

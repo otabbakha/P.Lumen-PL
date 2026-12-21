@@ -1,5 +1,6 @@
 package app.plumen.db
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
@@ -58,6 +59,11 @@ data class Charge(
     val longitude: Double? = null,
     /** "charge" or "refuel". */
     val kind: String = "charge",
+    /** DC fast charging (true), AC (false) or not known (null); detected from the car, changeable by the user. */
+    val dc: Boolean? = null,
+    /** The user typed [pricePerKwh] in: never recalculated or overwritten by the app or evcc. */
+    @ColumnInfo(defaultValue = "0")
+    val priceManual: Boolean = false,
 ) {
     val cost: Double? get() = if (kwh != null && pricePerKwh != null) kwh * pricePerKwh else null
     val running get() = endTs == null

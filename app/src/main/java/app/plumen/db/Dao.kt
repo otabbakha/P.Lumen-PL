@@ -47,6 +47,9 @@ interface ChargeDao {
     @Query("SELECT * FROM charges WHERE vehicleId = :vehicleId ORDER BY startTs DESC LIMIT 1")
     suspend fun latest(vehicleId: String): Charge?
 
+    @Query("SELECT * FROM charges WHERE id = :id")
+    suspend fun byId(id: Long): Charge?
+
     @Insert
     suspend fun insert(c: Charge): Long
 

@@ -585,4 +585,16 @@
     <string name="choice_differs">You\'re signed in with %1$s (%2$s). Sign in again to use your new choice.</string>
     <string name="msg_login_wrong_brand">This sign-in came from the %1$s app, but another brand is chosen. Check the brand and sign in again.</string>
     <string name="price_dynamic_country">Dynamic prices are only available for Germany and Austria. In other countries, P.Lumen would show German prices, so choose “Fixed” or “Tariff” instead.</string>
+    <string name="your_car">Your car</string>
+    <string name="price_dc">Default DC price (€/kWh)</string>
+    <string name="price_dc_note">Used for fast charging (DC). You can change it for each charge.</string>
+    <string name="charge_ac">AC</string>
+    <string name="charge_dc">DC</string>
+    <string name="charge_kind_note">Detected automatically. Tap to change it.</string>
+    <string name="charge_price">Price (ct/kWh)</string>
+    <string name="msg_hidden_no_reply">Your car didn\'t respond twice, so the button is now hidden. You can show it again under Settings › Vehicle image and logo.</string>
+    <string name="horn_lights">Horn and lights</string>
+    <string name="hidden">Hidden</string>
+    <string name="horn_lights_sub">Your car didn\'t respond twice</string>
+    <string name="show_again">Show again</string>
 </resources>
