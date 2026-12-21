@@ -34,7 +34,7 @@ object SharedLocation {
      */
     fun searchText(text: String?): String? =
         text.orEmpty().replace(LINK, " ").lines().map { it.trim() }.filter { it.isNotEmpty() }
-            .joinToString(", ").takeIf { it.length in 3..120 }
+            .distinctBy { it.lowercase() }.joinToString(", ").takeIf { it.length in 3..120 }
 
     private fun fromLink(raw: String): SharedPoint? {
         val s = runCatching { URLDecoder.decode(raw, "UTF-8") }.getOrDefault(raw)
@@ -43,7 +43,7 @@ object SharedLocation {
             val q = s.substringAfter("q=", "").takeIf { it.isNotEmpty() }
             val label = q?.let { Regex("""\(([^)]*)\)""").find(it)?.groupValues?.get(1)?.trim()?.ifEmpty { null } }
             val fromQ = q?.let { pair(it.substringBefore('(')) }
-            val head = ONLY.find(s.removePrefix("geo:").substringBefore('?').substringBefore(';'))?.let { of(it) }
+            val head = ONLY.find(s.removePrefix("geo:").substringBefore('?').substringBefore(';').split(',').take(2).joinToString(","))?.let { of(it) }
             return (fromQ ?: head)?.copy(label = label)
         }
         // OpenStreetMap: ?mlat=..&mlon=..  or  #map=zoom/lat/lon

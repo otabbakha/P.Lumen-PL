@@ -46,6 +46,7 @@ internal fun AddressSearch(
     onQuery: (String) -> Unit,
     picked: Boolean,
     near: Pair<Double, Double>?,
+    shareHint: Boolean = false,
     onPick: (Found) -> Unit,
 ) {
     val p = P.c
@@ -93,6 +94,14 @@ internal fun AddressSearch(
                 val sub = listOfNotNull(streetLabel.takeIf { street }, f.detail.ifBlank { null }).joinToString(" · ").ifBlank { null }
                 row { ListRow(Ic.pin, f.name, sub = sub, chevron = false) { hits = null; fallback = f.takeIf { street }; onPick(f) } }
             }
+        }
+    }
+    // Opened from a share without a position: explain why, if the shared text finds nothing.
+    if (shareHint && !picked && !searching && coords == null && (failed || hits?.isEmpty() == true)) {
+        Row(Modifier.padding(top = 8.dp, start = 4.dp), verticalAlignment = Alignment.Top) {
+            Icon(Ic.info, null, tint = p.muted, modifier = Modifier.size(16.dp).padding(top = 1.dp))
+            Spacer(Modifier.width(8.dp))
+            Txt(stringResource(R.string.share_no_location), size = 12, color = p.muted, modifier = Modifier.weight(1f))
         }
     }
     val fb = fallback

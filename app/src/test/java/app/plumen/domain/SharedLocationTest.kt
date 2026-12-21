@@ -11,6 +11,7 @@ class SharedLocationTest {
         assertEquals(SharedPoint(48.1374, 11.5755), at("geo:48.1374,11.5755"))
         assertEquals(SharedPoint(48.1374, 11.5755, "Lindenstraße 12"), at("geo:0,0?q=48.1374,11.5755(Lindenstraße 12)"))
         assertEquals(SharedPoint(48.1374, 11.5755), at("geo:48.1374,11.5755?z=17"))
+        assertEquals(SharedPoint(48.1374, 11.5755), at("geo:48.1374,11.5755,300"))
         assertNull(at("geo:0,0?q=Lindenstraße 12 München"))
     }
 
@@ -47,5 +48,7 @@ class SharedLocationTest {
         assertEquals("Lindenstraße 12, 80331 München", SharedLocation.searchText("Lindenstraße 12, 80331 München\nhttps://maps.app.goo.gl/x"))
         assertEquals("Café Rot, Lindenstraße 12", SharedLocation.searchText("Café Rot\nLindenstraße 12\nhttps://maps.app.goo.gl/x"))
         assertNull(SharedLocation.searchText("https://maps.app.goo.gl/x"))
+        // Subject and text often both carry the name.
+        assertEquals("Café Rot, Lindenstraße 12", SharedLocation.searchText("Café Rot\ncafé rot\nLindenstraße 12\nhttps://maps.app.goo.gl/x"))
     }
 }

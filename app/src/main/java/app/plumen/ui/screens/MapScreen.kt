@@ -440,6 +440,7 @@ private fun PlanSheet(
         AddressSearch(
             query, { query = it; dest = null; failed = null }, picked = dest != null,
             near = s?.latitude?.let { la -> s.longitude?.let { lo -> la to lo } },
+            shareHint = initialQuery != null && query == initialQuery,
         ) { f -> dest = f; query = f.name; failed = null }
         Spacer(Modifier.height(14.dp))
         SheetCard {
