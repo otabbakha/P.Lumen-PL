@@ -96,6 +96,7 @@ import app.plumen.ui.screens.VehicleScreen
 
 enum class Tab(val icon: ImageVector, val label: Int) {
     VEHICLE(Ic.car, R.string.tab_vehicle),
+    MAP(Ic.map, R.string.tab_map),
     STATS(Ic.stats, R.string.tab_stats),
     TRIPS(Ic.trips, R.string.tab_trips),
     SETTINGS(Ic.settings, R.string.tab_settings),
@@ -171,13 +172,17 @@ fun PLumenRoot(vm: MainViewModel) {
         HorizontalPager(
             state = pager,
             beyondViewportPageCount = 1,
+            // The map takes every swipe itself; leave it through the bar.
+            userScrollEnabled = tab != Tab.MAP,
             modifier = Modifier.fillMaxSize().haze(haze).background(p.background).statusBarsPadding(),
         ) { page ->
             val current = pager.currentPage == page || pager.targetPage == page
             val away = pager.settledPage != page && !current
             TabEnter(current, away) {
+                // The map has no pull-to-refresh: a drag there moves the map.
+                if (Tab.entries[page] == Tab.MAP) app.plumen.ui.screens.MapScreen(vm, active = tab == Tab.MAP)
                 // Pull down to refresh; besides that the app only refreshes once when it is opened.
-                PullToRefreshBox(
+                else PullToRefreshBox(
                     isRefreshing = refreshing,
                     onRefresh = { vm.refresh() },
                     state = pullState,
@@ -198,6 +203,7 @@ fun PLumenRoot(vm: MainViewModel) {
                 ) {
                     when (Tab.entries[page]) {
                         Tab.VEHICLE -> VehicleScreen(vm, openSettings)
+                        Tab.MAP -> Unit
                         Tab.STATS -> StatsScreen(vm)
                         Tab.TRIPS -> TripsScreen(vm)
                         Tab.SETTINGS -> SettingsScreen(vm, settingsPage, active = tab == Tab.SETTINGS) { settingsPage = it }
@@ -432,6 +438,8 @@ private fun Modifier.tabMotion(t: Tab, a: Float): Modifier {
         Tab.TRIPS -> drawWithContent {
             clipRect(right = size.width * FastOutSlowInEasing.transform((a / 0.8f).coerceIn(0f, 1f))) { this@drawWithContent.drawContent() }
         }
+        // The map unfolds.
+        Tab.MAP -> graphicsLayer { scaleX = 0.4f + 0.6f * EaseOutBack.transform(a) }
         // The gear turns.
         Tab.SETTINGS -> graphicsLayer { rotationZ = 180f * FastOutSlowInEasing.transform(a) }
     }

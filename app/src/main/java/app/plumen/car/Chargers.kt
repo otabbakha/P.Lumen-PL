@@ -47,7 +47,7 @@ class Chargers(private val http: OkHttpClient) {
         val q = "[out:json][timeout:20];node(around:${radiusKm * 1000},$lat,$lon)[\"amenity\"=\"charging_station\"];out 200;"
         val req = Request.Builder().url("https://overpass-api.de/api/interpreter")
             .post(okhttp3.FormBody.Builder().add("data", q).build())
-            .header("User-Agent", "P.Lumen (Android)")
+            .header("User-Agent", UA)
             .build()
         val body = http.newCall(req).execute().use { r -> if (r.isSuccessful) r.body?.string().orEmpty() else "" }
         if (body.isEmpty()) return@withContext emptyList()
@@ -55,7 +55,36 @@ class Chargers(private val http: OkHttpClient) {
             .sortedWith(compareBy({ !it.preferred }, { it.distanceKm })).take(limit)
     }
 
+    /**
+     * Fast chargers (CCS or at least 50 kW) within [radiusM] of a route, given as points about
+     * every few km. One Overpass query along the whole line.
+     */
+    suspend fun alongRoute(points: List<Pair<Double, Double>>, radiusM: Int = 2500): List<Charger> = withContext(Dispatchers.IO) {
+        if (points.isEmpty()) return@withContext emptyList()
+        val line = points.joinToString(",") { (la, lo) -> String.format(java.util.Locale.US, "%.5f,%.5f", la, lo) }
+        // Filtered on the server (CCS socket, or an output of 50 kW or more) so the limit is not
+        // spent on slow chargers; nwr + center also finds charging parks mapped as areas.
+        val around = "(around:$radiusM,$line)[\"amenity\"=\"charging_station\"]"
+        val q = "[out:json][timeout:60];(" +
+            "nwr$around[~\"^socket:type2_combo\"~\".\"];" +
+            "nwr$around[~\"output\"~\"^([5-9][0-9]|[1-9][0-9][0-9])([.,][0-9]+)? ?kW\",i];" +
+            ");out center 3000;"
+        val req = Request.Builder().url("https://overpass-api.de/api/interpreter")
+            .post(okhttp3.FormBody.Builder().add("data", q).build())
+            .header("User-Agent", UA)
+            .build()
+        // A busy server (429/504) must not look like "no chargers": it is an error.
+        val body = http.newCall(req).execute().use { r ->
+            if (!r.isSuccessful) throw java.io.IOException("Overpass HTTP ${r.code}")
+            r.body?.string().orEmpty()
+        }
+        val first = points.first()
+        parse(body, first.first, first.second).filter { it.ccs || (it.maxKw ?: 0.0) >= 50 }
+    }
+
     companion object {
+        private val UA get() = "P.Lumen/" + app.plumen.BuildConfig.VERSION_NAME + " (Android app)"
+
         /** Common networks in Germany and Europe, offered as "preferred" choices. */
         val NETWORKS = listOf(
             "EnBW", "Ionity", "Tesla", "Aral pulse", "EWE Go", "Fastned", "Allego", "Shell Recharge",
@@ -87,8 +116,10 @@ class Chargers(private val http: OkHttpClient) {
             val els = (AppJson.parseToJsonElement(json) as? JsonObject)?.get("elements") as? JsonArray ?: return emptyList()
             return els.mapNotNull { e ->
                 val o = e as? JsonObject ?: return@mapNotNull null
-                val la = (o["lat"] as? JsonPrimitive)?.doubleOrNull ?: return@mapNotNull null
-                val lo = (o["lon"] as? JsonPrimitive)?.doubleOrNull ?: return@mapNotNull null
+                // Nodes carry lat/lon, ways and relations (charging parks) their centre.
+                val at = o["center"] as? JsonObject ?: o
+                val la = (at["lat"] as? JsonPrimitive)?.doubleOrNull ?: return@mapNotNull null
+                val lo = (at["lon"] as? JsonPrimitive)?.doubleOrNull ?: return@mapNotNull null
                 val t = (o["tags"] as? JsonObject)?.mapValues { (it.value as? JsonPrimitive)?.contentOrNull.orEmpty() } ?: emptyMap()
                 val name = listOfNotNull(t["operator"] ?: t["network"] ?: t["brand"], t["name"]?.takeIf { n -> n != t["operator"] })
                     .joinToString(" · ").ifEmpty { "Charging station" }

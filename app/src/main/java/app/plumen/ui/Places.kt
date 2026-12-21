@@ -49,6 +49,42 @@ object Places {
     }
 }
 
+/** A place found by name: what to show, and where it is. */
+data class Found(val name: String, val detail: String, val lat: Double, val lon: Double)
+
+/** Places by name (destination search), from OpenStreetMap (Nominatim), one request per second at most. */
+object PlaceSearch {
+    private val lock = Mutex()
+    private var last = 0L
+
+    suspend fun find(query: String, nearLat: Double?, nearLon: Double?): List<Found> = withContext(Dispatchers.IO) {
+        val q = query.trim()
+        if (q.length < 3) return@withContext emptyList()
+        lock.withLock {
+            val wait = 1100 - (System.currentTimeMillis() - last)
+            if (wait > 0) delay(wait)
+            last = System.currentTimeMillis()
+            val near = if (nearLat != null && nearLon != null)
+                String.format(Locale.US, "&viewbox=%.3f,%.3f,%.3f,%.3f", nearLon - 2, nearLat + 2, nearLon + 2, nearLat - 2) else ""
+            val url = "https://nominatim.openstreetmap.org/search?format=jsonv2&limit=6&addressdetails=1&q=" +
+                java.net.URLEncoder.encode(q, "UTF-8") + near + "&accept-language=" + Locale.getDefault().language
+            val req = okhttp3.Request.Builder().url(url).header("User-Agent", "P.Lumen/" + app.plumen.BuildConfig.VERSION_NAME + " (Android app)").build()
+            val body = runCatching { app.plumen.api.Http.client.newCall(req).execute().use { if (it.isSuccessful) it.body?.string() else null } }.getOrNull()
+                ?: return@withContext emptyList()
+            runCatching {
+                val arr = org.json.JSONArray(body)
+                (0 until arr.length()).mapNotNull { i ->
+                    val o = arr.getJSONObject(i)
+                    val full = o.optString("display_name")
+                    val name = o.optString("name").ifBlank { full.substringBefore(",") }
+                    val detail = full.split(",").map { it.trim() }.filter { it.isNotEmpty() && it != name }.take(3).joinToString(", ")
+                    Found(name, detail, o.optString("lat").toDoubleOrNull() ?: return@mapNotNull null, o.optString("lon").toDoubleOrNull() ?: return@mapNotNull null)
+                }
+            }.getOrDefault(emptyList())
+        }
+    }
+}
+
 /** Place name for a point, filled in once it is known (null while loading or without a position). */
 @Composable
 fun rememberPlace(lat: Double?, lon: Double?): State<String?> {

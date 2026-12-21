@@ -599,6 +599,8 @@ private fun SheetHandle(state: androidx.compose.material3.SheetState) {
 fun Field(
     value: String, onChange: (String) -> Unit, label: String, modifier: Modifier = Modifier,
     secret: Boolean = false, number: Boolean = false, singleLine: Boolean = true,
+    /** Shows a search key on the keyboard and a magnifier at the end; both call this. */
+    onSearch: (() -> Unit)? = null,
 ) {
     val p = P.c
     OutlinedTextField(
@@ -612,7 +614,12 @@ fun Field(
                 number -> KeyboardType.Decimal
                 else -> KeyboardType.Text
             },
+            imeAction = if (onSearch != null) androidx.compose.ui.text.input.ImeAction.Search else androidx.compose.ui.text.input.ImeAction.Default,
         ),
+        keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { onSearch?.invoke() }),
+        trailingIcon = if (onSearch != null) {
+            { Icon(Ic.search, null, tint = p.muted, modifier = Modifier.size(22.dp).clip(androidx.compose.foundation.shape.CircleShape).clickable { onSearch() }) }
+        } else null,
         shape = RoundedCornerShape(12.dp),
         colors = OutlinedTextFieldDefaults.colors(
             focusedBorderColor = p.gold, unfocusedBorderColor = p.border, focusedLabelColor = p.gold,

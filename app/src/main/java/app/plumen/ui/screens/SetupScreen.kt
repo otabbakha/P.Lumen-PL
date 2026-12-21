@@ -84,7 +84,7 @@ import kotlinx.coroutines.launch
 import java.io.File
 
 /** Version of the terms the user accepts in the setup; raise it when the terms change. */
-const val TERMS_VERSION = 1
+const val TERMS_VERSION = 2
 
 private enum class Step { SPLASH, WELCOME, CAR, LOGO, TERMS, ACCOUNT, PICTURE, CHARGING, DONE }
 
