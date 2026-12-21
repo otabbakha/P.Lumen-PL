@@ -4,7 +4,14 @@ import app.plumen.db.Trip
 import java.util.Locale
 
 /** One reading of the battery level: when the car reported it, whether it was charging or preconditioning, and the mileage (km). */
-data class SocPoint(val ts: Long, val soc: Double, val charging: Boolean = false, val precond: Boolean = false, val odo: Double? = null)
+data class SocPoint(val ts: Long, val soc: Double, val charging: Boolean = false, val precond: Boolean = false, val odo: Double? = null, val load: BatteryLoad? = null)
+
+/**
+ * What the car says about the energy in the battery, exactly as reported (Wh, no correction factor):
+ * the energy left, the capacity, its health in %, and the time of these values. Only collected so
+ * far, to find out whether they are a better base for the estimate than the level in percent.
+ */
+data class BatteryLoad(val residualWh: Double?, val capacityWh: Double?, val healthPct: Double?, val at: Long? = null)
 
 /**
  * Battery levels from the status readings of the last days, kept only on the phone. Used to
@@ -39,11 +46,32 @@ object SocLog {
             if (p.size < 2) return@mapNotNull null
             val ts = p[0].toLongOrNull() ?: return@mapNotNull null
             val soc = p[1].toDoubleOrNull() ?: return@mapNotNull null
-            SocPoint(ts, soc, p.getOrNull(2) == "1", p.getOrNull(3) == "1", p.getOrNull(4)?.toDoubleOrNull())
+            SocPoint(ts, soc, p.getOrNull(2) == "1", p.getOrNull(3) == "1", p.getOrNull(4)?.toDoubleOrNull(), decodeLoad(p.drop(5)))
+        }
+
+    private fun decodeLoad(p: List<String>): BatteryLoad? {
+        fun n(i: Int) = p.getOrNull(i)?.toDoubleOrNull()
+        if (n(0) == null && n(1) == null && n(2) == null) return null
+        return BatteryLoad(n(0), n(1), n(2), p.getOrNull(3)?.toLongOrNull())
+    }
+
+    private fun encodeRest(p: SocPoint): String {
+        fun n(v: Double?) = v?.let { String.format(Locale.US, "%.1f", it) }.orEmpty()
+        val l = p.load ?: return p.odo?.let { "," + n(it) }.orEmpty()
+        return "," + listOf(n(p.odo), n(l.residualWh), n(l.capacityWh), n(l.healthPct), l.at?.toString().orEmpty()).joinToString(",")
+    }
+
+    /** The newest [n] readings with energy values for a problem report, newest first, without times. */
+    fun summary(list: List<SocPoint>, n: Int = 20): List<String> =
+        list.filter { it.load != null }.takeLast(n).reversed().map { p ->
+            fun v(x: Double?) = x?.let { String.format(Locale.US, "%.1f", it) } ?: "–"
+            val l = p.load!!
+            "level ${v(p.soc)} % · residual ${v(l.residualWh)} Wh · capacity ${v(l.capacityWh)} Wh · health ${v(l.healthPct)} %" +
+                " · energy time ${l.at?.let { "${it - p.ts} s" } ?: "–"}" + if (p.charging) " · charging" else ""
         }
 
     fun encode(list: List<SocPoint>): String =
-        list.joinToString(";") { "${it.ts},${String.format(Locale.US, "%.1f", it.soc)},${if (it.charging) 1 else 0},${if (it.precond) 1 else 0}" + (it.odo?.let { o -> "," + String.format(Locale.US, "%.1f", o) } ?: "") }
+        list.joinToString(";") { "${it.ts},${String.format(Locale.US, "%.1f", it.soc)},${if (it.charging) 1 else 0},${if (it.precond) 1 else 0}" + encodeRest(it) }
 
     /**
      * [list] with [p] added at the end. Readings older than 7 days are dropped, except the newest of

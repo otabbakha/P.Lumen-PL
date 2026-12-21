@@ -373,6 +373,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             // What the trip history delivers: distance, energy and field names, no times or places.
             val trips = runCatching { kotlinx.coroutines.runBlocking { repo.kv("raw:trips:${st.selectedVehicleId}") } }.getOrNull()
             app.plumen.domain.TripRawLog.summary(trips).forEachIndexed { i, l -> appendLine("Trip ${i + 1}: $l") }
+            // The battery's energy values as reported, to check capacity, health and correction.
+            val soc = runCatching { kotlinx.coroutines.runBlocking { repo.kv("${app.plumen.domain.SocLog.KEY}:${st.selectedVehicleId}") } }.getOrNull()
+            app.plumen.domain.SocLog.summary(app.plumen.domain.SocLog.decode(soc)).forEachIndexed { i, l -> appendLine("Battery ${i + 1}: $l") }
             // Picture links help with picture problems (background, shadow); anything that looks like a VIN is masked.
             val vin = Regex("\\b[A-HJ-NPR-Z0-9]{17}\\b", RegexOption.IGNORE_CASE)
             vehicles.value.firstOrNull { it.id == st.selectedVehicleId }?.pictures.orEmpty().take(4).forEachIndexed { i, u ->

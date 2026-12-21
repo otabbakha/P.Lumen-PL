@@ -143,6 +143,22 @@ class SocLogTest {
         assertEquals(2, SocLog.estimateAll(listOf(log[0], log[1].copy(odo = 1_020.0)), listOf(a, odo(b, 1_010.0)), cap).size)
     }
 
+    @Test fun batteryEnergyIsLoggedAsReported() {
+        val j = app.plumen.core.AppJson.parseToJsonElement(
+            """{"energies":[{"type":"Electric","level":77,"extension":{"electric":{"battery":{"load":{"createdAt":"1970-01-01T00:00:12Z","capacity":33500,"residual":25795},"health":{"capacity":94}}}}}]}""",
+        )
+        val l = StatusParser.batteryLoad(j)!!
+        assertEquals(BatteryLoad(25_795.0, 33_500.0, 94.0, 12), l)
+        assertNull(StatusParser.batteryLoad(app.plumen.core.AppJson.parseToJsonElement("""{"energies":[{"type":"Electric","level":77}]}""")))
+        // With and without a mileage, and with single values missing.
+        val list = listOf(SocPoint(10, 77.0, load = l), SocPoint(20, 76.0, odo = 1_234.5, load = BatteryLoad(null, 33_500.0, null)), SocPoint(30, 75.0, odo = 1_240.0))
+        assertEquals(list, SocLog.decode(SocLog.encode(list)))
+        assertEquals("level 77.0 % · residual 25795.0 Wh · capacity 33500.0 Wh · health 94.0 % · energy time 2 s", SocLog.summary(list).last())
+        // Only collected: the estimate does not change.
+        val plain = listOf(SocPoint(9_000, 77.0), SocPoint(12_500, 59.0))
+        assertEquals(one(plain, trip()), one(plain.map { it.copy(load = l) }, trip()))
+    }
+
     @Test fun oldLogEntriesStayReadable() {
         assertEquals(listOf(SocPoint(10, 77.0), SocPoint(20, 76.0, charging = true, odo = 1_234.5)), SocLog.decode("10,77.0,0,0;20,76.0,1,0,1234.5"))
         val l = listOf(SocPoint(10, 77.0, precond = true), SocPoint(20, 76.0, odo = 1_234.5))
