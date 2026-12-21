@@ -186,7 +186,7 @@ internal object BrandData {
             ),
         ),
         BrandConfig(
-            id = "opel", label = "Opel", appName = "MyOpel",
+            id = "opel", label = "Opel", appName = "myOpel",
             oauthBase = "https://idpcvs.opel.com/am/oauth2", realm = "clientsB2COpel", scheme = "mymopsdk",
             countries = mapOf(
                 "at" to CountryLogin("de-AT", "07364655-93cb-4194-8158-6b035ac2c24c", "F2kK7lC5kF5qN7tM0wT8kE3cW1dP0wC5pI6vC0sQ5iP5cN8cJ8"),
@@ -231,7 +231,7 @@ internal object BrandData {
             ),
         ),
         BrandConfig(
-            id = "vauxhall", label = "Vauxhall", appName = "MyVauxhall",
+            id = "vauxhall", label = "Vauxhall", appName = "myVauxhall",
             oauthBase = "https://idpcvs.vauxhall.co.uk/am/oauth2", realm = "clientsB2CVauxhall", scheme = "mymvxsdk",
             countries = mapOf(
                 "gb" to CountryLogin("en-GB", "122f3511-4f74-4a0c-bcda-af2f3b2e3a65", "N1iY3jO4jI1sF2yS6yJ3rG7xQ4kL4kK1dO3xT5uX6dF3kW8gI6"),

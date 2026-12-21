@@ -527,7 +527,7 @@
     <string name="privacy_policy">Privacy Policy</string>
     <string name="terms_title">Terms of Use and Privacy Policy</string>
     <string name="setup_account_title">Connect your account</string>
-    <string name="setup_account_sub">Sign in with the account of your car\'s app: MyPeugeot, MyCitroën, MyDS, MyOpel or MyVauxhall. You enter your password only on the Stellantis sign-in page; it never reaches this app.</string>
+    <string name="setup_account_sub">Sign in with the account of your car\'s app: MyPeugeot, MyCitroën, MyDS, myOpel or myVauxhall. You enter your password only on the Stellantis sign-in page; it never reaches this app.</string>
     <string name="setup_picture_title">Choose your picture</string>
     <string name="setup_picture_sub">These pictures come from your account. You can change this later in Settings.</string>
     <string name="setup_no_pictures">Pictures appear once your account is connected. You can choose one later in Settings.</string>

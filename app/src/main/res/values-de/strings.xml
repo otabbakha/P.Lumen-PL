@@ -526,7 +526,7 @@
     <string name="privacy_policy">Datenschutz</string>
     <string name="terms_title">Nutzungsbedingungen und Datenschutz</string>
     <string name="setup_account_title">Konto verbinden</string>
-    <string name="setup_account_sub">Melde dich mit dem Konto der App deines Autos an: MyPeugeot, MyCitroën, MyDS, MyOpel oder MyVauxhall. Dein Passwort gibst du nur auf der Anmeldeseite von Stellantis ein, die App sieht es nie.</string>
+    <string name="setup_account_sub">Melde dich mit dem Konto der App deines Autos an: MyPeugeot, MyCitroën, MyDS, myOpel oder myVauxhall. Dein Passwort gibst du nur auf der Anmeldeseite von Stellantis ein, die App sieht es nie.</string>
     <string name="setup_picture_title">Wähle dein Bild</string>
     <string name="setup_picture_sub">Die Bilder kommen aus deinem Konto. Du kannst das später in den Einstellungen ändern.</string>
     <string name="setup_no_pictures">Bilder erscheinen, sobald dein Konto verbunden ist. Du kannst später in den Einstellungen eins wählen.</string>
