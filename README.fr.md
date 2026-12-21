@@ -58,7 +58,7 @@ Toute l'appli est open source. Tout ce qu'il faut pour lire le code, le vérifie
 
 **Votre câble de recharge, sur votre voiture**
 
-Marquez une seule fois la trappe de recharge dans l'assistant de configuration, avec 4 à 8 points. P.Lumen dessine ensuite le câble de recharge directement sur la photo de votre voiture, avec un voyant qui pulse en vert pendant la recharge.
+Marquez une seule fois la trappe de recharge dans l'assistant de configuration, avec 4 à 8 points. P.Lumen dessine ensuite le câble de recharge directement sur la photo de votre voiture, avec un voyant qui pulse en vert pendant la recharge. Dans la bêta, le câble montre aussi comment vous rechargez : calme et vert en AC, rapide et rouge avec un câble plus épais et une prise CCS sur une borne rapide DC.
 
 <p align="center">
   <img src="images/setup.png" width="480" alt="Marquer la trappe de recharge dans l'assistant de configuration">
@@ -85,9 +85,39 @@ Marquez une seule fois la trappe de recharge dans l'assistant de configuration, 
 - Catégories Privé, Fiscal et Professionnel, avec filtres
 - Export en CSV ou en PDF
 
-**Prix de l'électricité**
+**Prix de l'électricité et du carburant**
 - Prix fixe, tarif heures pleines/heures creuses ou prix dynamique
 - Ou connectez votre borne [evcc](https://evcc.io) pour utiliser son prix en direct et ses sessions de recharge
+- Dans la bêta : choisissez électrique, hybride rechargeable ou thermique pour ne voir que les prix qui correspondent à votre voiture, avec un prix à part pour la recharge rapide DC
+- Dans la bêta : l'AC ou le DC est détecté quand votre voiture l'indique et peut être modifié, et vous pouvez saisir vous-même le prix d'une recharge (laissez le champ vide pour que l'appli le fixe)
+
+<p align="center">
+  <img src="images/prices.png" width="260" alt="Prix selon la motorisation">
+  <img src="images/charge.png" width="260" alt="Détail de recharge avec AC/DC et prix">
+</p>
+
+**Planifier le départ** (électrique et hybride rechargeable, pour l'instant dans la [bêta](#versions-bêta))
+- Indiquez à P.Lumen quand vous partez (aujourd'hui ou demain), le niveau de batterie souhaité et si la voiture doit être préclimatisée
+- P.Lumen affiche à l'avance quand la recharge commence, jusqu'où elle va et quand la batterie est prête, et lance la clim 20 minutes avant le départ
+- La recharge se fait dans le créneau le moins cher : le plus tard possible avec un prix fixe, sinon pendant vos heures creuses ou les heures les moins chères du prix dynamique
+- Si le temps ne suffit pas, l'appli vous prévient et indique le niveau que vous atteindrez au départ
+- Pour la recharge, la voiture doit être branchée, et le contrôle à distance doit être configuré. Un seul départ est planifié à la fois.
+
+<p align="center">
+  <img src="images/departure.png" width="260" alt="Planifier le départ">
+</p>
+
+**Carte et planificateur d'itinéraire** (pour l'instant dans la [bêta](#versions-bêta))
+- Un onglet *Carte* avec votre voiture et les bornes à proximité sur OpenStreetMap, vos réseaux préférés mis en avant
+- Planificateur d'itinéraire avec arrêts de recharge rapide : cherchez une destination, réglez la réserve à l'arrivée et le niveau de charge maximal
+- La consommation est calculée à partir de vos propres trajets, à la température extérieure actuelle, dès qu'il y en a assez
+- Vous voyez la distance, la durée recharge comprise, la batterie à l'arrivée et chaque arrêt avec sa puissance, son temps de charge et son coût approximatif
+- Choisissez une autre borne si vous le souhaitez, puis transmettez l'itinéraire à votre appli de navigation
+- La disponibilité et les prix des bornes ne sont pas en direct, et P.Lumen ne fait pas de navigation guidée. Les itinéraires viennent d'OSRM, les bornes d'OpenStreetMap, sans Google.
+
+<p align="center">
+  <img src="images/route.png" width="260" alt="Planificateur d'itinéraire avec arrêts de recharge">
+</p>
 
 **Android Auto** (pour l'instant dans la [bêta](#versions-bêta))
 - Batterie, autonomie, temps restant jusqu'à la limite de charge et température extérieure sur l'écran de votre voiture

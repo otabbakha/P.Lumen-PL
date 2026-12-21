@@ -58,7 +58,7 @@ The whole app is open source. Everything you need to read, check or build it you
 
 **Your charging cable, on your car**
 
-Mark the charge flap once in the setup assistant with 4 to 8 points. P.Lumen then draws the charging cable right in your car's picture, with a light that pulses green while charging.
+Mark the charge flap once in the setup assistant with 4 to 8 points. P.Lumen then draws the charging cable right in your car's picture, with a light that pulses green while charging. In the beta, the cable also shows how you charge: calm and green on AC, fast and red with a thicker cable and a CCS plug at a DC fast charger.
 
 <p align="center">
   <img src="images/setup.png" width="480" alt="Marking the charge flap in the setup assistant">
@@ -85,9 +85,39 @@ Mark the charge flap once in the setup assistant with 4 to 8 points. P.Lumen the
 - Private, tax and business categories with filters
 - Export as CSV or PDF
 
-**Electricity prices**
+**Electricity and fuel prices**
 - Fixed price, peak and off-peak tariff, or dynamic price
 - Or connect your [evcc](https://evcc.io) charger to use its live price and charging sessions
+- In the beta: choose electric, plug-in hybrid or combustion to see only the prices that fit your car, with a separate price for DC fast charging
+- In the beta: AC or DC is detected when your car reports it and can be changed, and you can enter the price of a single charge yourself (leave it empty to let the app set it)
+
+<p align="center">
+  <img src="images/prices.png" width="260" alt="Prices by powertrain">
+  <img src="images/charge.png" width="260" alt="Charge details with AC/DC and price">
+</p>
+
+**Plan departure** (electric and plug-in hybrid, currently in the [beta](#beta-versions))
+- Tell P.Lumen when you leave (today or tomorrow), how full the battery should be, and whether to pre-heat or pre-cool the car
+- P.Lumen shows in advance when charging starts, how far it charges and when the battery is ready, and turns on climate 20 minutes before you leave
+- Charging runs in the cheapest window: as late as possible with a fixed price, otherwise in your off-peak hours or the cheapest hours of the dynamic price
+- If there isn't enough time, the app warns you and tells you the level you will reach
+- Charging needs your car plugged in, and remote control must be set up. It plans one departure at a time.
+
+<p align="center">
+  <img src="images/departure.png" width="260" alt="Plan departure">
+</p>
+
+**Map and route planner** (currently in the [beta](#beta-versions))
+- A *Map* tab with your car and nearby chargers on OpenStreetMap, with your preferred networks highlighted
+- Route planner with fast-charging stops: search a destination, set your arrival reserve and how far to charge at most
+- Consumption comes from your own trips at the current outside temperature, once there are enough of them
+- See distance, time including charging, battery on arrival, and every stop with its power, charging time and approximate cost
+- Pick another station if you like, then hand the route over to your navigation app
+- Charger availability and prices are not live, and P.Lumen does not navigate by itself. Routes come from OSRM, chargers from OpenStreetMap, no Google.
+
+<p align="center">
+  <img src="images/route.png" width="260" alt="Route planner with charging stops">
+</p>
 
 **Android Auto** (currently in the [beta](#beta-versions))
 - Battery, range, time to your charge limit and outside temperature on your car's screen
