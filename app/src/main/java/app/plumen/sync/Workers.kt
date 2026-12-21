@@ -23,6 +23,8 @@ class PollWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, 
         if (s != null && (s.charging || s.moving)) Scheduler.startChargeWatch(applicationContext, if (s.moving) 60 else 120)
         // Plugged in but silent for an hour: wake the car, then look again soon.
         if (runCatching { repo.autoWakeIfStale() }.getOrDefault(false)) Scheduler.startChargeWatch(applicationContext, 90)
+        // After a planned departure: put the car's own delayed charging back.
+        runCatching { repo.finishDeparture() }
         return Result.success()
     }
 }

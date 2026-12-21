@@ -445,7 +445,7 @@ class Repository(
         if (!s.charging && !s.plugged) return null
         if (!s.charging) return null
         val now = System.currentTimeMillis() / 1000
-        val limit = settings.value.chargeLimit
+        val limit = effectiveLimit(now)
         var w = kv("watch:$vehicleId")?.let { runCatching { AppJson.decodeFromString(ChargeWatchState.serializer(), it) }.getOrNull() } ?: ChargeWatchState(startedAt = now)
         val soc = s.soc
         val near = limit > 0 && soc != null && soc >= limit - 3
@@ -466,6 +466,67 @@ class Repository(
             }
         }
         return if (near) 60 else 120
+    }
+
+    /** The charge limit, lowered to the battery level of a planned departure until it has passed. */
+    private suspend fun effectiveLimit(now: Long): Int {
+        val limit = settings.value.chargeLimit
+        val plan = departure() ?: return limit
+        if (now > plan.departTs || plan.startTs == null) return limit
+        return if (limit > 0) minOf(limit, plan.target) else plan.target
+    }
+
+    // ---------------- departure plan ----------------
+
+    /** The planned departure of the selected car, until one hour after it. */
+    suspend fun departure(): app.plumen.domain.DeparturePlan? =
+        storedDeparture()?.takeIf { it.departTs + 3600 > System.currentTimeMillis() / 1000 }
+
+    /** The stored plan, also after its departure (it may still have a setting to put back). */
+    suspend fun storedDeparture(): app.plumen.domain.DeparturePlan? {
+        val raw = kv("depart:$vehicleId").orEmpty()
+        if (raw.isEmpty()) return null
+        return runCatching { AppJson.decodeFromString(app.plumen.domain.DeparturePlan.serializer(), raw) }.getOrNull()
+    }
+
+    /**
+     * Puts the car's delayed charging back to how it was before [plan] changed it: the old start
+     * time, or delayed charging off when there was none. True when nothing (more) is to be done.
+     */
+    suspend fun restoreDelayed(plan: app.plumen.domain.DeparturePlan): Boolean {
+        if (!plan.delayedSet) return true
+        val r = if (plan.prevDelayed) send(Command.CHARGE_STOP, delayedAt = plan.prevHour to plan.prevMinute) else send(Command.CHARGE_START)
+        if (r.ok) settings.update { it.copy(delayedStart = plan.prevDelayed) }
+        return r.ok
+    }
+
+    /** After the departure: restore the car's own delayed charging once (called by the poll and an alarm). */
+    suspend fun finishDeparture() {
+        val plan = storedDeparture() ?: return
+        if (!plan.delayedSet || System.currentTimeMillis() / 1000 < plan.departTs) return
+        if (remote.block != app.plumen.remote.RemoteBlock.NONE) return
+        if (restoreDelayed(plan)) putKv("depart:$vehicleId", AppJson.encodeToString(app.plumen.domain.DeparturePlan.serializer(), plan.copy(delayedSet = false)))
+    }
+
+    /** Saves (or with null removes) the departure plan and sets the phone alarms for it. */
+    suspend fun saveDeparture(plan: app.plumen.domain.DeparturePlan?) {
+        putKv("depart:$vehicleId", plan?.let { AppJson.encodeToString(app.plumen.domain.DeparturePlan.serializer(), it) } ?: "")
+        DepartAlarm.schedule(ctx, plan)
+    }
+
+    /** Home charging power from the charge curves of the last AC charges (kW), or a common wallbox value. */
+    suspend fun homeChargeKw(): Double {
+        val cap = capacityKwh ?: return app.plumen.domain.Departure.DEFAULT_KW
+        val curves = db.charges().all(vehicleId).filter { it.kind == "charge" && it.dc != true && it.endTs != null }
+            .sortedByDescending { it.startTs }.take(10).map { chargeSamples(it) }
+        return app.plumen.domain.Departure.homeKw(curves, cap) ?: app.plumen.domain.Departure.DEFAULT_KW
+    }
+
+    /** Spot prices for a time span (dynamic tariff only; empty otherwise or offline). */
+    suspend fun spotPrices(start: Long, end: Long): List<app.plumen.domain.SpotSlot> {
+        val st = settings.value
+        if (st.priceMode != app.plumen.data.PriceMode.DYNAMIC) return emptyList()
+        return runCatching { spotClient.prices(st.country, start, end) }.getOrDefault(emptyList())
     }
 
     private suspend fun saveWatch(w: ChargeWatchState) = putKv("watch:$vehicleId", AppJson.encodeToString(ChargeWatchState.serializer(), w))
