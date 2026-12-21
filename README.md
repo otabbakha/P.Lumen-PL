@@ -89,7 +89,7 @@ Mark the charge flap once in the setup assistant with 4 to 8 points. P.Lumen the
 - Fixed price, peak and off-peak tariff, or dynamic price
 - Or connect your [evcc](https://evcc.io) charger to use its live price and charging sessions
 - In the beta: choose electric, plug-in hybrid or combustion to see only the prices that fit your car, with a separate price for DC fast charging
-- In the beta: AC or DC is detected for every charge and can be changed, and you can enter the price of a single charge yourself (leave it empty to let the app set it)
+- In the beta: AC or DC is detected when your car reports it and can be changed, and you can enter the price of a single charge yourself (leave it empty to let the app set it)
 
 **Plan departure** (electric and plug-in hybrid, currently in the [beta](#beta-versions))
 - Tell P.Lumen when you leave (today or tomorrow), how full the battery should be, and whether to pre-heat or pre-cool the car

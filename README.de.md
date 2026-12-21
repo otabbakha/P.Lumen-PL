@@ -89,7 +89,7 @@ Markiere die Ladeklappe einmal im Einrichtungsassistenten mit 4 bis 8 Punkten. D
 - Festpreis, HT/NT-Tarif oder dynamischer Preis
 - Oder verbinde deine [evcc](https://evcc.io)-Wallbox, um ihren Live-Preis und ihre Ladevorgänge zu nutzen
 - In der Beta: Wähle Elektro, Plug-in-Hybrid oder Verbrenner, dann siehst du nur die Preise, die zu deinem Auto passen, mit eigenem Preis fürs DC-Schnellladen
-- In der Beta: AC oder DC wird bei jeder Ladung erkannt und lässt sich ändern, und den Preis einer einzelnen Ladung kannst du selbst eintragen (leer lassen, dann setzt die App ihn)
+- In der Beta: AC oder DC wird erkannt, wenn dein Auto es meldet, und lässt sich ändern, und den Preis einer einzelnen Ladung kannst du selbst eintragen (leer lassen, dann setzt die App ihn)
 
 **Abfahrt planen** (Elektro und Plug-in-Hybrid, vorerst in der [Beta](#beta-versionen))
 - Sag P.Lumen, wann du losfährst (heute oder morgen), wie voll der Akku sein soll und ob das Auto vorklimatisiert werden soll

@@ -89,7 +89,7 @@ Marquez une seule fois la trappe de recharge dans l'assistant de configuration, 
 - Prix fixe, tarif heures pleines/heures creuses ou prix dynamique
 - Ou connectez votre borne [evcc](https://evcc.io) pour utiliser son prix en direct et ses sessions de recharge
 - Dans la bêta : choisissez électrique, hybride rechargeable ou thermique pour ne voir que les prix qui correspondent à votre voiture, avec un prix à part pour la recharge rapide DC
-- Dans la bêta : l'AC ou le DC est détecté pour chaque recharge et peut être modifié, et vous pouvez saisir vous-même le prix d'une recharge (laissez le champ vide pour que l'appli le fixe)
+- Dans la bêta : l'AC ou le DC est détecté quand votre voiture l'indique et peut être modifié, et vous pouvez saisir vous-même le prix d'une recharge (laissez le champ vide pour que l'appli le fixe)
 
 **Planifier le départ** (électrique et hybride rechargeable, pour l'instant dans la [bêta](#versions-bêta))
 - Indiquez à P.Lumen quand vous partez (aujourd'hui ou demain), le niveau de batterie souhaité et si la voiture doit être préclimatisée
