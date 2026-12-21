@@ -58,7 +58,7 @@ Toute l'appli est open source. Tout ce qu'il faut pour lire le code, le vérifie
 
 **Votre câble de recharge, sur votre voiture**
 
-Marquez une seule fois la trappe de recharge dans l'assistant de configuration, avec 4 à 8 points. P.Lumen dessine ensuite le câble de recharge directement sur la photo de votre voiture, avec un voyant qui pulse en vert pendant la recharge. Dans la bêta, le câble montre aussi comment vous rechargez : calme et vert en AC, rapide et rouge avec un câble plus épais et une prise CCS sur une borne rapide DC.
+Marquez une seule fois la trappe de recharge dans l'assistant de configuration, avec 4 à 8 points. P.Lumen dessine ensuite le câble de recharge directement sur la photo de votre voiture, avec un voyant qui pulse en vert pendant la recharge. Le câble montre aussi comment vous rechargez : calme et vert en AC, rapide et rouge avec un câble plus épais et une prise CCS sur une borne rapide DC.
 
 <p align="center">
   <img src="images/setup.png" width="480" alt="Marquer la trappe de recharge dans l'assistant de configuration">
@@ -88,16 +88,16 @@ Marquez une seule fois la trappe de recharge dans l'assistant de configuration, 
 **Prix de l'électricité et du carburant**
 - Prix fixe, tarif heures pleines/heures creuses ou prix dynamique
 - Ou connectez votre borne [evcc](https://evcc.io) pour utiliser son prix en direct et ses sessions de recharge
-- Dans la bêta : choisissez électrique, hybride rechargeable ou thermique pour ne voir que les prix qui correspondent à votre voiture, avec un prix à part pour la recharge rapide DC
-- Dans la bêta : l'AC ou le DC est détecté quand votre voiture l'indique et peut être modifié, et vous pouvez saisir vous-même le prix d'une recharge (laissez le champ vide pour que l'appli le fixe)
-- Dans la bêta : une fois le Domicile défini dans *Mes lieux*, votre prix à domicile et evcc ne s'appliquent qu'aux recharges à environ 200 m de chez vous. En déplacement, P.Lumen utilise un prix AC par défaut (*Réglages → Prix → En déplacement*) ou votre prix DC, et la liste des recharges indique par une maison ou une épingle où vous avez rechargé.
+- Choisissez électrique, hybride rechargeable ou thermique pour ne voir que les prix qui correspondent à votre voiture, avec un prix à part pour la recharge rapide DC
+- L'AC ou le DC est détecté quand votre voiture l'indique et peut être modifié, et vous pouvez saisir vous-même le prix d'une recharge (laissez le champ vide pour que l'appli le fixe)
+- Une fois le Domicile défini dans *Mes lieux*, votre prix à domicile et evcc ne s'appliquent qu'aux recharges à environ 200 m de chez vous. En déplacement, P.Lumen utilise un prix AC par défaut (*Réglages → Prix → En déplacement*) ou votre prix DC, et la liste des recharges indique par une maison ou une épingle où vous avez rechargé.
 
 <p align="center">
   <img src="images/prices.png" width="260" alt="Prix selon la motorisation">
   <img src="images/charge.png" width="260" alt="Détail de recharge avec AC/DC et prix">
 </p>
 
-**Planifier le départ** (électrique et hybride rechargeable, pour l'instant dans la [bêta](#versions-bêta))
+**Planifier le départ** (électrique et hybride rechargeable)
 - Indiquez à P.Lumen quand vous partez (aujourd'hui ou demain), le niveau de batterie souhaité et si la voiture doit être préclimatisée
 - P.Lumen affiche à l'avance quand la recharge commence, jusqu'où elle va et quand la batterie est prête, et lance la clim 20 minutes avant le départ
 - La recharge se fait dans le créneau le moins cher : le plus tard possible avec un prix fixe, sinon pendant vos heures creuses ou les heures les moins chères du prix dynamique
@@ -108,7 +108,7 @@ Marquez une seule fois la trappe de recharge dans l'assistant de configuration, 
   <img src="images/departure.png" width="260" alt="Planifier le départ">
 </p>
 
-**Carte et planificateur d'itinéraire** (pour l'instant dans la [bêta](#versions-bêta))
+**Carte et planificateur d'itinéraire**
 - Un onglet *Carte* avec votre voiture et les bornes à proximité sur OpenStreetMap, vos réseaux préférés mis en avant
 - Mes lieux : enregistrez Domicile, Travail et vos propres lieux dans *Réglages → Carte → Mes lieux*. Ils apparaissent comme raccourcis sur la carte, et un appui lance le calcul de l'itinéraire.
 - Appui long sur la carte pour poser une épingle, puis choisissez *Itinéraire vers ce point* ou *Enregistrer le lieu*. Pour Mes lieux, vous pouvez aussi choisir un point sur la carte ou utiliser la position de la voiture.
@@ -124,7 +124,7 @@ Marquez une seule fois la trappe de recharge dans l'assistant de configuration, 
   <img src="images/route.png" width="260" alt="Planificateur d'itinéraire avec arrêts de recharge">
 </p>
 
-**Android Auto** (pour l'instant dans la [bêta](#versions-bêta))
+**Android Auto**
 - Batterie, autonomie, temps restant jusqu'à la limite de charge et température extérieure sur l'écran de votre voiture
 - Lancer la clim ou la recharge depuis la voiture, avec confirmation (activée par défaut)
 - Bornes de recharge à proximité depuis OpenStreetMap, vos réseaux préférés en premier, transmises à votre appli de navigation
@@ -145,7 +145,7 @@ Marquez une seule fois la trappe de recharge dans l'assistant de configuration, 
 - Raccourcis de l'appli et tuiles des réglages rapides
 - Verrouillage de l'appli par empreinte digitale ou reconnaissance faciale
 - Sauvegarde et restauration
-- Anglais, allemand et français (le français pour l'instant dans la bêta), avec thème sombre et clair
+- Anglais, allemand et français, avec thème sombre et clair
 - Recherche de mises à jour intégrée, et un bouton *Signaler un problème* qui prépare un rapport que vous envoyez vous-même, sans VIN, position ni données de compte
 
 ## Configuration requise
@@ -188,7 +188,7 @@ Stellantis n'autorise que quelques codes à usage unique par jour. P.Lumen réut
 - **Optimisation de la batterie.** Pour que la limite de charge et les notifications fonctionnent de façon fiable, autorisez P.Lumen à ignorer l'optimisation de la batterie (*Réglages → Notifications*).
 - **Contrôle à distance sur certains réseaux.** Certains VPN et réseaux bloquent la connexion utilisée par les commandes à distance. Passer du Wi-Fi aux données mobiles (ou l'inverse) aide en général.
 - **Les photos de la voiture** sont chargées depuis votre propre compte pendant l'utilisation. L'appli ne contient aucun logo de marque.
-- **Marques.** Peugeot est testé tous les jours. Citroën, DS, Opel et Vauxhall utilisent le même service Stellantis et devraient aussi fonctionner (pour l'instant dans la bêta), mais nous cherchons encore des testeurs. Dites-nous comment ça se passe avec votre voiture. Fiat, Jeep, Alfa Romeo et les autres marques qui utilisent Uconnect reposent sur un autre système et ne sont pas prises en charge.
+- **Marques.** Peugeot est testé tous les jours. Citroën, DS, Opel et Vauxhall utilisent le même service Stellantis et devraient aussi fonctionner, mais nous cherchons encore des testeurs. Dites-nous comment ça se passe avec votre voiture. Fiat, Jeep, Alfa Romeo et les autres marques qui utilisent Uconnect reposent sur un autre système et ne sont pas prises en charge.
 
 ## Retours
 
