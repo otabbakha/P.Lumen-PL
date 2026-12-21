@@ -431,8 +431,9 @@ fun LegalSheet(atServices: Boolean = false, onDismiss: () -> Unit) {
                 ) {
                     b.lines().forEach { line ->
                         // New services get a gold dot only when opened from the update notice.
+                        val bullet = line.startsWith("- ") || line.startsWith("+ ")
                         val new = atServices && line.startsWith("+ ")
-                        if (new || line.startsWith("- ")) Row(verticalAlignment = Alignment.Top) {
+                        if (bullet) Row(verticalAlignment = Alignment.Top) {
                             Box(Modifier.width(14.dp).padding(top = 6.dp)) {
                                 if (new) Box(Modifier.size(8.dp).clip(CircleShape).background(p.gold))
                                 else Box(Modifier.padding(start = 2.dp).size(4.dp).clip(CircleShape).background(p.muted))
