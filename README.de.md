@@ -242,7 +242,7 @@ P.Lumen baut auf diesen Open-Source-Bibliotheken auf. Jede behält ihre eigene L
 
 Die App nutzt außerdem Daten dieser Dienste:
 
-- **Kartendaten** © [OpenStreetMap](https://www.openstreetmap.org/copyright)-Mitwirkende, verfügbar unter der Open Database License (ODbL). Ortsnamen und die Zielsuche kommen von [Nominatim](https://nominatim.org), Ladestationen von der [Overpass API](https://overpass-api.de) und Routen vom [OSRM](https://project-osrm.org)-Dienst der [FOSSGIS](https://www.fossgis.de) auf routing.openstreetmap.de.
+- **Kartendaten** © [OpenStreetMap](https://www.openstreetmap.org/copyright)-Mitwirkende, verfügbar unter der Open Database License (ODbL). Ortsnamen kommen von [Nominatim](https://nominatim.org), die Zielsuche von [Photon](https://photon.komoot.io) von komoot, Ladestationen von der [Overpass API](https://overpass-api.de) und Routen vom [OSRM](https://project-osrm.org)-Dienst der [FOSSGIS](https://www.fossgis.de) auf routing.openstreetmap.de.
 - **Wetterdaten** von [Open-Meteo](https://open-meteo.com), lizenziert unter CC BY 4.0.
 - **Strompreise** von [aWATTar](https://www.awattar.de), wenn der dynamische Preis eingeschaltet ist.
 - **Markenlogos**, die du im Einrichtungsassistenten auswählst, kommen von [Wikimedia Commons](https://commons.wikimedia.org) und stehen unter ihrer eigenen Lizenz. Sie sind nicht Teil der App.

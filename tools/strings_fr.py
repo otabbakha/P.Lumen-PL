@@ -656,4 +656,8 @@ FR = {
 'msg_depart_removed': 'Plan de départ supprimé',
 'depart_charge_short': '%1$s → environ %2$s au départ',
 'depart_too_short': 'Pas assez de temps\xa0: au départ, la batterie atteindra environ %1$s.',
+'map_nearby_failed': 'Impossible de charger les bornes',
+'map_nearby_retry': 'Le serveur de carte est surchargé. Appuyez pour réessayer.',
+'route_search_failed': "La recherche n'est pas disponible pour le moment. Vérifiez la connexion.",
+'route_chargers_failed': 'Itinéraire trouvé, mais impossible de charger les bornes sur le trajet. Le serveur de carte est surchargé, réessayez dans un instant.',
 }

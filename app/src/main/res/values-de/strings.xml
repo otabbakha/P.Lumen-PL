@@ -596,6 +596,8 @@
     <string name="map_where_to">Wohin?</string>
     <string name="map_nearby">Ladestationen in der Nähe</string>
     <string name="map_nearby_none">Keine Ladestationen in der Nähe gefunden.</string>
+    <string name="map_nearby_failed">Ladestationen konnten nicht geladen werden</string>
+    <string name="map_nearby_retry">Der Kartenserver ist ausgelastet. Tippe, um es erneut zu versuchen.</string>
     <string name="map_no_position">Dein Auto hat noch keine Position gesendet.</string>
     <string name="route_plan_title">Route planen</string>
     <string name="route_destination">Ziel</string>
@@ -622,6 +624,8 @@
     <string name="route_no_stop">Kein Ladestopp nötig.</string>
     <string name="route_unreachable">Für einen Teil der Strecke ist kein Schnelllader in Reichweite. Senke die Reserve oder lade höher.</string>
     <string name="route_failed">Die Route konnte nicht geplant werden. Prüfe die Verbindung und versuche es noch einmal.</string>
+    <string name="route_search_failed">Die Suche ist gerade nicht erreichbar. Prüfe die Verbindung.</string>
+    <string name="route_chargers_failed">Route gefunden, aber die Ladestationen entlang der Strecke konnten nicht geladen werden. Der Kartenserver ist ausgelastet, versuche es gleich noch einmal.</string>
     <string name="route_stop_title">Ladestopp %1$d</string>
     <string name="route_alternatives">Alternativen</string>
     <string name="route_on_route">an der Route</string>
