@@ -266,8 +266,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         when {
             start == null -> {
                 // No charging needed: an earlier plan's change goes back now.
-                if (old?.delayedSet == true) withContext(Dispatchers.IO) { repo.restoreDelayed(old) }
-                keep(base.copy(delayedSet = false))
+                // If that fails, the plan keeps the old values and the poll puts them back later.
+                val restored = old?.delayedSet != true || withContext(Dispatchers.IO) { repo.restoreDelayed(old) }
+                keep(base.copy(delayedSet = !restored))
             }
             start <= now + 120 -> send(Command.CHARGE_START) { keep(base.copy(delayedSet = true)) }
             else -> {
