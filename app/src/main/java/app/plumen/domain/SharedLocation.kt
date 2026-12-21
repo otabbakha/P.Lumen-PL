@@ -19,7 +19,7 @@ object SharedLocation {
         val t = text?.trim().orEmpty()
         if (t.isEmpty()) return null
         // A link inside a longer text ("Look here: https://…").
-        val link = Regex("""(geo:[^\s]+|https?://[^\s]+)""").find(t)?.value
+        val link = Regex("""(geo:[^\n]+|https?://[^\s]+)""").find(t)?.value
         if (link != null) return fromLink(link) ?: pair(t.replace(link, ""))?.let { it.copy(label = labelOf(t, link)) }
         return pair(t)
     }
@@ -65,7 +65,7 @@ object SharedLocation {
         val p = parse(text) ?: return null
         if (p.label != null) return p
         val t = text.orEmpty()
-        val link = Regex("""(geo:[^\s]+|https?://[^\s]+)""").find(t)?.value ?: return p
+        val link = Regex("""(geo:[^\n]+|https?://[^\s]+)""").find(t)?.value ?: return p
         return p.copy(label = labelOf(t, link))
     }
 }
