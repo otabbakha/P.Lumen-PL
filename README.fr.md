@@ -58,7 +58,7 @@ Toute l'appli est open source. Tout ce qu'il faut pour lire le code, le vérifie
 
 **Votre câble de recharge, sur votre voiture**
 
-Marquez une seule fois la trappe de recharge dans l'assistant de configuration, avec 4 à 8 points. P.Lumen dessine ensuite le câble de recharge directement sur la photo de votre voiture, avec un voyant qui pulse en vert pendant la recharge.
+Marquez une seule fois la trappe de recharge dans l'assistant de configuration, avec 4 à 8 points. P.Lumen dessine ensuite le câble de recharge directement sur la photo de votre voiture, avec un voyant qui pulse en vert pendant la recharge. Dans la bêta, le câble montre aussi comment vous rechargez : calme et vert en AC, rapide et rouge avec un câble plus épais et une prise CCS sur une borne rapide DC.
 
 <p align="center">
   <img src="images/setup.png" width="480" alt="Marquer la trappe de recharge dans l'assistant de configuration">
@@ -85,9 +85,19 @@ Marquez une seule fois la trappe de recharge dans l'assistant de configuration, 
 - Catégories Privé, Fiscal et Professionnel, avec filtres
 - Export en CSV ou en PDF
 
-**Prix de l'électricité**
+**Prix de l'électricité et du carburant**
 - Prix fixe, tarif heures pleines/heures creuses ou prix dynamique
 - Ou connectez votre borne [evcc](https://evcc.io) pour utiliser son prix en direct et ses sessions de recharge
+- Dans la bêta : choisissez électrique, hybride rechargeable ou thermique pour ne voir que les prix qui correspondent à votre voiture, avec un prix à part pour la recharge rapide DC
+- Dans la bêta : l'AC ou le DC est détecté pour chaque recharge et peut être modifié, et vous pouvez saisir vous-même le prix d'une recharge (laissez le champ vide pour que l'appli le fixe)
+
+**Carte et planificateur d'itinéraire** (pour l'instant dans la [bêta](#versions-bêta))
+- Un onglet *Carte* avec votre voiture et les bornes rapides à proximité sur OpenStreetMap, vos réseaux préférés mis en avant
+- Planificateur d'itinéraire avec arrêts de recharge : cherchez une destination, réglez la réserve à l'arrivée et le niveau de charge maximal
+- La consommation est calculée à partir de vos propres trajets, à la température extérieure actuelle
+- Vous voyez la distance, la durée recharge comprise, la batterie à l'arrivée et chaque arrêt avec sa puissance, son temps de charge et son coût approximatif
+- Choisissez une autre borne si vous le souhaitez, puis transmettez l'itinéraire à votre appli de navigation
+- La disponibilité et les prix des bornes ne sont pas en direct, et P.Lumen ne fait pas la navigation lui-même. Les itinéraires viennent d'OSRM, les bornes d'OpenStreetMap, sans Google.
 
 **Android Auto** (pour l'instant dans la [bêta](#versions-bêta))
 - Batterie, autonomie, temps restant jusqu'à la limite de charge et température extérieure sur l'écran de votre voiture

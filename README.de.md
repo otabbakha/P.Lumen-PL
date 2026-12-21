@@ -58,7 +58,7 @@ Die ganze App ist Open Source. Alles, was du zum Lesen, Prüfen oder Selbstbauen
 
 **Dein Ladekabel, an deinem Auto**
 
-Markiere die Ladeklappe einmal im Einrichtungsassistenten mit 4 bis 8 Punkten. Danach zeichnet P.Lumen das Ladekabel direkt in das Bild deines Autos, mit einem Licht, das beim Laden grün pulsiert.
+Markiere die Ladeklappe einmal im Einrichtungsassistenten mit 4 bis 8 Punkten. Danach zeichnet P.Lumen das Ladekabel direkt in das Bild deines Autos, mit einem Licht, das beim Laden grün pulsiert. In der Beta zeigt das Kabel auch, wie du lädst: ruhig und grün an AC, schnell und rot mit dickerem Kabel und CCS-Stecker an einem DC-Schnelllader.
 
 <p align="center">
   <img src="images/setup.png" width="480" alt="Ladeklappe im Einrichtungsassistenten markieren">
@@ -85,9 +85,19 @@ Markiere die Ladeklappe einmal im Einrichtungsassistenten mit 4 bis 8 Punkten. D
 - Kategorien Privat, Steuer und Dienst mit Filtern
 - Export als CSV oder PDF
 
-**Strompreise**
+**Strom- und Kraftstoffpreise**
 - Festpreis, HT/NT-Tarif oder dynamischer Preis
 - Oder verbinde deine [evcc](https://evcc.io)-Wallbox, um ihren Live-Preis und ihre Ladevorgänge zu nutzen
+- In der Beta: Wähle Elektro, Plug-in-Hybrid oder Verbrenner, dann siehst du nur die Preise, die zu deinem Auto passen, mit eigenem Preis fürs DC-Schnellladen
+- In der Beta: AC oder DC wird bei jeder Ladung erkannt und lässt sich ändern, und den Preis einer einzelnen Ladung kannst du selbst eintragen (leer lassen, dann setzt die App ihn)
+
+**Karte und Routenplaner** (vorerst in der [Beta](#beta-versionen))
+- Ein Reiter *Karte* mit deinem Auto und Schnellladern in der Nähe auf OpenStreetMap, deine bevorzugten Ladenetze hervorgehoben
+- Routenplaner mit Ladestopps: Ziel suchen, Reserve bei Ankunft und maximales Laden einstellen
+- Der Verbrauch kommt aus deinen eigenen Fahrten bei der aktuellen Außentemperatur
+- Du siehst Strecke, Zeit inklusive Laden, Akku bei Ankunft und jeden Stopp mit Leistung, Ladezeit und ungefähren Kosten
+- Wähle bei Bedarf eine andere Station und übergib die Route dann an deine Navi-App
+- Verfügbarkeit und Preise der Ladestationen sind nicht live, und P.Lumen navigiert nicht selbst. Routen kommen von OSRM, Ladestationen von OpenStreetMap, ohne Google.
 
 **Android Auto** (vorerst in der [Beta](#beta-versionen))
 - Akku, Reichweite, Restzeit bis zum Ladelimit und Außentemperatur auf dem Display deines Autos
