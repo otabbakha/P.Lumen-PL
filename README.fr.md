@@ -82,7 +82,7 @@ Marquez une seule fois la trappe de recharge dans l'assistant de configuration, 
 - Kilomètres par jour
 - Trajets regroupés par semaine, les arrêts courts sont fusionnés en un seul trajet
 - Carte de l'itinéraire pour chaque trajet
-- Dans la [bêta](#versions-bêta) : sur une voiture électrique, si Stellantis n'envoie pas de consommation pour un trajet, P.Lumen l'estime à partir du niveau de batterie avant et après le trajet et la marque d'un ≈. Cela vaut pour les nouveaux trajets ; les valeurs manquantes des anciens trajets peuvent être complétées à partir d'un fichier de sauvegarde (*Sauvegarde → Restaurer depuis un fichier → Fusionner avec ce téléphone*) si elles y figurent
+- Dans la [bêta](#versions-bêta) : sur une voiture électrique, si Stellantis n'envoie pas de consommation pour un trajet, P.Lumen l'estime à partir du niveau de batterie avant et après le trajet et la marque d'un ≈. Cela vaut pour les nouveaux trajets ; les valeurs manquantes des anciens trajets peuvent être complétées à partir d'un fichier de sauvegarde (*Réglages → Sauvegarde → Restaurer depuis un fichier → Fusionner avec ce téléphone*) si elles y figurent
 - Catégories Privé, Fiscal et Professionnel, avec filtres
 - Export en CSV ou en PDF
 

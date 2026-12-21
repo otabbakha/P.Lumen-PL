@@ -82,7 +82,7 @@ Mark the charge flap once in the setup assistant with 4 to 8 points. P.Lumen the
 - Kilometres per day
 - Trips grouped by calendar week, with short stops merged into one trip
 - Route map for every trip
-- In the [beta](#beta-versions): on electric cars, if Stellantis sends no consumption for a trip, P.Lumen estimates it from the battery level before and after and marks it with ≈. This works for new trips; missing values of older trips can be filled in from a backup file (*Backup → Restore from file → Merge with this phone*) if they are in it
+- In the [beta](#beta-versions): on electric cars, if Stellantis sends no consumption for a trip, P.Lumen estimates it from the battery level before and after and marks it with ≈. This works for new trips; missing values of older trips can be filled in from a backup file (*Settings → Backup → Restore from file → Merge with this phone*) if they are in it
 - Private, tax and business categories with filters
 - Export as CSV or PDF
 
