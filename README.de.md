@@ -58,7 +58,7 @@ Die ganze App ist Open Source. Alles, was du zum Lesen, Prüfen oder Selbstbauen
 
 **Dein Ladekabel, an deinem Auto**
 
-Markiere die Ladeklappe einmal im Einrichtungsassistenten mit 4 bis 8 Punkten. Danach zeichnet P.Lumen das Ladekabel direkt in das Bild deines Autos, mit einem Licht, das beim Laden grün pulsiert. In der Beta zeigt das Kabel auch, wie du lädst: ruhig und grün an AC, schnell und rot mit dickerem Kabel und CCS-Stecker an einem DC-Schnelllader.
+Markiere die Ladeklappe einmal im Einrichtungsassistenten mit 4 bis 8 Punkten. Danach zeichnet P.Lumen das Ladekabel direkt in das Bild deines Autos, mit einem Licht, das beim Laden grün pulsiert. Das Kabel zeigt auch, wie du lädst: ruhig und grün an AC, schnell und rot mit dickerem Kabel und CCS-Stecker an einem DC-Schnelllader.
 
 <p align="center">
   <img src="images/setup.png" width="480" alt="Ladeklappe im Einrichtungsassistenten markieren">
@@ -88,16 +88,16 @@ Markiere die Ladeklappe einmal im Einrichtungsassistenten mit 4 bis 8 Punkten. D
 **Strom- und Kraftstoffpreise**
 - Festpreis, HT/NT-Tarif oder dynamischer Preis
 - Oder verbinde deine [evcc](https://evcc.io)-Wallbox, um ihren Live-Preis und ihre Ladevorgänge zu nutzen
-- In der Beta: Wähle Elektro, Plug-in-Hybrid oder Verbrenner, dann siehst du nur die Preise, die zu deinem Auto passen, mit eigenem Preis fürs DC-Schnellladen
-- In der Beta: AC oder DC wird erkannt, wenn dein Auto es meldet, und lässt sich ändern, und den Preis einer einzelnen Ladung kannst du selbst eintragen (leer lassen, dann setzt die App ihn)
-- In der Beta: Sobald du unter *Meine Orte* Zuhause gesetzt hast, gelten Heimpreis und evcc nur für Ladungen bis etwa 200 m von Zuhause. Unterwegs nimmt P.Lumen einen Standardpreis für AC (*Einstellungen → Preise → Unterwegs*) oder deinen DC-Preis, und in der Ladungsliste zeigt ein Haus oder ein Pin, wo geladen wurde.
+- Wähle Elektro, Plug-in-Hybrid oder Verbrenner, dann siehst du nur die Preise, die zu deinem Auto passen, mit eigenem Preis fürs DC-Schnellladen
+- AC oder DC wird erkannt, wenn dein Auto es meldet, und lässt sich ändern, und den Preis einer einzelnen Ladung kannst du selbst eintragen (leer lassen, dann setzt die App ihn)
+- Sobald du unter *Meine Orte* Zuhause gesetzt hast, gelten Heimpreis und evcc nur für Ladungen bis etwa 200 m von Zuhause. Unterwegs nimmt P.Lumen einen Standardpreis für AC (*Einstellungen → Preise → Unterwegs*) oder deinen DC-Preis, und in der Ladungsliste zeigt ein Haus oder ein Pin, wo geladen wurde.
 
 <p align="center">
   <img src="images/prices.png" width="260" alt="Preise je Antrieb">
   <img src="images/charge.png" width="260" alt="Ladungsdetails mit AC/DC und Preis">
 </p>
 
-**Abfahrt planen** (Elektro und Plug-in-Hybrid, vorerst in der [Beta](#beta-versionen))
+**Abfahrt planen** (Elektro und Plug-in-Hybrid)
 - Sag P.Lumen, wann du losfährst (heute oder morgen), wie voll der Akku sein soll und ob das Auto vorklimatisiert werden soll
 - P.Lumen zeigt vorher, wann das Laden beginnt, wie weit geladen wird und wann der Akku bereit ist, und schaltet die Klimatisierung 20 Minuten vor der Abfahrt ein
 - Geladen wird im günstigsten Zeitfenster: bei festem Preis so spät wie möglich, sonst in deinen Niedertarif-Stunden oder den günstigsten Stunden des dynamischen Preises
@@ -108,7 +108,7 @@ Markiere die Ladeklappe einmal im Einrichtungsassistenten mit 4 bis 8 Punkten. D
   <img src="images/departure.png" width="260" alt="Abfahrt planen">
 </p>
 
-**Karte und Routenplaner** (vorerst in der [Beta](#beta-versionen))
+**Karte und Routenplaner**
 - Ein Reiter *Karte* mit deinem Auto und Ladestationen in der Nähe auf OpenStreetMap, deine bevorzugten Ladenetze hervorgehoben
 - Meine Orte: Lege Zuhause, Arbeit und eigene Orte unter *Einstellungen → Karte → Meine Orte* an. Sie erscheinen als Chips auf der Karte, und ein Tipp plant die Route.
 - Halte die Karte gedrückt, um eine Stecknadel zu setzen, und wähle dann *Route hierher* oder *Ort speichern*. Für Meine Orte kannst du auch einen Punkt auf der Karte wählen oder die Autoposition nehmen.
@@ -124,7 +124,7 @@ Markiere die Ladeklappe einmal im Einrichtungsassistenten mit 4 bis 8 Punkten. D
   <img src="images/route.png" width="260" alt="Routenplaner mit Ladestopps">
 </p>
 
-**Android Auto** (vorerst in der [Beta](#beta-versionen))
+**Android Auto**
 - Akku, Reichweite, Restzeit bis zum Ladelimit und Außentemperatur auf dem Display deines Autos
 - Klima oder Laden vom Auto aus starten, standardmäßig mit Rückfrage
 - Ladestationen in der Nähe aus OpenStreetMap, deine bevorzugten Ladenetze zuerst, mit Übergabe an deine Navi-App
@@ -145,7 +145,7 @@ Markiere die Ladeklappe einmal im Einrichtungsassistenten mit 4 bis 8 Punkten. D
 - App-Verknüpfungen und Kacheln für die Schnelleinstellungen
 - App-Sperre mit Fingerabdruck oder Gesichtserkennung
 - Sicherung und Wiederherstellung
-- Englisch, Deutsch und Französisch (Französisch vorerst in der Beta), mit dunklem und hellem Design
+- Englisch, Deutsch und Französisch, mit dunklem und hellem Design
 - Eingebaute Update-Suche und ein Knopf *Fehler melden*, der einen fertigen Bericht erstellt, den du selbst verschickst, ohne FIN, Standort oder Kontodaten
 
 ## Voraussetzungen
@@ -188,7 +188,7 @@ Stellantis erlaubt nur wenige Einmalcodes pro Tag. P.Lumen nutzt seine Sitzung w
 - **Akku-Optimierung.** Damit Ladelimit und Benachrichtigungen zuverlässig funktionieren, nimm P.Lumen von der Akku-Optimierung aus (*Einstellungen → Benachrichtigungen*).
 - **Fernsteuerung in manchen Netzen.** Manche VPNs und Netzwerke blockieren die Verbindung, die die Fernsteuerung nutzt. Ein Wechsel zwischen WLAN und mobilen Daten hilft meistens.
 - **Autobilder** werden während der Nutzung aus deinem eigenen Konto geladen. Die App enthält keine Markenlogos.
-- **Marken.** Peugeot wird jeden Tag getestet. Citroën, DS, Opel und Vauxhall nutzen denselben Stellantis-Dienst und sollten ebenfalls funktionieren (vorerst in der Beta), wir suchen aber noch Tester. Bitte sag uns, wie es mit deinem Auto läuft. Fiat, Jeep, Alfa Romeo und andere Marken mit Uconnect laufen über ein anderes System und werden nicht unterstützt.
+- **Marken.** Peugeot wird jeden Tag getestet. Citroën, DS, Opel und Vauxhall nutzen denselben Stellantis-Dienst und sollten ebenfalls funktionieren, wir suchen aber noch Tester. Bitte sag uns, wie es mit deinem Auto läuft. Fiat, Jeep, Alfa Romeo und andere Marken mit Uconnect laufen über ein anderes System und werden nicht unterstützt.
 
 ## Feedback
 

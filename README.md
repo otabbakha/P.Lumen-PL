@@ -58,7 +58,7 @@ The whole app is open source. Everything you need to read, check or build it you
 
 **Your charging cable, on your car**
 
-Mark the charge flap once in the setup assistant with 4 to 8 points. P.Lumen then draws the charging cable right in your car's picture, with a light that pulses green while charging. In the beta, the cable also shows how you charge: calm and green on AC, fast and red with a thicker cable and a CCS plug at a DC fast charger.
+Mark the charge flap once in the setup assistant with 4 to 8 points. P.Lumen then draws the charging cable right in your car's picture, with a light that pulses green while charging. The cable also shows how you charge: calm and green on AC, fast and red with a thicker cable and a CCS plug at a DC fast charger.
 
 <p align="center">
   <img src="images/setup.png" width="480" alt="Marking the charge flap in the setup assistant">
@@ -88,16 +88,16 @@ Mark the charge flap once in the setup assistant with 4 to 8 points. P.Lumen the
 **Electricity and fuel prices**
 - Fixed price, peak and off-peak tariff, or dynamic price
 - Or connect your [evcc](https://evcc.io) charger to use its live price and charging sessions
-- In the beta: choose electric, plug-in hybrid or combustion to see only the prices that fit your car, with a separate price for DC fast charging
-- In the beta: AC or DC is detected when your car reports it and can be changed, and you can enter the price of a single charge yourself (leave it empty to let the app set it)
-- In the beta: once you set Home under *My places*, your home price and evcc apply only to charges within about 200 m of home. On the road, P.Lumen uses a default AC price (*Settings → Prices → On the road*) or your DC price, and the charge list shows a house or a pin for where you charged.
+- Choose electric, plug-in hybrid or combustion to see only the prices that fit your car, with a separate price for DC fast charging
+- AC or DC is detected when your car reports it and can be changed, and you can enter the price of a single charge yourself (leave it empty to let the app set it)
+- Once you set Home under *My places*, your home price and evcc apply only to charges within about 200 m of home. On the road, P.Lumen uses a default AC price (*Settings → Prices → On the road*) or your DC price, and the charge list shows a house or a pin for where you charged.
 
 <p align="center">
   <img src="images/prices.png" width="260" alt="Prices by powertrain">
   <img src="images/charge.png" width="260" alt="Charge details with AC/DC and price">
 </p>
 
-**Plan departure** (electric and plug-in hybrid, currently in the [beta](#beta-versions))
+**Plan departure** (electric and plug-in hybrid)
 - Tell P.Lumen when you leave (today or tomorrow), how full the battery should be, and whether to pre-heat or pre-cool the car
 - P.Lumen shows in advance when charging starts, how far it charges and when the battery is ready, and turns on climate 20 minutes before you leave
 - Charging runs in the cheapest window: as late as possible with a fixed price, otherwise in your off-peak hours or the cheapest hours of the dynamic price
@@ -108,7 +108,7 @@ Mark the charge flap once in the setup assistant with 4 to 8 points. P.Lumen the
   <img src="images/departure.png" width="260" alt="Plan departure">
 </p>
 
-**Map and route planner** (currently in the [beta](#beta-versions))
+**Map and route planner**
 - A *Map* tab with your car and nearby chargers on OpenStreetMap, with your preferred networks highlighted
 - My places: save Home, Work and your own places under *Settings → Map → My places*. They appear as chips on the map, and one tap plans the route.
 - Long-press the map to drop a pin, then choose *Route here* or *Save place*. For My places you can also pick a spot on the map or use your car's position.
@@ -124,7 +124,7 @@ Mark the charge flap once in the setup assistant with 4 to 8 points. P.Lumen the
   <img src="images/route.png" width="260" alt="Route planner with charging stops">
 </p>
 
-**Android Auto** (currently in the [beta](#beta-versions))
+**Android Auto**
 - Battery, range, time to your charge limit and outside temperature on your car's screen
 - Start climate or charging from the car, with a confirmation first (on by default)
 - Nearby charging stations from OpenStreetMap, with your preferred networks first, handed over to your navigation app
@@ -145,7 +145,7 @@ Mark the charge flap once in the setup assistant with 4 to 8 points. P.Lumen the
 - App shortcuts and Quick Settings tiles
 - App lock with fingerprint or face unlock
 - Backup and restore
-- English, German and French (French currently in the beta), with dark and light themes
+- English, German and French, with dark and light themes
 - Built-in update check, plus a *Report a problem* button that opens a ready-made report you send yourself, with no VIN, location or account data
 
 ## Requirements
@@ -188,7 +188,7 @@ Stellantis allows only a few one-time codes per day. P.Lumen reuses its session,
 - **Battery optimisation.** For a reliable charge limit and notifications, allow P.Lumen to ignore battery optimisation (*Settings → Notifications*).
 - **Remote commands on some networks.** Some VPNs and networks block the connection that remote commands use. Switching between Wi-Fi and mobile data usually helps.
 - **Car pictures** are loaded from your own account while the app runs. The app contains no brand logos.
-- **Brands.** Peugeot is tested every day. Citroën, DS, Opel and Vauxhall use the same Stellantis service and should work too (currently in the beta), but we are still looking for testers. Please tell us how it works with your car. Fiat, Jeep, Alfa Romeo and other brands that use Uconnect run on a different system and are not supported.
+- **Brands.** Peugeot is tested every day. Citroën, DS, Opel and Vauxhall use the same Stellantis service and should work too, but we are still looking for testers. Please tell us how it works with your car. Fiat, Jeep, Alfa Romeo and other brands that use Uconnect run on a different system and are not supported.
 
 ## Feedback
 
