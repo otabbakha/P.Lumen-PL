@@ -124,7 +124,7 @@ fun PLumenRoot(vm: MainViewModel) {
     LaunchedEffect(msg) {
         val m = msg ?: return@LaunchedEffect
         vm.consumeMessage(m)
-        snack.showSnackbar(ctx.getString(m.res, m.arg ?: ""))
+        snack.showSnackbar(ctx.getString(m.res, m.arg ?: "", m.arg2 ?: ""))
     }
     // Status bar icons follow the app theme: white on dark, black on light.
     val view = LocalView.current

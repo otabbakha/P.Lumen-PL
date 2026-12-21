@@ -26,7 +26,25 @@ class TripGapsTest {
 
     @Test fun existingValuesStay() {
         assertNull(TripImporter.fillGaps(trip(36.8, kwh = 6.0), trip(36.8, kwh = 7.1)))
-        assertNull(TripImporter.fillGaps(trip(36.8, fuel = 2.0), trip(36.8, kwh = 7.1)))
+        assertNull(TripImporter.fillGaps(trip(36.8, kwh = 6.0, fuel = 2.0), trip(36.8, kwh = 7.1, fuel = 3.0)))
+    }
+
+    @Test fun plugInHybridGetsTheMissingPart() {
+        val filled = TripImporter.fillGaps(trip(36.8, kwh = 6.0), trip(36.8, kwh = 7.1, fuel = 1.5))!!
+        assertEquals(6.0, filled.kwh!!, 1e-9)
+        assertEquals(1.5, filled.fuelL!!, 1e-9)
+    }
+
+    @Test fun manualImportCoversAllDays() {
+        val now = 2_000_000_000L
+        val lastImport = now - 300
+        // Normal run: one day of overlap with the last import, or back to a recent gap.
+        assertEquals(lastImport - 86400, TripImporter.importSince(now, 40, lastImport, fillAll = false, oldestGapStart = null))
+        assertEquals(now - 30 * 3600 - 600, TripImporter.importSince(now, 40, lastImport, false, now - 30 * 3600))
+        // Manual history import: a trip from 10 days ago is inside the window despite the recent import.
+        val since = TripImporter.importSince(now, 400, lastImport, fillAll = true, oldestGapStart = null)
+        assertEquals(now - 400 * 86400L, since)
+        assertTrue(now - 10 * 86400L > since)
     }
 
     @Test fun zeroIsNotAValue() {

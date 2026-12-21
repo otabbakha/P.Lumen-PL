@@ -315,14 +315,13 @@ class Repository(
         if (vehicleId.isEmpty()) return null
         val now = System.currentTimeMillis() / 1000
         val lastImport = kv("import_at:$vehicleId")?.toLongOrNull() ?: 0
-        var since = maxOf(now - days * 86400L, lastImport - 86400)
         // Reach back to the oldest recent trip that still lacks its consumption (at most 48 h).
-        db.trips().since(vehicleId, now - TripImporter.FILL_WINDOW_SEC).firstOrNull { TripImporter.hasGaps(it) }
-            ?.let { since = minOf(since, it.startTs - 600) }
+        val gap = db.trips().since(vehicleId, now - TripImporter.FILL_WINDOW_SEC).firstOrNull { TripImporter.hasGaps(it) }
+        val since = TripImporter.importSince(now, days, lastImport, fillAll, gap?.startTs)
         val factor = if (_status.value?.kwhCorrected == true) StatusParser.KWH_FACTOR else 1.0
         val r = TripImporter(api, db.trips()).import(vehicleId, since, factor, fillAll)
         putKv("import_at:$vehicleId", now.toString())
-        putKv("import_result:$vehicleId", "${r.seen} read, ${r.added} added, ${r.filled} filled, ${r.timesFixed} times fixed, skipped ${r.skipped}")
+        putKv("import_result:$vehicleId", "${r.seen} read, ${r.added} added, ${r.filled} filled, ${r.timesFixed} times fixed, skipped ${r.skipped}" + if (r.pageLimitReached) ", page limit reached (older trips not read)" else "")
         return r
     }
 

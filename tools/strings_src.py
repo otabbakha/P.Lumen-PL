@@ -257,7 +257,7 @@ S = {
 "msg_failed": ("Failed: %1$s", "Fehlgeschlagen: %1$s"),
 "msg_sms_sent": ("SMS code requested", "SMS-Code angefordert"),
 "msg_remote_ready": ("Remote control is ready", "Fernsteuerung ist bereit"),
-"msg_import_done": ('Import complete: %1$s new trips', 'Import abgeschlossen: %1$s neue Fahrten'),
+"msg_import_done": ('Import complete: %1$s new trips, %2$s completed', 'Import abgeschlossen: %1$s neue Fahrten, %2$s ergänzt'),
 # notifications
 "channel_charging": ("Charging", "Laden"),
 "channel_alerts": ("Alerts", "Meldungen"),
