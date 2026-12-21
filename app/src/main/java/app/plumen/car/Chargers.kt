@@ -26,12 +26,16 @@ data class Charger(
     val maxKw: Double?,
     val ccs: Boolean,
     val type2: Boolean,
+    /** Operator, network and brand names as tagged in OpenStreetMap. */
+    val operator: String = "",
+    val preferred: Boolean = false,
 )
 
 /** Charging stations near a place, from OpenStreetMap (Overpass API; free, no key). */
 class Chargers(private val http: OkHttpClient) {
 
-    suspend fun near(lat: Double, lon: Double, radiusKm: Int = 25, limit: Int = 6): List<Charger> = withContext(Dispatchers.IO) {
+    /** Nearest stations; those of a [preferred] network come first (still nearest first among them). */
+    suspend fun near(lat: Double, lon: Double, preferred: Set<String> = emptySet(), radiusKm: Int = 25, limit: Int = 6): List<Charger> = withContext(Dispatchers.IO) {
         val q = "[out:json][timeout:20];node(around:${radiusKm * 1000},$lat,$lon)[\"amenity\"=\"charging_station\"];out 200;"
         val req = Request.Builder().url("https://overpass-api.de/api/interpreter")
             .post(okhttp3.FormBody.Builder().add("data", q).build())
@@ -39,10 +43,30 @@ class Chargers(private val http: OkHttpClient) {
             .build()
         val body = http.newCall(req).execute().use { r -> if (r.isSuccessful) r.body?.string().orEmpty() else "" }
         if (body.isEmpty()) return@withContext emptyList()
-        parse(body, lat, lon).sortedBy { it.distanceKm }.take(limit)
+        parse(body, lat, lon).map { it.copy(preferred = matches(it.operator, preferred)) }
+            .sortedWith(compareBy({ !it.preferred }, { it.distanceKm })).take(limit)
     }
 
     companion object {
+        /** Common networks in Germany and Europe, offered as "preferred" choices. */
+        val NETWORKS = listOf(
+            "EnBW", "Ionity", "Tesla", "Aral pulse", "EWE Go", "Fastned", "Allego", "Shell Recharge",
+            "E.ON", "Mer", "Pfalzwerke", "TotalEnergies", "Electra", "Lidl", "Kaufland", "Stadtwerke",
+        )
+
+        private fun norm(s: String) = s.lowercase().filter { it.isLetterOrDigit() }
+
+        /** "Aral pulse" matches "Aral" and "aral pulse GmbH"; "E.ON" matches "E.ON Drive". */
+        fun matches(operator: String, preferred: Set<String>): Boolean {
+            val o = norm(operator)
+            if (o.isEmpty()) return false
+            return preferred.any { p ->
+                val full = norm(p)
+                val first = norm(p.substringBefore(' '))
+                (full.isNotEmpty() && o.contains(full)) || (first.length >= 4 && o.contains(first))
+            }
+        }
+
         fun parse(json: String, lat: Double, lon: Double): List<Charger> {
             val els = (AppJson.parseToJsonElement(json) as? JsonObject)?.get("elements") as? JsonArray ?: return emptyList()
             return els.mapNotNull { e ->
@@ -57,7 +81,8 @@ class Chargers(private val http: OkHttpClient) {
                     .maxOrNull()
                 val ccs = (t["socket:type2_combo"]?.toIntOrNull() ?: 0) > 0 || t["socket:type2_combo"] == "yes"
                 val type2 = (t["socket:type2"]?.toIntOrNull() ?: 0) > 0 || t["socket:type2"] == "yes"
-                Charger(name, la, lo, distanceKm(lat, lon, la, lo), t["capacity"]?.toIntOrNull(), kw, ccs, type2)
+                val op = listOfNotNull(t["operator"], t["network"], t["brand"], t["name"]).joinToString(" ")
+                Charger(name, la, lo, distanceKm(lat, lon, la, lo), t["capacity"]?.toIntOrNull(), kw, ccs, type2, op)
             }
         }
 

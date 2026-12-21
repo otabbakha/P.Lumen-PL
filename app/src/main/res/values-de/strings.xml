@@ -552,6 +552,9 @@
     <string name="aa_climate_off">Klima aus</string>
     <string name="aa_remote">Fernsteuerung</string>
     <string name="aa_chargers">Ladestationen</string>
+    <string name="pref_networks">Bevorzugte Ladenetze</string>
+    <string name="pref_networks_note">Ladestationen dieser Netze werden zuerst angezeigt, in Android Auto und im Routenplaner.</string>
+    <string name="pref_network_short">Bevorzugt</string>
     <string name="aa_chargers_none">Keine Ladestationen im Umkreis von 25 km gefunden</string>
     <string name="aa_chargers_failed">Ladestationen konnten nicht geladen werden. Versuch es später noch einmal.</string>
     <string name="aa_no_nav_app">Keine Navi-App gefunden</string>

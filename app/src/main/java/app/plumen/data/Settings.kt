@@ -44,6 +44,8 @@ data class AppSettings(
     val notifyAlerts: Boolean = true,
     /** Wake the car when it is plugged in but has not reported for over an hour. */
     val autoWake: Boolean = true,
+    /** Charging networks to show first (matched against operator/network names). */
+    val preferredNetworks: Set<String> = emptySet(),
     val notifyService: Boolean = true,
     val selectedVehicleId: String = "",
     /** Index into the official vehicle images (0..11). */
@@ -162,6 +164,7 @@ class Settings(context: Context) {
             notifyCharging = prefs.getBoolean("notify_charging", d.notifyCharging),
             notifyAlerts = prefs.getBoolean("notify_alerts", d.notifyAlerts),
             autoWake = prefs.getBoolean("auto_wake", d.autoWake),
+            preferredNetworks = prefs.getStringSet("pref_networks", d.preferredNetworks)!!.toSet(),
             notifyService = prefs.getBoolean("notify_service", d.notifyService),
             selectedVehicleId = prefs.getString("vehicle", d.selectedVehicleId)!!,
             imageIndex = prefs.getInt("image_index", d.imageIndex),
@@ -222,6 +225,7 @@ class Settings(context: Context) {
             .putBoolean("notify_charging", s.notifyCharging)
             .putBoolean("notify_alerts", s.notifyAlerts)
             .putBoolean("auto_wake", s.autoWake)
+            .putStringSet("pref_networks", s.preferredNetworks)
             .putBoolean("notify_service", s.notifyService)
             .putString("vehicle", s.selectedVehicleId)
             .putInt("image_index", s.imageIndex)

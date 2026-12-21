@@ -553,6 +553,9 @@
     <string name="aa_climate_off">Climate off</string>
     <string name="aa_remote">Remote</string>
     <string name="aa_chargers">Chargers</string>
+    <string name="pref_networks">Preferred charging networks</string>
+    <string name="pref_networks_note">Charging stations of these networks are shown first, in Android Auto and in the route planner.</string>
+    <string name="pref_network_short">Preferred</string>
     <string name="aa_chargers_none">No charging stations found within 25 km</string>
     <string name="aa_chargers_failed">Couldn\'t load charging stations. Try again later.</string>
     <string name="aa_no_nav_app">No navigation app found</string>

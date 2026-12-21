@@ -566,6 +566,18 @@ private fun PricesPage(vm: MainViewModel) {
         Field(fuel, { v -> fuel = v; num(v)?.let { d -> vm.update { it.copy(fuelPrice = d) } } }, stringResource(R.string.price_fuel), number = true)
     }
     Txt(stringResource(R.string.prices_note), size = 12, color = p.dim, modifier = Modifier.padding(top = 8.dp, start = 4.dp))
+    Spacer(Modifier.height(16.dp))
+    SectionLabel(stringResource(R.string.pref_networks))
+    Card {
+        @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            app.plumen.car.Chargers.NETWORKS.forEach { n ->
+                val on = n in s.preferredNetworks
+                Chip(n, on) { vm.update { it.copy(preferredNetworks = if (on) it.preferredNetworks - n else it.preferredNetworks + n) } }
+            }
+        }
+    }
+    Txt(stringResource(R.string.pref_networks_note), size = 12, color = p.dim, modifier = Modifier.padding(top = 8.dp, start = 4.dp))
 }
 
 // ---------------- battery & energy ----------------

@@ -177,7 +177,7 @@ class ChargersScreen(ctx: CarContext) : Screen(ctx) {
             val s = repo.status.value
             val lat = s?.latitude; val lon = s?.longitude
             list = if (lat == null || lon == null) emptyList()
-            else runCatching { Chargers(app.plumen.api.Http.client).near(lat, lon) }.getOrElse { failed = true; emptyList() }
+            else runCatching { Chargers(app.plumen.api.Http.client).near(lat, lon, repo.settings.value.preferredNetworks) }.getOrElse { failed = true; emptyList() }
             invalidate()
         }
     }
@@ -194,6 +194,7 @@ class ChargersScreen(ctx: CarContext) : Screen(ctx) {
                 setSpan(DistanceSpan.create(Distance.create(ch.distanceKm, Distance.UNIT_KILOMETERS)), 0, 1, Spanned.SPAN_INCLUSIVE_INCLUSIVE)
             }
             val detail = listOfNotNull(
+                c.getString(R.string.pref_network_short).takeIf { ch.preferred },
                 ch.points?.let { p -> ch.maxKw?.let { "$p × ${Fmt.n(it)} kW" } ?: "$p ×" } ?: ch.maxKw?.let { "${Fmt.n(it)} kW" },
                 listOfNotNull("CCS".takeIf { ch.ccs }, "Type 2".takeIf { ch.type2 }).joinToString(" / ").ifEmpty { null },
             ).joinToString(" · ")
