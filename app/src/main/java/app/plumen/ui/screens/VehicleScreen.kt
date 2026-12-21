@@ -230,7 +230,7 @@ fun VehicleScreen(vm: MainViewModel, openSettings: (SettingsPage) -> Unit) {
                 val idx = if (useCharge) settings.chargeImageIndex else settings.imageIndex.coerceIn(0, pictures.size - 1)
                 VehicleImage(
                     pictures[idx], stringResource(R.string.vehicle_image),
-                    plugged = useCharge, charging = s?.charging == true, rate = s?.chargingRate,
+                    plugged = useCharge, charging = s?.charging == true, dc = s?.dcCharging == true, rate = s?.chargingRate,
                     portX = settings.chargePortX, portY = settings.chargePortY, flap = remember(settings.chargeFlap) { app.plumen.ui.parseFlap(settings.chargeFlap) },
                 )
             } else {
