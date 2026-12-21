@@ -405,8 +405,9 @@ private fun TermLine(icon: ImageVector, text: String) {
 }
 
 /**
- * Full terms of use and privacy policy (English, bundled with the app). Lines starting with "+ "
- * are new in this version and get a gold dot. [atServices]: opens at "Services the app contacts".
+ * Full terms of use and privacy policy (English, bundled with the app). [atServices]: opened from the
+ * update notice; starts at "Services the app contacts", and lines starting with "+ " (new in this
+ * version) get a gold dot.
  */
 @Composable
 fun LegalSheet(atServices: Boolean = false, onDismiss: () -> Unit) {
@@ -429,7 +430,8 @@ fun LegalSheet(atServices: Boolean = false, onDismiss: () -> Unit) {
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     b.lines().forEach { line ->
-                        val new = line.startsWith("+ ")
+                        // New services get a gold dot only when opened from the update notice.
+                        val new = atServices && line.startsWith("+ ")
                         if (new || line.startsWith("- ")) Row(verticalAlignment = Alignment.Top) {
                             Box(Modifier.width(14.dp).padding(top = 6.dp)) {
                                 if (new) Box(Modifier.size(8.dp).clip(CircleShape).background(p.gold))
