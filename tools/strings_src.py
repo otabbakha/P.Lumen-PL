@@ -684,7 +684,6 @@ S = {
 "place_name": ('Name', 'Name'),
 "place_fixed": ('fixed', 'fest'),
 "place_address": ('Address', 'Adresse'),
-"place_use_car": ("Use car's current position", 'Autoposition übernehmen'),
 "place_delete": ('Delete', 'Löschen'),
 "terms_update_title": ('Privacy policy updated', 'Datenschutz aktualisiert'),
 "terms_update_body": ('For the map and route planner, P.Lumen now uses more OpenStreetMap services.', 'Für Karte und Routenplaner nutzt P.Lumen jetzt weitere OpenStreetMap-Dienste.'),
@@ -704,6 +703,20 @@ S = {
 "depart_only_home_sub": ('Available when your car is parked at Home.', 'Verfügbar, wenn dein Auto zu Hause steht.'),
 "depart_resting": ('Resting until your car is back at Home.', 'Ruht, bis dein Auto wieder zu Hause ist.'),
 "price_road_no_home": ('The AC price on the road applies once Home is set.', 'Der AC-Preis unterwegs gilt erst, wenn Zuhause festgelegt ist.'),
+"map_drop_tip": ('Long-press anywhere on the map to drop a pin.', 'Halte die Karte an einer beliebigen Stelle gedrückt, um eine Stecknadel zu setzen.'),
+"map_near": ('Near %1$s', 'Bei %1$s'),
+"map_from_car": ('%1$s from your car', '%1$s von deinem Auto entfernt'),
+"map_route_here": ('Route here', 'Route hierher'),
+"map_save_place": ('Save place', 'Ort speichern'),
+"share_from_app": ('Shared from another app', 'Aus einer anderen App geteilt'),
+"share_no_location": ('This shared text has no location P.Lumen can read. Try sharing the place as a map link.', 'Der geteilte Text enthält keinen Ort, den P.Lumen lesen kann. Teile den Ort am besten als Kartenlink.'),
+"pick_move_map": ('Move the map', 'Karte verschieben'),
+"pick_use_point": ('Use this point', 'Diesen Punkt verwenden'),
+"search_street": ('Street', 'Straße'),
+"search_no_house": ('House number not found, the street is used.', 'Hausnummer nicht gefunden, die Straße wird verwendet.'),
+"search_move_pin": ('Move the pin on the map', 'Stecknadel auf der Karte verschieben'),
+"place_on_map": ('Choose on map', 'Auf Karte wählen'),
+"place_car_pos": ('Car position', 'Autoposition'),
 }
 
 def esc(t):

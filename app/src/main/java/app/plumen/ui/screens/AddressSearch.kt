@@ -1,6 +1,10 @@
 package app.plumen.ui.screens
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.Icon
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -18,6 +22,8 @@ import androidx.compose.ui.unit.dp
 import app.plumen.R
 import app.plumen.ui.DotSpinner
 import app.plumen.ui.Field
+import app.plumen.ui.Fmt
+import app.plumen.ui.PButton
 import app.plumen.ui.Found
 import app.plumen.ui.Ic
 import app.plumen.ui.ListRow
@@ -58,7 +64,11 @@ internal fun AddressSearch(
             .onSuccess { hits = it; failed = false }.onFailure { if (it is CancellationException) throw it; failed = true }
         searching = false
     }
-    Field(query, { onQuery(it) }, stringResource(R.string.route_search), onSearch = { run++ })
+    // Picked a whole street although a house number was typed: say so and offer to place the pin.
+    var fallback by remember { mutableStateOf<Found?>(null) }
+    var moving by remember { mutableStateOf(false) }
+    val numbered = PlaceSearch.hasHouseNumber(query)
+    Field(query, { fallback = null; onQuery(it) }, stringResource(R.string.route_search), onSearch = { run++ })
     if (searching && hits == null) Box(Modifier.fillMaxWidth().padding(10.dp), contentAlignment = Alignment.Center) { DotSpinner(22.dp, p.gold) }
     if (failed && !picked) Txt(stringResource(R.string.route_search_failed), size = 12, color = p.yellow, modifier = Modifier.padding(top = 6.dp, start = 4.dp))
     val list = hits
@@ -66,7 +76,26 @@ internal fun AddressSearch(
         Spacer(Modifier.height(8.dp))
         if (list.isEmpty()) Txt(stringResource(R.string.route_no_results), size = 13, color = p.muted, modifier = Modifier.padding(4.dp))
         else SheetCard {
-            list.forEach { f -> row { ListRow(Ic.pin, f.name, sub = f.detail.ifBlank { null }, chevron = false) { hits = null; onPick(f) } } }
+            list.forEach { f ->
+                val street = f.streetOnly && numbered
+                val sub = listOfNotNull(stringResource(R.string.search_street).takeIf { street }, f.detail.ifBlank { null }).joinToString(" · ").ifBlank { null }
+                row { ListRow(Ic.pin, f.name, sub = sub, chevron = false) { hits = null; fallback = f.takeIf { street }; onPick(f) } }
+            }
+        }
+    }
+    val fb = fallback
+    if (picked && fb != null) {
+        Row(Modifier.padding(top = 8.dp, start = 4.dp), verticalAlignment = Alignment.Top) {
+            Icon(Ic.info, null, tint = p.gold, modifier = Modifier.size(16.dp).padding(top = 1.dp))
+            Spacer(Modifier.width(8.dp))
+            Txt(stringResource(R.string.search_no_house), size = 12, color = p.gold, modifier = Modifier.weight(1f))
+        }
+        Spacer(Modifier.height(8.dp))
+        PButton(stringResource(R.string.search_move_pin), Modifier.fillMaxWidth(), icon = Ic.crosshair) { moving = true }
+        if (moving) PickOnMapDialog(fb.name, fb.lat, fb.lon, onDismiss = { moving = false }) { f ->
+            moving = false; fallback = null
+            // Keep the street as the name; the point is now where the user put the pin.
+            onPick(fb.copy(name = f.name.takeIf { it != Fmt.coords(f.lat, f.lon) } ?: fb.name, lat = f.lat, lon = f.lon, streetOnly = false))
         }
     }
 }

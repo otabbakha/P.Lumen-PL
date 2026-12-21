@@ -35,6 +35,7 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         handleRedirect(intent)
         handleQuick(intent)
+        handleShare(intent)
         // Lock requests (commands with the app lock on) show the system unlock dialog.
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
@@ -54,6 +55,7 @@ class MainActivity : AppCompatActivity() {
         super.onNewIntent(intent)
         handleRedirect(intent)
         handleQuick(intent)
+        handleShare(intent)
     }
 
     override fun onStart() {
@@ -78,6 +80,19 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+
+    /** A place shared from another app (text with a map link) or opened as geo: address: show it on the map. */
+    private fun handleShare(intent: Intent?) {
+        val i = intent ?: return
+        val text = when {
+            i.action == Intent.ACTION_SEND && i.type?.startsWith("text/") == true ->
+                listOfNotNull(i.getStringExtra(Intent.EXTRA_SUBJECT), i.getStringExtra(Intent.EXTRA_TEXT)).joinToString("\n")
+            i.action == Intent.ACTION_VIEW && i.data?.scheme.equals("geo", ignoreCase = true) -> i.data.toString()
+            else -> return
+        }
+        vm.openShared(text)
+        setIntent(Intent(this, MainActivity::class.java))
+    }
 
     /** The Stellantis login redirects to <brand scheme>://oauth2redirect/…?code=… (mymap, mymacsdk, mymdssdk, mymopsdk, mymvxsdk), which lands here. */
     private fun handleRedirect(intent: Intent?) {

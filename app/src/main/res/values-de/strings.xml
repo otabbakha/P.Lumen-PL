@@ -670,7 +670,6 @@
     <string name="place_name">Name</string>
     <string name="place_fixed">fest</string>
     <string name="place_address">Adresse</string>
-    <string name="place_use_car">Autoposition übernehmen</string>
     <string name="place_delete">Löschen</string>
     <string name="terms_update_title">Datenschutz aktualisiert</string>
     <string name="terms_update_body">Für Karte und Routenplaner nutzt P.Lumen jetzt weitere OpenStreetMap-Dienste.</string>
@@ -690,4 +689,18 @@
     <string name="depart_only_home_sub">Verfügbar, wenn dein Auto zu Hause steht.</string>
     <string name="depart_resting">Ruht, bis dein Auto wieder zu Hause ist.</string>
     <string name="price_road_no_home">Der AC-Preis unterwegs gilt erst, wenn Zuhause festgelegt ist.</string>
+    <string name="map_drop_tip">Halte die Karte an einer beliebigen Stelle gedrückt, um eine Stecknadel zu setzen.</string>
+    <string name="map_near">Bei %1$s</string>
+    <string name="map_from_car">%1$s von deinem Auto entfernt</string>
+    <string name="map_route_here">Route hierher</string>
+    <string name="map_save_place">Ort speichern</string>
+    <string name="share_from_app">Aus einer anderen App geteilt</string>
+    <string name="share_no_location">Der geteilte Text enthält keinen Ort, den P.Lumen lesen kann. Teile den Ort am besten als Kartenlink.</string>
+    <string name="pick_move_map">Karte verschieben</string>
+    <string name="pick_use_point">Diesen Punkt verwenden</string>
+    <string name="search_street">Straße</string>
+    <string name="search_no_house">Hausnummer nicht gefunden, die Straße wird verwendet.</string>
+    <string name="search_move_pin">Stecknadel auf der Karte verschieben</string>
+    <string name="place_on_map">Auf Karte wählen</string>
+    <string name="place_car_pos">Autoposition</string>
 </resources>

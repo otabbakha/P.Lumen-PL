@@ -16,6 +16,8 @@ object Fmt {
 
     fun n(v: Double?, digits: Int = 0): String = v?.let { String.format(loc, "%,.${digits}f", it) } ?: "–"
     fun km(v: Double?, digits: Int = 0) = if (v == null) "–" else n(v, digits) + " km"
+    /** Coordinates as maps show them: "48.1374, 11.5755" (always with a point). */
+    fun coords(lat: Double, lon: Double) = String.format(Locale.US, "%.4f, %.4f", lat, lon)
     fun pct(v: Double?) = if (v == null) "–" else n(v) + " %"
     fun kwh(v: Double?, digits: Int = 1) = if (v == null) "–" else n(v, digits) + " kWh"
     fun litres(v: Double?, digits: Int = 1) = if (v == null) "–" else n(v, digits) + " L"

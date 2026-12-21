@@ -99,6 +99,10 @@ object Ic {
     val locate = line("locate", circle(12f, 12f, 3f), "M12 2v3M12 19v3M2 12h3M19 12h3", circle(12f, 12f, 7f))
     val doc = line("doc", "M6 3h9l4 4v14H6z", "M14 3v5h5", "M9 12h7M9 16h7")
     val plus = line("plus", "M12 5v14M5 12h14")
+    val bookmark = line("bookmark", "M6 3h12v18l-6-4-6 4z")
+    val crosshair = line("crosshair", circle(12f, 12f, 8f), "M12 2v4M12 18v4M2 12h4M18 12h4")
+    /** Map pin as in the map tab icon (teardrop with a dot). */
+    const val DROP_PIN = "M12 14.5s-4.2-3.6-4.2-6.8a4.2 4.2 0 0 1 8.4 0c0 3.2-4.2 6.8-4.2 6.8z"
     val map = line("map", "M9 4L3 6v14l6-2 6 2 6-2V4l-6 2z", "M9 4v14", "M15 6v14") // folded map
     val search = line("search", circle(11f, 11f, 7f), "M20 20l-4-4")
     val star = line("star", "M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z")
