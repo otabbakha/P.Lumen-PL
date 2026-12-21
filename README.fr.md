@@ -112,7 +112,7 @@ Marquez une seule fois la trappe de recharge dans l'assistant de configuration, 
 - Un onglet *Carte* avec votre voiture et les bornes à proximité sur OpenStreetMap, vos réseaux préférés mis en avant
 - Mes lieux : enregistrez Domicile, Travail et vos propres lieux dans *Réglages → Carte → Mes lieux*. Ils apparaissent comme raccourcis sur la carte, et un appui lance le calcul de l'itinéraire.
 - Appui long sur la carte pour poser une épingle, puis choisissez *Itinéraire vers ce point* ou *Enregistrer le lieu*. Pour Mes lieux, vous pouvez aussi choisir un point sur la carte ou utiliser la position de la voiture.
-- Partagez un lieu depuis une autre appli (liens geo, ou liens OpenStreetMap, Apple Plans et Google Maps contenant des coordonnées) pour planifier un itinéraire vers ce lieu. Les coordonnées collées dans la recherche fonctionnent aussi.
+- Partagez un lieu depuis une autre appli (liens geo, ou liens OpenStreetMap, Apple Plans et Google Maps) pour planifier un itinéraire vers ce lieu. Les coordonnées collées dans la recherche fonctionnent aussi. Pour les liens courts Google Maps, P.Lumen vous demande à chaque fois avant de contacter Google, et ne lit que l'adresse vers laquelle pointe le lien.
 - Planificateur d'itinéraire avec arrêts de recharge rapide : cherchez une destination, réglez la réserve à l'arrivée et le niveau de charge maximal
 - La consommation est calculée à partir de vos propres trajets, à la température extérieure actuelle, dès qu'il y en a assez
 - Vous voyez la distance, la durée recharge comprise, la batterie à l'arrivée et chaque arrêt avec sa puissance, son temps de charge et son coût approximatif

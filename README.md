@@ -112,7 +112,7 @@ Mark the charge flap once in the setup assistant with 4 to 8 points. P.Lumen the
 - A *Map* tab with your car and nearby chargers on OpenStreetMap, with your preferred networks highlighted
 - My places: save Home, Work and your own places under *Settings → Map → My places*. They appear as chips on the map, and one tap plans the route.
 - Long-press the map to drop a pin, then choose *Route here* or *Save place*. For My places you can also pick a spot on the map or use your car's position.
-- Share a place from another app (geo links, or OpenStreetMap, Apple Maps and Google Maps links that contain coordinates) to plan a route there. Coordinates pasted into the search work too.
+- Share a place from another app (geo links, or OpenStreetMap, Apple Maps and Google Maps links) to plan a route there. Coordinates pasted into the search work too. For short Google Maps links, P.Lumen asks you every time before it contacts Google, and only reads where the link points to.
 - Route planner with fast-charging stops: search a destination, set your arrival reserve and how far to charge at most
 - Consumption comes from your own trips at the current outside temperature, once there are enough of them
 - See distance, time including charging, battery on arrival, and every stop with its power, charging time and approximate cost

@@ -112,7 +112,7 @@ Markiere die Ladeklappe einmal im Einrichtungsassistenten mit 4 bis 8 Punkten. D
 - Ein Reiter *Karte* mit deinem Auto und Ladestationen in der Nähe auf OpenStreetMap, deine bevorzugten Ladenetze hervorgehoben
 - Meine Orte: Lege Zuhause, Arbeit und eigene Orte unter *Einstellungen → Karte → Meine Orte* an. Sie erscheinen als Chips auf der Karte, und ein Tipp plant die Route.
 - Halte die Karte gedrückt, um eine Stecknadel zu setzen, und wähle dann *Route hierher* oder *Ort speichern*. Für Meine Orte kannst du auch einen Punkt auf der Karte wählen oder die Autoposition nehmen.
-- Teile einen Ort aus einer anderen App (geo-Links oder Links von OpenStreetMap, Apple Maps und Google Maps mit Koordinaten), um eine Route dorthin zu planen. In die Suche eingefügte Koordinaten funktionieren auch.
+- Teile einen Ort aus einer anderen App (geo-Links oder Links von OpenStreetMap, Apple Maps und Google Maps), um eine Route dorthin zu planen. In die Suche eingefügte Koordinaten funktionieren auch. Bei kurzen Google-Maps-Links fragt P.Lumen jedes Mal nach, bevor es Google kontaktiert, und liest nur aus, wohin der Link führt.
 - Routenplaner mit Schnellladestopps: Ziel suchen, Reserve bei Ankunft und maximales Laden einstellen
 - Der Verbrauch kommt aus deinen eigenen Fahrten bei der aktuellen Außentemperatur, sobald genug davon da sind
 - Du siehst Strecke, Zeit inklusive Laden, Akku bei Ankunft und jeden Stopp mit Leistung, Ladezeit und ungefähren Kosten
