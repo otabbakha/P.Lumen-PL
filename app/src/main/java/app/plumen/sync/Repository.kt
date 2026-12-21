@@ -309,16 +309,20 @@ class Repository(
         }
     }
 
-    suspend fun importTrips(days: Int = 40): ImportResult? {
+    /** [fillAll]: also fill missing consumption of older trips (the manual history import). */
+    suspend fun importTrips(days: Int = 40, fillAll: Boolean = false): ImportResult? {
         if (demo) return null
         if (vehicleId.isEmpty()) return null
         val now = System.currentTimeMillis() / 1000
         val lastImport = kv("import_at:$vehicleId")?.toLongOrNull() ?: 0
-        val since = maxOf(now - days * 86400L, lastImport - 86400)
+        var since = maxOf(now - days * 86400L, lastImport - 86400)
+        // Reach back to the oldest recent trip that still lacks its consumption (at most 48 h).
+        db.trips().since(vehicleId, now - TripImporter.FILL_WINDOW_SEC).firstOrNull { TripImporter.hasGaps(it) }
+            ?.let { since = minOf(since, it.startTs - 600) }
         val factor = if (_status.value?.kwhCorrected == true) StatusParser.KWH_FACTOR else 1.0
-        val r = TripImporter(api, db.trips()).import(vehicleId, since, factor)
+        val r = TripImporter(api, db.trips()).import(vehicleId, since, factor, fillAll)
         putKv("import_at:$vehicleId", now.toString())
-        putKv("import_result:$vehicleId", "${r.seen} read, ${r.added} added, ${r.timesFixed} times fixed, skipped ${r.skipped}")
+        putKv("import_result:$vehicleId", "${r.seen} read, ${r.added} added, ${r.filled} filled, ${r.timesFixed} times fixed, skipped ${r.skipped}")
         return r
     }
 

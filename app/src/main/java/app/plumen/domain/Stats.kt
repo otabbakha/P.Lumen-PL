@@ -19,7 +19,9 @@ data class TripGroup(val trips: List<Trip>) {
     val distanceKm get() = trips.sumOf { it.distanceKm }
     val kwh: Double? get() = trips.mapNotNull { it.kwh }.takeIf { it.isNotEmpty() }?.sum()
     val fuelL: Double? get() = trips.mapNotNull { it.fuelL }.takeIf { it.isNotEmpty() }?.sum()
-    val kwhPer100: Double? get() = kwh?.takeIf { distanceKm > 0 }?.let { it / distanceKm * 100 }
+    /** Over the trips with a known energy use only, so a trip without one does not lower the average. */
+    val kwhPer100: Double? get() = per100(trips.filter { it.kwh != null }) { it.kwh!! }
+    val lPer100: Double? get() = per100(trips.filter { it.fuelL != null }) { it.fuelL!! }
     val drivingSec get() = trips.sumOf { it.durationSec }
     val startSoc get() = trips.first().startSoc
     val endSoc get() = trips.last().endSoc
@@ -28,6 +30,11 @@ data class TripGroup(val trips: List<Trip>) {
     val category get() = trips.first().category
     val count get() = trips.size
     val ids get() = trips.map { it.id }
+
+    private fun per100(with: List<Trip>, amount: (Trip) -> Double): Double? {
+        val km = with.sumOf { it.distanceKm }
+        return if (with.isEmpty() || km <= 0) null else with.sumOf(amount) / km * 100
+    }
 }
 
 data class WeekGroup<T>(val year: Int, val week: Int, val from: LocalDate, val to: LocalDate, val items: List<T>)

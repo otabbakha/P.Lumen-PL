@@ -505,7 +505,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun importTrips() = viewModelScope.launch {
         _refreshing.value = true
         try {
-            val r = withContext(Dispatchers.IO) { repo.importTrips(days = 400) }
+            val r = withContext(Dispatchers.IO) { repo.importTrips(days = 400, fillAll = true) }
             say(R.string.msg_import_done, (r?.added ?: 0).toString())
         } catch (e: Exception) { say(R.string.msg_failed, e.message) } finally { _refreshing.value = false }
     }

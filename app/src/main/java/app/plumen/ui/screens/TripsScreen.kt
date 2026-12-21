@@ -151,14 +151,9 @@ private fun DayBars(trips: List<app.plumen.db.Trip>) {
         }
     } else {
         val dayTrips = trips.filter { Stats.date(it.startTs) == day.date }
-        val kwh = dayTrips.mapNotNull { it.kwh }.sum()
-        val fuel = dayTrips.mapNotNull { it.fuelL }.sum()
-        val cons = when {
-            day.km <= 0 -> null
-            kwh > 0 -> Fmt.n(kwh / day.km * 100, 1) + " kWh/100"
-            fuel > 0 -> Fmt.n(fuel / day.km * 100, 1) + " L/100"
-            else -> null
-        }
+        // Average over the trips with a known energy use only.
+        val day100 = app.plumen.domain.TripGroup(dayTrips.sortedBy { it.startTs }).takeIf { dayTrips.isNotEmpty() }
+        val cons = day100?.kwhPer100?.let { Fmt.n(it, 1) + " kWh/100" } ?: day100?.lPer100?.let { Fmt.n(it, 1) + " L/100" }
         Row(Modifier.fillMaxWidth().height(44.dp)) {
             Column(Modifier.weight(1f)) {
                 Txt(Fmt.weekday(day.date) + ", " + Fmt.shortDate(day.date), size = 12, weight = FontWeight.SemiBold)
@@ -275,7 +270,7 @@ private fun TripRow(g: TripGroup, history: List<app.plumen.db.Trip>, onClick: ()
     val from by rememberPlace(first.startLat, first.startLon)
     val to by rememberPlace(last.endLat, last.endLon)
     val eco = remember(g, history) { Stats.ecoPct(g, history) }
-    val cons = g.kwhPer100?.let { Fmt.n(it, 1) + " kWh/100" } ?: g.fuelL?.takeIf { g.distanceKm > 0 }?.let { Fmt.n(it / g.distanceKm * 100, 1) + " L/100" }
+    val cons = g.kwhPer100?.let { Fmt.n(it, 1) + " kWh/100" } ?: g.lPer100?.let { Fmt.n(it, 1) + " L/100" }
     val none = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
     Divider()
     Row(Modifier.fillMaxWidth().clickable(interactionSource = none, indication = null, onClick = onClick).padding(vertical = 10.dp, horizontal = 2.dp)) {
