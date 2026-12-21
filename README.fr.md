@@ -97,7 +97,7 @@ Marquez une seule fois la trappe de recharge dans l'assistant de configuration, 
 - La consommation est calculée à partir de vos propres trajets, à la température extérieure actuelle
 - Vous voyez la distance, la durée recharge comprise, la batterie à l'arrivée et chaque arrêt avec sa puissance, son temps de charge et son coût approximatif
 - Choisissez une autre borne si vous le souhaitez, puis transmettez l'itinéraire à votre appli de navigation
-- La disponibilité et les prix des bornes ne sont pas en direct, et P.Lumen ne fait pas la navigation lui-même. Les itinéraires viennent d'OSRM, les bornes d'OpenStreetMap, sans Google.
+- La disponibilité et les prix des bornes ne sont pas en direct, et P.Lumen ne fait pas de navigation guidée. Les itinéraires viennent d'OSRM, les bornes d'OpenStreetMap, sans Google.
 
 **Android Auto** (pour l'instant dans la [bêta](#versions-bêta))
 - Batterie, autonomie, temps restant jusqu'à la limite de charge et température extérieure sur l'écran de votre voiture
