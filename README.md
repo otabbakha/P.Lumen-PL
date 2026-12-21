@@ -11,13 +11,17 @@
 
 <p align="center">
   <a href="https://github.com/otabbakha/P.Lumen-PL/releases/latest"><b>Download the latest APK</b></a>
+  &nbsp;·&nbsp;
+  <a href="#build-from-source">Build from source</a>
+  &nbsp;·&nbsp;
+  <a href="LICENSE">GPL-3.0</a>
 </p>
 
 <p align="center">
   <a href="https://ko-fi.com/omartabbakha"><img src="images/support.png" width="640" alt="Support P.Lumen on Ko-fi"></a>
 </p>
 
-> **Unofficial.** P.Lumen is an independent project. It is not affiliated with, endorsed by or connected to Stellantis, Peugeot or any of their brands. All trademarks belong to their respective owners. Use at your own risk.
+> **Unofficial.** P.Lumen is an independent hobby project. It is not affiliated with, endorsed by or connected to Stellantis, Peugeot or any of their brands. "Peugeot", "MyPeugeot" and "Stellantis" are trademarks of their respective owners and are used here only to describe which cars the app works with. Use at your own risk.
 
 <p align="center">
   <img src="images/vehicle.png" width="200" alt="Vehicle screen">
@@ -29,6 +33,8 @@
 ## Why P.Lumen
 
 P.Lumen talks directly to the Stellantis Connected Car services from your phone. There is no server in between: your sign-in, tokens and PIN stay on your device. It uses no Google services, and maps come from OpenStreetMap.
+
+The whole app is open source. Everything you need to read, check or build it yourself is in this repository.
 
 ## Features
 
@@ -93,7 +99,7 @@ Mark the charge flap once in the setup assistant with 4 to 8 points. P.Lumen the
 - App shortcuts and Quick Settings tiles
 - App lock with fingerprint or face unlock
 - Backup and restore
-- English and German, with dark and light themes
+- English, German and French, with dark and light themes
 - Built-in update check, plus a *Report a problem* button that sends no personal data
 
 ## Requirements
@@ -150,22 +156,74 @@ Every change is built automatically and published as the rolling [beta](https://
 
 ## Build from source
 
-Requirements: JDK 17 and the Android SDK (API 35).
+You need JDK 17 and the Android SDK with API level 35. Android Studio brings both. Gradle is downloaded by the wrapper.
 
 ```
+git clone https://github.com/otabbakha/P.Lumen-PL.git
+cd P.Lumen-PL
 ./gradlew assembleDebug
 ```
 
-The APK is in `app/build/outputs/apk/debug/`. Unit tests: `./gradlew testDebugUnitTest`.
+The APK ends up in `app/build/outputs/apk/debug/`. To run the unit tests, use `./gradlew testDebugUnitTest`.
 
-- `app/src/main/java/app/plumen/` – the app (Kotlin, Jetpack Compose)
-- `remote/` – remote control, written from the protocol description in [docs/remote-protocol.md](docs/remote-protocol.md)
-- `tools/strings_src.py` – English and German texts; run it to regenerate `strings.xml`
+A quick tour of the code:
 
-Official builds are signed in CI. A build you make yourself has a different signature, so uninstall the official app before installing it (this deletes its data; use *Backup* first).
+- `app/src/main/java/app/plumen/` – the app, written in Kotlin with Jetpack Compose
+- `app/src/main/java/app/plumen/remote/` – remote control, written from scratch based on the protocol description in [docs/remote-protocol.md](docs/remote-protocol.md)
+- `tools/strings_src.py` – all app texts in English, German and French in one place. Edit them there and run `python3 tools/strings_src.py` to regenerate the `strings.xml` files.
+
+Official builds are signed in CI with a key that is not part of this repository. A build you make yourself has a different signature, so Android will not install it over the official app. Make a backup first (*Settings → Backup*), then uninstall the official app.
+
+## Contributing
+
+Bug reports, ideas and pull requests are welcome.
+
+- **Bugs and ideas:** open an [issue](https://github.com/otabbakha/P.Lumen-PL/issues). Your car model, powertrain and app version help a lot.
+- **Pull requests:** please keep them small and focused on one thing. Open an issue first for bigger changes, so we can agree on the approach before you spend time on it.
+- **Texts:** add or change texts in `tools/strings_src.py`, always in all three languages. If you don't speak one of them, say so in the pull request and we will help.
+- **Your own work only:** please submit only code you wrote yourself, or code under a licence compatible with the GPL-3.0. Do not add brand logos, car pictures or other material owned by Stellantis.
+- **Keep your data private:** never post your VIN, tokens, PIN, SMS codes or full logs with account data in an issue.
+
+By contributing, you agree that your contribution is published under the GPL-3.0, like the rest of the project.
 
 ## License
 
-P.Lumen is free software: you can redistribute it and/or modify it under the terms of the [GNU General Public License version 3](LICENSE). It comes without any warranty.
+Copyright © 2026 Omar Tabbakha
 
-Copyright © 2026 Omar Tabbakha.
+P.Lumen is free software: you can redistribute it and/or modify it under the terms of the [GNU General Public License version 3](LICENSE) as published by the Free Software Foundation. It is distributed in the hope that it will be useful, but without any warranty, without even the implied warranty of merchantability or fitness for a particular purpose.
+
+In short: you can use, study, share and change P.Lumen. If you share a changed version, you must also share its source code under the GPL-3.0 and keep the copyright notices.
+
+## Third-party software and services
+
+P.Lumen is built on these open-source libraries. Each keeps its own licence.
+
+| Library | Licence |
+| --- | --- |
+| [Android Jetpack](https://developer.android.com/jetpack) (AndroidX, Jetpack Compose, Room, WorkManager, Glance, Biometric, Security, Car App Library) | Apache 2.0 |
+| [Kotlin](https://kotlinlang.org), [kotlinx.coroutines](https://github.com/Kotlin/kotlinx.coroutines), [kotlinx.serialization](https://github.com/Kotlin/kotlinx.serialization) | Apache 2.0 |
+| [OkHttp](https://github.com/square/okhttp) | Apache 2.0 |
+| [Coil](https://github.com/coil-kt/coil) | Apache 2.0 |
+| [osmdroid](https://github.com/osmdroid/osmdroid) | Apache 2.0 |
+| [Haze](https://github.com/chrisbanes/haze) | Apache 2.0 |
+| [Eclipse Paho MQTT client](https://github.com/eclipse/paho.mqtt.java) | EPL 2.0 / EDL 1.0 |
+
+The app also uses data from these services:
+
+- **Map data** © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, available under the Open Database License (ODbL). Place names come from [Nominatim](https://nominatim.org).
+- **Weather data** by [Open-Meteo](https://open-meteo.com), licensed under CC BY 4.0.
+- **Electricity prices** from [aWATTar](https://www.awattar.de), when dynamic pricing is turned on.
+- **Brand logos** you choose in the setup assistant come from [Wikimedia Commons](https://commons.wikimedia.org) and stay under their own licence. They are not part of the app.
+- **Car pictures** are loaded from the manufacturer's image server for your own car while the app runs. They are not part of the app or this repository.
+
+## Acknowledgements
+
+P.Lumen would not exist without the people who figured out how the Stellantis services work and shared it openly:
+
+- [psa_car_controller](https://github.com/flobz/psa_car_controller) by flobz (GPL-3.0), for the groundwork on the Stellantis API and remote control
+- [Stellantis Vehicles for Home Assistant](https://github.com/andreadegiovine/homeassistant-stellantis-vehicles) by andreadegiovine (MIT)
+- [evcc](https://evcc.io), whose open API lets P.Lumen show live prices and charging sessions from your charger
+
+P.Lumen contains no code from these projects. The remote control part was written from scratch, based on the description in [docs/remote-protocol.md](docs/remote-protocol.md). The knowledge behind that description comes from the community's work, especially psa_car_controller.
+
+Thanks also to everyone who tests betas and reports bugs.
