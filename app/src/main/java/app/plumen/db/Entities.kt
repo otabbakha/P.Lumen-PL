@@ -32,7 +32,11 @@ data class Trip(
     val startAlt: Double? = null,
     val endAlt: Double? = null,
     val temp: Double? = null,
-    /** "live" (detected from status polling) or "cloud" (trip history). */
+    /**
+     * "cloud" (trip history) or "live" (detected by another trip log from the battery level and
+     * mileage). TripMerge also sets "live" when it fills [kwh] from such a log; SocLog then
+     * leaves that value alone, only a measured one from the trip history replaces it.
+     */
     val source: String = "cloud",
     val category: TripCategory = TripCategory.PRIVATE,
     /** [kwh] was calculated from the battery level, not reported by the trip history. */

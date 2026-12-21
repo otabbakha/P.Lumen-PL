@@ -3,8 +3,8 @@ package app.plumen.domain
 import app.plumen.db.Trip
 import java.util.Locale
 
-/** One reading of the battery level: when the car reported it, and whether it was charging or preconditioning. */
-data class SocPoint(val ts: Long, val soc: Double, val charging: Boolean = false, val precond: Boolean = false)
+/** One reading of the battery level: when the car reported it, whether it was charging or preconditioning, and the mileage (km). */
+data class SocPoint(val ts: Long, val soc: Double, val charging: Boolean = false, val precond: Boolean = false, val odo: Double? = null)
 
 /**
  * Battery levels from the status readings of the last days, kept only on the phone. Used to
@@ -17,11 +17,13 @@ object SocLog {
     /** The first reading after a trip must not be later than this. */
     const val MAX_GAP_SEC = 3600L
     /**
-     * The last reading before a trip may be this old: a parked car sleeps and reports nothing until
-     * it is used again, and its battery level hardly changes. Earlier trips in that time are part
-     * of the chain and charging wakes the car, so both are noticed.
+     * The last reading before a trip is often old: a parked car sleeps and reports nothing until it
+     * is used again. The mileage proves that nothing was driven in between, so then any age is fine.
+     * Without a mileage on either side, the reading may be at most this old.
      */
     const val MAX_PARKED_SEC = 3 * 86400L
+    /** Mileage of a reading and of the trip history may differ by this much (km). */
+    const val ODO_TOLERANCE_KM = 1.0
     /** The car may report its last level shortly before the history ends the trip. */
     const val END_TOLERANCE_SEC = 120L
     /** Below this drop (in %) a single trip gets no energy value: 1 % is almost half a kWh. */
@@ -35,11 +37,11 @@ object SocLog {
             if (p.size < 2) return@mapNotNull null
             val ts = p[0].toLongOrNull() ?: return@mapNotNull null
             val soc = p[1].toDoubleOrNull() ?: return@mapNotNull null
-            SocPoint(ts, soc, p.getOrNull(2) == "1", p.getOrNull(3) == "1")
+            SocPoint(ts, soc, p.getOrNull(2) == "1", p.getOrNull(3) == "1", p.getOrNull(4)?.toDoubleOrNull())
         }
 
     fun encode(list: List<SocPoint>): String =
-        list.joinToString(";") { "${it.ts},${String.format(Locale.US, "%.1f", it.soc)},${if (it.charging) 1 else 0},${if (it.precond) 1 else 0}" }
+        list.joinToString(";") { "${it.ts},${String.format(Locale.US, "%.1f", it.soc)},${if (it.charging) 1 else 0},${if (it.precond) 1 else 0}" + (it.odo?.let { o -> "," + String.format(Locale.US, "%.1f", o) } ?: "") }
 
     /**
      * [list] with [p] added at the end, older than 7 days dropped. A reading that is not newer than
@@ -61,25 +63,24 @@ object SocLog {
      * chain, is shared out by kilometres among the trips without a measured value, so the trips
      * together never use more than the battery lost.
      *
-     * The readings: the last at or before the start (up to [MAX_PARKED_SEC] old) and the first
-     * after the end (at most an hour later). Nothing when the car charged in between, when it was preconditioning
+     * The readings: the last at or before the start and the first after the end (at most an hour
+     * later), each with the mileage the trip starts or ends with. A difference means that the trip
+     * history lacks a trip, whose energy must not go to this one. Nothing when the car charged in between, when it was preconditioning
      * before leaving (that energy is not the trip's), or when the level did not drop. The energy
      * only from a drop of [MIN_DROP] % on.
-     *
-     * [logFrom]: the log is complete only from here (older readings are dropped), so chains that
-     * start less than [MAX_PARKED_SEC] after it are left as they are.
      */
-    fun estimateAll(log: List<SocPoint>, trips: List<Trip>, capacityKwh: Double?, logFrom: Long = Long.MIN_VALUE): Map<Long, Estimate> {
+    fun estimateAll(log: List<SocPoint>, trips: List<Trip>, capacityKwh: Double?): Map<Long, Estimate> {
         val out = HashMap<Long, Estimate>()
         chains(log, trips.sortedBy { it.startTs }).forEach { chain ->
             // No estimate possible (any more): an earlier one is removed.
             val none = { chain.filter { !imported(it) && (it.kwhEstimated || it.startSoc != null || it.endSoc != null) }.forEach { out[it.id] = Estimate(null, null, null) } }
             val first = chain.first(); val last = chain.last()
-            if (first.startTs - MAX_PARKED_SEC < logFrom) return@forEach
             // No reading before or after (not yet, or an older log came back from a backup): leave as is.
             val before = log.lastOrNull { it.ts <= first.startTs } ?: return@forEach
             val after = log.firstOrNull { it.ts >= endOf(last) } ?: return@forEach
-            if (first.startTs - before.ts > MAX_PARKED_SEC || after.ts - last.endTs > MAX_GAP_SEC ||
+            val sameStart = sameMileage(before.odo, first.startOdo)
+            val tooOld = sameStart == null && first.startTs - before.ts > MAX_PARKED_SEC
+            if (tooOld || sameStart == false || sameMileage(after.odo, last.endOdo) == false || missingKm(chain) || after.ts - last.endTs > MAX_GAP_SEC ||
                 log.any { it.ts in before.ts..after.ts && it.charging } || before.precond || before.soc - after.soc <= 0) {
                 none(); return@forEach
             }
@@ -96,6 +97,17 @@ object SocLog {
             }
         }
         return out
+    }
+
+    /** Whether the two mileages match; null when one is unknown. */
+    private fun sameMileage(a: Double?, b: Double?): Boolean? =
+        if (a == null || b == null) null else kotlin.math.abs(a - b) <= ODO_TOLERANCE_KM
+
+    /** Kilometres were driven inside the chain that none of its trips has. */
+    private fun missingKm(chain: List<Trip>): Boolean {
+        val from = chain.first().startOdo ?: return false
+        val to = chain.last().endOdo ?: return false
+        return to - from - chain.sumOf { it.distanceKm } > ODO_TOLERANCE_KM
     }
 
     /** From here on a reading counts as after [t]. */

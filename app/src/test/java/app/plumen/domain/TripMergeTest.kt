@@ -23,6 +23,14 @@ class TripMergeTest {
         assertEquals(36.8, t.distanceKm, 1e-9)
     }
 
+    @Test fun laterHistoryValueReplacesTheFilledOne() {
+        val filled = TripMerge.plan(listOf(trip(5, 10_000, 12_520, 36.8)), listOf(log)).update.single()
+        assertTrue(TripImporter.hasGaps(filled))
+        val t = TripImporter.fillGaps(filled, trip(0, 10_000, 12_520, 36.8, 7.1))!!
+        assertEquals(7.1, t.kwh!!, 1e-9)
+        assertFalse(t.kwhEstimated)
+    }
+
     @Test fun measuredValueStays() {
         val t = TripMerge.plan(listOf(trip(5, 10_000, 12_520, 36.8, 7.1)), listOf(log)).update.single()
         assertEquals(7.1, t.kwh!!, 1e-9)

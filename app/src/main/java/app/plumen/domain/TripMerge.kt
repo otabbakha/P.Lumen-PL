@@ -50,7 +50,7 @@ object TripMerge {
                 endSoc = t.endSoc ?: f.endSoc.takeIf { i == same.lastIndex },
                 kwh = t.kwh ?: share,
                 kwhEstimated = if (share != null) calculated || same.size > 1 else t.kwhEstimated,
-                // Keeps the value from being recalculated from this phone's own readings.
+                // Says where the energy came from: SocLog does not recalculate "live" values (see Trip.source).
                 source = if (share != null) f.source else t.source,
             )
             out.takeIf { it != t }
