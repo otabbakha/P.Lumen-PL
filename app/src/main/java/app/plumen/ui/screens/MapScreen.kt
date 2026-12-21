@@ -83,7 +83,6 @@ import app.plumen.ui.StatTile
 import app.plumen.ui.StepSlider
 import app.plumen.ui.Txt
 import app.plumen.ui.setUpOsm
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.osmdroid.tileprovider.tilesource.TileSourceFactory
 import org.osmdroid.util.BoundingBox
@@ -290,10 +289,17 @@ private fun PlanSheet(vm: MainViewModel, electric: Boolean, onDismiss: () -> Uni
     var maxCharge by rememberSaveable { mutableStateOf(80) }
     var busy by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
-    LaunchedEffect(query) {
-        if (query.trim().length < 3 || query == dest?.name) { hits = null; return@LaunchedEffect }
-        delay(700) // wait until typing pauses; Nominatim allows one request per second
-        hits = runCatching { PlaceSearch.find(query.trim(), s?.latitude, s?.longitude) }.getOrDefault(emptyList())
+    var searching by remember { mutableStateOf(false) }
+    // Searched only when the user asks (search key or magnifier): Nominatim allows no search-as-you-type.
+    val search: () -> Unit = {
+        val q = query.trim()
+        if (q.length >= 3 && !searching) {
+            searching = true
+            scope.launch {
+                hits = runCatching { PlaceSearch.find(q, s?.latitude, s?.longitude) }.getOrDefault(emptyList())
+                searching = false
+            }
+        }
     }
     val now = System.currentTimeMillis() / 1000
     val own = remember(trips, s?.outsideTemp) { Stats.consumptionAt(trips, s?.outsideTemp, now + 1) }
@@ -301,7 +307,8 @@ private fun PlanSheet(vm: MainViewModel, electric: Boolean, onDismiss: () -> Uni
 
     Sheet(stringResource(R.string.route_plan_title), onDismiss) {
         SectionLabel(stringResource(R.string.route_destination))
-        Field(query, { query = it; dest = null; failed = false }, stringResource(R.string.route_search))
+        Field(query, { query = it; dest = null; hits = null; failed = false }, stringResource(R.string.route_search), onSearch = search)
+        if (searching) Box(Modifier.fillMaxWidth().padding(10.dp), contentAlignment = Alignment.Center) { DotSpinner(22.dp, p.gold) }
         val list = hits
         if (dest == null && list != null) {
             Spacer(Modifier.height(8.dp))
@@ -403,7 +410,7 @@ private fun StopSheet(pl: Planned, index: Int, onDismiss: () -> Unit, onPick: (C
                                 size = 12, color = p.muted, maxLines = 1,
                             )
                         }
-                        if (selected) Txt(stringResource(R.string.route_selected), size = 13, color = p.active, weight = FontWeight.SemiBold)
+                        if (selected) Txt(stringResource(R.string.selected), size = 13, color = p.active, weight = FontWeight.SemiBold)
                     }
                 }
             }

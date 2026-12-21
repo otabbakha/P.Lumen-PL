@@ -47,4 +47,12 @@ class RoutePlannerTest {
         val p = RoutePlanner.plan(road(300.0), cands, input, mapOf(0 to cands[0]))
         assertEquals("Early", p.stops.first().at.charger.name)
     }
+
+    @Test fun lastStopChargesOnlyWhatIsNeeded() {
+        // stop at 150 km, 50 km left: 20.2 % + 15 % reserve + 5 % = 40.2 %, not 80 %
+        val p = RoutePlanner.plan(road(200.0), listOf(cand("Late", 150.0)), input)
+        assertTrue(p.reachable)
+        assertEquals(40.2, p.stops.single().departSoc, 0.01)
+        assertEquals(20.0, p.arriveSoc, 0.01)
+    }
 }

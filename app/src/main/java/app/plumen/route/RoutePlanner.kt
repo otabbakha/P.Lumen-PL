@@ -71,7 +71,9 @@ object RoutePlanner {
             val ranked = rank(eligible, pos, reach, input.preferred)
             val pick = chosen[stops.size]?.takeIf { c -> c.alongKm - pos + c.detourKm / 2 <= reach } ?: ranked.first()
             val arrive = soc - socFor(pick.alongKm - pos + pick.detourKm / 2)
-            val target = input.maxChargeSoc.toDouble().coerceAtLeast(arrive)
+            // Last stop: only as much as the rest of the way needs, plus 5 % on top of the reserve.
+            val toEnd = socFor(road.km - pick.alongKm + pick.detourKm / 2) + input.minArriveSoc + 5
+            val target = (if (toEnd <= input.maxChargeSoc) toEnd else input.maxChargeSoc.toDouble()).coerceAtLeast(arrive)
             val kwh = (target - arrive) / 100 * cap
             val minutes = chargeMinutes(kwh, pick.charger.maxKw)
             stops += Stop(pick, arrive, target, minutes, kwh, kwh * input.dcPrice, ranked.filter { it != pick }.take(4))

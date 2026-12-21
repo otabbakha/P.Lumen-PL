@@ -607,7 +607,7 @@
     <string name="route_live">en direct</string>
     <string name="route_arrive_min">Arriver avec au moins</string>
     <string name="route_charge_max">Recharger au maximum à</string>
-    <string name="route_consumption">Consommation tirée de vos trajets par %1$s à l\'extérieur : %2$s.</string>
+    <string name="route_consumption">Consommation d\'après vos trajets, pour %1$s à l\'extérieur : %2$s.</string>
     <string name="route_consumption_default">Pas encore assez de trajets, le calcul utilise donc %1$s.</string>
     <string name="route_plan">Planifier l\'itinéraire</string>
     <string name="route_distance">Distance</string>
@@ -617,14 +617,13 @@
     <string name="route_stops">Arrêts recharge</string>
     <string name="route_preferred">Préféré</string>
     <string name="route_about">env. %1$s</string>
-    <string name="route_open_nav">Ouvrir dans l\'app de navigation</string>
+    <string name="route_open_nav">Ouvrir dans l\'application de navigation</string>
     <string name="route_note">La disponibilité et les prix des bornes ne sont pas en temps réel. Les réseaux préférés sont choisis en premier. P.Lumen ne fait pas de guidage.</string>
     <string name="route_no_stop">Aucun arrêt recharge nécessaire.</string>
     <string name="route_unreachable">Aucune borne rapide à portée sur une partie du trajet. Baissez la réserve ou rechargez davantage.</string>
     <string name="route_failed">Impossible de planifier l\'itinéraire. Vérifiez la connexion et réessayez.</string>
     <string name="route_stop_title">Arrêt recharge %1$d</string>
     <string name="route_alternatives">Alternatives</string>
-    <string name="route_selected">Sélectionnée</string>
     <string name="route_on_route">sur l\'itinéraire</string>
     <string name="route_detour">+%1$d min de détour</string>
     <string name="route_replan_note">Si vous choisissez une autre borne, la suite de l\'itinéraire est recalculée.</string>

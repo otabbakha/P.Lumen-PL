@@ -624,7 +624,6 @@
     <string name="route_failed">Die Route konnte nicht geplant werden. Prüfe die Verbindung und versuche es noch einmal.</string>
     <string name="route_stop_title">Ladestopp %1$d</string>
     <string name="route_alternatives">Alternativen</string>
-    <string name="route_selected">Ausgewählt</string>
     <string name="route_on_route">an der Route</string>
     <string name="route_detour">+%1$d min Umweg</string>
     <string name="route_replan_note">Wählst du eine andere Station, wird der Rest der Route neu geplant.</string>
