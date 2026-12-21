@@ -137,10 +137,11 @@ jobs:
           name: test-reports
           path: app/build/reports/
 
-  # Every non-release build replaces the rolling "beta" pre-release on the public page;
+  # Every non-release build of main replaces the rolling "beta" pre-release on the public page;
   # the app offers it when Settings > Updates > Beta is on.
   beta:
-    if: github.event_name != 'pull_request' && needs.build.outputs.release != 'true'
+    # Only from main, i.e. after review and merge; feature branches are built and tested only.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.build.outputs.release != 'true'
     needs: build
     runs-on: ubuntu-latest
     permissions:
