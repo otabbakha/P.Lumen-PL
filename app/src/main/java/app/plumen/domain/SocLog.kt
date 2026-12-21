@@ -24,6 +24,8 @@ object SocLog {
     const val MAX_PARKED_SEC = 3 * 86400L
     /** Mileage of a reading and of the trip history may differ by this much (km). */
     const val ODO_TOLERANCE_KM = 1.0
+    /** Mileage and battery level have their own times; further apart than this they do not belong together. */
+    const val ODO_MAX_AGE_SEC = 300L
     /** The car may report its last level shortly before the history ends the trip. */
     const val END_TOLERANCE_SEC = 120L
     /** Below this drop (in %) a single trip gets no energy value: 1 % is almost half a kWh. */
@@ -44,14 +46,20 @@ object SocLog {
         list.joinToString(";") { "${it.ts},${String.format(Locale.US, "%.1f", it.soc)},${if (it.charging) 1 else 0},${if (it.precond) 1 else 0}" + (it.odo?.let { o -> "," + String.format(Locale.US, "%.1f", o) } ?: "") }
 
     /**
-     * [list] with [p] added at the end, older than 7 days dropped. A reading that is not newer than
-     * the last one is ignored, so the log never runs backwards.
+     * [list] with [p] added at the end. Readings older than 7 days are dropped, except the newest of
+     * them: it is the level a car was parked with that has not reported since. A reading that is not
+     * newer than the last one is ignored, so the log never runs backwards.
      */
     fun add(list: List<SocPoint>, p: SocPoint, now: Long): List<SocPoint> {
-        val kept = list.filter { it.ts >= now - KEEP_SEC }.sortedBy { it.ts }
-        if (p.ts < now - KEEP_SEC || (kept.lastOrNull()?.ts ?: Long.MIN_VALUE) >= p.ts) return kept
-        return kept + p
+        val sorted = list.sortedBy { it.ts }
+        val all = if ((sorted.lastOrNull()?.ts ?: Long.MIN_VALUE) >= p.ts) sorted else sorted + p
+        val old = all.count { it.ts < now - KEEP_SEC }
+        return all.drop((old - 1).coerceAtLeast(0))
     }
+
+    /** The mileage for a reading taken at [ts], or null when the car reported it at another time. */
+    fun mileageAt(ts: Long, odo: Double?, odoAt: Long?): Double? =
+        odo?.takeIf { odoAt != null && kotlin.math.abs(odoAt - ts) <= ODO_MAX_AGE_SEC }
 
     /** Battery levels around a trip (only real readings, so null inside a chain) and its energy. */
     data class Estimate(val startSoc: Double?, val endSoc: Double?, val kwh: Double?)

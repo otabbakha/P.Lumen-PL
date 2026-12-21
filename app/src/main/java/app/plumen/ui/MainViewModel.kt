@@ -370,6 +370,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             // Services of the car's contract (which remote functions it has); no VIN, see the mask below.
             val rights = runCatching { kotlinx.coroutines.runBlocking { repo.kv("raw:rights:${st.selectedVehicleId}") } }.getOrNull()
             appendLine("Rights: " + (rights?.let { rightsSummary(it) } ?: "–"))
+            // What the trip history delivers: distance, energy and field names, no times or places.
+            val trips = runCatching { kotlinx.coroutines.runBlocking { repo.kv("raw:trips:${st.selectedVehicleId}") } }.getOrNull()
+            app.plumen.domain.TripRawLog.summary(trips).forEachIndexed { i, l -> appendLine("Trip ${i + 1}: $l") }
             // Picture links help with picture problems (background, shadow); anything that looks like a VIN is masked.
             val vin = Regex("\\b[A-HJ-NPR-Z0-9]{17}\\b", RegexOption.IGNORE_CASE)
             vehicles.value.firstOrNull { it.id == st.selectedVehicleId }?.pictures.orEmpty().take(4).forEachIndexed { i, u ->
@@ -505,7 +508,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun importTrips() = viewModelScope.launch {
         _refreshing.value = true
         try {
-            val r = withContext(Dispatchers.IO) { repo.importTrips(days = 400, fillAll = true) }
+            val r = withContext(Dispatchers.IO) {
+                if (repo.status.value == null) repo.refresh()
+                repo.importTrips(days = 400, fillAll = true)
+            }
+            if (r == null && !repo.demo) { say(R.string.msg_failed, repo.lastError.value); return@launch }
             say(R.string.msg_import_done, (r?.added ?: 0).toString(), (r?.filled ?: 0).toString())
         } catch (e: Exception) { say(R.string.msg_failed, e.message) } finally { _refreshing.value = false }
     }
