@@ -109,6 +109,7 @@ Markiere die Ladeklappe einmal im Einrichtungsassistenten mit 4 bis 8 Punkten. D
 
 **Karte und Routenplaner** (vorerst in der [Beta](#beta-versionen))
 - Ein Reiter *Karte* mit deinem Auto und Ladestationen in der Nähe auf OpenStreetMap, deine bevorzugten Ladenetze hervorgehoben
+- Meine Orte: Lege Zuhause, Arbeit und eigene Orte unter *Einstellungen → Karte → Meine Orte* an. Sie erscheinen als Chips auf der Karte, und ein Tipp plant die Route.
 - Routenplaner mit Schnellladestopps: Ziel suchen, Reserve bei Ankunft und maximales Laden einstellen
 - Der Verbrauch kommt aus deinen eigenen Fahrten bei der aktuellen Außentemperatur, sobald genug davon da sind
 - Du siehst Strecke, Zeit inklusive Laden, Akku bei Ankunft und jeden Stopp mit Leistung, Ladezeit und ungefähren Kosten
