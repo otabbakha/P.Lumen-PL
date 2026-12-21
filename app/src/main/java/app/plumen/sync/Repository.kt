@@ -318,7 +318,7 @@ class Repository(
         // Only with the car's own time: the fetch time of an old reading would place it wrongly.
         val ts = s.updatedAt ?: return
         val key = "${SocLog.KEY}:$vehicleId"
-        val p = SocPoint(ts, soc, s.charging, s.preconditioning)
+        val p = SocPoint(ts, soc, s.charging, s.preconditioning, s.odometerKm)
         putKv(key, SocLog.encode(SocLog.add(SocLog.decode(kv(key)), p, now)))
     }
 
@@ -334,7 +334,7 @@ class Repository(
         val cap = capacityKwh
         // One day more than the log keeps, so a chain is never cut at its start.
         val trips = db.trips().since(vehicleId, now - SocLog.KEEP_SEC - 86400)
-        val est = SocLog.estimateAll(log, trips, cap, logFrom = now - SocLog.KEEP_SEC)
+        val est = SocLog.estimateAll(log, trips, cap)
         trips.forEach { t -> SocLog.apply(t, est[t.id])?.let { db.trips().update(it) } }
     }
 

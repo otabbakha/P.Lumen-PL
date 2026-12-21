@@ -1,0 +1,59 @@
+package app.plumen.domain
+
+import app.plumen.db.Trip
+
+/**
+ * Merges trips from a file (a backup or another trip log) into the saved ones. A trip that is
+ * already saved is not added again, also when the file cut it differently or a few seconds apart,
+ * but it gets the consumption and battery levels it is missing.
+ */
+object TripMerge {
+    data class Plan(val insert: List<Trip>, val update: List<Trip>)
+
+    fun plan(saved: List<Trip>, file: List<Trip>): Plan {
+        val current = saved.associateBy { it.id }.toMutableMap()
+        val changed = LinkedHashSet<Long>()
+        val byVehicle = saved.groupBy { it.vehicleId }
+        val insert = mutableListOf<Trip>()
+        file.forEach { f ->
+            val same = byVehicle[f.vehicleId].orEmpty().filter { sameTime(it, f) }.sortedBy { it.startTs }
+            if (same.isEmpty()) { insert.add(f.copy(id = 0)); return@forEach }
+            fill(same.map { current.getValue(it.id) }, f).forEach { current[it.id] = it; changed.add(it.id) }
+        }
+        return Plan(insert, changed.map { current.getValue(it) })
+    }
+
+    /** The two overlap for at least half of the shorter one (or start in the same second). */
+    private fun sameTime(a: Trip, b: Trip): Boolean {
+        if (a.startTs == b.startTs) return true
+        val overlap = minOf(a.endTs, b.endTs) - maxOf(a.startTs, b.startTs)
+        return overlap > 0 && overlap * 2 >= minOf(a.durationSec, b.durationSec)
+    }
+
+    /**
+     * The changed ones of [same], the saved trips that make up the file trip [f]. Its energy, minus
+     * what is already measured, is shared out by kilometres among the trips without a value. Only
+     * when the kilometres match, so a partly saved trip never gets the energy of the whole one.
+     */
+    private fun fill(same: List<Trip>, f: Trip): List<Trip> {
+        val km = same.sumOf { it.distanceKm }
+        if (kotlin.math.abs(km - f.distanceKm) > maxOf(1.0, f.distanceKm * 0.05)) return emptyList()
+        // The other log detected the trip itself and calculated the energy from the battery level.
+        val calculated = f.kwhEstimated || (f.source == "live" && f.startSoc != null && f.endSoc != null)
+        val open = same.filter { it.kwh == null }
+        val openKm = open.sumOf { it.distanceKm }
+        val rest = f.kwh?.let { it - same.sumOf { t -> t.kwh ?: 0.0 } }?.takeIf { it > 0 && openKm > 0 }
+        return same.mapIndexedNotNull { i, t ->
+            val share = if (t.kwh == null && rest != null) Math.round(rest * t.distanceKm / openKm * 100) / 100.0 else null
+            val out = t.copy(
+                startSoc = t.startSoc ?: f.startSoc.takeIf { i == 0 },
+                endSoc = t.endSoc ?: f.endSoc.takeIf { i == same.lastIndex },
+                kwh = t.kwh ?: share,
+                kwhEstimated = if (share != null) calculated || same.size > 1 else t.kwhEstimated,
+                // Says where the energy came from: SocLog does not recalculate "live" values (see Trip.source).
+                source = if (share != null) f.source else t.source,
+            )
+            out.takeIf { it != t }
+        }
+    }
+}
