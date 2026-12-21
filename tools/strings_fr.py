@@ -688,4 +688,6 @@ FR = {
 'charge_price_empty_dc': 'Vide\xa0: prix DC par défaut, %1$s.',
 'depart_only_home': 'Uniquement au domicile',
 'depart_only_home_sub': 'Disponible lorsque votre voiture est garée au domicile.',
+'depart_resting': "En pause jusqu'au retour de votre voiture au domicile.",
+'price_road_no_home': "Le prix AC en déplacement s'applique dès que votre domicile est défini.",
 }

@@ -689,4 +689,6 @@
     <string name="charge_price_empty_dc">Empty: default DC price, %1$s.</string>
     <string name="depart_only_home">Only at Home</string>
     <string name="depart_only_home_sub">Available when your car is parked at Home.</string>
+    <string name="depart_resting">Resting until your car is back at Home.</string>
+    <string name="price_road_no_home">The AC price on the road applies once Home is set.</string>
 </resources>

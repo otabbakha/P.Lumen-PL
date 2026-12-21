@@ -53,7 +53,7 @@ fun departLabel(ts: Long): String {
  * charging, ready time, climate) before saving. Works while the car is plugged in.
  */
 @Composable
-fun DepartSheet(vm: MainViewModel, ready: Boolean, needSetup: () -> Unit, onDismiss: () -> Unit) {
+fun DepartSheet(vm: MainViewModel, ready: Boolean, needSetup: () -> Unit, away: Boolean = false, onDismiss: () -> Unit) {
     val p = P.c
     val status by vm.status.collectAsStateWithLifecycle()
     val settings by vm.settings.collectAsStateWithLifecycle()
@@ -122,7 +122,9 @@ fun DepartSheet(vm: MainViewModel, ready: Boolean, needSetup: () -> Unit, onDism
             Txt(stringResource(R.string.depart_too_short, Fmt.pct(r)), size = 12, color = p.yellow, modifier = Modifier.padding(top = 8.dp, start = 4.dp))
         }
         Spacer(Modifier.height(16.dp))
-        PButton(stringResource(R.string.depart_save), Modifier.fillMaxWidth(), icon = Ic.check) {
+        // Away from Home a saved plan can be seen and deleted, but not saved again.
+        if (away) Txt(stringResource(R.string.depart_only_home_sub), size = 12, color = p.dim, modifier = Modifier.padding(bottom = 8.dp, start = 4.dp))
+        PButton(stringResource(R.string.depart_save), Modifier.fillMaxWidth(), icon = Ic.check, enabled = !away) {
             if (!ready) needSetup() else { vm.saveDeparture(plan); onDismiss() }
         }
         if (saved != null) {

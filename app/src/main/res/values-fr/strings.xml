@@ -688,4 +688,6 @@
     <string name="charge_price_empty_dc">Vide : prix DC par défaut, %1$s.</string>
     <string name="depart_only_home">Uniquement au domicile</string>
     <string name="depart_only_home_sub">Disponible lorsque votre voiture est garée au domicile.</string>
+    <string name="depart_resting">En pause jusqu\'au retour de votre voiture au domicile.</string>
+    <string name="price_road_no_home">Le prix AC en déplacement s\'applique dès que votre domicile est défini.</string>
 </resources>

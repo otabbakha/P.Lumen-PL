@@ -644,7 +644,7 @@ private fun PricesPage(vm: MainViewModel, open: (SettingsPage) -> Unit) {
         Spacer(Modifier.height(10.dp))
         Field(dc, { v -> dc = v; num(v)?.let { d -> vm.update { it.copy(dcPrice = d) } } }, stringResource(R.string.price_dc), number = true)
     }
-    HintLine(Ic.pin, stringResource(R.string.price_road_note))
+    HintLine(Ic.pin, stringResource(if (homeSet) R.string.price_road_note else R.string.price_road_no_home))
     Spacer(Modifier.height(16.dp))
     }
     if (fuelled) {

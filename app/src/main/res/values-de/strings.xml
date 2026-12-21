@@ -688,4 +688,6 @@
     <string name="charge_price_empty_dc">Leer: Standardpreis DC, %1$s.</string>
     <string name="depart_only_home">Nur zu Hause</string>
     <string name="depart_only_home_sub">Verfügbar, wenn dein Auto zu Hause steht.</string>
+    <string name="depart_resting">Ruht, bis dein Auto wieder zu Hause ist.</string>
+    <string name="price_road_no_home">Der AC-Preis unterwegs gilt erst, wenn Zuhause festgelegt ist.</string>
 </resources>

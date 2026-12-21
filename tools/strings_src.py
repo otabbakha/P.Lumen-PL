@@ -702,6 +702,8 @@ S = {
 "charge_price_empty_dc": ('Empty: default DC price, %1$s.', 'Leer: Standardpreis DC, %1$s.'),
 "depart_only_home": ('Only at Home', 'Nur zu Hause'),
 "depart_only_home_sub": ('Available when your car is parked at Home.', 'Verfügbar, wenn dein Auto zu Hause steht.'),
+"depart_resting": ('Resting until your car is back at Home.', 'Ruht, bis dein Auto wieder zu Hause ist.'),
+"price_road_no_home": ('The AC price on the road applies once Home is set.', 'Der AC-Preis unterwegs gilt erst, wenn Zuhause festgelegt ist.'),
 }
 
 def esc(t):

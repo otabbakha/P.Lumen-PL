@@ -532,6 +532,19 @@ class Repository(
         if (restoreDelayed(plan)) putKv("depart:$vehicleId", AppJson.encodeToString(app.plumen.domain.DeparturePlan.serializer(), plan.copy(delayedSet = false)))
     }
 
+    /**
+     * Away from Home before the departure: a plan that set the car's delayed charging would hold
+     * back a public AC charge until its start time. Put the car's own setting back once; the plan
+     * stays saved and rests (its alarms do nothing away from Home).
+     */
+    suspend fun restDepartureAway() {
+        val plan = storedDeparture() ?: return
+        if (!plan.delayedSet || System.currentTimeMillis() / 1000 >= plan.departTs) return
+        if (carAtHome() != false) return
+        if (remote.block != app.plumen.remote.RemoteBlock.NONE) return
+        if (restoreDelayed(plan)) putKv("depart:$vehicleId", AppJson.encodeToString(app.plumen.domain.DeparturePlan.serializer(), plan.copy(delayedSet = false)))
+    }
+
     /** Saves (or with null removes) the departure plan and sets the phone alarms for it. */
     suspend fun saveDeparture(plan: app.plumen.domain.DeparturePlan?) {
         putKv("depart:$vehicleId", plan?.let { AppJson.encodeToString(app.plumen.domain.DeparturePlan.serializer(), it) } ?: "")

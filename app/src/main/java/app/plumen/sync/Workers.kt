@@ -25,6 +25,8 @@ class PollWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, 
         if (runCatching { repo.autoWakeIfStale() }.getOrDefault(false)) Scheduler.startChargeWatch(applicationContext, 90)
         // After a planned departure: put the car's own delayed charging back.
         runCatching { repo.finishDeparture() }
+        // Away from Home: the plan rests and must not hold back charging there.
+        runCatching { repo.restDepartureAway() }
         return Result.success()
     }
 }
