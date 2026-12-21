@@ -90,6 +90,7 @@ Markiere die Ladeklappe einmal im Einrichtungsassistenten mit 4 bis 8 Punkten. D
 - Oder verbinde deine [evcc](https://evcc.io)-Wallbox, um ihren Live-Preis und ihre Ladevorgänge zu nutzen
 - In der Beta: Wähle Elektro, Plug-in-Hybrid oder Verbrenner, dann siehst du nur die Preise, die zu deinem Auto passen, mit eigenem Preis fürs DC-Schnellladen
 - In der Beta: AC oder DC wird erkannt, wenn dein Auto es meldet, und lässt sich ändern, und den Preis einer einzelnen Ladung kannst du selbst eintragen (leer lassen, dann setzt die App ihn)
+- In der Beta: Sobald du unter *Meine Orte* Zuhause gesetzt hast, gelten Heimpreis und evcc nur für Ladungen bis etwa 200 m von Zuhause. Unterwegs nimmt P.Lumen einen Standardpreis für AC (*Einstellungen → Preise → Unterwegs*) oder deinen DC-Preis, und in der Ladungsliste zeigt ein Haus oder ein Pin, wo geladen wurde.
 
 <p align="center">
   <img src="images/prices.png" width="260" alt="Preise je Antrieb">
@@ -101,7 +102,7 @@ Markiere die Ladeklappe einmal im Einrichtungsassistenten mit 4 bis 8 Punkten. D
 - P.Lumen zeigt vorher, wann das Laden beginnt, wie weit geladen wird und wann der Akku bereit ist, und schaltet die Klimatisierung 20 Minuten vor der Abfahrt ein
 - Geladen wird im günstigsten Zeitfenster: bei festem Preis so spät wie möglich, sonst in deinen Niedertarif-Stunden oder den günstigsten Stunden des dynamischen Preises
 - Reicht die Zeit nicht, warnt dich die App und nennt den Akkustand, den du bis zur Abfahrt erreichst
-- Zum Laden muss dein Auto angesteckt sein, und die Fernsteuerung muss eingerichtet sein. Geplant wird immer eine Abfahrt.
+- Zum Laden muss dein Auto angesteckt sein, und die Fernsteuerung muss eingerichtet sein. Geplant wird immer eine Abfahrt. Ist Zuhause gesetzt, gilt der Plan nur zu Hause und hält öffentliches Laden nie auf.
 
 <p align="center">
   <img src="images/departure.png" width="260" alt="Abfahrt planen">

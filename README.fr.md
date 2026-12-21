@@ -90,6 +90,7 @@ Marquez une seule fois la trappe de recharge dans l'assistant de configuration, 
 - Ou connectez votre borne [evcc](https://evcc.io) pour utiliser son prix en direct et ses sessions de recharge
 - Dans la bêta : choisissez électrique, hybride rechargeable ou thermique pour ne voir que les prix qui correspondent à votre voiture, avec un prix à part pour la recharge rapide DC
 - Dans la bêta : l'AC ou le DC est détecté quand votre voiture l'indique et peut être modifié, et vous pouvez saisir vous-même le prix d'une recharge (laissez le champ vide pour que l'appli le fixe)
+- Dans la bêta : une fois le Domicile défini dans *Mes lieux*, votre prix à domicile et evcc ne s'appliquent qu'aux recharges à environ 200 m de chez vous. En déplacement, P.Lumen utilise un prix AC par défaut (*Réglages → Prix → En déplacement*) ou votre prix DC, et la liste des recharges indique par une maison ou une épingle où vous avez rechargé.
 
 <p align="center">
   <img src="images/prices.png" width="260" alt="Prix selon la motorisation">
@@ -101,7 +102,7 @@ Marquez une seule fois la trappe de recharge dans l'assistant de configuration, 
 - P.Lumen affiche à l'avance quand la recharge commence, jusqu'où elle va et quand la batterie est prête, et lance la clim 20 minutes avant le départ
 - La recharge se fait dans le créneau le moins cher : le plus tard possible avec un prix fixe, sinon pendant vos heures creuses ou les heures les moins chères du prix dynamique
 - Si le temps ne suffit pas, l'appli vous prévient et indique le niveau que vous atteindrez au départ
-- Pour la recharge, la voiture doit être branchée, et le contrôle à distance doit être configuré. Un seul départ est planifié à la fois.
+- Pour la recharge, la voiture doit être branchée, et le contrôle à distance doit être configuré. Un seul départ est planifié à la fois. Une fois le Domicile défini, le plan ne s'applique qu'à domicile et ne bloque jamais une recharge publique.
 
 <p align="center">
   <img src="images/departure.png" width="260" alt="Planifier le départ">

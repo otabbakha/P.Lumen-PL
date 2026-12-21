@@ -90,6 +90,7 @@ Mark the charge flap once in the setup assistant with 4 to 8 points. P.Lumen the
 - Or connect your [evcc](https://evcc.io) charger to use its live price and charging sessions
 - In the beta: choose electric, plug-in hybrid or combustion to see only the prices that fit your car, with a separate price for DC fast charging
 - In the beta: AC or DC is detected when your car reports it and can be changed, and you can enter the price of a single charge yourself (leave it empty to let the app set it)
+- In the beta: once you set Home under *My places*, your home price and evcc apply only to charges within about 200 m of home. On the road, P.Lumen uses a default AC price (*Settings → Prices → On the road*) or your DC price, and the charge list shows a house or a pin for where you charged.
 
 <p align="center">
   <img src="images/prices.png" width="260" alt="Prices by powertrain">
@@ -101,7 +102,7 @@ Mark the charge flap once in the setup assistant with 4 to 8 points. P.Lumen the
 - P.Lumen shows in advance when charging starts, how far it charges and when the battery is ready, and turns on climate 20 minutes before you leave
 - Charging runs in the cheapest window: as late as possible with a fixed price, otherwise in your off-peak hours or the cheapest hours of the dynamic price
 - If there isn't enough time, the app warns you and tells you the level you will reach
-- Charging needs your car plugged in, and remote control must be set up. It plans one departure at a time.
+- Charging needs your car plugged in, and remote control must be set up. It plans one departure at a time. Once Home is set, plans apply only at home and never hold up public charging.
 
 <p align="center">
   <img src="images/departure.png" width="260" alt="Plan departure">
