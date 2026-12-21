@@ -250,7 +250,7 @@ FR = {
 'msg_failed': 'Échec\xa0: %1$s',
 'msg_sms_sent': 'Code SMS demandé',
 'msg_remote_ready': 'Le contrôle à distance est prêt',
-'msg_import_done': 'Import terminé\xa0: %1$s nouveaux trajets',
+'msg_import_done': 'Import terminé\xa0: %1$s nouveaux trajets, %2$s complétés',
 'channel_charging': 'Recharge',
 'channel_alerts': 'Alertes',
 'channel_service': 'Entretien',

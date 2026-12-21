@@ -35,7 +35,7 @@ import kotlinx.coroutines.withContext
 import java.io.File
 
 /** One-off message shown as a snackbar. */
-data class UiMessage(@StringRes val res: Int, val arg: String? = null, val id: Long = System.nanoTime())
+data class UiMessage(@StringRes val res: Int, val arg: String? = null, val arg2: String? = null, val id: Long = System.nanoTime())
 
 data class Toast(@StringRes val res: Int, val arg: String? = null, val good: Boolean? = null, val error: Boolean = false, val id: Long = System.nanoTime())
 
@@ -158,7 +158,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private fun remoteInfo() = if (repo.demo) RemoteInfo(RemoteBlock.NONE, 0) else RemoteInfo(repo.remote.block, repo.remote.codesToday)
     fun updateRemoteInfo() { _remote.value = remoteInfo() }
     fun consumeMessage(m: UiMessage) { if (_message.value?.id == m.id) _message.value = null }
-    private fun say(@StringRes res: Int, arg: String? = null) { _message.value = UiMessage(res, arg) }
+    private fun say(@StringRes res: Int, arg: String? = null, arg2: String? = null) { _message.value = UiMessage(res, arg, arg2) }
 
     /** Whether the phone has internet; without it the app shows the last data with a note. */
     private val _online = MutableStateFlow(true)
@@ -505,8 +505,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun importTrips() = viewModelScope.launch {
         _refreshing.value = true
         try {
-            val r = withContext(Dispatchers.IO) { repo.importTrips(days = 400) }
-            say(R.string.msg_import_done, (r?.added ?: 0).toString())
+            val r = withContext(Dispatchers.IO) { repo.importTrips(days = 400, fillAll = true) }
+            say(R.string.msg_import_done, (r?.added ?: 0).toString(), (r?.filled ?: 0).toString())
         } catch (e: Exception) { say(R.string.msg_failed, e.message) } finally { _refreshing.value = false }
     }
 

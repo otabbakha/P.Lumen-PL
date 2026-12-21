@@ -250,7 +250,7 @@
     <string name="msg_failed">Fehlgeschlagen: %1$s</string>
     <string name="msg_sms_sent">SMS-Code angefordert</string>
     <string name="msg_remote_ready">Fernsteuerung ist bereit</string>
-    <string name="msg_import_done">Import abgeschlossen: %1$s neue Fahrten</string>
+    <string name="msg_import_done">Import abgeschlossen: %1$s neue Fahrten, %2$s ergänzt</string>
     <string name="channel_charging">Laden</string>
     <string name="channel_alerts">Meldungen</string>
     <string name="channel_service">Wartung</string>

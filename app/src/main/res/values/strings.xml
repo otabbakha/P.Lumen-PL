@@ -251,7 +251,7 @@
     <string name="msg_failed">Failed: %1$s</string>
     <string name="msg_sms_sent">SMS code requested</string>
     <string name="msg_remote_ready">Remote control is ready</string>
-    <string name="msg_import_done">Import complete: %1$s new trips</string>
+    <string name="msg_import_done">Import complete: %1$s new trips, %2$s completed</string>
     <string name="channel_charging">Charging</string>
     <string name="channel_alerts">Alerts</string>
     <string name="channel_service">Service</string>

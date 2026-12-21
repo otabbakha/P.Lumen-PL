@@ -19,25 +19,43 @@ import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 
 /** Result of one import run (shown in the cloud-data screen for diagnosis). */
-data class ImportResult(val seen: Int, val added: Int, val skipped: Map<String, Int>, val timesFixed: Int)
+data class ImportResult(val seen: Int, val added: Int, val skipped: Map<String, Int>, val timesFixed: Int, val filled: Int = 0, val pageLimitReached: Boolean = false)
 
 /**
  * Imports trips from the cloud trip history.
  * Duplicate protection: a trip is skipped if its kilometre range (±0.3 km) lies inside an existing
  * trip, or if its time span lies inside an existing trip (±5 min). Existing trips without a real
  * duration take start and end from the history.
+ *
+ * The history often lists a fresh trip before its energy use is known. A trip already saved
+ * without consumption (or without positions) therefore takes those values from a later answer:
+ * only gaps are filled, nothing that is already there or that the user set is changed. Normal
+ * imports do this for trips of the last [FILL_WINDOW_SEC]; the manual history import for all.
  */
 class TripImporter(private val api: StellantisApi, private val trips: TripDao) {
 
-    suspend fun import(vehicleId: String, sinceEpoch: Long, kwhFactor: Double): ImportResult {
+    suspend fun import(vehicleId: String, sinceEpoch: Long, kwhFactor: Double, fillAll: Boolean = false, now: Long = System.currentTimeMillis() / 1000): ImportResult {
         val existing = trips.since(vehicleId, sinceEpoch - 86400).toMutableList()
         val skipped = mutableMapOf<String, Int>()
         val fix = mutableMapOf<Long, LongArray>()
         var seen = 0
         var added = 0
+        var filled = 0
+        val fillFrom = if (fillAll) Long.MIN_VALUE else now - FILL_WINDOW_SEC
+        // Saves the gaps that a later answer for the same trip can fill.
+        suspend fun fill(hit: Trip, fresh: Trip) {
+            if (hit.endTs < fillFrom) return
+            val merged = fillGaps(hit, fresh) ?: return
+            trips.update(merged)
+            val i = existing.indexOfFirst { it.id == hit.id }
+            if (i >= 0) existing[i] = merged
+            filled++
+        }
         var next: String? = null
         val fromIso = DateTimeFormatter.ISO_INSTANT.format(Instant.ofEpochSecond(sinceEpoch).atOffset(ZoneOffset.UTC))
-        for (page in 0 until 40) {
+        var limitReached = false
+        val maxPages = if (fillAll) 200 else 40
+        for (page in 0 until maxPages) {
             val j = api.tripsPage(vehicleId, fromIso, next)
             val list = j.obj("_embedded").arr("trips") ?: JsonArray(emptyList())
             for (raw in list) {
@@ -50,6 +68,7 @@ class TripImporter(private val api: StellantisApi, private val trips: TripDao) {
                         e.startOdo != null && e.endOdo != null && e.startOdo - 0.3 <= startOdo && startOdo + t.distanceKm <= e.endOdo + 0.3
                     }
                     if (hit != null) {
+                        fill(hit, t)
                         if (hit.durationSec < 120) {
                             val f = fix.getOrPut(hit.id) { longArrayOf(t.startTs, t.endTs) }
                             f[0] = minOf(f[0], t.startTs); f[1] = maxOf(f[1], t.endTs)
@@ -57,7 +76,9 @@ class TripImporter(private val api: StellantisApi, private val trips: TripDao) {
                         skipped.inc("duplicate"); continue
                     }
                 }
-                if (existing.any { e -> t.startTs in (e.startTs - 300)..(e.endTs + 300) && t.endTs in (e.startTs - 300)..(e.endTs + 300) }) {
+                val byTime = existing.firstOrNull { e -> t.startTs in (e.startTs - 300)..(e.endTs + 300) && t.endTs in (e.startTs - 300)..(e.endTs + 300) }
+                if (byTime != null) {
+                    fill(byTime, t)
                     skipped.inc("duplicate"); continue
                 }
                 val id = trips.insert(t)
@@ -65,6 +86,7 @@ class TripImporter(private val api: StellantisApi, private val trips: TripDao) {
                 added++
             }
             next = (j.obj("_links").obj("next")).str("href")?.takeIf { "/trips" in it } ?: break
+            if (page == maxPages - 1) limitReached = true
         }
         var fixed = 0
         fix.forEach { (id, se) ->
@@ -74,12 +96,59 @@ class TripImporter(private val api: StellantisApi, private val trips: TripDao) {
                 fixed++
             }
         }
-        return ImportResult(seen, added, skipped, fixed)
+        return ImportResult(seen, added, skipped, fixed, filled, limitReached)
     }
 
     private fun MutableMap<String, Int>.inc(k: String) { this[k] = (this[k] ?: 0) + 1 }
 
     companion object {
+        /** How far back a normal import fills gaps in saved trips. */
+        const val FILL_WINDOW_SEC = 48 * 3600L
+
+        /** Trips shorter than this are not worth asking about a missing consumption. */
+        const val MIN_FILL_KM = 1.0
+
+        /**
+         * Where an import starts. Normal runs continue from the last import (one day of overlap),
+         * reaching back to [oldestGapStart] for recent trips without consumption. The manual
+         * history import ([fillAll]) always covers all [days], so older gaps are filled too.
+         */
+        fun importSince(now: Long, days: Int, lastImport: Long, fillAll: Boolean, oldestGapStart: Long?): Long {
+            val full = now - days * 86400L
+            if (fillAll) return full
+            val since = maxOf(full, lastImport - 86400)
+            return oldestGapStart?.let { minOf(since, it - 600) } ?: since
+        }
+
+        /** A saved trip that still lacks its energy use (or positions) and is long enough to have one. */
+        fun hasGaps(t: Trip): Boolean =
+            t.distanceKm >= MIN_FILL_KM && ((t.kwh == null && t.fuelL == null) || t.startLat == null || t.endLat == null)
+
+        /**
+         * [saved] with the gaps that [fresh] can fill: energy use and positions, only where [saved]
+         * has none. Null when nothing changes, or when [fresh] is not the same trip (its distance
+         * differs by more than 0.5 km, e.g. one part of a longer trip). Category, times and
+         * everything else stay as they are.
+         */
+        fun fillGaps(saved: Trip, fresh: Trip): Trip? {
+            if (saved.distanceKm < MIN_FILL_KM || kotlin.math.abs(saved.distanceKm - fresh.distanceKm) > 0.5) return null
+            // Electricity and fuel separately, so a plug-in hybrid gets the part that was missing.
+            val kwh = saved.kwh ?: fresh.kwh?.takeIf { it > 0 }
+            val fuel = saved.fuelL ?: fresh.fuelL?.takeIf { it > 0 }
+            val start = saved.startLat == null && fresh.startLat != null && fresh.startLon != null
+            val end = saved.endLat == null && fresh.endLat != null && fresh.endLon != null
+            val out = saved.copy(
+                kwh = kwh, fuelL = fuel,
+                startLat = if (start) fresh.startLat else saved.startLat,
+                startLon = if (start) fresh.startLon else saved.startLon,
+                startAlt = if (start) saved.startAlt ?: fresh.startAlt else saved.startAlt,
+                endLat = if (end) fresh.endLat else saved.endLat,
+                endLon = if (end) fresh.endLon else saved.endLon,
+                endAlt = if (end) saved.endAlt ?: fresh.endAlt else saved.endAlt,
+            )
+            return out.takeIf { it != saved }
+        }
+
         /** Parses one entry of the trip history. Returns null for unusable entries. */
         fun parse(raw: JsonElement, vehicleId: String, kwhFactor: Double): Trip? {
             val o = raw as? JsonObject ?: return null

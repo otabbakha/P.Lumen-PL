@@ -250,7 +250,7 @@
     <string name="msg_failed">Échec : %1$s</string>
     <string name="msg_sms_sent">Code SMS demandé</string>
     <string name="msg_remote_ready">Le contrôle à distance est prêt</string>
-    <string name="msg_import_done">Import terminé : %1$s nouveaux trajets</string>
+    <string name="msg_import_done">Import terminé : %1$s nouveaux trajets, %2$s complétés</string>
     <string name="channel_charging">Recharge</string>
     <string name="channel_alerts">Alertes</string>
     <string name="channel_service">Entretien</string>
