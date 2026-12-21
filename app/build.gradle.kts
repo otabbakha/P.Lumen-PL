@@ -27,8 +27,6 @@ android {
         buildConfigField("String", "UPDATE_REPO", "\"otabbakha/P.Lumen-PL\"")
         // Donation page (Ko-fi); empty = the "Support the project" row is hidden.
         buildConfigField("String", "DONATE_URL", "\"https://ko-fi.com/omartabbakha\"")
-        // The OAuth redirect scheme of the official Stellantis apps (see README).
-        manifestPlaceholders["oauthScheme"] = "mymap"
     }
 
     signingConfigs {

@@ -12,3 +12,4 @@ build/
 *.jks
 *.keystore
 *.db
+__pycache__/

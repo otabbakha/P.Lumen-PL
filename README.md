@@ -5,7 +5,7 @@
 <h1 align="center">P.Lumen</h1>
 
 <p align="center">
-  <b>A free, open-source and unofficial companion app for Peugeot cars on Android</b><br>
+  <b>A free, open-source and unofficial companion app for Peugeot, Citroën, DS, Opel and Vauxhall cars on Android</b><br>
   Electric, plug-in hybrid, mild hybrid and combustion.
 </p>
 
@@ -23,7 +23,7 @@
   <a href="https://ko-fi.com/omartabbakha"><img src="images/support.png" width="640" alt="Support P.Lumen on Ko-fi"></a>
 </p>
 
-> **Unofficial.** P.Lumen is an independent hobby project. It is not affiliated with, endorsed by or connected to Stellantis, Peugeot or any of their brands. "Peugeot", "MyPeugeot" and "Stellantis" are trademarks of their respective owners and are used here only to describe which cars the app works with. Use at your own risk.
+> **Unofficial.** P.Lumen is an independent hobby project. It is not affiliated with, endorsed by or connected to Stellantis or any of its brands. "Stellantis", "Peugeot", "Citroën", "DS", "Opel", "Vauxhall" and the names of their apps are trademarks of their respective owners and are used here only to describe which cars the app works with. Use at your own risk.
 
 <p align="center">
   <img src="images/vehicle.png" width="200" alt="Vehicle screen">
@@ -107,8 +107,8 @@ Mark the charge flap once in the setup assistant with 4 to 8 points. P.Lumen the
 ## Requirements
 
 - Android 8.0 or newer
-- A MyPeugeot account with a connected car
-- For remote control, the 4-digit PIN from the MyPeugeot app and access to the phone number on your account for the SMS code
+- A connected car from Peugeot, Citroën, DS, Opel or Vauxhall, and its app account (MyPeugeot, MyCitroën, MyDS, MyOpel or MyVauxhall)
+- For remote control, the 4-digit PIN from that app and access to the phone number on your account for the SMS code
 
 ## Install
 
@@ -126,16 +126,16 @@ Prefer to manage your apps in one place? Add P.Lumen to [Obtainium](https://gith
 
 ## Sign in
 
-1. In the setup assistant, choose your country and tap **Sign in**.
-2. Sign in with your MyPeugeot account on the Stellantis page. Your password goes only to Stellantis.
-3. The browser passes the sign-in back to P.Lumen. If the official MyPeugeot app is installed it may catch this step. Turn it off for a moment, or copy the address of the error page (it contains `code=…`) and paste it into P.Lumen.
+1. In the setup assistant, choose your brand and country and tap **Sign in**.
+2. Sign in with your MyPeugeot, MyCitroën, MyDS, MyOpel or MyVauxhall account on the Stellantis page. Your password goes only to Stellantis.
+3. The browser passes the sign-in back to P.Lumen. If your brand's official app is installed it may catch this step. Turn it off for a moment, or copy the address of the error page (it contains `code=…`) and paste it into P.Lumen.
 
 Want to look around first? Choose **Try the demo** to see the app with sample data, without an account.
 
 ## Remote control
 
 1. Go to *Settings → Remote control* and tap **Request SMS code**.
-2. Enter the SMS code and your MyPeugeot PIN, then tap **Activate**.
+2. Enter the SMS code and the PIN of your brand's app, then tap **Activate**.
 
 Stellantis allows only a few one-time codes per day. P.Lumen reuses its session, so normal use needs very few codes.
 
@@ -144,7 +144,7 @@ Stellantis allows only a few one-time codes per day. P.Lumen reuses its session,
 - **Battery optimisation.** For a reliable charge limit and notifications, allow P.Lumen to ignore battery optimisation (*Settings → Notifications*).
 - **Remote commands on some networks.** Some VPNs and networks block the connection that remote commands use. Switching between Wi-Fi and mobile data usually helps.
 - **Car pictures** are loaded from your own account while the app runs. The app contains no brand logos.
-- **Brands.** Only Peugeot is supported for now.
+- **Brands.** Peugeot is tested daily. Citroën, DS, Opel and Vauxhall use the same Stellantis service and are supported, but are still waiting for testers: please report how it works with your car. Fiat, Jeep and Alfa Romeo use a different system and are not supported.
 
 ## Feedback
 
@@ -225,7 +225,7 @@ The app also uses data from these services:
 P.Lumen would not exist without the people who figured out how the Stellantis services work and shared it openly:
 
 - [psa_car_controller](https://github.com/flobz/psa_car_controller) by flobz (GPL-3.0), for the groundwork on the Stellantis API and remote control
-- [Stellantis Vehicles for Home Assistant](https://github.com/andreadegiovine/homeassistant-stellantis-vehicles) by andreadegiovine (MIT)
+- [Stellantis Vehicles for Home Assistant](https://github.com/andreadegiovine/homeassistant-stellantis-vehicles) by andreadegiovine (MIT), whose table of the official apps' public sign-in settings per brand and country P.Lumen uses as data ([tools/data/stellantis_brands.json](tools/data/stellantis_brands.json))
 - [evcc](https://evcc.io), whose open API lets P.Lumen show live prices and charging sessions from your charger
 
 P.Lumen contains no code from these projects. The remote control part was written from scratch, based on the description in [docs/remote-protocol.md](docs/remote-protocol.md). The knowledge behind that description comes from the community's work, especially psa_car_controller.
