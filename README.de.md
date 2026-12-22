@@ -87,6 +87,9 @@ Markiere die Ladeklappe einmal im Einrichtungsassistenten mit 4 bis 8 Punkten. D
 </p>
 
 **Karte und Routenplaner**
+
+> **Bekanntes Problem:** Die Kartenfunktionen laufen noch nicht sauber. Das ist bekannt, wir arbeiten an einer Lösung.
+
 - Ein Reiter *Karte* mit deinem Auto und Ladestationen in der Nähe auf OpenStreetMap, deine bevorzugten Ladenetze hervorgehoben
 - Meine Orte: Lege Zuhause, Arbeit und eigene Orte unter *Einstellungen → Karte → Meine Orte* an. Sie erscheinen als Chips auf der Karte, und ein Tipp plant die Route.
 - Halte die Karte gedrückt, um eine Stecknadel zu setzen, und wähle dann *Route hierher* oder *Ort speichern*. Für Meine Orte kannst du auch einen Punkt auf der Karte wählen oder die Autoposition nehmen.
