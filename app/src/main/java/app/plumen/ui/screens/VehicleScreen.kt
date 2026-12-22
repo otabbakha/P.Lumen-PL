@@ -7,6 +7,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -32,6 +33,7 @@ import app.plumen.ui.VehicleImage
 import app.plumen.ui.WeatherGlyph
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -44,10 +46,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.plumen.R
 import app.plumen.api.LoginState
@@ -456,7 +461,7 @@ private fun LevelBlock(s: VehicleStatus, limit: Int) {
         val color = if (s.charging) p.blue else p.green
         LevelBar((s.soc / 100).toFloat(), color, marker = if (limit > 0) limit / 100f else null)
         Spacer(Modifier.height(if (limit > 0) 5.dp else 10.dp))
-        InfoRow(stringResource(R.string.battery), Fmt.n(s.soc), "%", color, temp, state, if (limit > 0) "$limit %" else null)
+        InfoRow(stringResource(R.string.battery), Fmt.n(s.soc), "%", color, temp, state, if (limit > 0) "$limit" else null)
         if (s.charging) {
             val line = buildList {
                 if (limit > 0) s.reachAt(limit)?.let { add(stringResource(R.string.limit_reached_at, limit, Fmt.time(it))) }
@@ -476,38 +481,57 @@ private fun LevelBlock(s: VehicleStatus, limit: Int) {
     }
 }
 
-/** "Battery 65 % · Outside 4,0 °C · Status plugged in … 90 %", labels small above the values. */
+/** One value of the row under the level bar; [unit] is shown smaller behind it. */
+private class InfoItem(val label: String, val value: String, val unit: String? = null, val color: Color? = null)
+
+/**
+ * "Battery 65 % · Outside 4,0 °C · Status plugged in … Limit 90 %": the labels on one line, the
+ * values below on one line and in one size. When they do not fit (long state, large system font),
+ * all values get smaller together.
+ */
 @Composable
 private fun InfoRow(label: String, value: String, unit: String, color: Color, temp: Pair<String, String>?, state: String?, limit: String?) {
-    val p = P.c
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
-        InfoCell(label) {
-            Txt(value, size = 26, weight = FontWeight.SemiBold, color = color)
-            Txt(" $unit", size = 13, color = p.muted, modifier = Modifier.padding(bottom = 4.dp))
+    val left = listOfNotNull(
+        InfoItem(label, value, unit, color),
+        temp?.let { InfoItem(stringResource(R.string.outside), it.first, it.second) },
+        state?.let { InfoItem(stringResource(R.string.status), it) },
+    )
+    val right = limit?.let { InfoItem(stringResource(R.string.charge_limit_short), it, "%") }
+    val measurer = rememberTextMeasurer()
+    val style = LocalTextStyle.current
+    val density = LocalDensity.current
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val all = left + listOfNotNull(right)
+        val size = remember(all.map { listOf(it.label, it.value, it.unit) }, maxWidth, density, style) {
+            fun px(text: String, sp: Int, weight: FontWeight = FontWeight.Normal) =
+                measurer.measure(text, style.copy(fontSize = sp.sp, fontWeight = weight), maxLines = 1, softWrap = false).size.width
+            val free = with(density) { (maxWidth - INFO_GAP * (all.size - 1)).toPx() }
+            INFO_SIZES.firstOrNull { sp ->
+                all.sumOf { maxOf(px(it.label, 12), px(it.value, sp, FontWeight.SemiBold) + (it.unit?.let { u -> px(" $u", 13) } ?: 0)) } <= free
+            } ?: INFO_SIZES.last
         }
-        if (temp != null) {
-            Spacer(Modifier.width(22.dp))
-            InfoCell(stringResource(R.string.outside)) {
-                Txt(temp.first, size = 26, weight = FontWeight.SemiBold)
-                Txt(" " + temp.second, size = 13, color = p.muted, modifier = Modifier.padding(bottom = 4.dp))
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+            Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(INFO_GAP)) { left.forEach { InfoCell(it, size) } }
+            if (right != null) {
+                Spacer(Modifier.width(INFO_GAP))
+                InfoCell(right, size, end = true)
             }
-        }
-        if (state != null) {
-            Spacer(Modifier.width(22.dp))
-            InfoCell(stringResource(R.string.status)) { Txt(state, size = 20, weight = FontWeight.SemiBold, maxLines = 1) }
-        }
-        Spacer(Modifier.weight(1f))
-        if (limit != null) {
-            InfoCell(stringResource(R.string.charge_limit_short), end = true) { Txt(limit, size = 18, weight = FontWeight.SemiBold) }
         }
     }
 }
 
+private val INFO_GAP = 16.dp
+private val INFO_SIZES = 24 downTo 14
+
 @Composable
-private fun InfoCell(label: String, end: Boolean = false, value: @Composable () -> Unit) {
+private fun InfoCell(item: InfoItem, size: Int, end: Boolean = false) {
+    val p = P.c
     Column(horizontalAlignment = if (end) Alignment.End else Alignment.Start) {
-        Txt(label, size = 12, color = P.c.muted)
-        Row(verticalAlignment = Alignment.Bottom) { value() }
+        Txt(item.label, size = 12, color = p.muted, maxLines = 1)
+        Row {
+            Txt(item.value, size = size, weight = FontWeight.SemiBold, color = item.color ?: p.text, maxLines = 1, modifier = Modifier.alignByBaseline())
+            if (item.unit != null) Txt(" ${item.unit}", size = 13, color = p.muted, maxLines = 1, modifier = Modifier.alignByBaseline())
+        }
     }
 }
 
