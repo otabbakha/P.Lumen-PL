@@ -99,6 +99,7 @@ object Ic {
     val work = line("work", "M3 8h18v12H3z", "M9 8V5h6v3", "M3 13h18") // briefcase
     val locate = line("locate", circle(12f, 12f, 3f), "M12 2v3M12 19v3M2 12h3M19 12h3", circle(12f, 12f, 7f))
     val doc = line("doc", "M6 3h9l4 4v14H6z", "M14 3v5h5", "M9 12h7M9 16h7")
+    val minus = line("minus", "M5 12h14")
     val plus = line("plus", "M12 5v14M5 12h14")
     val bookmark = line("bookmark", "M6 3h12v18l-6-4-6 4z")
     val crosshair = line("crosshair", circle(12f, 12f, 8f), "M12 2v4M12 18v4M2 12h4M18 12h4")

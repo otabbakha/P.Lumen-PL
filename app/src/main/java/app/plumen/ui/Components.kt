@@ -658,10 +658,10 @@ fun LimitSlider(label: String, value: Int, onChange: (Int) -> Unit) {
     StepSlider(label, value, remember { listOf(0) + (50..100 step 5).toList() }, { if (it == 0) off else "$it %" }, onChange = onChange)
 }
 
-/** The same slider for any list of [stops]; [format] shows the chosen value (0 = "Off" or less shown muted). [onMove] follows the finger, [onChange] comes on release. */
+/** The same slider for any list of [stops]; [format] shows the chosen value (0 = "Off" or less shown muted). [onMove] follows the finger, [onChange] comes on release. [buttons]: descriptions for a minus and a plus button that move by one stop. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun StepSlider(label: String, value: Int, stops: List<Int>, format: (Int) -> String, onMove: ((Int) -> Unit)? = null, onChange: (Int) -> Unit) {
+fun StepSlider(label: String, value: Int, stops: List<Int>, format: (Int) -> String, onMove: ((Int) -> Unit)? = null, buttons: Pair<String, String>? = null, onChange: (Int) -> Unit) {
     val p = P.c
     var pos by remember(value, stops) { mutableStateOf(stops.indexOf(value).let { if (it < 0) stops.indexOfFirst { s -> s >= value }.coerceAtLeast(0) else it }.toFloat()) }
     val interaction = remember { MutableInteractionSource() }
@@ -678,36 +678,69 @@ fun StepSlider(label: String, value: Int, stops: List<Int>, format: (Int) -> Str
         Txt(format(shown), size = 22, weight = FontWeight.SemiBold, color = if (shown <= 0) p.muted else p.text)
     }
     Spacer(Modifier.height(4.dp))
-    androidx.compose.material3.Slider(
-        value = pos,
-        // The thumb glides freely under the finger (only the number moves in steps); on release it
-        // eases onto the nearest stop, then the value is saved.
-        onValueChange = { pos = it; onMove?.invoke(stops[it.roundToInt().coerceIn(0, stops.size - 1)]) },
-        onValueChangeFinished = {
-            val t = pos.roundToInt().coerceIn(0, stops.size - 1)
-            scope.launch {
-                androidx.compose.animation.core.animate(pos, t.toFloat(), animationSpec = androidx.compose.animation.core.tween(180, easing = androidx.compose.animation.core.FastOutSlowInEasing)) { v, _ -> pos = v }
-                onChange(stops[t])
-            }
-        },
-        valueRange = 0f..(stops.size - 1).toFloat(),
-        interactionSource = interaction,
-        modifier = Modifier.fillMaxWidth().height(52.dp),
-        thumb = {
-            Box(Modifier.width(thumbW).height(thumbH).clip(RoundedCornerShape(3.dp)).background(p.gold))
-        },
-        track = { state ->
-            val f = ((state.value - state.valueRange.start) / (state.valueRange.endInclusive - state.valueRange.start)).coerceIn(0f, 1f)
-            Canvas(Modifier.fillMaxWidth().height(trackH)) {
-                val gap = 6.dp.toPx()
-                val r = CornerRadius(size.height / 2, size.height / 2)
-                val x = size.width * f
-                // inactive part right of the thumb, active (gold) part left of it, a small gap around the thumb
-                if (x + gap < size.width) drawRoundRect(if (p.dark) p.surface else Color(0xFFD5D9DF), Offset(x + gap, 0f), Size(size.width - x - gap, size.height), r)
-                if (x - gap > 0f) drawRoundRect(p.gold.copy(alpha = 0.85f), Offset(0f, 0f), Size(x - gap, size.height), r)
-                // stop mark at the end of the track
-                drawCircle(p.gold, 2.dp.toPx(), Offset(size.width - size.height / 2, size.height / 2))
-            }
-        },
-    )
+    val at = stops.indexOf(value)
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        if (buttons != null) { StepButton(Ic.minus, buttons.first, enabled = at > 0) { onChange(stops[at - 1]) }; Spacer(Modifier.width(8.dp)) }
+        androidx.compose.material3.Slider(
+            value = pos,
+            // The thumb glides freely under the finger (only the number moves in steps); on release it
+            // eases onto the nearest stop, then the value is saved.
+            onValueChange = { pos = it; onMove?.invoke(stops[it.roundToInt().coerceIn(0, stops.size - 1)]) },
+            onValueChangeFinished = {
+                val t = pos.roundToInt().coerceIn(0, stops.size - 1)
+                scope.launch {
+                    androidx.compose.animation.core.animate(pos, t.toFloat(), animationSpec = androidx.compose.animation.core.tween(180, easing = androidx.compose.animation.core.FastOutSlowInEasing)) { v, _ -> pos = v }
+                    onChange(stops[t])
+                }
+            },
+            valueRange = 0f..(stops.size - 1).toFloat(),
+            interactionSource = interaction,
+            modifier = Modifier.weight(1f).height(52.dp),
+            thumb = {
+                Box(Modifier.width(thumbW).height(thumbH).clip(RoundedCornerShape(3.dp)).background(p.gold))
+            },
+            track = { state ->
+                val f = ((state.value - state.valueRange.start) / (state.valueRange.endInclusive - state.valueRange.start)).coerceIn(0f, 1f)
+                Canvas(Modifier.fillMaxWidth().height(trackH)) {
+                    val gap = 6.dp.toPx()
+                    val r = CornerRadius(size.height / 2, size.height / 2)
+                    val x = size.width * f
+                    // inactive part right of the thumb, active (gold) part left of it, a small gap around the thumb
+                    if (x + gap < size.width) drawRoundRect(if (p.dark) p.surface else Color(0xFFD5D9DF), Offset(x + gap, 0f), Size(size.width - x - gap, size.height), r)
+                    if (x - gap > 0f) drawRoundRect(p.gold.copy(alpha = 0.85f), Offset(0f, 0f), Size(x - gap, size.height), r)
+                    // stop mark at the end of the track
+                    drawCircle(p.gold, 2.dp.toPx(), Offset(size.width - size.height / 2, size.height / 2))
+                }
+            },
+        )
+        if (buttons != null) { Spacer(Modifier.width(8.dp)); StepButton(Ic.plus, buttons.second, enabled = at < stops.lastIndex) { onChange(stops[at + 1]) } }
+    }
+}
+
+/** Small round button for one step; held down it repeats after a moment, with a light tick for each step. */
+@Composable
+private fun StepButton(icon: ImageVector, description: String, enabled: Boolean, onStep: () -> Unit) {
+    val p = P.c
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
+    val can = androidx.compose.runtime.rememberUpdatedState(enabled)
+    val step = androidx.compose.runtime.rememberUpdatedState {
+        haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
+        onStep()
+    }
+    // The release after holding is not another step.
+    var held by remember { mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(pressed) {
+        // Let go outside of the button there is no click that ends the holding.
+        if (!pressed) { kotlinx.coroutines.delay(100); held = false; return@LaunchedEffect }
+        held = false
+        kotlinx.coroutines.delay(400)
+        while (can.value) { held = true; step.value(); kotlinx.coroutines.delay(80) }
+    }
+    Box(
+        Modifier.size(36.dp).plumenBorder(interaction, false, CircleShape).clip(CircleShape).background(p.surface)
+            .clickable(interaction, null, enabled = enabled || held, role = Role.Button) { if (held) held = false else if (enabled) step.value() },
+        contentAlignment = Alignment.Center,
+    ) { Icon(icon, description, tint = if (enabled) p.text else p.dim, modifier = Modifier.size(16.dp)) }
 }
