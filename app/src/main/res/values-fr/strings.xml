@@ -709,7 +709,7 @@
     <string name="cmd_step_sent">Envoyée</string>
     <string name="cmd_step_accepted">Acceptée par la voiture</string>
     <string name="cmd_step_done">Exécutée</string>
-    <string name="cmd_slow">Réveil de la voiture. Cela peut prendre jusqu\'à 2 minutes.</string>
+    <string name="cmd_slow">Réveil de la voiture. Cela peut prendre quelques minutes.</string>
     <string name="cmd_no_answer">Voiture injoignable.</string>
     <string name="cmd_not_confirmed">Votre voiture n\'a pas encore confirmé.</string>
     <string name="try_again">Réessayer</string>
@@ -768,6 +768,7 @@
     <string name="log_fetch_done_trips">Récupération terminée · trajets : %1$s lus, %2$s enregistrés, %3$s mis à jour</string>
     <string name="log_command_sent">Commande envoyée · %1$s</string>
     <string name="log_command_accepted">Commande acceptée · %1$s</string>
+    <string name="log_command_underway">Commande transmise, pas encore de réponse finale · %1$s</string>
     <string name="log_command_failed">Échec de la commande · %1$s</string>
     <string name="log_notification">Notification · %1$s</string>
     <string name="log_backup_saved">Sauvegarde enregistrée · %1$s</string>

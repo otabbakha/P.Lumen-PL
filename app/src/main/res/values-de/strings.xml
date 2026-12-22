@@ -709,7 +709,7 @@
     <string name="cmd_step_sent">Gesendet</string>
     <string name="cmd_step_accepted">Vom Auto angenommen</string>
     <string name="cmd_step_done">Ausgeführt</string>
-    <string name="cmd_slow">Das Auto wird geweckt. Das kann bis zu 2 Minuten dauern.</string>
+    <string name="cmd_slow">Das Auto wird geweckt. Das kann einige Minuten dauern.</string>
     <string name="cmd_no_answer">Auto nicht erreichbar.</string>
     <string name="cmd_not_confirmed">Dein Auto hat es noch nicht bestätigt.</string>
     <string name="try_again">Erneut versuchen</string>
@@ -768,6 +768,7 @@
     <string name="log_fetch_done_trips">Abruf fertig · Fahrten: %1$s gelesen, %2$s gespeichert, %3$s aktualisiert</string>
     <string name="log_command_sent">Befehl gesendet · %1$s</string>
     <string name="log_command_accepted">Befehl angenommen · %1$s</string>
+    <string name="log_command_underway">Befehl weitergegeben, noch keine Endantwort · %1$s</string>
     <string name="log_command_failed">Befehl fehlgeschlagen · %1$s</string>
     <string name="log_notification">Benachrichtigung · %1$s</string>
     <string name="log_backup_saved">Sicherung gespeichert · %1$s</string>

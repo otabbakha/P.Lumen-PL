@@ -710,7 +710,7 @@
     <string name="cmd_step_sent">Sent</string>
     <string name="cmd_step_accepted">Accepted by car</string>
     <string name="cmd_step_done">Done</string>
-    <string name="cmd_slow">Waking the car. This can take up to 2 minutes.</string>
+    <string name="cmd_slow">Waking the car. This can take a few minutes.</string>
     <string name="cmd_no_answer">Car not reachable.</string>
     <string name="cmd_not_confirmed">Your car hasn\'t confirmed it yet.</string>
     <string name="try_again">Try again</string>
@@ -769,6 +769,7 @@
     <string name="log_fetch_done_trips">Fetch done · trips: %1$s read, %2$s saved, %3$s updated</string>
     <string name="log_command_sent">Command sent · %1$s</string>
     <string name="log_command_accepted">Command accepted · %1$s</string>
+    <string name="log_command_underway">Command passed on, no final answer yet · %1$s</string>
     <string name="log_command_failed">Command failed · %1$s</string>
     <string name="log_notification">Notification · %1$s</string>
     <string name="log_backup_saved">Backup saved · %1$s</string>

@@ -73,7 +73,13 @@ internal object Answers {
         var stepAt = 0L
         val last = withTimeoutOrNull(wait.totalMs) {
             while (true) {
-                val code = withTimeoutOrNull(if (step == null) wait.firstMs else wait.stepMs) { inbox.receive() } ?: break
+                val code = try {
+                    withTimeoutOrNull(if (step == null) wait.firstMs else wait.stepMs) { inbox.receive() }
+                } catch (e: RemoteFault) {
+                    // The connection is gone, but the command is on its way: only the car can tell now.
+                    if (step == null) throw e
+                    null
+                } ?: break
                 if (code !in INTERIM) return@withTimeoutOrNull code
                 step = code
                 stepAt = System.nanoTime()

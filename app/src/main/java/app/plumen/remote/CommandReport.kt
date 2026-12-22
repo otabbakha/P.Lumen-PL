@@ -16,6 +16,8 @@ enum class ReportStep(@StringRes val text: Int, val failed: Boolean = false) {
     ;
 
     companion object {
+        val TAKEN = setOf(ACCEPTED, WAKING, FORWARDED, IN_PROGRESS)
+
         /** The step behind an interim answer ([Answers.INTERIM]). */
         fun of(code: String): ReportStep = when (code) {
             "900" -> ACCEPTED

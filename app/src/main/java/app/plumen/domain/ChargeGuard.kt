@@ -65,6 +65,7 @@ object ChargeGuard {
     /** Between two stop commands of one charge. */
     const val STOP_GAP = 600L
     const val MAX_STOPS = 6
+    const val MAX_RESTORES = 5
     /** Stops sent with a time that has just passed, before a later one is tried (see [holdTime]). */
     const val PAST_TRIES = 2
     /** Time a car gets to report after a command. */
@@ -178,7 +179,19 @@ object ChargeGuard {
         // Would start charging a car that is full enough.
         r.connected && !r.delayed && r.limit > 0 && (r.soc ?: 0.0) >= r.limit -> false
         r.now - r.lastTry < STOP_GAP -> false
-        // Parked without the cable, the car sleeps: not again and again. The next plug-in tries once more.
-        else -> r.connected || r.tries < 5
+        // Not again and again: without the cable the car sleeps, and with it every try uses up a command.
+        // With the cable, a new plug-in starts counting again ([Restore.tries]).
+        else -> r.tries < MAX_RESTORES
+    }
+
+    /**
+     * The car already shows the user's own setting, so nothing has to be sent again. Only a report
+     * newer than the last try counts: before that, it may still be the one from before the stop.
+     */
+    fun restored(s: VehicleStatus, delayed: Boolean, own: Pair<Int, Int>?, lastTry: Long): Boolean {
+        if (lastTry <= 0 || (s.updatedAt ?: 0) <= lastTry) return false
+        if (!delayed) return s.charging
+        val sec = isoDurationSeconds(s.nextDelayedTime) ?: return false
+        return own != null && sec == own.first * 3600L + own.second * 60L
     }
 }

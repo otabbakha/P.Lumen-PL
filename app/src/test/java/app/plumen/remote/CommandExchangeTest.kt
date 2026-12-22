@@ -50,6 +50,16 @@ class CommandExchangeTest {
         assertEquals(null to emptyList<String>(), final())
     }
 
+    @Test fun lostConnectionAfterAStepIsStillUnderWay() = runBlocking {
+        val lost = RemoteFault(RemoteFault.ANSWER, "closed")
+        val wait = AnswerWait(400, 800, 2_000)
+        val inbox = Channel<String>(Channel.UNLIMITED)
+        inbox.send("903"); inbox.close(lost)
+        assertEquals("903", Answers.final(inbox, wait) {})
+        val before = Channel<String>(Channel.UNLIMITED).apply { close(lost) }
+        assertTrue(runCatching { Answers.final(before, wait) {} }.exceptionOrNull() is RemoteFault)
+    }
+
     @Test fun lateRefusalMeansNoAnswer() {
         assertEquals("300", final("300").first)
         assertEquals("300", final("903", "300").first)
