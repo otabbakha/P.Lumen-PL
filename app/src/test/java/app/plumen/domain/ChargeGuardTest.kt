@@ -34,13 +34,65 @@ class ChargeGuardTest {
         }
     }
 
+    /** While charging, the car's data never gets older than an hour, with or without a limit. */
+    @Test fun dataIsNeverOlderThanAnHourWhileCharging() {
+        for (limit in listOf(0, 90, 100)) for (speed in listOf(4.0, 13.0)) { // stays below the limit for five hours
+            var now = t0; var at = t0; var lastWake = 0L; var oldest = 0L
+            while (now < t0 + 5 * 3600) {
+                val soc = 20 + speed * (at - t0) / 3600.0
+                val s = ChargeGuard.next(input(now, soc, at, limit = limit, rate = null).copy(lastWake = lastWake))
+                if (s.act == Act.WAKE) { lastWake = now; now += 60; oldest = maxOf(oldest, now - at); at = now }
+                else { assertEquals(Act.NONE, s.act); assertTrue(s.alarmAt > now); now = s.alarmAt }
+            }
+            assertTrue("$oldest s", oldest in 1..3600)
+        }
+    }
+
+    /** A wake-up without effect is repeated after ten minutes, not after an hour; later less often. */
+    @Test fun silentCarIsAskedAgainSoon() {
+        for (charging in listOf(true, false)) {
+            val i = input(t0 + 3300 + 600, 30.0, charging = charging).copy(lastWake = t0 + 3300)
+            assertEquals(Act.WAKE, ChargeGuard.next(i).act)
+            assertEquals(Act.NONE, ChargeGuard.next(i.copy(now = t0 + 3300 + 300)).act)
+            assertEquals(t0 + 3900, ChargeGuard.next(i.copy(now = t0 + 3300 + 300)).alarmAt)
+        }
+        val lost = input(t0 + 8000, 30.0).copy(lastWake = t0 + 7000)
+        assertEquals(t0 + 8800, ChargeGuard.next(lost).alarmAt)
+        assertEquals(t0 + 10600, ChargeGuard.next(lost.copy(charging = false)).alarmAt)
+    }
+
+    /** Out of reach for days: few wake-ups, none after a day, and the phone still reads the status. */
+    @Test fun carOutOfReachIsNotWokenForever() {
+        for (charging in listOf(true, false)) for (soc in listOf(30.0, 88.0)) {
+            var now = t0; var lastWake = 0L; val wakes = mutableListOf<Long>()
+            while (now < t0 + 72 * 3600) {
+                val s = ChargeGuard.next(input(now, soc, charging = charging, rate = null).copy(lastWake = lastWake))
+                if (s.act == Act.WAKE) { lastWake = now; wakes += now; now += 90 }
+                else { assertEquals(Act.NONE, s.act); assertTrue(s.alarmAt in now + 1..now + 3600); now = s.alarmAt }
+            }
+            assertTrue("${wakes.size} wake-ups", wakes.size in 20..45)
+            assertTrue(wakes.last() < t0 + 24 * 3600)
+            val later = input(now, soc, charging = charging, rate = null).copy(lastWake = lastWake)
+            assertTrue(ChargeGuard.next(later).gaveUp)
+            // It reports again: everything as before.
+            assertFalse(ChargeGuard.next(later.copy(reportedAt = now - 60)).gaveUp)
+            assertEquals(Act.WAKE, ChargeGuard.next(later.copy(reportedAt = now - 3300)).act)
+        }
+    }
+
+    @Test fun parkedCarIsCheckedForTheCable() {
+        assertEquals(t0 + 1800, ChargeGuard.parkedCheck(t0, t0 - 60))
+        assertNull(ChargeGuard.parkedCheck(t0, t0 - 12 * 3600))
+        assertNull(ChargeGuard.parkedCheck(t0, null))
+    }
+
     @Test fun wakesWhenTheLimitIsDueNotAfterAnHour() {
         // 87 % at 16 %/h: 90 % after 11 minutes.
         assertEquals(Act.NONE, ChargeGuard.next(input(t0 + 600, 87.0)).act)
         assertEquals(Act.WAKE, ChargeGuard.next(input(t0 + 680, 87.0)).act)
         // Far from the limit: hourly.
-        assertEquals(Act.NONE, ChargeGuard.next(input(t0 + 3500, 30.0)).act)
-        assertEquals(Act.WAKE, ChargeGuard.next(input(t0 + 3600, 30.0)).act)
+        assertEquals(Act.NONE, ChargeGuard.next(input(t0 + 3200, 30.0)).act)
+        assertEquals(Act.WAKE, ChargeGuard.next(input(t0 + 3300, 30.0)).act)
     }
 
     @Test fun stopIsCheckedAndRepeated() {
@@ -71,7 +123,7 @@ class ChargeGuardTest {
         val i = input(t0 + 3600, 60.0, charging = false)
         assertEquals(Act.WAKE, ChargeGuard.next(i).act)
         assertEquals(Act.NONE, ChargeGuard.next(i.copy(wakeIdle = false)).act)
-        assertEquals(Act.NONE, ChargeGuard.next(i.copy(lastWake = t0 + 3000)).act)
+        assertEquals(Act.NONE, ChargeGuard.next(i.copy(lastWake = t0 + 3300)).act)
         // At the limit and stopped: no command.
         assertEquals(Act.NONE, ChargeGuard.next(input(t0 + 60, 92.0, charging = false)).act)
     }

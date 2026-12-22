@@ -191,11 +191,11 @@
     <string name="notify_alerts">Alerts</string>
     <string name="notify_alerts_sub">New car alerts and expired sign-in</string>
     <string name="auto_wake">Wake car when plugged in</string>
-    <string name="auto_wake_sub">If your plugged-in car hasn\'t reported for an hour, P.Lumen wakes it (at most once an hour; uses a little 12 V battery)</string>
+    <string name="auto_wake_sub">Keeps the data of your plugged-in car no older than an hour. If it doesn\'t report by itself, P.Lumen wakes it. This uses a little of the 12 V battery.</string>
     <string name="notify_service">Service</string>
     <string name="notify_service_sub">Service due within 1,000 km or 30 days</string>
     <string name="battery_optimisation">Battery optimisation</string>
-    <string name="battery_optimisation_sub">Allow P.Lumen to run in the background so the charge limit works reliably.</string>
+    <string name="battery_optimisation_sub">Allow P.Lumen to run in the background. Without this, your phone may delay checks at night and the charge limit isn\'t reliable.</string>
     <string name="language">Language</string>
     <string name="run_setup_again">Run setup again</string>
     <string name="design">Design</string>

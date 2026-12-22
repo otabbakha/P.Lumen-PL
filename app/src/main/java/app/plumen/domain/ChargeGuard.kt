@@ -24,6 +24,10 @@ object ChargeGuard {
         val charging: Boolean,
         val dc: Boolean = false,
         val rate: Rate? = null,
+        /**
+         * The last try to wake the car, also one that never reached Stellantis: it sets the pace of
+         * the tries. It is no count of wake-ups used up; a daily or monthly count must leave such tries out.
+         */
         val lastWake: Long = 0,
         val lastStop: Long = 0,
         val stopTries: Int = 0,
@@ -33,10 +37,28 @@ object ChargeGuard {
         val wakeIdle: Boolean = true,
     )
 
-    /** [delaySec]: next check. [alarmAt]: the check that must not be missed while the phone sleeps. */
-    data class Step(val act: Act, val delaySec: Long, val alarmAt: Long)
+    /** [delaySec]: next check. [alarmAt]: the check that must not be missed while the phone sleeps. [gaveUp]: the car stayed silent too long, only reading goes on. */
+    data class Step(val act: Act, val delaySec: Long, val alarmAt: Long, val gaveUp: Boolean = false)
 
     const val HOUR = 3600L
+    /**
+     * While it charges, the car's data must never be older than an hour. The wake-up starts five
+     * minutes before, because the phone needs a moment to get up and the car one to answer.
+     */
+    const val FRESH = 3300L
+    /**
+     * So long a car that does not answer is asked again every [WAKE_GAP_SILENT]; then less often, and
+     * after [GIVE_UP] not at all until it reports by itself or the user wakes it: Stellantis may
+     * ration wake-ups, and then the user's own commands would fail too.
+     */
+    const val SILENT_FOR = 2 * HOUR
+    const val SILENT_FOR_IDLE = HOUR + 1800
+    const val WAKE_GAP_LOST = 1800L
+    const val LOST_FOR = 6 * HOUR
+    const val GIVE_UP = 24 * HOUR
+    /** Parked without the cable: how often to look whether it is plugged in, and for how long after a drive. */
+    const val PARKED_GAP = 1800L
+    const val PARKED_FOR = 12 * HOUR
     /** Between two wake-ups near the limit; longer when the car did not answer the last one. */
     const val WAKE_GAP = 300L
     const val WAKE_GAP_SILENT = 600L
@@ -53,10 +75,14 @@ object ChargeGuard {
 
     fun next(i: Input): Step {
         val silent = i.lastWake > i.reportedAt
+        val gaveUp = silent && i.now - i.reportedAt >= GIVE_UP
         if (!i.charging) {
-            val due = max(i.reportedAt, i.lastWake) + HOUR
-            if (i.wakeIdle && i.now >= due) return Step(Act.WAKE, ANSWER, i.now + HOUR)
-            return Step(Act.NONE, 900, max(due, i.now + 900))
+            if (gaveUp) return Step(Act.NONE, 900, i.now + HOUR, gaveUp = i.wakeIdle)
+            // It may have started charging without telling: the same hour counts.
+            val gap = wakeGap(i, silent)
+            val due = max(i.reportedAt + FRESH, i.lastWake + gap)
+            if (i.wakeIdle && i.now >= due) return Step(Act.WAKE, ANSWER, i.now + WAKE_GAP_SILENT)
+            return Step(Act.NONE, 900, max(due, i.now + 60))
         }
         val limited = i.limit in 1..99 && !i.released && i.soc != null
         if (limited) {
@@ -74,14 +100,27 @@ object ChargeGuard {
                 return Step(Act.STOP, ANSWER, i.now + STOP_GAP)
             }
         }
-        val hourly = i.reportedAt + HOUR
+        if (gaveUp) return Step(Act.NONE, 900, i.now + HOUR, gaveUp = true)
+        val hourly = i.reportedAt + FRESH
         val reach = if (limited && i.stopTries < MAX_STOPS) reachAt(i) else Long.MAX_VALUE
-        val near = reach < hourly
-        val gap = if (!near) HOUR else if (silent) WAKE_GAP_SILENT else WAKE_GAP
-        val due = max(min(reach, hourly), i.lastWake + gap)
-        if (i.now >= due) return Step(Act.WAKE, ANSWER, i.now + if (near) WAKE_GAP_SILENT else HOUR)
+        val due = max(min(reach, hourly), i.lastWake + wakeGap(i, silent))
+        if (i.now >= due) return Step(Act.WAKE, ANSWER, i.now + WAKE_GAP_SILENT)
         return Step(Act.NONE, (due - i.now).coerceIn(30, 120), due)
     }
+
+    /** The shortest time between two wake-ups: the longer the car has been silent, the longer. */
+    private fun wakeGap(i: Input, silent: Boolean): Long {
+        val age = i.now - i.reportedAt
+        return when {
+            !silent -> WAKE_GAP
+            age < (if (i.charging) SILENT_FOR else SILENT_FOR_IDLE) -> WAKE_GAP_SILENT
+            i.charging && age < LOST_FOR -> WAKE_GAP_LOST
+            else -> HOUR
+        }
+    }
+
+    /** The next look at a car parked without the cable (reading only, no wake-up); null when its last drive is long ago or unknown. */
+    fun parkedCheck(now: Long, lastDrive: Long?): Long? = if (lastDrive != null && now - lastDrive in 0 until PARKED_FOR) now + PARKED_GAP else null
 
     /** When the limit is reached at the latest, by the faster speed. */
     private fun reachAt(i: Input): Long {
