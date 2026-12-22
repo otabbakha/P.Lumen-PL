@@ -31,8 +31,35 @@ class RemoteCryptoTest {
     fun otpCodeFromFixedInput() {
         assertEquals(
             "sql9it0b",
-            Crypto.otpCode("00112233445566778899aabbccddeeff", "12345678", "ffeeddccbbaa99887766554433221100"),
+            Crypto.otpCode("00112233445566778899aabbccddeeff", 12345678, "ffeeddccbbaa99887766554433221100", "8LC"),
         )
+    }
+
+    /** Calculated separately in Python from made-up values: K1, challenge number, both formats. */
+    @Test
+    fun otpCodesInBothFormats() {
+        val st = AuthenticatorState.create("1234").copy(kma = "00112233445566778899aabbccddeeff", secVal = "0f1e2d3c4b5a69788796a5b4c3d2e1f0")
+        assertEquals("863491093846e80d0e491742a58f3f18", st.secretFor(7))
+        assertEquals(st.secVal, st.secretFor(0))
+        listOf(
+            listOf("c4ca4238a0b923820dcc509a6f75849b", "0", "7olhvvvc", "03649161"),
+            listOf("c4ca4238a0b923820dcc509a6f75849b", "7", "f2fyp2nb", "00893509"),
+            listOf("c81e728d9d4c2f636f067f89cc14862c", "7", "iu6bztla", "03272728"),
+            listOf("e4da3b7fbbce2345d7772b0674a318d5", "0", "av3f826a", "03634948"),
+            listOf("fc221309746013ac554571fbd180e1c8", "7", "rk5cf3aa", "00443369"),
+        ).forEach { (k1, defi, letters, digits) ->
+            val d = Challenge.of(defi).number
+            assertEquals(letters, Crypto.otpCode(k1, d, st.secretFor(d), "8LC"))
+            assertEquals(digits, Crypto.otpCode(k1, d, st.secretFor(d), "8C"))
+            assertEquals(null, Crypto.otpCode(k1, d, st.secretFor(d), "6C"))
+        }
+    }
+
+    @Test
+    fun challengeNumbers() {
+        assertEquals(7L, Challenge.of("007").number)
+        for (t in listOf("0", "", null, "x", "-3")) assertEquals(0L, Challenge.of(t).number)
+        assertEquals(listOf("above zero", "zero", "missing", "missing", "unreadable"), listOf("7", "0", "", null, "x").map { Challenge.of(it).kind })
     }
 
     @Test

@@ -66,33 +66,29 @@ class RemoteSetupTest {
         }.build())
     }
 
-    private val state = AuthenticatorState.create("1234").copy(k1 = "00112233445566778899aabbccddeeff", secVal = "ffeeddccbbaa99887766554433221100")
+    private val state = AuthenticatorState.create("1234").copy(kma = "00112233445566778899aabbccddeeff", k1 = "c81e728d9d4c2f636f067f89cc14862c", secVal = "0f1e2d3c4b5a69788796a5b4c3d2e1f0")
     private fun made(vararg finals: String) = kotlinx.coroutines.runBlocking { authenticator(*finals).nextCode(state) }
 
     @Test fun aSecondRoundCountsAndAnUnfinishedCodeIsNotUsed() {
-        val one = made("<defi>12345678</defi>")
-        assertEquals("sql9it0b", one.code); assertEquals("1 round (no new key)", one.note)
+        val one = made("<defi>007</defi><format>8LC</format>")
+        assertEquals("iu6bztla", one.code); assertEquals("1 round (no new key) · defi above zero · format 8LC · 8 characters", one.note)
         // The first answer asks for another round; only the second challenge counts, with the state after both.
         val two = made("<defi>1</defi><J>x</J><dK1>a</dK1>", "<defi>2</defi><dK1>b</dK1>")
         val k1 = Crypto.nextK1(Crypto.nextK1(state.k1, "a"), "b")
-        assertEquals(Crypto.otpCode(k1, "2", state.secVal), two.code); assertEquals(k1, two.state.k1); assertEquals("2 rounds (dK1+J, dK1)", two.note)
+        assertEquals(Crypto.otpCode(k1, 2, "863491093846e80d0e491742a58f3f18", "8LC"), two.code); assertEquals(k1, two.state.k1)
+        assertEquals("2 rounds (dK1+J, dK1) · defi above zero · format missing · 8 characters", two.note)
         assertNull(made("<defi>1</defi><J>x</J>", "<defi>2</defi><J>x</J>").code)
-        assertNull(made("").code)
     }
 
-    /** The recorded activation, but the server says [change] instead of naming one secret to register. */
-    private fun activation(change: String) {
-        val rec = AppJson.parseToJsonElement(javaClass.getResource("/remote/exchange.json")!!.readText()).jsonObject
-        val answers = rec.getValue("steps").jsonArray.take(2).map { it.jsonObject.getValue("answer").jsonPrimitive.content }.toMutableList()
-        assertTrue(answers[1].contains("<ms_n>1</ms_n>"))
-        answers[1] = answers[1].replace("<ms_n>1</ms_n>", change)
-        val http = okhttp3.OkHttpClient.Builder().addInterceptor { chain ->
-            okhttp3.Response.Builder().request(chain.request()).protocol(okhttp3.Protocol.HTTP_1_1).code(200).message("OK").body(answers.removeAt(0).toResponseBody()).build()
-        }.build()
-        val random = rec.getValue("random").jsonArray.map { Crypto.unhex(it.jsonPrimitive.content) }.toMutableList()
-        kotlinx.coroutines.runBlocking {
-            Authenticator(http) { random.removeAt(0) }.activate(rec.getValue("sms").jsonPrimitive.content, rec.getValue("pin").jsonPrimitive.content)
-        }
+    @Test fun theFormatAndAMissingChallengeAreFollowed() {
+        assertEquals("03272728", made("<defi>7</defi><format>8C</format>").code)
+        // No challenge counts as 0 and then the stored form of the secret is used.
+        val none = made("<format>8LC</format>")
+        assertEquals(Crypto.otpCode(state.k1, 0, state.secVal, "8LC"), none.code); assertTrue(none.note, "defi missing" in none.note)
+        // An unknown format gives no code, and its text is not repeated.
+        val other = made("<defi>7</defi><format>secret9</format>")
+        assertNull(other.code); assertEquals("1 round (no new key) · defi above zero · format other · not sent", other.note)
+        assertEquals(other.note, app.plumen.domain.Redact.text(other.note))
     }
 
     @Test fun anActivationWithoutASecretFails() {

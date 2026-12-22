@@ -35,6 +35,13 @@ data class AuthenticatorState(
 ) {
     internal val localKey: ByteArray get() = Crypto.unhex(kma)
 
+    /**
+     * The secret as it goes into a code: decrypted when the challenge number is above 0, otherwise
+     * as it is stored (encrypted with the local key).
+     */
+    internal fun secretFor(defi: Long): String =
+        if (defi > 0) Crypto.hex(Crypto.aesDecrypt(localKey, Crypto.unhex(secVal))) else secVal
+
     /** Parts of the set-up that the server did not deliver. Names only. */
     val missing: List<String>
         get() = listOfNotNull(
@@ -77,6 +84,22 @@ class AuthenticatorRejectedException(message: String, val reason: Reason = Reaso
             }
             val plain = err?.takeIf { Regex("[A-Z_:]{2,40}").matches(it) }
             return AuthenticatorRejectedException("authenticator error ${plain ?: "unknown"}", reason, plain)
+        }
+    }
+}
+
+/** The challenge number of an answer. Missing, empty or unreadable counts as 0; [kind] says which, never the number. */
+internal class Challenge private constructor(val number: Long, val kind: String) {
+    companion object {
+        fun of(text: String?): Challenge {
+            val t = text?.trim().orEmpty()
+            val n = t.toIntOrNull()?.toLong()
+            return when {
+                t.isEmpty() -> Challenge(0, "missing")
+                n == null || n < 0 -> Challenge(0, "unreadable")
+                n == 0L -> Challenge(0, "zero")
+                else -> Challenge(n, "above zero")
+            }
         }
     }
 }
@@ -162,7 +185,8 @@ class Authenticator(private val http: OkHttpClient, private val random: (Int) ->
      */
     suspend fun nextCode(state: AuthenticatorState): OneTimeCode = withContext(Dispatchers.IO) {
         var st = state
-        var defi = ""
+        var defi = Challenge.of(null)
+        var format = ""
         var rounds = 0
         val got = mutableListOf<String>()
         var again = true
@@ -181,16 +205,19 @@ class Authenticator(private val http: OkHttpClient, private val random: (Int) ->
                 ) + responses(st),
             )
             st = synchronise(st, fin)
-            defi = fin["defi"].orEmpty()
+            defi = Challenge.of(fin["defi"])
+            format = fin.nonEmpty("format") ?: ""
             again = fin.has("J")
             got += KEY_FIELDS.filter { fin.nonEmpty(it) != null }.joinToString("+").ifEmpty { "no new key" }
         }
-        val problem = when {
-            again -> "not finished after $rounds rounds"
-            defi.isEmpty() -> "no challenge from the server"
-            else -> null
-        }
-        OneTimeCode(if (problem == null) Crypto.otpCode(st.k1, defi, st.secVal) else null, st, (problem ?: if (rounds == 1) "1 round" else "$rounds rounds") + " (" + got.joinToString(", ") + ")")
+        val made = if (again) null else Crypto.otpCode(st.k1, defi.number, st.secretFor(defi.number), format.ifEmpty { Crypto.LETTERS })
+        val note = listOfNotNull(
+            (if (again) "not finished after $rounds rounds" else if (rounds == 1) "1 round" else "$rounds rounds") + " (" + got.joinToString(", ") + ")",
+            "defi ${defi.kind}",
+            "format " + when (format) { "" -> "missing"; Crypto.LETTERS, Crypto.DIGITS -> format; else -> "other" },
+            made?.let { "${it.length} characters" } ?: "not sent",
+        ).joinToString(" · ")
+        OneTimeCode(made, st, note)
     }
 
     // ---------------------------------------------------------------- protocol helpers
