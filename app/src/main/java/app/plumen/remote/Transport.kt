@@ -169,7 +169,8 @@ internal class TokenProvider(
         val body = buildJsonObject { put("grant_type", "refresh_token"); put("refresh_token", cache.refresh) }.toString()
         val r = api.remoteAccessToken(body).result
         if (accept(r.code, r.obj?.str("access_token"), r.obj?.str("expires_in"), r.obj?.str("refresh_token"), cache) != null) return@withContext true
-        if (r.code in REJECT_CODES) save(cache.copy(refresh = null, refreshUntil = 0))
+        // A 403 can come from something in front of the server and says nothing about the token: tried again next time.
+        if (r.code in REJECT_CODES && r.code != 403) save(cache.copy(refresh = null, refreshUntil = 0))
         false
     }
 
@@ -198,6 +199,8 @@ internal class TokenProvider(
         val raw = store.get(SecureStore.OTP_STATE) ?: throw RemoteRejectedException("not set up")
         val state = AppJson.decodeFromString(AuthenticatorState.serializer(), raw)
         // Codes are made from K1 and the secret; without them they can only be wrong: do not spend one.
+        // K1 comes with the answer to ActionFinalize, encrypted with the local key (Authenticator.synchronise);
+        // the state starts without one, so an activation that worked has always stored it.
         if (state.k1.isEmpty() || state.secVal.isEmpty()) {
             markRejected()
             throw RemoteRejectedException("set-up incomplete: missing ${state.missing.joinToString()}")

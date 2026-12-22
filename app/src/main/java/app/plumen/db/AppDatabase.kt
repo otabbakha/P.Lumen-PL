@@ -14,7 +14,7 @@ class Converters {
     @TypeConverter fun toCategory(s: String): TripCategory = runCatching { TripCategory.valueOf(s) }.getOrDefault(TripCategory.PRIVATE)
 }
 
-@Database(entities = [Trip::class, Charge::class, VehicleAlert::class, KeyValue::class], version = 5, exportSchema = true)
+@Database(entities = [Trip::class, Charge::class, VehicleAlert::class, KeyValue::class], version = 6, exportSchema = true)
 @TypeConverters(Converters::class)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun trips(): TripDao
@@ -25,7 +25,7 @@ abstract class AppDatabase : RoomDatabase() {
 
     companion object {
         fun create(context: Context): AppDatabase =
-            Room.databaseBuilder(context, AppDatabase::class.java, "plumen.db").addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5).build()
+            Room.databaseBuilder(context, AppDatabase::class.java, "plumen.db").addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6).build()
 
         /** Charges: AC/DC and a price the user typed in. Existing charges keep everything; AC/DC stays unknown. */
         val MIGRATION_1_2 = object : Migration(1, 2) {
@@ -54,6 +54,13 @@ abstract class AppDatabase : RoomDatabase() {
             override fun migrate(db: SupportSQLiteDatabase) {
                 listOf("chargeStartTs INTEGER", "chargeEndTs INTEGER", "meterKwh REAL", "meterPrice REAL", "batteryKwh REAL", "source TEXT",
                     "provisional INTEGER NOT NULL DEFAULT 0", "priceParts TEXT").forEach { db.execSQL("ALTER TABLE charges ADD COLUMN $it") }
+            }
+        }
+
+        /** Trips: the battery size of an energy value that was worked out again. Existing trips keep everything. */
+        val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE trips ADD COLUMN packKwh REAL")
             }
         }
     }

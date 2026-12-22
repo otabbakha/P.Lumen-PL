@@ -3,10 +3,14 @@ package app.plumen.remote
 import app.plumen.R
 import app.plumen.core.AppJson
 import app.plumen.remote.AuthenticatorRejectedException.Reason
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -74,6 +78,28 @@ class RemoteSetupTest {
         assertEquals(Crypto.otpCode(k1, "2", state.secVal), two.code); assertEquals(k1, two.state.k1); assertEquals("2 rounds (dK1+J, dK1)", two.note)
         assertNull(made("<defi>1</defi><J>x</J>", "<defi>2</defi><J>x</J>").code)
         assertNull(made("").code)
+    }
+
+    /** The recorded activation, but the server says [change] instead of naming one secret to register. */
+    private fun activation(change: String) {
+        val rec = AppJson.parseToJsonElement(javaClass.getResource("/remote/exchange.json")!!.readText()).jsonObject
+        val answers = rec.getValue("steps").jsonArray.take(2).map { it.jsonObject.getValue("answer").jsonPrimitive.content }.toMutableList()
+        assertTrue(answers[1].contains("<ms_n>1</ms_n>"))
+        answers[1] = answers[1].replace("<ms_n>1</ms_n>", change)
+        val http = okhttp3.OkHttpClient.Builder().addInterceptor { chain ->
+            okhttp3.Response.Builder().request(chain.request()).protocol(okhttp3.Protocol.HTTP_1_1).code(200).message("OK").body(answers.removeAt(0).toResponseBody()).build()
+        }.build()
+        val random = rec.getValue("random").jsonArray.map { Crypto.unhex(it.jsonPrimitive.content) }.toMutableList()
+        kotlinx.coroutines.runBlocking {
+            Authenticator(http) { random.removeAt(0) }.activate(rec.getValue("sms").jsonPrimitive.content, rec.getValue("pin").jsonPrimitive.content)
+        }
+    }
+
+    @Test fun anActivationWithoutASecretFails() {
+        for (change in listOf("<ms_n>0</ms_n>", "")) {
+            val e = assertThrows(AuthenticatorRejectedException::class.java) { activation(change) }
+            assertEquals("no secret registered", e.message)
+        }
     }
 
     @Test fun anIncompleteSetupIsNamedWithoutItsValues() {

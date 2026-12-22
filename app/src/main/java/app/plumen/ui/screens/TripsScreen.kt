@@ -2,13 +2,11 @@ package app.plumen.ui.screens
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -17,8 +15,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -35,19 +35,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.plumen.R
 import app.plumen.db.TripCategory
 import app.plumen.domain.Stats
 import app.plumen.domain.TripGroup
+import app.plumen.domain.TripMonths
 import app.plumen.export.Exporter
 import app.plumen.ui.Card
 import app.plumen.ui.Chip
@@ -56,173 +54,307 @@ import app.plumen.ui.Fmt
 import app.plumen.ui.Ic
 import app.plumen.ui.rememberPlace
 import androidx.compose.foundation.border
-import app.plumen.ui.ListRow
 import app.plumen.ui.MainViewModel
 import app.plumen.ui.P
 import app.plumen.ui.PButton
+import app.plumen.ui.plumenBorder
 import app.plumen.ui.Segmented
 import app.plumen.ui.SectionLabel
 import app.plumen.ui.Sheet
 import app.plumen.ui.Txt
-import app.plumen.ui.SmallButton
 import app.plumen.ui.ChipFlow
 import app.plumen.ui.BottomBarSpace
 import app.plumen.ui.SheetCard
 import app.plumen.ui.SheetLine
 import java.time.LocalDate
+import java.time.YearMonth
+import kotlinx.coroutines.launch
 
-/** One entry of a week: a (merged) trip. Charging sessions live under Statistics. */
-private sealed interface WeekItem { val ts: Long }
-private data class TripItem(val g: TripGroup) : WeekItem { override val ts get() = g.startTs }
+/** What the weeks need besides their trips. */
+private class TripsContext(val charges: List<app.plumen.db.Charge>, val settings: app.plumen.data.AppSettings, val history: List<app.plumen.db.Trip>, val today: LocalDate) {
+    fun stats(groups: List<TripGroup>) =
+        Stats.summary(groups.flatMap { it.trips }, charges, app.plumen.domain.Pricing.typical(settings), settings.fuelPrice)
+}
 
 @Composable
 fun TripsScreen(vm: MainViewModel, again: kotlinx.coroutines.flow.Flow<*>, openSettings: (SettingsPage) -> Unit) {
     val p = P.c
-    val ctx = LocalContext.current
     val trips by vm.trips.collectAsStateWithLifecycle()
     val comparable by vm.comparableTrips.collectAsStateWithLifecycle()
     val settings by vm.settings.collectAsStateWithLifecycle()
     val charges by vm.charges.collectAsStateWithLifecycle()
     var filter by rememberSaveable { mutableStateOf<TripCategory?>(null) }
-    val expanded = remember { mutableStateMapOf<Int, Boolean>() }
+    val openMonths = remember { mutableStateMapOf<YearMonth, Boolean>() }
+    val openWeeks = remember { mutableStateMapOf<String, Boolean>() }
     var open by remember { mutableStateOf<TripGroup?>(null) }
+    var menu by remember { mutableStateOf(false) }
+    var all by remember { mutableStateOf(false) }
+    var sheetMonth by remember { mutableStateOf<YearMonth?>(null) }
+    // The day a bar was tapped for: its month and week open and the list goes there.
+    var jump by remember { mutableStateOf<LocalDate?>(null) }
 
-    val shown = trips.filter { filter == null || it.category == filter }
-    val groups = remember(shown, settings.mergePauseMinutes) { Stats.merge(shown, settings.mergePauseMinutes) }
-    val weeks = remember(groups) {
-        val items: List<WeekItem> = groups.map { TripItem(it) }
-        Stats.byWeek(items.sortedByDescending { it.ts }) { it.ts }
-    }
+    val today = LocalDate.now(Stats.zone)
+    val groups = remember(trips, filter, settings.mergePauseMinutes) { Stats.merge(trips.filter { filter == null || it.category == filter }, settings.mergePauseMinutes) }
+    val months = remember(groups) { TripMonths.byMonth(groups) }
+    val context = remember(charges, settings, comparable, today) { TripsContext(charges, settings, comparable, today) }
+    val cards = listOf(YearMonth.from(today), YearMonth.from(today).minusMonths(1)).filter { it in months }
+    val suffix = filter?.let { " · " + categoryLabel(it) }.orEmpty()
 
     val list = androidx.compose.foundation.lazy.rememberLazyListState()
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
     app.plumen.ui.ScrollUpOn(again, list)
     LazyColumn(Modifier.fillMaxSize(), state = list, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp)) {
         item {
-            Txt(stringResource(R.string.tab_trips), size = 26, weight = FontWeight.SemiBold, modifier = Modifier.padding(top = 22.dp, bottom = 14.dp))
-            SectionLabel(stringResource(R.string.km_per_day))
-            Card { DayBars(trips) }
-            Spacer(Modifier.height(14.dp))
-            // Header: count + compact export of exactly what the filter shows.
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Txt(
-                    stringResource(R.string.tab_trips).uppercase() + "  " + groups.size, size = 12, color = p.dim,
-                    weight = FontWeight.SemiBold, letter = 1f, modifier = Modifier.weight(1f).padding(start = 4.dp),
-                )
-                SmallButton("PDF", Ic.download, enabled = groups.isNotEmpty()) { Exporter.pdf(ctx, groups) }
-                Spacer(Modifier.width(8.dp))
-                SmallButton("CSV", Ic.download, enabled = groups.isNotEmpty()) { Exporter.csv(ctx, groups) }
+            Row(Modifier.fillMaxWidth().padding(top = 18.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                Txt(stringResource(R.string.tab_trips), size = 26, weight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                FilterButton(filter != null) { menu = true }
             }
-            Spacer(Modifier.height(10.dp))
-            ChipFlow {
-                Chip(stringResource(R.string.all), filter == null) { filter = null }
-                TripCategory.entries.forEach { c -> Chip(categoryLabel(c), filter == c, dot = categoryColor(c)) { filter = c } }
-            }
-            Spacer(Modifier.height(12.dp))
-            if (weeks.isEmpty()) {
-                Txt(stringResource(R.string.no_trips), color = p.muted, modifier = Modifier.padding(vertical = 24.dp))
-                PButton(stringResource(R.string.import_history), Modifier.fillMaxWidth(), icon = Ic.cloud) { vm.importTrips() }
-            }
-        }
-        weeks.forEachIndexed { index, w ->
-            val key = w.year * 100 + w.week
-            val isOpen = expanded[key] ?: (index == 0)
-            item(key = "w$key") {
-                WeekCard(w, isOpen, shown, charges, settings, comparable, onToggle = { expanded[key] = !isOpen }) { open = it }
+            val day = groups.firstOrNull()?.let { TripMonths.day(it) }
+            if (day == null) {
+                Txt(stringResource(if (trips.isEmpty()) R.string.no_trips else R.string.no_trips_filter), color = p.muted, modifier = Modifier.padding(vertical = 24.dp))
+                if (trips.isEmpty()) PButton(stringResource(R.string.import_history), Modifier.fillMaxWidth(), icon = Ic.cloud) { vm.importTrips() }
+            } else {
+                val ofDay = groups.takeWhile { TripMonths.day(it) == day }
+                val title = if (day == today) stringResource(R.string.log_today) else stringResource(R.string.last_driving_day) + " · " + Fmt.weekday(day) + ", " + Fmt.shortDate(day)
+                SectionLabel(title + " · " + tripsText(ofDay.size) + suffix)
+                DayCard(context.stats(ofDay))
+                Spacer(Modifier.height(14.dp))
+                SectionLabel(stringResource(R.string.last_7_days) + suffix)
+                Card(padding = 14.dp) {
+                    DayBars(groups, today) { d ->
+                        val month = YearMonth.from(d)
+                        openMonths[month] = true
+                        openWeeks[weekKey(month, d)] = true
+                        jump = d
+                        scope.launch { list.animateScrollToItem(1 + cards.indexOf(month).coerceAtLeast(0)) }
+                    }
+                }
+                Spacer(Modifier.height(14.dp))
+                SectionLabel(stringResource(R.string.tab_trips) + suffix)
             }
         }
+        cards.forEach { m ->
+            item(key = m.toString()) {
+                val of = months.getValue(m)
+                val isOpen = openMonths[m] == true
+                val st = remember(of, context) { context.stats(of) }
+                MonthCard(m, of, st, today, isOpen, onToggle = { openMonths[m] = !isOpen }) {
+                    MonthWeeks(m, of, context, openWeeks, firstOpen = false, jump = jump, onJumped = { jump = null }) { open = it }
+                }
+            }
+        }
+        if (groups.isNotEmpty()) item { AllTripsRow(months.keys) { all = true } }
         item { BottomBarSpace() }
     }
 
-    open?.let { g -> TripSheet(g, trips, comparable, vm, openRaw = { open = null; openSettings(SettingsPage.RAW) }) { open = null } }
+    if (menu) FilterSheet(filter, groups, today, onFilter = { filter = it }) { menu = false }
+    if (all && months.isNotEmpty()) AllTripsSheet(months, context, onMonth = { sheetMonth = it }) { all = false }
+    sheetMonth?.let { m ->
+        val of = months[m]
+        if (of != null) MonthSheet(m, of, context, onTrip = { open = it }) { sheetMonth = null }
+    }
+    open?.let { g -> TripSheet(g, trips, comparable, vm, openRaw = { open = null; sheetMonth = null; all = false; openSettings(SettingsPage.RAW) }) { open = null } }
+}
+
+private fun weekKey(month: YearMonth, day: LocalDate) = month.toString() + "/" + day.with(java.time.temporal.TemporalAdjusters.previousOrSame(java.time.DayOfWeek.MONDAY))
+
+/** Opens "Filter and export"; a dot shows that a filter is on. */
+@Composable
+private fun FilterButton(active: Boolean, onClick: () -> Unit) {
+    val p = P.c
+    val interaction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    Box {
+        Box(
+            Modifier.size(40.dp).plumenBorder(interaction, false, CircleShape).clip(CircleShape).background(p.surface)
+                .clickable(interaction, null, role = androidx.compose.ui.semantics.Role.Button, onClick = onClick),
+            contentAlignment = Alignment.Center,
+        ) { Icon(Ic.sliders, stringResource(R.string.filter_export), tint = p.text, modifier = Modifier.size(20.dp)) }
+        if (active) Box(Modifier.align(Alignment.TopEnd).size(9.dp).clip(CircleShape).background(p.active))
+    }
+}
+
+/** Three large numbers for one day. */
+@Composable
+private fun DayCard(st: app.plumen.domain.PeriodStats) {
+    Card(padding = 16.dp) {
+        Row {
+            val (use, unit) = consumption(st)
+            SinceFigure(Ic.route, stringResource(R.string.driven), Fmt.n(st.distanceKm), "km", Modifier.weight(1f))
+            SinceFigure(Ic.gauge, stringResource(R.string.consumption), use, unit, Modifier.weight(1.45f))
+            SinceFigure(Ic.euro, stringResource(R.string.cost), if (st.hasCost) Fmt.n(st.cost, 2) else "–", "€", Modifier.weight(1f))
+        }
+    }
 }
 
 @Composable
-private fun DayBars(trips: List<app.plumen.db.Trip>) {
+private fun AllTripsRow(months: Set<YearMonth>, onClick: () -> Unit) {
     val p = P.c
-    val today = LocalDate.now(Stats.zone)
-    val bars = Stats.perDay(trips, 14, today)
-    val max = bars.maxOfOrNull { it.km }?.takeIf { it > 0 } ?: 1.0
-    val avg = bars.map { it.km }.average()
-    // Tapping a bar selects it: it fills blue from the bottom up, gets a light frame (top and sides)
-    // and the header shows that day. Tapping it again (or another bar) switches back or over.
-    var sel by remember { mutableStateOf<LocalDate?>(null) }
-    val day = sel?.let { d -> bars.firstOrNull { it.date == d } }
-    if (day == null) {
-        Row(Modifier.fillMaxWidth().height(44.dp)) {
-            Txt(stringResource(R.string.avg_per_day, Fmt.km(avg)), size = 12, color = p.muted, modifier = Modifier.weight(1f))
-            Txt(stringResource(R.string.total_14_days, Fmt.km(bars.sumOf { it.km })), size = 12, color = p.muted)
-        }
-    } else {
-        val dayTrips = trips.filter { Stats.date(it.startTs) == day.date }
-        // Average over the trips with a known energy use only.
-        val day100 = app.plumen.domain.TripGroup(dayTrips.sortedBy { it.startTs }).takeIf { dayTrips.isNotEmpty() }
-        val cons = day100?.kwhPer100?.let { Fmt.approx(day100.kwhEstimated, Fmt.n(it, 1) + " kWh/100") } ?: day100?.lPer100?.let { Fmt.n(it, 1) + " L/100" }
-        Row(Modifier.fillMaxWidth().height(44.dp)) {
+    val years = months.map { it.year }
+    val range = if (years.min() == years.max()) years.max().toString() else years.min().toString() + " – " + years.max()
+    Card(padding = 0.dp) {
+        Row(Modifier.fillMaxWidth().clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onClick).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            val shape = RoundedCornerShape(16.dp)
+            Box(Modifier.size(58.dp).border(1.5.dp, p.border, shape), contentAlignment = Alignment.Center) { Icon(Ic.calendar, null, tint = p.muted, modifier = Modifier.size(22.dp)) }
+            Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
-                Txt(Fmt.weekday(day.date) + ", " + Fmt.shortDate(day.date), size = 12, weight = FontWeight.SemiBold)
-                Txt(tripsText(dayTrips.size), size = 11, color = p.muted)
+                Txt(stringResource(R.string.all_trips), size = 18, weight = FontWeight.SemiBold, maxLines = 1)
+                Txt(stringResource(R.string.by_year_month, range), size = 13, color = p.muted, maxLines = 1, modifier = Modifier.padding(top = 2.dp))
             }
-            Column(horizontalAlignment = Alignment.End) {
-                Txt(Fmt.km(day.km), size = 12, weight = FontWeight.SemiBold)
-                Txt(cons ?: "–", size = 11, color = p.muted)
+            Icon(Ic.chevron, null, tint = p.muted, modifier = Modifier.size(20.dp))
+        }
+    }
+}
+
+/** Every month with trips, by year; months without any are only named. */
+@Composable
+private fun AllTripsSheet(months: Map<YearMonth, List<TripGroup>>, context: TripsContext, onMonth: (YearMonth) -> Unit, onDismiss: () -> Unit) {
+    val p = P.c
+    val years = remember(months) { months.keys.map { it.year }.distinct().sortedDescending() }
+    var picked by rememberSaveable { mutableStateOf(years.first()) }
+    val year = picked.takeIf { it in years } ?: years.first()
+    Sheet(stringResource(R.string.all_trips), onDismiss) {
+        if (years.size <= 4) ChipFlow { years.forEach { y -> Chip(y.toString(), y == year) { picked = y } } }
+        else app.plumen.ui.Picker(year, years.map { it to it.toString() }, Modifier.fillMaxWidth()) { picked = it }
+        Spacer(Modifier.height(10.dp))
+        TripMonths.lines(year, months.keys, context.today).forEach { line ->
+            val shape = RoundedCornerShape(16.dp)
+            val row = Modifier.fillMaxWidth().padding(bottom = 10.dp).clip(shape).border(1.dp, p.border.copy(alpha = 0.6f), shape)
+            when (line) {
+                is TripMonths.Line.Empty -> Row(row.padding(horizontal = 14.dp, vertical = 13.dp)) {
+                    val name = if (line.from == line.to) Fmt.monthName(line.from.monthValue) else Fmt.monthName(line.from.monthValue) + " – " + Fmt.monthName(line.to.monthValue)
+                    Txt(name, size = 15, color = p.dim, modifier = Modifier.weight(1f))
+                    Txt(stringResource(R.string.no_trips_month), size = 13, color = p.dim)
+                }
+                is TripMonths.Line.Trips -> {
+                    val of = months.getValue(line.month)
+                    val st = remember(of, context) { context.stats(of) }
+                    Row(row.clickable(role = androidx.compose.ui.semantics.Role.Button) { onMonth(line.month) }.padding(horizontal = 14.dp, vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Txt(Fmt.monthName(line.month.monthValue), size = 15, weight = FontWeight.SemiBold, maxLines = 1)
+                            Txt(facts(of, st), size = 12, color = p.muted, modifier = Modifier.padding(top = 3.dp))
+                        }
+                        Spacer(Modifier.width(8.dp))
+                        Txt(Fmt.km(st.distanceKm), size = 17, weight = FontWeight.SemiBold, maxLines = 1)
+                        Spacer(Modifier.width(10.dp))
+                        Icon(Ic.chevron, null, tint = p.muted, modifier = Modifier.size(18.dp))
+                    }
+                }
             }
         }
     }
-    Spacer(Modifier.height(10.dp))
-    // Bars grow once from the base line (no spring, so nothing bounces); the labels sit in their own row so none is pushed out.
+}
+
+/** "31 trips · ≈ 17.4 kWh/100 · 23.90 €"; what is not known is left out. */
+@Composable
+private fun facts(groups: List<TripGroup>, st: app.plumen.domain.PeriodStats): String = listOfNotNull(
+    tripsText(groups.size),
+    consumption(st).takeIf { it.first != "–" }?.let { it.first + " " + it.second },
+    Fmt.euro(st.cost).takeIf { st.hasCost },
+).joinToString(" · ")
+
+/** The weeks of one month. */
+@Composable
+private fun MonthSheet(month: YearMonth, groups: List<TripGroup>, context: TripsContext, onTrip: (TripGroup) -> Unit, onDismiss: () -> Unit) {
+    val weeks = remember(month) { mutableStateMapOf<String, Boolean>() }
+    val st = remember(groups, context) { context.stats(groups) }
+    Sheet(Fmt.month(month.year, month.monthValue), onDismiss) {
+        Txt(Fmt.km(st.distanceKm) + " · " + facts(groups, st), size = 13, color = P.c.muted, modifier = Modifier.padding(start = 2.dp, bottom = 12.dp))
+        MonthWeeks(month, groups, context, weeks, firstOpen = true, jump = null, onJumped = {}, onTrip = onTrip)
+    }
+}
+
+@Composable
+private fun MonthWeeks(
+    month: YearMonth, groups: List<TripGroup>, context: TripsContext, opened: MutableMap<String, Boolean>, firstOpen: Boolean,
+    jump: LocalDate?, onJumped: () -> Unit, onTrip: (TripGroup) -> Unit,
+) {
+    val weeks = remember(groups) { TripMonths.weeks(groups) }
+    weeks.forEachIndexed { i, w ->
+        val key = weekKey(month, w.from)
+        val isOpen = opened[key] ?: (firstOpen && i == 0)
+        WeekCard(w, month, context, isOpen, onToggle = { opened[key] = !isOpen }, jump, onJumped, onTrip)
+    }
+}
+
+/** Which trips are shown, and an export of exactly these. */
+@Composable
+private fun FilterSheet(filter: TripCategory?, groups: List<TripGroup>, today: LocalDate, onFilter: (TripCategory?) -> Unit, onDismiss: () -> Unit) {
+    val ctx = LocalContext.current
+    var span by rememberSaveable { mutableStateOf(0) }
+    val out = when (span) {
+        0 -> groups.filter { YearMonth.from(TripMonths.day(it)) == YearMonth.from(today) }
+        1 -> groups.filter { TripMonths.day(it).year == today.year }
+        else -> groups
+    }
+    Sheet(stringResource(R.string.filter_export), onDismiss) {
+        SectionLabel(stringResource(R.string.show))
+        ChipFlow {
+            Chip(stringResource(R.string.all), filter == null) { onFilter(null) }
+            TripCategory.entries.forEach { c -> Chip(categoryLabel(c), filter == c, dot = categoryColor(c)) { onFilter(c) } }
+        }
+        Spacer(Modifier.height(14.dp))
+        SectionLabel(stringResource(R.string.export_shown))
+        ChipFlow { listOf(R.string.this_month, R.string.this_year, R.string.all).forEachIndexed { i, t -> Chip(stringResource(t), span == i) { span = i } } }
+        Spacer(Modifier.height(8.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            PButton("PDF", Modifier.weight(1f), icon = Ic.download, enabled = out.isNotEmpty()) { Exporter.pdf(ctx, out) }
+            PButton("CSV", Modifier.weight(1f), icon = Ic.download, enabled = out.isNotEmpty()) { Exporter.csv(ctx, out) }
+        }
+        Txt(tripsText(out.size), size = 12, color = P.c.dim, modifier = Modifier.padding(start = 4.dp, top = 8.dp))
+    }
+}
+
+/** Kilometres of the last 7 days. The chosen day (at first today) is filled and has an end point; [onDay] for a day with trips. */
+@Composable
+private fun DayBars(groups: List<TripGroup>, today: LocalDate, onDay: (LocalDate) -> Unit) {
+    val p = P.c
+    // By the day a shown trip started, as everywhere on this page.
+    val bars = remember(groups, today) {
+        val km = groups.takeWhile { TripMonths.day(it) > today.minusDays(7) }.groupBy { TripMonths.day(it) }.mapValues { (_, g) -> g.sumOf { it.distanceKm } }
+        (6L downTo 0L).map { today.minusDays(it) }.map { app.plumen.domain.DayBar(it, km[it] ?: 0.0) }
+    }
+    val max = bars.maxOf { it.km }.takeIf { it > 0 } ?: 1.0
+    var sel by remember(today) { mutableStateOf(today) }
+    // Bars grow once from the base line (no spring, so nothing bounces).
     var shown by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { shown = true }
     val none = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
-    Row(Modifier.fillMaxWidth().height(72.dp), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.Bottom) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.Bottom) {
         bars.forEachIndexed { i, b ->
-            val target = ((b.km / max).toFloat()).coerceIn(0.03f, 1f)
             val h by animateFloatAsState(
-                if (shown) target else 0.03f,
+                if (shown) (b.km / max).toFloat().coerceIn(0.03f, 1f) else 0.03f,
                 tween(durationMillis = 520, delayMillis = 30 * i, easing = FastOutSlowInEasing), label = "bar",
             )
             val on = b.date == sel
             val fill by animateFloatAsState(if (on) 1f else 0f, tween(if (on) 450 else 200, easing = FastOutSlowInEasing), label = "fill")
-            val base = if (b.date == today) p.gold else p.muted.copy(alpha = 0.55f)
-            val shape = RoundedCornerShape(topStart = 3.dp, topEnd = 3.dp)
-            Box(
-                Modifier.weight(1f).fillMaxHeight()
-                    .clickable(interactionSource = none, indication = null) { sel = if (on) null else b.date },
-                contentAlignment = Alignment.BottomCenter,
+            Column(
+                Modifier.weight(1f).clickable(interactionSource = none, indication = null) { sel = b.date; if (b.km > 0) onDay(b.date) },
+                horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Box(
-                    Modifier.fillMaxWidth().fillMaxHeight(h)
-                        .then(if (fill > 0f) Modifier.drawBehind {
-                            // soft blue glow behind the selected bar
-                            drawRoundRect(p.blue.copy(alpha = 0.28f * fill), topLeft = androidx.compose.ui.geometry.Offset(-3.dp.toPx(), -3.dp.toPx()),
-                                size = androidx.compose.ui.geometry.Size(size.width + 6.dp.toPx(), size.height + 3.dp.toPx()),
-                                cornerRadius = androidx.compose.ui.geometry.CornerRadius(5.dp.toPx()))
-                        } else Modifier)
-                        .clip(shape).background(base)
-                        .drawWithContent {
-                            drawContent()
-                            if (fill > 0f) {
-                                val fh = size.height * fill
-                                drawRect(p.blue, topLeft = androidx.compose.ui.geometry.Offset(0f, size.height - fh), size = androidx.compose.ui.geometry.Size(size.width, fh))
-                                // frame on top and both sides, open at the bottom
-                                val sw = 1.5f.dp.toPx(); val r = 3.dp.toPx()
-                                val frame = androidx.compose.ui.graphics.Path().apply {
-                                    moveTo(sw / 2, size.height); lineTo(sw / 2, r)
-                                    quadraticBezierTo(sw / 2, sw / 2, r, sw / 2); lineTo(size.width - r, sw / 2)
-                                    quadraticBezierTo(size.width - sw / 2, sw / 2, size.width - sw / 2, r); lineTo(size.width - sw / 2, size.height)
-                                }
-                                drawPath(frame, androidx.compose.ui.graphics.Color(0xFF9CC8F5).copy(alpha = fill), style = androidx.compose.ui.graphics.drawscope.Stroke(sw))
+                Column(Modifier.height(88.dp), verticalArrangement = Arrangement.Bottom, horizontalAlignment = Alignment.CenterHorizontally) {
+                    if (b.km > 0) Txt(Fmt.n(b.km), size = 11, color = if (on) p.text else p.muted, maxLines = 1, modifier = Modifier.padding(bottom = 5.dp))
+                    Box(
+                        Modifier.fillMaxWidth().height(62.dp * h).drawWithContent {
+                            val r = androidx.compose.ui.geometry.CornerRadius(4.dp.toPx())
+                            // Rounded at the top only: the lower corners are drawn below the base line.
+                            clipRect(top = -4.dp.toPx()) {
+                                val tall = androidx.compose.ui.geometry.Size(size.width, size.height + 4.dp.toPx())
+                                drawRoundRect(p.muted.copy(alpha = 0.32f), size = tall, cornerRadius = r)
+                                if (fill > 0f) clipRect(top = size.height * (1 - fill)) { drawRoundRect(p.active, size = tall, cornerRadius = r) }
                             }
+                            if (fill > 0f && b.km > 0) drawCircle(p.text.copy(alpha = fill), 3.dp.toPx(), androidx.compose.ui.geometry.Offset(size.width / 2, 0f))
                         },
-                )
+                    )
+                }
+                Spacer(Modifier.height(6.dp))
+                Txt(Fmt.weekday(b.date), size = 11, color = if (on) p.text else p.muted, weight = if (on) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1)
             }
         }
     }
-    Spacer(Modifier.height(6.dp))
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        bars.forEach { b ->
-            val on = b.date == sel
-            Txt(Fmt.weekday(b.date).take(2), size = 9, color = if (on) p.blue else p.dim, weight = if (on) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1, align = TextAlign.Center, modifier = Modifier.weight(1f))
-        }
+    Spacer(Modifier.height(10.dp))
+    Row(Modifier.fillMaxWidth()) {
+        Txt(stringResource(R.string.avg_per_day, Fmt.km(bars.map { it.km }.average())), size = 12, color = p.muted, modifier = Modifier.weight(1f))
+        Txt(stringResource(R.string.total_7_days, Fmt.km(bars.sumOf { it.km })), size = 12, color = p.muted)
     }
 }
 
@@ -230,22 +362,22 @@ private fun DayBars(trips: List<app.plumen.db.Trip>) {
  * One week as a card: week badge, dates, small facts (trips, consumption, cost, categories) and a
  * bar per weekday (busiest day gold). Open, it lists the trips by day as a small timeline.
  */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 private fun WeekCard(
-    w: app.plumen.domain.WeekGroup<WeekItem>, isOpen: Boolean, shown: List<app.plumen.db.Trip>, charges: List<app.plumen.db.Charge>,
-    settings: app.plumen.data.AppSettings, history: List<app.plumen.db.Trip>, onToggle: () -> Unit, onTrip: (TripGroup) -> Unit,
+    w: app.plumen.domain.WeekGroup<TripGroup>, month: YearMonth, context: TripsContext, isOpen: Boolean, onToggle: () -> Unit,
+    jump: LocalDate?, onJumped: () -> Unit, onTrip: (TripGroup) -> Unit,
 ) {
-    val groups = w.items.filterIsInstance<TripItem>().map { it.g }
-    val st = remember(w, shown, charges, settings) {
-        Stats.period(shown, charges, w.from, w.to.plusDays(1), app.plumen.domain.Pricing.typical(settings), settings.fuelPrice)
-    }
-    val perDay = remember(w) { (0L..6L).map { d -> val day = w.from.plusDays(d); groups.filter { Stats.date(it.startTs) == day }.sumOf { it.distanceKm } } }
+    val groups = w.items
+    val st = remember(w, context) { context.stats(groups) }
+    val perDay = remember(w) { (0L..6L).map { d -> groups.filter { TripMonths.day(it) == w.from.plusDays(d) }.sumOf { it.distanceKm } } }
+    val (from, to) = TripMonths.shownDays(w, month, context.today)
     WeekCardShell(
-        w.week, w.from, w.to, isOpen, onToggle,
-        total = Fmt.km(groups.sumOf { it.distanceKm }), perDay = perDay,
+        w.week, from, to, isOpen, onToggle,
+        total = Fmt.km(st.distanceKm), perDay = perDay,
         chips = {
             WeekChip(tripsText(groups.size))
-            (st.kwhPer100?.let { Fmt.approx(st.kwhEstimated, Fmt.n(it, 1) + " kWh/100") } ?: st.lPer100?.let { Fmt.n(it, 1) + " L/100" })?.let { WeekChip(it) }
+            consumption(st).takeIf { it.first != "–" }?.let { WeekChip(it.first + " " + it.second) }
             if (st.hasCost) WeekChip(Fmt.euro(st.cost))
         },
         below = {
@@ -257,9 +389,17 @@ private fun WeekCard(
             }
         },
     ) {
-        groups.groupBy { Stats.date(it.startTs) }.forEach { (day, list) ->
-            DayLabel(day)
-            list.forEach { g -> TripRow(g, history) { onTrip(g) } }
+        groups.groupBy { TripMonths.day(it) }.forEach { (day, list) ->
+            val here = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
+            val density = androidx.compose.ui.platform.LocalDensity.current
+            if (day == jump) LaunchedEffect(day) {
+                // Only once month and week have opened, and with room for the trips below the day.
+                kotlinx.coroutines.delay(420)
+                here.bringIntoView(with(density) { androidx.compose.ui.geometry.Rect(0f, 0f, 1f, 260.dp.toPx()) })
+                onJumped()
+            }
+            Box(Modifier.bringIntoViewRequester(here)) { DayLabel(day) }
+            list.forEach { g -> TripRow(g, context.history) { onTrip(g) } }
         }
     }
 }

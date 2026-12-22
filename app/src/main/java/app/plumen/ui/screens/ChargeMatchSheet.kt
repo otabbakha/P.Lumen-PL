@@ -124,12 +124,12 @@ internal fun MatchSheet(m: MatchUi, vm: MainViewModel) {
     }
 }
 
-private fun change(before: String, after: String, unit: String) = if (before == after) "$after $unit" else "$before → $after $unit"
+internal fun change(before: String, after: String, unit: String) = if (before == after) "$after $unit" else "$before → $after $unit"
 
 private fun day(c: Charge): String = Stats.date(c.startTs).let { d -> Fmt.weekday(d) + ", " + if (d.year == LocalDate.now().year) Fmt.shortDate(d) else Fmt.date(d) }
 
 @Composable
-private fun Tick(on: Boolean) {
+internal fun Tick(on: Boolean) {
     val p = P.c
     val shape = RoundedCornerShape(6.dp)
     Box(Modifier.size(20.dp).then(if (on) Modifier.background(p.active, shape) else Modifier.border(2.dp, p.muted, shape)), contentAlignment = Alignment.Center) {

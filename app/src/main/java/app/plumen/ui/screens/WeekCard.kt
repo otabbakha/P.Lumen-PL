@@ -63,7 +63,7 @@ internal fun WeekCardShell(
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.Top) {
                     Column(Modifier.weight(1f)) {
-                        Txt(Fmt.shortDate(from) + " – " + Fmt.shortDate(to), size = 15, weight = FontWeight.SemiBold, maxLines = 1)
+                        Txt(if (from == to) Fmt.shortDate(from) else Fmt.shortDate(from) + " – " + Fmt.shortDate(to), size = 15, weight = FontWeight.SemiBold, maxLines = 1)
                         Spacer(Modifier.height(5.dp))
                         ChipFlow { chips() }
                     }
@@ -86,16 +86,7 @@ internal fun WeekCardShell(
                 below?.invoke()
             }
         }
-        // Opens and closes softly: the card grows/shrinks and the content fades in/out.
-        androidx.compose.animation.AnimatedVisibility(
-            isOpen,
-            enter = androidx.compose.animation.expandVertically(androidx.compose.animation.core.tween(350, easing = androidx.compose.animation.core.FastOutSlowInEasing)) +
-                androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(300, delayMillis = 60)),
-            exit = androidx.compose.animation.shrinkVertically(androidx.compose.animation.core.tween(300, easing = androidx.compose.animation.core.FastOutSlowInEasing)) +
-                androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(200)),
-        ) {
-            Column(Modifier.padding(start = 12.dp, end = 12.dp, bottom = 6.dp)) { body() }
-        }
+        app.plumen.ui.Unfold(isOpen) { Column(Modifier.padding(start = 12.dp, end = 12.dp, bottom = 6.dp)) { body() } }
     }
 }
 

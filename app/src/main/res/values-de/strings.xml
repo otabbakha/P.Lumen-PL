@@ -103,9 +103,7 @@
     <string name="week_short">KW %1$d</string>
     <string name="n_cycles">%1$d Zyklen</string>
     <string name="vs_estimate">%1$s ggü. Schätzung</string>
-    <string name="km_per_day">Kilometer pro Tag</string>
     <string name="avg_per_day">Ø %1$s pro Tag</string>
-    <string name="total_14_days">%1$s in 14 Tagen</string>
     <string name="all">Alle</string>
     <string name="no_trips">Noch keine Fahrten.</string>
     <string name="import_history">Fahrtenverlauf importieren</string>
@@ -910,4 +908,29 @@
     <string name="size_note_own">Die kWh sind mit der von dir eingetragenen Akkugröße berechnet (%1$s).</string>
     <string name="size_note_nominal">Die kWh sind mit der Nenngröße des Akkus berechnet (%1$s), bis die nutzbare Größe gemessen ist.</string>
     <string name="versus_note">Seit der Ladung zählt auch Verbrauch im Stand mit, zum Beispiel beim Vorheizen. Dein Schnitt zählt nur Fahrten.</string>
+    <string name="last_driving_day">Letzter Fahrtag</string>
+    <string name="last_7_days">Letzte 7 Tage</string>
+    <string name="total_7_days">%1$s in 7 Tagen</string>
+    <string name="one_driving_day">1 Fahrtag</string>
+    <string name="n_driving_days">%1$d Fahrtage</string>
+    <string name="all_trips">Alle Fahrten</string>
+    <string name="by_year_month">%1$s · nach Jahr und Monat</string>
+    <string name="no_trips_month">Keine Fahrten</string>
+    <string name="no_trips_filter">Keine Fahrten mit diesem Filter.</string>
+    <string name="filter_export">Filter und Export</string>
+    <string name="export_shown">Angezeigtes exportieren</string>
+    <string name="this_month">Dieser Monat</string>
+    <string name="this_year">Dieses Jahr</string>
+    <string name="recalc_title">Alte geschätzte Fahrten umrechnen</string>
+    <string name="recalc_sub">Gemessene nutzbare Größe %1$s</string>
+    <string name="recalc_explain">Diese Fahrten wurden mit einer anderen Akkugröße geschätzt, meist mit %1$s. Die gemessene nutzbare Größe beträgt %2$s. Nur die Monate mit Haken ändern sich.</string>
+    <string name="recalc_scaled">≈ = Fahrten ohne Wert von Stellantis; für sie gilt nutzbare Größe ÷ Nenngröße.</string>
+    <string name="recalc_stays">Bleibt unverändert</string>
+    <string name="recalc_measured">Von Stellantis gemessen</string>
+    <string name="recalc_no_level">Akkustand am Start oder Ende fehlt, z. B. aus dem Dashboard importiert</string>
+    <string name="recalc_note">Vorher wird eine Sicherung gespeichert. Die gemessene Größe ist ein Winterwert; für Sommerfahrten ist sie eine Näherung. Strecken, Zeiten und Akkustände bleiben; nur die kWh ändern sich und damit Verbrauch und Kosten.</string>
+    <string name="recalc_done">%1$d Fahrten umgerechnet</string>
+    <string name="recalc_done_one">1 Fahrt umgerechnet</string>
+    <string name="recalc_changed">Einige Fahrten haben sich inzwischen geändert. Es wurde nichts gespeichert. Bitte prüfe die neue Vorschau.</string>
+    <string name="log_trips_recalculated">Alte geschätzte Fahrten umgerechnet · %1$s</string>
 </resources>

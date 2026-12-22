@@ -59,6 +59,7 @@ object TripMerge {
                 // Says where the energy came from: SocLog does not recalculate "live" values (see Trip.source).
                 source = if (share != null) f.source else t.source,
                 socEntry = if (share != null) f.socEntry else t.socEntry,
+                packKwh = if (share != null) f.packKwh else t.packKwh,
             )
             out.takeIf { it != t }
         }

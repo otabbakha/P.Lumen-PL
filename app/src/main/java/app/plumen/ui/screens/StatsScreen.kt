@@ -60,7 +60,9 @@ import app.plumen.ui.SectionLabel
 import app.plumen.ui.Sheet
 import app.plumen.ui.StatTile
 import app.plumen.ui.TileGrid
+import app.plumen.ui.Picker
 import app.plumen.ui.Txt
+import app.plumen.ui.Unfold
 import app.plumen.ui.BottomBarSpace
 import java.time.LocalDate
 
@@ -119,7 +121,7 @@ fun StatsScreen(vm: MainViewModel, again: kotlinx.coroutines.flow.Flow<*>) {
                 VersusLine(km, null, per100, remember(trips, from, per100) { per100?.let { Stats.versusOwn(trips, from, it, status?.outsideTemp, fuel = true) } })
                 Spacer(Modifier.height(12.dp))
                 MoreButton(moreSince) { moreSince = !moreSince }
-                if (moreSince) {
+                Unfold(moreSince) {
                     Spacer(Modifier.height(4.dp))
                     StatLine(Ic.calendar, stringResource(R.string.refuelled_at), last?.let { Fmt.dateTime(it.startTs) } ?: stringResource(R.string.no_refuel_yet))
                     Divider()
@@ -143,7 +145,7 @@ fun StatsScreen(vm: MainViewModel, again: kotlinx.coroutines.flow.Flow<*>) {
                 )
                 Spacer(Modifier.height(12.dp))
                 MoreButton(moreSince) { moreSince = !moreSince }
-                if (moreSince) {
+                Unfold(moreSince) {
                     Spacer(Modifier.height(4.dp))
                     StatLine(Ic.calendar, stringResource(R.string.charged_at), since.charge?.let { Fmt.dateTime(it.endTs ?: it.startTs) } ?: stringResource(R.string.no_charge_yet))
                     Divider()
@@ -173,14 +175,14 @@ fun StatsScreen(vm: MainViewModel, again: kotlinx.coroutines.flow.Flow<*>) {
         Card {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 val allYears = stringResource(R.string.all_years)
-                Picker(if (year == 0) allYears else year.toString(), listOf(0 to allYears) + years.map { it to it.toString() }, Modifier.weight(1f)) { y ->
+                Picker(year, listOf(0 to allYears) + years.map { it to it.toString() }, Modifier.weight(1f)) { y ->
                     year = y
                     if (y == 0) month = 0
                     if (y == today.year && month > today.monthValue) month = today.monthValue
                 }
                 if (year != 0) {
                     val months = (1..(if (year == today.year) today.monthValue else 12)).reversed().map { it to Fmt.monthName(it) }
-                    Picker(if (month == 0) stringResource(R.string.whole_year) else Fmt.monthName(month), listOf(0 to stringResource(R.string.whole_year)) + months, Modifier.weight(1f)) { month = it }
+                    Picker(month, listOf(0 to stringResource(R.string.whole_year)) + months, Modifier.weight(1f)) { month = it }
                 }
             }
             val (from, toDate) = when {
@@ -206,7 +208,7 @@ fun StatsScreen(vm: MainViewModel, again: kotlinx.coroutines.flow.Flow<*>) {
             }
             Spacer(Modifier.height(14.dp))
             MoreButton(more) { more = !more }
-            if (more) {
+            Unfold(more) {
                 Spacer(Modifier.height(4.dp))
                 if (combustion) StatLine(Ic.fuel, stringResource(R.string.fuel_used), Fmt.litres(st.fuelL))
                 else StatLine(Ic.bolt, stringResource(R.string.kwh_used), Fmt.kwh(st.kwh, 0))
@@ -252,6 +254,7 @@ private fun EstimateSheet(cycles: List<Cycle>, trips: List<app.plumen.db.Trip>, 
 @Composable
 private fun MoreButton(open: Boolean, onClick: () -> Unit) {
     val p = P.c
+    val turn by androidx.compose.animation.core.animateFloatAsState(if (open) 180f else 0f, androidx.compose.animation.core.tween(300), label = "chevron")
     val shape = RoundedCornerShape(12.dp)
     val interaction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
     Row(
@@ -260,7 +263,7 @@ private fun MoreButton(open: Boolean, onClick: () -> Unit) {
     ) {
         Txt(stringResource(if (open) R.string.less else R.string.more), size = 15, weight = FontWeight.Medium)
         Spacer(Modifier.width(8.dp))
-        Icon(Ic.down, null, tint = p.muted, modifier = Modifier.size(16.dp).rotate(if (open) 180f else 0f))
+        Icon(Ic.down, null, tint = p.muted, modifier = Modifier.size(16.dp).rotate(turn))
     }
 }
 
@@ -483,10 +486,10 @@ private fun CyclesYear(cycles: List<Cycle>, trips: List<app.plumen.db.Trip>, tod
     var a by remember { mutableIntStateOf(years.first()) }
     var b by remember { mutableStateOf<Int?>(null) }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Picker(a.toString(), years.map { it to it.toString() }, Modifier.weight(1f)) { a = it; if (b == it) b = null }
+        Picker(a, years.map { it to it.toString() }, Modifier.weight(1f)) { a = it; if (b == it) b = null }
         Txt(stringResource(R.string.versus), size = 13, color = p.muted)
         val others = years.filter { it != a }
-        Picker(b?.toString() ?: stringResource(R.string.no_second_year), listOf<Pair<Int?, String>>(null to stringResource(R.string.no_second_year)) + others.map { it to it.toString() }, Modifier.weight(1f)) { b = it }
+        Picker(b, listOf<Pair<Int?, String>>(null to stringResource(R.string.no_second_year)) + others.map { it to it.toString() }, Modifier.weight(1f)) { b = it }
     }
     Spacer(Modifier.height(12.dp))
     fun yr(y: Int) = LocalDate.of(y, 1, 1) to LocalDate.of(y + 1, 1, 1)
@@ -557,7 +560,7 @@ private fun BigFigure(icon: androidx.compose.ui.graphics.vector.ImageVector, lab
 
 /** One of the three numbers since the last charge; [sub] stands small below it. */
 @Composable
-private fun SinceFigure(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, value: String, unit: String, modifier: Modifier, sub: String? = null) {
+internal fun SinceFigure(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, value: String, unit: String, modifier: Modifier, sub: String? = null) {
     val p = P.c
     Column(modifier) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -610,20 +613,6 @@ private fun VersusLine(km: Double, socUsed: Double?, per100: Double?, v: app.plu
 @Composable
 private fun StatLine(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, value: String) =
     ListRow(icon, label, value = value, valueColor = P.c.text, chevron = false)
-
-/** Bordered selector that opens a short list (year, month). */
-@Composable
-private fun <T> Picker(text: String, options: List<Pair<T, String>>, modifier: Modifier = Modifier, onPick: (T) -> Unit) {
-    var open by remember { mutableStateOf(false) }
-    Box(modifier) {
-        PButton(text, Modifier.fillMaxWidth(), icon = Ic.down, selected = open) { open = true }
-        androidx.compose.material3.DropdownMenu(open, { open = false }, containerColor = P.c.card) {
-            options.forEach { (v, label) ->
-                androidx.compose.material3.DropdownMenuItem(text = { Txt(label, size = 15) }, onClick = { open = false; onPick(v) })
-            }
-        }
-    }
-}
 
 /** Category colours, the same everywhere: private grey, tax blue, business green. */
 @Composable
