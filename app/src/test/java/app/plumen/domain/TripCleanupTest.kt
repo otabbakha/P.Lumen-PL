@@ -72,9 +72,33 @@ class TripCleanupTest {
         assertTrue(t.kwhEstimated)
     }
 
-    @Test fun partOfTheEnergyIsNotTakenOver() {
-        val t = after(listOf(cloud(1, 10_000, 12_500, 36.8), live(2, 10_020, 11_000, 16.0, 4.0), live(3, 11_300, 12_480, 20.6))).single()
-        assertNull(t.kwh)
+    @Test fun groupStaysWhenAnEnergyValueWouldBeLost() {
+        fun stays(trips: List<Trip>) {
+            assertEquals(trips.count { it.source == "live" }, TripCleanup.plan(trips).leftAlone)
+            assertEquals(trips, after(trips))
+        }
+        // Only one of the two has a value.
+        stays(listOf(cloud(1, 10_000, 12_500, 36.8), live(2, 10_020, 11_000, 16.0, 4.0), live(3, 11_300, 12_480, 20.6)))
+        // Nothing is left for the second trip after the measured value of the first.
+        stays(listOf(cloud(1, 10_000, 11_000, 18.0, 9.0), cloud(2, 11_200, 12_500, 18.8), live(3, 10_020, 12_510, 36.7, 8.3)))
+        // Fuel is not shared out.
+        stays(listOf(cloud(1, 10_000, 11_000, 18.0), cloud(2, 11_200, 12_500, 18.8), live(3, 10_020, 12_510, 36.7).copy(fuelL = 2.0)))
+    }
+
+    @Test fun fuelIsTakenOver() {
+        assertEquals(2.0, after(listOf(cloud(1, 10_000, 12_500, 36.8), live(2, 10_020, 12_510, 36.7).copy(fuelL = 2.0))).single().fuelL!!, 1e-9)
+    }
+
+    @Test fun withoutMileageTheTimeDecidesWhatIsAPart() {
+        val whole = cloud(2, 10_000, 12_500, 36.8)
+        assertEquals(listOf(2L), after(listOf(cloud(1, 11_000, 12_000, 12.0), whole)).map { it.id })
+        // Sticks out by more than 5 minutes: not a part, both stay.
+        val out = listOf(cloud(1, 11_500, 12_900, 12.0), whole)
+        assertEquals(1, TripCleanup.plan(out).leftAlone)
+        assertEquals(out, after(out))
+        // A known mileage outside of the whole trip: both stay as well.
+        val odo = listOf(cloud(1, 11_000, 12_000, 12.0).copy(startOdo = 500.0, endOdo = 512.0), whole.copy(startOdo = 100.0, endOdo = 136.8))
+        assertEquals(odo, after(odo))
     }
 
     @Test fun otherKilometresStay() {

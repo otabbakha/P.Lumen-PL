@@ -10,14 +10,14 @@ import app.plumen.db.TripCategory
  *
  * Trips from the history ("cloud") stay, and of a half and a whole one the whole one. They take
  * over what they lack: energy (shared by kilometres, marked as estimated), battery levels,
- * temperature, positions, and Tax or Business. Where the kilometres or the category disagree, the
- * whole group stays as it is and is only counted. Nothing here changes the database.
+ * temperature, positions, and Tax or Business. Where the kilometres or the category disagree, or an
+ * energy value could not be taken over, the whole group stays as it is and is only counted. Nothing here changes the database.
  */
 object TripCleanup {
     /**
      * @property delete the doubles
      * @property update trips that stay and take something over
-     * @property leftAlone doubles that stay because kilometres or category differ
+     * @property leftAlone doubles that stay because kilometres, consumption or category do not match
      * @property energy trips that get an energy value, [category] trips that get Tax or Business
      */
     data class Plan(val delete: List<Trip> = emptyList(), val update: List<Trip> = emptyList(), val leftAlone: Int = 0, val energy: Int = 0, val category: Int = 0) {
@@ -74,6 +74,10 @@ object TripCleanup {
                 ?: inside.takeIf { it.isNotEmpty() && TripMerge.sameKm(listOf(k), it) }
             if (from == null) listOf(k) else fill(listOf(k), from)
         }
+        // A value of the other log that finds no place would be lost with it: then nothing is touched.
+        // Pieces from the history itself are only earlier states of the whole trip.
+        fun lost(value: (Trip) -> Double?) = live.any { l -> value(l) != null && out.any { TripMerge.sameTime(it, l) && value(it) == null } }
+        if (lost { it.kwh } || lost { it.fuelL }) return left
         val filled = out.indices.count { keep[it].kwh == null && out[it].kwh != null }
         out = out.mapIndexed { i, k -> k.copy(category = category[i]) }
         return Plan(gone, out.filterIndexed { i, k -> k != keep[i] }, 0, filled, out.indices.count { keep[it].category != out[it].category })

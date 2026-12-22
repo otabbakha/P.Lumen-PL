@@ -242,11 +242,11 @@ internal fun CleanupSheet(c: CleanupUi, vm: MainViewModel) {
             }
         }
         Spacer(Modifier.height(16.dp))
-        Step(3, stringResource(R.string.dup_step_confirm), done = false, current = false)
+        val n = plan?.delete?.size ?: 0
+        Step(3, stringResource(R.string.dup_step_confirm), done = false, current = n > 0)
         Spacer(Modifier.height(8.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             PButton(stringResource(R.string.cancel), Modifier.weight(1f)) { vm.closeCleanup() }
-            val n = plan?.delete?.size ?: 0
             PButton(
                 if (n == 1) stringResource(R.string.dup_delete_one) else stringResource(R.string.dup_delete, n),
                 Modifier.weight(1.4f), selected = n > 0, enabled = n > 0 && !c.busy, busy = plan != null && c.busy,
