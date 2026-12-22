@@ -107,7 +107,9 @@
     <string name="all">Alle</string>
     <string name="no_trips">Noch keine Fahrten.</string>
     <string name="import_history">Fahrtenverlauf importieren</string>
-    <string name="n_merged">%1$d Fahrten zusammengefasst</string>
+    <string name="vs_usual">%1$s ggü. üblich</string>
+    <string name="as_usual">wie üblich</string>
+    <string name="week_abbr">KW</string>
     <string name="merged_hint">%1$d Fahrten mit kurzen Pausen, als eine angezeigt:</string>
     <string name="refuel">Tankung</string>
     <string name="charging_session">Ladung</string>

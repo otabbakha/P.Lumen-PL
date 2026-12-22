@@ -108,7 +108,9 @@
     <string name="all">All</string>
     <string name="no_trips">No trips yet.</string>
     <string name="import_history">Import trip history</string>
-    <string name="n_merged">%1$d trips merged</string>
+    <string name="vs_usual">%1$s vs usual</string>
+    <string name="as_usual">as usual</string>
+    <string name="week_abbr">WK</string>
     <string name="merged_hint">%1$d trips with short pauses, shown as one:</string>
     <string name="refuel">Refuel</string>
     <string name="charging_session">Charging</string>

@@ -107,7 +107,9 @@
     <string name="all">Tous</string>
     <string name="no_trips">Aucun trajet pour l\'instant.</string>
     <string name="import_history">Importer l\'historique des trajets</string>
-    <string name="n_merged">%1$d trajets regroupés</string>
+    <string name="vs_usual">%1$s vs habitude</string>
+    <string name="as_usual">comme d’habitude</string>
+    <string name="week_abbr">SEM.</string>
     <string name="merged_hint">%1$d trajets avec de courtes pauses, affichés comme un seul :</string>
     <string name="refuel">Plein</string>
     <string name="charging_session">Recharge</string>

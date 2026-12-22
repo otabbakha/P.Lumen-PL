@@ -629,7 +629,7 @@ fun categoryLabel(c: TripCategory): String = stringResource(
 
 /** Split of the distance by category; tap a segment for its numbers. */
 @Composable
-private fun CategoryBar(byCategory: Map<TripCategory, Double>) {
+internal fun CategoryBar(byCategory: Map<TripCategory, Double>) {
     val p = P.c
     val total = byCategory.values.sum().takeIf { it > 0 } ?: return
     var picked by remember { mutableStateOf<TripCategory?>(null) }
