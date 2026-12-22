@@ -1,5 +1,6 @@
 package app.plumen.domain
 
+import app.plumen.core.isoDurationSeconds
 import kotlin.math.max
 import kotlin.math.min
 
