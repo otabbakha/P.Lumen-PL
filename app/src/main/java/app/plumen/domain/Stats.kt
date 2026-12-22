@@ -160,7 +160,7 @@ object Stats {
 
     /** Charge-to-charge cycles, newest first. The running cycle ends "now" with the current state of charge. */
     fun cycles(trips: List<Trip>, charges: List<Charge>, socNow: Double?, capacityKwh: Double?, now: Long, odoNow: Double? = null): List<Cycle> {
-        val asc = charges.filter { it.kind == "charge" && it.endTs != null }.sortedBy { it.startTs }
+        val asc = charges.filter { it.kind == "charge" && it.endTs != null && charged(it) }.sortedBy { it.startTs }
         return asc.mapIndexed { i, c ->
             val next = asc.getOrNull(i + 1)
             val from = c.endTs ?: c.startTs

@@ -123,11 +123,10 @@ class Chargers(private val http: OkHttpClient) {
     }
 
     companion object {
-        /** Main Overpass server first, then public mirrors listed on the OpenStreetMap wiki. */
+        /** Main Overpass server first, then a public mirror listed on the OpenStreetMap wiki. */
         private val SERVERS = listOf(
             "https://overpass-api.de/api/interpreter",
             "https://overpass.private.coffee/api/interpreter",
-            "https://ovp.dresel.systems/api/interpreter",
         )
         /** The servers refuse apps that do not say who they are, so with the project page as contact. */
         private val UA get() = "P.Lumen/" + app.plumen.BuildConfig.VERSION_NAME + " (+https://github.com/otabbakha/P.Lumen-PL)"

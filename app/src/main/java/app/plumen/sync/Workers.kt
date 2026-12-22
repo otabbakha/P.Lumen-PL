@@ -37,6 +37,8 @@ class ChargeWatchWorker(ctx: Context, params: WorkerParameters) : CoroutineWorke
         // After a command, wait here for the car's answer: with the phone asleep, a new job could come hours later.
         var rounds = 0
         while (next != null && next.awaitCar && rounds++ < 3) {
+            // Before waiting: if Android ends this job meanwhile, the alarm still brings the next check.
+            ChargeAlarm.set(applicationContext, next.alarmAt)
             kotlinx.coroutines.delay(next.delaySec * 1000)
             next = repo.chargeWatchTick()
         }
