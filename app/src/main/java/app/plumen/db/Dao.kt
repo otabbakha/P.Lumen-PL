@@ -4,6 +4,7 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Transaction
 import androidx.room.Update
 import androidx.room.Upsert
 import kotlinx.coroutines.flow.Flow
@@ -79,11 +80,18 @@ interface ChargeDao {
 
 @Dao
 interface AlertDao {
-    @Query("SELECT * FROM alerts WHERE vehicleId = :vehicleId AND active = 1 ORDER BY firstSeen DESC")
-    fun observeActive(vehicleId: String): Flow<List<VehicleAlert>>
+    @Query("SELECT * FROM alerts WHERE vehicleId = :vehicleId ORDER BY active DESC, since DESC, firstSeen DESC")
+    fun observe(vehicleId: String): Flow<List<VehicleAlert>>
 
-    @Query("SELECT `key` FROM alerts WHERE vehicleId = :vehicleId")
-    suspend fun knownKeys(vehicleId: String): List<String>
+    @Query("SELECT * FROM alerts WHERE vehicleId = :vehicleId")
+    suspend fun all(vehicleId: String): List<VehicleAlert>
+
+    /** [alerts] is what the car reports now; everything else is over. */
+    @Transaction
+    suspend fun replace(vehicleId: String, alerts: List<VehicleAlert>) {
+        deactivateAll(vehicleId)
+        alerts.forEach { upsert(it) }
+    }
 
     @Query("UPDATE alerts SET active = 0 WHERE vehicleId = :vehicleId")
     suspend fun deactivateAll(vehicleId: String)

@@ -25,6 +25,7 @@ import app.plumen.db.Charge
 import app.plumen.db.KeyValue
 import app.plumen.db.Trip
 import app.plumen.db.VehicleAlert
+import app.plumen.domain.CarAlerts
 import app.plumen.domain.ChargeCalc
 import app.plumen.domain.ChargeDedupe
 import app.plumen.domain.ChargeGuard
@@ -88,7 +89,7 @@ data class LimitHold(val plugAt: Long, val delayed: Boolean, val hour: Int? = nu
  * Single source of truth: talks to the cloud, keeps the database up to date and exposes state.
  * Polling cadence (≈ 1/8 of what the HA integration does): parked every 15 min (Android minimum),
  * charging every 2 min (see ChargeGuard); trip history hourly and 15 min after parking;
- * maintenance every 6 h, alerts every 30 min.
+ * maintenance every 6 h, alerts with every background run.
  */
 class Repository(
     private val ctx: Context,
@@ -465,8 +466,8 @@ class Repository(
             if (vehicle == null) refreshVehicles()
             val raw = api.status(vehicleId)
             val s = settings.value
-            val new = StatusParser.parse(raw, now, s.kwhCorrection, s.batteryKwh.takeIf { it > 0 })
             val prev = _status.value
+            val new = StatusParser.parse(raw, now, s.kwhCorrection, s.batteryKwh.takeIf { it > 0 }, prev)
             val changed = keepRaw(RawKind.STATUS, vehicleId, raw, now)
             putKv("status:$vehicleId", AppJson.encodeToString(VehicleStatus.serializer(), new))
             _status.value = new
@@ -475,11 +476,11 @@ class Repository(
             _lastError.value = null
             runCatching { recordSoc(new, raw, now) }
             trackCharging(prev, new, now)
-            if (prev?.moving == true && !new.moving) putKv("park_at:$vehicleId", now.toString())
+            if (prev?.inUse == true && !new.inUse) putKv("park_at:$vehicleId", now.toString())
             runCatching { rightsIfStale() }
             Live.after(ctx, this, prev, new, now)
             if (force || now - (kv("maint_at:$vehicleId")?.toLongOrNull() ?: 0) > 6 * 3600) part(LogText.MAINTENANCE) { refreshMaintenance(now) }
-            if (force || now - (kv("alerts_at:$vehicleId")?.toLongOrNull() ?: 0) > 1800) part(LogText.ALERTS) { refreshAlerts(now) }
+            if (force || now - (kv("alerts_at:$vehicleId")?.toLongOrNull() ?: 0) > 600) part(LogText.ALERTS) { refreshAlerts(now) }
             val parkAt = kv("park_at:$vehicleId")?.toLongOrNull() ?: 0
             val lastImport = kv("import_at:$vehicleId")?.toLongOrNull() ?: 0
             suspend fun lastEnd() = db.trips().since(vehicleId, now - 7 * 86400).mapNotNull { it.endOdo }.maxOrNull()
@@ -509,9 +510,16 @@ class Repository(
 
     /** One of the smaller requests; the rest of the fetch goes on without it. */
     private suspend fun part(what: LogText, block: suspend () -> Unit) {
-        try { block() }
-        catch (e: kotlinx.coroutines.CancellationException) { throw e }
-        catch (e: Exception) { AppLog.add(LogEvent.PART_FAILED, what.arg, AppLog.reason(e)) }
+        val key = "part_failed:${what.name}:$vehicleId"
+        try {
+            block()
+            if (!kv(key).isNullOrEmpty()) putKv(key, "")
+        } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+        catch (e: Exception) {
+            AppLog.add(LogEvent.PART_FAILED, what.arg, AppLog.reason(e))
+            // For the problem report; only the kind of error, its text could name the car.
+            putKv(key, (e as? app.plumen.api.ApiException)?.let { "HTTP ${it.code}" } ?: e.javaClass.simpleName)
+        }
     }
 
     private fun logStatus(s: VehicleStatus, raw: JsonElement, changed: Boolean) {
@@ -707,23 +715,16 @@ class Repository(
         if (!soon) db.kv().delete("maint_notified:$vehicleId")
     }
 
-    /** Alerts: the shape for every model is not known, so this reads them defensively. */
     private suspend fun refreshAlerts(now: Long) {
         val j = api.alerts(vehicleId)
         keepRaw(RawKind.ALERTS, vehicleId, j, now)
         putKv("alerts_at:$vehicleId", now.toString())
-        val list = j.obj("_embedded").arr("alerts") ?: (j as? JsonArray) ?: JsonArray(emptyList())
-        val known = db.alerts().knownKeys(vehicleId).toSet()
-        db.alerts().deactivateAll(vehicleId)
-        list.forEach { x ->
-            val o = x as? JsonObject ?: return@forEach
-            val text = (o.str("message") ?: o.str("label") ?: o.str("description") ?: o.str("type") ?: "Alert").take(140)
-            val key = vehicleId + ":" + (o.str("id") ?: o.str("type") ?: text).take(60)
-            val active = o.bool("active") ?: true
-            db.alerts().upsert(VehicleAlert(key, vehicleId, text, o.str("type").orEmpty(), active,
-                isoToEpoch(o.str("startedAt") ?: o.str("createdAt")), now))
-            if (active && key !in known && settings.value.notifyAlerts)
-                Notifier.show(ctx, Notifier.CH_ALERTS, 1000 + (key.hashCode() and 0xfff), ctx.getString(R.string.notif_alert_title), text)
+        val u = CarAlerts.update(j, vehicleId, db.alerts().all(vehicleId), now)
+        db.alerts().replace(vehicleId, u.alerts)
+        if (settings.value.notifyAlerts) for (a in u.news) {
+            val name = CarAlerts.name(a.type)?.let { ctx.getString(it) } ?: CarAlerts.plain(a.text)
+            Notifier.show(ctx, Notifier.CH_ALERTS, 1000 + (a.key.hashCode() and 0xfff), ctx.getString(R.string.notif_alert_title),
+                if (a.active) name else name + " · " + ctx.getString(R.string.alert_over))
         }
     }
 
@@ -886,7 +887,7 @@ class Repository(
         if (fresh == null) return@withLock if (connected) WatchNext(180, now + 900) else parked?.let { WatchNext(it - now, it) }
         var w = watch() ?: ChargeWatchState(startedAt = now)
         restoreAfterLimit(s, w, now)
-        if (s.moving) return@withLock WatchNext(60, now + 900)
+        if (s.inUse) return@withLock WatchNext(60, now + 900)
         if (!connected) {
             // Parked: look again for the cable, and for the last trip until the history has it complete.
             val recheck = kv("import_recheck:$vehicleId")?.toLongOrNull()?.takeIf { it > now }
@@ -1109,7 +1110,9 @@ class Repository(
     }
 
     private suspend fun loadFault() {
-        _commandFault.value = kv(FAULT)?.takeIf { it.isNotEmpty() }?.let { runCatching { AppJson.decodeFromString(CommandReport.serializer(), it) }.getOrNull() }
+        val f = kv(FAULT)?.takeIf { it.isNotEmpty() }?.let { runCatching { AppJson.decodeFromString(CommandReport.serializer(), it) }.getOrNull() }
+        if (f?.onlyInterim == true) putKv(FAULT, "")
+        _commandFault.value = f?.takeIf { !it.onlyInterim }
     }
 
     // ---------------- key/value helpers ----------------

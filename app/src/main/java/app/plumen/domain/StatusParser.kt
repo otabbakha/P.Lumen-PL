@@ -27,13 +27,14 @@ import kotlinx.serialization.json.putJsonObject
  * Corrections that are required for correct values (all verified on an e-2008):
  *  - kWh values are reported too small on some vehicles; factor 1.343 (HA integration issue #272).
  *  - SoH: `health.capacity` if present, otherwise `health.resistance`.
- *  - "moving" only counts if the ignition is not "Stop" and the reading is younger than 15 minutes.
+ *  - "moving" only counts as in [driving].
  *  - `battery.voltage` is the 12 V battery state of charge in %, not volts.
  */
 object StatusParser {
     const val KWH_FACTOR = 1.343
 
-    fun parse(j: JsonElement, now: Long, correction: KwhCorrection, nominalKwh: Double?): VehicleStatus {
+    /** [prev]: the reading before of the same car, to see whether it got on. */
+    fun parse(j: JsonElement, now: Long, correction: KwhCorrection, nominalKwh: Double?, prev: VehicleStatus? = null): VehicleStatus {
         val energies = (j.arr("energies") ?: j.arr("energy")) ?: JsonArray(emptyList())
         val el = energies.firstWith("type", "Electric")
         val fuel = energies.firstWith("type", "Fuel")
@@ -47,9 +48,13 @@ object StatusParser {
         val kinetic = j.obj("kinetic")
         val ignition = j.obj("ignition").str("type").orEmpty()
         val kinAt = isoToEpoch(kinetic.str("createdAt"))
-        val moving = kinetic.bool("moving") == true && ignition != "Stop" && (kinAt == null || now - kinAt < 900)
+        val updatedAt = isoToEpoch(el.str("updatedAt")) ?: isoToEpoch(j.str("updatedAt"))
+        val connected = ch.bool("plugged") == true || ch.str("status") == "InProgress"
         val coords = j.obj("lastPosition").obj("geometry").arr("coordinates")
         fun coord(i: Int) = (coords?.getOrNull(i) as? JsonPrimitive)?.contentOrNull?.toDoubleOrNull()
+        val odometer = j.obj("odometer").num("mileage")
+        val reportedAt = listOfNotNull(updatedAt, isoToEpoch(j.obj("ignition").str("createdAt"))).maxOrNull()
+        val moving = driving(kinetic.bool("moving"), kinAt, ignition, reportedAt, connected, ch.str("status") == "InProgress", wentOn(prev, reportedAt, odometer, coord(1), coord(0)), now)
         val ac = j.obj("preconditioning").obj("airConditioning")
 
         val capRaw = battery.obj("load").num("capacity")?.div(1000)
@@ -62,17 +67,19 @@ object StatusParser {
 
         return VehicleStatus(
             fetchedAt = now,
-            updatedAt = isoToEpoch(el.str("updatedAt")) ?: isoToEpoch(j.str("updatedAt")),
+            updatedAt = updatedAt,
             powertrain = powertrain,
             soc = el.num("level"),
             rangeElectricKm = el.num("autonomy"),
             fuelLevel = fuel.num("level"),
             rangeFuelKm = fuel.num("autonomy"),
-            odometerKm = j.obj("odometer").num("mileage"),
+            odometerKm = odometer,
             odometerAt = isoToEpoch(j.obj("odometer").str("createdAt")),
             moving = moving,
             movingAt = kinAt,
             ignition = ignition,
+            ignitionOn = ignition == "StartUp" && !connected && reportedAt != null && now - reportedAt < VehicleStatus.FRESH,
+            reportedAt = reportedAt,
             charging = ch.str("status") == "InProgress",
             plugged = ch.bool("plugged") == true,
             chargingMode = ch.str("chargingMode"),
@@ -93,6 +100,40 @@ object StatusParser {
             adBlueKm = findAdBlue(j),
             doorsLocked = doorsLocked(j),
         )
+    }
+
+    /**
+     * Drives: the car says that it moves, or its ignition is on and it is clearly somewhere else than
+     * in its report before ([wentOn]). Some cars send no "kinetic" at all while they drive; ignition
+     * on alone can also be a standing car, so it only counts as [VehicleStatus.ignitionOn].
+     * A reading older than [VehicleStatus.FRESH] says nothing, and neither does one of a car that
+     * charges. With the cable in, only a fresh [moving] counts: the cable state can lag behind. [moving]: null when the car did not say. [reportedAt]: the latest report of the car.
+     */
+    fun driving(moving: Boolean?, movingAt: Long?, ignition: String, reportedAt: Long?, connected: Boolean, charging: Boolean, wentOn: Boolean, now: Long): Boolean {
+        if (charging || ignition == "Stop") return false
+        fun fresh(t: Long?) = t != null && now - t < VehicleStatus.FRESH
+        if (connected) return moving == true && fresh(movingAt)
+        val started = ignition == "StartUp" && fresh(reportedAt)
+        return when (moving) {
+            true -> movingAt == null || fresh(movingAt) || started
+            false -> false
+            null -> started && wentOn
+        }
+    }
+
+    /**
+     * Whether the car got on since its report before, at most [VehicleStatus.FRESH] earlier: by mileage
+     * or by place (more than the position jumps while standing). The same report again says the same.
+     */
+    fun wentOn(prev: VehicleStatus?, reportedAt: Long?, odometerKm: Double?, latitude: Double?, longitude: Double?): Boolean {
+        val before = prev?.reportedAt ?: return false
+        val passed = (reportedAt ?: return false) - before
+        if (passed == 0L) return prev.moving
+        if (passed !in 1..VehicleStatus.FRESH) return false
+        val km = if (odometerKm != null && prev.odometerKm != null) odometerKm - prev.odometerKm else 0.0
+        val m = if (latitude != null && longitude != null && prev.latitude != null && prev.longitude != null)
+            MyPlaces.distanceM(prev.latitude, prev.longitude, latitude, longitude) else 0.0
+        return km > 0.2 || m > 200
     }
 
     /** The energy values of the battery exactly as reported; null when there are none. */

@@ -118,7 +118,7 @@ object Live {
         val vid = repo.vehicleId
 
         // battery low and not plugged in (evenings, optionally only at home)
-        if (s.remindLow && electric && soc != null && !connected && !new.moving && soc < s.remindLowPct && hour >= s.remindLowHour) {
+        if (s.remindLow && electric && soc != null && !connected && !new.inUse && soc < s.remindLowPct && hour >= s.remindLowHour) {
             val home = !s.remindLowHome || s.weatherPlace.isEmpty() || near(new.latitude, new.longitude, s.weatherLat, s.weatherLon, 5.0)
             if (home && repo.kv("rem_low:$vid") != today) {
                 repo.putKv("rem_low:$vid", today)
@@ -139,7 +139,7 @@ object Live {
         }
         // not locked 10 minutes after parking
         val parkAt = repo.kv("park_at:$vid")?.toLongOrNull()
-        if (s.remindUnlocked && new.doorsLocked == false && !new.moving && parkAt != null && now - parkAt >= 600 &&
+        if (s.remindUnlocked && new.doorsLocked == false && !new.inUse && parkAt != null && now - parkAt >= 600 &&
             repo.kv("rem_unlock:$vid") != parkAt.toString()) {
             repo.putKv("rem_unlock:$vid", parkAt.toString())
             Notifier.show(ctx, Notifier.CH_REMINDERS, ID_UNLOCKED, ctx.getString(R.string.rem_unlocked_title), ctx.getString(R.string.rem_unlocked_text),
@@ -147,7 +147,7 @@ object Live {
         }
         // frost in the morning
         val temp = repo.weather.value?.tempC ?: new.outsideTemp
-        if (s.remindFrost && electric && hour in 6..8 && temp != null && temp < 0.5 && !new.moving && repo.kv("rem_frost:$vid") != today) {
+        if (s.remindFrost && electric && hour in 6..8 && temp != null && temp < 0.5 && !new.inUse && repo.kv("rem_frost:$vid") != today) {
             repo.putKv("rem_frost:$vid", today)
             Notifier.show(ctx, Notifier.CH_REMINDERS, ID_FROST, ctx.getString(R.string.rem_frost_title, Fmt.n(temp, 0)), ctx.getString(R.string.rem_frost_text),
                 ctx.getString(R.string.action_climate_on) to action(ctx, Command.CLIMATE_ON, 14))
