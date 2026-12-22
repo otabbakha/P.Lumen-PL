@@ -1,0 +1,162 @@
+{
+ "sms": "AB12cd",
+ "pin": "1234",
+ "random": [
+  "00112233aabbccdd",
+  "0f1e2d3c4b5a69788796a5b4c3d2e1f0",
+  "cafebabe00112233445566778899aabb"
+ ],
+ "kiw": [
+  "b4e742231a30d9bf48b2663b7eb9e08efbdcd63dafa7789fbd1b260b6c44c48ea469fb3d12071ccc773387428344781d328a3e9ffb53626075a261c2a84b99b810e4568b78cacdbf3b2c79133c3c460e91636f2c2e14fa8392ec1f94801ffed780ec0ddf492862efbd8d6482c00a463d3e2904ae477da4f25b0b5f89170280c1",
+  "9f9ee000dadfcf304f33ffda2485e441ed4a62aee648797de317f4646e9707c927a8ce9f4c2464b4692d7758ce2d5aec9601828d290d56cd94f8b09cb29d0f2874dea57e5b5a83a1a96d9a7d50e8e8230410c22e830269fea11748ccb95f8b090d379de224cad4c9bed4a4cbb96081ce7f8125126593fe2d2cd532878157d41"
+ ],
+ "ms": [
+  "b3d5aab1fc0f9ffe472f6a4f5ab3a6afb4ab6b0f1fb013d6d36b6a950427fd24ac3251ba6edd18ce9ac7defd8bd9a478350a044feff571a7edb2ce51bbf8c2c4912381a6e342e30c84c517092c37bfe52f2b8b5593fa413aed144cbfc7ac70c60343f960bfb5936babdb148ebc7fc33c2cd5548d6735892fb02e83c9e3f56087",
+  "152832330e986d2cf950df54a1424fd86f9bb23e03ba5cafdca339b72daa5a04507e63f7d0ceb79fd5f965873da122687eb5e263c1e0a3f5a37e72a0343b62350bc36604668b26c67d81529e165e327b6171503364b8949ec24cfc1eb9d3d66b5e55a1b81b1f38a1ca81b9a5599fbe6b30102db11eee3640f5af26e901cb7941"
+ ],
+ "steps": [
+  {
+   "request": {
+    "action": "ActionSetup",
+    "mode": "activate",
+    "id": "",
+    "lastsync": "0",
+    "version": "Generator-1.0/0.2.11",
+    "macid": "bb8e981582b0f31353108fb020bead1c",
+    "code": "AB12cd"
+   },
+   "answer": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<ActionSetup><err>OK</err><Kfact>c6cb37f39d4aeada7d5452d9cfa6c586d109b716cd2624722590922c380245dfb9af8977fb9b039355fccfe85597ec364adce1a2709786a35c90cdd9ebd05ff0e82e47b31c08dd0c7ab87bd1569e1e27439d6240bddb7a836ce6164a29fd69bd4d9e23ee50984e270ba6efb61d72c187234df279566b70af9a52ba9469057e85</Kfact><Kiw>afa8013dc8fbbf10eabcb6462cb592ef0a59e4eb2ac9ac1c4993d5fb5039d29a33ea2ad9d7546f9e70d30398a50a0f028488b984d670b81da3bfa3a49025dd91f9f43b2eeb756b2fd99e1b1cf566ef9c6d1728f8717b72c49ae7a5b28baff9fb033c36aca2e736710bba076f0335cec94126397eee2aadea80242fb6ce9c887cae1b667ee66aea9bad827f907909458324eb59cc30f3cf38ced09dd3473ac027389daa4ecbcc776ac85d30bd1a20a51c301b94d3f5762e068f60147ad2328bb553a08050f4f42dd368d3a54cba426c95648d535b0441ab131eb42900a2f5cf517210dd694063ca4274274cf1a9c2d148a83fa8ea54c9dcd250a41886e592c8db63e2fd7b4b14a5b2b7e360127fed1db80bcba3b93035b43670452913cc8190f74a7811283dfc3ada6872ea833fffcd2b219dd29432f99a2ae119991da046501444392224441fcdc44ba15ccb01c9a91edb7018a7375b3e68eef56330f8abdec5f534acb582776a94dd960e82061a19dd5d00b946b1400d6fb13a6327af542314</Kiw><pinmode>1</pinmode></ActionSetup>"
+  },
+  {
+   "request": {
+    "action": "ActionFinalize",
+    "mode": "activate",
+    "id": "",
+    "lastsync": "0",
+    "version": "Generator-1.0/0.2.11",
+    "lang": "fr",
+    "ack": "",
+    "macid": "bb8e981582b0f31353108fb020bead1c",
+    "serial": "00112233aabbccdd/_/0f1e2d3c4b5a69788796a5b4c3d2e1f0",
+    "code": "AB12cd",
+    "Kma": "1ff7d04140d5f97ef961766ab9009f8c",
+    "pin": "1234",
+    "name": "Android SDK built for x86_64 / UNKNOWN",
+    "R0": "5118e357318eb6ffad60dfefb609adc2644974dcade4958b52dcce15e1f19ea7",
+    "R1": "a9032d0faccd7977d530484b5368c4dbc6c7c8964941a94a97a269c079c9f2ea",
+    "R2": "a9032d0faccd7977d530484b5368c4dbc6c7c8964941a94a97a269c079c9f2ea"
+   },
+   "answer": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<ActionFinalize><err>OK</err><id>4711</id><K0>53cfdac4f7b84129804db2f2961bc295</K0><K1>0aff5a91e497607283996c3873eddd8e</K1><s_n>1</s_n><Tsync>1797949486</Tsync><s_id>77</s_id><ms_n>1</ms_n><ms_id>5</ms_id><ms_key>1932356dd87f888d2c0edc0095b15c75d637663f00ad7c286c6b4ab94132bda93befdf381713233f2e2bcbbf305e4c948e270dd904bf4596327600ab2c2f535689397216b377a3759e8fdfa27d089cea8042c47b35a8232b7c026fa81c9fb06012aad4ec15a3abaa0cf7926f3adeb993a80b5fefa306d5be2c4a11263b568f7ac236580c1765eae98fe54e3564b0c7815b2c074cb1e24a91d04012b468f5c7f8f992f0a1211ec9685b0828f8ed66d3c2b924b97fa87e9c4c2a00ae97cd3899b026ccbbc708542962735bc718939f941483386ca0d68a79bc410e8b4dfb6f70b66d839936e25c2f3b6dca25e2c61f317723c1b73217a99cf7f504a5cdfa5276cc46db4d4134e3e8868060fccd3fb8d8671be456d73f4b7d8804ad5af60315616fdd23e2ff6adf7cf9aa8dd873477b25b4f1d3ec8937e008f038ac3ed17a206a3495c1f5f4c7f506e22c8556f2807039d87b7698e68bfab96445f3130f569252fee16bdac6e5cdd503bdd0f1ee5768a414bd072b1557fb4370b372c49ac897f20c</ms_key><challenge>d0392c744e14f5a8</challenge></ActionFinalize>"
+  },
+  {
+   "request": {
+    "action": "ActionFinalize",
+    "mode": "ms",
+    "ms_id0": "5",
+    "ms_val0": "cafebabe00112233445566778899aabb",
+    "macid": "bb8e981582b0f31353108fb020bead1c",
+    "id": "4711",
+    "lastsync": "1797949486",
+    "ms_n": "1",
+    "R0": "e1f6d74f61d8d0db96be93117b9670eb8a136d6347defd12e35ed902753412c5",
+    "R1": "d736b1996ba41322ec19186e148dc5d64f65781f38e01c25d78a1e8febf146e7",
+    "R2": "b449f669b7bf2e23bd5fec63907007d7e4c1207670296d69054bb33a5d7594f2"
+   },
+   "answer": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<ActionFinalize><err>OK</err><dK1>aabbccdd0011</dK1></ActionFinalize>"
+  },
+  {
+   "request": {
+    "action": "ActionSetup",
+    "mode": "otp",
+    "id": "4711",
+    "lastsync": "1797949486",
+    "version": "Generator-1.0/0.2.11",
+    "macid": "bb8e981582b0f31353108fb020bead1c",
+    "sid": "77"
+   },
+   "answer": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<ActionSetup><err>OK</err><challenge>0b7d487749a64f8c</challenge></ActionSetup>"
+  },
+  {
+   "request": {
+    "action": "ActionFinalize",
+    "mode": "otp",
+    "id": "4711",
+    "lastsync": "1797949486",
+    "version": "Generator-1.0/0.2.11",
+    "lang": "fr",
+    "ack": "",
+    "macid": "bb8e981582b0f31353108fb020bead1c",
+    "keytype": "0",
+    "sid": "77",
+    "R0": "07f433128f7c73c1438915b37058d1a230d15ca15cf8062aacc782cdc4364f55",
+    "R1": "6bfad5741ff3b426a422368dd58124d95b43897b404f78336cf6ff210205a8f9",
+    "R2": "fe6d636386cf23c6f829764f6b057a7249170e55f658617376f20fb95656286f"
+   },
+   "answer": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<ActionFinalize><err>OK</err><defi>48213377</defi><J>1</J><dK1>9a8b7c6d5e4f</dK1><s_n>1</s_n><Tsync>1797949487</Tsync><s_id>77</s_id></ActionFinalize>"
+  },
+  {
+   "request": {
+    "action": "ActionSetup",
+    "mode": "otp",
+    "id": "4711",
+    "lastsync": "1797949487",
+    "version": "Generator-1.0/0.2.11",
+    "macid": "bb8e981582b0f31353108fb020bead1c",
+    "sid": "77"
+   },
+   "answer": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<ActionSetup><err>OK</err><challenge>fa173b6dd4aa3388</challenge></ActionSetup>"
+  },
+  {
+   "request": {
+    "action": "ActionFinalize",
+    "mode": "otp",
+    "id": "4711",
+    "lastsync": "1797949487",
+    "version": "Generator-1.0/0.2.11",
+    "lang": "fr",
+    "ack": "",
+    "macid": "bb8e981582b0f31353108fb020bead1c",
+    "keytype": "0",
+    "sid": "77",
+    "R0": "7d9998df4e1c700962e7d986679f04f2b58b9db33e53111135bd64a20dd6e564",
+    "R1": "962cdb3d18dfbae9dd7eec1207ab65a3de745e028186f33dc399716d9fd86067",
+    "R2": "950ef0fb613804f89515ddb97ad106ff975839dd701ee5c27e43cab3e4f358f7"
+   },
+   "answer": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<ActionFinalize><err>OK</err><defi>90817263</defi><dK1>0102030405ff</dK1></ActionFinalize>"
+  },
+  {
+   "request": {
+    "action": "ActionSetup",
+    "mode": "otp",
+    "id": "4711",
+    "lastsync": "1797949487",
+    "version": "Generator-1.0/0.2.11",
+    "macid": "bb8e981582b0f31353108fb020bead1c",
+    "sid": "77"
+   },
+   "answer": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<ActionSetup><err>OK</err><challenge>594b9ed254118208</challenge></ActionSetup>"
+  },
+  {
+   "request": {
+    "action": "ActionFinalize",
+    "mode": "otp",
+    "id": "4711",
+    "lastsync": "1797949487",
+    "version": "Generator-1.0/0.2.11",
+    "lang": "fr",
+    "ack": "",
+    "macid": "bb8e981582b0f31353108fb020bead1c",
+    "keytype": "0",
+    "sid": "77",
+    "R0": "1092f056f3b20760f0574cea8ec516b02822ab6c7b3eee981621ccc515098c33",
+    "R1": "fdedc087281b434caa9de2def0d0942402de06ddbf1e84467b4d632f2616b170",
+    "R2": "2bad115e4a4d7d12e27ebceb30d3778d4736d0bd7b6b64051b1be586f582fd57"
+   },
+   "answer": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<ActionFinalize><err>OK</err><defi>11223344</defi><K1>1dfa64dc71528a9a393648a3baf73420</K1><K0>77e3cd6471b1279d5cc6ba8ce4b9dce2</K0></ActionFinalize>"
+  }
+ ],
+ "codes": [
+  "csfucjyb",
+  "4vx86fmc"
+ ]
+}
