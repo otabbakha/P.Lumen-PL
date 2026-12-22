@@ -76,7 +76,6 @@
     <string name="no_charge_yet">Noch keine Ladung erfasst.</string>
     <string name="no_refuel_yet">Noch keine Tankung erfasst.</string>
     <string name="driven">Gefahren</string>
-    <string name="battery_used">Akku verbraucht</string>
     <string name="fuel_used">Kraftstoff verbraucht</string>
     <string name="consumption">Verbrauch</string>
     <string name="cost">Kosten</string>
@@ -348,7 +347,6 @@
     <string name="refuelled_at">Getankt am</string>
     <string name="refuelled_to">Getankt auf</string>
     <string name="used_litres">Verbraucht (L)</string>
-    <string name="consumption_since">Verbrauch seitdem</string>
     <string name="fuel_price_short">Kraftstoffpreis</string>
     <string name="charged_at">Geladen am</string>
     <string name="charged_to">Geladen auf</string>
@@ -903,4 +901,17 @@
     <string name="match_part">evcc kennt nur einen Teil dieser Ladung.</string>
     <string name="match_more">evcc hat deutlich mehr gemessen. Bitte prüfen.</string>
     <string name="match_note">Vorher wird eine Sicherung gespeichert. Die Zeiten am Kabel kommen ebenfalls aus evcc. Fahrten und ihr Verbrauch bleiben; die Fahrtkosten in diesen Zeiträumen rechnen danach mit dem neuen Preis.</string>
+    <string name="battery_used">Akku genutzt</string>
+    <string name="fuel_used_short">Kraftstoff</string>
+    <string name="versus_temp_below">%1$s unter deinem Schnitt bei dieser Temperatur (%2$s)</string>
+    <string name="versus_temp_above">%1$s über deinem Schnitt bei dieser Temperatur (%2$s)</string>
+    <string name="versus_temp_like">Wie dein Schnitt bei dieser Temperatur (%1$s)</string>
+    <string name="versus_month_below">%1$s unter deinem Schnitt der letzten 30 Tage (%2$s)</string>
+    <string name="versus_month_above">%1$s über deinem Schnitt der letzten 30 Tage (%2$s)</string>
+    <string name="versus_month_like">Wie dein Schnitt der letzten 30 Tage (%1$s)</string>
+    <string name="versus_too_short">Noch zu wenig gefahren für einen Vergleich</string>
+    <string name="versus_no_data">Noch zu wenige frühere Fahrten zum Vergleichen</string>
+    <string name="size_note_measured">Die kWh sind mit der gemessenen nutzbaren Akkugröße berechnet (%1$s).</string>
+    <string name="size_note_own">Die kWh sind mit der von dir eingetragenen Akkugröße berechnet (%1$s).</string>
+    <string name="size_note_nominal">Die kWh sind mit der Nenngröße des Akkus berechnet (%1$s), bis die nutzbare Größe gemessen ist.</string>
 </resources>

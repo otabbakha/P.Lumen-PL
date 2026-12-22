@@ -76,7 +76,6 @@
     <string name="no_charge_yet">Aucune recharge enregistrée pour l\'instant.</string>
     <string name="no_refuel_yet">Aucun plein enregistré pour l\'instant.</string>
     <string name="driven">Parcouru</string>
-    <string name="battery_used">Batterie utilisée</string>
     <string name="fuel_used">Carburant utilisé</string>
     <string name="consumption">Consommation</string>
     <string name="cost">Coût</string>
@@ -348,7 +347,6 @@
     <string name="refuelled_at">Dernier plein</string>
     <string name="refuelled_to">Plein jusqu\'à</string>
     <string name="used_litres">Consommé (L)</string>
-    <string name="consumption_since">Consommation depuis</string>
     <string name="fuel_price_short">Prix du carburant</string>
     <string name="charged_at">Dernière recharge</string>
     <string name="charged_to">Rechargé jusqu\'à</string>
@@ -903,4 +901,17 @@
     <string name="match_part">evcc ne connaît qu\'une partie de cette recharge.</string>
     <string name="match_more">evcc a mesuré nettement plus. À vérifier.</string>
     <string name="match_note">Une sauvegarde est d\'abord enregistrée. Les heures de branchement viennent aussi d\'evcc. Les trajets et leur consommation sont conservés ; le coût des trajets de ces périodes est ensuite calculé avec le nouveau prix.</string>
+    <string name="battery_used">Batterie</string>
+    <string name="fuel_used_short">Carburant</string>
+    <string name="versus_temp_below">%1$s en dessous de votre moyenne à cette température (%2$s)</string>
+    <string name="versus_temp_above">%1$s au-dessus de votre moyenne à cette température (%2$s)</string>
+    <string name="versus_temp_like">Comme votre moyenne à cette température (%1$s)</string>
+    <string name="versus_month_below">%1$s en dessous de votre moyenne des 30 derniers jours (%2$s)</string>
+    <string name="versus_month_above">%1$s au-dessus de votre moyenne des 30 derniers jours (%2$s)</string>
+    <string name="versus_month_like">Comme votre moyenne des 30 derniers jours (%1$s)</string>
+    <string name="versus_too_short">Distance encore trop courte pour comparer</string>
+    <string name="versus_no_data">Pas encore assez de trajets antérieurs pour comparer</string>
+    <string name="size_note_measured">Les kWh sont calculés avec la capacité utile mesurée de la batterie (%1$s).</string>
+    <string name="size_note_own">Les kWh sont calculés avec la capacité de batterie que vous avez saisie (%1$s).</string>
+    <string name="size_note_nominal">Les kWh sont calculés avec la capacité nominale de la batterie (%1$s) tant que la capacité utile n\'est pas mesurée.</string>
 </resources>

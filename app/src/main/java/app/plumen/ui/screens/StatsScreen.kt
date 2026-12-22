@@ -85,6 +85,7 @@ fun StatsScreen(vm: MainViewModel, again: kotlinx.coroutines.flow.Flow<*>) {
     var cyclesOpen by remember { mutableStateOf(false) }
     var estimateOpen by remember { mutableStateOf(false) }
     var chargesOpen by remember { mutableStateOf(false) }
+    var moreSince by rememberSaveable { mutableStateOf(false) }
     /** The rest of the statistics card is unfolded. */
     var more by rememberSaveable { mutableStateOf(false) }
 
@@ -101,52 +102,67 @@ fun StatsScreen(vm: MainViewModel, again: kotlinx.coroutines.flow.Flow<*>) {
         // ---- since last charge / refuel
         SectionLabel(stringResource(if (combustion) R.string.since_refuel else R.string.since_charge))
         Card {
-            // header: charging state + statistics button (opens all charging cycles)
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                if (status?.charging == true) {
-                    Box(Modifier.size(8.dp).clip(CircleShape).background(p.green))
-                    Spacer(Modifier.width(6.dp))
-                    Txt(stringResource(R.string.state_charging), size = 12, color = p.green, weight = FontWeight.SemiBold)
-                }
-                Spacer(Modifier.weight(1f))
-                if (!combustion) SmallButton(stringResource(R.string.statistics), Ic.down) { cyclesOpen = true }
+            if (status?.charging == true) Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(8.dp).clip(CircleShape).background(p.green))
+                Spacer(Modifier.width(6.dp))
+                Txt(stringResource(R.string.state_charging), size = 12, color = p.green, weight = FontWeight.SemiBold)
             }
             if (combustion) {
                 val last = charges.filter { it.kind == "refuel" }.maxByOrNull { it.startTs }
-                val seg = trips.filter { it.startTs >= (last?.startTs ?: 0) }
+                val from = last?.startTs ?: 0
+                val seg = trips.filter { it.startTs >= from }
                 val l = seg.mapNotNull { it.fuelL }.takeIf { it.isNotEmpty() }?.sum()
                 val km = Stats.kmBetween(last?.odometerKm, status?.odometerKm) { seg }
                 val usedPct = last?.socEnd?.let { e -> status?.fuelLevel?.let { (e - it).coerceAtLeast(0.0) } }
-                Row(Modifier.fillMaxWidth()) {
-                    BigFigure(Ic.route, stringResource(R.string.driven), Fmt.km(km, 1), Modifier.weight(1f))
-                    BigFigure(Ic.fuel, stringResource(R.string.fuel_used), Fmt.pct(usedPct), Modifier.weight(1f))
+                val per100 = l?.takeIf { km >= Stats.JUDGE_KM }?.let { it / km * 100 }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    SinceFigure(Ic.route, stringResource(R.string.driven), distance(km), "km", Modifier.weight(1f))
+                    SinceFigure(Ic.fuel, stringResource(R.string.fuel_used_short), Fmt.n(usedPct), "%", Modifier.weight(1f), sub = l?.let { Fmt.litres(it) })
+                    SinceFigure(Ic.gauge, stringResource(R.string.consumption), Fmt.n(per100, 1), "L/100", Modifier.weight(1.25f))
                 }
-                Spacer(Modifier.height(6.dp))
-                StatLine(Ic.calendar, stringResource(R.string.refuelled_at), last?.let { Fmt.dateTime(it.startTs) } ?: stringResource(R.string.no_refuel_yet))
-                Divider()
-                StatLine(Ic.fuel, stringResource(R.string.refuelled_to), Fmt.pct(last?.socEnd))
-                Divider()
-                StatLine(Ic.fuel, stringResource(R.string.used_litres), Fmt.litres(l))
-                Divider()
-                StatLine(Ic.gauge, stringResource(R.string.consumption_since), l?.takeIf { km >= 5 }?.let { Fmt.n(it / km * 100, 1) + " L/100 km" } ?: "–")
-                Divider()
-                StatLine(Ic.euro, stringResource(R.string.fuel_price_short), Fmt.n(last?.pricePerKwh ?: settings.fuelPrice, 2) + " €/L")
+                VersusLine(km, null, per100, remember(trips, from, per100) { per100?.let { Stats.versusOwn(trips, from, it, status?.outsideTemp, fuel = true, capacityKwh = null) } })
+                Spacer(Modifier.height(12.dp))
+                MoreButton(moreSince) { moreSince = !moreSince }
+                if (moreSince) {
+                    Spacer(Modifier.height(4.dp))
+                    StatLine(Ic.calendar, stringResource(R.string.refuelled_at), last?.let { Fmt.dateTime(it.startTs) } ?: stringResource(R.string.no_refuel_yet))
+                    Divider()
+                    StatLine(Ic.fuel, stringResource(R.string.refuelled_to), Fmt.pct(last?.socEnd))
+                    Divider()
+                    StatLine(Ic.fuel, stringResource(R.string.used_litres), Fmt.litres(l))
+                    Divider()
+                    StatLine(Ic.euro, stringResource(R.string.fuel_price_short), Fmt.n(last?.pricePerKwh ?: settings.fuelPrice, 2) + " €/L")
+                }
             } else {
                 val since = Stats.sinceLastCharge(trips, charges, status?.soc, cap, status?.odometerKm)
-                Row(Modifier.fillMaxWidth()) {
-                    BigFigure(Ic.route, stringResource(R.string.driven), Fmt.km(since.drivenKm, 1), Modifier.weight(1f))
-                    BigFigure(Ic.batteryOutline, stringResource(R.string.battery_used), Fmt.pct(since.socUsed), Modifier.weight(1f))
+                val from = since.charge?.let { it.endTs ?: it.startTs } ?: 0
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    SinceFigure(Ic.route, stringResource(R.string.driven), distance(since.drivenKm), "km", Modifier.weight(1f))
+                    SinceFigure(Ic.battery, stringResource(R.string.battery_used), Fmt.n(since.socUsed), "%", Modifier.weight(1f), sub = since.kwhUsed?.let { "≈ " + Fmt.kwh(it) })
+                    SinceFigure(Ic.gauge, stringResource(R.string.consumption), Fmt.n(since.kwhPer100, 1), "kWh/100", Modifier.weight(1.25f))
                 }
-                Spacer(Modifier.height(6.dp))
-                StatLine(Ic.calendar, stringResource(R.string.charged_at), since.charge?.let { Fmt.dateTime(it.endTs ?: it.startTs) } ?: stringResource(R.string.no_charge_yet))
-                Divider()
-                StatLine(Ic.battery, stringResource(R.string.charged_to), Fmt.pct(since.charge?.socEnd))
-                Divider()
-                StatLine(Ic.bolt, stringResource(R.string.used_kwh), since.kwhUsed?.let { "≈ " + Fmt.kwh(it) } ?: "–")
-                Divider()
-                StatLine(Ic.gauge, stringResource(R.string.consumption_since), since.kwhPer100?.let { Fmt.n(it, 1) + " kWh/100 km" } ?: "–")
-                Divider()
-                StatLine(Ic.euro, stringResource(R.string.battery_price), Fmt.n((since.charge?.pricePerKwh ?: Pricing.typical(settings)) * 100, 1) + " ct/kWh")
+                VersusLine(
+                    since.drivenKm, since.socUsed, since.kwhPer100,
+                    remember(trips, from, since.kwhPer100, cap) { since.kwhPer100?.let { Stats.versusOwn(trips, from, it, status?.outsideTemp, fuel = false, capacityKwh = cap) } },
+                )
+                Spacer(Modifier.height(12.dp))
+                MoreButton(moreSince) { moreSince = !moreSince }
+                if (moreSince) {
+                    Spacer(Modifier.height(4.dp))
+                    StatLine(Ic.calendar, stringResource(R.string.charged_at), since.charge?.let { Fmt.dateTime(it.endTs ?: it.startTs) } ?: stringResource(R.string.no_charge_yet))
+                    Divider()
+                    StatLine(Ic.battery, stringResource(R.string.charged_to), Fmt.pct(since.charge?.socEnd))
+                    Divider()
+                    StatLine(Ic.bolt, stringResource(R.string.used_kwh), since.kwhUsed?.let { "≈ " + Fmt.kwh(it) } ?: "–")
+                    Divider()
+                    StatLine(Ic.euro, stringResource(R.string.battery_price), Fmt.n((since.charge?.pricePerKwh ?: Pricing.typical(settings)) * 100, 1) + " ct/kWh")
+                    // Which battery size the kWh are worked out with.
+                    val measured by vm.repo.usable.collectAsStateWithLifecycle()
+                    cap?.let {
+                        val note = if (settings.batteryKwh > 0) R.string.size_note_own else if (measured != null && !settings.demo) R.string.size_note_measured else R.string.size_note_nominal
+                        Txt(stringResource(note, Fmt.kwh(it)), size = 12, color = p.dim, modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp))
+                    }
+                }
             }
             Spacer(Modifier.height(12.dp))
             MonthConsumption(trips, today, combustion) { chargesOpen = true }
@@ -591,22 +607,6 @@ private fun MiniBar(fraction: Float, color: androidx.compose.ui.graphics.Color, 
     }
 }
 
-/** Small bordered button (border turns silver on press, like all buttons). */
-@Composable
-private fun SmallButton(text: String, icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit) {
-    val p = P.c
-    val shape = RoundedCornerShape(10.dp)
-    val interaction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
-    Row(
-        Modifier.plumenBorder(interaction, false, shape).clip(shape).background(p.surface).clickable(interaction, null, onClick = onClick).padding(horizontal = 12.dp, vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Txt(text, size = 13, weight = FontWeight.Medium)
-        Spacer(Modifier.width(6.dp))
-        Icon(icon, null, tint = p.muted, modifier = Modifier.size(14.dp))
-    }
-}
-
 /** Big number with an icon and a label above (statistics header). */
 @Composable
 private fun BigFigure(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, value: String, modifier: Modifier = Modifier, unit: String? = null) {
@@ -621,6 +621,57 @@ private fun BigFigure(icon: androidx.compose.ui.graphics.vector.ImageVector, lab
             Txt(value, size = 32, weight = FontWeight.Bold, maxLines = 1, modifier = Modifier.alignByBaseline())
             if (unit != null) Txt(" $unit", size = 14, color = p.muted, maxLines = 1, modifier = Modifier.alignByBaseline())
         }
+    }
+}
+
+/** One of the three numbers since the last charge; [sub] stands small below it. */
+@Composable
+private fun SinceFigure(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, value: String, unit: String, modifier: Modifier, sub: String? = null) {
+    val p = P.c
+    Column(modifier) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(icon, null, tint = p.muted, modifier = Modifier.size(15.dp))
+            Spacer(Modifier.width(5.dp))
+            Txt(label, size = 12, color = p.muted, maxLines = 1)
+        }
+        Row {
+            Txt(value, size = 26, weight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.alignByBaseline())
+            if (value != "–") Txt(" $unit", size = 12, color = p.muted, maxLines = 1, modifier = Modifier.alignByBaseline())
+        }
+        if (sub != null) Txt(sub, size = 12, color = p.dim, maxLines = 1)
+    }
+}
+
+private fun distance(km: Double) = Fmt.n(km, if (km < 100) 1 else 0)
+
+/** How the consumption since the last charge or refuel compares with the own average; [socUsed] is null for fuel. */
+@Composable
+private fun VersusLine(km: Double, socUsed: Double?, per100: Double?, v: app.plumen.domain.Versus?) {
+    val p = P.c
+    val short = km < Stats.JUDGE_KM || socUsed != null && socUsed < Stats.JUDGE_SOC
+    if (!short && per100 == null) return
+    val (icon, color, text) = when {
+        short -> Triple(Ic.info, p.muted, stringResource(R.string.versus_too_short))
+        v == null -> Triple(Ic.info, p.muted, stringResource(R.string.versus_no_data))
+        else -> {
+            val avg = Fmt.n(v.average, 1)
+            val pct = Fmt.n(kotlin.math.abs(v.pct)) + " %"
+            val line = when (v.verdict) {
+                -1 -> stringResource(if (v.sameTemperature) R.string.versus_temp_below else R.string.versus_month_below, pct, avg)
+                1 -> stringResource(if (v.sameTemperature) R.string.versus_temp_above else R.string.versus_month_above, pct, avg)
+                else -> stringResource(if (v.sameTemperature) R.string.versus_temp_like else R.string.versus_month_like, avg)
+            }
+            Triple(
+                when (v.verdict) { -1 -> Ic.arrowDown; 1 -> Ic.arrowUp; else -> Ic.equal },
+                when (v.verdict) { -1 -> p.green; 1 -> p.red; else -> p.muted },
+                Fmt.approx(km < Stats.ROUGH_KM, line),
+            )
+        }
+    }
+    Row(Modifier.fillMaxWidth().padding(top = 10.dp, start = 2.dp, end = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(icon, null, tint = color, modifier = Modifier.size(16.dp))
+        Spacer(Modifier.width(8.dp))
+        Txt(text, size = 13, color = color, modifier = Modifier.weight(1f))
     }
 }
 
