@@ -66,6 +66,7 @@ jobs:
 
       # Release: the version typed in the form (or the pushed tag).
       # Beta (every other push): next patch version + "-beta.N", N = commits since the last release.
+      # A release has to be at least the version of the last beta.
       - name: Version
         id: version
         env:
@@ -87,8 +88,10 @@ jobs:
           else
             IFS=. read -r MA MI PA <<< "${LAST#v}"
             N=$(git rev-list --count "$LAST..HEAD" 2>/dev/null || git rev-list --count HEAD)
-            N=$(( N < 1 ? 1 : (N > 98 ? 98 : N) ))
-            V="$MA.$MI.$((PA + 1))-beta.$N"; REL=false
+            N=$(( N < 1 ? 1 : N ))
+            # versionCode has room for 98 betas per patch version; after that they go on with the next one
+            # (0.3.2-beta.98, 0.3.3-beta.1), so every beta stays newer than the one before.
+            V="$MA.$MI.$((PA + 1 + (N - 1) / 98))-beta.$(((N - 1) % 98 + 1))"; REL=false
           fi
           echo "APP_VERSION=$V" >> "$GITHUB_ENV"
           echo "version=$V" >> "$GITHUB_OUTPUT"
