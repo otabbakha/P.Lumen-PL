@@ -38,10 +38,10 @@ private fun at(ms: Long) = Instant.ofEpochMilli(ms).atZone(Stats.zone)
 private fun icon(s: ReportStep): ImageVector = when (s) {
     ReportStep.STARTED -> Ic.clock
     ReportStep.SENT -> Ic.remote
-    ReportStep.RETRY -> Ic.refresh
+    ReportStep.RETRY, ReportStep.IN_PROGRESS -> Ic.refresh
     ReportStep.ACCEPTED, ReportStep.ACTIVATED -> Ic.check
     ReportStep.NO_CONNECTION, ReportStep.LOST -> Ic.cloudOff
-    ReportStep.NO_ANSWER, ReportStep.CAR_ERROR, ReportStep.UNCONFIRMED -> Ic.car
+    ReportStep.NO_ANSWER, ReportStep.CAR_ERROR, ReportStep.UNCONFIRMED, ReportStep.WAKING, ReportStep.FORWARDED -> Ic.car
     ReportStep.REFUSED, ReportStep.LIMIT -> Ic.close
 }
 

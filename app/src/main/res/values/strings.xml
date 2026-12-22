@@ -815,6 +815,9 @@
     <string name="rep_sent">Sent to Stellantis</string>
     <string name="rep_retry">Tried again once</string>
     <string name="rep_accepted">Accepted by Stellantis</string>
+    <string name="rep_waking">Waking the car</string>
+    <string name="rep_forwarded">Passed on to the car</string>
+    <string name="rep_in_progress">In progress</string>
     <string name="rep_no_connection">No connection</string>
     <string name="rep_lost">Connection lost</string>
     <string name="rep_no_answer">No answer</string>

@@ -8,10 +8,22 @@ import kotlinx.serialization.Serializable
 /** What happened to a command, step by step. [failed] steps are shown in red. */
 enum class ReportStep(@StringRes val text: Int, val failed: Boolean = false) {
     ACTIVATED(R.string.rep_activated),
+    WAKING(R.string.rep_waking), FORWARDED(R.string.rep_forwarded), IN_PROGRESS(R.string.rep_in_progress),
     STARTED(R.string.rep_started), SENT(R.string.rep_sent), RETRY(R.string.rep_retry), ACCEPTED(R.string.rep_accepted),
     NO_CONNECTION(R.string.rep_no_connection, true), LOST(R.string.rep_lost, true), NO_ANSWER(R.string.rep_no_answer, true),
     CAR_ERROR(R.string.cmd_err_car, true), REFUSED(R.string.rep_refused, true), LIMIT(R.string.rep_limit, true),
     UNCONFIRMED(R.string.rep_unconfirmed, true),
+    ;
+
+    companion object {
+        /** The step behind an interim answer ([Answers.INTERIM]). */
+        fun of(code: String): ReportStep = when (code) {
+            "900" -> ACCEPTED
+            "901" -> WAKING
+            "903" -> FORWARDED
+            else -> IN_PROGRESS
+        }
+    }
 }
 
 /** [detail]: technical reason (step, code or exception class), never personal data. */
@@ -45,6 +57,7 @@ enum class CommandProblem(@StringRes val text: Int, @StringRes val explain: Int)
             r.ok -> null
             r.error == "not_ready" || r.error == "no_vehicle" -> null
             r.error == "limit" -> LIMIT
+            r.underway -> UNCONFIRMED
             r.error == "rejected" -> SETUP
             r.error == "no_answer" -> CAR
             r.error == "vehicle_error" -> CAR_ERROR

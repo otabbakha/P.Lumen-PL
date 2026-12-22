@@ -1062,7 +1062,8 @@ class Repository(
             }
         }
         // A function the car does not have says nothing about remote control itself.
-        if (r.ok || r.code != "300") keepFault(r.takeIf { !it.ok }?.let { report(cmd, it) }, r.ok)
+        // Sent by the app itself and still under way: the next look at the car shows it, no reason to alarm.
+        if ((r.ok || r.code != "300") && !(background && r.underway)) keepFault(r.takeIf { !it.ok }?.let { report(cmd, it) }, r.ok)
         putKv("last_command", "${System.currentTimeMillis() / 1000};${cmd.name};${r.ok};${r.detail ?: r.error.orEmpty()}")
         return r
     }
@@ -1090,6 +1091,9 @@ class Repository(
         keepFault(f, worked = true)
         return f
     }
+
+    /** The car shows the last command although Stellantis never sent the final answer. */
+    suspend fun confirmedByCar() = keepFault(null, worked = true)
 
     private suspend fun loadFault() {
         _commandFault.value = kv(FAULT)?.takeIf { it.isNotEmpty() }?.let { runCatching { AppJson.decodeFromString(CommandReport.serializer(), it) }.getOrNull() }

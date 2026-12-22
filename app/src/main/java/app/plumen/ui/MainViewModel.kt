@@ -633,14 +633,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 update { it.copy(unsupported = it.unsupported + feature, keepShown = it.keepShown - feature) }
                 _command.value = null
                 say(R.string.msg_not_supported)
-            } else if (r.ok) {
-                onOk?.invoke()
+            } else if (r.ok || r.underway) {
+                if (r.ok) onOk?.invoke()
                 // "0" only means Stellantis took the command. The button stays busy until the car
                 // itself shows it (new state or a fresh report), at most [CONFIRM_TIMEOUT_S].
                 show { it.copy(step = CommandStep.ACCEPTED) }
-                val confirmed = repo.demo || waitForCar(cmd, sentAt, delayedAt) { show { it.copy(step = CommandStep.DONE) } }
+                val confirmed = repo.demo || waitForCar(cmd, sentAt, delayedAt, if (r.ok) CONFIRM_AFTER_S else LAST_LOOK_S) { show { it.copy(step = CommandStep.DONE) } }
                 when {
                     confirmed -> {
+                        if (!r.ok) { onOk?.invoke(); withContext(Dispatchers.IO) { repo.confirmedByCar() } }
                         show { it.copy(finished = true) }
                         if (onOk != null) say(R.string.msg_command_ok)
                         featureOf(cmd)?.let { repo.putKv("noreply:$it", "0") }
@@ -649,9 +650,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                             if (_command.value?.id == id) _command.value = null
                         }
                     }
-                    noReply(cmd) -> { _command.value = null; say(R.string.msg_hidden_no_reply) }
+                    r.ok && noReply(cmd) -> { _command.value = null; say(R.string.msg_hidden_no_reply) }
                     else -> fail(null, R.string.cmd_not_confirmed, CommandReport(
-                        cmd, sentAt * 1000, CommandProblem.UNCONFIRMED, r.steps + StepAt(ReportStep.UNCONFIRMED, System.currentTimeMillis()),
+                        cmd, sentAt * 1000, CommandProblem.UNCONFIRMED, if (r.ok) r.steps + StepAt(ReportStep.UNCONFIRMED, System.currentTimeMillis()) else r.steps,
                     ))
                 }
                 if (cmd == Command.CHARGE_START || cmd == Command.WAKE) Scheduler.startChargeWatch(getApplication(), 90)
@@ -693,8 +694,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * locks, delayed time) or, for commands without a state (horn, lights, wake), any report
      * newer than the command. False when nothing came in time. [onReport]: the car has reported since.
      */
-    private suspend fun waitForCar(cmd: Command, sentAt: Long, delayedAt: Pair<Int, Int>?, onReport: () -> Unit): Boolean {
-        val until = sentAt + CONFIRM_TIMEOUT_S
+    private suspend fun waitForCar(cmd: Command, sentAt: Long, delayedAt: Pair<Int, Int>?, atLeast: Long, onReport: () -> Unit): Boolean {
+        // The answer from Stellantis may itself have taken minutes.
+        val until = maxOf(sentAt + CONFIRM_TIMEOUT_S, System.currentTimeMillis() / 1000 + atLeast)
         kotlinx.coroutines.delay(4_000)
         while (System.currentTimeMillis() / 1000 < until) {
             val s = withContext(Dispatchers.IO) { runCatching { repo.refresh(force = true, why = LogText.COMMAND) }.getOrNull() }
@@ -904,6 +906,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         /** Optional vehicle functions, hidden once the vehicle refuses them. */
         /** Longest wait for the car to confirm a command, in seconds. */
         const val CONFIRM_TIMEOUT_S = 120L
+        /** At least so long after a late "done" from Stellantis, and after no final answer at all. */
+        const val CONFIRM_AFTER_S = 60L
+        const val LAST_LOOK_S = 20L
 
         /** True when the status [s] shows [cmd] took effect (see [waitForCar]). */
         fun shows(cmd: Command, s: app.plumen.domain.VehicleStatus, sentAt: Long, delayedAt: Pair<Int, Int>?): Boolean {

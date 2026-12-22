@@ -138,7 +138,7 @@ class RemoteControl(
         val note = { s: ReportStep, detail: String? -> steps += StepAt(s, System.currentTimeMillis(), detail) }
         val r = run(cmd, status, vin, background, note)
         if (r.ok) store.put(SecureStore.REMOTE_CHECKED, "1")
-        CommandProblem.lastStep(r)?.let { note(it, r.detail ?: r.code?.takeIf { c -> c != "0" }?.let { c -> "code $c" }) }
+        CommandProblem.lastStep(r)?.let { note(it, r.detail ?: r.code?.takeIf { c -> c != "0" && !r.underway }?.let { c -> "code $c" }) }
         r.copy(steps = steps)
     }
 
@@ -181,7 +181,8 @@ class RemoteControl(
             request = { token ->
                 val now = Instant.now()
                 val cid = UUID.randomUUID().toString().replace("-", "") + STAMP.format(now)
-                link.request(customer, token, cmd.service, cid, buildRequest(cmd, status, vin, customer, token, cid, now)) { note(ReportStep.SENT, null) }
+                link.request(customer, token, cmd.service, cid, buildRequest(cmd, status, vin, customer, token, cid, now),
+                    if (background) AnswerWait.BACKGROUND else AnswerWait.USER, onStep = { note(ReportStep.of(it), "code $it") }) { note(ReportStep.SENT, null) }
             },
             close = { link.closeNow() },
             markRejected = { tokens.markRejected() },

@@ -16,7 +16,6 @@ import app.plumen.data.SecureStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -257,10 +256,10 @@ internal class MqttLink {
     private val waiters = ConcurrentHashMap<String, Channel<String>>()
 
     /**
-     * Publishes [payload] and waits for the final return code of [correlationId].
-     * Returns null when no final answer arrived in time; throws on transport errors.
+     * Publishes [payload] and waits for the answer to [correlationId] (see [Answers.final]);
+     * throws on transport errors.
      */
-    suspend fun request(customer: String, token: String, service: String, correlationId: String, payload: String, onSent: () -> Unit): String? =
+    suspend fun request(customer: String, token: String, service: String, correlationId: String, payload: String, wait: AnswerWait, onStep: (String) -> Unit, onSent: () -> Unit): String? =
         withContext(Dispatchers.IO) {
             val c = connected(customer, token)
             val inbox = Channel<String>(Channel.UNLIMITED)
@@ -270,11 +269,7 @@ internal class MqttLink {
                     c.publish(TOPIC_FROM + customer + service, MqttMessage(payload.toByteArray(Charsets.UTF_8)).apply { qos = 0 })
                 }
                 onSent()
-                withTimeoutOrNull(ANSWER_TIMEOUT_MS) {
-                    var code = inbox.receive()
-                    while (code in INTERIM) code = inbox.receive()
-                    code
-                }
+                Answers.final(inbox, wait, onStep)
             } finally {
                 waiters.remove(correlationId)
             }
@@ -302,7 +297,7 @@ internal class MqttLink {
                 val json = runCatching { AppJson.parseToJsonElement(text) }.getOrNull() ?: return
                 val cid = json.str("correlation_id") ?: return
                 val code = json.str("return_code") ?: json.str("process_code") ?: return
-                waiters[cid]?.trySend(code)
+                waiters[cid]?.trySend(Answers.code(code, json.str("reason")))
             }
 
             override fun deliveryComplete(token: IMqttDeliveryToken?) {}
@@ -351,9 +346,7 @@ internal class MqttLink {
         const val USERNAME = "IMA_OAUTH_ACCESS_TOKEN"
         const val TOPIC_FROM = "psa/RemoteServices/from/cid/"
         const val TOPIC_TO = "psa/RemoteServices/to/cid/"
-        const val ANSWER_TIMEOUT_MS = 60_000L
         const val REUSE_MS = 90_000L
-        val INTERIM = setOf("900", "901")
     }
 }
 
