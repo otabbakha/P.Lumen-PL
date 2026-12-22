@@ -15,6 +15,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -116,14 +117,23 @@ fun CommandCard(c: CommandProgress, canRetry: Boolean, onRetry: () -> Unit) {
             Txt(stringResource(title(c)), size = 15, maxLines = 1)
         }
         Spacer(Modifier.height(10.dp))
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
-            fun lineAt(i: Int): Float = if (i < at - 1) 1f else if (i == at - 1) line.value else 0f
-            fun mark(of: CommandStep) = c.drawn(of, at, full)
-            StepMark(mark(CommandStep.SENT), stringResource(R.string.cmd_step_sent), Alignment.Start, TextAlign.Start, still)
-            StepLine({ lineAt(0) }, Modifier.weight(1f))
-            StepMark(mark(CommandStep.ACCEPTED), stringResource(R.string.cmd_step_accepted), Alignment.CenterHorizontally, TextAlign.Center, still)
-            StepLine({ lineAt(1) }, Modifier.weight(1f))
-            StepMark(mark(CommandStep.DONE), stringResource(R.string.cmd_step_done), Alignment.End, TextAlign.End, still)
+        fun lineAt(i: Int): Float = if (i < at - 1) 1f else if (i == at - 1) line.value else 0f
+        val steps = CommandStep.entries.map { of ->
+            val mark = c.drawn(of, at, full)
+            mark to stepColor(mark, still)
+        }
+        // The line runs from circle to circle; the names stand below, so their width does not push it away.
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            steps.forEachIndexed { i, (mark, color) ->
+                if (i > 0) StepLine({ lineAt(i - 1) }, Modifier.weight(1f).padding(horizontal = 4.dp))
+                StepCircle(mark, color, still)
+            }
+        }
+        Spacer(Modifier.height(5.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            listOf(R.string.cmd_step_sent to TextAlign.Start, R.string.cmd_step_accepted to TextAlign.Center, R.string.cmd_step_done to TextAlign.End).forEachIndexed { i, (name, align) ->
+                Txt(stringResource(name), size = 11, color = steps[i].second, align = align, modifier = Modifier.weight(1f))
+            }
         }
         if (c.running && c.slow) Txt(stringResource(R.string.cmd_slow), size = 12, color = p.yellow, modifier = Modifier.padding(top = 8.dp))
         c.error?.takeIf { settled }?.let { e ->
@@ -176,29 +186,31 @@ fun DetailsButton(onClick: () -> Unit) {
 }
 
 @Composable
-private fun StepMark(s: StepState, label: String, side: Alignment.Horizontal, align: TextAlign, still: Boolean) {
+private fun stepColor(s: StepState, still: Boolean): Color {
     val p = P.c
     val color by animateColorAsState(
         when (s) { StepState.ACTIVE, StepState.WAITING -> p.active; StepState.OK -> p.green; StepState.FAILED -> p.red; StepState.NEXT -> p.dim },
         if (still) snap() else tween(250), label = "step",
     )
-    Column(Modifier.width(84.dp), horizontalAlignment = side) {
-        val filled = s == StepState.OK || s == StepState.FAILED
-        Box(
-            Modifier.size(22.dp).clip(CircleShape)
-                .then(if (filled) Modifier.background(color) else Modifier.border(2.dp, if (s == StepState.NEXT) p.border else color, CircleShape)),
-            contentAlignment = Alignment.Center,
-        ) {
-            when (s) {
-                StepState.OK -> Icon(Ic.check, null, tint = p.background, modifier = Modifier.size(13.dp))
-                StepState.FAILED -> Icon(Ic.close, null, tint = p.background, modifier = Modifier.size(13.dp))
-                StepState.ACTIVE -> if (still) CircleFill(color) { 0.5f } else Breathing(color)
-                StepState.WAITING -> CircleFill(color) { 0.5f }
-                StepState.NEXT -> Unit
-            }
+    return color
+}
+
+@Composable
+private fun StepCircle(s: StepState, color: Color, still: Boolean) {
+    val p = P.c
+    val filled = s == StepState.OK || s == StepState.FAILED
+    Box(
+        Modifier.size(22.dp).clip(CircleShape)
+            .then(if (filled) Modifier.background(color) else Modifier.border(2.dp, if (s == StepState.NEXT) p.border else color, CircleShape)),
+        contentAlignment = Alignment.Center,
+    ) {
+        when (s) {
+            StepState.OK -> Icon(Ic.check, null, tint = p.background, modifier = Modifier.size(13.dp))
+            StepState.FAILED -> Icon(Ic.close, null, tint = p.background, modifier = Modifier.size(13.dp))
+            StepState.ACTIVE -> if (still) CircleFill(color) { 0.5f } else Breathing(color)
+            StepState.WAITING -> CircleFill(color) { 0.5f }
+            StepState.NEXT -> Unit
         }
-        Spacer(Modifier.height(5.dp))
-        Txt(label, size = 11, color = color, align = align)
     }
 }
 
@@ -217,7 +229,7 @@ private fun CircleFill(color: Color, scale: () -> Float) =
 @Composable
 private fun StepLine(full: () -> Float, modifier: Modifier) {
     val p = P.c
-    Box(modifier.padding(top = 10.dp).height(2.dp).background(p.border)) {
+    Box(modifier.height(2.dp).background(p.border)) {
         Box(Modifier.fillMaxSize().graphicsLayer { scaleX = full(); transformOrigin = TransformOrigin(0f, 0.5f) }.background(p.green))
     }
 }

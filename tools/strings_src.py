@@ -256,7 +256,7 @@ S = {
 "notif_limit_failed_title": ("Charging did not stop", "Laden wurde nicht gestoppt"),
 "notif_limit_failed_text": ("Your car is still charging above your limit of %1$d %%. P.Lumen keeps trying. If it goes on, unplug your car.", "Dein Auto lädt trotz Ladelimit von %1$d %% weiter. P.Lumen versucht es weiter. Hilft das nicht, zieh den Stecker."),
 "notif_limit_text": ('Charge limit of %1$d %% reached.', 'Ladelimit von %1$d %% erreicht.'),
-"action_climate_running": ("Climate running", "Klima läuft"),
+"action_climate_running": ("Climate on", "Klima an"),
 "end_demo": ("End demo", "Demo beenden"),
 "end_demo_sub": ('Back to your own car', 'Zurück zu deinem Auto'),
 "toast_new_version": ("New version %1$s available", "Neue Version %1$s verfügbar"),
@@ -1028,6 +1028,7 @@ S = {
 "al_adblue": ("Top up AdBlue", "AdBlue nachfüllen"),
 "al_tank": ("Fuel flap fault", "Fehler an der Tankklappe"),
 "alert_over": ("over", "vorbei"),
+"alerts_unread": ("Your car's alerts could not be retrieved. Please check the display in your car.", "Die Meldungen deines Autos konnten nicht abgerufen werden. Bitte sieh auf dem Display im Auto nach."),
 "no_alerts_today": ("No alerts in the last 24 hours.", "Keine Meldungen in den letzten 24 Stunden."),
 }
 

@@ -249,7 +249,7 @@
     <string name="notif_limit_failed_title">Charging did not stop</string>
     <string name="notif_limit_failed_text">Your car is still charging above your limit of %1$d %%. P.Lumen keeps trying. If it goes on, unplug your car.</string>
     <string name="notif_limit_text">Charge limit of %1$d %% reached.</string>
-    <string name="action_climate_running">Climate running</string>
+    <string name="action_climate_running">Climate on</string>
     <string name="end_demo">End demo</string>
     <string name="end_demo_sub">Back to your own car</string>
     <string name="toast_new_version">New version %1$s available</string>
@@ -1015,5 +1015,6 @@
     <string name="al_adblue">Top up AdBlue</string>
     <string name="al_tank">Fuel flap fault</string>
     <string name="alert_over">over</string>
+    <string name="alerts_unread">Your car\'s alerts could not be retrieved. Please check the display in your car.</string>
     <string name="no_alerts_today">No alerts in the last 24 hours.</string>
 </resources>

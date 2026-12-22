@@ -248,7 +248,7 @@
     <string name="notif_limit_failed_title">La recharge ne s\'est pas arrêtée</string>
     <string name="notif_limit_failed_text">Votre voiture continue de charger au-delà de votre limite de %1$d %%. P.Lumen réessaie. Si cela continue, débranchez votre voiture.</string>
     <string name="notif_limit_text">Limite de charge de %1$d %% atteinte.</string>
-    <string name="action_climate_running">Clim en marche</string>
+    <string name="action_climate_running">Clim active</string>
     <string name="end_demo">Quitter la démo</string>
     <string name="end_demo_sub">Revenir à votre propre voiture</string>
     <string name="toast_new_version">Nouvelle version %1$s disponible</string>
@@ -1014,5 +1014,6 @@
     <string name="al_adblue">Faites l\'appoint d\'AdBlue</string>
     <string name="al_tank">Défaut de la trappe à carburant</string>
     <string name="alert_over">terminée</string>
+    <string name="alerts_unread">Les alertes de votre voiture n’ont pas pu être récupérées. Veuillez consulter l’écran de votre voiture.</string>
     <string name="no_alerts_today">Aucune alerte au cours des dernières 24 heures.</string>
 </resources>

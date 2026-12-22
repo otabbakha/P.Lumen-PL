@@ -5,7 +5,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -19,8 +18,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -28,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import app.plumen.R
 import app.plumen.domain.TripGroup
 import app.plumen.domain.WeekGroup
+import app.plumen.ui.FitTxt
 import app.plumen.ui.Fmt
 import app.plumen.ui.P
 import app.plumen.ui.Txt
@@ -50,7 +48,7 @@ internal fun WeekStrip(weeks: List<WeekGroup<TripGroup>>, picked: WeekGroup<Trip
             ) {
                 Txt(stringResource(R.string.week_abbr), size = 10, color = p.dim, maxLines = 1, letter = 0.8f)
                 Txt(w.week.toString(), size = 17, weight = FontWeight.SemiBold, maxLines = 1)
-                Fitting(Fmt.km(w.items.sumOf { it.distanceKm }), 11, p.muted, Alignment.Center)
+                FitTxt(Fmt.km(w.items.sumOf { it.distanceKm }), 11, p.muted)
             }
         }
     }
@@ -60,16 +58,7 @@ internal fun WeekStrip(weeks: List<WeekGroup<TripGroup>>, picked: WeekGroup<Trip
 @Composable
 internal fun WeekFigure(value: String, unit: String, modifier: Modifier) {
     Column(modifier) {
-        Fitting(value, 15, P.c.text, Alignment.CenterStart, FontWeight.SemiBold)
-        Fitting(unit, 11, P.c.muted, Alignment.CenterStart)
-    }
-}
-
-/** One line that gets smaller rather than wrapping or being cut. */
-@Composable
-private fun Fitting(text: String, size: Int, color: Color, at: Alignment, weight: FontWeight = FontWeight.Normal) {
-    BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = at) {
-        val room = maxWidth.value / LocalDensity.current.fontScale
-        Txt(text, size = minOf(size.toFloat(), room / roughWidth(text)).toInt().coerceAtLeast(6), color = color, weight = weight, maxLines = 1)
+        FitTxt(value, 15, weight = FontWeight.SemiBold, at = Alignment.CenterStart)
+        FitTxt(unit, 11, P.c.muted, at = Alignment.CenterStart)
     }
 }

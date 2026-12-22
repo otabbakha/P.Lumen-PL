@@ -248,7 +248,7 @@
     <string name="notif_limit_failed_title">Laden wurde nicht gestoppt</string>
     <string name="notif_limit_failed_text">Dein Auto lädt trotz Ladelimit von %1$d %% weiter. P.Lumen versucht es weiter. Hilft das nicht, zieh den Stecker.</string>
     <string name="notif_limit_text">Ladelimit von %1$d %% erreicht.</string>
-    <string name="action_climate_running">Klima läuft</string>
+    <string name="action_climate_running">Klima an</string>
     <string name="end_demo">Demo beenden</string>
     <string name="end_demo_sub">Zurück zu deinem Auto</string>
     <string name="toast_new_version">Neue Version %1$s verfügbar</string>
@@ -1014,5 +1014,6 @@
     <string name="al_adblue">AdBlue nachfüllen</string>
     <string name="al_tank">Fehler an der Tankklappe</string>
     <string name="alert_over">vorbei</string>
+    <string name="alerts_unread">Die Meldungen deines Autos konnten nicht abgerufen werden. Bitte sieh auf dem Display im Auto nach.</string>
     <string name="no_alerts_today">Keine Meldungen in den letzten 24 Stunden.</string>
 </resources>

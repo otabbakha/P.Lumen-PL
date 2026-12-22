@@ -412,7 +412,7 @@ class Repository(
         // Older versions kept only the last answer of each kind here.
         listOf("raw:status:", "raw:maintenance:", "raw:alerts:").forEach { k -> db.kv().startingWith(k).forEach { db.kv().delete(it.key) } }
         retireDepartures()
-        loadMissing(); loadHold(); loadFault(); loadUsable(); chargesSince()
+        loadMissing(); loadAlertsUnread(); loadHold(); loadFault(); loadUsable(); chargesSince()
         _loginState.value = auth.state
         kv("weather")?.let { _weather.value = runCatching { AppJson.decodeFromString(WeatherNow.serializer(), it) }.getOrNull() }
     }
@@ -453,7 +453,7 @@ class Repository(
     suspend fun selectVehicle(id: String) {
         settings.update { it.copy(selectedVehicleId = id) }
         _status.value = kv("status:$id")?.let { runCatching { AppJson.decodeFromString(VehicleStatus.serializer(), it) }.getOrNull() }
-        loadMissing(); loadHold(); loadUsable()
+        loadMissing(); loadAlertsUnread(); loadHold(); loadUsable()
         _maintenance.value = kv("maintenance:$id")?.let { runCatching { AppJson.decodeFromString(Maintenance.serializer(), it) }.getOrNull() }
     }
 
@@ -484,7 +484,7 @@ class Repository(
             runCatching { rightsIfStale() }
             Live.after(ctx, this, prev, new, now)
             if (force || now - (kv("maint_at:$vehicleId")?.toLongOrNull() ?: 0) > 6 * 3600) part(LogText.MAINTENANCE) { refreshMaintenance(now) }
-            if (force || now - (kv("alerts_at:$vehicleId")?.toLongOrNull() ?: 0) > 600) part(LogText.ALERTS) { refreshAlerts(now) }
+            if (force || now - (kv("alerts_at:$vehicleId")?.toLongOrNull() ?: 0) > 600) { part(LogText.ALERTS) { refreshAlerts(now) }; loadAlertsUnread() }
             val parkAt = kv("park_at:$vehicleId")?.toLongOrNull() ?: 0
             val lastImport = kv("import_at:$vehicleId")?.toLongOrNull() ?: 0
             suspend fun lastEnd() = db.trips().since(vehicleId, now - 7 * 86400).mapNotNull { it.endOdo }.maxOrNull()
@@ -729,6 +729,8 @@ class Repository(
                 if (e.code == 404) api.alerts(vehicleId, paged = true) else throw e
             }
         } catch (e: app.plumen.api.ApiException) {
+            // The list of vehicles says whether the cloud offers alerts for this car; it is only fetched at the sign-in.
+            if (e.code == 404 && kv("alerts_link:$vehicleId") == null) runCatching { refreshVehicles() }
             if (!CarAlerts.isNone(e)) { putKv("alerts_note:$vehicleId", ""); throw e }
             note = "none (${e.short})"
             CarAlerts.NONE
@@ -742,6 +744,13 @@ class Repository(
             Notifier.show(ctx, Notifier.CH_ALERTS, 1000 + (a.key.hashCode() and 0xfff), ctx.getString(R.string.notif_alert_title),
                 if (a.active) name else name + " · " + ctx.getString(R.string.alert_over))
         }
+    }
+
+    private val _alertsUnread = MutableStateFlow(false)
+    /** The car's alerts could not be read; then "no alerts" would be a false all-clear. */
+    val alertsUnread: StateFlow<Boolean> = _alertsUnread.asStateFlow()
+    private suspend fun loadAlertsUnread() {
+        _alertsUnread.value = CarAlerts.unread(kv("part_failed:${LogText.ALERTS.name}:$vehicleId"), kv("alerts_note:$vehicleId"), kv("alerts_link:$vehicleId"))
     }
 
     private val _missing = MutableStateFlow<Set<String>>(emptySet())
@@ -943,6 +952,14 @@ class Repository(
             }
         }
         WatchNext(step.delaySec, step.alarmAt, awaitCar = step.act != ChargeGuard.Act.NONE)
+    }
+
+    /** Shows a new charge limit at once, and lets the guard plan its next check with it. */
+    suspend fun chargingSettingsChanged(limit: Boolean) {
+        val s = _status.value ?: return
+        if (demo) return
+        Live.again(ctx, this, s, System.currentTimeMillis() / 1000)
+        if (limit && (s.plugged || s.charging)) Scheduler.chargeWatchNow(ctx)
     }
 
     private fun notifyStopped(soc: Double, limit: Int) = Notifier.show(ctx, Notifier.CH_CHARGING, 30,

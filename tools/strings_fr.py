@@ -248,7 +248,7 @@ FR = {
 'msg_import_nothing': "Aucun nouveau trajet. Le dernier trajet de l'historique date du %1$s.",
 'notif_limit_title': 'Recharge arrêtée à %1$d %%',
 'notif_limit_text': 'Limite de charge de %1$d %% atteinte.',
-'action_climate_running': 'Clim en marche',
+'action_climate_running': 'Clim active',
 'end_demo': 'Quitter la démo',
 'end_demo_sub': 'Revenir à votre propre voiture',
 'toast_new_version': 'Nouvelle version %1$s disponible',
@@ -1014,5 +1014,6 @@ FR = {
 'al_adblue': "Faites l'appoint d'AdBlue",
 'al_tank': "Défaut de la trappe à carburant",
 'alert_over': 'terminée',
+'alerts_unread': 'Les alertes de votre voiture n’ont pas pu être récupérées. Veuillez consulter l’écran de votre voiture.',
 'no_alerts_today': 'Aucune alerte au cours des dernières 24 heures.',
 }
