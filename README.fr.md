@@ -7,7 +7,7 @@
 <p align="center"><a href="README.md">English</a> · <a href="README.de.md">Deutsch</a> · <b>Français</b></p>
 
 > [!CAUTION]
-> **Le contrôle à distance a encore des bugs et n'est pas encore corrigé.** Les commandes envoyées à votre voiture peuvent échouer : clim, démarrage et arrêt de la recharge, réveil (y compris le réveil automatique), limite de charge, klaxon, feux et verrouillage, aussi depuis Android Auto. L'état, les trajets, les statistiques et la carte ne sont pas concernés. Nous y travaillons.
+> **Le contrôle à distance a encore des bugs et n'est pas encore corrigé.** Les commandes envoyées à votre voiture peuvent échouer : clim, démarrage et arrêt de la recharge, réveil (y compris le réveil automatique), limite de charge, klaxon, feux et verrouillage, aussi depuis Android Auto. Les trajets, les statistiques et la carte fonctionnent sans lui. Les données de la voiture peuvent être plus anciennes quand elle est garée ou en charge, car P.Lumen ne peut pas la réveiller. Nous y travaillons.
 
 <p align="center">
   <b>Une appli Android gratuite, open source et non officielle pour les voitures Peugeot</b><br>
@@ -54,7 +54,7 @@ Toute l'appli est open source. Tout ce qu'il faut pour lire le code, le vérifie
 - Autonomie, niveau de batterie et de carburant, adaptés à votre motorisation (électrique, hybride rechargeable, hybride léger, thermique)
 - Suivi de la recharge en direct, avec la puissance, le temps restant jusqu'à votre limite de charge et l'heure de fin
 - Contrôle à distance : clim, démarrage et arrêt de la recharge, réveil du véhicule, ainsi que klaxon, feux et verrouillage si votre voiture les prend en charge (a encore des bugs, voir la note en haut)
-- Limite de charge : vous choisissez le niveau où la recharge doit s'arrêter (utilise le contrôle à distance)
+- Limite de charge : vous choisissez le niveau où la recharge doit s'arrêter (utilise le contrôle à distance, pas encore confirmé sur une vraie voiture)
 - Programmes de climatisation et recharge différée, avec un sélecteur d'heure simple
 - Position sur une carte OpenStreetMap, rappel d'entretien, batterie 12 V, alertes et état de la batterie
 - Météo et température extérieure là où se trouve votre voiture
@@ -71,11 +71,11 @@ Marquez une seule fois la trappe de recharge dans l'assistant de configuration, 
 </p>
 
 **Statistiques**
-- Depuis la dernière recharge ou le dernier plein, comparé à votre propre moyenne à la même température extérieure
+- Depuis la dernière recharge ou le dernier plein, comparé à votre propre moyenne à une température extérieure proche, ou à celle des 30 derniers jours s'il n'y a pas assez de trajets comparables
 - Chiffres mensuels et annuels : distance, consommation, énergie, coût et dénivelé
 - Consommation selon la température extérieure, en cinq paliers de température
 - Chaque recharge avec son énergie et son coût, regroupée par semaine, plus la courbe de charge quand l'appli l'a suivie en direct
-- Avec [evcc](https://evcc.io) : l'énergie fournie par la borne et l'énergie entrée dans la batterie affichées séparément, avec le prix des plages tarifaires où vous avez rechargé
+- Avec [evcc](https://evcc.io), pour les recharges à domicile : l'énergie fournie par la borne et l'énergie entrée dans la batterie affichées séparément, avec le prix des plages tarifaires où vous avez rechargé
 - Cycles de charge par semaine, mois et année
 
 <p align="center">

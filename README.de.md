@@ -7,7 +7,7 @@
 <p align="center"><a href="README.md">English</a> · <b>Deutsch</b> · <a href="README.fr.md">Français</a></p>
 
 > [!CAUTION]
-> **Die Fernsteuerung hat noch Fehler und ist noch nicht behoben.** Befehle an dein Auto können fehlschlagen: Klima, Laden starten und stoppen, Aufwecken (auch das automatische), Ladelimit, Hupe, Licht und Schlösser, auch aus Android Auto. Status, Fahrten, Statistik und Karte sind nicht betroffen. Wir arbeiten daran.
+> **Die Fernsteuerung hat noch Fehler und ist noch nicht behoben.** Befehle an dein Auto können fehlschlagen: Klima, Laden starten und stoppen, Aufwecken (auch das automatische), Ladelimit, Hupe, Licht und Schlösser, auch aus Android Auto. Fahrten, Statistik und Karte funktionieren ohne sie. Die Daten des Autos können beim Parken oder Laden älter sein, weil P.Lumen es nicht wecken kann. Wir arbeiten daran.
 
 <p align="center">
   <b>Eine kostenlose, quelloffene und inoffizielle App für Peugeot-Fahrzeuge auf Android</b><br>
@@ -54,7 +54,7 @@ Die ganze App ist Open Source. Alles, was du zum Lesen, Prüfen oder Selbstbauen
 - Reichweite, Akku- und Tankstand, passend zu deinem Antrieb (Elektro, Plug-in-Hybrid, Mild-Hybrid, Verbrenner)
 - Live-Ladeansicht mit Leistung, Zeit bis zum Ladelimit und voraussichtlichem Ladeende
 - Fernsteuerung: Klima, Laden starten und stoppen, Aufwecken, dazu Hupe, Licht und Schlösser, wenn dein Auto sie unterstützt (hat derzeit Fehler, siehe Hinweis oben)
-- Ladelimit: Du stellst ein, bei welchem Stand das Laden enden soll (nutzt die Fernsteuerung)
+- Ladelimit: Du stellst ein, bei welchem Stand das Laden enden soll (nutzt die Fernsteuerung, an einem echten Auto noch nicht bestätigt)
 - Klimaprogramme und verzögertes Laden mit einer einfachen Zeitauswahl
 - Standort auf einer OpenStreetMap-Karte, Wartungserinnerung, 12-V-Batterie, Warnungen und Akkugesundheit
 - Wetter und Außentemperatur am Standort deines Autos
@@ -71,11 +71,11 @@ Markiere die Ladeklappe einmal im Einrichtungsassistenten mit 4 bis 8 Punkten. D
 </p>
 
 **Statistik**
-- Seit der letzten Ladung oder Tankung, im Vergleich zu deinem eigenen Schnitt bei gleicher Außentemperatur
+- Seit der letzten Ladung oder Tankung, im Vergleich zu deinem eigenen Schnitt bei ähnlicher Außentemperatur oder der letzten 30 Tage, wenn es dafür nicht genug Fahrten gibt
 - Monats- und Jahreswerte für Strecke, Verbrauch, Energie, Kosten und Höhenmeter
 - Verbrauch nach Außentemperatur, in fünf Temperaturstufen
 - Jede Ladung mit Energie und Kosten, nach Wochen gruppiert, dazu die Ladekurve, wenn die App die Ladung live verfolgt hat
-- Mit [evcc](https://evcc.io): Energie aus der Wallbox und Energie im Akku getrennt, mit dem Preis für die Tarifzeiten, in denen du geladen hast
+- Mit [evcc](https://evcc.io), für Ladungen zu Hause: Energie aus der Wallbox und Energie im Akku getrennt, mit dem Preis für die Tarifzeiten, in denen du geladen hast
 - Ladezyklen nach Woche, Monat und Jahr
 
 <p align="center">

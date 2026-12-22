@@ -7,7 +7,7 @@
 <p align="center"><b>English</b> · <a href="README.de.md">Deutsch</a> · <a href="README.fr.md">Français</a></p>
 
 > [!CAUTION]
-> **Remote control still has bugs and is not fixed yet.** Commands to your car may fail: climate, start and stop charging, wake up (including the automatic wake-up), charge limit, horn, lights and locks, also from Android Auto. Status, trips, statistics and the map are not affected. We're working on it.
+> **Remote control still has bugs and is not fixed yet.** Commands to your car may fail: climate, start and stop charging, wake up (including the automatic wake-up), charge limit, horn, lights and locks, also from Android Auto. Trips, statistics and the map work without it. The car's data may be older while it is parked or charging, because P.Lumen can't wake it. We're working on it.
 
 <p align="center">
   <b>A free, open-source and unofficial companion app for Peugeot cars on Android</b><br>
@@ -54,7 +54,7 @@ The whole app is open source. Everything you need to read, check or build it you
 - Range, battery and fuel level, matched to your powertrain (EV, PHEV, mild hybrid, combustion)
 - Live charging view with power, time to your charge limit and finish time
 - Remote control: climate, start and stop charging, wake up, and horn, lights and locks where your car supports them (currently has bugs, see the note at the top)
-- Charge limit: you set the level where charging should stop (uses remote control)
+- Charge limit: you set the level where charging should stop (uses remote control, not yet confirmed on a real car)
 - Climate schedules and delayed charging with a simple time picker
 - Location on an OpenStreetMap map, service reminder, 12 V battery, alerts and battery health
 - Weather and outside temperature at your car's location
@@ -71,11 +71,11 @@ Mark the charge flap once in the setup assistant with 4 to 8 points. P.Lumen the
 </p>
 
 **Statistics**
-- Since your last charge or refuel, compared with your own average at the same outside temperature
+- Since your last charge or refuel, compared with your own average at a similar outside temperature, or of the last 30 days if there aren't enough such trips
 - Monthly and yearly figures for distance, consumption, energy, cost and elevation
 - Consumption by outside temperature, in five temperature bands
 - Every charge with its energy and cost, grouped by week, plus the charge curve when the app followed it live
-- With [evcc](https://evcc.io): energy from the wallbox and energy in the battery shown separately, with the price for the tariff times you charged in
+- With [evcc](https://evcc.io), for charges at home: energy from the wallbox and energy in the battery shown separately, with the price for the tariff times you charged in
 - Charging cycles by week, month and year
 
 <p align="center">
