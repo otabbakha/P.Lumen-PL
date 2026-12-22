@@ -872,6 +872,9 @@
     <string name="setup_wrong">Der SMS-Code oder die PIN stimmt nicht.</string>
     <string name="setup_refused">Aktiviert, aber Stellantis hat die Verbindung der App abgelehnt.</string>
     <string name="setup_no_connection">Aktiviert, aber es gibt keine Verbindung zum Stellantis-Dienst.</string>
+    <string name="remote_reset_ask">Fernsteuerung entfernen?</string>
+    <string name="remote_reset_text">P.Lumen kann deinem Auto dann keine Befehle mehr senden. Um sie wieder zu nutzen, brauchst du einen neuen SMS-Code und deine PIN.</string>
+    <string name="remote_reset_limit">Alle 6 Codes für heute sind verbraucht: Neu einrichten geht erst nach Mitternacht.</string>
     <string name="setup_no_codes">Alle 6 Codes für heute sind verbraucht. Nach Mitternacht kannst du neu einrichten.</string>
     <string name="setup_limit">Aktiviert, aber das Tageslimit ist erreicht. Morgen wieder möglich.</string>
     <string name="setup_check">Verbindungsprüfung</string>

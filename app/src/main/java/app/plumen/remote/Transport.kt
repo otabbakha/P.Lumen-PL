@@ -33,10 +33,10 @@ import java.time.LocalDate
 import java.util.concurrent.ConcurrentHashMap
 import javax.net.ssl.SSLSocketFactory
 
-/** Daily one-time-code budget is used up. */
 /** One-time codes that Stellantis gives per day. */
 const val DAILY_CODES = 6
 
+/** Daily one-time-code budget is used up. */
 class CodeLimitException : Exception("limit")
 
 /** Stellantis refused the enrolment or the tokens. [message]: step and technical reason, shown in the details. */

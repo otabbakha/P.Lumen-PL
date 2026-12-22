@@ -133,6 +133,12 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           cache-read-only: false
+      # Robolectric loads its Android versions itself; without a copy a failed download fails the tests.
+      - uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository
+          key: robolectric-${{ hashFiles('app/build.gradle.kts') }}
+          restore-keys: robolectric-
       - run: ./gradlew --no-daemon testDebugUnitTest
       - uses: actions/upload-artifact@v4
         if: failure()

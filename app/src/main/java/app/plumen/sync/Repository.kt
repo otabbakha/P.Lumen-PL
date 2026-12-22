@@ -729,7 +729,7 @@ class Repository(
                 if (e.code == 404) api.alerts(vehicleId, paged = true) else throw e
             }
         } catch (e: app.plumen.api.ApiException) {
-            if (!CarAlerts.isNone(e)) throw e
+            if (!CarAlerts.isNone(e)) { putKv("alerts_note:$vehicleId", ""); throw e }
             note = "none (${e.short})"
             CarAlerts.NONE
         }

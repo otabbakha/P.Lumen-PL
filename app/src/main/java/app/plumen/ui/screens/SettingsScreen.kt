@@ -484,7 +484,16 @@ private fun RemoteSection(vm: MainViewModel) {
             Txt(stringResource(R.string.secrets_note), size = 12, color = p.dim)
             if (remote.block != RemoteBlock.NOT_SET_UP) {
                 Spacer(Modifier.height(14.dp))
-                RemoveButton(stringResource(R.string.remote_reset), Modifier.fillMaxWidth(), enabled = !setup.busy) { vm.resetRemote() }
+                var remove by remember { mutableStateOf(false) }
+                RemoveButton(stringResource(R.string.remote_reset), Modifier.fillMaxWidth(), enabled = !setup.busy) { remove = true }
+                if (remove) Sheet(stringResource(R.string.remote_reset_ask), { remove = false }) {
+                    Txt(stringResource(R.string.remote_reset_text), size = 14, color = p.muted, modifier = Modifier.padding(horizontal = 4.dp))
+                    if (used) Txt(stringResource(R.string.remote_reset_limit), size = 14, weight = FontWeight.SemiBold, modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = 10.dp))
+                    Spacer(Modifier.height(16.dp))
+                    RemoveButton(stringResource(R.string.remote_reset), Modifier.fillMaxWidth()) { remove = false; vm.resetRemote() }
+                    Spacer(Modifier.height(8.dp))
+                    PButton(stringResource(R.string.cancel), Modifier.fillMaxWidth()) { remove = false }
+                }
             }
         }
     }
