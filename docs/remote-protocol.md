@@ -62,14 +62,14 @@ Every request carries: `mode` (`activate` or `otp`), `id` (current id), `lastsyn
 1. Setup: `mode=activate`, `action=ActionSetup`, `code=<SMS>` (+ common parameters). Root must be `ActionSetup`, `err=OK`. Keep `Kfact` (a modulus). Open `Kiw` with `Kfact` → hex string, which is itself a modulus (call it Kiw). Clear the challenge.
 2. Finalize: `mode=activate`, `action=ActionFinalize`, `lang=fr`, `ack=` (empty), `serial`, `code=<SMS>`, `Kma` = hex(encrypt-for-server(raw bytes of kma, Kiw)), `pin` = hex(encrypt-for-server(UTF-8 PIN, Kiw)), `name` = `Android SDK built for x86_64 / UNKNOWN`, plus R0, R1, R2 (current action empty). Root `ActionFinalize`, `err=OK`, then synchronise state.
    If `ms_n` is missing, empty or `0`, activation is complete.
-3. Otherwise a secret must be registered: take `challenge` from the answer; set the stored action to `synchro` (it stays so for later code generation); open `ms_key` with `Kfact` → modulus M. Create 16 random bytes RB. Store `secVal` = hex(AES-128-ECB encrypt RB with the local key) and `s_id` from the answer. Send: `action=ActionFinalize`, `mode=ms`, `ms_id0` = answer's `ms_id`, `ms_val0` = hex(encrypt-for-server(RB, M)), `macid`, `id`, `lastsync`, `ms_n=1`, plus R0, R1, R2 computed with action `synchro`. Synchronise state from the answer. Clear the challenge.
+3. An `ms_n` above 1 is not supported: treat the activation as failed. Otherwise a secret must be registered: take `challenge` from the answer; set the stored action to `synchro` (it stays so for later code generation); open `ms_key` with `Kfact` → modulus M. Create 16 random bytes RB. Store `secVal` = hex(AES-128-ECB encrypt RB with the local key) and `s_id` from the answer. Send: `action=ActionFinalize`, `mode=ms`, `ms_id0` = answer's `ms_id`, `ms_val0` = hex(encrypt-for-server(RB, M)), `macid`, `id`, `lastsync`, `ms_n=1`, plus R0, R1, R2 computed with action `synchro`. Synchronise state from the answer. Clear the challenge.
 
 ### 3.4 Generating a one-time code
 
 Repeat at most twice:
 1. Setup: `mode=otp`, `action=ActionSetup`, `sid=<s_id>`. `err` must be `OK`; store `challenge`.
 2. Finalize: `mode=otp`, `action=ActionFinalize`, `lang=fr`, `ack=`, `keytype=0`, `sid=<s_id>`, plus R0, R1, R2 with the stored action. `err` must be `OK`. Synchronise state, store `defi` (empty if missing).
-3. If the answer has no element `J`, stop repeating.
+3. If the answer has no element `J`, stop repeating. A `J` after the second round, or no `defi`, means that there is no usable code: use none, but keep the state and count the try.
 
 The code: H = SHA-256 of the UTF-8 string `K1:defi:secVal`. Let A = big-endian unsigned 32-bit value of H[0..3] AND 0x0FFFFFFF, B = big-endian unsigned 32-bit value of H[4..7] AND 1023. N = A × 1024 + B. Write N in base 36 with the alphabet `abcdefghijklmnopqrstuvwxyz0123456789`, **least significant digit first**. If N is 0 the code is `a`.
 
@@ -84,10 +84,12 @@ Errors from the authenticator mean the enrolment is no longer valid: mark remote
   - with a one-time code: `{"grant_type":"password","password":"<code>"}`
 - Success: HTTP OK and `access_token` present. Also read `expires_in` (seconds, default 3600) and `refresh_token` (may be missing).
 - Cache: access token valid until now + expires_in − 120 s. A refresh token is valid for about 3 days; treat it as valid until now + 3 days − 1 hour from when it was issued. Keep the old refresh token if a response carries none.
+- Other clients have seen the refresh token refused about 24 hours after it was issued. So it is used every 8 hours in the background, which also gives a new one; this never uses a one-time code.
 - Order: cached access token → refresh token → new one-time code (counts against the daily limit; refuse when 6 codes were used today).
 - Refresh token answered with 429/502/503/504 → try again later. Any other failure → use a one-time code, at most once in 30 minutes, and for commands the app sends by itself only while 2 codes stay left. HTTP 400/401/403 also means that the refresh token is dead: forget it.
 - HTTP 401 concerns the sign-in of the account (the bearer token of the request): renew that and send the same request once more before treating it as a refusal.
 - One-time code answered with HTTP 400/401/403 → mark remote control as *rejected*. Any other failure → use no further code for 30 minutes. These times are stored, because background jobs often run in a new process.
+- `invalid_grant` for a fresh one-time code has been reported by users of other clients too, some of whom succeeded with a later try. The cause is not known.
 - After getting a new access token, an existing MQTT connection must be closed (its password is outdated).
 
 ## 5. MQTT

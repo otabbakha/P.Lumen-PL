@@ -109,6 +109,12 @@ class RemoteControl(
         return check()
     }
 
+    /** Keeps the remote access from running out while nobody uses it. Sends nothing to the car and uses no one-time code. */
+    suspend fun keepAlive() {
+        if (block != RemoteBlock.NONE) return
+        mutex.withLock { if (tokens.keepAlive()) link.closeNow() }
+    }
+
     /** Deletes the authenticator state, cached tokens and the rejected marker; closes MQTT. */
     fun reset() {
         store.clear(SecureStore.OTP_STATE, SecureStore.MQTT, SecureStore.REMOTE_REJECTED, SecureStore.REMOTE_CHECKED)
