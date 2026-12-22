@@ -190,11 +190,11 @@
     <string name="notify_alerts">Alertes</string>
     <string name="notify_alerts_sub">Nouvelles alertes du véhicule et connexion expirée</string>
     <string name="auto_wake">Réveiller la voiture quand elle est branchée</string>
-    <string name="auto_wake_sub">Si votre voiture branchée ne donne plus de nouvelles pendant une heure, P.Lumen la réveille (au maximum une fois par heure ; sollicite un peu la batterie 12 V)</string>
+    <string name="auto_wake_sub">Tant que votre voiture est branchée, ses données ne doivent pas dater de plus d\'une heure. Si elle ne se manifeste pas d\'elle-même, P.Lumen la réveille. Cela consomme un peu la batterie 12 V.</string>
     <string name="notify_service">Entretien</string>
     <string name="notify_service_sub">Entretien prévu dans moins de 1 000 km ou 30 jours</string>
     <string name="battery_optimisation">Optimisation de la batterie</string>
-    <string name="battery_optimisation_sub">Autorisez P.Lumen à fonctionner en arrière-plan pour que la limite de charge fonctionne de manière fiable.</string>
+    <string name="battery_optimisation_sub">Autorisez P.Lumen à fonctionner en arrière-plan. Sinon, votre téléphone peut retarder les vérifications la nuit et la limite de charge n\'est pas fiable.</string>
     <string name="language">Langue</string>
     <string name="run_setup_again">Relancer la configuration</string>
     <string name="design">Apparence</string>

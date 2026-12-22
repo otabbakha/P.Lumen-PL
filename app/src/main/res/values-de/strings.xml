@@ -190,11 +190,11 @@
     <string name="notify_alerts">Meldungen</string>
     <string name="notify_alerts_sub">Neue Fahrzeugmeldungen und abgelaufene Anmeldung</string>
     <string name="auto_wake">Auto beim Laden wecken</string>
-    <string name="auto_wake_sub">Meldet sich dein angestecktes Auto eine Stunde nicht, weckt P.Lumen es (höchstens einmal pro Stunde, braucht etwas 12-V-Batterie)</string>
+    <string name="auto_wake_sub">Solange dein Auto angesteckt ist, sollen seine Daten höchstens eine Stunde alt sein. Meldet es sich nicht von selbst, weckt P.Lumen es. Das braucht etwas 12-V-Batterie.</string>
     <string name="notify_service">Wartung</string>
     <string name="notify_service_sub">Wartung in weniger als 1.000 km oder 30 Tagen</string>
     <string name="battery_optimisation">Akku-Optimierung</string>
-    <string name="battery_optimisation_sub">Erlaube P.Lumen, im Hintergrund zu laufen, damit das Ladelimit zuverlässig funktioniert.</string>
+    <string name="battery_optimisation_sub">Erlaube P.Lumen, im Hintergrund zu laufen. Sonst kann dein Handy Prüfungen nachts verzögern, und das Ladelimit ist nicht zuverlässig.</string>
     <string name="language">Sprache</string>
     <string name="run_setup_again">Einrichtung erneut starten</string>
     <string name="design">Design</string>

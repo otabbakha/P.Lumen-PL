@@ -674,16 +674,19 @@ class Repository(
         val s = fresh ?: _status.value ?: return@withLock null
         val now = System.currentTimeMillis() / 1000
         val connected = s.plugged || s.charging
-        if (fresh == null) return@withLock if (connected) WatchNext(180, now + 900) else null
+        // A sleeping phone reads the status only hours later; without this, a cable plugged in at night goes unnoticed.
+        val guards = s.powertrain != Powertrain.COMBUSTION && (settings.value.chargeLimit in 1..99 || settings.value.autoWake)
+        val parked = if (guards && !connected) ChargeGuard.parkedCheck(now, listOfNotNull(s.odometerAt, s.movingAt).maxOrNull()) else null
+        if (fresh == null) return@withLock if (connected) WatchNext(180, now + 900) else parked?.let { WatchNext(it - now, it) }
         var w = watch() ?: ChargeWatchState(startedAt = now)
         restoreAfterLimit(s, w, now)
-        if (s.moving) return@withLock WatchNext(60, null)
+        if (s.moving) return@withLock WatchNext(60, now + 900)
         if (!connected) {
-            // Parked: look again only for the last trip, until the history has it complete.
+            // Parked: look again for the cable, and for the last trip until the history has it complete.
             val recheck = kv("import_recheck:$vehicleId")?.toLongOrNull()?.takeIf { it > now }
             val lastEnd = db.trips().since(vehicleId, now - 7 * 86400).mapNotNull { it.endOdo }.maxOrNull()
             val behind = TripImporter.behindFor(now, s.odometerKm, s.odometerAt, lastEnd)?.takeIf { it < 3600 }?.let { now + 300 }
-            val at = listOfNotNull(recheck, behind).minOrNull() ?: return@withLock null
+            val at = listOfNotNull(recheck, behind, parked).minOrNull() ?: return@withLock null
             return@withLock WatchNext((at - now).coerceAtLeast(60), at + 60)
         }
         if (remote.block != app.plumen.remote.RemoteBlock.NONE) return@withLock WatchNext(if (s.charging) 120 else 900, null)
