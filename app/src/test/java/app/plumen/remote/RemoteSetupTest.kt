@@ -76,6 +76,14 @@ class RemoteSetupTest {
         assertNull(made("").code)
     }
 
+    @Test fun anIncompleteSetupIsNamedWithoutItsValues() {
+        val fresh = AuthenticatorState.create("1234")
+        assertEquals(listOf("id", "K0", "K1", "secret", "secret id"), fresh.missing)
+        val full = fresh.copy(id = "7", k0 = "ab".repeat(16), k1 = "cd".repeat(16), secVal = "ef".repeat(16), sId = "9")
+        assertEquals("complete (K0 32, K1 32, secret 32)", full.summary)
+        assertEquals("missing secret (K0 32, K1 32, secret 0)", full.copy(secVal = "").summary)
+    }
+
     @Test fun theAccessIsRenewedBeforeItRunsOut() {
         val issued = 1_000_000L
         val c = TokenCache("a", issued + 780, "r", issued + TokenProvider.REFRESH_LIFETIME)
