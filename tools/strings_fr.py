@@ -927,7 +927,7 @@ FR = {
 'recalc_scaled': '≈ = trajets sans valeur de Stellantis\xa0; le calcul utilise le rapport capacité utilisable ÷ capacité nominale.',
 'recalc_stays': 'Reste inchangé',
 'recalc_measured': 'Valeur mesurée par Stellantis',
-'recalc_no_level': "Niveau de batterie manquant au départ ou à l'arrivée, par exemple après un import du dashboard",
+'recalc_no_level': "Niveau de batterie manquant au départ ou à l'arrivée, par exemple après un import depuis le tableau de bord",
 'recalc_note': "Une sauvegarde est d'abord enregistrée. La capacité mesurée est une valeur d'hiver\xa0; pour les trajets d'été, c'est une approximation. Les distances, les heures et les niveaux de batterie sont conservés\xa0; seuls les kWh changent, et avec eux la consommation et le coût.",
 'recalc_done': '%1$d trajets recalculés',
 'recalc_done_one': '1 trajet recalculé',
