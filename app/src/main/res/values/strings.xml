@@ -353,9 +353,6 @@
     <string name="charged_to">Charged to</string>
     <string name="used_kwh">Used (kWh)</string>
     <string name="battery_price">Cost of energy in battery</string>
-    <string name="more_consumption">higher consumption</string>
-    <string name="less_consumption">lower consumption</string>
-    <string name="previous_month_value">Previous month %1$s</string>
     <string name="weather_choose_place">Choose place</string>
     <string name="outside">Outside</string>
     <string name="status">Status</string>
@@ -386,8 +383,6 @@
     <string name="cycles_months_note" formatted="false">Estimate: what was predicted for the month\'s charges beforehand (temperature, your consumption). Actual: what you really drove, scaled to 100 %; green when above the estimate.</string>
     <string name="cycles_year_note" formatted="false">Tiles: whole year. Percentages compare consumption with the same month of the other year; lower is green. Range: what you actually drove, scaled to 100 %.</string>
     <string name="all_years">All years</string>
-    <string name="same_as_prev">same as last month</string>
-    <string name="too_little_data">too little data</string>
     <string name="action_climate_on">Climate on</string>
     <string name="action_lock">Lock</string>
     <string name="msg_sending">Sending to your car…</string>
@@ -915,4 +910,5 @@
     <string name="size_note_measured">kWh are worked out with the measured usable battery size (%1$s).</string>
     <string name="size_note_own">kWh are worked out with the battery size you entered (%1$s).</string>
     <string name="size_note_nominal">kWh are worked out with the nominal battery size (%1$s) until the usable size is measured.</string>
+    <string name="versus_note">Since the charge, energy used while parked counts too, such as pre-heating. Your average only counts trips.</string>
 </resources>

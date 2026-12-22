@@ -46,15 +46,11 @@ import app.plumen.ui.Fmt
 import app.plumen.ui.Ic
 import app.plumen.ui.ListRow
 import app.plumen.ui.PButton
-import androidx.compose.foundation.interaction.collectIsPressedAsState
-import app.plumen.ui.glow
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.rotate
 import androidx.compose.runtime.mutableStateMapOf
 import app.plumen.ui.Chip
 import app.plumen.ui.ChipFlow
 import app.plumen.ui.plumenBorder
-import app.plumen.ui.DotSpinner
 import androidx.compose.ui.draw.alpha
 import app.plumen.domain.Pricing
 import app.plumen.ui.MainViewModel
@@ -66,9 +62,7 @@ import app.plumen.ui.StatTile
 import app.plumen.ui.TileGrid
 import app.plumen.ui.Txt
 import app.plumen.ui.BottomBarSpace
-import app.plumen.ui.SheetCard
 import java.time.LocalDate
-import java.time.temporal.IsoFields
 
 private enum class CycleSpan { WEEKS, MONTHS, YEAR }
 
@@ -76,6 +70,8 @@ private enum class CycleSpan { WEEKS, MONTHS, YEAR }
 fun StatsScreen(vm: MainViewModel, again: kotlinx.coroutines.flow.Flow<*>) {
     val p = P.c
     val trips by vm.trips.collectAsStateWithLifecycle()
+    val comparable by vm.comparableTrips.collectAsStateWithLifecycle()
+    val energy by vm.tripEnergy.collectAsStateWithLifecycle()
     val charges by vm.charges.collectAsStateWithLifecycle()
     val status by vm.status.collectAsStateWithLifecycle()
     val settings by vm.settings.collectAsStateWithLifecycle()
@@ -120,7 +116,7 @@ fun StatsScreen(vm: MainViewModel, again: kotlinx.coroutines.flow.Flow<*>) {
                     SinceFigure(Ic.fuel, stringResource(R.string.fuel_used_short), Fmt.n(usedPct), "%", Modifier.weight(1f), sub = l?.let { Fmt.litres(it) })
                     SinceFigure(Ic.gauge, stringResource(R.string.consumption), Fmt.n(per100, 1), "L/100", Modifier.weight(1.25f))
                 }
-                VersusLine(km, null, per100, remember(trips, from, per100) { per100?.let { Stats.versusOwn(trips, from, it, status?.outsideTemp, fuel = true, capacityKwh = null) } })
+                VersusLine(km, null, per100, remember(trips, from, per100) { per100?.let { Stats.versusOwn(trips, from, it, status?.outsideTemp, fuel = true) } })
                 Spacer(Modifier.height(12.dp))
                 MoreButton(moreSince) { moreSince = !moreSince }
                 if (moreSince) {
@@ -143,7 +139,7 @@ fun StatsScreen(vm: MainViewModel, again: kotlinx.coroutines.flow.Flow<*>) {
                 }
                 VersusLine(
                     since.drivenKm, since.socUsed, since.kwhPer100,
-                    remember(trips, from, since.kwhPer100, cap) { since.kwhPer100?.let { Stats.versusOwn(trips, from, it, status?.outsideTemp, fuel = false, capacityKwh = cap) } },
+                    remember(comparable, from, since.kwhPer100) { since.kwhPer100?.let { Stats.versusOwn(comparable, from, it, status?.outsideTemp, fuel = false) } },
                 )
                 Spacer(Modifier.height(12.dp))
                 MoreButton(moreSince) { moreSince = !moreSince }
@@ -162,10 +158,12 @@ fun StatsScreen(vm: MainViewModel, again: kotlinx.coroutines.flow.Flow<*>) {
                         val note = if (settings.batteryKwh > 0) R.string.size_note_own else if (measured != null && !settings.demo) R.string.size_note_measured else R.string.size_note_nominal
                         Txt(stringResource(note, Fmt.kwh(it)), size = 12, color = p.dim, modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp))
                     }
+                    Txt(stringResource(R.string.versus_note), size = 12, color = p.dim, modifier = Modifier.padding(horizontal = 4.dp))
                 }
             }
-            Spacer(Modifier.height(12.dp))
-            MonthConsumption(trips, today, combustion) { chargesOpen = true }
+            Spacer(Modifier.height(8.dp))
+            Divider()
+            ListRow(Ic.bolt, stringResource(R.string.all_charges)) { chargesOpen = true }
         }
 
         // ---- statistics by year / month (like the dashboard)
@@ -235,18 +233,18 @@ fun StatsScreen(vm: MainViewModel, again: kotlinx.coroutines.flow.Flow<*>) {
     }
 
     if (chargesOpen) ChargesSheet(charges, vm) { chargesOpen = false }
-    if (cyclesOpen) CyclesSheet(Stats.cycles(trips, charges, status?.soc, cap, now, status?.odometerKm), trips, today, vm) { cyclesOpen = false }
-    if (estimateOpen) EstimateSheet(Stats.cycles(trips, charges, status?.soc, cap, now, status?.odometerKm), trips, today) { estimateOpen = false }
+    if (cyclesOpen) CyclesSheet(Stats.cycles(comparable, charges, status?.soc, cap, now, status?.odometerKm), trips, today, energy, vm) { cyclesOpen = false }
+    if (estimateOpen) EstimateSheet(Stats.cycles(comparable, charges, status?.soc, cap, now, status?.odometerKm), trips, today, energy) { estimateOpen = false }
 }
 
 /** What was really driven against the estimate: the months, or one year against another. */
 @Composable
-private fun EstimateSheet(cycles: List<Cycle>, trips: List<app.plumen.db.Trip>, today: LocalDate, onDismiss: () -> Unit) {
+private fun EstimateSheet(cycles: List<Cycle>, trips: List<app.plumen.db.Trip>, today: LocalDate, energy: app.plumen.domain.TripEnergy, onDismiss: () -> Unit) {
     var span by remember { mutableStateOf(CycleSpan.MONTHS) }
     Sheet(stringResource(R.string.actual_vs_estimate), onDismiss) {
         Segmented(listOf(CycleSpan.MONTHS to stringResource(R.string.months), CycleSpan.YEAR to stringResource(R.string.year)), span) { span = it }
         Spacer(Modifier.height(12.dp))
-        if (span == CycleSpan.YEAR) CyclesYear(cycles, trips, today) else CyclesMonths(cycles, trips, today)
+        if (span == CycleSpan.YEAR) CyclesYear(cycles, trips, today, energy) else CyclesMonths(cycles, trips, today, energy)
     }
 }
 
@@ -267,7 +265,7 @@ private fun MoreButton(open: Boolean, onClick: () -> Unit) {
 }
 
 @Composable
-private fun CyclesSheet(cycles: List<Cycle>, trips: List<app.plumen.db.Trip>, today: LocalDate, vm: MainViewModel, onDismiss: () -> Unit) {
+private fun CyclesSheet(cycles: List<Cycle>, trips: List<app.plumen.db.Trip>, today: LocalDate, energy: app.plumen.domain.TripEnergy, vm: MainViewModel, onDismiss: () -> Unit) {
     var span by remember { mutableStateOf(CycleSpan.WEEKS) }
     var open by remember { mutableStateOf<app.plumen.db.Charge?>(null) }
     Sheet(stringResource(R.string.cycles_title), onDismiss) {
@@ -278,8 +276,8 @@ private fun CyclesSheet(cycles: List<Cycle>, trips: List<app.plumen.db.Trip>, to
         Spacer(Modifier.height(12.dp))
         when (span) {
             CycleSpan.WEEKS -> CyclesWeeks(cycles) { open = it }
-            CycleSpan.MONTHS -> CyclesMonths(cycles, trips, today)
-            CycleSpan.YEAR -> CyclesYear(cycles, trips, today)
+            CycleSpan.MONTHS -> CyclesMonths(cycles, trips, today, energy)
+            CycleSpan.YEAR -> CyclesYear(cycles, trips, today, energy)
         }
     }
     // Tapping a cycle opens its charge with the charge curve, like in All charges.
@@ -427,7 +425,7 @@ private fun UsedBar(top: Double?, now: Double?) {
 
 /** Months: average consumption, speed, estimated and real range at 100 %, change to the previous month. */
 @Composable
-private fun CyclesMonths(cycles: List<Cycle>, trips: List<app.plumen.db.Trip>, today: LocalDate) {
+private fun CyclesMonths(cycles: List<Cycle>, trips: List<app.plumen.db.Trip>, today: LocalDate, energy: app.plumen.domain.TripEnergy) {
     val p = P.c
     val yFrom = LocalDate.of(today.year, 1, 1)
     val yTo = yFrom.plusYears(1)
@@ -448,6 +446,7 @@ private fun CyclesMonths(cycles: List<Cycle>, trips: List<app.plumen.db.Trip>, t
         val to = from.plusMonths(1)
         val st = Stats.period(trips, emptyList(), from, to, 0.0, 0.0)
         val prev = Stats.period(trips, emptyList(), from.minusMonths(1), from, 0.0, 0.0)
+        val rough = energy.mixed(Stats.tripsIn(trips, from.minusMonths(1), to))
         val ch = if (st.kwhPer100 != null && prev.kwhPer100 != null && prev.kwhPer100 > 0) (st.kwhPer100 - prev.kwhPer100) / prev.kwhPer100 * 100 else null
         val (real, est) = Stats.rangeAt100(Stats.cyclesIn(cycles, from, to))
         Column(Modifier.fillMaxWidth().padding(vertical = 10.dp, horizontal = 4.dp)) {
@@ -457,8 +456,8 @@ private fun CyclesMonths(cycles: List<Cycle>, trips: List<app.plumen.db.Trip>, t
                 Spacer(Modifier.width(8.dp))
                 Txt(Fmt.approx(st.kwhEstimated, kwh100(st.kwhPer100)) + " kWh", size = 14)
                 Spacer(Modifier.width(10.dp))
-                Txt(ch?.let { Fmt.signedPct(it) } ?: "–", size = 13, weight = FontWeight.SemiBold,
-                    color = when { ch == null -> p.dim; ch > 5 -> p.red; ch < -5 -> p.green; else -> p.muted })
+                Txt(ch?.let { Fmt.approx(rough, Fmt.signedPct(it)) } ?: "–", size = 13, weight = FontWeight.SemiBold,
+                    color = when { ch == null -> p.dim; rough -> p.muted; ch > 5 -> p.red; ch < -5 -> p.green; else -> p.muted })
             }
             Txt(
                 "Ø " + Fmt.n(Stats.avgSpeed(Stats.tripsIn(trips, from, to))) + " km/h · " +
@@ -478,7 +477,7 @@ private fun rangeColor(real: Double?, est: Double?): androidx.compose.ui.graphic
 
 /** Year: one year against another, month by month. */
 @Composable
-private fun CyclesYear(cycles: List<Cycle>, trips: List<app.plumen.db.Trip>, today: LocalDate) {
+private fun CyclesYear(cycles: List<Cycle>, trips: List<app.plumen.db.Trip>, today: LocalDate, energy: app.plumen.domain.TripEnergy) {
     val p = P.c
     val years = remember(trips) { (trips.map { Stats.date(it.startTs).year } + today.year).distinct().sortedDescending() }
     var a by remember { mutableIntStateOf(years.first()) }
@@ -512,12 +511,13 @@ private fun CyclesYear(cycles: List<Cycle>, trips: List<app.plumen.db.Trip>, tod
         val mb = b?.let { val f = LocalDate.of(it, mo, 1); Stats.period(trips, emptyList(), f, f.plusMonths(1), 0.0, 0.0) }
         if (ma.trips == 0 && (mb?.trips ?: 0) == 0) return@forEach
         val rma = Stats.rangeAt100(Stats.cyclesIn(cycles, fa, fa.plusMonths(1))).first
+        val rough = energy.mixed(Stats.tripsIn(trips, fa, fa.plusMonths(1)) + (b?.let { val f = LocalDate.of(it, mo, 1); Stats.tripsIn(trips, f, f.plusMonths(1)) }).orEmpty())
         val ch = if (ma.kwhPer100 != null && mb?.kwhPer100 != null && mb.kwhPer100 > 0) (ma.kwhPer100 - mb.kwhPer100) / mb.kwhPer100 * 100 else null
         Column(Modifier.fillMaxWidth().padding(vertical = 10.dp, horizontal = 4.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Txt(Fmt.monthName(mo), size = 15, weight = FontWeight.Medium, modifier = Modifier.weight(1f))
                 Txt(pair(Fmt.approx(ma.kwhEstimated, kwh100(ma.kwhPer100)), mb?.let { Fmt.approx(it.kwhEstimated, kwh100(it.kwhPer100)) }) + " kWh", size = 14)
-                if (ch != null) Txt("  " + Fmt.signedPct(ch), size = 13, weight = FontWeight.SemiBold, color = if (ch > 0) p.red else p.green)
+                if (ch != null) Txt("  " + Fmt.approx(rough, Fmt.signedPct(ch)), size = 13, weight = FontWeight.SemiBold, color = if (rough) p.muted else if (ch > 0) p.red else p.green)
             }
             Txt(
                 "Ø " + pair(Fmt.n(Stats.avgSpeed(Stats.tripsIn(trips, fa, fa.plusMonths(1)))), null) + " km/h · " +
@@ -529,75 +529,6 @@ private fun CyclesYear(cycles: List<Cycle>, trips: List<app.plumen.db.Trip>, tod
         Divider()
     }
     Txt(stringResource(R.string.cycles_year_note), size = 12, color = p.dim, modifier = Modifier.padding(top = 8.dp))
-}
-
-/** This month's average consumption against last month (whole month), like the dashboard. */
-@Composable
-private fun MonthConsumption(trips: List<app.plumen.db.Trip>, today: LocalDate, combustion: Boolean, onAll: () -> Unit) {
-    val p = P.c
-    val first = today.withDayOfMonth(1)
-    val cur = Stats.period(trips, emptyList(), first, today.plusDays(1), 0.0, 0.0)
-    val prev = Stats.period(trips, emptyList(), first.minusMonths(1), first, 0.0, 0.0)
-    val c = if (combustion) cur.lPer100 else cur.kwhPer100
-    val pc = if (combustion) prev.lPer100 else prev.kwhPer100
-    val unit = if (combustion) "L/100 km" else "kWh/100 km"
-    val pct = if (c != null && pc != null && pc > 0) kotlin.math.round((c - pc) / pc * 100) else null
-    // like the dashboard: from +3 % red (more), from −3 % green (more efficient), between grey
-    val color = when { pct == null -> p.muted; pct >= 3 -> p.red; pct <= -3 -> p.green; else -> p.muted }
-    val label = when { pct == null -> null; pct >= 3 -> R.string.more_consumption; pct <= -3 -> R.string.less_consumption; else -> R.string.same_as_prev }
-    val sel = trips.filter { val d = Stats.date(it.startTs); !d.isBefore(first) && !d.isAfter(today) }
-    val hours = sel.sumOf { it.durationSec } / 3600.0
-    val speed = if (hours > 0) sel.sumOf { it.distanceKm } / hours else null
-    // Dashboard animation: grey with turning dots first (layout stays), then number and labels fade
-    // in (650 ms) while their colour and the tile's border tint turn to the result colour, and the
-    // bars grow with an ease-out (600 ms). Pressing: silver border and slightly pressed in.
-    var shown by remember { mutableStateOf(false) }
-    androidx.compose.runtime.LaunchedEffect(Unit) { kotlinx.coroutines.delay(650); shown = true }
-    val easeOut = androidx.compose.animation.core.CubicBezierEasing(0.33f, 1f, 0.68f, 1f)
-    val fade by androidx.compose.animation.core.animateFloatAsState(if (shown) 1f else 0f, androidx.compose.animation.core.tween(650), label = "fade")
-    val grow by androidx.compose.animation.core.animateFloatAsState(if (shown) 1f else 0f, androidx.compose.animation.core.tween(600, easing = easeOut), label = "grow")
-    val tint by androidx.compose.animation.animateColorAsState(if (shown) color else p.muted, androidx.compose.animation.core.tween(650), label = "tint")
-    val interaction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
-    val press by androidx.compose.animation.core.animateFloatAsState(if (pressed) 0.99f else 1f, androidx.compose.animation.core.tween(150), label = "press")
-    val shape = RoundedCornerShape(14.dp)
-    val border = if (pressed) p.silver else tint.copy(alpha = 0.3f)
-    Row(
-        Modifier.fillMaxWidth().scale(press)
-            .then(if (pressed) Modifier.glow(p.silver, shape) else Modifier)
-            .border(1.5.dp, border, shape).clip(shape).background(p.surface)
-            .clickable(interaction, null, enabled = shown, onClick = onAll).padding(14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(Modifier.width(96.dp).height(48.dp), contentAlignment = Alignment.Center) {
-            if (!shown) DotSpinner(26.dp, p.muted)
-            else Column(Modifier.alpha(fade), horizontalAlignment = Alignment.CenterHorizontally) {
-                Txt(pct?.let { (if (it > 0) "+" else if (it < 0) "−" else "±") + Fmt.n(kotlin.math.abs(it)) + " %" } ?: "–", size = 24, weight = FontWeight.Bold, color = tint)
-                Txt(stringResource(label ?: R.string.too_little_data).uppercase(), size = 9, weight = FontWeight.SemiBold, color = tint, align = androidx.compose.ui.text.style.TextAlign.Center, maxLines = 1)
-            }
-        }
-        Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f)) {
-            Txt(Fmt.monthName(today.monthValue) + " · Ø " + (c?.let { Fmt.approx(!combustion && cur.kwhEstimated, Fmt.n(it, 1)) + " " + unit } ?: "–"), size = 14, weight = FontWeight.Medium, maxLines = 1,
-                color = if (shown) p.text else p.muted)
-            Spacer(Modifier.height(8.dp))
-            val max = (maxOf(c ?: 0.0, pc ?: 0.0) * 1.08).takeIf { it > 0 } ?: 1.0
-            MiniBar(((c ?: 0.0) / max).toFloat() * grow, tint)
-            Spacer(Modifier.height(4.dp))
-            MiniBar(((pc ?: 0.0) / max).toFloat() * grow, p.muted, height = 4.dp)
-            Spacer(Modifier.height(4.dp))
-            Row(Modifier.fillMaxWidth().alpha(fade)) {
-                Txt("Ø " + (speed?.let { Fmt.n(it) } ?: "–") + " km/h", size = 12, color = p.dim, modifier = Modifier.weight(1f))
-                Txt(stringResource(R.string.previous_month_value, pc?.let { Fmt.approx(!combustion && prev.kwhEstimated, Fmt.n(it, 1)) } ?: "–"), size = 12, color = p.dim)
-            }
-            Spacer(Modifier.height(6.dp))
-            Row(Modifier.padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-                Txt(stringResource(R.string.all_charges), size = 13, color = p.gold)
-                Spacer(Modifier.width(4.dp))
-                Icon(Ic.chevron, null, tint = p.gold, modifier = Modifier.size(14.dp))
-            }
-        }
-    }
 }
 
 @Composable

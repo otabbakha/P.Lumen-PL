@@ -28,6 +28,17 @@ class RemoteSetupTest {
         assertEquals(R.string.setup_limit, r.copy(problem = CommandProblem.LIMIT).afterSetup)
     }
 
+    /** The reason of a refused one-time code reaches the details and survives copying, without the answer's free text. */
+    @Test fun aRefusedCodeSaysWhy() {
+        assertEquals("HTTP 400 · invalid_grant", refusal(400, "invalid_grant"))
+        assertEquals("HTTP 403 · 40300", refusal(403, "40300"))
+        assertEquals("HTTP 400", refusal(400, "Code abc123 is wrong")); assertEquals("HTTP 400", refusal(400, null))
+        val why = "one-time sign-in: " + refusal(400, "invalid_grant")
+        assertEquals(why, app.plumen.domain.Redact.text(why))
+        assertEquals("one-time access: NOK:ACCESS", app.plumen.domain.Redact.text("one-time access: NOK:ACCESS"))
+        assertEquals(CommandProblem.SETUP, CommandProblem.of(CommandResult(false, error = "rejected", detail = why)))
+    }
+
     /** Reports stored by older app versions still open. */
     @Test fun oldReportsCanBeRead() {
         val r = AppJson.decodeFromString(CommandReport.serializer(), """{"command":"WAKE","atMs":1,"problem":"SIGN_IN","steps":[{"step":"STARTED","atMs":1}]}""")

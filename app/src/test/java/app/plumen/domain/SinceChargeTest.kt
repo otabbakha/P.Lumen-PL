@@ -35,7 +35,7 @@ class SinceChargeTest {
     private fun earlier(n: Int, temp: Double?, per100: Double, daysAgo: Int = 60) =
         (0 until n).map { Trip(vehicleId = "v", startTs = since - (daysAgo + it) * day, endTs = since - (daysAgo + it) * day + 1800, distanceKm = 20.0, kwh = per100 / 5, temp = temp) }
     private fun now(temp: Double) = Trip(vehicleId = "v", startTs = since + 60, endTs = since + 1800, distanceKm = 30.0, kwh = 5.0, temp = temp)
-    private fun versus(trips: List<Trip>, per100: Double, outside: Double? = null, cap: Double? = null) = Stats.versusOwn(trips, since, per100, outside, fuel = false, capacityKwh = cap)
+    private fun versus(trips: List<Trip>, per100: Double, outside: Double? = null) = Stats.versusOwn(trips, since, per100, outside, fuel = false)
 
     @Test fun comparedAtTheSameTemperature() {
         val trips = earlier(4, 5.0, 20.0) + earlier(4, 22.0, 13.0) + now(8.0)
@@ -52,11 +52,5 @@ class SinceChargeTest {
         assertEquals(20.0, v.average, 1e-9); assertEquals(false, v.sameTemperature)
         assertEquals(null, versus(earlier(4, 5.0, 20.0, daysAgo = 60) + now(25.0), 20.0))
         assertEquals(null, versus(listOf(now(25.0)), 20.0))
-    }
-
-    @Test fun oldEstimatesUseTheBatterySizeOfToday() {
-        // 10 % of 45 kWh were noted; the battery really holds 38.
-        val trips = earlier(4, 5.0, 22.5).map { it.copy(kwhEstimated = true, startSoc = 60.0, endSoc = 50.0) } + now(5.0)
-        assertEquals(19.0, versus(trips, 19.0, cap = 38.0)!!.average, 1e-9)
     }
 }

@@ -361,9 +361,6 @@ S = {
 "charged_to": ("Charged to", "Geladen auf"),
 "used_kwh": ("Used (kWh)", "Verbraucht (kWh)"),
 "battery_price": ('Cost of energy in battery', 'Kosten der Energie im Akku'),
-"more_consumption": ('higher consumption', 'höherer Verbrauch'),
-"less_consumption": ('lower consumption', 'geringerer Verbrauch'),
-"previous_month_value": ("Previous month %1$s", "Vormonat %1$s"),
 "weather_choose_place": ("Choose place", "Ort wählen"),
 "outside": ("Outside", "Außen"),
 "status": ("Status", "Status"),
@@ -394,8 +391,6 @@ S = {
 "cycles_months_note": ("Estimate: what was predicted for the month's charges beforehand (temperature, your consumption). Actual: what you really drove, scaled to 100 %; green when above the estimate.", 'Schätzung: was vorher für die Ladungen des Monats erwartet wurde (Temperatur, dein Verbrauch). Tatsächlich: wirklich gefahren, auf 100 % hochgerechnet; grün, wenn mehr als geschätzt.'),
 "cycles_year_note": ('Tiles: whole year. Percentages compare consumption with the same month of the other year; lower is green. Range: what you actually drove, scaled to 100 %.', 'Kacheln: ganzes Jahr. Prozente vergleichen den Verbrauch mit demselben Monat des anderen Jahres; weniger ist grün. Reichweite: tatsächlich gefahren, auf 100 % hochgerechnet.'),
 "all_years": ("All years", "Alle Jahre"),
-"same_as_prev": ('same as last month', 'wie im Vormonat'),
-"too_little_data": ("too little data", "zu wenig Daten"),
 # ---- Sammelliste 6: live charging, reminders, app lock, backup, quick access, widgets, support
 "action_climate_on": ("Climate on", "Klima an"),
 "action_lock": ("Lock", "Verriegeln"),
@@ -928,6 +923,7 @@ S = {
 "size_note_measured": ('kWh are worked out with the measured usable battery size (%1$s).', 'Die kWh sind mit der gemessenen nutzbaren Akkugröße berechnet (%1$s).'),
 "size_note_own": ('kWh are worked out with the battery size you entered (%1$s).', 'Die kWh sind mit der von dir eingetragenen Akkugröße berechnet (%1$s).'),
 "size_note_nominal": ('kWh are worked out with the nominal battery size (%1$s) until the usable size is measured.', 'Die kWh sind mit der Nenngröße des Akkus berechnet (%1$s), bis die nutzbare Größe gemessen ist.'),
+"versus_note": ('Since the charge, energy used while parked counts too, such as pre-heating. Your average only counts trips.', 'Seit der Ladung zählt auch Verbrauch im Stand mit, zum Beispiel beim Vorheizen. Dein Schnitt zählt nur Fahrten.'),
 }
 
 def esc(t):

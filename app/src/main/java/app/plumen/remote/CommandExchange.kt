@@ -22,7 +22,9 @@ internal class RemoteFault(val step: String, val reason: String, cause: Throwabl
             val chain = generateSequence(e) { it.cause }.take(6).toList()
             val code = chain.filterIsInstance<MqttException>().firstOrNull()?.reasonCode
             val root = chain.lastOrNull { it !is MqttException }?.javaClass?.simpleName
-            return listOfNotNull(code?.takeIf { it != 0 }?.let { "code $it" }, root).joinToString(" · ").ifEmpty { "closed" }
+            // The first try without a client id was refused as well (see openMqtt).
+            val before = chain.filterIsInstance<MqttException>().firstOrNull()?.suppressed?.filterIsInstance<MqttException>()?.firstOrNull()?.reasonCode
+            return listOfNotNull(code?.takeIf { it != 0 }?.let { "code $it" }, root, before?.let { "without id $it" }).joinToString(" · ").ifEmpty { "closed" }
         }
 
         fun describe(e: Throwable): String = if (e is RemoteFault) "${e.step}: ${e.reason}" else reason(e)

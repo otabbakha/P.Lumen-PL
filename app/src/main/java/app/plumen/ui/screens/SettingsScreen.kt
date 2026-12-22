@@ -416,15 +416,16 @@ private fun RemoteSection(vm: MainViewModel) {
     androidx.compose.runtime.DisposableEffect(Unit) { onDispose { vm.leaveSetup() } }
     val fault by vm.commandFault.collectAsStateWithLifecycle(null)
     var details by remember { mutableStateOf(false) }
-    // Only to read here: what exactly to send again is known on the vehicle page.
-    fault?.let { f -> if (details) app.plumen.ui.CommandReportSheet(f, canRetry = false, onRetry = null) { details = false } }
+    // A command is only to read here: what exactly to send again is known on the vehicle page. The connection check can run again.
+    val again = if (remote.canCheck) ({ vm.checkRemoteAgain() }) else null
+    fault?.let { f -> if (details) app.plumen.ui.CommandReportSheet(f, canRetry = !setup.busy, onRetry = again.takeIf { f.command == null }) { details = false } }
 
     Spacer(Modifier.height(20.dp))
     SectionLabel(stringResource(R.string.set_remote))
     Card {
         remoteState(remote, fault != null).let { (t, c) ->
             val f = fault
-            if (f != null && remote.block == RemoteBlock.NONE) Box(Modifier.clickable { details = true }) { KeyValueLine(stringResource(R.string.state), t, c) }
+            if (f != null && (remote.block == RemoteBlock.NONE || remote.block == RemoteBlock.REJECTED)) Box(Modifier.clickable { details = true }) { KeyValueLine(stringResource(R.string.state), t, c) }
             else KeyValueLine(stringResource(R.string.state), t, c)
         }
         KeyValueLine(stringResource(R.string.codes_today), "${remote.codesToday} / 6")
@@ -452,7 +453,7 @@ private fun RemoteSection(vm: MainViewModel) {
             stringResource(when (setup.phase) { SetupPhase.ACTIVATING -> R.string.setup_activating; SetupPhase.CHECKING -> R.string.setup_checking; else -> R.string.activate }),
             Modifier.fillMaxWidth(), enabled = setup.busy || sms.length >= 4 && pin.length == 4, busy = setup.busy,
         ) { vm.activateRemote(sms, pin) { sms = ""; pin = "" } }
-        SetupResult(setup)
+        SetupResult(setup, again)
         Spacer(Modifier.height(8.dp))
         Txt(stringResource(R.string.secrets_note), size = 12, color = p.dim)
     }
@@ -490,7 +491,7 @@ private const val SMS_PAUSE_MS = 60_000L
 
 /** Under "Activate": the two steps while it works, then the result. */
 @Composable
-private fun SetupResult(s: SetupUi) {
+private fun SetupResult(s: SetupUi, onRetry: (() -> Unit)?) {
     var details by remember { mutableStateOf(false) }
     when (s.phase) {
         SetupPhase.IDLE -> Unit
@@ -502,7 +503,7 @@ private fun SetupResult(s: SetupUi) {
         SetupPhase.WORKS -> ResultLine(true, stringResource(R.string.setup_works))
         SetupPhase.FAILED -> s.error?.let { ResultLine(false, stringResource(it), s.report?.let { { details = true } }) }
     }
-    s.report?.let { r -> if (details) app.plumen.ui.CommandReportSheet(r, canRetry = false, onRetry = null) { details = false } }
+    s.report?.let { r -> if (details) app.plumen.ui.CommandReportSheet(r, canRetry = !s.busy, onRetry = onRetry) { details = false } }
 }
 
 @Composable

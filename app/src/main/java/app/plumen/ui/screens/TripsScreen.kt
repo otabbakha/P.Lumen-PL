@@ -80,6 +80,7 @@ fun TripsScreen(vm: MainViewModel, again: kotlinx.coroutines.flow.Flow<*>, openS
     val p = P.c
     val ctx = LocalContext.current
     val trips by vm.trips.collectAsStateWithLifecycle()
+    val comparable by vm.comparableTrips.collectAsStateWithLifecycle()
     val settings by vm.settings.collectAsStateWithLifecycle()
     val charges by vm.charges.collectAsStateWithLifecycle()
     var filter by rememberSaveable { mutableStateOf<TripCategory?>(null) }
@@ -126,13 +127,13 @@ fun TripsScreen(vm: MainViewModel, again: kotlinx.coroutines.flow.Flow<*>, openS
             val key = w.year * 100 + w.week
             val isOpen = expanded[key] ?: (index == 0)
             item(key = "w$key") {
-                WeekCard(w, isOpen, shown, charges, settings, trips, onToggle = { expanded[key] = !isOpen }) { open = it }
+                WeekCard(w, isOpen, shown, charges, settings, comparable, onToggle = { expanded[key] = !isOpen }) { open = it }
             }
         }
         item { BottomBarSpace() }
     }
 
-    open?.let { g -> TripSheet(g, trips, vm, openRaw = { open = null; openSettings(SettingsPage.RAW) }) { open = null } }
+    open?.let { g -> TripSheet(g, trips, comparable, vm, openRaw = { open = null; openSettings(SettingsPage.RAW) }) { open = null } }
 }
 
 @Composable
@@ -317,7 +318,7 @@ private fun TripRow(g: TripGroup, history: List<app.plumen.db.Trip>, onClick: ()
 private fun rawSpan(g: TripGroup): LongRange = g.startTs - 60..maxOf(g.startTs, g.endTs - 1)
 
 @Composable
-private fun TripSheet(opened: TripGroup, history: List<app.plumen.db.Trip>, vm: MainViewModel, openRaw: () -> Unit, onDismiss: () -> Unit) {
+private fun TripSheet(opened: TripGroup, history: List<app.plumen.db.Trip>, comparable: List<app.plumen.db.Trip>, vm: MainViewModel, openRaw: () -> Unit, onDismiss: () -> Unit) {
     val p = P.c
     val ctx = LocalContext.current
     // The saved state of the opened trips, so a change (battery levels, a new import) shows at once.
@@ -352,7 +353,7 @@ private fun TripSheet(opened: TripGroup, history: List<app.plumen.db.Trip>, vm: 
             Spacer(Modifier.height(12.dp))
         }
         val speed = if (g.drivingSec > 0) g.distanceKm / (g.drivingSec / 3600.0) else null
-        val eco = Stats.ecoPct(g, history)
+        val eco = Stats.ecoPct(g, comparable)
         SheetCard {
             row { SheetLine(stringResource(R.string.distance), Fmt.km(g.distanceKm, 1), icon = Ic.route) }
             row { SheetLine(stringResource(R.string.duration), Fmt.duration(g.drivingSec), icon = Ic.clock) }

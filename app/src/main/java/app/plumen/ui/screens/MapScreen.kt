@@ -158,7 +158,7 @@ fun MapScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.flow
     var quickDest by remember { mutableStateOf<Found?>(null) }
     var quickFailed by remember { mutableStateOf<Int?>(null) }
     val scope = rememberCoroutineScope()
-    val trips by vm.trips.collectAsStateWithLifecycle()
+    val trips by vm.comparableTrips.collectAsStateWithLifecycle()
     val consumption = remember(trips, s?.outsideTemp) { Stats.consumptionAt(trips, s?.outsideTemp, System.currentTimeMillis() / 1000 + 1) } ?: DEFAULT_CONSUMPTION
     var stopOpen by remember { mutableStateOf<Int?>(null) }
     BackHandler(enabled = active && planned != null) { planned = null }
@@ -504,7 +504,7 @@ private fun PlanSheet(
     val scope = rememberCoroutineScope()
     val status by vm.status.collectAsStateWithLifecycle()
     val settings by vm.settings.collectAsStateWithLifecycle()
-    val trips by vm.trips.collectAsStateWithLifecycle()
+    val trips by vm.comparableTrips.collectAsStateWithLifecycle()
     val s = status
     var query by rememberSaveable { mutableStateOf(initial?.name ?: initialQuery ?: "") }
     var dest by remember { mutableStateOf(initial) }

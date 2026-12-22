@@ -8,6 +8,7 @@ import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import android.system.Os
 import android.system.OsConstants
+import app.plumen.api.HttpResult
 import app.plumen.api.StellantisApi
 import app.plumen.core.AppJson
 import app.plumen.core.str
@@ -36,8 +37,14 @@ import javax.net.ssl.SSLSocketFactory
 /** Daily one-time-code budget is used up. */
 class CodeLimitException : Exception("limit")
 
-/** Stellantis refused the enrolment or the tokens; a new set-up is needed. */
+/** Stellantis refused the enrolment or the tokens. [message]: step and technical reason, shown in the details. */
 class RemoteRejectedException(message: String) : Exception(message)
+
+/** Status and the error name of an answer, such as "HTTP 400 · invalid_grant"; never its free text. */
+internal fun refusal(code: Int, error: String?): String =
+    listOfNotNull("HTTP $code", error?.takeIf { Regex("[a-z_]{3,40}|[0-9]{3,6}").matches(it) }).joinToString(" · ")
+
+private fun refusal(r: HttpResult) = refusal(r.code, r.obj?.str("error") ?: r.obj?.str("code"))
 
 /** Cached remote access token and refresh token (epoch seconds), stored as JSON under [SecureStore.MQTT]. */
 @Serializable
@@ -109,7 +116,7 @@ internal class TokenProvider(
                 cache = cache.copy(refresh = null, refreshUntil = 0)
                 save(cache)
             } else if (r.code in BUSY_CODES || !budget().allowsFallback(background)) {
-                throw RemoteFault("sign-in", "HTTP ${r.code}")
+                throw RemoteFault("sign-in", refusal(r))
             } else {
                 // Any other answer: the server does not take this refresh token now, a one-time code may still work.
                 store.putLong(SecureStore.CODE_FALLBACK_AT, nowSec())
@@ -124,10 +131,10 @@ internal class TokenProvider(
             ?.let { return@withContext RemoteToken(it, true) }
         if (r.code in REJECT_CODES) {
             markRejected()
-            throw RemoteRejectedException("remote token HTTP ${r.code}")
+            throw RemoteRejectedException("one-time sign-in: ${refusal(r)}")
         }
         store.putLong(SecureStore.CODE_FAILED_AT, nowSec())
-        throw RemoteFault("one-time sign-in", "HTTP ${r.code}")
+        throw RemoteFault("one-time sign-in", refusal(r))
     }
 
     /** Stores a successful answer and returns its access token, or null when it was no success. */
@@ -158,7 +165,7 @@ internal class TokenProvider(
             authenticator.nextCode(state)
         } catch (e: AuthenticatorRejectedException) {
             markRejected()
-            throw RemoteRejectedException(e.message ?: "authenticator")
+            throw RemoteRejectedException("one-time access: ${e.code ?: e.message}")
         }
         store.put(SecureStore.OTP_STATE, AppJson.encodeToString(AuthenticatorState.serializer(), next))
         val day = today()
@@ -248,15 +255,7 @@ internal class MqttLink {
 
             override fun deliveryComplete(token: IMqttDeliveryToken?) {}
         }
-        val opts = MqttConnectOptions().apply {
-            mqttVersion = MqttConnectOptions.MQTT_VERSION_3_1_1
-            isCleanSession = true
-            keepAliveInterval = 120
-            connectionTimeout = 20
-            userName = USERNAME
-            password = token.toCharArray()
-            socketFactory = SmallSegments(SSLSocketFactory.getDefault() as SSLSocketFactory)
-        }
+        val opts = mqttOptions(token).apply { socketFactory = SmallSegments(SSLSocketFactory.getDefault() as SSLSocketFactory) }
         val c = try {
             openMqtt(BROKER, opts, callback)
         } catch (e: Exception) {
@@ -306,6 +305,15 @@ internal class MqttLink {
     }
 }
 
+internal fun mqttOptions(token: String) = MqttConnectOptions().apply {
+    mqttVersion = MqttConnectOptions.MQTT_VERSION_3_1_1
+    isCleanSession = true
+    keepAliveInterval = 120
+    connectionTimeout = 20
+    userName = MqttLink.USERNAME
+    password = token.toCharArray()
+}
+
 /**
  * Opens a connection without a client id, so the broker assigns one (MQTT 3.1.1, clean session).
  * Only when the broker refuses exactly that (code 2), a second try names a random id.
@@ -326,7 +334,7 @@ internal fun openMqtt(broker: String, options: MqttConnectOptions, callback: Mqt
         open("")
     } catch (e: MqttException) {
         if (e.reasonCode != MqttException.REASON_CODE_INVALID_CLIENT_ID.toInt()) throw e
-        open(randomClientId())
+        try { open(randomClientId()) } catch (second: MqttException) { throw second.apply { addSuppressed(e) } }
     }
 }
 

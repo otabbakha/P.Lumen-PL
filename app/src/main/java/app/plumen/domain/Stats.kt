@@ -208,9 +208,11 @@ object Stats {
         return soc / 100 * capacityKwh / cons * 100 to cons
     }
 
-    /** Efficiency of one trip compared with the own average at its temperature (+ = more efficient). */
+    /** Efficiency of one trip compared with the own average at its temperature (+ = more efficient). [history] with comparable energy (see [TripEnergy]). */
     fun ecoPct(group: TripGroup, history: List<Trip>): Double? {
-        val per = group.kwhPer100 ?: return null
+        val ids = group.ids.filter { it != 0L }.toSet()
+        val same = if (ids.isEmpty()) emptyMap() else history.filter { it.id in ids }.associateBy { it.id }
+        val per = TripGroup(group.trips.map { same[it.id] ?: it }).kwhPer100 ?: return null
         if (group.distanceKm < 2) return null
         val expected = consumptionAt(history, group.temp, group.startTs) ?: return null
         return (expected - per) / expected * 100
@@ -231,11 +233,10 @@ object Stats {
      * [per100] (kWh or, with [fuel], L per 100 km since the charge or refuel at [since]) against the
      * trips before it: those of the last 12 months in the same temperature band, or without enough of
      * them all of the 30 days before. The temperature is that of the trips since then, otherwise
-     * [outside]. Null without enough earlier trips.
+     * [outside]. Null without enough earlier trips. [trips] with comparable energy (see [TripEnergy]).
      */
-    fun versusOwn(trips: List<Trip>, since: Long, per100: Double, outside: Double?, fuel: Boolean, capacityKwh: Double?): Versus? {
-        // A level-based estimate is worked out again with the battery size used now: older ones were made with the nominal size.
-        fun used(t: Trip) = if (fuel) t.fuelL else if (t.kwhEstimated && capacityKwh != null && t.startSoc != null && t.endSoc != null && t.startSoc > t.endSoc) (t.startSoc - t.endSoc) / 100 * capacityKwh else t.kwh
+    fun versusOwn(trips: List<Trip>, since: Long, per100: Double, outside: Double?, fuel: Boolean): Versus? {
+        fun used(t: Trip) = if (fuel) t.fuelL else t.kwh
         fun average(sel: List<Trip>): Double? {
             val km = sel.sumOf { it.distanceKm }
             return if (sel.size < 3 || km < 25) null else (sel.sumOf { used(it)!! } / km * 100).takeIf { it > 0 }

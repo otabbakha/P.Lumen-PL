@@ -86,6 +86,7 @@ Errors from the authenticator mean the enrolment is no longer valid: mark remote
 - Cache: access token valid until now + expires_in − 120 s. A refresh token is valid for about 3 days; treat it as valid until now + 3 days − 1 hour from when it was issued. Keep the old refresh token if a response carries none.
 - Order: cached access token → refresh token → new one-time code (counts against the daily limit; refuse when 6 codes were used today).
 - Refresh token answered with 429/502/503/504 → try again later. Any other failure → use a one-time code, at most once in 30 minutes, and for commands the app sends by itself only while 2 codes stay left. HTTP 400/401/403 also means that the refresh token is dead: forget it.
+- HTTP 401 concerns the sign-in of the account (the bearer token of the request): renew that and send the same request once more before treating it as a refusal.
 - One-time code answered with HTTP 400/401/403 → mark remote control as *rejected*. Any other failure → use no further code for 30 minutes. These times are stored, because background jobs often run in a new process.
 - After getting a new access token, an existing MQTT connection must be closed (its password is outdated).
 
@@ -94,6 +95,7 @@ Errors from the authenticator mean the enrolment is no longer valid: mark remote
 - Broker: `ssl://mwa.mpsa.com:8885`, MQTT 3.1.1, clean session, keep-alive 120 s, connect timeout 20 s.
 - Connection check after the set-up: connect and subscribe only. Nothing is published, so the car is not involved. It costs one one-time code for the first remote access.
 - Client id: send an empty one, so the broker assigns an id (allowed in MQTT 3.1.1 with a clean session). When the broker answers the connection with code 2 (identifier rejected), try once more at once with a random id of 22 letters and digits. Observed on 22 December 2026: an id made of a fixed prefix and 20 hex characters was refused with code 2.
+- Checked on 22 December 2026: with an empty client id the CONNECT packet is identical, byte for byte, to that of the Python MQTT library other clients use.
 - Username: `IMA_OAUTH_ACCESS_TOKEN`; password: the remote access token.
 - Subscribe (QoS 0) to `psa/RemoteServices/to/cid/<customer>/#`.
 - Publish (QoS 0) a request to `psa/RemoteServices/from/cid/<customer>` + the command's service path.
