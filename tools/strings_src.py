@@ -656,7 +656,6 @@ S = {
 "price_set_home": ('Set Home so the home price only applies there', 'Lege Zuhause fest, damit der Heimpreis nur dort gilt'),
 "price_ac_road": ('Default AC price (€/kWh)', 'Standardpreis AC unterwegs (€/kWh)'),
 "price_road_note": ('Used for every charge away from Home. You can change both per charge.', 'Gilt für jede Ladung außerhalb von Zuhause. Du kannst beide bei jeder Ladung ändern.'),
-"charge_place": ('Place', 'Ort'),
 "charge_price_empty_home": ('Empty: home price, %1$s.', 'Leer: Heimpreis, %1$s.'),
 "charge_price_empty_ac": ('Empty: default AC price on the road, %1$s.', 'Leer: Standardpreis AC unterwegs, %1$s.'),
 "charge_price_empty_dc": ('Empty: default DC price, %1$s.', 'Leer: Standardpreis DC, %1$s.'),

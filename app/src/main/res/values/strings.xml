@@ -643,7 +643,6 @@
     <string name="price_set_home">Set Home so the home price only applies there</string>
     <string name="price_ac_road">Default AC price (€/kWh)</string>
     <string name="price_road_note">Used for every charge away from Home. You can change both per charge.</string>
-    <string name="charge_place">Place</string>
     <string name="charge_price_empty_home">Empty: home price, %1$s.</string>
     <string name="charge_price_empty_ac">Empty: default AC price on the road, %1$s.</string>
     <string name="charge_price_empty_dc">Empty: default DC price, %1$s.</string>

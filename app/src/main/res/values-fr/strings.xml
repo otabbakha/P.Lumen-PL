@@ -642,7 +642,6 @@
     <string name="price_set_home">Définissez votre domicile pour que le prix domicile ne s\'applique que là</string>
     <string name="price_ac_road">Prix AC par défaut (€/kWh)</string>
     <string name="price_road_note">Utilisés pour chaque recharge hors du domicile. Vous pouvez modifier les deux à chaque recharge.</string>
-    <string name="charge_place">Lieu</string>
     <string name="charge_price_empty_home">Vide : prix domicile, %1$s.</string>
     <string name="charge_price_empty_ac">Vide : prix AC par défaut en déplacement, %1$s.</string>
     <string name="charge_price_empty_dc">Vide : prix DC par défaut, %1$s.</string>

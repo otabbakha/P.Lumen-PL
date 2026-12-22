@@ -642,7 +642,6 @@ FR = {
 'price_set_home': "Définissez votre domicile pour que le prix domicile ne s'applique que là",
 'price_ac_road': 'Prix AC par défaut (€/kWh)',
 'price_road_note': 'Utilisés pour chaque recharge hors du domicile. Vous pouvez modifier les deux à chaque recharge.',
-'charge_place': 'Lieu',
 'charge_price_empty_home': 'Vide\xa0: prix domicile, %1$s.',
 'charge_price_empty_ac': 'Vide\xa0: prix AC par défaut en déplacement, %1$s.',
 'charge_price_empty_dc': 'Vide\xa0: prix DC par défaut, %1$s.',

@@ -642,7 +642,6 @@
     <string name="price_set_home">Lege Zuhause fest, damit der Heimpreis nur dort gilt</string>
     <string name="price_ac_road">Standardpreis AC unterwegs (€/kWh)</string>
     <string name="price_road_note">Gilt für jede Ladung außerhalb von Zuhause. Du kannst beide bei jeder Ladung ändern.</string>
-    <string name="charge_place">Ort</string>
     <string name="charge_price_empty_home">Leer: Heimpreis, %1$s.</string>
     <string name="charge_price_empty_ac">Leer: Standardpreis AC unterwegs, %1$s.</string>
     <string name="charge_price_empty_dc">Leer: Standardpreis DC, %1$s.</string>
