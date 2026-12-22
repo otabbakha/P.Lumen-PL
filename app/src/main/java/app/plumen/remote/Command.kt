@@ -25,6 +25,7 @@ enum class RemoteBlock { NONE, NOT_CONNECTED, NOT_SET_UP, REJECTED }
 /**
  * Outcome of a command. [code] is the vehicle's return code when one arrived. [error] is one of
  * "rejected", "limit", "no_answer", "not_ready", "no_vehicle", "refused", "vehicle_error",
- * "unknown_vehicle", "network", "failed".
+ * "unknown_vehicle", "network", "failed". [detail] is the technical reason of the last two, such as
+ * "MQTT connect: code 5"; it never holds a token, code or customer number.
  */
-data class CommandResult(val ok: Boolean, val code: String? = null, val error: String? = null)
+data class CommandResult(val ok: Boolean, val code: String? = null, val error: String? = null, val detail: String? = null)

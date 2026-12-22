@@ -110,10 +110,10 @@ class RemoteControl(
                 CommandResult(false, error = "limit")
             } catch (_: RemoteRejectedException) {
                 CommandResult(false, error = "rejected")
-            } catch (_: IOException) {
-                CommandResult(false, error = "network")
-            } catch (_: Exception) {
-                CommandResult(false, error = "failed")
+            } catch (e: IOException) {
+                CommandResult(false, error = "network", detail = RemoteFault.describe(e))
+            } catch (e: Exception) {
+                CommandResult(false, error = "failed", detail = RemoteFault.describe(e))
             }
         }
     }
@@ -123,47 +123,20 @@ class RemoteControl(
     private suspend fun fetchCustomerId(): String =
         api.customerId()?.takeIf { it.isNotBlank() } ?: throw IllegalStateException("No customer number for this account")
 
-    private suspend fun obtainToken(force: Boolean): String {
-        val t = tokens.token(force)
-        if (t.fresh) link.closeNow() // the open connection uses the old password
-        return t.value
-    }
-
-    private suspend fun exchange(cmd: Command, status: VehicleStatus?, vin: String, customer: String): CommandResult {
-        var token = obtainToken(force = false)
-        var tokenRetried = false
-        var transportRetried = false
-        // At most: first try, one transport retry and one retry with a fresh token (plus its own result).
-        for (attempt in 0 until 4) {
-            val now = Instant.now()
-            val cid = UUID.randomUUID().toString().replace("-", "") + STAMP.format(now)
-            val payload = buildRequest(cmd, status, vin, customer, token, cid, now)
-            val code = try {
-                link.request(customer, token, cmd.service, cid, payload)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                link.closeNow()
-                if (transportRetried) throw if (e is IOException) e else IOException(e)
-                transportRetried = true
-                continue
-            }
-            when (code) {
-                null -> return CommandResult(false, error = "no_answer")
-                "0" -> return CommandResult(true, code)
-                "400" -> {
-                    if (tokenRetried) {
-                        tokens.markRejected()
-                        return CommandResult(false, code, "rejected")
-                    }
-                    tokenRetried = true
-                    token = obtainToken(force = true)
-                }
-                else -> return CommandResult(false, code, errorFor(code))
-            }
-        }
-        return CommandResult(false, error = "failed")
-    }
+    private suspend fun exchange(cmd: Command, status: VehicleStatus?, vin: String, customer: String): CommandResult =
+        CommandExchange(
+            token = { force ->
+                tokens.token(force).also { if (it.fresh) link.closeNow() } // the open connection uses the old password
+            },
+            request = { token ->
+                val now = Instant.now()
+                val cid = UUID.randomUUID().toString().replace("-", "") + STAMP.format(now)
+                link.request(customer, token, cmd.service, cid, buildRequest(cmd, status, vin, customer, token, cid, now))
+            },
+            close = { link.closeNow() },
+            markRejected = { tokens.markRejected() },
+            mayRenew = { tokens.mayRenew() },
+        ).run()
 
     internal companion object {
         val SMS_PATTERN = Regex("[A-Za-z0-9]{4,12}")

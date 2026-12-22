@@ -1,0 +1,80 @@
+/*
+ * Implemented from docs/remote-protocol.md (clean-room).
+ * Copyright (c) 2026 Omar Tabbakha. Licensed under the GNU GPL v3 (see LICENSE).
+ */
+package app.plumen.remote
+
+import kotlinx.coroutines.CancellationException
+import org.eclipse.paho.client.mqttv3.MqttException
+import java.io.IOException
+
+/** A command that got stuck on the way to Stellantis: at which [step], and the technical [reason]. */
+internal class RemoteFault(val step: String, val reason: String, cause: Throwable? = null) : IOException("$step: $reason", cause) {
+    companion object {
+        /** Class names and numbers only: messages of other libraries could quote an address or a token. */
+        fun reason(e: Throwable?): String {
+            val chain = generateSequence(e) { it.cause }.take(6).toList()
+            val code = chain.filterIsInstance<MqttException>().firstOrNull()?.reasonCode
+            val root = chain.lastOrNull { it !is MqttException }?.javaClass?.simpleName
+            return listOfNotNull(code?.takeIf { it != 0 }?.let { "code $it" }, root).joinToString(" · ").ifEmpty { "closed" }
+        }
+
+        fun describe(e: Throwable): String = if (e is RemoteFault) "${e.step}: ${e.reason}" else reason(e)
+    }
+}
+
+/** Runs [block] and names the [step] when the connection fails in it. */
+internal inline fun <T> remoteStep(step: String, block: () -> T): T = try {
+    block()
+} catch (e: RemoteFault) {
+    throw e
+} catch (e: IOException) {
+    throw RemoteFault(step, RemoteFault.reason(e), e)
+} catch (e: MqttException) {
+    throw RemoteFault(step, RemoteFault.reason(e), e)
+}
+
+/**
+ * Sends one command and decides what to try again (spec section 5). The broker closes the connection
+ * without a word when it does not take the token, so a failed connection gets a new token as well.
+ */
+internal class CommandExchange(
+    private val token: suspend (force: Boolean) -> RemoteToken,
+    private val request: suspend (token: String) -> String?,
+    private val close: () -> Unit,
+    private val markRejected: () -> Unit,
+    private val mayRenew: () -> Boolean,
+) {
+    suspend fun run(): CommandResult {
+        var current = token(false)
+        var tokenRetried = false
+        var transportRetried = false
+        // At most: first try, one retry after a failed connection and one after a refused token.
+        while (true) {
+            val code = try {
+                request(current.value)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                close()
+                if (transportRetried) throw if (e is IOException) e else IOException(e)
+                transportRetried = true
+                if (!current.fresh && mayRenew()) current = token(true)
+                continue
+            }
+            when (code) {
+                null -> return CommandResult(false, error = "no_answer")
+                "0" -> return CommandResult(true, code)
+                "400" -> {
+                    if (tokenRetried) {
+                        markRejected()
+                        return CommandResult(false, code, "rejected")
+                    }
+                    tokenRetried = true
+                    current = token(true)
+                }
+                else -> return CommandResult(false, code, RemoteControl.errorFor(code))
+            }
+        }
+    }
+}

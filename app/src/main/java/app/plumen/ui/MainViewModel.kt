@@ -482,7 +482,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     "not_ready", "no_vehicle" -> R.string.msg_command_not_ready
                     else -> R.string.msg_command_failed
                 },
-                r.code ?: r.error,
+                r.code ?: r.detail ?: r.error,
             )
         } finally { slow.cancel(); _busy.value = null; updateRemoteInfo() }
     }

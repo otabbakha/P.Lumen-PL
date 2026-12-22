@@ -715,7 +715,7 @@ class Repository(
     /** The last guard commands for the problem report: when, level, age of the report, answer (no place, no VIN). */
     private suspend fun logGuard(now: Long, s: VehicleStatus, what: String, r: CommandResult) {
         val t = java.time.Instant.ofEpochSecond(now).atZone(Stats.zone).toLocalTime().toString().take(5)
-        val line = "$t $what · ${s.soc?.toInt() ?: "–"} % · report ${(now - (s.updatedAt ?: now)) / 60} min old · ${if (r.ok) "ok" else r.error ?: r.code}"
+        val line = "$t $what · ${s.soc?.toInt() ?: "–"} % · report ${(now - (s.updatedAt ?: now)) / 60} min old · ${if (r.ok) "ok" else r.detail ?: r.error ?: r.code}"
         putKv("watch:log:$vehicleId", (kv("watch:log:$vehicleId").orEmpty().lines().filter { it.isNotBlank() } + line).takeLast(15).joinToString("\n"))
     }
 
@@ -817,13 +817,12 @@ class Repository(
         if (r.ok) AppLog.add(LogEvent.COMMAND_ACCEPTED, AppLog.command(cmd))
         else AppLog.add(LogEvent.COMMAND_FAILED, AppLog.command(cmd), when (r.error) {
             "no_answer" -> LogText.NO_ANSWER.arg; "not_ready" -> LogText.NOT_READY.arg; "limit" -> LogText.COMMAND_LIMIT.arg; "rejected" -> LogText.REJECTED.arg
-            "network" -> LogText.OFFLINE.arg
-            else -> listOfNotNull(r.code, r.error).joinToString(" · ")
+            else -> listOfNotNull(r.code, r.detail ?: r.error).joinToString(" · ")
         })
         // Only the command and its outcome: the request itself holds a token.
         keepRaw(RawKind.COMMANDS, vehicleId, buildJsonObject {
             put("command", cmd.name); time?.let { put("startTime", it) }
-            put("accepted", r.ok); put("code", r.code); put("error", r.error)
+            put("accepted", r.ok); put("code", r.code); put("error", r.error); r.detail?.let { put("detail", it) }
         }, System.currentTimeMillis() / 1000)
         if (r.ok) {
             _status.value = _status.value?.let(::applied)
@@ -833,7 +832,7 @@ class Repository(
                 else -> Unit
             }
         }
-        putKv("last_command", "${System.currentTimeMillis() / 1000};${cmd.name};${r.ok};${r.error.orEmpty()}")
+        putKv("last_command", "${System.currentTimeMillis() / 1000};${cmd.name};${r.ok};${r.detail ?: r.error.orEmpty()}")
         return r
     }
 
