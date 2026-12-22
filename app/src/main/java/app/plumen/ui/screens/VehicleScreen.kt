@@ -89,6 +89,9 @@ fun VehicleScreen(vm: MainViewModel, again: kotlinx.coroutines.flow.Flow<*>, ope
     val vehicles by vm.vehicles.collectAsStateWithLifecycle()
     val settings by vm.settings.collectAsStateWithLifecycle()
     val login by vm.loginState.collectAsStateWithLifecycle()
+    val missing by vm.repo.missing.collectAsStateWithLifecycle()
+    val hidden = MainViewModel.hidden(settings, missing)
+    val hold by vm.repo.limitHold.collectAsStateWithLifecycle()
     val busy by vm.busy.collectAsStateWithLifecycle()
     val phase by vm.phase.collectAsStateWithLifecycle()
     val refreshing by vm.refreshing.collectAsStateWithLifecycle()
@@ -261,14 +264,14 @@ fun VehicleScreen(vm: MainViewModel, again: kotlinx.coroutines.flow.Flow<*>, ope
                 } }
                 add { RoundAction(Ic.remote, stringResource(R.string.action_wake), enabled = ready && net, busy = busy == Command.WAKE, anim = app.plumen.ui.ActionAnim.RISE) { vm.send(Command.WAKE) } }
             }
-            if (s?.doorsLocked != null && "DOORS" !in settings.unsupported) {
+            if (s?.doorsLocked != null && "DOORS" !in hidden) {
                 val locked = s.doorsLocked == true
                 add { RoundAction(if (locked) Ic.lock else Ic.unlock, stringResource(if (locked) R.string.action_locked else R.string.action_unlocked), selected = !locked, enabled = ready && net, busy = busy == Command.LOCK || busy == Command.UNLOCK) {
                     vm.send(if (locked) Command.UNLOCK else Command.LOCK)
                 } }
             }
-            if (s != null && "HORN" !in settings.unsupported) add { RoundAction(Ic.horn, stringResource(R.string.action_horn), enabled = ready && net, busy = busy == Command.HORN, anim = app.plumen.ui.ActionAnim.SOUND) { vm.send(Command.HORN) } }
-            if (s != null && "LIGHTS" !in settings.unsupported) add { RoundAction(Ic.lights, stringResource(R.string.action_lights), enabled = ready && net, busy = busy == Command.LIGHTS, anim = app.plumen.ui.ActionAnim.BEAM) { vm.send(Command.LIGHTS) } }
+            if (s != null && "HORN" !in hidden) add { RoundAction(Ic.horn, stringResource(R.string.action_horn), enabled = ready && net, busy = busy == Command.HORN, anim = app.plumen.ui.ActionAnim.SOUND) { vm.send(Command.HORN) } }
+            if (s != null && "LIGHTS" !in hidden) add { RoundAction(Ic.lights, stringResource(R.string.action_lights), enabled = ready && net, busy = busy == Command.LIGHTS, anim = app.plumen.ui.ActionAnim.BEAM) { vm.send(Command.LIGHTS) } }
         }
         // Up to five per row, always spread evenly over the full width (three supported → three across).
         actions.chunked(5).forEachIndexed { i, rowItems ->
@@ -388,15 +391,15 @@ fun VehicleScreen(vm: MainViewModel, again: kotlinx.coroutines.flow.Flow<*>, ope
             Spacer(Modifier.height(14.dp))
             if (electric) {
                 // The car reports "PT0S" (00:00) even when nothing is set, so only a real time counts as on.
-                val delayed = settings.delayedStart ?: app.plumen.remote.RemoteControl.hasDelayedTime(s)
+                // While the charge limit holds, the car has another start time: show the user's own setting.
+                val delayed = hold?.delayed ?: settings.delayedStart ?: app.plumen.remote.RemoteControl.hasDelayedTime(s)
+                val (dh, dm) = hold?.let { h -> (h.hour ?: 23) to (h.minute ?: 0) } ?: app.plumen.remote.RemoteControl.delayedTime(s)
                 var pickDelayed by remember { mutableStateOf(false) }
                 if (pickDelayed) {
-                    val (ph, pm) = app.plumen.remote.RemoteControl.delayedTime(s)
-                    app.plumen.ui.TimeWheelDialog(stringResource(R.string.start_time), ph, pm, onDismiss = { pickDelayed = false }) { h, m, _ ->
+                    app.plumen.ui.TimeWheelDialog(stringResource(R.string.start_time), dh, dm, onDismiss = { pickDelayed = false }) { h, m, _ ->
                         pickDelayed = false; vm.setDelayedTime(h, m)
                     }
                 }
-                val (dh, dm) = app.plumen.remote.RemoteControl.delayedTime(s)
                 val sending = busy == Command.CHARGE_START || busy == Command.CHARGE_STOP
                 SheetCard {
                     row {

@@ -205,7 +205,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 runCatching { repo.refreshWeather(force = true) }
             }
             (700 - (System.currentTimeMillis() - started)).takeIf { it > 0 }?.let { kotlinx.coroutines.delay(it) }
-            if (repo.status.value?.let { it.charging || it.moving } == true) Scheduler.startChargeWatch(getApplication(), 60)
+            if (repo.status.value?.let { it.plugged || it.charging || it.moving } == true) Scheduler.startChargeWatch(getApplication(), 60)
         } finally { _refreshing.value = false; updateRemoteInfo() }
     }
 
@@ -235,13 +235,22 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Delayed charging on = the car waits for its set start time; off = it charges as soon as it is plugged in. */
-    fun setDelayedStart(on: Boolean) = send(if (on) Command.CHARGE_STOP else Command.CHARGE_START, null) {
-        update { it.copy(delayedStart = on) }
+    fun setDelayedStart(on: Boolean) {
+        // While the charge limit holds, the car has another start time: send the user's own one.
+        val own = repo.limitHold.value?.let { h -> if (h.hour != null && h.minute != null) h.hour to h.minute else 23 to 0 }
+        send(if (on) Command.CHARGE_STOP else Command.CHARGE_START, own) {
+            update { it.copy(delayedStart = on) }
+            dropHold()
+        }
     }
+
+    /** The user set delayed charging anew: nothing to give back after the charge limit any more. */
+    private fun dropHold() { viewModelScope.launch { if (repo.limitHold.value != null) repo.saveHold(null) } }
 
     /** New start time for delayed charging; choosing a time also switches delayed charging on. */
     fun setDelayedTime(hour: Int, minute: Int) = send(Command.CHARGE_STOP, delayedAt = hour to minute) {
         update { it.copy(delayedStart = true) }
+        dropHold()
     }
 
     // ---------------- departure plan ----------------
@@ -262,11 +271,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val base = if (old?.delayedSet == true) plan.copy(prevDelayed = old.prevDelayed, prevHour = old.prevHour, prevMinute = old.prevMinute)
         else {
             val (h, m) = app.plumen.remote.RemoteControl.delayedTime(s)
-            plan.copy(prevDelayed = settings.value.delayedStart ?: app.plumen.remote.RemoteControl.hasDelayedTime(s), prevHour = h, prevMinute = m)
+            val held = repo.limitHold.value // the charge limit changed it before: the user's own setting counts
+            if (held != null) plan.copy(prevDelayed = held.delayed, prevHour = held.hour ?: 23, prevMinute = held.minute ?: 0)
+            else plan.copy(prevDelayed = settings.value.delayedStart ?: app.plumen.remote.RemoteControl.hasDelayedTime(s), prevHour = h, prevMinute = m)
         }
         val keep: (app.plumen.domain.DeparturePlan) -> Unit = { p ->
             viewModelScope.launch {
-                withContext(Dispatchers.IO) { repo.saveDeparture(p) }
+                withContext(Dispatchers.IO) { repo.saveDeparture(p); if (p.delayedSet) repo.saveHold(null) }
                 _departure.value = p
                 say(R.string.msg_depart_saved)
             }
@@ -428,6 +439,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             appendLine("Data: soc=${s?.soc != null} range=${s?.rangeTotalKm != null} odo=${s?.odometerKm != null} doors=${s?.doorsLocked != null} 12V=${s?.battery12v != null} soh=${s?.soh != null}")
             appendLine("Remote: ${remote.value.block} · unsupported: ${st.unsupported.joinToString().ifEmpty { "–" }}")
             appendLine("Last command: ${last?.substringAfter(';') ?: "–"}")
+            val exempt = plumen.getSystemService(android.os.PowerManager::class.java)?.isIgnoringBatteryOptimizations(plumen.packageName)
+            appendLine("Background: battery optimisation ${if (exempt == true) "off" else "on"} · limit ${st.chargeLimit} % · delayed charging ${st.delayedStart ?: "–"}${if (repo.limitHold.value != null) " (held)" else ""}")
+            runCatching { kotlinx.coroutines.runBlocking { repo.kv("watch:log:${st.selectedVehicleId}") } }.getOrNull()?.takeIf { it.isNotBlank() }?.let { appendLine("Charge guard:\n  " + it.lines().joinToString("\n  ")) }
             appendLine("Last error: ${repo.lastError.value ?: "–"}")
             // Services of the car's contract (which remote functions it has); no VIN, see the mask below.
             val rights = runCatching { kotlinx.coroutines.runBlocking { repo.kv("raw:rights:${st.selectedVehicleId}") } }.getOrNull()
@@ -472,11 +486,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         _phase.value = CommandPhase.SENDING
         val sentAt = System.currentTimeMillis() / 1000
         try {
+            // The button (not a delayed-charging setting, which has its own follow-up).
+            if (cmd == Command.CHARGE_START && onOk == null) withContext(Dispatchers.IO) { repo.startedByUser() }
             val r = withContext(Dispatchers.IO) { repo.send(cmd, delayedAt, programs) }
             val feature = featureOf(cmd)
             if (!r.ok && r.code == "300" && feature != null) {
                 // The vehicle refused it: it does not have this function, so the button goes away.
-                update { it.copy(unsupported = it.unsupported + feature) }
+                update { it.copy(unsupported = it.unsupported + feature, keepShown = it.keepShown - feature) }
                 say(R.string.msg_not_supported)
             } else if (r.ok) {
                 onOk?.invoke()
@@ -514,14 +530,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val n = (repo.kv("noreply:$f")?.toIntOrNull() ?: 0) + 1
         repo.putKv("noreply:$f", n.toString())
         if (n < 2) return false
-        update { it.copy(unsupported = it.unsupported + f) }
+        update { it.copy(unsupported = it.unsupported + f, keepShown = it.keepShown - f) }
         return true
     }
 
     /** Shows horn and lights again (Settings › Vehicle) and starts counting from zero. */
     fun showHornAndLights() = viewModelScope.launch {
         HORN_LIGHTS.forEach { repo.putKv("noreply:$it", "0") }
-        update { it.copy(unsupported = it.unsupported - HORN_LIGHTS) }
+        update { it.copy(unsupported = it.unsupported - HORN_LIGHTS, keepShown = it.keepShown + (HORN_LIGHTS intersect repo.missing.value)) }
     }
 
     /** Where a running command is: sent to Stellantis, or waiting for the car to show it. */
@@ -587,7 +603,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 repo.lastError.value?.let { say(R.string.msg_failed, it) } ?: say(R.string.msg_no_vehicle_data)
                 return@launch
             }
-            say(R.string.msg_import_done, (r?.added ?: 0).toString(), (r?.filled ?: 0).toString())
+            // Also say so when there was nothing new, with the newest trip the history has.
+            val newest = r?.newestStart
+            when {
+                r == null || r.added + r.filled + r.extended > 0 || newest == null -> say(R.string.msg_import_done, (r?.added ?: 0).toString(), ((r?.filled ?: 0) + (r?.extended ?: 0)).toString())
+                else -> say(R.string.msg_import_nothing, app.plumen.ui.Fmt.dateTime(newest))
+            }
         } catch (e: Exception) { say(R.string.msg_failed, e.message) } finally { _refreshing.value = false }
     }
 
@@ -686,6 +707,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 listOfNotNull(str("code"), str("name"), mqtt?.let { "[$it]" }).joinToString(" ")
             }.distinct().joinToString("\n  ", prefix = "\n  ").replace(vin, "<vin>")
         }.getOrElse { "–" }
+
+        /** Functions without a button: the car refused them, or its connected services do not include them. */
+        fun hidden(st: AppSettings, missing: Set<String>): Set<String> = st.unsupported + (missing - st.keepShown)
 
         fun featureOf(cmd: Command): String? = when (cmd) {
             Command.HORN -> "HORN"

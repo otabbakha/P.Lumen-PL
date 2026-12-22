@@ -55,6 +55,8 @@ import app.plumen.R
 import app.plumen.api.Http
 import app.plumen.car.Charger
 import app.plumen.car.Chargers
+import app.plumen.car.SavedChargers
+import app.plumen.core.AppJson
 import app.plumen.domain.MyPlace
 import app.plumen.domain.PlaceKind
 import app.plumen.domain.Powertrain
@@ -123,12 +125,30 @@ fun MapScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.flow
     var nearby by remember { mutableStateOf<List<Charger>?>(null) }
     var nearbyFailed by remember { mutableStateOf(false) }
     var retry by remember { mutableStateOf(0) }
-    LaunchedEffect(lat, lon, active, settings.preferredNetworks, retry) {
-        if (!active || lat == null || lon == null || !pluggable || nearby != null) return@LaunchedEffect
+    // Searched again once the car stands more than 2 km from the last search.
+    var searchedAt by remember { mutableStateOf<Pair<Double, Double>?>(null) }
+    LaunchedEffect(active, lat, lon, pluggable, retry, settings.preferredNetworks) {
+        if (!active || lat == null || lon == null || !pluggable) return@LaunchedEffect
+        val saved = vm.repo.kv(SavedChargers.KEY)?.let { runCatching { AppJson.decodeFromString(SavedChargers.serializer(), it) }.getOrNull() }
+        val known = saved?.near(lat, lon, settings.preferredNetworks, System.currentTimeMillis() / 1000)
+        val here = searchedAt?.let { (a, b) -> Chargers.distanceKm(a, b, lat, lon) < 2 } == true
+        if (here && known != null) { nearby = known; nearbyFailed = false; return@LaunchedEffect }
+        nearby = known
         nearbyFailed = false
-        // A failed request is shown as such (with "try again"), never as "no chargers nearby".
-        runCatching { Chargers(Http.client).near(lat, lon, settings.preferredNetworks, radiusKm = 15, limit = 25) }
-            .onSuccess { nearby = it }.onFailure { if (it is CancellationException) throw it; nearbyFailed = true }
+        // The public servers are often busy: try again by itself a few times before giving up.
+        for (wait in listOf(0L, 15L, 45L, 120L)) {
+            delay(wait * 1000)
+            val r = runCatching { Chargers(Http.client).near(lat, lon, settings.preferredNetworks, radiusKm = 15, limit = 25) }
+            r.exceptionOrNull()?.let { if (it is CancellationException) throw it }
+            val list = r.getOrNull()
+            if (list != null) {
+                nearby = list; nearbyFailed = false; searchedAt = lat to lon
+                vm.repo.putKv(SavedChargers.KEY, AppJson.encodeToString(SavedChargers.serializer(), SavedChargers(lat, lon, System.currentTimeMillis() / 1000, list)))
+                return@LaunchedEffect
+            }
+            // Never shown as "no chargers nearby"; saved stations stay on the map.
+            if (known == null) nearbyFailed = true
+        }
     }
 
     var planOpen by rememberSaveable { mutableStateOf(false) }

@@ -19,10 +19,8 @@ import java.util.concurrent.TimeUnit
 class PollWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, params) {
     override suspend fun doWork(): Result {
         val repo = (applicationContext as PLumenApp).repository
-        val s = repo.refresh()
-        if (s != null && (s.charging || s.moving)) Scheduler.startChargeWatch(applicationContext, if (s.moving) 60 else 120)
-        // Plugged in but silent for an hour: wake the car, then look again soon.
-        if (runCatching { repo.autoWakeIfStale() }.getOrDefault(false)) Scheduler.startChargeWatch(applicationContext, 90)
+        // Reads the status; plugged in, it also guards the charge limit and wakes a silent car.
+        Scheduler.chargeWatchNext(applicationContext, repo.chargeWatchTick())
         // After a planned departure: put the car's own delayed charging back.
         runCatching { repo.finishDeparture() }
         // Away from Home: the plan rests and must not hold back charging there.
@@ -31,13 +29,18 @@ class PollWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, 
     }
 }
 
-/** Short-interval checks while the car charges (or drives): re-schedules itself until charging ends. */
+/** Checks while the car is plugged in (or drives): re-schedules itself until it is unplugged and parked. */
 class ChargeWatchWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, params) {
     override suspend fun doWork(): Result {
         val repo = (applicationContext as PLumenApp).repository
-        val next = repo.chargeWatchTick()
-            ?: if (repo.status.value?.moving == true) 60L else null
-        if (next != null) Scheduler.startChargeWatch(applicationContext, next)
+        var next = repo.chargeWatchTick()
+        // After a command, wait here for the car's answer: with the phone asleep, a new job could come hours later.
+        var rounds = 0
+        while (next != null && next.awaitCar && rounds++ < 3) {
+            kotlinx.coroutines.delay(next.delaySec * 1000)
+            next = repo.chargeWatchTick()
+        }
+        Scheduler.chargeWatchNext(applicationContext, next)
         return Result.success()
     }
 }
@@ -89,6 +92,21 @@ object Scheduler {
     fun schedulePolling(ctx: Context) {
         val req = PeriodicWorkRequestBuilder<PollWorker>(15, TimeUnit.MINUTES).setConstraints(net).build()
         WorkManager.getInstance(ctx).enqueueUniquePeriodicWork("poll", ExistingPeriodicWorkPolicy.KEEP, req)
+    }
+
+    /** The next check as the guard wants it; null ends the watch. */
+    fun chargeWatchNext(ctx: Context, next: WatchNext?) {
+        ChargeAlarm.set(ctx, next?.alarmAt)
+        if (next != null) startChargeWatch(ctx, next.delaySec)
+    }
+
+    /** At once, also while the phone sleeps (from the alarm). Its own name, so it never cancels a running check. */
+    fun chargeWatchNow(ctx: Context) {
+        val req = OneTimeWorkRequestBuilder<ChargeWatchWorker>().setConstraints(net)
+            // Before Android 12 this would need a foreground service.
+            .apply { if (android.os.Build.VERSION.SDK_INT >= 31) setExpedited(androidx.work.OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST) }
+            .build()
+        WorkManager.getInstance(ctx).enqueueUniqueWork("charge-alarm", ExistingWorkPolicy.KEEP, req)
     }
 
     fun startChargeWatch(ctx: Context, delaySec: Long) {

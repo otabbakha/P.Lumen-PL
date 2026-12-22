@@ -114,7 +114,7 @@ fun StatsScreen(vm: MainViewModel, again: kotlinx.coroutines.flow.Flow<*>) {
                 val last = charges.filter { it.kind == "refuel" }.maxByOrNull { it.startTs }
                 val seg = trips.filter { it.startTs >= (last?.startTs ?: 0) }
                 val l = seg.mapNotNull { it.fuelL }.takeIf { it.isNotEmpty() }?.sum()
-                val km = seg.sumOf { it.distanceKm }
+                val km = Stats.kmBetween(last?.odometerKm, status?.odometerKm) { seg }
                 val usedPct = last?.socEnd?.let { e -> status?.fuelLevel?.let { (e - it).coerceAtLeast(0.0) } }
                 Row(Modifier.fillMaxWidth()) {
                     BigFigure(Ic.route, stringResource(R.string.driven), Fmt.km(km, 1), Modifier.weight(1f))
@@ -131,7 +131,7 @@ fun StatsScreen(vm: MainViewModel, again: kotlinx.coroutines.flow.Flow<*>) {
                 Divider()
                 StatLine(Ic.euro, stringResource(R.string.fuel_price_short), Fmt.n(last?.pricePerKwh ?: settings.fuelPrice, 2) + " €/L")
             } else {
-                val since = Stats.sinceLastCharge(trips, charges, status?.soc, cap)
+                val since = Stats.sinceLastCharge(trips, charges, status?.soc, cap, status?.odometerKm)
                 Row(Modifier.fillMaxWidth()) {
                     BigFigure(Ic.route, stringResource(R.string.driven), Fmt.km(since.drivenKm, 1), Modifier.weight(1f))
                     BigFigure(Ic.batteryOutline, stringResource(R.string.battery_used), Fmt.pct(since.socUsed), Modifier.weight(1f))
@@ -206,7 +206,7 @@ fun StatsScreen(vm: MainViewModel, again: kotlinx.coroutines.flow.Flow<*>) {
     }
 
     if (chargesOpen) ChargesSheet(charges, vm) { chargesOpen = false }
-    if (cyclesOpen) CyclesSheet(Stats.cycles(trips, charges, status?.soc, cap, now), trips, today, vm) { cyclesOpen = false }
+    if (cyclesOpen) CyclesSheet(Stats.cycles(trips, charges, status?.soc, cap, now, status?.odometerKm), trips, today, vm) { cyclesOpen = false }
 }
 
 @Composable

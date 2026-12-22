@@ -138,24 +138,35 @@ object Stats {
         return from to from.plusMonths(1)
     }
 
-    fun sinceLastCharge(trips: List<Trip>, charges: List<Charge>, socNow: Double?, capacityKwh: Double?): SinceLastCharge {
-        val last = charges.filter { it.kind == "charge" }.maxByOrNull { it.startTs }
+    /**
+     * Kilometres between two mileages. The mileage counts every kilometre, also of trips that are
+     * not in the history (yet); without one on either side, the [trips] have to do.
+     */
+    fun kmBetween(from: Double?, to: Double?, trips: () -> List<Trip>): Double =
+        if (from != null && to != null && to >= from) Math.round((to - from) * 10) / 10.0 else trips().sumOf { it.distanceKm }
+
+    /** Plugged in without gaining anything is not a charge: the count goes on. */
+    private fun charged(c: Charge) = c.socStart == null || c.socEnd == null || c.socEnd > c.socStart || (c.kwh ?: 0.0) > 0
+
+    /** The car does not move while plugged in, so the mileage at the plug-in is that at the end of charging. */
+    fun sinceLastCharge(trips: List<Trip>, charges: List<Charge>, socNow: Double?, capacityKwh: Double?, odoNow: Double? = null): SinceLastCharge {
+        val last = charges.filter { it.kind == "charge" && charged(it) }.maxByOrNull { it.startTs }
         val after = last?.endTs ?: last?.startTs ?: 0
-        val km = trips.filter { it.startTs >= after }.sumOf { it.distanceKm }
+        val km = kmBetween(last?.odometerKm, odoNow) { trips.filter { it.startTs >= after } }
         val used = last?.socEnd?.let { e -> socNow?.let { (e - it).coerceAtLeast(0.0) } }
         val kwh = if (used != null && capacityKwh != null) used / 100 * capacityKwh else null
         return SinceLastCharge(last, km, used, kwh, if (kwh != null && km >= 5) kwh / km * 100 else null)
     }
 
     /** Charge-to-charge cycles, newest first. The running cycle ends "now" with the current state of charge. */
-    fun cycles(trips: List<Trip>, charges: List<Charge>, socNow: Double?, capacityKwh: Double?, now: Long): List<Cycle> {
+    fun cycles(trips: List<Trip>, charges: List<Charge>, socNow: Double?, capacityKwh: Double?, now: Long, odoNow: Double? = null): List<Cycle> {
         val asc = charges.filter { it.kind == "charge" && it.endTs != null }.sortedBy { it.startTs }
         return asc.mapIndexed { i, c ->
             val next = asc.getOrNull(i + 1)
             val from = c.endTs ?: c.startTs
             val to = next?.startTs ?: now
             val seg = trips.filter { it.startTs in from until to }
-            val km = seg.sumOf { it.distanceKm }
+            val km = kmBetween(c.odometerKm, if (next != null) next.odometerKm else odoNow) { seg }
             val endSoc = next?.socStart ?: socNow
             val used = c.socEnd?.let { e -> endSoc?.let { (e - it).coerceAtLeast(0.0) } }
             val kwh = if (used != null && capacityKwh != null) used / 100 * capacityKwh else null
