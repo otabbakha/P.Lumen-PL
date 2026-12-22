@@ -937,7 +937,7 @@ S = {
 "this_year": ('This year', 'Dieses Jahr'),
 "recalc_title": ('Recalculate old estimated trips', 'Alte geschätzte Fahrten umrechnen'),
 "recalc_sub": ('Measured usable size %1$s', 'Gemessene nutzbare Größe %1$s'),
-"recalc_explain": ('These trips were estimated with %1$s. The measured usable size is %2$s. Only the ticked months change.', 'Diese Fahrten wurden mit %1$s geschätzt. Die gemessene nutzbare Größe beträgt %2$s. Nur die Monate mit Haken ändern sich.'),
+"recalc_explain": ('These trips were estimated with another battery size, mostly %1$s. The measured usable size is %2$s. Only the ticked months change.', 'Diese Fahrten wurden mit einer anderen Akkugröße geschätzt, meist mit %1$s. Die gemessene nutzbare Größe beträgt %2$s. Nur die Monate mit Haken ändern sich.'),
 "recalc_scaled": ('≈ = trips without a value from Stellantis; they use usable ÷ nominal size.', '≈ = Fahrten ohne Wert von Stellantis; für sie gilt nutzbare Größe ÷ Nenngröße.'),
 "recalc_stays": ('Stays unchanged', 'Bleibt unverändert'),
 "recalc_measured": ('Measured by Stellantis', 'Von Stellantis gemessen'),

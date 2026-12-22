@@ -387,19 +387,6 @@ fun SmallButton(text: String, icon: ImageVector?, enabled: Boolean = true, onCli
     }
 }
 
-/**
- * Segmented choice: one row of equal buttons, the chosen one has the gold border. [fit]: a long
- * label gets twice the width of the short ones, for many options in one row.
- */
-@Composable
-fun <T> Segmented(options: List<Pair<T, String>>, selected: T, modifier: Modifier = Modifier, fit: Boolean = false, onSelect: (T) -> Unit) {
-    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        options.forEach { (v, label) ->
-            PButton(label, Modifier.weight(if (fit && label.length > 3) 2f else 1f), selected = v == selected) { onSelect(v) }
-        }
-    }
-}
-
 @Composable
 fun Chip(text: String, selected: Boolean, dot: Color? = null, icon: ImageVector? = null, onClick: () -> Unit) {
     val p = P.c

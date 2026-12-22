@@ -214,7 +214,7 @@ private fun AllTripsSheet(months: Map<YearMonth, List<TripGroup>>, context: Trip
     val year = picked.takeIf { it in years } ?: years.first()
     Sheet(stringResource(R.string.all_trips), onDismiss) {
         if (years.size <= 4) ChipFlow { years.forEach { y -> Chip(y.toString(), y == year) { picked = y } } }
-        else Picker(year.toString(), years.map { it to it.toString() }, Modifier.fillMaxWidth()) { picked = it }
+        else app.plumen.ui.Picker(year, years.map { it to it.toString() }, Modifier.fillMaxWidth()) { picked = it }
         Spacer(Modifier.height(10.dp))
         TripMonths.lines(year, months.keys, context.today).forEach { line ->
             val shape = RoundedCornerShape(16.dp)

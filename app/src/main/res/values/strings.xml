@@ -924,7 +924,7 @@
     <string name="this_year">This year</string>
     <string name="recalc_title">Recalculate old estimated trips</string>
     <string name="recalc_sub">Measured usable size %1$s</string>
-    <string name="recalc_explain">These trips were estimated with %1$s. The measured usable size is %2$s. Only the ticked months change.</string>
+    <string name="recalc_explain">These trips were estimated with another battery size, mostly %1$s. The measured usable size is %2$s. Only the ticked months change.</string>
     <string name="recalc_scaled">≈ = trips without a value from Stellantis; they use usable ÷ nominal size.</string>
     <string name="recalc_stays">Stays unchanged</string>
     <string name="recalc_measured">Measured by Stellantis</string>

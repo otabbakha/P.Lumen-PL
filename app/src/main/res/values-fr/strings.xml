@@ -923,7 +923,7 @@
     <string name="this_year">Cette année</string>
     <string name="recalc_title">Recalculer les anciens trajets estimés</string>
     <string name="recalc_sub">Capacité utilisable mesurée : %1$s</string>
-    <string name="recalc_explain">Ces trajets ont été estimés avec %1$s. La capacité utilisable mesurée est de %2$s. Seuls les mois cochés sont modifiés.</string>
+    <string name="recalc_explain">Ces trajets ont été estimés avec une autre capacité de batterie, le plus souvent %1$s. La capacité utilisable mesurée est de %2$s. Seuls les mois cochés sont modifiés.</string>
     <string name="recalc_scaled">≈ = trajets sans valeur de Stellantis ; le calcul utilise le rapport capacité utilisable ÷ capacité nominale.</string>
     <string name="recalc_stays">Reste inchangé</string>
     <string name="recalc_measured">Valeur mesurée par Stellantis</string>

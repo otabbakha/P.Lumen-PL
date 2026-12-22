@@ -923,7 +923,7 @@
     <string name="this_year">Dieses Jahr</string>
     <string name="recalc_title">Alte geschätzte Fahrten umrechnen</string>
     <string name="recalc_sub">Gemessene nutzbare Größe %1$s</string>
-    <string name="recalc_explain">Diese Fahrten wurden mit %1$s geschätzt. Die gemessene nutzbare Größe beträgt %2$s. Nur die Monate mit Haken ändern sich.</string>
+    <string name="recalc_explain">Diese Fahrten wurden mit einer anderen Akkugröße geschätzt, meist mit %1$s. Die gemessene nutzbare Größe beträgt %2$s. Nur die Monate mit Haken ändern sich.</string>
     <string name="recalc_scaled">≈ = Fahrten ohne Wert von Stellantis; für sie gilt nutzbare Größe ÷ Nenngröße.</string>
     <string name="recalc_stays">Bleibt unverändert</string>
     <string name="recalc_measured">Von Stellantis gemessen</string>
