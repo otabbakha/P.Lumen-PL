@@ -15,6 +15,17 @@ class TripMonthsTest {
         return TripGroup(listOf(Trip(vehicleId = "v", startTs = ts, endTs = ts + sec, distanceKm = 10.0)))
     }
 
+    @Test fun theNewestWeekShowsUntilAnotherIsPicked() {
+        fun week(monday: LocalDate) = WeekGroup<TripGroup>(monday.year, 1, monday, monday.plusDays(6), emptyList())
+        val new = LocalDate.of(2026, 12, 21); val old = LocalDate.of(2026, 12, 14)
+        val weeks = listOf(week(new), week(old))
+        assertEquals(new, TripMonths.shown(weeks, null)!!.from)
+        assertEquals(old, TripMonths.shown(weeks, TripMonths.monday(LocalDate.of(2026, 12, 20)))!!.from)
+        // A filter has taken the picked week away.
+        assertEquals(new, TripMonths.shown(weeks, LocalDate.of(2026, 12, 7))!!.from)
+        assertEquals(null, TripMonths.shown(emptyList(), new))
+    }
+
     @Test fun aWeekAcrossTwoMonthsIsInBoth() {
         val nov = trip(LocalDate.of(2026, 11, 30), 23); val dec = trip(LocalDate.of(2026, 12, 2))
         val m = TripMonths.byMonth(listOf(dec, nov))

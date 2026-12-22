@@ -2,6 +2,14 @@ package app.plumen.ui
 
 import androidx.annotation.StringRes
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.EaseInOut
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -11,6 +19,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -19,13 +28,19 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -74,10 +89,26 @@ val Command.label: Int get() = when (this) {
 fun CommandCard(c: CommandProgress, canRetry: Boolean, onRetry: () -> Unit) {
     val p = P.c
     var details by remember(c.id) { mutableStateOf(false) }
+    // Every confirmed step turns green at once; then the line runs to the next one, which starts after that.
+    val still = rememberAnimationsOff()
+    var at by remember(c.id) { mutableIntStateOf(c.reached) }
+    val line = remember(c.id) { Animatable(1f) }
+    val full by remember(c.id) { derivedStateOf { line.value >= 1f } }
+    LaunchedEffect(c.id, c.reached) {
+        suspend fun run() = line.animateTo(1f, tween(((1f - line.value) * LINE_MS).toInt(), easing = LinearEasing))
+        if (still || c.reached < at) { line.snapTo(1f); at = c.reached }
+        if (line.value < 1f) run()
+        while (at < c.reached) {
+            line.snapTo(if (at + 1 < CommandStep.entries.size) 0f else 1f)
+            at++
+            run()
+        }
+    }
+    val settled = at == c.reached && full
     c.report?.let { r -> if (details) CommandReportSheet(r, canRetry, onRetry) { details = false } }
     Card(
         Modifier.semantics { liveRegion = LiveRegionMode.Polite }, padding = 14.dp,
-        borderColor = if (c.finished) p.green.copy(alpha = 0.35f) else p.border.copy(alpha = 0.6f),
+        borderColor = if (c.finished && settled) p.green.copy(alpha = 0.35f) else p.border.copy(alpha = 0.6f),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(icon(c.cmd), null, tint = p.active, modifier = Modifier.size(18.dp))
@@ -86,16 +117,18 @@ fun CommandCard(c: CommandProgress, canRetry: Boolean, onRetry: () -> Unit) {
         }
         Spacer(Modifier.height(10.dp))
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
-            StepMark(c.state(CommandStep.SENT), stringResource(R.string.cmd_step_sent), Alignment.Start, TextAlign.Start)
-            StepLine(c.state(CommandStep.SENT), Modifier.weight(1f))
-            StepMark(c.state(CommandStep.ACCEPTED), stringResource(R.string.cmd_step_accepted), Alignment.CenterHorizontally, TextAlign.Center)
-            StepLine(c.state(CommandStep.ACCEPTED), Modifier.weight(1f))
-            StepMark(c.state(CommandStep.DONE), stringResource(R.string.cmd_step_done), Alignment.End, TextAlign.End)
+            fun lineAt(i: Int): Float = if (i < at - 1) 1f else if (i == at - 1) line.value else 0f
+            fun mark(of: CommandStep) = c.drawn(of, at, full)
+            StepMark(mark(CommandStep.SENT), stringResource(R.string.cmd_step_sent), Alignment.Start, TextAlign.Start, still)
+            StepLine({ lineAt(0) }, Modifier.weight(1f))
+            StepMark(mark(CommandStep.ACCEPTED), stringResource(R.string.cmd_step_accepted), Alignment.CenterHorizontally, TextAlign.Center, still)
+            StepLine({ lineAt(1) }, Modifier.weight(1f))
+            StepMark(mark(CommandStep.DONE), stringResource(R.string.cmd_step_done), Alignment.End, TextAlign.End, still)
         }
         if (c.running && c.slow) Txt(stringResource(R.string.cmd_slow), size = 12, color = p.yellow, modifier = Modifier.padding(top = 8.dp))
-        c.error?.let { e ->
+        c.error?.takeIf { settled }?.let { e ->
             Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                Txt(stringResource(e), size = 13, color = p.red, modifier = Modifier.weight(1f))
+                Txt(stringResource(e), size = 13, color = if (c.unconfirmed) p.active else p.red, modifier = Modifier.weight(1f))
                 if (c.report?.problem?.canRetry != false) {
                     Spacer(Modifier.width(10.dp))
                     SmallButton(stringResource(R.string.try_again), Ic.refresh, enabled = canRetry, onClick = onRetry)
@@ -143,29 +176,50 @@ fun DetailsButton(onClick: () -> Unit) {
 }
 
 @Composable
-private fun StepMark(s: StepState, label: String, side: Alignment.Horizontal, align: TextAlign) {
+private fun StepMark(s: StepState, label: String, side: Alignment.Horizontal, align: TextAlign, still: Boolean) {
     val p = P.c
     val color by animateColorAsState(
-        when (s) { StepState.ACTIVE -> p.active; StepState.OK -> p.green; StepState.FAILED -> p.red; StepState.NEXT -> p.dim }, tween(250), label = "step",
+        when (s) { StepState.ACTIVE, StepState.WAITING -> p.active; StepState.OK -> p.green; StepState.FAILED -> p.red; StepState.NEXT -> p.dim },
+        if (still) snap() else tween(250), label = "step",
     )
     Column(Modifier.width(84.dp), horizontalAlignment = side) {
         val filled = s == StepState.OK || s == StepState.FAILED
         Box(
-            Modifier.size(18.dp).clip(CircleShape)
+            Modifier.size(22.dp).clip(CircleShape)
                 .then(if (filled) Modifier.background(color) else Modifier.border(2.dp, if (s == StepState.NEXT) p.border else color, CircleShape)),
             contentAlignment = Alignment.Center,
         ) {
-            if (s == StepState.OK) Icon(Ic.check, null, tint = p.background, modifier = Modifier.size(12.dp))
-            if (s == StepState.FAILED) Txt("!", size = 11, color = p.background, weight = FontWeight.Bold)
+            when (s) {
+                StepState.OK -> Icon(Ic.check, null, tint = p.background, modifier = Modifier.size(13.dp))
+                StepState.FAILED -> Icon(Ic.close, null, tint = p.background, modifier = Modifier.size(13.dp))
+                StepState.ACTIVE -> if (still) CircleFill(color) { 0.5f } else Breathing(color)
+                StepState.WAITING -> CircleFill(color) { 0.5f }
+                StepState.NEXT -> Unit
+            }
         }
         Spacer(Modifier.height(5.dp))
         Txt(label, size = 11, color = color, align = align)
     }
 }
 
-/** The line behind a step, mint once it is done. */
+/** The step under way: fills and empties softly, two seconds each time, however long it takes. */
 @Composable
-private fun StepLine(before: StepState, modifier: Modifier) {
-    val p = P.c
-    Box(modifier.padding(top = 8.dp).height(2.dp).background(if (before == StepState.OK) p.green else p.border))
+private fun Breathing(color: Color) {
+    val breath = rememberInfiniteTransition(label = "breath").animateFloat(0f, 1f, infiniteRepeatable(tween(1000, easing = EaseInOut), RepeatMode.Reverse), label = "breath")
+    CircleFill(color) { breath.value }
 }
+
+@Composable
+private fun CircleFill(color: Color, scale: () -> Float) =
+    Box(Modifier.size(16.dp).graphicsLayer { scaleX = scale(); scaleY = scale() }.background(color, CircleShape))
+
+/** The line to the next step; it runs there ([full] from 0 to 1) once the step before it is confirmed. */
+@Composable
+private fun StepLine(full: () -> Float, modifier: Modifier) {
+    val p = P.c
+    Box(modifier.padding(top = 10.dp).height(2.dp).background(p.border)) {
+        Box(Modifier.fillMaxSize().graphicsLayer { scaleX = full(); transformOrigin = TransformOrigin(0f, 0.5f) }.background(p.green))
+    }
+}
+
+private const val LINE_MS = 400

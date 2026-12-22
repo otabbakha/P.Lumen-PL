@@ -33,6 +33,12 @@ object Fmt {
 
     fun date(d: LocalDate): String = d.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(loc))
     fun shortDate(d: LocalDate): String = d.format(DateTimeFormatter.ofPattern(when (loc.language) { "de" -> "d.M."; "fr" -> "d MMM"; else -> "MMM d" }, loc))
+    /** Days of one month: "21–27 Dec", "21.–27.12."; a single one like "21 Dec". */
+    fun days(from: LocalDate, to: LocalDate): String {
+        val de = loc.language == "de"
+        val end = to.format(DateTimeFormatter.ofPattern(if (de) "d.M." else "d MMM", loc))
+        return if (from == to) end else "" + from.dayOfMonth + (if (de) "." else "") + "–" + end
+    }
     fun dateTime(ts: Long?): String = ts?.let {
         Instant.ofEpochSecond(it).atZone(Stats.zone).format(DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT).withLocale(loc))
     } ?: "–"

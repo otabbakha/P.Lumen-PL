@@ -24,6 +24,12 @@ object CarAlerts {
     /** The answer has no list of alerts and does not say that there are none; the known ones then stay as they are. */
     class NoList : Exception()
 
+    /** An answer without any alert. */
+    val NONE = JsonArray(emptyList())
+
+    /** By the API's documentation this number says: no data in this context. Any other 404 stays an error. */
+    fun isNone(e: app.plumen.api.ApiException): Boolean = e.code == 404 && e.reply == "40499"
+
     /** Compares the answer [j] with the alerts [known] so far. The shape for every model is not known, so this reads it defensively. */
     fun update(j: JsonElement, vehicleId: String, known: List<VehicleAlert>, now: Long): Update {
         val before = known.associateBy { it.key }

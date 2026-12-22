@@ -107,7 +107,9 @@
     <string name="all">Alle</string>
     <string name="no_trips">Noch keine Fahrten.</string>
     <string name="import_history">Fahrtenverlauf importieren</string>
-    <string name="n_merged">%1$d Fahrten zusammengefasst</string>
+    <string name="vs_usual">%1$s ggü. üblich</string>
+    <string name="as_usual">wie üblich</string>
+    <string name="week_abbr">KW</string>
     <string name="merged_hint">%1$d Fahrten mit kurzen Pausen, als eine angezeigt:</string>
     <string name="refuel">Tankung</string>
     <string name="charging_session">Ladung</string>
@@ -318,6 +320,7 @@
     <string name="clear">Löschen</string>
     <string name="start_time">Startzeit</string>
     <string name="by_temperature">Verbrauch nach Temperatur</string>
+    <string name="temp_too_few">zu wenig für einen Schnitt</string>
     <string name="by_temperature_hint">Ø kWh/100 km nach Außentemperatur (°C), nur Fahrten ab 5 km.</string>
     <string name="by_temperature_hint_fuel">Ø L/100 km nach Außentemperatur (°C), nur Fahrten ab 5 km.</string>
     <string name="all_time">Gesamt</string>
@@ -869,7 +872,10 @@
     <string name="setup_wrong">Der SMS-Code oder die PIN stimmt nicht.</string>
     <string name="setup_refused">Aktiviert, aber Stellantis hat die Verbindung der App abgelehnt.</string>
     <string name="setup_no_connection">Aktiviert, aber es gibt keine Verbindung zum Stellantis-Dienst.</string>
-    <string name="setup_no_codes">Alle 6 Einmal-Codes für heute sind verbraucht. Du kannst das morgen einrichten. Es wurde nichts geändert.</string>
+    <string name="remote_reset_ask">Fernsteuerung entfernen?</string>
+    <string name="remote_reset_text">P.Lumen kann deinem Auto dann keine Befehle mehr senden. Um sie wieder zu nutzen, brauchst du einen neuen SMS-Code und deine PIN.</string>
+    <string name="remote_reset_limit">Alle 6 Codes für heute sind verbraucht: Neu einrichten geht erst nach Mitternacht.</string>
+    <string name="setup_no_codes">Alle 6 Codes für heute sind verbraucht. Nach Mitternacht kannst du neu einrichten.</string>
     <string name="setup_limit">Aktiviert, aber das Tageslimit ist erreicht. Morgen wieder möglich.</string>
     <string name="setup_check">Verbindungsprüfung</string>
     <string name="rep_activated">Aktiviert</string>

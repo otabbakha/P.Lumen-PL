@@ -33,6 +33,9 @@ import java.time.LocalDate
 import java.util.concurrent.ConcurrentHashMap
 import javax.net.ssl.SSLSocketFactory
 
+/** One-time codes that Stellantis gives per day. */
+const val DAILY_CODES = 6
+
 /** Daily one-time-code budget is used up. */
 class CodeLimitException : Exception("limit")
 
@@ -236,7 +239,7 @@ internal class TokenProvider(
     private fun today() = LocalDate.now().toEpochDay()
 
     companion object {
-        const val DAILY_CODES = 6
+        const val DAILY_CODES = app.plumen.remote.DAILY_CODES
         val REJECT_CODES = setOf(400, 401, 403)
         /** The server is overloaded or asks to wait: no reason to spend a one-time code. */
         val BUSY_CODES = setOf(429, 502, 503, 504)

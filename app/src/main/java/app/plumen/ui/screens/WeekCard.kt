@@ -35,7 +35,7 @@ import app.plumen.ui.Txt
 import java.time.LocalDate
 
 /**
- * The week card shared by Trips and All charges: week badge (gold while open), dates, chips, the
+ * The week card of All charges and the charging cycles: week badge (gold while open), dates, chips, the
  * week's total with small bars per day (strongest day gold), and a body that opens and closes softly.
  */
 @Composable
@@ -43,7 +43,6 @@ internal fun WeekCardShell(
     week: Int, from: LocalDate, to: LocalDate, isOpen: Boolean, onToggle: () -> Unit,
     total: String, perDay: List<Double>,
     chips: @Composable () -> Unit,
-    below: (@Composable () -> Unit)? = null,
     body: @Composable ColumnScope.() -> Unit,
 ) {
     val p = P.c
@@ -83,7 +82,6 @@ internal fun WeekCardShell(
                         }
                     }
                 }
-                below?.invoke()
             }
         }
         app.plumen.ui.Unfold(isOpen) { Column(Modifier.padding(start = 12.dp, end = 12.dp, bottom = 6.dp)) { body() } }

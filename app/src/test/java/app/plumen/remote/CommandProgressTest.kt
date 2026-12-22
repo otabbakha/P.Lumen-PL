@@ -27,4 +27,23 @@ class CommandProgressTest {
         for (r in listOf(CommandResult(false, error = "network"), CommandResult(false, error = "limit"), CommandResult(false, "400", "rejected")))
             assertEquals(listOf(FAILED, NEXT, NEXT), after(r))
     }
+
+    @Test fun oneStepAfterTheOther() {
+        fun drawn(p: CommandProgress, at: Int, full: Boolean) = CommandStep.entries.map { p.drawn(it, at, full) }
+        // Two confirmations at once: the second step waits for the line, then for its own turn.
+        val p = c.copy(step = CommandStep.DONE)
+        assertEquals(listOf(OK, NEXT, NEXT), drawn(p, 1, false))
+        assertEquals(listOf(OK, ACTIVE, NEXT), drawn(p, 1, true))
+        assertEquals(listOf(OK, OK, ACTIVE), drawn(p, 2, true))
+        assertEquals(listOf(OK, OK, OK), drawn(p.copy(finished = true), 3, true))
+        // A refusal shows only once its step has its turn.
+        val refused = c.copy(step = CommandStep.ACCEPTED, error = 1)
+        assertEquals(listOf(ACTIVE, NEXT, NEXT), drawn(refused, 0, true))
+        assertEquals(listOf(OK, FAILED, NEXT), drawn(refused, 1, true))
+    }
+
+    @Test fun unconfirmedIsNoFailure() {
+        val report = CommandReport(Command.CLIMATE_ON, 1, CommandProblem.UNCONFIRMED, emptyList())
+        assertEquals(listOf(OK, StepState.WAITING, NEXT), states(c.copy(step = CommandStep.ACCEPTED, error = 1, report = report)))
+    }
 }

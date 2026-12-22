@@ -442,6 +442,10 @@ class Repository(
             putKv("vehicles", AppJson.encodeToString(ListSerializer(StoredVehicle.serializer()), list))
             if (list.none { it.id == vehicleId }) selectVehicle(list.first().id)
         }
+        // For the problem report: whether the cloud offers alerts for this car at all.
+        raw?.obj("_embedded").arr("vehicles")?.firstOrNull { it.str("id") == vehicleId }?.let {
+            putKv("alerts_link:$vehicleId", if (it.obj("_links").obj("alerts") != null) "yes" else "no")
+        }
         raw?.let { if (vehicleId.isNotEmpty()) keepRaw(RawKind.VEHICLES, vehicleId, it, System.currentTimeMillis() / 1000) }
         return list
     }
@@ -518,7 +522,7 @@ class Repository(
         catch (e: Exception) {
             AppLog.add(LogEvent.PART_FAILED, what.arg, AppLog.reason(e))
             // For the problem report; only the kind of error, its text could name the car.
-            putKv(key, (e as? app.plumen.api.ApiException)?.let { "HTTP ${it.code}" } ?: e.javaClass.simpleName)
+            putKv(key, (e as? app.plumen.api.ApiException)?.short ?: e.javaClass.simpleName)
         }
     }
 
@@ -716,9 +720,21 @@ class Repository(
     }
 
     private suspend fun refreshAlerts(now: Long) {
-        val j = api.alerts(vehicleId)
-        keepRaw(RawKind.ALERTS, vehicleId, j, now)
+        // Also when it fails: not again with every fetch.
         putKv("alerts_at:$vehicleId", now.toString())
+        var note = ""
+        val j = try {
+            try { api.alerts(vehicleId) } catch (e: app.plumen.api.ApiException) {
+                // One car got 404 for every plain request; whether asking for the page helps shows only there.
+                if (e.code == 404) api.alerts(vehicleId, paged = true) else throw e
+            }
+        } catch (e: app.plumen.api.ApiException) {
+            if (!CarAlerts.isNone(e)) { putKv("alerts_note:$vehicleId", ""); throw e }
+            note = "none (${e.short})"
+            CarAlerts.NONE
+        }
+        putKv("alerts_note:$vehicleId", note)
+        keepRaw(RawKind.ALERTS, vehicleId, j, now)
         val u = CarAlerts.update(j, vehicleId, db.alerts().all(vehicleId), now)
         db.alerts().replace(vehicleId, u.alerts)
         if (settings.value.notifyAlerts) for (a in u.news) {

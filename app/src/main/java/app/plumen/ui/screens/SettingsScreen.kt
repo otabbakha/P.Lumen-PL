@@ -72,6 +72,9 @@ import app.plumen.ui.Divider
 import app.plumen.ui.Field
 import app.plumen.ui.Fmt
 import app.plumen.ui.Ic
+import app.plumen.ui.Unfold
+import app.plumen.ui.RemoveButton
+import app.plumen.ui.FoldButton
 import app.plumen.ui.KeyValueLine
 import app.plumen.ui.ListRow
 import app.plumen.ui.MainViewModel
@@ -410,6 +413,8 @@ private fun RemoteSection(vm: MainViewModel) {
     val login by vm.loginState.collectAsStateWithLifecycle()
     var sms by remember { mutableStateOf("") }
     var pin by remember { mutableStateOf("") }
+    /** The user's own tap on "Set up again"; null: as the state asks for. */
+    var choice by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<Boolean?>(null) }
     val request by vm.sms.collectAsStateWithLifecycle()
     val setup by vm.setup.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { vm.updateRemoteInfo() }
@@ -417,7 +422,7 @@ private fun RemoteSection(vm: MainViewModel) {
     val fault by vm.commandFault.collectAsStateWithLifecycle(null)
     var details by remember { mutableStateOf(false) }
     // A command is only to read here: what exactly to send again is known on the vehicle page. The connection check can run again.
-    val again = if (remote.canCheck) ({ vm.checkRemoteAgain() }) else null
+    val again = if (remote.canCheck) ({ choice = true; vm.checkRemoteAgain() }) else null
     fault?.let { f -> if (details) app.plumen.ui.CommandReportSheet(f, canRetry = !setup.busy, onRetry = again.takeIf { f.command == null }) { details = false } }
 
     Spacer(Modifier.height(20.dp))
@@ -428,7 +433,7 @@ private fun RemoteSection(vm: MainViewModel) {
             if (f != null && (remote.block == RemoteBlock.NONE || remote.block == RemoteBlock.REJECTED)) Box(Modifier.clickable { details = true }) { KeyValueLine(stringResource(R.string.state), t, c) }
             else KeyValueLine(stringResource(R.string.state), t, c)
         }
-        KeyValueLine(stringResource(R.string.codes_today), "${remote.codesToday} / 6")
+        KeyValueLine(stringResource(R.string.codes_today), "${remote.codesToday} / $CODES_PER_DAY", if (remote.codesToday >= CODES_PER_DAY) p.red else p.text)
         Txt(stringResource(R.string.remote_explain), size = 12, color = p.dim, modifier = Modifier.padding(top = 6.dp))
     }
     if (login != LoginState.OK) {
@@ -437,29 +442,60 @@ private fun RemoteSection(vm: MainViewModel) {
         return
     }
     Spacer(Modifier.height(14.dp))
-    SectionLabel(stringResource(if (remote.block == RemoteBlock.NONE) R.string.remote_redo else R.string.remote_setup))
-    Card {
-        Txt(stringResource(R.string.remote_step1, vm.repo.auth.brand.appName), size = 14, color = p.muted)
-        Spacer(Modifier.height(10.dp))
-        SmsButton(request, locked = setup.busy) { vm.requestSms() }
-        Spacer(Modifier.height(14.dp))
-        Txt(stringResource(R.string.remote_step2, vm.repo.auth.brand.appName), size = 14, color = p.muted)
-        Spacer(Modifier.height(10.dp))
-        Field(sms, { sms = it.trim() }, stringResource(R.string.sms_code), secret = true, enabled = !setup.busy)
-        Spacer(Modifier.height(8.dp))
-        Field(pin, { v -> pin = v.filter { it.isDigit() }.take(4) }, stringResource(R.string.app_pin), secret = true, number = true, enabled = !setup.busy)
-        Spacer(Modifier.height(10.dp))
-        PButton(
-            stringResource(when (setup.phase) { SetupPhase.ACTIVATING -> R.string.setup_activating; SetupPhase.CHECKING -> R.string.setup_checking; else -> R.string.activate }),
-            Modifier.fillMaxWidth(), enabled = setup.busy || sms.length >= 4 && pin.length == 4, busy = setup.busy,
-        ) { vm.activateRemote(sms, pin) { sms = ""; pin = "" } }
-        SetupResult(setup, again)
-        Spacer(Modifier.height(8.dp))
-        Txt(stringResource(R.string.secrets_note), size = 12, color = p.dim)
+    // Folded once it is set up, also when the last command failed. What is under way, asked for or went wrong stays in view.
+    val needed = remote.block == RemoteBlock.NOT_SET_UP || remote.block == RemoteBlock.REJECTED
+    val open = setup.busy || (choice ?: (needed || setup.phase == SetupPhase.FAILED || request.busy || request.okAt != null || request.error != null))
+    LaunchedEffect(needed) { if (needed) choice = null }
+    LaunchedEffect(setup.phase) {
+        if (setup.phase == SetupPhase.WORKS) {
+            kotlinx.coroutines.delay(2000)
+            choice = false
+            kotlinx.coroutines.delay(400) // folded by then
+            vm.leaveSetup()
+        }
     }
-    if (remote.block != RemoteBlock.NOT_SET_UP) {
-        Spacer(Modifier.height(14.dp))
-        PButton(stringResource(R.string.remote_reset), Modifier.fillMaxWidth()) { vm.resetRemote() }
+    // Without a code left today nothing can be set up; the last one may be the one that just worked.
+    val used = remote.codesToday >= CODES_PER_DAY && !setup.busy && setup.phase != SetupPhase.WORKS
+    Card {
+        FoldButton(stringResource(if (remote.block == RemoteBlock.NOT_SET_UP) R.string.remote_setup else R.string.remote_redo), open, enabled = !setup.busy) { choice = !open }
+        Unfold(open) {
+            Spacer(Modifier.height(12.dp))
+            Txt(stringResource(R.string.remote_step1, vm.repo.auth.brand.appName), size = 14, color = p.muted)
+            Spacer(Modifier.height(10.dp))
+            SmsButton(request, locked = setup.busy || used) { choice = true; vm.requestSms() }
+            Spacer(Modifier.height(14.dp))
+            Txt(stringResource(R.string.remote_step2, vm.repo.auth.brand.appName), size = 14, color = p.muted)
+            Spacer(Modifier.height(10.dp))
+            Field(sms, { sms = it.trim() }, stringResource(R.string.sms_code), secret = true, enabled = !setup.busy && !used)
+            Spacer(Modifier.height(8.dp))
+            Field(pin, { v -> pin = v.filter { it.isDigit() }.take(4) }, stringResource(R.string.app_pin), secret = true, number = true, enabled = !setup.busy && !used)
+            Spacer(Modifier.height(10.dp))
+            PButton(
+                stringResource(when (setup.phase) { SetupPhase.ACTIVATING -> R.string.setup_activating; SetupPhase.CHECKING -> R.string.setup_checking; else -> R.string.activate }),
+                Modifier.fillMaxWidth(), enabled = setup.busy || !used && sms.length >= 4 && pin.length == 4, busy = setup.busy,
+            ) { choice = true; vm.activateRemote(sms, pin) { sms = ""; pin = "" } }
+            SetupResult(setup, again)
+            if (used) Row(Modifier.fillMaxWidth().padding(top = 10.dp, start = 4.dp, end = 4.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Ic.info, null, tint = p.muted, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(8.dp))
+                Txt(stringResource(R.string.setup_no_codes), size = 13, color = p.muted, modifier = Modifier.weight(1f))
+            }
+            Spacer(Modifier.height(8.dp))
+            Txt(stringResource(R.string.secrets_note), size = 12, color = p.dim)
+            if (remote.block != RemoteBlock.NOT_SET_UP) {
+                Spacer(Modifier.height(14.dp))
+                var remove by remember { mutableStateOf(false) }
+                RemoveButton(stringResource(R.string.remote_reset), Modifier.fillMaxWidth(), enabled = !setup.busy) { remove = true }
+                if (remove) Sheet(stringResource(R.string.remote_reset_ask), { remove = false }) {
+                    Txt(stringResource(R.string.remote_reset_text), size = 14, color = p.muted, modifier = Modifier.padding(horizontal = 4.dp))
+                    if (used) Txt(stringResource(R.string.remote_reset_limit), size = 14, weight = FontWeight.SemiBold, modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = 10.dp))
+                    Spacer(Modifier.height(16.dp))
+                    RemoveButton(stringResource(R.string.remote_reset), Modifier.fillMaxWidth()) { remove = false; vm.resetRemote() }
+                    Spacer(Modifier.height(8.dp))
+                    PButton(stringResource(R.string.cancel), Modifier.fillMaxWidth()) { remove = false }
+                }
+            }
+        }
     }
     val st by vm.settings.collectAsStateWithLifecycle()
     // Horn and lights have their own row under Settings › Vehicle.
@@ -487,6 +523,7 @@ private fun SmsButton(s: SmsUi, locked: Boolean, onClick: () -> Unit) {
     s.error?.let { ResultLine(false, stringResource(R.string.sms_failed, stringResource(it))) }
 }
 
+private const val CODES_PER_DAY = app.plumen.remote.DAILY_CODES
 private const val SMS_PAUSE_MS = 60_000L
 
 /** Under "Activate": the two steps while it works, then the result. */

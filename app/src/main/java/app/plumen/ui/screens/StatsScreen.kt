@@ -1,5 +1,15 @@
 package app.plumen.ui.screens
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.keyframes
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -43,14 +53,13 @@ import app.plumen.domain.Stats
 import app.plumen.ui.Card
 import app.plumen.ui.Divider
 import app.plumen.ui.Fmt
+import app.plumen.ui.FoldButton
 import app.plumen.ui.Ic
 import app.plumen.ui.ListRow
 import app.plumen.ui.PButton
-import androidx.compose.ui.draw.rotate
 import androidx.compose.runtime.mutableStateMapOf
 import app.plumen.ui.Chip
 import app.plumen.ui.ChipFlow
-import app.plumen.ui.plumenBorder
 import androidx.compose.ui.draw.alpha
 import app.plumen.domain.Pricing
 import app.plumen.ui.MainViewModel
@@ -77,6 +86,8 @@ fun StatsScreen(vm: MainViewModel, again: kotlinx.coroutines.flow.Flow<*>) {
     val charges by vm.charges.collectAsStateWithLifecycle()
     val status by vm.status.collectAsStateWithLifecycle()
     val settings by vm.settings.collectAsStateWithLifecycle()
+    /** Trips as the Trips tab counts them. */
+    val groups = remember(trips, settings.mergePauseMinutes) { Stats.merge(trips, settings.mergePauseMinutes) }
     var year by rememberSaveable { mutableIntStateOf(LocalDate.now(Stats.zone).year) }
     /** 1..12, or 0 = the whole year. */
     var month by rememberSaveable { mutableIntStateOf(LocalDate.now(Stats.zone).monthValue) }
@@ -120,7 +131,7 @@ fun StatsScreen(vm: MainViewModel, again: kotlinx.coroutines.flow.Flow<*>) {
                 }
                 VersusLine(km, null, per100, remember(trips, from, per100) { per100?.let { Stats.versusOwn(trips, from, it, status?.outsideTemp, fuel = true) } })
                 Spacer(Modifier.height(12.dp))
-                MoreButton(moreSince) { moreSince = !moreSince }
+                FoldButton(stringResource(if (moreSince) R.string.less else R.string.more), moreSince) { moreSince = !moreSince }
                 Unfold(moreSince) {
                     Spacer(Modifier.height(4.dp))
                     StatLine(Ic.calendar, stringResource(R.string.refuelled_at), last?.let { Fmt.dateTime(it.startTs) } ?: stringResource(R.string.no_refuel_yet))
@@ -144,7 +155,7 @@ fun StatsScreen(vm: MainViewModel, again: kotlinx.coroutines.flow.Flow<*>) {
                     remember(comparable, from, since.kwhPer100) { since.kwhPer100?.let { Stats.versusOwn(comparable, from, it, status?.outsideTemp, fuel = false) } },
                 )
                 Spacer(Modifier.height(12.dp))
-                MoreButton(moreSince) { moreSince = !moreSince }
+                FoldButton(stringResource(if (moreSince) R.string.less else R.string.more), moreSince) { moreSince = !moreSince }
                 Unfold(moreSince) {
                     Spacer(Modifier.height(4.dp))
                     StatLine(Ic.calendar, stringResource(R.string.charged_at), since.charge?.let { Fmt.dateTime(it.endTs ?: it.startTs) } ?: stringResource(R.string.no_charge_yet))
@@ -190,7 +201,7 @@ fun StatsScreen(vm: MainViewModel, again: kotlinx.coroutines.flow.Flow<*>) {
                 month == 0 -> LocalDate.of(year, 1, 1) to LocalDate.of(year + 1, 1, 1)
                 else -> Stats.monthRange(year, month)
             }
-            val st = Stats.period(trips, charges, from, toDate, Pricing.typical(settings), settings.fuelPrice)
+            val st = Stats.period(groups, charges, from, toDate, Pricing.typical(settings), settings.fuelPrice)
             Spacer(Modifier.height(16.dp))
             Row(Modifier.fillMaxWidth()) {
                 BigFigure(Ic.route, stringResource(R.string.kilometres), Fmt.n(st.distanceKm), Modifier.weight(1f), unit = "km")
@@ -207,7 +218,7 @@ fun StatsScreen(vm: MainViewModel, again: kotlinx.coroutines.flow.Flow<*>) {
                 CategoryBar(st.byCategory)
             }
             Spacer(Modifier.height(14.dp))
-            MoreButton(more) { more = !more }
+            FoldButton(stringResource(if (more) R.string.less else R.string.more), more) { more = !more }
             Unfold(more) {
                 Spacer(Modifier.height(4.dp))
                 if (combustion) StatLine(Ic.fuel, stringResource(R.string.fuel_used), Fmt.litres(st.fuelL))
@@ -230,45 +241,28 @@ fun StatsScreen(vm: MainViewModel, again: kotlinx.coroutines.flow.Flow<*>) {
         // ---- consumption by outside temperature
         Spacer(Modifier.height(14.dp))
         SectionLabel(stringResource(R.string.by_temperature))
-        Card { TemperatureChart(trips, combustion, today) }
+        Card { TemperatureChart(groups, combustion, today) }
         BottomBarSpace()
     }
 
     if (chargesOpen) ChargesSheet(charges, vm) { chargesOpen = false }
-    if (cyclesOpen) CyclesSheet(Stats.cycles(comparable, charges, status?.soc, cap, now, status?.odometerKm), trips, today, energy, vm) { cyclesOpen = false }
-    if (estimateOpen) EstimateSheet(Stats.cycles(comparable, charges, status?.soc, cap, now, status?.odometerKm), trips, today, energy) { estimateOpen = false }
+    if (cyclesOpen) CyclesSheet(Stats.cycles(comparable, charges, status?.soc, cap, now, status?.odometerKm), trips, groups, today, energy, vm) { cyclesOpen = false }
+    if (estimateOpen) EstimateSheet(Stats.cycles(comparable, charges, status?.soc, cap, now, status?.odometerKm), trips, groups, today, energy) { estimateOpen = false }
 }
 
 /** What was really driven against the estimate: the months, or one year against another. */
 @Composable
-private fun EstimateSheet(cycles: List<Cycle>, trips: List<app.plumen.db.Trip>, today: LocalDate, energy: app.plumen.domain.TripEnergy, onDismiss: () -> Unit) {
+private fun EstimateSheet(cycles: List<Cycle>, trips: List<app.plumen.db.Trip>, groups: List<app.plumen.domain.TripGroup>, today: LocalDate, energy: app.plumen.domain.TripEnergy, onDismiss: () -> Unit) {
     var span by remember { mutableStateOf(CycleSpan.MONTHS) }
     Sheet(stringResource(R.string.actual_vs_estimate), onDismiss) {
         Segmented(listOf(CycleSpan.MONTHS to stringResource(R.string.months), CycleSpan.YEAR to stringResource(R.string.year)), span) { span = it }
         Spacer(Modifier.height(12.dp))
-        if (span == CycleSpan.YEAR) CyclesYear(cycles, trips, today, energy) else CyclesMonths(cycles, trips, today, energy)
-    }
-}
-
-/** Wide button that unfolds the rest of a card. */
-@Composable
-private fun MoreButton(open: Boolean, onClick: () -> Unit) {
-    val p = P.c
-    val turn by androidx.compose.animation.core.animateFloatAsState(if (open) 180f else 0f, androidx.compose.animation.core.tween(300), label = "chevron")
-    val shape = RoundedCornerShape(12.dp)
-    val interaction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
-    Row(
-        Modifier.fillMaxWidth().height(48.dp).plumenBorder(interaction, open, shape).clip(shape).background(p.surface).clickable(interaction, null, role = androidx.compose.ui.semantics.Role.Button, onClick = onClick),
-        horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Txt(stringResource(if (open) R.string.less else R.string.more), size = 15, weight = FontWeight.Medium)
-        Spacer(Modifier.width(8.dp))
-        Icon(Ic.down, null, tint = p.muted, modifier = Modifier.size(16.dp).rotate(turn))
+        if (span == CycleSpan.YEAR) CyclesYear(cycles, trips, groups, today, energy) else CyclesMonths(cycles, trips, groups, today, energy)
     }
 }
 
 @Composable
-private fun CyclesSheet(cycles: List<Cycle>, trips: List<app.plumen.db.Trip>, today: LocalDate, energy: app.plumen.domain.TripEnergy, vm: MainViewModel, onDismiss: () -> Unit) {
+private fun CyclesSheet(cycles: List<Cycle>, trips: List<app.plumen.db.Trip>, groups: List<app.plumen.domain.TripGroup>, today: LocalDate, energy: app.plumen.domain.TripEnergy, vm: MainViewModel, onDismiss: () -> Unit) {
     var span by remember { mutableStateOf(CycleSpan.WEEKS) }
     var open by remember { mutableStateOf<app.plumen.db.Charge?>(null) }
     Sheet(stringResource(R.string.cycles_title), onDismiss) {
@@ -279,8 +273,8 @@ private fun CyclesSheet(cycles: List<Cycle>, trips: List<app.plumen.db.Trip>, to
         Spacer(Modifier.height(12.dp))
         when (span) {
             CycleSpan.WEEKS -> CyclesWeeks(cycles) { open = it }
-            CycleSpan.MONTHS -> CyclesMonths(cycles, trips, today, energy)
-            CycleSpan.YEAR -> CyclesYear(cycles, trips, today, energy)
+            CycleSpan.MONTHS -> CyclesMonths(cycles, trips, groups, today, energy)
+            CycleSpan.YEAR -> CyclesYear(cycles, trips, groups, today, energy)
         }
     }
     // Tapping a cycle opens its charge with the charge curve, like in All charges.
@@ -428,12 +422,12 @@ private fun UsedBar(top: Double?, now: Double?) {
 
 /** Months: average consumption, speed, estimated and real range at 100 %, change to the previous month. */
 @Composable
-private fun CyclesMonths(cycles: List<Cycle>, trips: List<app.plumen.db.Trip>, today: LocalDate, energy: app.plumen.domain.TripEnergy) {
+private fun CyclesMonths(cycles: List<Cycle>, trips: List<app.plumen.db.Trip>, groups: List<app.plumen.domain.TripGroup>, today: LocalDate, energy: app.plumen.domain.TripEnergy) {
     val p = P.c
     val yFrom = LocalDate.of(today.year, 1, 1)
     val yTo = yFrom.plusYears(1)
     val yTrips = Stats.tripsIn(trips, yFrom, yTo)
-    val yStats = Stats.period(trips, emptyList(), yFrom, yTo, 0.0, 0.0)
+    val yStats = Stats.period(groups, emptyList(), yFrom, yTo, 0.0, 0.0)
     val (yReal, yEst) = Stats.rangeAt100(Stats.cyclesIn(cycles, yFrom, yTo))
     TileGrid(
         { m -> StatTile(stringResource(R.string.avg_consumption) + " " + today.year, Fmt.approx(yStats.kwhEstimated, kwh100(yStats.kwhPer100)), sub = "kWh/100 km", modifier = m) },
@@ -443,12 +437,12 @@ private fun CyclesMonths(cycles: List<Cycle>, trips: List<app.plumen.db.Trip>, t
     )
     Spacer(Modifier.height(12.dp))
     val months = trips.map { val d = Stats.date(it.startTs); d.year * 100 + d.monthValue }.distinct().sortedDescending()
-    val maxCons = months.mapNotNull { k -> Stats.period(trips, emptyList(), LocalDate.of(k / 100, k % 100, 1), LocalDate.of(k / 100, k % 100, 1).plusMonths(1), 0.0, 0.0).kwhPer100 }.maxOrNull() ?: 1.0
+    val maxCons = months.mapNotNull { k -> Stats.period(groups, emptyList(), LocalDate.of(k / 100, k % 100, 1), LocalDate.of(k / 100, k % 100, 1).plusMonths(1), 0.0, 0.0).kwhPer100 }.maxOrNull() ?: 1.0
     months.forEach { k ->
         val from = LocalDate.of(k / 100, k % 100, 1)
         val to = from.plusMonths(1)
-        val st = Stats.period(trips, emptyList(), from, to, 0.0, 0.0)
-        val prev = Stats.period(trips, emptyList(), from.minusMonths(1), from, 0.0, 0.0)
+        val st = Stats.period(groups, emptyList(), from, to, 0.0, 0.0)
+        val prev = Stats.period(groups, emptyList(), from.minusMonths(1), from, 0.0, 0.0)
         val rough = energy.mixed(Stats.tripsIn(trips, from.minusMonths(1), to))
         val ch = if (st.kwhPer100 != null && prev.kwhPer100 != null && prev.kwhPer100 > 0) (st.kwhPer100 - prev.kwhPer100) / prev.kwhPer100 * 100 else null
         val (real, est) = Stats.rangeAt100(Stats.cyclesIn(cycles, from, to))
@@ -480,7 +474,7 @@ private fun rangeColor(real: Double?, est: Double?): androidx.compose.ui.graphic
 
 /** Year: one year against another, month by month. */
 @Composable
-private fun CyclesYear(cycles: List<Cycle>, trips: List<app.plumen.db.Trip>, today: LocalDate, energy: app.plumen.domain.TripEnergy) {
+private fun CyclesYear(cycles: List<Cycle>, trips: List<app.plumen.db.Trip>, groups: List<app.plumen.domain.TripGroup>, today: LocalDate, energy: app.plumen.domain.TripEnergy) {
     val p = P.c
     val years = remember(trips) { (trips.map { Stats.date(it.startTs).year } + today.year).distinct().sortedDescending() }
     var a by remember { mutableIntStateOf(years.first()) }
@@ -494,8 +488,8 @@ private fun CyclesYear(cycles: List<Cycle>, trips: List<app.plumen.db.Trip>, tod
     Spacer(Modifier.height(12.dp))
     fun yr(y: Int) = LocalDate.of(y, 1, 1) to LocalDate.of(y + 1, 1, 1)
     val (af, at) = yr(a)
-    val sa = Stats.period(trips, emptyList(), af, at, 0.0, 0.0)
-    val sb = b?.let { val (f, t) = yr(it); Stats.period(trips, emptyList(), f, t, 0.0, 0.0) }
+    val sa = Stats.period(groups, emptyList(), af, at, 0.0, 0.0)
+    val sb = b?.let { val (f, t) = yr(it); Stats.period(groups, emptyList(), f, t, 0.0, 0.0) }
     val ra = Stats.rangeAt100(Stats.cyclesIn(cycles, af, at))
     val rb = b?.let { val (f, t) = yr(it); Stats.rangeAt100(Stats.cyclesIn(cycles, f, t)) }
     val va = Stats.avgSpeed(Stats.tripsIn(trips, af, at))
@@ -510,9 +504,9 @@ private fun CyclesYear(cycles: List<Cycle>, trips: List<app.plumen.db.Trip>, tod
     Spacer(Modifier.height(12.dp))
     (1..12).forEach { mo ->
         val fa = LocalDate.of(a, mo, 1)
-        val ma = Stats.period(trips, emptyList(), fa, fa.plusMonths(1), 0.0, 0.0)
-        val mb = b?.let { val f = LocalDate.of(it, mo, 1); Stats.period(trips, emptyList(), f, f.plusMonths(1), 0.0, 0.0) }
-        if (ma.trips == 0 && (mb?.trips ?: 0) == 0) return@forEach
+        val ma = Stats.period(groups, emptyList(), fa, fa.plusMonths(1), 0.0, 0.0)
+        val mb = b?.let { val f = LocalDate.of(it, mo, 1); Stats.period(groups, emptyList(), f, f.plusMonths(1), 0.0, 0.0) }
+        if (ma.distanceKm <= 0 && (mb?.distanceKm ?: 0.0) <= 0) return@forEach
         val rma = Stats.rangeAt100(Stats.cyclesIn(cycles, fa, fa.plusMonths(1))).first
         val rough = energy.mixed(Stats.tripsIn(trips, fa, fa.plusMonths(1)) + (b?.let { val f = LocalDate.of(it, mo, 1); Stats.tripsIn(trips, f, f.plusMonths(1)) }).orEmpty())
         val ch = if (ma.kwhPer100 != null && mb?.kwhPer100 != null && mb.kwhPer100 > 0) (ma.kwhPer100 - mb.kwhPer100) / mb.kwhPer100 * 100 else null
@@ -635,7 +629,7 @@ fun categoryLabel(c: TripCategory): String = stringResource(
 
 /** Split of the distance by category; tap a segment for its numbers. */
 @Composable
-private fun CategoryBar(byCategory: Map<TripCategory, Double>) {
+internal fun CategoryBar(byCategory: Map<TripCategory, Double>) {
     val p = P.c
     val total = byCategory.values.sum().takeIf { it > 0 } ?: return
     var picked by remember { mutableStateOf<TripCategory?>(null) }
@@ -671,7 +665,7 @@ private enum class TempSpan { MONTH, YEAR, ALL }
 
 /** Average consumption per outside-temperature band (trips of 5 km and more). */
 @Composable
-private fun TemperatureChart(trips: List<app.plumen.db.Trip>, fuel: Boolean, today: LocalDate) {
+private fun TemperatureChart(groups: List<app.plumen.domain.TripGroup>, fuel: Boolean, today: LocalDate) {
     val p = P.c
     var span by rememberSaveable { mutableStateOf(TempSpan.MONTH) }
     Segmented(
@@ -684,23 +678,70 @@ private fun TemperatureChart(trips: List<app.plumen.db.Trip>, fuel: Boolean, tod
         TempSpan.YEAR -> today.withDayOfYear(1)
         TempSpan.ALL -> null
     }?.atStartOfDay(Stats.zone)?.toEpochSecond()
-    val values = remember(trips, from, fuel) { Stats.byTemperature(trips, from, fuel) }
-    val max = values.filterNotNull().maxOrNull()?.takeIf { it > 0 } ?: 1.0
+    val values = remember(groups, from, fuel) { Stats.byTemperature(groups, from, fuel) }
+    val max = Stats.fullBar(values)
+    // At most one band is open; another period closes it.
+    var open by remember(span) { mutableStateOf<Int?>(null) }
     Stats.tempBands.forEachIndexed { i, (label, _) ->
-        val v = values[i]
-        Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            Txt("$label °C", size = 13, color = p.muted, maxLines = 1, modifier = Modifier.width(72.dp))
-            Row(Modifier.weight(1f).height(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (v != null) {
-                    // The longest bar still leaves room for its end mark.
-                    Box(Modifier.fillMaxWidth((v / max).toFloat().coerceIn(0.04f, 1f) * 0.94f).height(10.dp).clip(RoundedCornerShape(5.dp)).background(p.active))
-                    Spacer(Modifier.width(3.dp))
-                    Box(Modifier.width(4.dp).height(16.dp).clip(RoundedCornerShape(2.dp)).background(p.active))
-                }
-            }
-            Txt(v?.let { Fmt.n(it, 1) } ?: "–", size = 13, color = if (v == null) p.dim else p.text, weight = FontWeight.SemiBold, maxLines = 1, align = androidx.compose.ui.text.style.TextAlign.End, modifier = Modifier.width(48.dp))
-        }
+        TemperatureRow("$label °C", values[i], max, open == i) { open = if (open == i) null else i }
     }
     Spacer(Modifier.height(8.dp))
     Txt(stringResource(if (fuel) R.string.by_temperature_hint_fuel else R.string.by_temperature_hint), size = 11, color = p.dim)
 }
+
+/** One temperature band. The bar glides to a new value; opened, it grows, calibrates once and tells which trips it rests on. */
+@Composable
+private fun TemperatureRow(label: String, use: Stats.TempUse?, max: Double, open: Boolean, onClick: () -> Unit) {
+    val p = P.c
+    val still = app.plumen.ui.rememberAnimationsOff()
+    val target = if (use == null) 0f else ((use.per100 / max).toFloat().coerceIn(0.04f, 1f) * BAR_ROOM)
+    val length = remember { Animatable(target) }
+    var calibrated by remember(open) { mutableStateOf(false) }
+    LaunchedEffect(target, open, still) {
+        if (still) length.snapTo(target)
+        else if (open && !calibrated) {
+            calibrated = true
+            length.snapTo(0f)
+            length.animateTo(target, keyframes {
+                durationMillis = 800
+                0f at 0 using FastOutSlowInEasing
+                target * 1.12f at 440 using FastOutSlowInEasing
+                target * 0.96f at 600 using FastOutSlowInEasing
+            })
+        } else length.animateTo(target, tween(400, easing = FastOutSlowInEasing))
+    }
+    val thick by animateDpAsState(if (open) 12.dp else 6.dp, tween(250), label = "thick")
+    val color by animateColorAsState(if (use?.thin == true) p.dim else p.active, tween(400), label = "bar")
+    Column(
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(10.dp)).clickable(enabled = use != null, role = androidx.compose.ui.semantics.Role.Button, onClick = onClick),
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Txt(label, size = 13, color = p.muted, maxLines = 1, modifier = Modifier.width(72.dp))
+            androidx.compose.foundation.Canvas(Modifier.weight(1f).height(20.dp)) {
+                val h = thick.toPx()
+                val w = size.width * length.value.coerceIn(0f, 1f - 7.dp.toPx() / size.width)
+                if (w > 0f) drawRoundRect(color, Offset(0f, (size.height - h) / 2), Size(w, h), CornerRadius(minOf(h, w) / 2))
+                // The end mark; a band without a value has none.
+                if (use != null) {
+                    val m = h + 8.dp.toPx()
+                    drawRoundRect(color, Offset(w + 3.dp.toPx(), (size.height - m) / 2), Size(4.dp.toPx(), m), CornerRadius(2.dp.toPx()))
+                }
+            }
+            Txt(
+                use?.let { (if (it.thin) "≈ " else "") + Fmt.n(it.per100, 1) } ?: "–", size = 13, color = if (use == null) p.dim else if (use.thin) p.muted else p.text,
+                weight = FontWeight.SemiBold, maxLines = 1, align = androidx.compose.ui.text.style.TextAlign.End, modifier = Modifier.width(54.dp),
+            )
+        }
+        Unfold(open && use != null) {
+            val u = use ?: return@Unfold
+            Txt(
+                listOfNotNull(tripsText(u.trips), Fmt.km(u.km), if (u.thin) stringResource(R.string.temp_too_few) else null).joinToString(" · "),
+                size = 12, color = p.muted, modifier = Modifier.padding(start = 72.dp, bottom = 6.dp),
+            )
+        }
+    }
+}
+
+/** Share of the row that the longest bar takes; the rest is for calibrating past the value and the end mark. */
+private const val BAR_ROOM = 0.86f

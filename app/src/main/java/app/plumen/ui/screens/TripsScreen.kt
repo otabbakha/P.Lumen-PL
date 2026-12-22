@@ -1,5 +1,14 @@
 package app.plumen.ui.screens
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -73,7 +82,7 @@ import kotlinx.coroutines.launch
 /** What the weeks need besides their trips. */
 private class TripsContext(val charges: List<app.plumen.db.Charge>, val settings: app.plumen.data.AppSettings, val history: List<app.plumen.db.Trip>, val today: LocalDate) {
     fun stats(groups: List<TripGroup>) =
-        Stats.summary(groups.flatMap { it.trips }, charges, app.plumen.domain.Pricing.typical(settings), settings.fuelPrice)
+        Stats.summary(groups.flatMap { it.trips }, groups.size, charges, app.plumen.domain.Pricing.typical(settings), settings.fuelPrice)
 }
 
 @Composable
@@ -85,7 +94,8 @@ fun TripsScreen(vm: MainViewModel, again: kotlinx.coroutines.flow.Flow<*>, openS
     val charges by vm.charges.collectAsStateWithLifecycle()
     var filter by rememberSaveable { mutableStateOf<TripCategory?>(null) }
     val openMonths = remember { mutableStateMapOf<YearMonth, Boolean>() }
-    val openWeeks = remember { mutableStateMapOf<String, Boolean>() }
+    /** The Monday of the week picked in a month; none = its newest week. */
+    val pickedWeeks = remember { mutableStateMapOf<YearMonth, LocalDate>() }
     var open by remember { mutableStateOf<TripGroup?>(null) }
     var menu by remember { mutableStateOf(false) }
     var all by remember { mutableStateOf(false) }
@@ -124,7 +134,7 @@ fun TripsScreen(vm: MainViewModel, again: kotlinx.coroutines.flow.Flow<*>, openS
                     DayBars(groups, today) { d ->
                         val month = YearMonth.from(d)
                         openMonths[month] = true
-                        openWeeks[weekKey(month, d)] = true
+                        pickedWeeks[month] = TripMonths.monday(d)
                         jump = d
                         scope.launch { list.animateScrollToItem(1 + cards.indexOf(month).coerceAtLeast(0)) }
                     }
@@ -139,7 +149,7 @@ fun TripsScreen(vm: MainViewModel, again: kotlinx.coroutines.flow.Flow<*>, openS
                 val isOpen = openMonths[m] == true
                 val st = remember(of, context) { context.stats(of) }
                 MonthCard(m, of, st, today, isOpen, onToggle = { openMonths[m] = !isOpen }) {
-                    MonthWeeks(m, of, context, openWeeks, firstOpen = false, jump = jump, onJumped = { jump = null }) { open = it }
+                    MonthWeeks(m, of, context, pickedWeeks, jump = jump, onJumped = { jump = null }) { open = it }
                 }
             }
         }
@@ -155,8 +165,6 @@ fun TripsScreen(vm: MainViewModel, again: kotlinx.coroutines.flow.Flow<*>, openS
     }
     open?.let { g -> TripSheet(g, trips, comparable, vm, openRaw = { open = null; sheetMonth = null; all = false; openSettings(SettingsPage.RAW) }) { open = null } }
 }
-
-private fun weekKey(month: YearMonth, day: LocalDate) = month.toString() + "/" + day.with(java.time.temporal.TemporalAdjusters.previousOrSame(java.time.DayOfWeek.MONDAY))
 
 /** Opens "Filter and export"; a dot shows that a filter is on. */
 @Composable
@@ -255,25 +263,33 @@ private fun facts(groups: List<TripGroup>, st: app.plumen.domain.PeriodStats): S
 /** The weeks of one month. */
 @Composable
 private fun MonthSheet(month: YearMonth, groups: List<TripGroup>, context: TripsContext, onTrip: (TripGroup) -> Unit, onDismiss: () -> Unit) {
-    val weeks = remember(month) { mutableStateMapOf<String, Boolean>() }
+    val picked = remember(month) { mutableStateMapOf<YearMonth, LocalDate>() }
     val st = remember(groups, context) { context.stats(groups) }
     Sheet(Fmt.month(month.year, month.monthValue), onDismiss) {
         Txt(Fmt.km(st.distanceKm) + " · " + facts(groups, st), size = 13, color = P.c.muted, modifier = Modifier.padding(start = 2.dp, bottom = 12.dp))
-        MonthWeeks(month, groups, context, weeks, firstOpen = true, jump = null, onJumped = {}, onTrip = onTrip)
+        MonthWeeks(month, groups, context, picked, jump = null, onJumped = {}, onTrip = onTrip)
     }
 }
 
+/** A button for each week of the month, newest first, and below them only the picked one. */
 @Composable
 private fun MonthWeeks(
-    month: YearMonth, groups: List<TripGroup>, context: TripsContext, opened: MutableMap<String, Boolean>, firstOpen: Boolean,
+    month: YearMonth, groups: List<TripGroup>, context: TripsContext, picked: MutableMap<YearMonth, LocalDate>,
     jump: LocalDate?, onJumped: () -> Unit, onTrip: (TripGroup) -> Unit,
 ) {
     val weeks = remember(groups) { TripMonths.weeks(groups) }
-    weeks.forEachIndexed { i, w ->
-        val key = weekKey(month, w.from)
-        val isOpen = opened[key] ?: (firstOpen && i == 0)
-        WeekCard(w, month, context, isOpen, onToggle = { opened[key] = !isOpen }, jump, onJumped, onTrip)
-    }
+    val week = TripMonths.shown(weeks, picked[month]) ?: return
+    WeekStrip(weeks, week) { picked[month] = it.from }
+    // The other week comes in from its side of the row.
+    AnimatedContent(
+        week, contentKey = { it.from }, label = "week",
+        transitionSpec = {
+            val side = if (targetState.from < initialState.from) 1 else -1
+            val glide = tween<androidx.compose.ui.unit.IntOffset>(250, easing = FastOutSlowInEasing)
+            (fadeIn(tween(250)) + slideInHorizontally(glide) { side * it / 24 }) togetherWith
+                (fadeOut(tween(250)) + slideOutHorizontally(glide) { -side * it / 24 }) using SizeTransform(clip = false) { _, _ -> tween(250, easing = FastOutSlowInEasing) }
+        },
+    ) { w -> WeekBody(w, month, context, jump, onJumped, onTrip) }
 }
 
 /** Which trips are shown, and an export of exactly these. */
@@ -358,38 +374,33 @@ private fun DayBars(groups: List<TripGroup>, today: LocalDate, onDay: (LocalDate
     }
 }
 
-/**
- * One week as a card: week badge, dates, small facts (trips, consumption, cost, categories) and a
- * bar per weekday (busiest day gold). Open, it lists the trips by day as a small timeline.
- */
+/** One week of a month: its numbers, the categories when there are several, and the trips by day. */
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-private fun WeekCard(
-    w: app.plumen.domain.WeekGroup<TripGroup>, month: YearMonth, context: TripsContext, isOpen: Boolean, onToggle: () -> Unit,
+private fun WeekBody(
+    w: app.plumen.domain.WeekGroup<TripGroup>, month: YearMonth, context: TripsContext,
     jump: LocalDate?, onJumped: () -> Unit, onTrip: (TripGroup) -> Unit,
 ) {
-    val groups = w.items
-    val st = remember(w, context) { context.stats(groups) }
-    val perDay = remember(w) { (0L..6L).map { d -> groups.filter { TripMonths.day(it) == w.from.plusDays(d) }.sumOf { it.distanceKm } } }
+    val p = P.c
+    val st = remember(w, context) { context.stats(w.items) }
     val (from, to) = TripMonths.shownDays(w, month, context.today)
-    WeekCardShell(
-        w.week, from, to, isOpen, onToggle,
-        total = Fmt.km(st.distanceKm), perDay = perDay,
-        chips = {
-            WeekChip(tripsText(groups.size))
-            consumption(st).takeIf { it.first != "–" }?.let { WeekChip(it.first + " " + it.second) }
-            if (st.hasCost) WeekChip(Fmt.euro(st.cost))
-        },
-        below = {
-            // Categories get their own full-width line, so Private, Tax and Business fit side by side.
-            val cats = TripCategory.entries.mapNotNull { c -> groups.count { it.category == c }.takeIf { it > 0 }?.let { c to it } }
-            if (cats.isNotEmpty()) {
-                Spacer(Modifier.height(6.dp))
-                ChipFlow { cats.forEach { (c, n) -> WeekChip(categoryLabel(c) + " " + n, categoryColor(c)) } }
-            }
-        },
-    ) {
-        groups.groupBy { TripMonths.day(it) }.forEach { (day, list) ->
+    Column(Modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth().padding(start = 2.dp, end = 2.dp, top = 14.dp, bottom = 8.dp)) {
+            Txt(stringResource(R.string.week_short, w.week) + " · " + Fmt.days(from, to), size = 15, weight = FontWeight.SemiBold, modifier = Modifier.weight(1f).alignByBaseline())
+            Spacer(Modifier.width(10.dp))
+            Txt(Fmt.km(st.distanceKm), size = 15, weight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.alignByBaseline())
+        }
+        Row(Modifier.fillMaxWidth().padding(horizontal = 2.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            val (use, unit) = consumption(st)
+            WeekFigure(w.items.size.toString(), stringResource(R.string.tab_trips), Modifier.weight(0.7f))
+            WeekFigure(use, unit, Modifier.weight(1.1f))
+            WeekFigure(if (st.hasCost) Fmt.euro(st.cost) else "–", stringResource(R.string.cost), Modifier.weight(1.5f))
+        }
+        if (st.byCategory.values.count { it > 0 } > 1) {
+            Spacer(Modifier.height(6.dp))
+            CategoryBar(st.byCategory)
+        }
+        w.items.groupBy { TripMonths.day(it) }.forEach { (day, list) ->
             val here = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
             val density = androidx.compose.ui.platform.LocalDensity.current
             if (day == jump) LaunchedEffect(day) {
@@ -398,58 +409,58 @@ private fun WeekCard(
                 here.bringIntoView(with(density) { androidx.compose.ui.geometry.Rect(0f, 0f, 1f, 260.dp.toPx()) })
                 onJumped()
             }
-            Box(Modifier.bringIntoViewRequester(here)) { DayLabel(day) }
+            Row(Modifier.fillMaxWidth().bringIntoViewRequester(here).padding(bottom = 3.dp), verticalAlignment = Alignment.Bottom) {
+                Box(Modifier.weight(1f)) { DayLabel(day) }
+                Spacer(Modifier.width(8.dp))
+                Txt(tripsText(list.size) + " · " + Fmt.km(list.sumOf { it.distanceKm }), size = 12, color = p.muted, maxLines = 1)
+            }
             list.forEach { g -> TripRow(g, context.history) { onTrip(g) } }
         }
     }
 }
 
-/** A trip as a small timeline: start and end place with times, distance, and consumption compared with the usual. */
+/** A trip in two lines: time, places and distance; below them consumption against the usual, and the category unless private. */
 @Composable
 private fun TripRow(g: TripGroup, history: List<app.plumen.db.Trip>, onClick: () -> Unit) {
     val p = P.c
-    val first = g.first
     val last = g.trips.last()
-    val from by rememberPlace(first.startLat, first.startLon)
+    val from by rememberPlace(g.first.startLat, g.first.startLon)
     val to by rememberPlace(last.endLat, last.endLon)
     val eco = remember(g, history) { Stats.ecoPct(g, history) }
     val cons = g.kwhPer100?.let { Fmt.approx(g.kwhEstimated, Fmt.n(it, 1) + " kWh/100") } ?: g.lPer100?.let { Fmt.n(it, 1) + " L/100" }
     val none = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    val time = Fmt.time(g.startTs)
+    // The same for every trip, so the places line up; a 12-hour clock needs more.
+    val timeWidth = with(androidx.compose.ui.platform.LocalDensity.current) { (if (time.length > 5) 60 else 38).sp.toDp() }
     Divider()
-    Row(Modifier.fillMaxWidth().clickable(interactionSource = none, indication = null, onClick = onClick).padding(vertical = 10.dp, horizontal = 2.dp)) {
-        // Timeline: open circle (start), line, filled dot (end).
-        Column(Modifier.width(12.dp).padding(top = 4.dp).height(46.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Box(Modifier.size(9.dp).clip(androidx.compose.foundation.shape.CircleShape).border(2.dp, p.muted, androidx.compose.foundation.shape.CircleShape))
-            Box(Modifier.width(2.dp).weight(1f).padding(vertical = 2.dp).background(p.border))
-            Box(Modifier.size(9.dp).clip(androidx.compose.foundation.shape.CircleShape).background(p.text))
+    Column(
+        Modifier.fillMaxWidth().clickable(interactionSource = none, indication = null, role = androidx.compose.ui.semantics.Role.Button, onClick = onClick)
+            .heightIn(min = 48.dp).padding(vertical = 9.dp, horizontal = 2.dp),
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Row(Modifier.fillMaxWidth()) {
+            Txt(time, size = 13, color = p.muted, maxLines = 1, modifier = Modifier.width(timeWidth).alignByBaseline())
+            Spacer(Modifier.width(10.dp))
+            Txt((from ?: stringResource(R.string.start)) + " → " + (to ?: stringResource(R.string.destination)), size = 15, maxLines = 1, modifier = Modifier.weight(1f).alignByBaseline())
+            Spacer(Modifier.width(10.dp))
+            Txt(Fmt.n(g.distanceKm, 1), size = 15, weight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.alignByBaseline())
+            Txt(" km", size = 12, color = p.muted, maxLines = 1, modifier = Modifier.alignByBaseline())
         }
-        Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f)) {
-            Row {
-                Txt(from ?: stringResource(R.string.start), size = 14, maxLines = 1, modifier = Modifier.weight(1f))
-                Txt(Fmt.time(g.startTs), size = 12, color = p.dim)
-            }
-            Spacer(Modifier.height(10.dp))
-            Row {
-                Txt(to ?: stringResource(R.string.destination), size = 14, maxLines = 1, modifier = Modifier.weight(1f))
-                Txt(Fmt.time(g.endTs), size = 12, color = p.dim)
-            }
-        }
-        Spacer(Modifier.width(12.dp))
-        Column(Modifier.width(100.dp), horizontalAlignment = Alignment.End) {
-            Txt(Fmt.km(g.distanceKm, 1), size = 16, weight = FontWeight.SemiBold, maxLines = 1)
+        val category = if (g.category != TripCategory.PRIVATE) categoryLabel(g.category) else null
+        if (cons != null || category != null) Row(Modifier.fillMaxWidth().padding(start = timeWidth + 10.dp, top = 3.dp)) {
             if (cons != null) {
-                val c = when { eco == null -> p.muted; eco >= 5 -> p.green; eco <= -5 -> p.red; else -> p.muted }
-                Spacer(Modifier.height(4.dp))
-                Box(Modifier.clip(RoundedCornerShape(8.dp)).background(if (c == p.muted) p.surface else c.copy(alpha = 0.14f)).padding(horizontal = 7.dp, vertical = 2.dp)) {
-                    Txt(cons, size = 11, color = c, weight = FontWeight.SemiBold, maxLines = 1)
-                }
+                Txt(cons, size = 12, color = p.muted, maxLines = 1)
+                Spacer(Modifier.width(10.dp))
             }
-            val extra = listOfNotNull(
-                if (g.count > 1) stringResource(R.string.n_merged, g.count) else null,
-                if (g.category != TripCategory.PRIVATE) categoryLabel(g.category) else null,
-            ).joinToString(" · ")
-            if (extra.isNotEmpty()) Txt(extra, size = 10, color = p.muted, maxLines = 1, modifier = Modifier.padding(top = 3.dp))
+            // [eco] counts savings as plus; here plus is what was used on top.
+            if (cons != null && eco != null) {
+                val usual = kotlin.math.abs(eco) < 5
+                Txt(
+                    if (usual) stringResource(R.string.as_usual) else stringResource(R.string.vs_usual, Fmt.signedPct(-eco)), size = 12,
+                    color = if (usual) p.muted else if (eco > 0) p.green else p.red, maxLines = 1, modifier = Modifier.weight(1f, fill = false),
+                )
+            }
+            if (category != null) Txt((if (cons != null && eco != null) " · " else "") + category, size = 12, color = p.muted, maxLines = 1)
         }
     }
 }

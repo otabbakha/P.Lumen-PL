@@ -108,7 +108,9 @@
     <string name="all">All</string>
     <string name="no_trips">No trips yet.</string>
     <string name="import_history">Import trip history</string>
-    <string name="n_merged">%1$d trips merged</string>
+    <string name="vs_usual">%1$s vs usual</string>
+    <string name="as_usual">as usual</string>
+    <string name="week_abbr">WK</string>
     <string name="merged_hint">%1$d trips with short pauses, shown as one:</string>
     <string name="refuel">Refuel</string>
     <string name="charging_session">Charging</string>
@@ -319,6 +321,7 @@
     <string name="clear">Clear</string>
     <string name="start_time">Start time</string>
     <string name="by_temperature">Consumption by temperature</string>
+    <string name="temp_too_few">too few for an average</string>
     <string name="by_temperature_hint">Average kWh/100 km by outside temperature (°C), trips of 5 km or more.</string>
     <string name="by_temperature_hint_fuel">Average L/100 km by outside temperature (°C), trips of 5 km or more.</string>
     <string name="all_time">All</string>
@@ -870,7 +873,10 @@
     <string name="setup_wrong">The SMS code or PIN is not correct.</string>
     <string name="setup_refused">Activated, but Stellantis refused the app\'s connection.</string>
     <string name="setup_no_connection">Activated, but there is no connection to the Stellantis service.</string>
-    <string name="setup_no_codes">All 6 one-time codes for today are used up. You can set this up tomorrow. Nothing was changed.</string>
+    <string name="remote_reset_ask">Remove remote control?</string>
+    <string name="remote_reset_text">P.Lumen can then no longer send commands to your car. To use them again, you need a new SMS code and your PIN.</string>
+    <string name="remote_reset_limit">All 6 codes for today are used: setting up again is only possible after midnight.</string>
+    <string name="setup_no_codes">All 6 codes for today are used. You can set up again after midnight.</string>
     <string name="setup_limit">Activated, but the daily limit is reached. Try again tomorrow.</string>
     <string name="setup_check">Connection check</string>
     <string name="rep_activated">Activated</string>

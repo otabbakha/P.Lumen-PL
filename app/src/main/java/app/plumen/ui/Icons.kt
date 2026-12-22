@@ -88,6 +88,7 @@ object Ic {
     val gauge = line("gauge", "M4 18a9 9 0 1 1 16 0", "M12 14l4-5")
     val thermo = line("thermo", "M14 14V5a2 2 0 0 0-4 0v9a4 4 0 1 0 4 0z")
     val check = line("check", "M5 12l5 5 9-10")
+    val trash = line("trash", "M4 7h16", "M9 7V4h6v3", "M6 7l1 13h10l1-13")
     val close = line("close", "M6 6l12 12M18 6L6 18")
     // weather (line art, one per sky state)
     val sun = line("sun", circle(12f, 12f, 4f), "M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4")

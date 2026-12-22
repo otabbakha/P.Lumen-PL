@@ -44,7 +44,7 @@ class StellantisApi(private val auth: StellantisAuth) {
         fun h(m: Map<String, String>) = if (accept != null) m + ("Accept" to accept) else m
         var r = Http.get(full, h(headers()))
         if (r.code == 401) r = Http.get(full, h(headers(force = true)))
-        if (!r.ok) throw ApiException("http ${r.code}", r.code)
+        if (!r.ok) throw ApiException("http ${r.code}", r.code, r.errorNumber)
         return r.json ?: JsonObject(emptyMap())
     }
 
@@ -63,7 +63,9 @@ class StellantisApi(private val auth: StellantisAuth) {
 
     suspend fun status(vehicleId: String) = getJson("/vehicles/$vehicleId/status")
     suspend fun maintenance(vehicleId: String) = getJson("/vehicles/$vehicleId/maintenance")
-    suspend fun alerts(vehicleId: String) = getJson("/vehicles/$vehicleId/alerts")
+    /** The car's alerts; [paged]: with the page asked for, as in the examples of the API's documentation. */
+    suspend fun alerts(vehicleId: String, paged: Boolean = false) =
+        getJson("/vehicles/$vehicleId/alerts", if (paged) mapOf("indexRange" to "0-", "pageSize" to "60") else emptyMap())
 
     /** First page of the trip history since [fromIso]; follow `_links.next.href` for more. */
     suspend fun tripsPage(vehicleId: String, fromIso: String?, nextUrl: String?): JsonElement =

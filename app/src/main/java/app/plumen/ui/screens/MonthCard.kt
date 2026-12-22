@@ -95,7 +95,7 @@ internal fun MonthCard(month: YearMonth, groups: List<TripGroup>, st: PeriodStat
                 Tile(Ic.euro, stringResource(R.string.cost), if (st.hasCost) Fmt.n(st.cost, 2) else "–", "€".takeIf { st.hasCost }, Modifier.weight(1f))
             }
         }
-        app.plumen.ui.Unfold(isOpen) { Column(Modifier.padding(start = 10.dp, end = 10.dp, top = 6.dp, bottom = 2.dp)) { weeks() } }
+        app.plumen.ui.Unfold(isOpen) { Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 14.dp)) { weeks() } }
     }
 }
 
@@ -133,7 +133,7 @@ private fun Tile(icon: ImageVector, label: String, value: String, unit: String?,
         }
         // A long number gets smaller, so that it always fits.
         val room = (maxWidth - 18.dp - if (unit != null) 13.dp else 0.dp).value / LocalDensity.current.fontScale
-        val size = minOf(28f, room / width(value)).toInt()
+        val size = minOf(28f, room / roughWidth(value)).toInt()
         Row(Modifier.align(Alignment.CenterEnd).padding(top = corner / 3, end = 9.dp)) {
             Txt(value, size = size, weight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.alignByBaseline())
             if (unit != null) Txt(" $unit", size = 12, color = p.muted, maxLines = 1, modifier = Modifier.alignByBaseline())
@@ -141,5 +141,5 @@ private fun Tile(icon: ImageVector, label: String, value: String, unit: String?,
     }
 }
 
-/** Rough width of a number in units of its font size. */
-private fun width(s: String): Float = s.sumOf { c -> (if (c.isDigit() || c == '\u2248' || c == '–') 0.6 else 0.29) }.toFloat()
+/** Rough width of a number, with or without its unit, in units of its font size. */
+internal fun roughWidth(s: String): Float = s.sumOf { c -> (if (c.isLetterOrDigit() || c == '\u2248' || c == '–' || c == '€') 0.6 else 0.29) }.toFloat()

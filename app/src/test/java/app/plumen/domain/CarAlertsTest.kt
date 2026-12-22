@@ -53,4 +53,12 @@ class CarAlertsTest {
         assertEquals("Some new fault", CarAlerts.plain("someNewFault"))
         assertEquals("Fehler in der Feststellbremse", CarAlerts.plain("Fehler in der Feststellbremse"))
     }
+
+    @Test fun onlyTheDocumentedNumberMeansNone() {
+        assertTrue(CarAlerts.isNone(app.plumen.api.ApiException("http 404", 404, "40499")))
+        for (n in listOf(null, "40400")) assertTrue(!CarAlerts.isNone(app.plumen.api.ApiException("http 404", 404, n)))
+        assertTrue(CarAlerts.update(CarAlerts.NONE, "v", emptyList(), now).alerts.isEmpty())
+        assertEquals("40499", app.plumen.api.HttpResult(404, """{"code":40499,"message":"x"}""").errorNumber)
+        assertEquals(null, app.plumen.api.HttpResult(404, """{"code":"404"}""").errorNumber)
+    }
 }

@@ -103,13 +103,18 @@ object Stats {
      * Statistics of a period, calculated like the dashboard: consumption only over trips with a
      * known energy use, costs only over trips with a known cost (cost per 100 km over those
      * kilometres), elevation = sum of the climbs. A trip's electricity costs the price of the
-     * charge before it (that charge's own tariff), else [fallbackKwh].
+     * charge before it (that charge's own tariff), else [fallbackKwh]. [groups]: all trips as the
+     * user has them merged, see [merge]; trips are counted like that, everything else is per stored trip.
      */
-    fun period(trips: List<Trip>, charges: List<Charge>, from: LocalDate, toExclusive: LocalDate, fallbackKwh: Double, pricePerL: Double): PeriodStats =
-        summary(tripsIn(trips, from, toExclusive), charges, fallbackKwh, pricePerL)
+    fun period(groups: List<TripGroup>, charges: List<Charge>, from: LocalDate, toExclusive: LocalDate, fallbackKwh: Double, pricePerL: Double): PeriodStats =
+        summary(tripsIn(groups.flatMap { it.trips }, from, toExclusive), countIn(groups, from, toExclusive), charges, fallbackKwh, pricePerL)
 
-    /** The same for exactly these trips. */
-    fun summary(sel: List<Trip>, charges: List<Charge>, fallbackKwh: Double, pricePerL: Double): PeriodStats {
+    /** Trips as shown to the user: merged ones are one, on the day they start. */
+    fun countIn(groups: List<TripGroup>, from: LocalDate, toExclusive: LocalDate): Int =
+        groups.count { val d = date(it.startTs); !d.isBefore(from) && d.isBefore(toExclusive) }
+
+    /** The same for exactly these trips, shown to the user as [count]. */
+    fun summary(sel: List<Trip>, count: Int, charges: List<Charge>, fallbackKwh: Double, pricePerL: Double): PeriodStats {
         val homeCharges = charges.filter { it.kind == "charge" && it.pricePerKwh != null }.sortedBy { it.startTs }
         val km = sel.sumOf { it.distanceKm }
         val withKwh = sel.filter { it.kwh != null && it.distanceKm > 0 }
@@ -123,11 +128,11 @@ object Stats {
             tripCost(t, homeCharges, fallbackKwh, pricePerL)?.let { cost += it; kmCost += t.distanceKm }
         }
         return PeriodStats(
-            distanceKm = km, trips = sel.size, kwh = kwh, fuelL = fuel,
+            distanceKm = km, trips = count, kwh = kwh, fuelL = fuel,
             kwhPer100 = if (kmKwh > 0) kwh / kmKwh * 100 else null,
             lPer100 = if (kmFuel > 0) fuel / kmFuel * 100 else null,
             cost = cost, costPer100 = if (kmCost > 0) cost / kmCost * 100 else null,
-            kmPerTrip = if (sel.isNotEmpty()) km / sel.size else null,
+            kmPerTrip = if (count > 0) km / count else null,
             elevationGain = sel.sumOf { (it.altDiff ?: 0.0).coerceAtLeast(0.0) },
             byCategory = TripCategory.entries.associateWith { c -> sel.filter { it.category == c }.sumOf { it.distanceKm } },
             hasCost = kmCost > 0,
@@ -242,7 +247,7 @@ object Stats {
         fun used(t: Trip) = if (fuel) t.fuelL else t.kwh
         fun average(sel: List<Trip>): Double? {
             val km = sel.sumOf { it.distanceKm }
-            return if (sel.size < 3 || km < 25) null else (sel.sumOf { used(it)!! } / km * 100).takeIf { it > 0 }
+            return if (tooFew(sel.size, km)) null else (sel.sumOf { used(it)!! } / km * 100).takeIf { it > 0 }
         }
         val now = trips.filter { it.startTs >= since && it.temp != null && it.distanceKm > 0 }
         val km = now.sumOf { it.distanceKm }
@@ -254,20 +259,38 @@ object Stats {
         return Versus(avg, (per100 - avg) / avg * 100, same != null)
     }
 
+    /** From so many trips and kilometres on, their average says something; a single trip can be off by a third from whole battery percents alone. */
+    private const val ENOUGH_TRIPS = 3
+    private const val ENOUGH_KM = 25.0
+    fun tooFew(trips: Int, km: Double): Boolean = trips < ENOUGH_TRIPS || km < ENOUGH_KM
+
+    /** Average consumption ([per100]) in a temperature band; [trips] as the user has them merged. */
+    data class TempUse(val per100: Double, val trips: Int, val km: Double) {
+        val thin: Boolean get() = tooFew(trips, km)
+    }
+
     /** Position in [tempBands]. */
     private fun tempBand(temp: Double): Int = when { temp < 0 -> 0; temp < 10 -> 1; temp < 20 -> 2; temp < 30 -> 3; else -> 4 }
 
     /**
      * Average consumption per outside-temperature band, from trips of at least 5 km since [from]
-     * (null = all). kWh/100 km, or L/100 km when [fuel] is true. Null for a band without data.
+     * (null = all). kWh/100 km, or L/100 km when [fuel] is true. Null for a band without data; a band
+     * with few trips stays in, marked as [TempUse.thin].
      */
-    fun byTemperature(trips: List<Trip>, from: Long?, fuel: Boolean): List<Double?> {
-        val sel = trips.filter { it.distanceKm >= 5 && it.temp != null && (from == null || it.startTs >= from) && (if (fuel) it.fuelL != null else it.kwh != null) }
+    fun byTemperature(groups: List<TripGroup>, from: Long?, fuel: Boolean): List<TempUse?> {
+        val sel = groups.map { g -> g.trips.filter { it.distanceKm >= 5 && it.temp != null && (from == null || it.startTs >= from) && (if (fuel) it.fuelL != null else it.kwh != null) } }
         return tempBands.map { (_, range) ->
-            val band = sel.filter { it.temp!! in range }
+            val parts = sel.map { l -> l.filter { it.temp!! in range } }.filter { it.isNotEmpty() }
+            val band = parts.flatten()
             val km = band.sumOf { it.distanceKm }
-            if (km <= 0) null else band.sumOf { if (fuel) it.fuelL!! else it.kwh!! } / km * 100
+            if (km <= 0) null else TempUse(band.sumOf { if (fuel) it.fuelL!! else it.kwh!! } / km * 100, parts.size, km)
         }
+    }
+
+    /** The value of a full bar: the highest average that rests on enough trips, or of all when none does. */
+    fun fullBar(bands: List<TempUse?>): Double {
+        val all = bands.filterNotNull()
+        return (all.filter { !it.thin }.ifEmpty { all }).maxOfOrNull { it.per100 }?.takeIf { it > 0 } ?: 1.0
     }
 
     fun perDay(trips: List<Trip>, days: Int, today: LocalDate): List<DayBar> {

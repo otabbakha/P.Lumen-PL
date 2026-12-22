@@ -580,6 +580,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             appendLine("Background: battery optimisation ${if (exempt == true) "off" else "on"} · exact alarms ${if (app.plumen.sync.ChargeAlarm.exact(plumen)) "yes" else "no"} · limit ${st.chargeLimit} % · delayed charging ${st.delayedStart ?: "–"}${if (repo.limitHold.value != null) " (held)" else ""}")
             runCatching { kotlinx.coroutines.runBlocking { repo.kv("watch:log:${st.selectedVehicleId}") } }.getOrNull()?.takeIf { it.isNotBlank() }?.let { appendLine("Charge guard:\n  " + it.lines().joinToString("\n  ")) }
             val part = runCatching { kotlinx.coroutines.runBlocking { listOf(app.plumen.core.LogText.ALERTS, app.plumen.core.LogText.MAINTENANCE).map { repo.kv("part_failed:${it.name}:${st.selectedVehicleId}") } } }.getOrNull()
+            val alerts = runCatching { kotlinx.coroutines.runBlocking { listOf("alerts_note", "alerts_link").map { repo.kv("$it:${st.selectedVehicleId}")?.ifEmpty { null } ?: "–" } } }.getOrNull()
+            appendLine("Alerts: ${alerts?.get(0) ?: "–"} · offered for this car: ${alerts?.get(1) ?: "–"}")
             appendLine("Not read: alerts ${part?.get(0)?.ifEmpty { null } ?: "–"} · maintenance ${part?.get(1)?.ifEmpty { null } ?: "–"} · ignition ${s?.ignition?.ifEmpty { null } ?: "–"} · state ${s?.state() ?: "–"}")
             appendLine("Last error: ${repo.lastError.value ?: "–"}")
             // Services of the car's contract (which remote functions it has); no VIN, see the mask below.
@@ -820,8 +822,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /** The results belong to the visit of the page; what still runs goes on, and so does the wait for the next SMS. */
     fun leaveSetup() {
+        // The code of an SMS that did its work is used up.
+        if (_sms.value.error != null || _setup.value.phase == SetupPhase.WORKS) _sms.value = SmsUi()
         if (!_setup.value.busy) _setup.value = SetupUi()
-        if (_sms.value.error != null) _sms.value = SmsUi()
     }
 
     /** The last command when it failed; the demo has none. */

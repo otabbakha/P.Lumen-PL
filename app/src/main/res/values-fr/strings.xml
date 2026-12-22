@@ -107,7 +107,9 @@
     <string name="all">Tous</string>
     <string name="no_trips">Aucun trajet pour l\'instant.</string>
     <string name="import_history">Importer l\'historique des trajets</string>
-    <string name="n_merged">%1$d trajets regroupés</string>
+    <string name="vs_usual">%1$s vs habitude</string>
+    <string name="as_usual">comme d’habitude</string>
+    <string name="week_abbr">SEM.</string>
     <string name="merged_hint">%1$d trajets avec de courtes pauses, affichés comme un seul :</string>
     <string name="refuel">Plein</string>
     <string name="charging_session">Recharge</string>
@@ -318,6 +320,7 @@
     <string name="clear">Effacer</string>
     <string name="start_time">Heure de début</string>
     <string name="by_temperature">Consommation selon la température</string>
+    <string name="temp_too_few">trop peu pour une moyenne</string>
     <string name="by_temperature_hint">Moyenne en kWh/100 km selon la température extérieure (°C), trajets de 5 km ou plus.</string>
     <string name="by_temperature_hint_fuel">Moyenne en L/100 km selon la température extérieure (°C), trajets de 5 km ou plus.</string>
     <string name="all_time">Tout</string>
@@ -869,7 +872,10 @@
     <string name="setup_wrong">Le code SMS ou le code PIN n\'est pas correct.</string>
     <string name="setup_refused">Activé, mais Stellantis a refusé la connexion de l\'application.</string>
     <string name="setup_no_connection">Activé, mais il n\'y a pas de connexion au service Stellantis.</string>
-    <string name="setup_no_codes">Les 6 codes à usage unique du jour sont épuisés. Vous pourrez effectuer la configuration demain. Rien n\'a été modifié.</string>
+    <string name="remote_reset_ask">Supprimer le contrôle à distance ?</string>
+    <string name="remote_reset_text">P.Lumen ne pourra plus envoyer de commandes à votre voiture. Pour les utiliser à nouveau, il vous faudra un nouveau code SMS et votre code PIN.</string>
+    <string name="remote_reset_limit">Les 6 codes du jour sont épuisés : une nouvelle configuration ne sera possible qu’après minuit.</string>
+    <string name="setup_no_codes">Les 6 codes du jour sont épuisés. Vous pourrez relancer la configuration après minuit.</string>
     <string name="setup_limit">Activé, mais la limite quotidienne est atteinte. Réessayez demain.</string>
     <string name="setup_check">Vérification de la connexion</string>
     <string name="rep_activated">Activé</string>

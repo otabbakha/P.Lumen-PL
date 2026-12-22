@@ -15,6 +15,11 @@ object TripMonths {
      */
     fun weeks(groups: List<TripGroup>): List<WeekGroup<TripGroup>> = Stats.byWeek(groups.sortedByDescending { it.startTs }) { it.startTs }
 
+    fun monday(day: LocalDate): LocalDate = day.with(java.time.temporal.TemporalAdjusters.previousOrSame(java.time.DayOfWeek.MONDAY))
+
+    /** The week to show: the one from [monday] on, or the newest when it was not picked or has no trips (any more). */
+    fun shown(weeks: List<WeekGroup<TripGroup>>, monday: LocalDate?): WeekGroup<TripGroup>? = weeks.firstOrNull { it.from == monday } ?: weeks.firstOrNull()
+
     /** The days of a week that lie in [month] and are not still to come. */
     fun shownDays(w: WeekGroup<*>, month: YearMonth, today: LocalDate): Pair<LocalDate, LocalDate> {
         val from = maxOf(w.from, month.atDay(1))
