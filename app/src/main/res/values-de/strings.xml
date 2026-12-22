@@ -743,6 +743,10 @@
     <string name="dup_delete_one">1 Duplikat löschen</string>
     <string name="dup_backup_note">Deine Sicherung bringt alles zurück: Einstellungen › Sicherung › Aus Datei wiederherstellen › Ersetzen.</string>
     <string name="dup_done">Bereinigt: %1$s Duplikate entfernt. %2$s Verbrauchswerte und %3$s Kategorien übernommen. %4$s unverändert.</string>
+    <string name="soc_start_less" formatted="false">Akkustand Start um 1 % senken</string>
+    <string name="soc_start_more" formatted="false">Akkustand Start um 1 % erhöhen</string>
+    <string name="soc_end_less" formatted="false">Akkustand Ende um 1 % senken</string>
+    <string name="soc_end_more" formatted="false">Akkustand Ende um 1 % erhöhen</string>
     <string name="est_from_battery">Aus dem Akkustand berechnet</string>
     <string name="est_unknown">Noch unbekannt. Der Akkustand hat sich zu wenig geändert, um ihn zu berechnen.</string>
     <string name="est_footnote">≈ aus dem Akkustand berechnet.</string>

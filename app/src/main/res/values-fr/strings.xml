@@ -743,6 +743,10 @@
     <string name="dup_delete_one">Supprimer 1 doublon</string>
     <string name="dup_backup_note">Votre sauvegarde permet de tout récupérer : Réglages › Sauvegarde › Restaurer depuis un fichier › Remplacer.</string>
     <string name="dup_done">Nettoyage terminé : %1$s doublons supprimés. %2$s consommations et %3$s catégories reprises. %4$s inchangés.</string>
+    <string name="soc_start_less" formatted="false">Baisser le niveau de départ de 1 %</string>
+    <string name="soc_start_more" formatted="false">Augmenter le niveau de départ de 1 %</string>
+    <string name="soc_end_less" formatted="false">Baisser le niveau d\'arrivée de 1 %</string>
+    <string name="soc_end_more" formatted="false">Augmenter le niveau d\'arrivée de 1 %</string>
     <string name="est_from_battery">Calculé à partir du niveau de batterie</string>
     <string name="est_unknown">Pas encore connu. Le niveau de batterie a trop peu changé pour le calculer.</string>
     <string name="est_footnote">≈ calculé à partir du niveau de batterie.</string>

@@ -744,6 +744,10 @@
     <string name="dup_delete_one">Delete 1 double</string>
     <string name="dup_backup_note">Your backup brings everything back: Settings › Backup › Restore from file › Replace.</string>
     <string name="dup_done">Cleaned up: %1$s doubles removed. %2$s consumptions and %3$s categories taken over. %4$s left alone.</string>
+    <string name="soc_start_less" formatted="false">Decrease start level by 1 %</string>
+    <string name="soc_start_more" formatted="false">Increase start level by 1 %</string>
+    <string name="soc_end_less" formatted="false">Decrease end level by 1 %</string>
+    <string name="soc_end_more" formatted="false">Increase end level by 1 %</string>
     <string name="est_from_battery">Calculated from the battery level</string>
     <string name="est_unknown">Not known yet. The battery level changed too little to calculate it.</string>
     <string name="est_footnote">≈ calculated from the battery level.</string>
