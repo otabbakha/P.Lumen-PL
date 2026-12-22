@@ -377,7 +377,7 @@ fun FoldButton(text: String, open: Boolean, enabled: Boolean = true, onClick: ()
     ) {
         Txt(text, size = 15, weight = FontWeight.Medium)
         Spacer(Modifier.width(8.dp))
-        Icon(Ic.down, null, tint = p.muted, modifier = Modifier.size(16.dp).graphicsLayer { rotationZ = turn })
+        Icon(Ic.down, null, tint = p.muted, modifier = Modifier.size(16.dp).rotate(turn))
     }
 }
 
