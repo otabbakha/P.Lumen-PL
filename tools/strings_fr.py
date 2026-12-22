@@ -914,4 +914,5 @@ FR = {
 'size_note_measured': 'Les kWh sont calculés avec la capacité utile mesurée de la batterie (%1$s).',
 'size_note_own': 'Les kWh sont calculés avec la capacité de batterie que vous avez saisie (%1$s).',
 'size_note_nominal': "Les kWh sont calculés avec la capacité nominale de la batterie (%1$s) tant que la capacité utile n'est pas mesurée.",
+'versus_note': "Depuis la recharge, l'énergie utilisée à l'arrêt compte aussi, par exemple pour le préchauffage. Votre moyenne ne compte que les trajets.",
 }
