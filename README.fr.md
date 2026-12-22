@@ -6,6 +6,9 @@
 
 <p align="center"><a href="README.md">English</a> · <a href="README.de.md">Deutsch</a> · <b>Français</b></p>
 
+> [!CAUTION]
+> **Le contrôle à distance a encore des bugs et n'est pas encore corrigé.** Les commandes envoyées à votre voiture peuvent échouer : clim, démarrage et arrêt de la recharge, réveil (y compris le réveil automatique), limite de charge, klaxon, feux et verrouillage, aussi depuis Android Auto. L'état, les trajets, les statistiques et la carte ne sont pas concernés. Nous y travaillons.
+
 <p align="center">
   <b>Une appli Android gratuite, open source et non officielle pour les voitures Peugeot</b><br>
   Électrique, hybride rechargeable, hybride léger et thermique.<br>
@@ -50,8 +53,8 @@ Toute l'appli est open source. Tout ce qu'il faut pour lire le code, le vérifie
 **Votre voiture en un coup d'œil**
 - Autonomie, niveau de batterie et de carburant, adaptés à votre motorisation (électrique, hybride rechargeable, hybride léger, thermique)
 - Suivi de la recharge en direct, avec la puissance, le temps restant jusqu'à votre limite de charge et l'heure de fin
-- Contrôle à distance : clim, démarrage et arrêt de la recharge, réveil du véhicule, ainsi que klaxon, feux et verrouillage si votre voiture les prend en charge
-- Limite de charge : P.Lumen arrête la recharge au niveau que vous avez choisi
+- Contrôle à distance : clim, démarrage et arrêt de la recharge, réveil du véhicule, ainsi que klaxon, feux et verrouillage si votre voiture les prend en charge (a encore des bugs, voir la note en haut)
+- Limite de charge : vous choisissez le niveau où la recharge doit s'arrêter (utilise le contrôle à distance)
 - Programmes de climatisation et recharge différée, avec un sélecteur d'heure simple
 - Position sur une carte OpenStreetMap, rappel d'entretien, batterie 12 V, alertes et état de la batterie
 - Météo et température extérieure là où se trouve votre voiture
@@ -68,10 +71,11 @@ Marquez une seule fois la trappe de recharge dans l'assistant de configuration, 
 </p>
 
 **Statistiques**
-- Depuis la dernière recharge ou le dernier plein
+- Depuis la dernière recharge ou le dernier plein, comparé à votre propre moyenne à la même température extérieure
 - Chiffres mensuels et annuels : distance, consommation, énergie, coût et dénivelé
-- Consommation selon la température extérieure
+- Consommation selon la température extérieure, en cinq paliers de température
 - Chaque recharge avec son énergie et son coût, regroupée par semaine, plus la courbe de charge quand l'appli l'a suivie en direct
+- Avec [evcc](https://evcc.io) : l'énergie fournie par la borne et l'énergie entrée dans la batterie affichées séparément, avec le prix des plages tarifaires où vous avez rechargé
 - Cycles de charge par semaine, mois et année
 
 <p align="center">
@@ -79,12 +83,11 @@ Marquez une seule fois la trappe de recharge dans l'assistant de configuration, 
 </p>
 
 **Trajets**
-- Kilomètres par jour
-- Trajets regroupés par semaine, les arrêts courts sont fusionnés en un seul trajet
+- Aujourd'hui, les 7 derniers jours, des cartes par mois avec un petit calendrier, et tous les trajets par année
+- Les arrêts courts sont fusionnés en un seul trajet
 - Carte de l'itinéraire pour chaque trajet
-- Dans la [bêta](#versions-bêta) : sur une voiture électrique, si Stellantis n'envoie pas de consommation pour un trajet, P.Lumen l'estime à partir du niveau de batterie avant et après le trajet et la marque d'un ≈. Cela vaut pour les nouveaux trajets ; les valeurs manquantes des anciens trajets peuvent être complétées à partir d'un fichier de sauvegarde (*Réglages → Sauvegarde → Restaurer depuis un fichier → Fusionner avec ce téléphone*) si elles y figurent
-- Catégories Privé, Fiscal et Professionnel, avec filtres
-- Export en CSV ou en PDF
+- Sur une voiture électrique, si Stellantis n'envoie pas de consommation pour un trajet, P.Lumen l'estime à partir du niveau de batterie avant et après le trajet et la marque d'un ≈. Vous pouvez aussi saisir vous-même le niveau de départ et d'arrivée. Une valeur mesurée par Stellantis remplace toujours l'estimation.
+- Catégories Privé, Fiscal et Professionnel, avec filtres et export (CSV ou PDF) dans une seule feuille
 
 **Prix de l'électricité et du carburant**
 - Prix fixe, tarif heures pleines/heures creuses ou prix dynamique
@@ -96,17 +99,6 @@ Marquez une seule fois la trappe de recharge dans l'assistant de configuration, 
 <p align="center">
   <img src="images/prices.png" width="260" alt="Prix selon la motorisation">
   <img src="images/charge.png" width="260" alt="Détail de recharge avec AC/DC et prix">
-</p>
-
-**Planifier le départ** (électrique et hybride rechargeable)
-- Indiquez à P.Lumen quand vous partez (aujourd'hui ou demain), le niveau de batterie souhaité et si la voiture doit être préclimatisée
-- P.Lumen affiche à l'avance quand la recharge commence, jusqu'où elle va et quand la batterie est prête, et lance la clim 20 minutes avant le départ
-- La recharge se fait dans le créneau le moins cher : le plus tard possible avec un prix fixe, sinon pendant vos heures creuses ou les heures les moins chères du prix dynamique
-- Si le temps ne suffit pas, l'appli vous prévient et indique le niveau que vous atteindrez au départ
-- Pour la recharge, la voiture doit être branchée, et le contrôle à distance doit être configuré. Un seul départ est planifié à la fois. Une fois le Domicile défini, le plan ne s'applique qu'à domicile et ne bloque jamais une recharge publique.
-
-<p align="center">
-  <img src="images/departure.png" width="260" alt="Planifier le départ">
 </p>
 
 **Carte et planificateur d'itinéraire**
@@ -132,7 +124,7 @@ Marquez une seule fois la trappe de recharge dans l'assistant de configuration, 
 - Batterie, autonomie, temps restant jusqu'à la limite de charge et température extérieure sur l'écran de votre voiture
 - Lancer la clim ou la recharge depuis la voiture, avec confirmation (activée par défaut)
 - Bornes de recharge à proximité depuis OpenStreetMap, vos réseaux préférés en premier, transmises à votre appli de navigation
-- À configurer dans *Réglages → Android Auto*
+- À configurer dans *Réglages → Réglages de l'application → Android Auto*
 
 **Pensée pour le quotidien**
 
@@ -148,7 +140,8 @@ Marquez une seule fois la trappe de recharge dans l'assistant de configuration, 
 - Notifications pour la limite de charge, la batterie faible, les alertes et l'entretien
 - Raccourcis de l'appli et tuiles des réglages rapides
 - Verrouillage de l'appli par empreinte digitale ou reconnaissance faciale
-- Sauvegarde et restauration
+- Sauvegarde et restauration (*Réglages → Sécurité et sauvegarde*). *Fusionner avec ce téléphone* complète les valeurs qui manquent à vos trajets existants.
+- Outils dans *Réglages → Avancé* : rapprocher les anciennes recharges avec evcc, recalculer les anciens trajets estimés, nettoyer les trajets en double. Chacun affiche d'abord un aperçu.
 - Anglais, allemand et français, avec thème sombre et clair
 - Recherche de mises à jour intégrée, et un bouton *Signaler un problème* qui prépare un rapport que vous envoyez vous-même, sans VIN, position ni données de compte
 
@@ -168,7 +161,7 @@ Marquez une seule fois la trappe de recharge dans l'assistant de configuration, 
   <img src="images/setup-assistant.gif" width="300" alt="L'assistant de configuration, étape par étape">
 </p>
 
-Ensuite, l'appli vérifie elle-même cette page et installe les nouvelles versions (*Réglages → Mises à jour*).
+Ensuite, l'appli vérifie elle-même cette page et installe les nouvelles versions (*Réglages → À propos → Mises à jour*).
 
 Vous préférez gérer vos applis au même endroit ? Ajoutez P.Lumen à [Obtainium](https://github.com/ImranR98/Obtainium) [en un geste](https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/otabbakha/P.Lumen-PL), ou collez-y `https://github.com/otabbakha/P.Lumen-PL`.
 
@@ -182,7 +175,7 @@ Envie de jeter un œil d'abord ? Choisissez **Essayer la démo** pour découvri
 
 ## Contrôle à distance
 
-1. Ouvrez *Réglages → Contrôle à distance* et appuyez sur **Demander un code SMS**.
+1. Ouvrez *Réglages → Connexion au compte* et appuyez sur **Demander un code SMS**.
 2. Saisissez le code SMS et le code PIN de l'appli de votre marque, puis appuyez sur **Activer**.
 
 Stellantis n'autorise que quelques codes à usage unique par jour. P.Lumen réutilise sa session, donc un usage normal ne demande que très peu de codes.
@@ -204,7 +197,7 @@ P.Lumen est gratuite. Si elle vous plaît, vous pouvez m'offrir un café sur [Ko
 
 ## Versions bêta
 
-Chaque modification intégrée à la branche principale est testée puis publiée dans la [bêta](https://github.com/otabbakha/P.Lumen-PL/releases/tag/beta) continue. Pour recevoir les bêtas dans l'appli, choisissez *Réglages → Mises à jour → Bêta*. Les bêtas s'installent par-dessus la dernière version stable, sans désinstallation.
+Chaque modification intégrée à la branche principale est testée puis publiée dans la [bêta](https://github.com/otabbakha/P.Lumen-PL/releases/tag/beta) continue. Pour recevoir les bêtas dans l'appli, choisissez *Réglages → À propos → Mises à jour → Bêta*. Les bêtas s'installent par-dessus la dernière version stable, sans désinstallation.
 
 ## Compiler soi-même
 

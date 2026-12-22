@@ -6,6 +6,9 @@
 
 <p align="center"><a href="README.md">English</a> · <b>Deutsch</b> · <a href="README.fr.md">Français</a></p>
 
+> [!CAUTION]
+> **Die Fernsteuerung hat noch Fehler und ist noch nicht behoben.** Befehle an dein Auto können fehlschlagen: Klima, Laden starten und stoppen, Aufwecken (auch das automatische), Ladelimit, Hupe, Licht und Schlösser, auch aus Android Auto. Status, Fahrten, Statistik und Karte sind nicht betroffen. Wir arbeiten daran.
+
 <p align="center">
   <b>Eine kostenlose, quelloffene und inoffizielle App für Peugeot-Fahrzeuge auf Android</b><br>
   Elektro, Plug-in-Hybrid, Mild-Hybrid und Verbrenner.<br>
@@ -50,8 +53,8 @@ Die ganze App ist Open Source. Alles, was du zum Lesen, Prüfen oder Selbstbauen
 **Dein Auto auf einen Blick**
 - Reichweite, Akku- und Tankstand, passend zu deinem Antrieb (Elektro, Plug-in-Hybrid, Mild-Hybrid, Verbrenner)
 - Live-Ladeansicht mit Leistung, Zeit bis zum Ladelimit und voraussichtlichem Ladeende
-- Fernsteuerung: Klima, Laden starten und stoppen, Aufwecken, dazu Hupe, Licht und Schlösser, wenn dein Auto sie unterstützt
-- Ladelimit: P.Lumen beendet das Laden bei dem Wert, den du einstellst
+- Fernsteuerung: Klima, Laden starten und stoppen, Aufwecken, dazu Hupe, Licht und Schlösser, wenn dein Auto sie unterstützt (hat derzeit Fehler, siehe Hinweis oben)
+- Ladelimit: Du stellst ein, bei welchem Stand das Laden enden soll (nutzt die Fernsteuerung)
 - Klimaprogramme und verzögertes Laden mit einer einfachen Zeitauswahl
 - Standort auf einer OpenStreetMap-Karte, Wartungserinnerung, 12-V-Batterie, Warnungen und Akkugesundheit
 - Wetter und Außentemperatur am Standort deines Autos
@@ -68,10 +71,11 @@ Markiere die Ladeklappe einmal im Einrichtungsassistenten mit 4 bis 8 Punkten. D
 </p>
 
 **Statistik**
-- Seit der letzten Ladung oder Tankung
+- Seit der letzten Ladung oder Tankung, im Vergleich zu deinem eigenen Schnitt bei gleicher Außentemperatur
 - Monats- und Jahreswerte für Strecke, Verbrauch, Energie, Kosten und Höhenmeter
-- Verbrauch nach Außentemperatur
+- Verbrauch nach Außentemperatur, in fünf Temperaturstufen
 - Jede Ladung mit Energie und Kosten, nach Wochen gruppiert, dazu die Ladekurve, wenn die App die Ladung live verfolgt hat
+- Mit [evcc](https://evcc.io): Energie aus der Wallbox und Energie im Akku getrennt, mit dem Preis für die Tarifzeiten, in denen du geladen hast
 - Ladezyklen nach Woche, Monat und Jahr
 
 <p align="center">
@@ -79,12 +83,11 @@ Markiere die Ladeklappe einmal im Einrichtungsassistenten mit 4 bis 8 Punkten. D
 </p>
 
 **Fahrten**
-- Kilometer pro Tag
-- Fahrten nach Kalenderwoche gruppiert, kurze Stopps werden zu einer Fahrt zusammengefasst
+- Heute, die letzten 7 Tage, Monatskarten mit kleinem Kalender und alle Fahrten nach Jahr
+- Kurze Stopps werden zu einer Fahrt zusammengefasst
 - Streckenkarte für jede Fahrt
-- In der [Beta](#beta-versionen): Liefert Stellantis bei einem Elektroauto keinen Verbrauch für eine Fahrt, schätzt P.Lumen ihn aus dem Akkustand vor und nach der Fahrt und markiert ihn mit ≈. Das gilt für neue Fahrten; fehlende Werte älterer Fahrten lassen sich aus einer Sicherungsdatei ergänzen (*Einstellungen → Sicherung → Aus Datei wiederherstellen → Mit diesem Handy zusammenführen*), wenn sie dort stehen
-- Kategorien Privat, Steuer und Dienst mit Filtern
-- Export als CSV oder PDF
+- Liefert Stellantis bei einem Elektroauto keinen Verbrauch für eine Fahrt, schätzt P.Lumen ihn aus dem Akkustand vor und nach der Fahrt und markiert ihn mit ≈. Start- und Endstand kannst du auch selbst eintragen. Ein gemessener Wert von Stellantis ersetzt die Schätzung immer.
+- Kategorien Privat, Steuer und Dienst, mit Filtern und Export (CSV oder PDF) in einem Blatt
 
 **Strom- und Kraftstoffpreise**
 - Festpreis, HT/NT-Tarif oder dynamischer Preis
@@ -96,17 +99,6 @@ Markiere die Ladeklappe einmal im Einrichtungsassistenten mit 4 bis 8 Punkten. D
 <p align="center">
   <img src="images/prices.png" width="260" alt="Preise je Antrieb">
   <img src="images/charge.png" width="260" alt="Ladungsdetails mit AC/DC und Preis">
-</p>
-
-**Abfahrt planen** (Elektro und Plug-in-Hybrid)
-- Sag P.Lumen, wann du losfährst (heute oder morgen), wie voll der Akku sein soll und ob das Auto vorklimatisiert werden soll
-- P.Lumen zeigt vorher, wann das Laden beginnt, wie weit geladen wird und wann der Akku bereit ist, und schaltet die Klimatisierung 20 Minuten vor der Abfahrt ein
-- Geladen wird im günstigsten Zeitfenster: bei festem Preis so spät wie möglich, sonst in deinen Niedertarif-Stunden oder den günstigsten Stunden des dynamischen Preises
-- Reicht die Zeit nicht, warnt dich die App und nennt den Akkustand, den du bis zur Abfahrt erreichst
-- Zum Laden muss dein Auto angesteckt sein, und die Fernsteuerung muss eingerichtet sein. Geplant wird immer eine Abfahrt. Ist Zuhause gesetzt, gilt der Plan nur zu Hause und hält öffentliches Laden nie auf.
-
-<p align="center">
-  <img src="images/departure.png" width="260" alt="Abfahrt planen">
 </p>
 
 **Karte und Routenplaner**
@@ -132,7 +124,7 @@ Markiere die Ladeklappe einmal im Einrichtungsassistenten mit 4 bis 8 Punkten. D
 - Akku, Reichweite, Restzeit bis zum Ladelimit und Außentemperatur auf dem Display deines Autos
 - Klima oder Laden vom Auto aus starten, standardmäßig mit Rückfrage
 - Ladestationen in der Nähe aus OpenStreetMap, deine bevorzugten Ladenetze zuerst, mit Übergabe an deine Navi-App
-- Einrichten unter *Einstellungen → Android Auto*
+- Einrichten unter *Einstellungen → App-Einstellungen → Android Auto*
 
 **Für jeden Tag gemacht**
 
@@ -148,7 +140,8 @@ Markiere die Ladeklappe einmal im Einrichtungsassistenten mit 4 bis 8 Punkten. D
 - Benachrichtigungen bei Ladelimit, niedrigem Akku, Warnungen und Wartung
 - App-Verknüpfungen und Kacheln für die Schnelleinstellungen
 - App-Sperre mit Fingerabdruck oder Gesichtserkennung
-- Sicherung und Wiederherstellung
+- Sicherung und Wiederherstellung (*Einstellungen → Sicherheit und Sicherung*). *Mit diesem Handy zusammenführen* ergänzt Werte, die deinen vorhandenen Fahrten fehlen.
+- Werkzeuge unter *Einstellungen → Erweitert*: alte Heimladungen mit evcc abgleichen, alte geschätzte Fahrten umrechnen, doppelte Fahrten bereinigen. Jedes zeigt vorher eine Vorschau.
 - Englisch, Deutsch und Französisch, mit dunklem und hellem Design
 - Eingebaute Update-Suche und ein Knopf *Fehler melden*, der einen fertigen Bericht erstellt, den du selbst verschickst, ohne FIN, Standort oder Kontodaten
 
@@ -168,7 +161,7 @@ Markiere die Ladeklappe einmal im Einrichtungsassistenten mit 4 bis 8 Punkten. D
   <img src="images/setup-assistant.gif" width="300" alt="Der Einrichtungsassistent Schritt für Schritt">
 </p>
 
-Danach sucht P.Lumen auf dieser Seite selbst nach neuen Versionen und installiert Updates (*Einstellungen → Updates*).
+Danach sucht P.Lumen auf dieser Seite selbst nach neuen Versionen und installiert Updates (*Einstellungen → Über → Updates*).
 
 Du verwaltest deine Apps lieber an einem Ort? Füge P.Lumen mit [einem Tipp](https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/otabbakha/P.Lumen-PL) zu [Obtainium](https://github.com/ImranR98/Obtainium) hinzu, oder füge dort `https://github.com/otabbakha/P.Lumen-PL` ein.
 
@@ -182,7 +175,7 @@ Erst mal umschauen? Wähle **Demo ansehen**, um die App ohne Konto mit Beispield
 
 ## Fernsteuerung
 
-1. Öffne *Einstellungen → Fernsteuerung* und tippe auf **SMS-Code anfordern**.
+1. Öffne *Einstellungen → Kontoverbindung* und tippe auf **SMS-Code anfordern**.
 2. Gib den SMS-Code und die PIN aus der App deiner Marke ein und tippe auf **Aktivieren**.
 
 Stellantis erlaubt nur wenige Einmalcodes pro Tag. P.Lumen nutzt seine Sitzung weiter, deshalb brauchst du im Alltag nur sehr wenige Codes.
@@ -204,7 +197,7 @@ P.Lumen ist kostenlos. Wenn dir die App gefällt, kannst du mir auf [Ko-fi](http
 
 ## Beta-Versionen
 
-Jede Änderung im Hauptzweig wird getestet und als laufende [Beta](https://github.com/otabbakha/P.Lumen-PL/releases/tag/beta) veröffentlicht. Um Betas in der App zu bekommen, wähle *Einstellungen → Updates → Beta*. Betas installieren sich ohne Deinstallieren über die letzte stabile Version.
+Jede Änderung im Hauptzweig wird getestet und als laufende [Beta](https://github.com/otabbakha/P.Lumen-PL/releases/tag/beta) veröffentlicht. Um Betas in der App zu bekommen, wähle *Einstellungen → Über → Updates → Beta*. Betas installieren sich ohne Deinstallieren über die letzte stabile Version.
 
 ## Selbst bauen
 
