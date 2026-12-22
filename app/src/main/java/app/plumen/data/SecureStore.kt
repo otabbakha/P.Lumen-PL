@@ -45,6 +45,8 @@ class SecureStore(context: Context) {
         const val CODE_FALLBACK_AT = "code_fallback_at"
         const val CODE_FAILED_AT = "code_failed_at"
         const val REMOTE_REJECTED = "remote_rejected"
+        /** Set once a connection check or a command has worked since the set-up. */
+        const val REMOTE_CHECKED = "remote_checked"
         const val GITHUB_TOKEN = "github_token"
     }
 }

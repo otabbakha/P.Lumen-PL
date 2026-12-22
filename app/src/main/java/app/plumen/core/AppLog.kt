@@ -27,6 +27,7 @@ enum class LogEvent(val level: LogLevel, @StringRes val text: Int, val args: Int
     COMMAND_SENT(LogLevel.JOB, R.string.log_command_sent, 1),
     COMMAND_ACCEPTED(LogLevel.JOB, R.string.log_command_accepted, 1),
     NOTIFICATION(LogLevel.JOB, R.string.log_notification, 1),
+    REMOTE_CHECKED(LogLevel.JOB, R.string.log_remote_checked),
     BACKUP_SAVED(LogLevel.JOB, R.string.log_backup_saved, 1),
 
     CRASH(LogLevel.ERROR, R.string.log_crash, 1),
@@ -34,12 +35,14 @@ enum class LogEvent(val level: LogLevel, @StringRes val text: Int, val args: Int
     TRIPS_FAILED(LogLevel.ERROR, R.string.log_trips_failed),
     SIGN_IN_EXPIRED(LogLevel.ERROR, R.string.log_sign_in_expired),
     COMMAND_FAILED(LogLevel.ERROR, R.string.log_command_failed, 1),
+    REMOTE_CHECK_FAILED(LogLevel.ERROR, R.string.log_remote_check_failed),
     BACKUP_FAILED(LogLevel.ERROR, R.string.log_backup_failed),
 
     TRIP_SKIPPED(LogLevel.WARNING, R.string.log_trip_skipped),
     PART_FAILED(LogLevel.WARNING, R.string.log_part_failed, 1),
     LIMITED(LogLevel.WARNING, R.string.log_limited),
     HEALTH_DROPPED(LogLevel.WARNING, R.string.log_health_dropped, 1),
+    CHARGE_ENERGY(LogLevel.WARNING, R.string.log_charge_energy, 2),
 }
 
 /** Fixed texts that are stored by name, so an entry appears in the language the app has now. */

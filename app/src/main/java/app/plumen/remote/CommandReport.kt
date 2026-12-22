@@ -2,10 +2,12 @@ package app.plumen.remote
 
 import androidx.annotation.StringRes
 import app.plumen.R
+import app.plumen.ui.label
 import kotlinx.serialization.Serializable
 
 /** What happened to a command, step by step. [failed] steps are shown in red. */
 enum class ReportStep(@StringRes val text: Int, val failed: Boolean = false) {
+    ACTIVATED(R.string.rep_activated),
     STARTED(R.string.rep_started), SENT(R.string.rep_sent), RETRY(R.string.rep_retry), ACCEPTED(R.string.rep_accepted),
     NO_CONNECTION(R.string.rep_no_connection, true), LOST(R.string.rep_lost, true), NO_ANSWER(R.string.rep_no_answer, true),
     CAR_ERROR(R.string.cmd_err_car, true), REFUSED(R.string.rep_refused, true), LIMIT(R.string.rep_limit, true),
@@ -65,6 +67,24 @@ enum class CommandProblem(@StringRes val text: Int, @StringRes val explain: Int)
     }
 }
 
-/** A failed command, for its details. The last one is stored until a command works again. */
+/**
+ * A failed command, for its details. The last one is stored until a command works again.
+ * [command] null: the connection check after the set-up, which sends nothing to the car.
+ */
 @Serializable
-data class CommandReport(val command: Command, val atMs: Long, val problem: CommandProblem, val steps: List<StepAt>)
+data class CommandReport(val command: Command?, val atMs: Long, val problem: CommandProblem, val steps: List<StepAt>) {
+    @get:StringRes val title: Int get() = command?.label ?: R.string.setup_check
+
+    @get:StringRes val explain: Int get() = when {
+        command != null || problem == CommandProblem.LIMIT -> problem.explain
+        problem == CommandProblem.SIGN_IN || problem == CommandProblem.SETUP -> R.string.why_check_refused
+        else -> R.string.why_check_connection
+    }
+
+    /** The line under "Activate" when the set-up went through but the check did not. */
+    @get:StringRes val afterSetup: Int get() = when (problem) {
+        CommandProblem.SIGN_IN, CommandProblem.SETUP -> R.string.setup_refused
+        CommandProblem.LIMIT -> R.string.setup_limit
+        else -> R.string.setup_no_connection
+    }
+}

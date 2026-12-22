@@ -25,6 +25,7 @@ import app.plumen.db.Charge
 import app.plumen.db.KeyValue
 import app.plumen.db.Trip
 import app.plumen.db.VehicleAlert
+import app.plumen.domain.ChargeCalc
 import app.plumen.domain.ChargeDedupe
 import app.plumen.domain.ChargeGuard
 import app.plumen.domain.DemoData
@@ -118,8 +119,15 @@ class Repository(
     val vehicleId: String get() = settings.value.selectedVehicleId
     val vehicle: StoredVehicle? get() = _vehicles.value.firstOrNull { it.id == vehicleId }
 
-    /** Usable pack size: the configured value, otherwise the (corrected) capacity the car reports. */
-    val capacityKwh: Double? get() = settings.value.batteryKwh.takeIf { it > 0 } ?: _status.value?.energyCapacityKwh
+    private val _usable = MutableStateFlow<ChargeCalc.Usable?>(null)
+    /** What the battery really holds, from the last readings; null before there are enough of them. */
+    val usable: StateFlow<ChargeCalc.Usable?> = _usable.asStateFlow()
+
+    /** Usable battery size: the value the user typed in, otherwise the measured one, otherwise the nominal size the car reports. */
+    val capacityKwh: Double? get() = settings.value.batteryKwh.takeIf { it > 0 } ?: _usable.value?.kwh?.takeIf { !demo } ?: _status.value?.energyCapacityKwh
+
+    /** What values of older app versions were calculated with. */
+    private val nominalKwh: Double? get() = settings.value.batteryKwh.takeIf { it > 0 } ?: _status.value?.energyCapacityKwh
 
     val demo: Boolean get() = settings.value.demo
 
@@ -138,26 +146,26 @@ class Repository(
     }
 
     /** The user switched a charge between AC and DC: a price the app chose follows the new kind. */
-    suspend fun setChargeDc(shown: Charge, dc: Boolean): Charge {
+    suspend fun setChargeDc(shown: Charge, dc: Boolean): Charge = chargeLock.withLock {
         val c = db.charges().byId(shown.id) ?: shown
         val price = if (c.priceManual) c.pricePerKwh else appPrice(c.copy(dc = dc))
-        val next = c.copy(dc = dc, pricePerKwh = price)
+        val next = c.copy(dc = dc, pricePerKwh = price, priceParts = null, provisional = c.provisional && !dc)
         db.charges().update(next)
-        return next
+        next
     }
 
     /**
      * The user typed a price (€/kWh) for one charge; it is kept from now on. null (empty field)
      * hands the price back to the app: DC price or the home price of the session.
      */
-    suspend fun setChargePrice(shown: Charge, perKwh: Double?): Charge {
+    suspend fun setChargePrice(shown: Charge, perKwh: Double?): Charge = chargeLock.withLock {
         val c = db.charges().byId(shown.id) ?: shown
-        val next = if (perKwh != null) c.copy(pricePerKwh = perKwh, priceManual = true) else c.copy(
+        val next = if (perKwh != null) c.copy(pricePerKwh = perKwh, priceManual = true, priceParts = null) else c.copy(
             priceManual = false,
             pricePerKwh = appPrice(c),
         )
         db.charges().update(next)
-        return next
+        next
     }
 
     // ---------------- Home: home price and evcc only for charges at Home ----------------
@@ -167,18 +175,45 @@ class Repository(
     /** Was this charge at Home (plug-in position)? null = Home not set or no position. */
     suspend fun chargeAtHome(c: Charge): Boolean? = MyPlaces.atHome(home(), c.latitude, c.longitude)
 
-    /** The price the app chooses for a charge without an own price: DC, AC on the road, or the home price of the session. */
+    /** The price the app chooses for a charge without an own price: DC, AC on the road, or at Home the wallbox's or the one of the time it charged. */
     suspend fun appPrice(c: Charge): Double? = when (MyPlaces.priceSource(c.dc, chargeAtHome(c))) {
         MyPlaces.Source.DC -> settings.value.dcPrice
         MyPlaces.Source.AC_ROAD -> settings.value.acPrice
-        MyPlaces.Source.HOME -> sessionPrice(c.startTs, c.endTs ?: System.currentTimeMillis() / 1000)
+        MyPlaces.Source.HOME -> c.meterPrice ?: ChargeCalc.average(homeParts(c, readings(c)))
     }
 
-    private suspend fun sessionPrice(start: Long, end: Long): Double {
+    /** The energy of a home charge by the price at which it went in. */
+    private suspend fun homeParts(c: Charge, points: List<SocPoint>): List<ChargeCalc.Part> {
+        val now = System.currentTimeMillis() / 1000
+        val from = c.chargeStartTs ?: c.startTs
+        val to = c.chargeEndTs ?: c.endTs ?: points.lastOrNull()?.ts ?: now
+        return ChargeCalc.parts(points, from, to, c.kwh ?: 0.0, homePrice(from, to))
+    }
+
+    /** The home price at any time between [start] and [end]: what evcc announced for it, otherwise the tariff in the settings. */
+    private suspend fun homePrice(start: Long, end: Long): (Long) -> Double {
         val st = settings.value
+        if (st.evccOn) {
+            val slots = evccSlots()
+            val last = evccState().price
+            if (slots.isNotEmpty() || last != null) return { ts -> ChargeCalc.slotPrice(slots, ts) ?: last ?: app.plumen.domain.Pricing.priceAt(st, ts) }
+        }
         val spot = if (st.priceMode == app.plumen.data.PriceMode.DYNAMIC)
             runCatching { spotClient.prices(st.country, start, end) }.getOrDefault(emptyList()) else emptyList()
-        return app.plumen.domain.Pricing.average(st, start, end, spot)
+        return { ts -> app.plumen.domain.Pricing.priceAt(st, ts, spot) }
+    }
+
+    private suspend fun evccSlots(): List<app.plumen.domain.SpotSlot> = kv("evcc:prices").orEmpty().split(';').mapNotNull { e ->
+        val p = e.split(',')
+        app.plumen.domain.SpotSlot(p[0].toLongOrNull() ?: return@mapNotNull null, p.getOrNull(1)?.toLongOrNull() ?: return@mapNotNull null, p.getOrNull(2)?.toDoubleOrNull() ?: return@mapNotNull null)
+    }
+
+    /** The car's readings during [c]: from the log of the last days, otherwise the points of its curve. */
+    private suspend fun readings(c: Charge): List<SocPoint> {
+        val end = c.endTs ?: Long.MAX_VALUE
+        val log = SocLog.decode(kv("${SocLog.KEY}:${c.vehicleId}")).sortedBy { it.ts }
+        if (log.isNotEmpty() && log.first().ts <= c.startTs) log.filter { it.ts in c.startTs..end }.takeIf { it.size > 1 }?.let { return it }
+        return chargeSamples(c).map { SocPoint(it.first, it.second) }
     }
 
     private var spotCache: List<app.plumen.domain.SpotSlot> = emptyList()
@@ -194,15 +229,23 @@ class Repository(
     val evcc: StateFlow<EvccState> = _evcc.asStateFlow()
     fun normaliseEvcc(input: String) = evccClient.normalise(input)
 
+    private suspend fun evccState(): EvccState {
+        if (_evcc.value.at == 0L) kv("evcc")?.let { runCatching { AppJson.decodeFromString(EvccState.serializer(), it) }.getOrNull() }?.let { _evcc.value = it }
+        return _evcc.value
+    }
+
     /** Reads price and (if wanted) the finished home charges from evcc; keeps the last values when it is not reachable. */
     suspend fun refreshEvcc() {
         val st = settings.value
         if (!st.evccOn || st.evccUrl.isBlank()) return
         val now = System.currentTimeMillis() / 1000
-        val cur = if (_evcc.value.at == 0L) kv("evcc")?.let { runCatching { AppJson.decodeFromString(EvccState.serializer(), it) }.getOrNull() } ?: _evcc.value else _evcc.value
+        val cur = evccState()
         val next = try {
             val price = evccClient.price(st.evccUrl)
-            if (st.evccImport) runCatching { importEvcc(st.evccUrl) }
+            runCatching { evccClient.prices(st.evccUrl) }.getOrNull()?.takeIf { it.isNotEmpty() }?.let { new ->
+                putKv("evcc:prices", ChargeCalc.mergeSlots(evccSlots(), new, now).joinToString(";") { "${it.start},${it.end},${it.eurPerKwh}" })
+            }
+            if (st.evccImport) try { importEvcc(st.evccUrl) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) {}
             cur.copy(price = price ?: cur.price, at = if (price != null) now else cur.at, ok = true, tried = now, error = null)
         } catch (e: Exception) {
             cur.copy(ok = false, tried = now, error = e.message)
@@ -211,30 +254,84 @@ class Repository(
         putKv("evcc", AppJson.encodeToString(EvccState.serializer(), next))
     }
 
-    /** Home charges: energy and cost of each app charge from the evcc session that overlaps it. */
+    /** Charges that ended before this time come from an older app version; they are never recalculated by the app itself. */
+    private suspend fun chargesSince(): Long = kv(CHARGES_SINCE)?.toLongOrNull() ?: (System.currentTimeMillis() / 1000).also { putKv(CHARGES_SINCE, it.toString()) }
+
+    private suspend fun old(c: Charge): Boolean = c.source == null && c.endTs != null && c.endTs <= chargesSince()
+
+    private val chargeLock = Mutex()
+
+    /**
+     * Home charges: energy, cost and time on the cable from evcc, which measures them. Also for a
+     * charge the app still has as plugged in, as soon as evcc has finished its session. Sessions the
+     * app saw no charge for are added.
+     */
     private suspend fun importEvcc(base: String) {
-        val sessions = evccClient.sessions(base)
-        if (sessions.isEmpty()) return
-        val dao = db.charges()
-        for (c in dao.since(vehicleId, System.currentTimeMillis() / 1000 - 60L * 86400)) {
-            val end = c.endTs ?: continue
-            if (c.priceManual || c.dc == true) continue // typed-in prices and fast charging are not home sessions
-            if (chargeAtHome(c) == false) continue // charged away from Home: not an evcc session
-            val match = sessions.filter { it.start < end && it.end > c.startTs }
-            if (match.isEmpty()) continue
-            val kwh = match.sumOf { it.kwh }
-            val cost = match.mapNotNull { it.price }.takeIf { it.size == match.size }?.sum()
-            val per = cost?.let { if (kwh > 0) it / kwh else null } ?: match.mapNotNull { it.pricePerKwh }.firstOrNull() ?: c.pricePerKwh
-            if (kwh > 0 && (c.kwh != kwh || c.pricePerKwh != per)) dao.update(c.copy(kwh = kwh, pricePerKwh = per))
+        val now = System.currentTimeMillis() / 1000
+        val from = now - 60L * 86400
+        val all = evccClient.sessions(base).filter { it.end > from }
+        chargeLock.withLock {
+            val dao = db.charges()
+            // Fast charging and charges away from Home never come from evcc.
+            val charges = dao.since(vehicleId, from).filter { it.dc != true && chargeAtHome(it) != false }
+            val own = ChargeCalc.ofThisCar(all, charges, now)
+            val claimed = ChargeCalc.claim(own, charges, now)
+            val price = homePrice(from, now)
+            val since = chargesSince()
+            val s = _status.value
+            db.withTransaction {
+                for (c in charges) {
+                    if (old(c)) continue
+                    val mine = claimed[c.id]
+                    if (mine == null) {
+                        // evcc was asked long after the charge and does not know it.
+                        if (ChargeCalc.onlyEvcc(c)) absorb(c, charges)
+                        else if (c.provisional && c.endTs != null && now - c.endTs > 3600) dao.update(c.copy(provisional = false))
+                        continue
+                    }
+                    // The car went on charging after evcc closed the session: another one follows.
+                    if (c.running && s?.charging == true && (s.updatedAt ?: now) > mine.maxOf { it.end } + 300) continue
+                    val next = ChargeCalc.withSessions(c, mine, price)
+                    if (next == c) continue
+                    if (c.batteryKwh != null && next.batteryKwh == null) AppLog.add(LogEvent.CHARGE_ENERGY, app.plumen.ui.Fmt.kwh(c.batteryKwh), app.plumen.ui.Fmt.kwh(next.meterKwh))
+                    dao.update(next)
+                    moveSamples(c, next)
+                }
+                // Not at once: the app may only notice the charge with its next look at the car.
+                val taken = claimed.values.flatten().toSet()
+                val home = home()
+                own.filter { it !in taken && it.start >= since && it.end < now - 3600 && it.kwh >= 0.05 }
+                    .forEach { dao.insert(ChargeCalc.fromSession(it, vehicleId, home, price)) }
+            }
         }
+    }
+
+    /** A row added from evcc alone whose session now belongs to a charge the app saw: one plug-in stays one charge. */
+    private suspend fun absorb(c: Charge, charges: List<Charge>) {
+        val by = charges.firstOrNull { !ChargeCalc.onlyEvcc(it) && it.startTs < (c.endTs ?: return) && (it.endTs ?: Long.MAX_VALUE) > c.startTs } ?: return
+        if (c.priceManual) { if (by.priceManual || old(by)) return; db.charges().byId(by.id)?.let { db.charges().update(it.copy(pricePerKwh = c.pricePerKwh, priceManual = true, priceParts = null)) } }
+        db.charges().deleteById(c.id)
+    }
+
+    /** The points of the charge curve are stored under the start time. */
+    private suspend fun moveSamples(old: Charge, new: Charge) {
+        if (old.startTs == new.startTs) return
+        kv("samples:${old.vehicleId}:${old.startTs}")?.takeIf { it.isNotEmpty() }?.let { putKv("samples:${new.vehicleId}:${new.startTs}", it) }
+        db.kv().delete("samples:${old.vehicleId}:${old.startTs}")
+    }
+
+    /** Once trips are known, the time on the cable is fitted between them (see [ChargeCalc.fit]). */
+    private suspend fun fitCharges(now: Long = System.currentTimeMillis() / 1000) = chargeLock.withLock {
+        val charges = db.charges().since(vehicleId, now - 8 * 86400).filter { it.source != null && !ChargeCalc.onlyEvcc(it) }
+        if (charges.isEmpty()) return@withLock
+        val trips = db.trips().since(vehicleId, charges.minOf { it.startTs } - 2 * 86400)
+        val log = SocLog.decode(kv("${SocLog.KEY}:$vehicleId"))
+        charges.forEach { c -> ChargeCalc.fit(c, trips, log).takeIf { it != c }?.let { db.charges().update(it); moveSamples(c, it) } }
     }
 
     suspend fun priceNow(ts: Long = System.currentTimeMillis() / 1000): Double {
         val st = settings.value
-        if (st.evccOn) {
-            if (_evcc.value.at == 0L) kv("evcc")?.let { runCatching { AppJson.decodeFromString(EvccState.serializer(), it) }.getOrNull() }?.let { _evcc.value = it }
-            _evcc.value.price?.let { return it } // the last price from evcc (also on the road)
-        }
+        if (st.evccOn) evccState().price?.let { return it } // the last price from evcc (also on the road)
         if (st.priceMode == app.plumen.data.PriceMode.DYNAMIC && spotCache.none { ts >= it.start && ts < it.end })
             runCatching { spotClient.prices(st.country, ts - 3600, ts + 86400) }.onSuccess { if (it.isNotEmpty()) spotCache = it }
         return app.plumen.domain.Pricing.priceAt(st, ts, spotCache)
@@ -267,7 +364,7 @@ class Repository(
         // Older versions kept only the last answer of each kind here.
         listOf("raw:status:", "raw:maintenance:", "raw:alerts:").forEach { k -> db.kv().startingWith(k).forEach { db.kv().delete(it.key) } }
         retireDepartures()
-        loadMissing(); loadHold(); loadFault()
+        loadMissing(); loadHold(); loadFault(); loadUsable(); chargesSince()
         _loginState.value = auth.state
         kv("weather")?.let { _weather.value = runCatching { AppJson.decodeFromString(WeatherNow.serializer(), it) }.getOrNull() }
     }
@@ -304,7 +401,7 @@ class Repository(
     suspend fun selectVehicle(id: String) {
         settings.update { it.copy(selectedVehicleId = id) }
         _status.value = kv("status:$id")?.let { runCatching { AppJson.decodeFromString(VehicleStatus.serializer(), it) }.getOrNull() }
-        loadMissing(); loadHold()
+        loadMissing(); loadHold(); loadUsable()
         _maintenance.value = kv("maintenance:$id")?.let { runCatching { AppJson.decodeFromString(Maintenance.serializer(), it) }.getOrNull() }
     }
 
@@ -329,6 +426,7 @@ class Repository(
             logStatus(new, raw, changed)
             if (new.energyCapacityKwh != null) putKv("kwh_corrected:$vehicleId", new.kwhCorrected.toString())
             _lastError.value = null
+            runCatching { recordSoc(new, raw, now) }
             trackCharging(prev, new, now)
             if (prev?.moving == true && !new.moving) putKv("park_at:$vehicleId", now.toString())
             runCatching { rightsIfStale() }
@@ -342,7 +440,8 @@ class Repository(
             // Right after parking, then again until the history has caught up with the mileage.
             if (parkAt > lastImport || TripImporter.importDue(now, lastImport,
                     kv("import_recheck:$vehicleId")?.toLongOrNull(), new.odometerKm, new.odometerAt, lastEnd())) runCatching { trips = importTrips() }
-            runCatching { recordSoc(new, raw, now); estimateTrips(now) }
+            runCatching { estimateTrips(now) }
+            runCatching { fitCharges(now) }
             logDone(trips)
             new
         } catch (e: AuthExpiredException) {
@@ -384,6 +483,11 @@ class Repository(
         else AppLog.add(LogEvent.FETCH_DONE_TRIPS, r.seen.toString(), r.added.toString(), (r.filled + r.extended + r.timesFixed).toString())
     }
 
+    private suspend fun loadUsable() {
+        val p = kv("usable:$vehicleId").orEmpty().split(';').mapNotNull { it.toDoubleOrNull() }
+        _usable.value = if (p.size == 4) ChargeCalc.Usable(p[0], p[1].toLong(), p[2], p[3]) else null
+    }
+
     /** Remembers for the 7-day view whether reading from the cloud worked today. */
     private suspend fun markSync(ok: Boolean) {
         val key = "raw:sync:$vehicleId"
@@ -397,7 +501,12 @@ class Repository(
         val ts = s.updatedAt ?: return
         val key = "${SocLog.KEY}:$vehicleId"
         val p = SocPoint(ts, soc, s.charging, s.preconditioning, SocLog.mileageAt(ts, s.odometerKm, s.odometerAt), StatusParser.batteryLoad(raw))
-        putKv(key, SocLog.encode(SocLog.add(SocLog.decode(kv(key)), p, now)))
+        val log = SocLog.add(SocLog.decode(kv(key)), p, now)
+        putKv(key, SocLog.encode(log))
+        ChargeCalc.usable(log, if (s.kwhCorrected) StatusParser.KWH_FACTOR else 1.0, s.energyCapacityKwh)?.let {
+            _usable.value = it
+            putKv("usable:$vehicleId", "${it.kwh};${it.at};${it.leftKwh};${it.level}")
+        }
     }
 
     /**
@@ -414,7 +523,9 @@ class Repository(
         val trips = db.trips().since(vehicleId, minOf(now - SocLog.KEEP_SEC, log.first().ts) - 86400)
         val est = SocLog.estimateAll(log, trips, cap)
         // A trip that may still go on has no level at its end yet.
-        trips.filter { it.endTs <= now - TripImporter.RUNNING_SEC }.forEach { t -> SocLog.apply(t, est[t.id])?.let { db.trips().update(it) } }
+        // Trips of an older app version keep what was calculated with the nominal battery size.
+        val since = chargesSince()
+        trips.filter { it.endTs <= now - TripImporter.RUNNING_SEC && (it.startTs >= since || !it.kwhEstimated) }.forEach { t -> SocLog.apply(t, est[t.id])?.let { db.trips().update(it) } }
     }
 
     /** [fillAll]: also fill missing consumption of older trips (the manual history import). */
@@ -445,7 +556,11 @@ class Repository(
             if (raw.isNotEmpty()) runCatching { putKv("raw:trips:$vid", app.plumen.domain.TripRawLog.add(kv("raw:trips:$vid"), raw, now)) }
         }
         logSkipped(raw, before)
-        if (r.filled + r.extended > 0) runCatching { app.plumen.domain.ManualSoc.reshare(db.trips().all(vid), capacityKwh).forEach { db.trips().update(it) } }
+        if (r.filled + r.extended > 0) runCatching {
+            val since = chargesSince()
+            val (new, old) = db.trips().all(vid).partition { (it.socEntry ?: it.startTs) >= since }
+            (app.plumen.domain.ManualSoc.reshare(new, capacityKwh) + app.plumen.domain.ManualSoc.reshare(old, nominalKwh)).forEach { db.trips().update(it) }
+        }
         runCatching { estimateTrips(now) }
         putKv("import_at:$vehicleId", now.toString())
         // A trip that ended only just now is looked at again: it may have gone on, or its energy comes later.
@@ -592,7 +707,20 @@ class Repository(
         }
     }
 
-    private suspend fun trackCharging(prev: VehicleStatus?, new: VehicleStatus, now: Long) {
+    /** Home charges are measured by evcc, so a charge without its session is not final. */
+    private fun evccMeters(): Boolean = settings.value.let { it.evccOn && it.evccImport && it.evccUrl.isNotBlank() }
+
+    private suspend fun trackCharging(prev: VehicleStatus?, new: VehicleStatus, now: Long) = chargeLock.withLock { track(prev, new, now) }
+
+    /** When the car reported [new]. Its fetch time only when it says nothing newer than before a change of the cable. */
+    private fun carTime(prev: VehicleStatus?, new: VehicleStatus, now: Long): Long {
+        val at = new.updatedAt?.takeIf { it <= now } ?: return now
+        val changed = prev != null && (prev.plugged || prev.charging) != (new.plugged || new.charging)
+        return if (changed && at <= (prev?.updatedAt ?: 0L)) now else at
+    }
+
+    private suspend fun track(prev: VehicleStatus?, new: VehicleStatus, now: Long) {
+        val at = carTime(prev, new, now)
         val dao = db.charges()
         val running = dao.running(vehicleId)
         val connected = new.plugged || new.charging
@@ -605,23 +733,25 @@ class Repository(
             val last = dao.lastFinished(vehicleId, now + 1)
             if (last != null && last.odometerKm != null && new.odometerKm != null && new.odometerKm - last.odometerKm < 0.5 &&
                 now - (last.endTs ?: now) < 86400) {
-                dao.update(last.copy(endTs = null))
-                return trackCharging(prev, new, now)
+                dao.update(last.copy(endTs = null, source = last.source ?: ChargeCalc.LEVEL))
+                return track(prev, new, now)
             }
             // never record the same plug-in twice
-            val same = dao.near(vehicleId, now - ChargeDedupe.WINDOW_SEC, now + ChargeDedupe.WINDOW_SEC).maxByOrNull { it.startTs }
+            val same = dao.near(vehicleId, at - ChargeDedupe.WINDOW_SEC, at + ChargeDedupe.WINDOW_SEC).filterNot { ChargeCalc.onlyEvcc(it) }.maxByOrNull { it.startTs }
             if (same != null) {
-                dao.update(same.copy(endTs = null))
-                return trackCharging(prev, new, now)
+                dao.update(same.copy(endTs = null, source = same.source ?: ChargeCalc.LEVEL))
+                return track(prev, new, now)
             }
             val dc = chargeKind(new)
-            dao.insert(Charge(vehicleId = vehicleId, startTs = now, socStart = new.soc, socEnd = new.soc, odometerKm = new.odometerKm,
-                pricePerKwh = when (MyPlaces.priceSource(dc, MyPlaces.atHome(home(), new.latitude, new.longitude))) {
+            val source = MyPlaces.priceSource(dc, MyPlaces.atHome(home(), new.latitude, new.longitude))
+            dao.insert(Charge(vehicleId = vehicleId, startTs = at, socStart = new.soc, socEnd = new.soc, odometerKm = new.odometerKm,
+                pricePerKwh = when (source) {
                     MyPlaces.Source.DC -> settings.value.dcPrice
                     MyPlaces.Source.AC_ROAD -> settings.value.acPrice
-                    MyPlaces.Source.HOME -> priceNow(now)
-                }, latitude = new.latitude, longitude = new.longitude, dc = dc))
-            addChargeSample(now, now, new.soc)
+                    MyPlaces.Source.HOME -> homePrice(at, now)(at)
+                }, latitude = new.latitude, longitude = new.longitude, dc = dc, chargeStartTs = at.takeIf { new.charging },
+                source = ChargeCalc.LEVEL, provisional = source == MyPlaces.Source.HOME && evccMeters()))
+            addChargeSample(at, at, new.soc)
         } else if (running != null) {
             val before = dao.lastFinished(vehicleId, running.startTs)
             if (before != null && before.endTs != null && running.startTs - before.endTs!! < 86400 &&
@@ -629,26 +759,39 @@ class Repository(
                 // one plug-in split in two (see above): join them into the earlier session
                 dao.deleteById(running.id)
                 dao.update(before.copy(endTs = null, socEnd = listOfNotNull(before.socEnd, running.socEnd).maxOrNull()))
-                return trackCharging(prev, new, now)
+                return track(prev, new, now)
             }
             val socEnd = listOfNotNull(new.soc, running.socEnd).maxOrNull()
-            val kwh = if (running.socStart != null && socEnd != null && capacityKwh != null) (socEnd - running.socStart).coerceAtLeast(0.0) / 100 * capacityKwh!! else null
-            val old = running.kwh ?: 0.0
             // AC/DC is only known while charging; once known (or set by the user) it stays.
             val dc = running.dc ?: chargeKind(new)
-            val road = chargeAtHome(running) == false
-            val price = when {
-                running.priceManual -> running.pricePerKwh
-                dc == true -> settings.value.dcPrice
-                road -> settings.value.acPrice
-                kwh != null && kwh > old + 1e-6 -> {
-                    val p0 = if (old > 0) running.pricePerKwh ?: priceNow(now) else priceNow(now)
-                    (p0 * old + (kwh - old) * priceNow(now)) / kwh
-                }
-                else -> running.pricePerKwh
-            }
-            if (connected) { dao.update(running.copy(socEnd = socEnd, kwh = kwh, pricePerKwh = price, dc = dc)); addChargeSample(running.startTs, now, new.soc) }
-            else dao.update(running.copy(endTs = now, socEnd = socEnd, kwh = kwh, pricePerKwh = price ?: sessionPrice(running.startTs, now), dc = dc))
+            val source = MyPlaces.priceSource(dc, chargeAtHome(running))
+            if (connected) addChargeSample(running.startTs, at, new.soc)
+            val end = if (connected) null else maxOf(at, running.startTs)
+            val points = readings(running.copy(endTs = end))
+            val window = ChargeCalc.window(points)
+            // evcc's session was closed, but the car charges again: calculated from the level until the next one is there.
+            val metered = running.source == ChargeCalc.EVCC && !(new.charging && at > (running.chargeEndTs ?: 0L) + 300)
+            val battery = ChargeCalc.batteryKwh(points, running.socStart, socEnd, tripFactor(), capacityKwh)
+            val chargeStart = window.start ?: running.chargeStartTs
+            val c = running.copy(
+                endTs = end, socEnd = socEnd, dc = dc,
+                chargeStartTs = chargeStart,
+                chargeEndTs = if (metered) running.chargeEndTs else if (new.charging) null else window.end ?: end?.takeIf { chargeStart != null },
+                batteryKwh = battery?.takeIf { !metered || it <= running.meterKwh!! },
+                kwh = if (metered) running.meterKwh else battery,
+                source = if (metered) ChargeCalc.EVCC else ChargeCalc.LEVEL,
+                provisional = !metered && source == MyPlaces.Source.HOME && evccMeters(),
+            )
+            val parts = if (metered || c.priceManual || source != MyPlaces.Source.HOME || (c.kwh ?: 0.0) <= 0.0) emptyList() else homeParts(c, points)
+            dao.update(c.copy(
+                pricePerKwh = when {
+                    c.priceManual || metered -> c.pricePerKwh
+                    source == MyPlaces.Source.DC -> settings.value.dcPrice
+                    source == MyPlaces.Source.AC_ROAD -> settings.value.acPrice
+                    else -> ChargeCalc.average(parts) ?: c.pricePerKwh
+                },
+                priceParts = if (metered) c.priceParts else ChargeCalc.encode(parts),
+            ))
         }
         // Refuel: fuel level jumps by at least 8 points while parked.
         val pf = prev?.fuelLevel; val nf = new.fuelLevel
@@ -863,6 +1006,7 @@ class Repository(
         return r
     }
 
+    private val CHARGES_SINCE = "charges:since"
     private val FAULT = "command:fault"
     private val _commandFault = MutableStateFlow<CommandReport?>(null)
     /** The last command when it failed; null again as soon as one works. */
@@ -877,8 +1021,14 @@ class Repository(
         putKv(FAULT, f?.let { AppJson.encodeToString(CommandReport.serializer(), it) }.orEmpty())
     }
 
-    /** Remote control was set up anew. */
-    suspend fun clearCommandFault() = keepFault(null, worked = true)
+    /** After the set-up: connects to the command server without sending a command. Returns what went wrong, or null when it works. */
+    suspend fun checkRemote(): CommandReport? {
+        val r = remote.check()
+        val f = if (r.ok) null else CommandReport(null, r.steps.first().atMs, CommandProblem.of(r) ?: CommandProblem.CONNECTION, r.steps)
+        AppLog.add(if (f == null) LogEvent.REMOTE_CHECKED else LogEvent.REMOTE_CHECK_FAILED, r.detail ?: r.error)
+        keepFault(f, worked = true)
+        return f
+    }
 
     private suspend fun loadFault() {
         _commandFault.value = kv(FAULT)?.takeIf { it.isNotEmpty() }?.let { runCatching { AppJson.decodeFromString(CommandReport.serializer(), it) }.getOrNull() }

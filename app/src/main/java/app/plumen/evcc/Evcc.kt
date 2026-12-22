@@ -12,7 +12,7 @@ import java.time.OffsetDateTime
 import java.util.concurrent.TimeUnit
 
 /** A finished charge as evcc recorded it. */
-data class EvccSession(val start: Long, val end: Long, val kwh: Double, val price: Double?, val pricePerKwh: Double?)
+data class EvccSession(val start: Long, val end: Long, val kwh: Double, val price: Double?, val pricePerKwh: Double?, val vehicle: String = "")
 
 /**
  * Reads evcc (https://evcc.io) in the home network: the current grid price (`/api/state`,
@@ -47,6 +47,18 @@ class EvccClient {
     /** Current grid price in €/kWh (null when evcc has no tariff configured). */
     fun price(base: String): Double? = (get(base, "/api/state") as? JsonObject)?.get("tariffGrid")?.jsonPrimitive?.doubleOrNull
 
+    /** The prices evcc knows for the coming hours (`/api/tariff/grid`); empty when it has none. */
+    fun prices(base: String): List<app.plumen.domain.SpotSlot> {
+        val rates = (get(base, "/api/tariff/grid") as? JsonObject)?.get("rates") as? JsonArray ?: return emptyList()
+        return rates.mapNotNull { el ->
+            val o = el as? JsonObject ?: return@mapNotNull null
+            fun t(k: String) = runCatching { OffsetDateTime.parse(o[k]!!.jsonPrimitive.content).toEpochSecond() }.getOrNull()
+            // "value" since evcc 0.200, "price" before
+            val price = (o["value"] ?: o["price"])?.jsonPrimitive?.doubleOrNull ?: return@mapNotNull null
+            app.plumen.domain.SpotSlot(t("start") ?: return@mapNotNull null, t("end") ?: return@mapNotNull null, price)
+        }
+    }
+
     fun sessions(base: String): List<EvccSession> {
         val arr = get(base, "/api/sessions") as? JsonArray ?: return emptyList()
         return arr.mapNotNull { el ->
@@ -55,7 +67,7 @@ class EvccClient {
             fun t(k: String) = runCatching { OffsetDateTime.parse(o[k]!!.jsonPrimitive.content).toEpochSecond() }.getOrNull()
             val start = t("created") ?: return@mapNotNull null
             val end = t("finished")?.takeIf { it > start } ?: return@mapNotNull null
-            EvccSession(start, end, d("chargedEnergy") ?: return@mapNotNull null, d("price"), d("pricePerKWh"))
+            EvccSession(start, end, d("chargedEnergy") ?: return@mapNotNull null, d("price"), d("pricePerKWh"), runCatching { o["vehicle"]?.jsonPrimitive?.content }.getOrNull().orEmpty())
         }
     }
 }

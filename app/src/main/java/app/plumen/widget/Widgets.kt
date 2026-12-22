@@ -72,10 +72,7 @@ private suspend fun load(ctx: Context): WidgetData {
     val car = pics.getOrNull(st.imageIndex.coerceIn(0, (pics.size - 1).coerceAtLeast(0)))?.let { carBitmap(ctx, it) }
     // average charging power of the running session (kWh added / hours)
     val kw = if (s?.charging == true) runCatching {
-        repo.db.charges().running(repo.vehicleId)?.let { c ->
-            val h = (System.currentTimeMillis() / 1000 - c.startTs) / 3600.0
-            c.kwh?.takeIf { h > 0.1 && it > 0.1 }?.let { it / h }?.takeIf { it in 0.5..350.0 }
-        }
+        repo.db.charges().running(repo.vehicleId)?.let { c -> app.plumen.domain.ChargeCalc.averageKw(c, System.currentTimeMillis() / 1000) }
     }.getOrNull() else null
     return WidgetData(
         name = repo.vehicle?.label ?: ctx.getString(R.string.app_name),

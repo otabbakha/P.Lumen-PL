@@ -47,7 +47,18 @@ data class UiMessage(@StringRes val res: Int, val arg: String? = null, val arg2:
 
 data class Toast(@StringRes val res: Int, val arg: String? = null, val good: Boolean? = null, val error: Boolean = false, val id: Long = System.nanoTime())
 
-data class RemoteInfo(val block: RemoteBlock, val codesToday: Int)
+/** [checked]: a connection check or a command has worked since the set-up. */
+data class RemoteInfo(val block: RemoteBlock, val codesToday: Int, val checked: Boolean)
+
+/** The SMS request under Settings › Account connection. [okAt]: elapsed time (ms) of the last one that went through. */
+data class SmsUi(val busy: Boolean = false, val okAt: Long? = null, @StringRes val error: Int? = null)
+
+enum class SetupPhase { IDLE, ACTIVATING, CHECKING, WORKS, FAILED }
+
+/** Activation and connection check. [report]: details of a failed check. */
+data class SetupUi(val phase: SetupPhase = SetupPhase.IDLE, @StringRes val error: Int? = null, val report: CommandReport? = null) {
+    val busy get() = phase == SetupPhase.ACTIVATING || phase == SetupPhase.CHECKING
+}
 
 data class BackupUi(
     val busy: Boolean = false,
@@ -173,7 +184,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         } finally { _update.value = _update.value.copy(progress = null) }
     }
 
-    private fun remoteInfo() = if (repo.demo) RemoteInfo(RemoteBlock.NONE, 0) else RemoteInfo(repo.remote.block, repo.remote.codesToday)
+    private fun remoteInfo() = if (repo.demo) RemoteInfo(RemoteBlock.NONE, 0, true) else RemoteInfo(repo.remote.block, repo.remote.codesToday, repo.remote.checked)
     fun updateRemoteInfo() { _remote.value = remoteInfo() }
     fun consumeMessage(m: UiMessage) { if (_message.value?.id == m.id) _message.value = null }
     private fun say(@StringRes res: Int, arg: String? = null, arg2: String? = null) { _message.value = UiMessage(res, arg, arg2) }
@@ -536,25 +547,63 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         runCatching { repo.searchPlaces(query, java.util.Locale.getDefault().language) }.getOrDefault(emptyList())
     }
 
-    fun requestSms() = viewModelScope.launch {
-        try {
-            withContext(Dispatchers.IO) { repo.remote.requestSms() }
-            say(R.string.msg_sms_sent)
-        } catch (e: Exception) { say(R.string.msg_failed, e.message) }
+    private val _sms = MutableStateFlow(SmsUi())
+    val sms = _sms.asStateFlow()
+    private val _setup = MutableStateFlow(SetupUi())
+    val setup = _setup.asStateFlow()
+
+    /** Why a request to Stellantis failed, as a sentence; never what the server answered. */
+    private fun reason(e: Exception): Int = when (e) {
+        is app.plumen.api.AuthExpiredException -> R.string.remote_need_login
+        is java.io.IOException -> R.string.cmd_err_connection
+        else -> R.string.sms_refused
     }
 
-    fun activateRemote(sms: String, pin: String, done: () -> Unit) = viewModelScope.launch {
-        try {
-            withContext(Dispatchers.IO) { repo.remote.activate(sms.trim(), pin.trim()); repo.clearCommandFault() }
-            say(R.string.msg_remote_ready)
-            done()
-        } catch (e: Exception) { say(R.string.msg_failed, e.message) } finally { updateRemoteInfo() }
+    fun requestSms() {
+        if (_sms.value.busy) return
+        _sms.value = SmsUi(busy = true)
+        viewModelScope.launch {
+            _sms.value = try {
+                withContext(Dispatchers.IO) { repo.remote.requestSms() }
+                SmsUi(okAt = android.os.SystemClock.elapsedRealtime())
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) { SmsUi(error = reason(e)) }
+        }
+    }
+
+    /** Activates with the SMS code and PIN, then checks the connection. [accepted]: the code is used up, so the fields can be emptied. */
+    fun activateRemote(sms: String, pin: String, accepted: () -> Unit) {
+        if (_setup.value.busy) return
+        _setup.value = SetupUi(SetupPhase.ACTIVATING)
+        viewModelScope.launch {
+            try {
+                withContext(Dispatchers.IO) { repo.remote.activate(sms.trim(), pin.trim()) }
+                accepted()
+                if (_command.value?.running == false) _command.value = null // a failure from before the set-up
+                _setup.value = SetupUi(SetupPhase.CHECKING)
+                val fault = withContext(Dispatchers.IO) { repo.checkRemote() }
+                _setup.value = if (fault == null) SetupUi(SetupPhase.WORKS) else SetupUi(SetupPhase.FAILED, fault.afterSetup, fault)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: app.plumen.remote.AuthenticatorRejectedException) {
+                _setup.value = SetupUi(SetupPhase.FAILED, R.string.setup_wrong)
+            } catch (e: Exception) {
+                _setup.value = SetupUi(SetupPhase.FAILED, reason(e))
+            } finally { updateRemoteInfo() }
+        }
+    }
+
+    /** The results belong to the visit of the page; what still runs goes on, and so does the wait for the next SMS. */
+    fun leaveSetup() {
+        if (!_setup.value.busy) _setup.value = SetupUi()
+        if (_sms.value.error != null) _sms.value = SmsUi()
     }
 
     /** The last command when it failed; the demo has none. */
     val commandFault = kotlinx.coroutines.flow.combine(repo.commandFault, settings) { f, s -> f.takeIf { !s.demo } }
 
-    fun resetRemote() { repo.remote.reset(); updateRemoteInfo() }
+    fun resetRemote() { repo.remote.reset(); _setup.value = SetupUi(); updateRemoteInfo() }
 
     fun setCategory(ids: List<Long>, c: TripCategory) = viewModelScope.launch(Dispatchers.IO) { repo.db.trips().setCategory(ids, c) }
 

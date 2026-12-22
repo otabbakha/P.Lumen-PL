@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -76,7 +77,11 @@ import app.plumen.ui.ListRow
 import app.plumen.ui.MainViewModel
 import app.plumen.ui.P
 import app.plumen.ui.PButton
+import app.plumen.ui.RemoteInfo
 import app.plumen.ui.Segmented
+import app.plumen.ui.SetupPhase
+import app.plumen.ui.SetupUi
+import app.plumen.ui.SmsUi
 import app.plumen.ui.SectionLabel
 import app.plumen.ui.ToggleRow
 import app.plumen.ui.Txt
@@ -258,7 +263,7 @@ private fun SettingsMenu(vm: MainViewModel, navigate: (SettingsPage) -> Unit) {
         ListRow(
             Ic.link, stringResource(R.string.set_connection),
             value = loginText(login).first, valueColor = loginText(login).second,
-            sub = stringResource(R.string.set_connection_sub, "").trimEnd(), subValue = remoteState(remote.block, fault != null),
+            sub = stringResource(R.string.set_connection_sub, "").trimEnd(), subValue = remoteState(remote, fault != null),
         ) { navigate(SettingsPage.CONNECTION) }
         Divider()
         ListRow(Ic.image, stringResource(R.string.set_vehicle), sub = stringResource(R.string.set_vehicle_sub)) { navigate(SettingsPage.VEHICLE) }
@@ -300,10 +305,14 @@ private fun loginText(l: LoginState): Pair<String, androidx.compose.ui.graphics.
     LoginState.NONE -> stringResource(R.string.not_connected) to P.c.muted
 }
 
-/** Green only when it works: after a failed command ([failed]) it is not "Ready" until one gets through. */
+/** Green only after a connection check or a command has worked; after a failed command ([failed]) not until one gets through. */
 @Composable
-private fun remoteState(b: RemoteBlock, failed: Boolean): Pair<String, androidx.compose.ui.graphics.Color> = when (b) {
-    RemoteBlock.NONE -> if (failed) stringResource(R.string.not_working) to P.c.red else stringResource(R.string.ready) to P.c.green
+private fun remoteState(r: RemoteInfo, failed: Boolean): Pair<String, androidx.compose.ui.graphics.Color> = when (r.block) {
+    RemoteBlock.NONE -> when {
+        failed -> stringResource(R.string.not_working) to P.c.red
+        r.checked -> stringResource(R.string.ready) to P.c.green
+        else -> stringResource(R.string.not_checked) to P.c.muted
+    }
     RemoteBlock.REJECTED -> stringResource(R.string.rejected) to P.c.red
     RemoteBlock.NOT_CONNECTED -> stringResource(R.string.not_connected) to P.c.muted
     RemoteBlock.NOT_SET_UP -> stringResource(R.string.not_set_up) to P.c.muted
@@ -401,7 +410,10 @@ private fun RemoteSection(vm: MainViewModel) {
     val login by vm.loginState.collectAsStateWithLifecycle()
     var sms by remember { mutableStateOf("") }
     var pin by remember { mutableStateOf("") }
+    val request by vm.sms.collectAsStateWithLifecycle()
+    val setup by vm.setup.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { vm.updateRemoteInfo() }
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { vm.leaveSetup() } }
     val fault by vm.commandFault.collectAsStateWithLifecycle(null)
     var details by remember { mutableStateOf(false) }
     // Only to read here: what exactly to send again is known on the vehicle page.
@@ -410,7 +422,7 @@ private fun RemoteSection(vm: MainViewModel) {
     Spacer(Modifier.height(20.dp))
     SectionLabel(stringResource(R.string.set_remote))
     Card {
-        remoteState(remote.block, fault != null).let { (t, c) ->
+        remoteState(remote, fault != null).let { (t, c) ->
             val f = fault
             if (f != null && remote.block == RemoteBlock.NONE) Box(Modifier.clickable { details = true }) { KeyValueLine(stringResource(R.string.state), t, c) }
             else KeyValueLine(stringResource(R.string.state), t, c)
@@ -428,17 +440,19 @@ private fun RemoteSection(vm: MainViewModel) {
     Card {
         Txt(stringResource(R.string.remote_step1, vm.repo.auth.brand.appName), size = 14, color = p.muted)
         Spacer(Modifier.height(10.dp))
-        PButton(stringResource(R.string.request_sms), Modifier.fillMaxWidth()) { vm.requestSms() }
+        SmsButton(request, locked = setup.busy) { vm.requestSms() }
         Spacer(Modifier.height(14.dp))
         Txt(stringResource(R.string.remote_step2, vm.repo.auth.brand.appName), size = 14, color = p.muted)
         Spacer(Modifier.height(10.dp))
-        Field(sms, { sms = it.trim() }, stringResource(R.string.sms_code))
+        Field(sms, { sms = it.trim() }, stringResource(R.string.sms_code), secret = true, enabled = !setup.busy)
         Spacer(Modifier.height(8.dp))
-        Field(pin, { v -> pin = v.filter { it.isDigit() }.take(4) }, stringResource(R.string.app_pin), secret = true, number = true)
+        Field(pin, { v -> pin = v.filter { it.isDigit() }.take(4) }, stringResource(R.string.app_pin), secret = true, number = true, enabled = !setup.busy)
         Spacer(Modifier.height(10.dp))
-        PButton(stringResource(R.string.activate), Modifier.fillMaxWidth(), enabled = sms.length >= 4 && pin.length == 4) {
-            vm.activateRemote(sms, pin) { sms = ""; pin = "" }
-        }
+        PButton(
+            stringResource(when (setup.phase) { SetupPhase.ACTIVATING -> R.string.setup_activating; SetupPhase.CHECKING -> R.string.setup_checking; else -> R.string.activate }),
+            Modifier.fillMaxWidth(), enabled = setup.busy || sms.length >= 4 && pin.length == 4, busy = setup.busy,
+        ) { vm.activateRemote(sms, pin) { sms = ""; pin = "" } }
+        SetupResult(setup)
         Spacer(Modifier.height(8.dp))
         Txt(stringResource(R.string.secrets_note), size = 12, color = p.dim)
     }
@@ -455,6 +469,69 @@ private fun RemoteSection(vm: MainViewModel) {
         Txt(stringResource(R.string.hidden_functions, hidden.size), size = 12, color = p.dim)
         Spacer(Modifier.height(8.dp))
         PButton(stringResource(R.string.show_hidden_functions), Modifier.fillMaxWidth()) { vm.update { it.copy(unsupported = it.unsupported - hidden, keepShown = it.keepShown + (hidden intersect missing)) } }
+    }
+}
+
+/** Requests the SMS code: working at once, then what came of it. Again only after a minute, so no second code makes the first invalid. */
+@Composable
+private fun SmsButton(s: SmsUi, locked: Boolean, onClick: () -> Unit) {
+    fun left() = s.okAt?.let { ((it + SMS_PAUSE_MS - android.os.SystemClock.elapsedRealtime() + 999) / 1000).toInt() } ?: 0
+    var wait by remember(s.okAt) { mutableStateOf(left()) }
+    LaunchedEffect(s.okAt) { while (wait > 0) { kotlinx.coroutines.delay(500); wait = left() } }
+    PButton(
+        if (wait > 0) stringResource(R.string.sms_again_in, "%d:%02d".format(wait / 60, wait % 60)) else stringResource(R.string.request_sms),
+        Modifier.fillMaxWidth(), enabled = s.busy || wait <= 0 && !locked, busy = s.busy, onClick = onClick,
+    )
+    if (s.okAt != null) ResultLine(true, stringResource(R.string.sms_requested))
+    s.error?.let { ResultLine(false, stringResource(R.string.sms_failed, stringResource(it))) }
+}
+
+private const val SMS_PAUSE_MS = 60_000L
+
+/** Under "Activate": the two steps while it works, then the result. */
+@Composable
+private fun SetupResult(s: SetupUi) {
+    var details by remember { mutableStateOf(false) }
+    when (s.phase) {
+        SetupPhase.IDLE -> Unit
+        SetupPhase.ACTIVATING, SetupPhase.CHECKING -> {
+            Spacer(Modifier.height(6.dp))
+            SetupStep(stringResource(R.string.setup_activating), done = s.phase == SetupPhase.CHECKING, active = s.phase == SetupPhase.ACTIVATING)
+            SetupStep(stringResource(R.string.setup_checking), done = false, active = s.phase == SetupPhase.CHECKING)
+        }
+        SetupPhase.WORKS -> ResultLine(true, stringResource(R.string.setup_works))
+        SetupPhase.FAILED -> s.error?.let { ResultLine(false, stringResource(it), s.report?.let { { details = true } }) }
+    }
+    s.report?.let { r -> if (details) app.plumen.ui.CommandReportSheet(r, canRetry = false, onRetry = null) { details = false } }
+}
+
+@Composable
+private fun SetupStep(label: String, done: Boolean, active: Boolean) {
+    val p = P.c
+    val color = if (done) p.green else if (active) p.active else p.dim
+    Row(Modifier.padding(vertical = 6.dp, horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(
+            Modifier.size(16.dp).then(if (done) Modifier.background(color, CircleShape) else Modifier.border(2.dp, color, CircleShape)),
+            contentAlignment = Alignment.Center,
+        ) { if (done) Icon(Ic.check, null, tint = p.background, modifier = Modifier.size(11.dp)) }
+        Spacer(Modifier.width(10.dp))
+        Txt(label, size = 13, color = color)
+    }
+}
+
+/** Green with a check or red with a warning; [onDetails] adds the red button that opens what happened. */
+@Composable
+private fun ResultLine(ok: Boolean, text: String, onDetails: (() -> Unit)? = null) {
+    val p = P.c
+    val color = if (ok) p.green else p.red
+    Row(Modifier.fillMaxWidth().padding(top = 10.dp, start = 4.dp, end = 4.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(if (ok) Ic.check else Ic.alert, null, tint = color, modifier = Modifier.size(16.dp))
+        Spacer(Modifier.width(8.dp))
+        Txt(text, size = 13, color = color, modifier = Modifier.weight(1f))
+        if (onDetails != null) {
+            Spacer(Modifier.width(8.dp))
+            app.plumen.ui.DetailsButton(onDetails)
+        }
     }
 }
 
@@ -718,6 +795,8 @@ private fun AdvancedPage(vm: MainViewModel, open: (SettingsPage) -> Unit) {
     val status by vm.status.collectAsStateWithLifecycle()
     val busy by vm.refreshing.collectAsStateWithLifecycle()
     var sheet by remember { mutableStateOf<AdvSheet?>(null) }
+    val measured by vm.repo.usable.collectAsStateWithLifecycle()
+    val usable = measured.takeIf { !s.demo }
 
     SectionLabel(stringResource(R.string.energy))
     Card(padding = 8.dp) {
@@ -725,7 +804,7 @@ private fun AdvancedPage(vm: MainViewModel, open: (SettingsPage) -> Unit) {
             KwhCorrection.AUTOMATIC -> R.string.automatic; KwhCorrection.ON -> R.string.on; KwhCorrection.OFF -> R.string.off
         })) { sheet = AdvSheet.KWH }
         Divider()
-        ListRow(Ic.battery, stringResource(R.string.battery_size), value = Fmt.kwh(s.batteryKwh.takeIf { it > 0 } ?: status?.energyCapacityKwh)) { sheet = AdvSheet.BATTERY }
+        ListRow(Ic.battery, stringResource(R.string.battery_size), value = Fmt.kwh(s.batteryKwh.takeIf { it > 0 } ?: usable?.kwh ?: status?.energyCapacityKwh)) { sheet = AdvSheet.BATTERY }
         Divider()
         ListRow(Ic.trips, stringResource(R.string.merge_trips), value = if (s.mergePauseMinutes == 0) stringResource(R.string.off) else s.mergePauseMinutes.toString()) { sheet = AdvSheet.MERGE }
     }
@@ -770,6 +849,7 @@ private fun AdvancedPage(vm: MainViewModel, open: (SettingsPage) -> Unit) {
             var kwh by remember { mutableStateOf(if (s.batteryKwh > 0) Fmt.n(s.batteryKwh, 1) else "") }
             Field(kwh, { v -> kwh = v; vm.update { it.copy(batteryKwh = num(v) ?: 0.0) } }, stringResource(R.string.battery_size_field), number = true)
             SheetNote(stringResource(R.string.battery_size_note, Fmt.kwh(status?.energyCapacityKwh)))
+            usable?.let { SheetNote(stringResource(R.string.battery_usable_note, Fmt.kwh(it.kwh))) }
         }
         AdvSheet.MERGE -> Sheet(stringResource(R.string.merge_trips), { sheet = null }) {
             Segmented(listOf(0 to stringResource(R.string.off), 5 to "5", 15 to "15", 30 to "30", 45 to "45"), s.mergePauseMinutes, fit = true) { v -> vm.update { it.copy(mergePauseMinutes = v) } }

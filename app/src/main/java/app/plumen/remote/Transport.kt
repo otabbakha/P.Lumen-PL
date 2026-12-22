@@ -221,6 +221,9 @@ internal class MqttLink {
             }
         }
 
+    /** Connects and subscribes on a new connection, without sending anything. Throws when either is refused. */
+    suspend fun check(customer: String, token: String) = withContext(Dispatchers.IO) { closeNow(); connected(customer, token); Unit }
+
     @Synchronized
     private fun connected(customer: String, token: String): MqttClient {
         val existing = client

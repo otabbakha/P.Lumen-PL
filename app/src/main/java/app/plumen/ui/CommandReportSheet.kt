@@ -39,7 +39,7 @@ private fun icon(s: ReportStep): ImageVector = when (s) {
     ReportStep.STARTED -> Ic.clock
     ReportStep.SENT -> Ic.remote
     ReportStep.RETRY -> Ic.refresh
-    ReportStep.ACCEPTED -> Ic.check
+    ReportStep.ACCEPTED, ReportStep.ACTIVATED -> Ic.check
     ReportStep.NO_CONNECTION, ReportStep.LOST -> Ic.cloudOff
     ReportStep.NO_ANSWER, ReportStep.CAR_ERROR, ReportStep.UNCONFIRMED -> Ic.car
     ReportStep.REFUSED, ReportStep.LIMIT -> Ic.close
@@ -56,9 +56,9 @@ private fun text(ctx: Context, steps: List<StepAt>, i: Int): String {
 /** What is copied: no VIN, account or location (the report holds none; Redact makes sure). */
 private fun export(ctx: Context, r: CommandReport): String = buildString {
     appendLine("P.Lumen ${BuildConfig.VERSION_NAME} · Android ${android.os.Build.VERSION.RELEASE} · ${android.os.Build.MODEL}")
-    appendLine("${ctx.getString(r.command.label)} · ${at(r.atMs).format(STAMP)}")
+    appendLine("${ctx.getString(r.title)} · ${at(r.atMs).format(STAMP)}")
     r.steps.forEachIndexed { i, s -> appendLine(listOfNotNull(at(s.atMs).format(CLOCK), text(ctx, r.steps, i), s.detail).joinToString(" | ")) }
-    append(ctx.getString(r.problem.explain))
+    append(ctx.getString(r.explain))
 }.let { Redact.text(it) }
 
 /** "What happened": the way of a failed command, step by step, and what it means. [onRetry] null: only to read. */
@@ -67,7 +67,7 @@ fun CommandReportSheet(r: CommandReport, canRetry: Boolean, onRetry: (() -> Unit
     val p = P.c
     val ctx = LocalContext.current
     Sheet(stringResource(R.string.what_happened), onDismiss) {
-        Txt(stringResource(r.command.label) + " · " + Fmt.dateTime(r.atMs / 1000), size = 13, color = p.muted)
+        Txt(stringResource(r.title) + " · " + Fmt.dateTime(r.atMs / 1000), size = 13, color = p.muted)
         Spacer(Modifier.height(12.dp))
         SheetCard {
             r.steps.forEachIndexed { i, s ->
@@ -86,7 +86,7 @@ fun CommandReportSheet(r: CommandReport, canRetry: Boolean, onRetry: (() -> Unit
             }
         }
         Spacer(Modifier.height(12.dp))
-        Card(padding = 14.dp) { Txt(stringResource(r.problem.explain), size = 14) }
+        Card(padding = 14.dp) { Txt(stringResource(r.explain), size = 14) }
         Spacer(Modifier.height(10.dp))
         Txt(stringResource(R.string.report_note), size = 12, color = p.dim)
         Spacer(Modifier.height(14.dp))
