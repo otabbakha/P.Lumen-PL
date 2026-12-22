@@ -59,7 +59,7 @@ data class Charge(
     val socStart: Double? = null,
     val socEnd: Double? = null,
     val odometerKm: Double? = null,
-    /** Energy added (kWh), estimated from the state of charge and the pack size. */
+    /** The energy that costs are calculated from (kWh): [meterKwh] once known, otherwise what went into the battery. */
     val kwh: Double? = null,
     /** Price per kWh used for this session (€/kWh). */
     val pricePerKwh: Double? = null,
@@ -72,6 +72,21 @@ data class Charge(
     /** The user typed [pricePerKwh] in: never recalculated or overwritten by the app or evcc. */
     @ColumnInfo(defaultValue = "0")
     val priceManual: Boolean = false,
+    /** When energy went in, inside the time on the cable ([startTs] to [endTs]); null = not known. */
+    val chargeStartTs: Long? = null,
+    val chargeEndTs: Long? = null,
+    /** Measured by the wallbox (evcc): energy and average price. */
+    val meterKwh: Double? = null,
+    val meterPrice: Double? = null,
+    /** Energy in the battery, always an estimate. */
+    val batteryKwh: Double? = null,
+    /** Where [kwh] comes from (ChargeCalc.LEVEL or EVCC); null for charges of older app versions, which stay as they are. */
+    val source: String? = null,
+    /** At Home with evcc, but its session is not there yet. */
+    @ColumnInfo(defaultValue = "0")
+    val provisional: Boolean = false,
+    /** Energy by price, "kWh:price;…" (ChargeCalc.Part). */
+    val priceParts: String? = null,
 ) {
     val cost: Double? get() = if (kwh != null && pricePerKwh != null) kwh * pricePerKwh else null
     val running get() = endTs == null

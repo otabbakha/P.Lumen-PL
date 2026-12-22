@@ -63,35 +63,46 @@ class RemoteControl(
         api.requestSmsCode()
     }
 
-    /** Enrolment steps 3–6. Throws with a readable message when anything fails. */
+    /**
+     * Enrolment steps 3–5. Throws [AuthenticatorRejectedException] when the SMS code or the PIN is
+     * refused; an earlier set-up then stays as it was. [check] has to follow.
+     */
     suspend fun activate(sms: String, pin: String) {
-        require(SMS_PATTERN.matches(sms)) { "The SMS code must be 4 to 12 letters or digits" }
-        require(PIN_PATTERN.matches(pin)) { "The PIN must be exactly 4 digits" }
+        if (!SMS_PATTERN.matches(sms) || !PIN_PATTERN.matches(pin)) throw AuthenticatorRejectedException("format", AuthenticatorRejectedException.Reason.WRONG)
         mutex.withLock {
             withContext(Dispatchers.IO) {
                 if (store.get(SecureStore.CUSTOMER_ID) == null) store.put(SecureStore.CUSTOMER_ID, fetchCustomerId())
-                val state = try {
-                    authenticator.activate(sms, pin)
-                } catch (e: AuthenticatorRejectedException) {
-                    throw IllegalStateException("Activation refused (${e.message})", e)
-                }
+                val state = authenticator.activate(sms, pin)
                 store.put(SecureStore.OTP_STATE, AppJson.encodeToString(AuthenticatorState.serializer(), state))
-                store.clear(SecureStore.REMOTE_REJECTED, SecureStore.MQTT, SecureStore.CODE_FALLBACK_AT, SecureStore.CODE_FAILED_AT)
+                store.clear(SecureStore.REMOTE_REJECTED, SecureStore.REMOTE_CHECKED, SecureStore.MQTT, SecureStore.CODE_FALLBACK_AT, SecureStore.CODE_FAILED_AT)
                 link.closeNow()
-                try {
-                    tokens.token(force = true)
-                } catch (e: CodeLimitException) {
-                    throw IllegalStateException("Daily limit of one-time codes reached", e)
-                } catch (e: RemoteRejectedException) {
-                    throw IllegalStateException("Remote access token refused (${e.message})", e)
-                }
             }
         }
     }
 
+    /** Whether a connection check or a command has worked since the set-up. */
+    val checked: Boolean get() = store.get(SecureStore.REMOTE_CHECKED) != null
+
+    /**
+     * Enrolment step 6 and the proof that it works: gets the remote access, connects to the command
+     * server and subscribes. Sends no command, so nothing happens at the car.
+     */
+    suspend fun check(): CommandResult = mutex.withLock {
+        val start = StepAt(ReportStep.ACTIVATED, System.currentTimeMillis())
+        val r = withContext(Dispatchers.IO) {
+            guarded { customer ->
+                link.check(customer, tokens.token(force = true).value)
+                CommandResult(true)
+            }
+        }
+        if (r.ok) store.put(SecureStore.REMOTE_CHECKED, "1")
+        val last = CommandProblem.lastStep(r)?.takeIf { !r.ok }?.let { StepAt(it, System.currentTimeMillis(), r.detail) }
+        r.copy(steps = listOfNotNull(start, last))
+    }
+
     /** Deletes the authenticator state, cached tokens and the rejected marker; closes MQTT. */
     fun reset() {
-        store.clear(SecureStore.OTP_STATE, SecureStore.MQTT, SecureStore.REMOTE_REJECTED)
+        store.clear(SecureStore.OTP_STATE, SecureStore.MQTT, SecureStore.REMOTE_REJECTED, SecureStore.REMOTE_CHECKED)
         link.closeInBackground()
     }
 
@@ -102,31 +113,34 @@ class RemoteControl(
         val steps = mutableListOf(StepAt(ReportStep.STARTED, System.currentTimeMillis()))
         val note = { s: ReportStep, detail: String? -> steps += StepAt(s, System.currentTimeMillis(), detail) }
         val r = run(cmd, status, vin, background, note)
+        if (r.ok) store.put(SecureStore.REMOTE_CHECKED, "1")
         CommandProblem.lastStep(r)?.let { note(it, r.detail ?: r.code?.takeIf { c -> c != "0" }?.let { c -> "code $c" }) }
         r.copy(steps = steps)
     }
 
-    private suspend fun run(cmd: Command, status: VehicleStatus?, vin: String, background: Boolean, note: (ReportStep, String?) -> Unit): CommandResult {
-        return withContext(Dispatchers.IO) {
-            when (block) {
-                RemoteBlock.NONE -> Unit
-                RemoteBlock.REJECTED -> return@withContext CommandResult(false, error = "rejected")
-                else -> return@withContext CommandResult(false, error = "not_ready")
-            }
-            val customer = store.get(SecureStore.CUSTOMER_ID) ?: return@withContext CommandResult(false, error = "not_ready")
-            try {
-                exchange(cmd, status, vin, customer, background, note)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: CodeLimitException) {
-                CommandResult(false, error = "limit")
-            } catch (_: RemoteRejectedException) {
-                CommandResult(false, error = "rejected")
-            } catch (e: IOException) {
-                CommandResult(false, error = "network", detail = RemoteFault.describe(e))
-            } catch (e: Exception) {
-                CommandResult(false, error = "failed", detail = RemoteFault.describe(e))
-            }
+    private suspend fun run(cmd: Command, status: VehicleStatus?, vin: String, background: Boolean, note: (ReportStep, String?) -> Unit): CommandResult =
+        withContext(Dispatchers.IO) { guarded { customer -> exchange(cmd, status, vin, customer, background, note) } }
+
+    /** Runs [work] with the customer number when remote control is set up; what goes wrong becomes a result. */
+    private suspend fun guarded(work: suspend (String) -> CommandResult): CommandResult {
+        when (block) {
+            RemoteBlock.NONE -> Unit
+            RemoteBlock.REJECTED -> return CommandResult(false, error = "rejected")
+            else -> return CommandResult(false, error = "not_ready")
+        }
+        val customer = store.get(SecureStore.CUSTOMER_ID) ?: return CommandResult(false, error = "not_ready")
+        return try {
+            work(customer)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: CodeLimitException) {
+            CommandResult(false, error = "limit")
+        } catch (_: RemoteRejectedException) {
+            CommandResult(false, error = "rejected")
+        } catch (e: IOException) {
+            CommandResult(false, error = "network", detail = RemoteFault.describe(e))
+        } catch (e: Exception) {
+            CommandResult(false, error = "failed", detail = RemoteFault.describe(e))
         }
     }
 

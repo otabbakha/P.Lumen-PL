@@ -364,7 +364,10 @@ private fun savedFrom(kind: RawKind, j: JsonElement, at: Long, s: AppSettings): 
         listOfNotNull(
             v.soc?.let { R.string.battery to Fmt.pct(it) },
             v.energyNowKwh?.let { R.string.energy to formula(it, f, 1) },
-            v.energyCapacityKwh?.let { R.string.battery_size to formula(it, f, 1) },
+            v.energyCapacityKwh?.let { R.string.battery_nominal to formula(it, f, 1) },
+            // What the battery really holds, from this answer alone.
+            j.let(StatusParser::batteryLoad)?.let { l -> v.soc?.let { app.plumen.domain.ChargeCalc.usable(app.plumen.domain.SocPoint(v.updatedAt ?: at, it, load = l), f) } }
+                ?.let { u -> R.string.battery_usable to "${Fmt.kwh(u.kwh)} = ${Fmt.n(u.leftKwh, 1)} ÷ ${Fmt.pct(u.level)}" },
             v.soh?.let { R.string.row_battery_health to Fmt.pct(it) },
             v.fuelLevel?.let { R.string.fuel to Fmt.pct(it) },
             v.rangeTotalKm?.let { R.string.range to Fmt.km(it) },

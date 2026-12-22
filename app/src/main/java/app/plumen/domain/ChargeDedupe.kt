@@ -27,11 +27,19 @@ object ChargeDedupe {
                 val group = sorted.subList(i, j)
                 if (group.size > 1) {
                     val keep = group.firstOrNull { it.running } ?: group.maxBy { it.socEnd ?: -1.0 }
+                    // A metered value beats an estimated one.
+                    val meter = group.firstOrNull { it.meterKwh != null }
                     val merged = keep.copy(
                         socStart = group.firstNotNullOfOrNull { it.socStart } ?: keep.socStart,
                         socEnd = group.mapNotNull { it.socEnd }.maxOrNull() ?: keep.socEnd,
-                        kwh = group.mapNotNull { it.kwh }.maxOrNull() ?: keep.kwh,
-                        pricePerKwh = keep.pricePerKwh ?: group.firstNotNullOfOrNull { it.pricePerKwh },
+                        kwh = meter?.meterKwh ?: group.mapNotNull { it.kwh }.maxOrNull() ?: keep.kwh,
+                        meterKwh = meter?.meterKwh, meterPrice = meter?.meterPrice, source = meter?.source ?: keep.source,
+                        batteryKwh = keep.batteryKwh ?: group.firstNotNullOfOrNull { it.batteryKwh },
+                        chargeStartTs = keep.chargeStartTs ?: group.firstNotNullOfOrNull { it.chargeStartTs },
+                        chargeEndTs = if (keep.running) keep.chargeEndTs else keep.chargeEndTs ?: group.firstNotNullOfOrNull { it.chargeEndTs },
+                        provisional = meter == null && keep.provisional,
+                        priceParts = if (keep.priceManual) null else meter?.priceParts ?: keep.priceParts,
+                        pricePerKwh = keep.pricePerKwh.takeIf { keep.priceManual } ?: meter?.pricePerKwh ?: keep.pricePerKwh ?: group.firstNotNullOfOrNull { it.pricePerKwh },
                         odometerKm = keep.odometerKm ?: group.firstNotNullOfOrNull { it.odometerKm },
                         latitude = keep.latitude ?: group.firstNotNullOfOrNull { it.latitude },
                         longitude = keep.longitude ?: group.firstNotNullOfOrNull { it.longitude },

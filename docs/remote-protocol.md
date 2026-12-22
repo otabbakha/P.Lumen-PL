@@ -35,7 +35,7 @@ Resetting remote control deletes the authenticator state, the cached tokens and 
 - Method: HTTP GET; all parameters are URL-encoded query parameters.
 - User-Agent: `Dalvik/2.1.0 (Linux; U; Android 8.0.0; Android SDK built for x86_64 Build/OSR1.180418.004)`
 - The answer is XML (an XML declaration may precede it). Its root element is named after the step: `ActionSetup` for a setup step, `ActionFinalize` for a finalize step; any other root is an error. Each direct child element is a key; its trimmed text is the value. If a key repeats, the first occurrence counts.
-- Every answer has `err`; anything other than `OK` is a failure.
+- Every answer has `err`; anything other than `OK` is a failure. Known values: `NOK:ACCESS` (SMS code or PIN wrong), `NOK:NOK_BLOCKED` (too many wrong PINs), `NOK:MAXNBTOOLS` and `NOK:FORBIDDEN` (too many registered devices or SMS activations; the user removes the registered smartphones in the brand's own app).
 
 ### 3.2 Common parameters and helpers
 
@@ -92,6 +92,7 @@ Errors from the authenticator mean the enrolment is no longer valid: mark remote
 ## 5. MQTT
 
 - Broker: `ssl://mwa.mpsa.com:8885`, MQTT 3.1.1, clean session, keep-alive 120 s, connect timeout 20 s.
+- Connection check after the set-up: connect and subscribe only. Nothing is published, so the car is not involved. It costs one one-time code for the first remote access.
 - Client id: send an empty one, so the broker assigns an id (allowed in MQTT 3.1.1 with a clean session). When the broker answers the connection with code 2 (identifier rejected), try once more at once with a random id of 22 letters and digits. Observed on 22 December 2026: an id made of a fixed prefix and 20 hex characters was refused with code 2.
 - Username: `IMA_OAUTH_ACCESS_TOKEN`; password: the remote access token.
 - Subscribe (QoS 0) to `psa/RemoteServices/to/cid/<customer>/#`.

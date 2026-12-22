@@ -27,6 +27,7 @@ import app.plumen.domain.Programs
 import app.plumen.weather.WeatherClient
 import app.plumen.ui.Chip
 import app.plumen.ui.CommandCard
+import app.plumen.ui.LastCommandFailed
 import app.plumen.ui.ChipFlow
 import app.plumen.ui.LevelIcon
 import app.plumen.ui.VehicleImage
@@ -102,6 +103,8 @@ fun VehicleScreen(vm: MainViewModel, again: kotlinx.coroutines.flow.Flow<*>, ope
     val hold by vm.repo.limitHold.collectAsStateWithLifecycle()
     val busy by vm.busy.collectAsStateWithLifecycle()
     val command by vm.command.collectAsStateWithLifecycle()
+    val fault by vm.commandFault.collectAsStateWithLifecycle(null)
+    val usable by vm.repo.usable.collectAsStateWithLifecycle()
     val refreshing by vm.refreshing.collectAsStateWithLifecycle()
     val remote by vm.remote.collectAsStateWithLifecycle()
     val maint by vm.maintenance.collectAsStateWithLifecycle()
@@ -291,6 +294,10 @@ fun VehicleScreen(vm: MainViewModel, again: kotlinx.coroutines.flow.Flow<*>, ope
             Spacer(Modifier.height(16.dp))
             CommandCard(c, canRetry = ready && net) { vm.retryCommand() }
         }
+        fault?.takeIf { command == null && ready }?.let { f ->
+            Spacer(Modifier.height(16.dp))
+            LastCommandFailed(f)
+        }
         if (remote.block != RemoteBlock.NONE && login == LoginState.OK) {
             Spacer(Modifier.height(8.dp))
             Txt(
@@ -420,7 +427,8 @@ fun VehicleScreen(vm: MainViewModel, again: kotlinx.coroutines.flow.Flow<*>, ope
                             row { SheetLine(stringResource(R.string.limit_at, settings.chargeLimit), Fmt.time(t), icon = Ic.flag) }
                         }
                     }
-                    s.energyCapacityKwh?.let { c -> row { SheetLine(stringResource(R.string.capacity), Fmt.kwh(c) + if (s.kwhCorrected) " *" else "", icon = Ic.battery) } }
+                    s.energyCapacityKwh?.let { c -> row { SheetLine(stringResource(R.string.battery_nominal), Fmt.kwh(c) + if (s.kwhCorrected) " *" else "", icon = Ic.battery) } }
+                    usable?.takeIf { !settings.demo }?.let { u -> row { SheetLine(stringResource(R.string.battery_usable), Fmt.kwh(u.kwh), icon = Ic.battery) } }
                 }
             }
         }

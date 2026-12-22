@@ -57,7 +57,7 @@ object Live {
                         ctx.getString(R.string.notif_charge_done_title),
                         listOfNotNull(
                             "+" + Fmt.n(last.kwh, 1) + " kWh",
-                            Fmt.duration(last.endTs - last.startTs),
+                            app.plumen.domain.ChargeCalc.seconds(last, now)?.let { Fmt.duration(it) },
                             last.cost?.let { Fmt.euro(it) },
                         ).joinToString(" · "))
                 }
@@ -101,10 +101,7 @@ object Live {
 
     /** Average charging power of the running session (kWh added / hours). */
     private fun power(c: Charge?, now: Long): Double? {
-        val kwh = c?.kwh ?: return null
-        val h = (now - c.startTs) / 3600.0
-        if (h < 0.1 || kwh < 0.1) return null
-        return (kwh / h).takeIf { it in 0.5..350.0 }
+        return app.plumen.domain.ChargeCalc.averageKw(c ?: return null, now)
     }
 
     // ---------------- reminders ----------------

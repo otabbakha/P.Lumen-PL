@@ -618,14 +618,14 @@ private fun SheetHandle(state: androidx.compose.material3.SheetState) {
 @Composable
 fun Field(
     value: String, onChange: (String) -> Unit, label: String, modifier: Modifier = Modifier,
-    secret: Boolean = false, number: Boolean = false, singleLine: Boolean = true,
+    secret: Boolean = false, number: Boolean = false, singleLine: Boolean = true, enabled: Boolean = true,
     /** Shows a search key on the keyboard and a magnifier at the end; both call this. */
     onSearch: (() -> Unit)? = null,
 ) {
     val p = P.c
     OutlinedTextField(
-        value, onChange, label = { Text(label) }, singleLine = singleLine,
-        modifier = modifier.fillMaxWidth(),
+        value, onChange, label = { Text(label) }, singleLine = singleLine, enabled = enabled,
+        modifier = modifier.fillMaxWidth().alpha(if (enabled) 1f else 0.55f),
         visualTransformation = if (secret) PasswordVisualTransformation() else VisualTransformation.None,
         keyboardOptions = KeyboardOptions(
             keyboardType = when {
@@ -644,6 +644,7 @@ fun Field(
         colors = OutlinedTextFieldDefaults.colors(
             focusedBorderColor = p.gold, unfocusedBorderColor = p.border, focusedLabelColor = p.gold,
             unfocusedLabelColor = p.muted, cursorColor = p.gold, focusedTextColor = p.text, unfocusedTextColor = p.text,
+            disabledTextColor = p.text, disabledBorderColor = p.border, disabledLabelColor = p.muted,
         ),
     )
 }

@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import app.plumen.R
 import app.plumen.db.Charge
+import app.plumen.domain.ChargeCalc
 import app.plumen.domain.MyPlaces
 import app.plumen.domain.Stats
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -66,57 +67,124 @@ fun ChargeSheet(shown: Charge, vm: app.plumen.ui.MainViewModel, onDismiss: () ->
     val source = MyPlaces.priceSource(c.dc, atHome)
     val appPrice by androidx.compose.runtime.produceState<Double?>(null, c.dc, atHome, settings) { value = vm.repo.appPrice(c) }
     Sheet(stringResource(if (charge) R.string.charging_session else R.string.refuel), onDismiss) {
-        if (charge) {
-            app.plumen.ui.Segmented(listOf(false to stringResource(R.string.charge_ac), true to stringResource(R.string.charge_dc)), c.dc == true) { v ->
-                scope.launch {
-                    c = vm.repo.setChargeDc(c, v)
-                    if (!c.priceManual) priceText = c.pricePerKwh?.let { Fmt.n(it, 2) } ?: ""
-                }
+        if (!charge) {
+            SheetCard {
+                row { SheetLine(stringResource(R.string.start), Fmt.dateTime(c.startTs), icon = Ic.plug) }
+                row { SheetLine(stringResource(R.string.level), "${Fmt.n(c.socStart)} → ${Fmt.n(c.socEnd)} %", icon = Ic.battery) }
+                row { SheetLine(stringResource(R.string.cost), Fmt.euro(c.cost), icon = Ic.coins) }
+                row { SheetLine(stringResource(R.string.row_odometer), Fmt.km(c.odometerKm), icon = Ic.gauge) }
             }
-            Txt(stringResource(R.string.charge_kind_note), size = 12, color = p.dim, modifier = Modifier.padding(top = 6.dp, start = 4.dp))
-            Spacer(Modifier.height(12.dp))
-            app.plumen.ui.Field(priceText, { v ->
-                priceText = v
-                val t = v.trim().replace(',', '.')
-                // Empty = the app chooses the price again; otherwise only valid numbers are saved.
-                if (t.isEmpty()) scope.launch { c = vm.repo.setChargePrice(c, null) }
-                else t.toDoubleOrNull()?.takeIf { it >= 0 }?.let { eur -> scope.launch { c = vm.repo.setChargePrice(c, eur) } }
-            }, stringResource(R.string.charge_price), number = true)
-            Txt(stringResource(R.string.charge_price_note), size = 12, color = p.dim, modifier = Modifier.padding(top = 6.dp, start = 4.dp))
-            if (priceText.isBlank()) appPrice?.let { ap ->
-                val v = Fmt.n(ap, 2) + " €/kWh"
-                Txt(
-                    when (source) {
-                        MyPlaces.Source.HOME -> stringResource(R.string.charge_price_empty_home, v)
-                        MyPlaces.Source.AC_ROAD -> stringResource(R.string.charge_price_empty_ac, v)
-                        MyPlaces.Source.DC -> stringResource(R.string.charge_price_empty_dc, v)
-                    },
-                    size = 12, color = p.dim, modifier = Modifier.padding(top = 2.dp, start = 4.dp),
-                )
-            }
-            Spacer(Modifier.height(12.dp))
+            return@Sheet
         }
-        if (charge && samples.size >= 2) {
+        val day = Stats.date(c.startTs)
+        Row(Modifier.padding(start = 4.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Txt(listOfNotNull(Fmt.weekday(day) + ", " + Fmt.shortDate(day), atHome?.let { stringResource(if (it) R.string.place_home else R.string.on_the_road) }).joinToString(" · "), size = 13, color = p.muted)
+            if (c.provisional) {
+                Spacer(Modifier.width(8.dp))
+                Box(Modifier.border(1.dp, p.border, RoundedCornerShape(10.dp)).padding(horizontal = 8.dp, vertical = 3.dp)) { Txt(stringResource(R.string.charge_provisional), size = 12, color = p.dim) }
+            }
+        }
+        ChargeTimes(c)
+        Spacer(Modifier.height(12.dp))
+        ChargeValues(c)
+        val note = when {
+            c.provisional -> R.string.charge_note_provisional
+            c.source == ChargeCalc.EVCC -> R.string.charge_note_meter
+            c.source == ChargeCalc.LEVEL -> R.string.charge_note_level
+            else -> null
+        }
+        if (note != null) Txt(stringResource(note), size = 12, color = p.dim, modifier = Modifier.padding(top = 10.dp, start = 4.dp))
+        Spacer(Modifier.height(12.dp))
+        if (samples.size >= 2) {
             ChargeCurve(samples, vm.repo.capacityKwh, vm.settings.value.chargeLimit)
             Spacer(Modifier.height(12.dp))
         }
-        SheetCard {
-            if (charge && atHome != null) row {
-                SheetLine(stringResource(R.string.charge_place), stringResource(if (atHome) R.string.place_home else R.string.on_the_road), icon = if (atHome) Ic.home else Ic.pin)
+        app.plumen.ui.Segmented(listOf(false to stringResource(R.string.charge_ac), true to stringResource(R.string.charge_dc)), c.dc == true) { v ->
+            scope.launch {
+                c = vm.repo.setChargeDc(c, v)
+                if (!c.priceManual) priceText = c.pricePerKwh?.let { Fmt.n(it, 2) } ?: ""
             }
-            row { SheetLine(stringResource(if (charge) R.string.plugged_in else R.string.start), Fmt.dateTime(c.startTs), icon = Ic.plug) }
-            if (charge) row { SheetLine(stringResource(R.string.unplugged), if (c.running) stringResource(R.string.running) else Fmt.dateTime(c.endTs), icon = Ic.plug) }
-            row { SheetLine(stringResource(R.string.level), "${Fmt.n(c.socStart)} → ${Fmt.n(c.socEnd)} %", icon = Ic.battery) }
-            if (charge) row { SheetLine(stringResource(R.string.energy), Fmt.kwh(c.kwh), icon = Ic.bolt) }
-            if (charge) {
-                val h = ((c.endTs ?: (System.currentTimeMillis() / 1000)) - c.startTs) / 3600.0
-                row { SheetLine(stringResource(R.string.duration), "%d h %02d min".format(h.toInt(), ((h - h.toInt()) * 60).toInt()), icon = Ic.clock) }
-                val avg = c.kwh?.takeIf { h > 0.1 && it > 0.1 }?.let { it / h }
-                if (avg != null) row { SheetLine(stringResource(R.string.avg_power), Fmt.n(avg, 1) + " kW", icon = Ic.gauge) }
-            }
-            row { SheetLine(stringResource(R.string.cost), Fmt.euro(c.cost), icon = Ic.coins) }
-            row { SheetLine(stringResource(R.string.row_odometer), Fmt.km(c.odometerKm), icon = Ic.gauge) }
         }
+        Txt(stringResource(R.string.charge_kind_note), size = 12, color = p.dim, modifier = Modifier.padding(top = 6.dp, start = 4.dp))
+        Spacer(Modifier.height(12.dp))
+        app.plumen.ui.Field(priceText, { v ->
+            priceText = v
+            val t = v.trim().replace(',', '.')
+            // Empty = the app chooses the price again; otherwise only valid numbers are saved.
+            if (t.isEmpty()) scope.launch { c = vm.repo.setChargePrice(c, null) }
+            else t.toDoubleOrNull()?.takeIf { it >= 0 }?.let { eur -> scope.launch { c = vm.repo.setChargePrice(c, eur) } }
+        }, stringResource(R.string.charge_price), number = true)
+        Txt(stringResource(R.string.charge_price_note), size = 12, color = p.dim, modifier = Modifier.padding(top = 6.dp, start = 4.dp))
+        if (priceText.isBlank()) appPrice?.let { ap ->
+            val v = Fmt.n(ap, 2) + " €/kWh"
+            Txt(
+                when (source) {
+                    MyPlaces.Source.HOME -> stringResource(R.string.charge_price_empty_home, v)
+                    MyPlaces.Source.AC_ROAD -> stringResource(R.string.charge_price_empty_ac, v)
+                    MyPlaces.Source.DC -> stringResource(R.string.charge_price_empty_dc, v)
+                },
+                size = 12, color = p.dim, modifier = Modifier.padding(top = 2.dp, start = 4.dp),
+            )
+        }
+    }
+}
+
+/** Plugged in, charging, unplugged: the three times of a charge. Charges of older app versions only know the first and the last. */
+@Composable
+private fun ChargeTimes(c: Charge) {
+    val p = P.c
+    // The date only where it is not that of the header.
+    fun at(ts: Long) = if (Stats.date(ts) == Stats.date(c.startTs)) Fmt.time(ts) else Fmt.dateTime(ts)
+    @Composable
+    fun line(label: String, value: String, active: Boolean) {
+        val col = if (active) p.text else p.muted
+        Row(Modifier.fillMaxWidth().padding(vertical = 7.dp, horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(10.dp).then(if (active) Modifier.background(p.green, CircleShape) else Modifier.border(2.dp, p.muted, CircleShape)))
+            Spacer(Modifier.width(12.dp))
+            Txt(label, size = 14, color = col, modifier = Modifier.weight(1f))
+            Txt(value, size = 14, color = col)
+        }
+    }
+    app.plumen.ui.Card(padding = 8.dp, background = p.surface.copy(alpha = if (p.dark) 0.55f else 0.7f), borderColor = p.border) {
+        line(stringResource(R.string.plugged_in), at(c.startTs), false)
+        c.chargeStartTs?.let { from -> line(stringResource(R.string.state_charging), at(from) + " – " + (c.chargeEndTs?.let(::at) ?: stringResource(R.string.running)), true) }
+        line(stringResource(R.string.unplugged), c.endTs?.let(::at) ?: "–", false)
+    }
+}
+
+@Composable
+private fun ChargeValues(c: Charge) {
+    val p = P.c
+    // Without a meter, energy and cost are only as good as the battery level.
+    val estimated = c.source == ChargeCalc.LEVEL
+    val now = System.currentTimeMillis() / 1000
+    val parts = remember(c.priceParts) { ChargeCalc.decode(c.priceParts) }
+    var open by remember(c.id) { mutableStateOf(false) }
+    SheetCard {
+        ChargeCalc.seconds(c, now)?.let { sec -> row { SheetLine(stringResource(R.string.duration), Fmt.duration(sec), icon = Ic.clock) } }
+        ChargeCalc.averageKw(c, now)?.let { kw -> row { SheetLine(stringResource(R.string.avg_power), Fmt.n(kw, 1) + " kW", icon = Ic.gauge) } }
+        c.meterKwh?.let { v -> row { SheetLine(stringResource(R.string.charge_from_wallbox), Fmt.kwh(v), icon = Ic.plug) } }
+        if (c.source == null) row { SheetLine(stringResource(R.string.energy), Fmt.kwh(c.kwh), icon = Ic.bolt) }
+        c.batteryKwh?.let { v -> row { SheetLine(stringResource(R.string.charge_into_battery), Fmt.approx(true, Fmt.kwh(v)), valueColor = p.muted, icon = Ic.battery) } }
+        row { SheetLine(stringResource(R.string.charge_level), "${Fmt.n(c.socStart)} → ${Fmt.n(c.socEnd)} %", icon = Ic.battery) }
+        row {
+            Column(Modifier.then(if (parts.size > 1) Modifier.clickable { open = !open } else Modifier)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    val price = c.pricePerKwh?.let { (if (c.priceManual || c.source == null) "" else "Ø ") + Fmt.n(it * 100, 1) + " ct/kWh" } ?: "–"
+                    Box(Modifier.weight(1f)) { SheetLine(stringResource(R.string.charge_price_row), Fmt.approx(estimated && !c.priceManual && c.pricePerKwh != null, price), icon = Ic.euro) }
+                    if (parts.size > 1) {
+                        Spacer(Modifier.width(8.dp))
+                        Icon(Ic.chevron, null, tint = p.dim, modifier = Modifier.size(16.dp).rotate(if (open) -90f else 90f))
+                    }
+                }
+                if (open) Column(Modifier.padding(start = 32.dp, bottom = 10.dp)) {
+                    parts.forEach { Txt(stringResource(R.string.charge_share, Fmt.kwh(it.kwh), Fmt.n(it.price * 100, 1)), size = 13, color = p.muted, modifier = Modifier.padding(vertical = 2.dp)) }
+                }
+            }
+        }
+        row { SheetLine(stringResource(R.string.cost), Fmt.approx(estimated && c.cost != null, Fmt.euro(c.cost)), icon = Ic.coins) }
+        if (c.source != null && !c.provisional) row { SheetLine(stringResource(R.string.charge_source), if (c.source == ChargeCalc.EVCC) "evcc" else stringResource(R.string.charge_level), icon = Ic.cloud) }
+        c.odometerKm?.let { v -> row { SheetLine(stringResource(R.string.row_odometer), Fmt.km(v), icon = Ic.gauge) } }
     }
 }
 

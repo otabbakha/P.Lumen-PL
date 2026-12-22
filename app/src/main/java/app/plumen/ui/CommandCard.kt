@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import app.plumen.R
 import app.plumen.remote.Command
 import app.plumen.remote.CommandProgress
+import app.plumen.remote.CommandReport
 import app.plumen.remote.CommandStep
 import app.plumen.remote.StepState
 
@@ -101,15 +102,44 @@ fun CommandCard(c: CommandProgress, canRetry: Boolean, onRetry: () -> Unit) {
                 }
                 if (c.report != null) {
                     Spacer(Modifier.width(8.dp))
-                    val shape = RoundedCornerShape(12.dp)
-                    Box(
-                        Modifier.size(38.dp).clip(shape).border(1.5.dp, p.red, shape).clickable(role = Role.Button) { details = true },
-                        contentAlignment = Alignment.Center,
-                    ) { Icon(Ic.doc, stringResource(R.string.details), tint = p.red, modifier = Modifier.size(18.dp)) }
+                    DetailsButton { details = true }
                 }
             }
         }
     }
+}
+
+/** One line while the last command has failed and no newer one is shown; a tap opens what happened. The buttons stay as they are. */
+@Composable
+fun LastCommandFailed(r: CommandReport) {
+    val p = P.c
+    var details by remember(r) { mutableStateOf(false) }
+    if (details) CommandReportSheet(r, canRetry = false, onRetry = null) { details = false }
+    Card(Modifier.clip(RoundedCornerShape(18.dp)).clickable(role = Role.Button) { details = true }, padding = 14.dp) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(Ic.alert, null, tint = p.red, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(10.dp))
+            Column(Modifier.weight(1f)) {
+                Txt(stringResource(R.string.cmd_last_failed), size = 14, color = p.red)
+                val at = r.atMs / 1000
+                val today = app.plumen.domain.Stats.date(at) == app.plumen.domain.Stats.date(System.currentTimeMillis() / 1000)
+                Txt(stringResource(r.title) + " · " + (if (today) Fmt.time(at) else Fmt.dateTime(at)), size = 12, color = p.muted, modifier = Modifier.padding(top = 2.dp))
+            }
+            Spacer(Modifier.width(10.dp))
+            Icon(Ic.chevron, null, tint = p.dim, modifier = Modifier.size(18.dp))
+        }
+    }
+}
+
+/** The small red button that opens "What happened". */
+@Composable
+fun DetailsButton(onClick: () -> Unit) {
+    val p = P.c
+    val shape = RoundedCornerShape(12.dp)
+    Box(
+        Modifier.size(38.dp).clip(shape).border(1.5.dp, p.red, shape).clickable(role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) { Icon(Ic.doc, stringResource(R.string.details), tint = p.red, modifier = Modifier.size(18.dp)) }
 }
 
 @Composable
