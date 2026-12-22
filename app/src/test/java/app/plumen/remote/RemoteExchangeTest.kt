@@ -18,7 +18,9 @@ import java.math.BigInteger
 /**
  * An activation and two one-time codes, recorded on 22 December 2026 with the authenticator of the
  * Home Assistant integration against a made-up server (no real account, keys or codes). Given the
- * same answers and the same random numbers, every request and both codes have to be the same here.
+ * same answers and the same random numbers, every request has to be the same here. The codes are not
+ * that client's: it puts the encrypted secret into them. They were calculated separately from what
+ * the server knows, with the decrypted secret (docs/remote-protocol.md, 3.4).
  */
 class RemoteExchangeTest {
     private val rec = AppJson.parseToJsonElement(javaClass.getResource("/remote/exchange.json")!!.readText()).jsonObject
@@ -31,7 +33,7 @@ class RemoteExchangeTest {
         return Crypto.oaepDecode(Crypto.toFixed(BigInteger(hex, 16).modPow(d, n), 128))
     }
 
-    @Test fun sameRequestsAndCodesAsAnotherClient() {
+    @Test fun sameRequestsAsAnotherClientAndCodesOfTheServer() {
         val steps: JsonArray = rec.getValue("steps").jsonArray
         var at = 0
         val http = OkHttpClient.Builder().addInterceptor { chain ->
@@ -53,6 +55,7 @@ class RemoteExchangeTest {
         val authenticator = Authenticator(http) { n -> random.removeAt(0).also { assertEquals(n, it.size) } }
         val codes = runBlocking {
             var st = authenticator.activate(rec.text("sms"), rec.text("pin"))
+            assertEquals("Kfact is kept", 256, st.kfact.length)
             List(2) {
                 // Kept on the phone in between, as in the app.
                 st = AppJson.decodeFromString(AuthenticatorState.serializer(), AppJson.encodeToString(AuthenticatorState.serializer(), st))

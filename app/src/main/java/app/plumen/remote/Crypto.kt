@@ -70,16 +70,23 @@ internal object Crypto {
         sha256Hex(if (synchro) "$ch;$k0;$pin" else "$ch;$k0;")
 
     /**
-     * One-time code from K1, defi and secVal (spec 3.4): 38-bit number written in base 36,
-     * least significant digit first.
+     * One-time code from K1, the challenge number and the secret (spec 3.4), or null when [format]
+     * is not known. [LETTERS]: base 36, least significant digit first, always 8 characters.
+     * [DIGITS]: the lowest 23 bits as 8 decimal digits.
      */
-    fun otpCode(k1: String, defi: String, secVal: String): String {
-        val h = sha256("$k1:$defi:$secVal".toByteArray(Charsets.UTF_8))
-        val a = readU32(h, 0) and 0x0FFFFFFFL
-        val b = readU32(h, 4) and 1023L
-        return base36LsbFirst(a * 1024L + b)
+    fun otpCode(k1: String, defi: Long, secret: String, format: String): String? {
+        val h = sha256("$k1:$defi:$secret".toByteArray(Charsets.UTF_8))
+        val n = (readU32(h, 0) and 0x0FFFFFFFL) * 1024L + (readU32(h, 4) and 1023L)
+        return when (format) {
+            LETTERS -> base36LsbFirst(n).padEnd(CODE_LENGTH, ALPHABET[0])
+            DIGITS -> (n and 0x7FFFFFL).toString().padStart(CODE_LENGTH, '0')
+            else -> null
+        }
     }
 
+    const val LETTERS = "8LC"
+    const val DIGITS = "8C"
+    private const val CODE_LENGTH = 8
     private const val ALPHABET = "abcdefghijklmnopqrstuvwxyz0123456789"
 
     fun base36LsbFirst(value: Long): String {

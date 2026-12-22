@@ -57,6 +57,9 @@ class RemoteControl(
 
     val codesToday: Int get() = tokens.codesToday
 
+    /** For the problem report: how the last one-time code was made, also when it worked. */
+    val lastCode: String? get() = tokens.lastCode
+
     /** For the problem report: whether the set-up kept on this phone is complete; sends nothing. */
     val setupSummary: String?
         get() = store.get(SecureStore.OTP_STATE)?.let { raw ->
@@ -123,7 +126,7 @@ class RemoteControl(
 
     /** Deletes the authenticator state, cached tokens and the rejected marker; closes MQTT. */
     fun reset() {
-        store.clear(SecureStore.OTP_STATE, SecureStore.MQTT, SecureStore.REMOTE_REJECTED, SecureStore.REMOTE_CHECKED)
+        store.clear(SecureStore.OTP_STATE, SecureStore.MQTT, SecureStore.REMOTE_REJECTED, SecureStore.REMOTE_CHECKED, SecureStore.CODE_NOTE)
         link.closeInBackground()
     }
 

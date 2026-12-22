@@ -114,6 +114,9 @@ internal class TokenProvider(
     val codesToday: Int
         get() = if (store.getLong(SecureStore.OTP_DAY) == today()) store.getLong(SecureStore.OTP_COUNT).toInt() else 0
 
+    /** How the last one-time code was made, without anything secret; for the problem report. */
+    val lastCode: String? get() = store.get(SecureStore.CODE_NOTE)
+
     fun markRejected() = store.put(SecureStore.REMOTE_REJECTED, "1")
 
     /** False shortly after a new token: when the broker is down, more tokens do not help. */
@@ -216,6 +219,7 @@ internal class TokenProvider(
         val used = if (store.getLong(SecureStore.OTP_DAY) == day) store.getLong(SecureStore.OTP_COUNT) else 0L
         store.putLong(SecureStore.OTP_DAY, day)
         store.putLong(SecureStore.OTP_COUNT, used + 1)
+        store.put(SecureStore.CODE_NOTE, made.note)
         if (made.code == null) {
             markRejected()
             throw RemoteRejectedException("one-time access: ${made.note}")

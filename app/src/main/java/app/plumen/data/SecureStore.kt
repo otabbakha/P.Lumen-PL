@@ -44,6 +44,8 @@ class SecureStore(context: Context) {
         const val MQTT_RENEWED_AT = "mqtt_renewed_at"
         const val CODE_FALLBACK_AT = "code_fallback_at"
         const val CODE_FAILED_AT = "code_failed_at"
+        /** How the last one-time code was made (rounds, format, length), never the code. */
+        const val CODE_NOTE = "code_note"
         const val REMOTE_REJECTED = "remote_rejected"
         /** Set once a connection check or a command has worked since the set-up. */
         const val REMOTE_CHECKED = "remote_checked"
