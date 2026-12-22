@@ -448,7 +448,7 @@ fun VehicleScreen(vm: MainViewModel, again: kotlinx.coroutines.flow.Flow<*>, ope
         VSheet.ALERTS -> Sheet(stringResource(R.string.row_alerts), { sheet = null }) {
             if (alertsUnread) Txt(stringResource(R.string.alerts_unread), color = p.muted, modifier = Modifier.padding(bottom = if (alerts.isEmpty()) 0.dp else 12.dp))
             else if (alerts.isEmpty()) Txt(stringResource(R.string.no_alerts_today), color = p.muted)
-            else SheetCard {
+            if (alerts.isNotEmpty()) SheetCard {
                 alerts.forEach { a ->
                     row {
                         val name = CarAlerts.name(a.type)?.let { stringResource(it) } ?: CarAlerts.plain(a.text)
