@@ -33,7 +33,7 @@ class ChargeMatchTest {
         assertEquals(0.30, r.after.pricePerKwh!!, 1e-9); assertTrue(r.after.priceManual); assertEquals(15.2, r.after.kwh!!, 1e-9)
         assertEquals(3.71, r.evccPrice!!.cost!!, 1e-9); assertEquals(false, r.evccPrice!!.priceManual)
         // evcc knows no cost: nothing to choose
-        assertNull(plan(listOf(c), listOf(session(80 * day, 15.2))).rows.single().evccPrice)
+        assertNull(plan(listOf(c), listOf(session(80 * day, 15.2, null))).rows.single().evccPrice)
     }
 
     @Test fun missingChargesAreProposedOnlyForTheTimeTheAppKnows() {
@@ -73,12 +73,12 @@ class ChargeMatchTest {
     @Test fun whatHardlyFitsIsNotTickedBeforehand() {
         fun doubt(kwh: Double, vararg s: EvccSession) = plan(listOf(old(1, 80 * day, kwh)), s.toList()).rows.single().doubt
         // 22 December: plugged in earlier than the app noticed, 7 % less energy.
-        assertNull(doubt(22.9, EvccSession(80 * day - 2 * h, 80 * day + 4 * h, 21.4, 5.33)))
+        assertNull(doubt(22.9, EvccSession(80 * day - 2 * h, 80 * day + 4 * h, 21.4, 5.33, null)))
         assertEquals(ChargeMatch.Doubt.PART, doubt(22.9, session(80 * day, 0.2, 0.06)))
         assertEquals(ChargeMatch.Doubt.MORE, doubt(10.0, session(80 * day, 14.0, 3.5)))
         // The energy fits, but less than half of the time does.
-        assertEquals(ChargeMatch.Doubt.PART, doubt(10.0, EvccSession(80 * day, 80 * day + 2 * h, 9.0, 2.0)))
+        assertEquals(ChargeMatch.Doubt.PART, doubt(10.0, EvccSession(80 * day, 80 * day + 2 * h, 9.0, 2.0, null)))
         // Two sessions together make the whole charge.
-        assertNull(doubt(20.0, EvccSession(80 * day, 80 * day + 2 * h, 9.0, 2.0), EvccSession(80 * day + 2 * h, 80 * day + 5 * h, 9.5, 2.0)))
+        assertNull(doubt(20.0, EvccSession(80 * day, 80 * day + 2 * h, 9.0, 2.0, null), EvccSession(80 * day + 2 * h, 80 * day + 5 * h, 9.5, 2.0, null)))
     }
 }
