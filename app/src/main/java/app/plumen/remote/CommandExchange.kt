@@ -68,9 +68,11 @@ internal class CommandExchange(
                 if (e is RemoteFault && e.step == RemoteFault.ANSWER) return CommandResult(false, error = "no_answer", detail = RemoteFault.describe(e))
                 if (transportRetried) throw if (e is IOException) e else IOException(e)
                 transportRetried = true
-                note(ReportStep.NO_CONNECTION, RemoteFault.describe(e))
-                note(ReportStep.RETRY, null)
-                if (!current.fresh && mayRenew()) current = token(true)
+                val why = RemoteFault.describe(e)
+                note(if (CommandProblem.isSignInRefused(why)) ReportStep.REFUSED else ReportStep.NO_CONNECTION, why)
+                val renew = !current.fresh && mayRenew()
+                note(ReportStep.RETRY, if (renew) "new access" else "same access")
+                if (renew) current = token(true)
                 continue
             }
             when (code) {

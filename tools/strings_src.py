@@ -857,6 +857,8 @@ S = {
 "why_limit": ('All 6 one-time codes for today are used up. Remote control works again tomorrow. Nothing was changed on your car.', 'Alle 6 Einmal-Codes für heute sind verbraucht. Morgen geht die Fernsteuerung wieder. An deinem Auto wurde nichts geändert.'),
 "why_unconfirmed": ("Stellantis accepted the command, but your car hasn't confirmed it yet. It may still carry it out.", 'Stellantis hat den Befehl angenommen, aber dein Auto hat ihn noch nicht bestätigt. Vielleicht führt es ihn noch aus.'),
 "report_note": ('Also in the app log under Errors. Copy leaves out VIN, account and location.', 'Steht auch im App-Log unter Fehler. Beim Kopieren bleiben FIN, Konto und Standort weg.'),
+"cmd_err_sign_in": ("Stellantis refused the app's connection.", 'Stellantis hat die Verbindung der App abgelehnt.'),
+"why_sign_in": ("Your phone reached the Stellantis service, but it refused the app's connection. Your internet is fine. The command wasn't sent, so nothing was changed on your car.", 'Dein Handy hat den Stellantis-Dienst erreicht, aber er hat die Verbindung der App abgelehnt. An deinem Internet liegt es nicht. Der Befehl wurde nicht gesendet, an deinem Auto hat sich also nichts geändert.'),
 }
 
 def esc(t):

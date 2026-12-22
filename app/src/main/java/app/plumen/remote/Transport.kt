@@ -23,12 +23,13 @@ import org.eclipse.paho.client.mqttv3.IMqttDeliveryToken
 import org.eclipse.paho.client.mqttv3.MqttCallback
 import org.eclipse.paho.client.mqttv3.MqttClient
 import org.eclipse.paho.client.mqttv3.MqttConnectOptions
+import org.eclipse.paho.client.mqttv3.MqttException
 import org.eclipse.paho.client.mqttv3.MqttMessage
 import org.eclipse.paho.client.mqttv3.persist.MemoryPersistence
 import java.net.InetAddress
 import java.net.Socket
+import java.security.SecureRandom
 import java.time.LocalDate
-import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import javax.net.ssl.SSLSocketFactory
 
@@ -228,9 +229,7 @@ internal class MqttLink {
         usedAt = SystemClock.elapsedRealtime()
         if (existing != null && existing.isConnected && clientToken == token && idle < REUSE_MS) return existing
         closeNow()
-        val id = "pl" + UUID.randomUUID().toString().replace("-", "").take(20)
-        val c = MqttClient(BROKER, id, MemoryPersistence())
-        c.setCallback(object : MqttCallback {
+        val callback = object : MqttCallback {
             override fun connectionLost(cause: Throwable?) {
                 val err = RemoteFault(RemoteFault.ANSWER, RemoteFault.reason(cause), cause)
                 waiters.values.forEach { it.close(err) }
@@ -245,7 +244,7 @@ internal class MqttLink {
             }
 
             override fun deliveryComplete(token: IMqttDeliveryToken?) {}
-        })
+        }
         val opts = MqttConnectOptions().apply {
             mqttVersion = MqttConnectOptions.MQTT_VERSION_3_1_1
             isCleanSession = true
@@ -255,12 +254,16 @@ internal class MqttLink {
             password = token.toCharArray()
             socketFactory = SmallSegments(SSLSocketFactory.getDefault() as SSLSocketFactory)
         }
+        val c = try {
+            openMqtt(BROKER, opts, callback)
+        } catch (e: Exception) {
+            throw RemoteFault("MQTT connect", RemoteFault.reason(e), e)
+        }
         try {
-            c.connect(opts)
             c.subscribe(TOPIC_TO + customer + "/#", 0)
         } catch (e: Exception) {
             runCatching { c.close() }
-            throw RemoteFault("MQTT connect", RemoteFault.reason(e), e)
+            throw RemoteFault("MQTT subscribe", RemoteFault.reason(e), e)
         }
         client = c
         clientToken = token
@@ -299,6 +302,38 @@ internal class MqttLink {
         val INTERIM = setOf("900", "901")
     }
 }
+
+/**
+ * Opens a connection without a client id, so the broker assigns one (MQTT 3.1.1, clean session).
+ * Only when the broker refuses exactly that (code 2), a second try names a random id.
+ */
+internal fun openMqtt(broker: String, options: MqttConnectOptions, callback: MqttCallback): MqttClient {
+    fun open(id: String): MqttClient {
+        val c = MqttClient(broker, id, MemoryPersistence())
+        c.setCallback(callback)
+        try {
+            c.connect(options)
+        } catch (e: Exception) {
+            runCatching { c.close() }
+            throw e
+        }
+        return c
+    }
+    return try {
+        open("")
+    } catch (e: MqttException) {
+        if (e.reasonCode != MqttException.REASON_CODE_INVALID_CLIENT_ID.toInt()) throw e
+        open(randomClientId())
+    }
+}
+
+/** 22 letters and digits: MQTT 3.1.1 obliges every broker to allow up to 23 of them. */
+internal fun randomClientId(): String {
+    val random = SecureRandom()
+    return String(CharArray(22) { ID_CHARS[random.nextInt(ID_CHARS.length)] })
+}
+
+private const val ID_CHARS = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
 
 /**
  * Asks for slightly smaller TCP packets. Assumption, not proven: other clients do the same because the

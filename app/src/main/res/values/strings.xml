@@ -844,4 +844,6 @@
     <string name="why_limit">All 6 one-time codes for today are used up. Remote control works again tomorrow. Nothing was changed on your car.</string>
     <string name="why_unconfirmed">Stellantis accepted the command, but your car hasn\'t confirmed it yet. It may still carry it out.</string>
     <string name="report_note">Also in the app log under Errors. Copy leaves out VIN, account and location.</string>
+    <string name="cmd_err_sign_in">Stellantis refused the app\'s connection.</string>
+    <string name="why_sign_in">Your phone reached the Stellantis service, but it refused the app\'s connection. Your internet is fine. The command wasn\'t sent, so nothing was changed on your car.</string>
 </resources>

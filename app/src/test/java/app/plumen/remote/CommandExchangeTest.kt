@@ -43,6 +43,11 @@ class CommandExchangeTest {
         assertEquals(1, closed)
     }
 
+    @Test fun refusedConnectionIsNotCalledNoConnection() {
+        assertTrue(run(RemoteFault("MQTT connect", "code 2"), "0").ok)
+        assertEquals(listOf(ReportStep.REFUSED, ReportStep.RETRY), notes)
+    }
+
     @Test fun noNewTokenWhenItIsAlreadyNew() {
         assertTrue(run(IOException(), "0", fresh = true).ok)
         used.clear()
