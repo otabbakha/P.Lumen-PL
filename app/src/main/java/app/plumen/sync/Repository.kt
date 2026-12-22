@@ -485,6 +485,7 @@ class Repository(
                 .forEach { putKv("soc:before:${it.id}", "${it.startSoc ?: ""};${it.endSoc ?: ""}") }
             val next = if (levels == null) app.plumen.domain.ManualSoc.clear(trips).map { t ->
                 val old = if (app.plumen.domain.ManualSoc.measured(t)) kv("soc:before:${t.id}")?.split(';') else null
+                db.kv().delete("soc:before:${t.id}")
                 if (old == null) t else t.copy(startSoc = old[0].toDoubleOrNull(), endSoc = old.getOrNull(1)?.toDoubleOrNull())
             } else app.plumen.domain.ManualSoc.set(trips, levels.first, levels.second, capacityKwh)
             next.forEach { db.trips().update(it) }
@@ -501,6 +502,7 @@ class Repository(
             if (db.trips().all(vid).toSet() != trips.toSet()) return@withTransaction false
             plan.update.forEach { db.trips().update(it) }
             plan.delete.map { it.id }.chunked(500).forEach { db.trips().deleteByIds(it) }
+            plan.delete.forEach { db.kv().delete("soc:before:${it.id}") }
             // The line of the last import shows what is left.
             db.kv().get("import_result:$vid")?.let { r ->
                 val n = app.plumen.domain.TripCleanup.plan(db.trips().all(vid)).doubles

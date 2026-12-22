@@ -809,8 +809,8 @@
     <string name="log_too_short">moins de 100 m</string>
     <string name="expired">Connexion expirée</string>
     <string name="not_working">Ne fonctionne pas</string>
-    <string name="active">Activée</string>
-    <string name="not_active">Désactivée</string>
+    <string name="active">Active</string>
+    <string name="not_active">Inactive</string>
     <string name="charging_type">Type de charge</string>
     <string name="charge_state">Situation</string>
     <string name="range_own">Réelle</string>
