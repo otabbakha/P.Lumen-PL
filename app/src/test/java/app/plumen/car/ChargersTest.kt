@@ -6,6 +6,19 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ChargersTest {
+    @Test fun openServerFirstUnlessItJustFailed() {
+        val (open, main) = Chargers.SERVERS
+        assertTrue(open.contains("private.coffee"))
+        Chargers.failedAt.clear()
+        assertEquals(listOf(open, main), Chargers.order(1_000_000))
+        Chargers.failedAt[open] = 1_000_000
+        assertEquals(listOf(main, open), Chargers.order(1_060_000))
+        assertEquals(listOf(open, main), Chargers.order(1_600_000))
+        Chargers.failedAt[main] = 1_050_000
+        assertEquals(listOf(open, main), Chargers.order(1_060_000))
+        Chargers.failedAt.clear()
+    }
+
     @Test fun preferredNetworks() {
         assertTrue(Chargers.matches("EnBW mobility+ EnBW", setOf("EnBW")))
         assertTrue(Chargers.matches("Aral", setOf("Aral pulse")))

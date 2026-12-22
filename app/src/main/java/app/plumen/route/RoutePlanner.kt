@@ -19,7 +19,8 @@ data class Stop(
 
 /**
  * The planned trip. [reachable] is false when no charger in reach was found for some part of the
- * way; [stops] then holds the stops up to there.
+ * way; [stops] then holds the stops up to there and [arriveSoc] the level after the last of them,
+ * not at the destination.
  */
 data class TripPlan(
     val road: Road,
@@ -51,6 +52,15 @@ data class PlanInput(
 object RoutePlanner {
     /** Average speed for the extra way to a charger off the route. */
     private const val DETOUR_KMH = 50.0
+
+    /**
+     * The way without any stop, for as long as no stations are known: [TripPlan.arriveSoc] is the
+     * level at the destination, below zero when the battery runs out before it.
+     */
+    fun direct(road: Road, input: PlanInput): TripPlan {
+        val arrive = input.startSoc - road.km * input.consumption.coerceIn(8.0, 40.0) / input.capacityKwh.coerceAtLeast(10.0)
+        return TripPlan(road, emptyList(), road.km, road.minutes, road.minutes, arrive, arrive >= input.minArriveSoc)
+    }
 
     fun plan(road: Road, candidates: List<Candidate>, input: PlanInput, chosen: Map<Int, Candidate> = emptyMap()): TripPlan {
         val cap = input.capacityKwh.coerceAtLeast(10.0)

@@ -49,15 +49,17 @@ fun tripPoints(g: TripGroup): List<GeoPoint> = buildList {
 
 private var osmReady = false
 
-/** Dark mode: tiles inverted and dimmed so the map sits calmly on the dark sheet. */
-internal val DARK_TILES = android.graphics.ColorMatrixColorFilter(
-    floatArrayOf(
-        -0.75f, 0f, 0f, 0f, 215f,
-        0f, -0.75f, 0f, 0f, 220f,
-        0f, 0f, -0.75f, 0f, 228f,
-        0f, 0f, 0f, 1f, 0f,
-    ),
+/**
+ * Dark mode: tiles inverted and dimmed so the map sits calmly on the dark sheet. The hue is turned
+ * by 180° as well, so woods stay green and water blue; the last column adds a slight blue tint.
+ */
+internal val DARK_MATRIX = floatArrayOf(
+    0.4305f, -1.0725f, -0.108f, 0f, 215f,
+    -0.3195f, -0.3225f, -0.108f, 0f, 220f,
+    -0.3195f, -1.0725f, 0.642f, 0f, 228f,
+    0f, 0f, 0f, 1f, 0f,
 )
+internal val DARK_TILES = android.graphics.ColorMatrixColorFilter(DARK_MATRIX)
 
 /** OpenStreetMap needs a user agent and a place for its tile cache; no account, no key. */
 internal fun setUpOsm(ctx: Context) {

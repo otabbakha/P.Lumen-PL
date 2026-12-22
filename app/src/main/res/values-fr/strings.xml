@@ -600,7 +600,9 @@
     <string name="route_unreachable">Aucune borne rapide à portée sur une partie du trajet. Baissez la réserve ou rechargez davantage.</string>
     <string name="route_failed">Impossible de planifier l\'itinéraire. Vérifiez la connexion et réessayez.</string>
     <string name="route_search_failed">La recherche n\'est pas disponible pour le moment. Vérifiez la connexion.</string>
-    <string name="route_chargers_failed">Itinéraire trouvé, mais impossible de charger les bornes sur le trajet. Le serveur de carte est surchargé, réessayez dans un instant.</string>
+    <string name="route_stops_loading">Recherche des bornes…</string>
+    <string name="route_stops_missing">Arrêts recharge manquants</string>
+    <string name="route_stops_missing_note">La batterie ne suffit pas pour arriver avec votre réserve, et les bornes n\'ont pas pu être chargées. Vous pouvez quand même lancer l\'itinéraire.</string>
     <string name="route_stop_title">Arrêt recharge %1$d</string>
     <string name="route_alternatives">Alternatives</string>
     <string name="route_on_route">sur l\'itinéraire</string>

@@ -600,7 +600,9 @@
     <string name="route_unreachable">Für einen Teil der Strecke ist kein Schnelllader in Reichweite. Senke die Reserve oder lade höher.</string>
     <string name="route_failed">Die Route konnte nicht geplant werden. Prüfe die Verbindung und versuche es noch einmal.</string>
     <string name="route_search_failed">Die Suche ist gerade nicht erreichbar. Prüfe die Verbindung.</string>
-    <string name="route_chargers_failed">Route gefunden, aber die Ladestationen entlang der Strecke konnten nicht geladen werden. Der Kartenserver ist ausgelastet, versuche es gleich noch einmal.</string>
+    <string name="route_stops_loading">Ladestationen werden gesucht …</string>
+    <string name="route_stops_missing">Ladestopps fehlen</string>
+    <string name="route_stops_missing_note">Der Akku reicht nicht, um mit deiner Reserve anzukommen, und die Ladestationen konnten nicht geladen werden. Du kannst die Route trotzdem starten.</string>
     <string name="route_stop_title">Ladestopp %1$d</string>
     <string name="route_alternatives">Alternativen</string>
     <string name="route_on_route">an der Route</string>

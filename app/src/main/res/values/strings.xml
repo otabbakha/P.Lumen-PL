@@ -601,7 +601,9 @@
     <string name="route_unreachable">No fast charger in reach for part of the route. Lower the reserve or charge to a higher level.</string>
     <string name="route_failed">The route could not be planned. Check your connection and try again.</string>
     <string name="route_search_failed">Search is not available right now. Check your connection.</string>
-    <string name="route_chargers_failed">Route found, but the chargers along it could not be loaded. The map server is busy, try again in a moment.</string>
+    <string name="route_stops_loading">Looking for charging stations…</string>
+    <string name="route_stops_missing">Charging stops are missing</string>
+    <string name="route_stops_missing_note">The battery isn\'t enough to arrive with your reserve, and the charging stations couldn\'t be loaded. You can still start the route.</string>
     <string name="route_stop_title">Charging stop %1$d</string>
     <string name="route_alternatives">Alternatives</string>
     <string name="route_on_route">on the route</string>
