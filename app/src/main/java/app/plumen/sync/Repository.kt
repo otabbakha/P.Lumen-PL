@@ -695,7 +695,7 @@ class Repository(
             ChargeGuard.Act.NONE -> Unit
             ChargeGuard.Act.WAKE -> {
                 saveWatch(w.copy(lastWake = now))
-                logGuard(now, s, "wake", send(Command.WAKE))
+                logGuard(now, s, "wake", send(Command.WAKE, background = true))
             }
             ChargeGuard.Act.STOP -> {
                 if (w.stopTries == 2 && settings.value.notifyCharging)
@@ -703,7 +703,7 @@ class Repository(
                 saveWatch(w.copy(stopTries = w.stopTries + 1, lastStopTry = now, stoppedAtSoc = s.soc))
                 val time = holdForLimit(s, w)
                 val sent = time ?: app.plumen.remote.RemoteControl.delayedTime(s)
-                logGuard(now, s, "stop until %02d:%02d".format(java.util.Locale.ROOT, sent.first, sent.second), send(Command.CHARGE_STOP, delayedAt = time))
+                logGuard(now, s, "stop until %02d:%02d".format(java.util.Locale.ROOT, sent.first, sent.second), send(Command.CHARGE_STOP, delayedAt = time, background = true))
             }
         }
         WatchNext(step.delaySec, step.alarmAt, awaitCar = step.act != ChargeGuard.Act.NONE)
@@ -770,7 +770,7 @@ class Repository(
                 soc = s.soc, limit = settings.value.chargeLimit, tries = h.tries, lastTry = h.lastTry))) return
         saveHold(h.copy(tries = h.tries + 1, lastTry = now))
         val time = if (h.hour != null && h.minute != null) h.hour to h.minute else null
-        val r = send(if (h.delayed) Command.CHARGE_STOP else Command.CHARGE_START, delayedAt = time)
+        val r = send(if (h.delayed) Command.CHARGE_STOP else Command.CHARGE_START, delayedAt = time, background = true)
         logGuard(now, s, "restore", r)
         if (r.ok) saveHold(null)
     }
@@ -805,7 +805,7 @@ class Repository(
 
     /** [delayedAt]: new start time (hour, minute) for delayed charging, sent with a charge command. */
     /** [programs]: new preconditioning programs (command JSON) for [Command.PROGRAMS]. */
-    suspend fun send(cmd: Command, delayedAt: Pair<Int, Int>? = null, programs: String? = null): CommandResult {
+    suspend fun send(cmd: Command, delayedAt: Pair<Int, Int>? = null, programs: String? = null, background: Boolean = false): CommandResult {
         val time = delayedAt?.let { (h, m) -> "PT${h}H${m}M" }
         fun applied(s: VehicleStatus) = s.let { if (time != null) it.copy(nextDelayedTime = time) else it }
             .let { if (programs != null) it.copy(programsJson = programs) else it }
@@ -813,7 +813,7 @@ class Repository(
         val vin = vehicle?.vin ?: return CommandResult(false, error = "no_vehicle")
         val status = _status.value?.let(::applied)
         AppLog.add(LogEvent.COMMAND_SENT, AppLog.command(cmd))
-        val r = remote.send(cmd, status, vin)
+        val r = remote.send(cmd, status, vin, background)
         if (r.ok) AppLog.add(LogEvent.COMMAND_ACCEPTED, AppLog.command(cmd))
         else AppLog.add(LogEvent.COMMAND_FAILED, AppLog.command(cmd), when (r.error) {
             "no_answer" -> LogText.NO_ANSWER.arg; "not_ready" -> LogText.NOT_READY.arg; "limit" -> LogText.COMMAND_LIMIT.arg; "rejected" -> LogText.REJECTED.arg

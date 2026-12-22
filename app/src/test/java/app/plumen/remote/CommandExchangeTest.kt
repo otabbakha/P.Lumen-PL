@@ -3,6 +3,7 @@ package app.plumen.remote
 import kotlinx.coroutines.runBlocking
 import org.eclipse.paho.client.mqttv3.MqttException
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -62,6 +63,34 @@ class CommandExchangeTest {
         assertEquals("no_answer", run(null).error)
         assertEquals("refused", run("300").error)
         assertEquals(2, used.size)
+    }
+
+    @Test fun commandIsNotSentTwiceWhenTheAnswerIsLost() {
+        val r = run(RemoteFault(RemoteFault.ANSWER, "code 32109"), "0")
+        assertEquals("no_answer", r.error)
+        assertEquals("MQTT answer: code 32109", r.detail)
+        assertEquals(1, used.size)
+        assertTrue(run(RemoteFault("MQTT send", "code 32104"), "0").ok)
+    }
+
+    @Test fun aNightOfServerErrorsLeavesCodes() {
+        // The refresh token answers with a server error every 5 minutes for 12 hours; each code works.
+        var used = 0
+        var fallbackAt = 0L
+        for (now in 1_000_000L until 1_000_000L + 12 * 3600 step 300) {
+            if (CodeBudget(used, fallbackAt, 0, now).allowsFallback(background = true)) { used++; fallbackAt = now }
+        }
+        assertEquals(4, used)
+        // The user still gets one, but not two in a row.
+        val now = fallbackAt + CodeBudget.PAUSE
+        assertTrue(CodeBudget(used, fallbackAt, 0, now).allowsFallback(background = false))
+        assertFalse(CodeBudget(used, now, 0, now + 60).allowsFallback(background = false))
+    }
+
+    @Test fun noFurtherCodeRightAfterAUselessOne() {
+        assertFalse(CodeBudget(1, 0, failedAt = 5_000, now = 5_060).allowsCode())
+        assertFalse(CodeBudget(1, 0, failedAt = 5_000, now = 5_060).allowsFallback(background = false))
+        assertTrue(CodeBudget(1, 0, failedAt = 5_000, now = 5_000 + CodeBudget.PAUSE).allowsCode())
     }
 
     @Test fun reasonNamesStepAndCodeOnly() {

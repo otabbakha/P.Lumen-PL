@@ -52,6 +52,9 @@ class RemoteControl(
             else -> RemoteBlock.NONE
         }
 
+    /** For the problem report: whether the last connection could ask for smaller packets. */
+    val smallPackets: Boolean? get() = SmallSegments.applied
+
     val codesToday: Int get() = tokens.codesToday
 
     /** Enrolment steps 1 and 2: remember the customer number and have the SMS code sent. */
@@ -73,7 +76,7 @@ class RemoteControl(
                     throw IllegalStateException("Activation refused (${e.message})", e)
                 }
                 store.put(SecureStore.OTP_STATE, AppJson.encodeToString(AuthenticatorState.serializer(), state))
-                store.clear(SecureStore.REMOTE_REJECTED, SecureStore.MQTT)
+                store.clear(SecureStore.REMOTE_REJECTED, SecureStore.MQTT, SecureStore.CODE_FALLBACK_AT, SecureStore.CODE_FAILED_AT)
                 link.closeNow()
                 try {
                     tokens.token(force = true)
@@ -94,7 +97,8 @@ class RemoteControl(
 
     fun disconnect() = link.closeInBackground()
 
-    suspend fun send(cmd: Command, status: VehicleStatus?, vin: String): CommandResult = mutex.withLock {
+    /** [background]: sent by the app itself (charge guard), not by the user. */
+    suspend fun send(cmd: Command, status: VehicleStatus?, vin: String, background: Boolean = false): CommandResult = mutex.withLock {
         withContext(Dispatchers.IO) {
             when (block) {
                 RemoteBlock.NONE -> Unit
@@ -103,7 +107,7 @@ class RemoteControl(
             }
             val customer = store.get(SecureStore.CUSTOMER_ID) ?: return@withContext CommandResult(false, error = "not_ready")
             try {
-                exchange(cmd, status, vin, customer)
+                exchange(cmd, status, vin, customer, background)
             } catch (e: CancellationException) {
                 throw e
             } catch (_: CodeLimitException) {
@@ -123,10 +127,10 @@ class RemoteControl(
     private suspend fun fetchCustomerId(): String =
         api.customerId()?.takeIf { it.isNotBlank() } ?: throw IllegalStateException("No customer number for this account")
 
-    private suspend fun exchange(cmd: Command, status: VehicleStatus?, vin: String, customer: String): CommandResult =
+    private suspend fun exchange(cmd: Command, status: VehicleStatus?, vin: String, customer: String, background: Boolean): CommandResult =
         CommandExchange(
             token = { force ->
-                tokens.token(force).also { if (it.fresh) link.closeNow() } // the open connection uses the old password
+                tokens.token(force, background).also { if (it.fresh) link.closeNow() } // the open connection uses the old password
             },
             request = { token ->
                 val now = Instant.now()

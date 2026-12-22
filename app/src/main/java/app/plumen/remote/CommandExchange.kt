@@ -11,6 +11,9 @@ import java.io.IOException
 /** A command that got stuck on the way to Stellantis: at which [step], and the technical [reason]. */
 internal class RemoteFault(val step: String, val reason: String, cause: Throwable? = null) : IOException("$step: $reason", cause) {
     companion object {
+        /** The connection was lost after the command had been sent. */
+        const val ANSWER = "MQTT answer"
+
         /** Class names and numbers only: messages of other libraries could quote an address or a token. */
         fun reason(e: Throwable?): String {
             val chain = generateSequence(e) { it.cause }.take(6).toList()
@@ -57,6 +60,8 @@ internal class CommandExchange(
                 throw e
             } catch (e: Exception) {
                 close()
+                // The car may have got it already: sending again could sound the horn twice.
+                if (e is RemoteFault && e.step == RemoteFault.ANSWER) return CommandResult(false, error = "no_answer", detail = RemoteFault.describe(e))
                 if (transportRetried) throw if (e is IOException) e else IOException(e)
                 transportRetried = true
                 if (!current.fresh && mayRenew()) current = token(true)
