@@ -25,6 +25,7 @@ import app.plumen.db.Charge
 import app.plumen.db.KeyValue
 import app.plumen.db.Trip
 import app.plumen.db.VehicleAlert
+import app.plumen.domain.CarAlerts
 import app.plumen.domain.ChargeCalc
 import app.plumen.domain.ChargeDedupe
 import app.plumen.domain.ChargeGuard
@@ -88,7 +89,7 @@ data class LimitHold(val plugAt: Long, val delayed: Boolean, val hour: Int? = nu
  * Single source of truth: talks to the cloud, keeps the database up to date and exposes state.
  * Polling cadence (≈ 1/8 of what the HA integration does): parked every 15 min (Android minimum),
  * charging every 2 min (see ChargeGuard); trip history hourly and 15 min after parking;
- * maintenance every 6 h, alerts every 30 min.
+ * maintenance every 6 h, alerts with every background run.
  */
 class Repository(
     private val ctx: Context,
@@ -479,7 +480,7 @@ class Repository(
             runCatching { rightsIfStale() }
             Live.after(ctx, this, prev, new, now)
             if (force || now - (kv("maint_at:$vehicleId")?.toLongOrNull() ?: 0) > 6 * 3600) part(LogText.MAINTENANCE) { refreshMaintenance(now) }
-            if (force || now - (kv("alerts_at:$vehicleId")?.toLongOrNull() ?: 0) > 1800) part(LogText.ALERTS) { refreshAlerts(now) }
+            if (force || now - (kv("alerts_at:$vehicleId")?.toLongOrNull() ?: 0) > 600) part(LogText.ALERTS) { refreshAlerts(now) }
             val parkAt = kv("park_at:$vehicleId")?.toLongOrNull() ?: 0
             val lastImport = kv("import_at:$vehicleId")?.toLongOrNull() ?: 0
             suspend fun lastEnd() = db.trips().since(vehicleId, now - 7 * 86400).mapNotNull { it.endOdo }.maxOrNull()
@@ -707,23 +708,16 @@ class Repository(
         if (!soon) db.kv().delete("maint_notified:$vehicleId")
     }
 
-    /** Alerts: the shape for every model is not known, so this reads them defensively. */
     private suspend fun refreshAlerts(now: Long) {
         val j = api.alerts(vehicleId)
         keepRaw(RawKind.ALERTS, vehicleId, j, now)
         putKv("alerts_at:$vehicleId", now.toString())
-        val list = j.obj("_embedded").arr("alerts") ?: (j as? JsonArray) ?: JsonArray(emptyList())
-        val known = db.alerts().knownKeys(vehicleId).toSet()
-        db.alerts().deactivateAll(vehicleId)
-        list.forEach { x ->
-            val o = x as? JsonObject ?: return@forEach
-            val text = (o.str("message") ?: o.str("label") ?: o.str("description") ?: o.str("type") ?: "Alert").take(140)
-            val key = vehicleId + ":" + (o.str("id") ?: o.str("type") ?: text).take(60)
-            val active = o.bool("active") ?: true
-            db.alerts().upsert(VehicleAlert(key, vehicleId, text, o.str("type").orEmpty(), active,
-                isoToEpoch(o.str("startedAt") ?: o.str("createdAt")), now))
-            if (active && key !in known && settings.value.notifyAlerts)
-                Notifier.show(ctx, Notifier.CH_ALERTS, 1000 + (key.hashCode() and 0xfff), ctx.getString(R.string.notif_alert_title), text)
+        val u = CarAlerts.update(j, vehicleId, db.alerts().all(vehicleId), now)
+        db.alerts().replace(vehicleId, u.alerts)
+        if (settings.value.notifyAlerts) for (a in u.news) {
+            val name = CarAlerts.name(a.type)?.let { ctx.getString(it) } ?: CarAlerts.plain(a.text)
+            Notifier.show(ctx, Notifier.CH_ALERTS, 1000 + (a.key.hashCode() and 0xfff), ctx.getString(R.string.notif_alert_title),
+                if (a.active) name else name + " · " + ctx.getString(R.string.alert_over))
         }
     }
 

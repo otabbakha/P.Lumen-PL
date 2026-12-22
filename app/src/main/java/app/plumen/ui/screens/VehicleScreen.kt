@@ -22,6 +22,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import kotlinx.coroutines.launch
+import app.plumen.domain.CarAlerts
 import app.plumen.domain.ClimateProgram
 import app.plumen.domain.Programs
 import app.plumen.weather.WeatherClient
@@ -109,6 +110,7 @@ fun VehicleScreen(vm: MainViewModel, again: kotlinx.coroutines.flow.Flow<*>, ope
     val remote by vm.remote.collectAsStateWithLifecycle()
     val maint by vm.maintenance.collectAsStateWithLifecycle()
     val alerts by vm.alerts.collectAsStateWithLifecycle()
+    val activeAlerts = alerts.count { it.active }
     val trips by vm.comparableTrips.collectAsStateWithLifecycle()
     val weather by vm.weather.collectAsStateWithLifecycle()
     var sheet by remember { mutableStateOf<VSheet?>(null) }
@@ -329,7 +331,7 @@ fun VehicleScreen(vm: MainViewModel, again: kotlinx.coroutines.flow.Flow<*>, ope
                 valueColor = serviceColor(maint?.km),
             ) { sheet = VSheet.SERVICE }
             Divider()
-            ListRow(Ic.alert, stringResource(R.string.row_alerts), value = if (alerts.isEmpty()) stringResource(R.string.none) else alerts.size.toString(), valueColor = if (alerts.isEmpty()) p.muted else p.red) { sheet = VSheet.ALERTS }
+            ListRow(Ic.alert, stringResource(R.string.row_alerts), value = activeAlerts.let { if (it == 0) stringResource(R.string.none) else it.toString() }, valueColor = if (activeAlerts == 0) p.muted else p.red) { sheet = VSheet.ALERTS }
             Divider()
             ListRow(Ic.gauge, stringResource(R.string.row_odometer), value = Fmt.km(s?.odometerKm), chevron = false)
             if (s?.soh != null) {
@@ -442,8 +444,14 @@ fun VehicleScreen(vm: MainViewModel, again: kotlinx.coroutines.flow.Flow<*>, ope
             }
         }
         VSheet.ALERTS -> Sheet(stringResource(R.string.row_alerts), { sheet = null }) {
-            if (alerts.isEmpty()) Txt(stringResource(R.string.no_alerts), color = p.muted)
-            SheetCard { alerts.forEach { a -> row { ListRow(Ic.alert, a.text, sub = a.since?.let { Fmt.dateTime(it) }, chevron = false) } } }
+            if (alerts.isEmpty()) Txt(stringResource(R.string.no_alerts_today), color = p.muted)
+            else SheetCard {
+                alerts.forEach { a ->
+                    val name = CarAlerts.name(a.type)?.let { stringResource(it) } ?: CarAlerts.plain(a.text)
+                    val over = if (a.active) null else stringResource(R.string.alert_over)
+                    row { ListRow(Ic.alert, name, sub = listOfNotNull(a.since?.let { Fmt.dateTime(it) }, over).joinToString(" · ").ifEmpty { null }, chevron = false) }
+                }
+            }
         }
         null -> Unit
     }

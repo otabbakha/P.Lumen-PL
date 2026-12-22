@@ -27,7 +27,7 @@ import kotlinx.serialization.json.putJsonObject
  * Corrections that are required for correct values (all verified on an e-2008):
  *  - kWh values are reported too small on some vehicles; factor 1.343 (HA integration issue #272).
  *  - SoH: `health.capacity` if present, otherwise `health.resistance`.
- *  - "moving" only counts if the ignition is not "Stop" and the reading is younger than 15 minutes.
+ *  - "moving" only counts as in [driving].
  *  - `battery.voltage` is the 12 V battery state of charge in %, not volts.
  */
 object StatusParser {
@@ -47,7 +47,9 @@ object StatusParser {
         val kinetic = j.obj("kinetic")
         val ignition = j.obj("ignition").str("type").orEmpty()
         val kinAt = isoToEpoch(kinetic.str("createdAt"))
-        val moving = kinetic.bool("moving") == true && ignition != "Stop" && (kinAt == null || now - kinAt < 900)
+        val updatedAt = isoToEpoch(el.str("updatedAt")) ?: isoToEpoch(j.str("updatedAt"))
+        val connected = ch.bool("plugged") == true || ch.str("status") == "InProgress"
+        val moving = driving(kinetic.bool("moving") == true, kinAt, ignition, listOfNotNull(updatedAt, isoToEpoch(j.obj("ignition").str("createdAt"))).maxOrNull(), connected, now)
         val coords = j.obj("lastPosition").obj("geometry").arr("coordinates")
         fun coord(i: Int) = (coords?.getOrNull(i) as? JsonPrimitive)?.contentOrNull?.toDoubleOrNull()
         val ac = j.obj("preconditioning").obj("airConditioning")
@@ -62,7 +64,7 @@ object StatusParser {
 
         return VehicleStatus(
             fetchedAt = now,
-            updatedAt = isoToEpoch(el.str("updatedAt")) ?: isoToEpoch(j.str("updatedAt")),
+            updatedAt = updatedAt,
             powertrain = powertrain,
             soc = el.num("level"),
             rangeElectricKm = el.num("autonomy"),
@@ -93,6 +95,17 @@ object StatusParser {
             adBlueKm = findAdBlue(j),
             doorsLocked = doorsLocked(j),
         )
+    }
+
+    /**
+     * Drives: the car says that it moves, or its ignition is on; at a light or in a traffic jam only
+     * the second holds. A reading older than 15 minutes says nothing, and neither does one of a car
+     * with the cable in. [reportedAt]: the latest report of the car.
+     */
+    fun driving(moving: Boolean, movingAt: Long?, ignition: String, reportedAt: Long?, connected: Boolean, now: Long): Boolean {
+        if (connected || ignition == "Stop") return false
+        fun fresh(t: Long?) = t != null && now - t < 900
+        return moving && (movingAt == null || fresh(movingAt)) || ignition == "StartUp" && (fresh(reportedAt) || fresh(movingAt))
     }
 
     /** The energy values of the battery exactly as reported; null when there are none. */

@@ -145,7 +145,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
     val charges: StateFlow<List<Charge>> = vehicleId.flatMapLatest { repo.db.charges().observe(it) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
-    val alerts: StateFlow<List<VehicleAlert>> = vehicleId.flatMapLatest { repo.db.alerts().observeActive(it) }
+    /** Active ones first, and those of the last day that are over. */
+    val alerts: StateFlow<List<VehicleAlert>> = vehicleId.flatMapLatest { repo.db.alerts().observe(it) }
+        .map { l -> val now = System.currentTimeMillis() / 1000; l.filter { app.plumen.domain.CarAlerts.recent(it, now) } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     private val _refreshing = MutableStateFlow(false)
