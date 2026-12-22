@@ -81,6 +81,21 @@ data class CleanupUi(
     val plan: app.plumen.domain.TripCleanup.Plan? = null,
 )
 
+/** Matching old home charges with evcc: the preview and what the user has ticked. */
+data class MatchUi(
+    val busy: Boolean = true,
+    /** Why there is no preview, or why nothing was changed. */
+    @StringRes val error: Int? = null,
+    val plan: app.plumen.domain.ChargeMatch.Plan? = null,
+    /** Lines without a tick, and lines whose own price is replaced by evcc's (positions in the plan). */
+    val off: Set<Int> = emptySet(),
+    val evccPrice: Set<Int> = emptySet(),
+) {
+    fun result(i: Int): app.plumen.db.Charge = plan!!.rows[i].let { r -> r.evccPrice?.takeIf { i in evccPrice } ?: r.after }
+    /** The ticked lines: the charge as it was (null = new) and as it will be. */
+    val changes: List<Pair<app.plumen.db.Charge?, app.plumen.db.Charge>> get() = plan?.rows.orEmpty().indices.filter { it !in off }.map { plan!!.rows[it].before to result(it) }
+}
+
 data class UpdateUi(
     val checking: Boolean = false,
     val release: AppRelease? = null,
@@ -384,6 +399,82 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 throw e
             } catch (e: Exception) {
                 _cleanup.value = null
+                say(R.string.msg_failed, e.message)
+            }
+        }
+    }
+
+    private val _match = MutableStateFlow<MatchUi?>(null)
+    val match = _match.asStateFlow()
+    /** How many charges were matched just now; shown until the page is left. */
+    private val _matched = MutableStateFlow<Int?>(null)
+    val matched = _matched.asStateFlow()
+
+    /** Asks evcc and shows what would change. Nothing is changed yet. */
+    fun startMatch() {
+        if (_match.value != null) return
+        _matched.value = null
+        _match.value = MatchUi()
+        viewModelScope.launch { prepareMatch() }
+    }
+
+    private suspend fun prepareMatch() {
+        val next = try {
+            val plan = withContext(Dispatchers.IO) { repo.matchPlan() }
+            // What evcc hardly fits is not ticked beforehand.
+            MatchUi(busy = false, plan = plan, off = plan.rows.indices.filter { plan.rows[it].doubt != null }.toSet())
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: java.io.IOException) {
+            MatchUi(busy = false, error = R.string.match_not_home)
+        } catch (e: Exception) {
+            MatchUi(busy = false, error = R.string.match_failed)
+        }
+        // Closed in the meantime: stays closed.
+        if (_match.value != null) _match.value = next
+    }
+
+    fun closeMatch() { if (_match.value?.let { it.busy && it.plan != null } != true) _match.value = null }
+
+    fun leaveMatch() { _matched.value = null }
+
+    fun toggleMatch(i: Int) = editMatch { it.copy(off = if (i in it.off) it.off - i else it.off + i) }
+
+    fun toggleEvccPrice(i: Int) = editMatch { it.copy(evccPrice = if (i in it.evccPrice) it.evccPrice - i else it.evccPrice + i) }
+
+    private fun editMatch(change: (MatchUi) -> MatchUi) { _match.value?.let { if (!it.busy) _match.value = change(it) } }
+
+    /** A checked backup first, then all ticked lines at once. */
+    fun confirmMatch() {
+        val m = _match.value ?: return
+        val changes = m.changes
+        if (m.busy || changes.isEmpty()) return
+        _match.value = m.copy(busy = true, error = null)
+        viewModelScope.launch {
+            try {
+                val copy = backup.writeSafe()
+                check(copy.charges.containsAll(changes.mapNotNull { it.first })) { "backup incomplete" }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _match.value = m.copy(error = R.string.dup_backup_failed)
+                return@launch
+            }
+            loadBackupUi()
+            try {
+                if (withContext(Dispatchers.IO) { repo.applyMatch(changes) }) {
+                    AppLog.add(LogEvent.CHARGES_MATCHED, changes.size.toString())
+                    _match.value = null
+                    _matched.value = changes.size
+                } else {
+                    // A charge changed since the preview: new preview.
+                    _match.value = MatchUi()
+                    prepareMatch()
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _match.value = null
                 say(R.string.msg_failed, e.message)
             }
         }

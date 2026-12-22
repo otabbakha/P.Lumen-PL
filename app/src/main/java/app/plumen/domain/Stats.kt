@@ -212,8 +212,8 @@ object Stats {
 
     /** Temperature bands for "consumption by temperature" (°C, lower bound inclusive). */
     val tempBands: List<Pair<String, ClosedFloatingPointRange<Double>>> = listOf(
-        "<0" to -100.0..-0.000001, "0–5" to 0.0..4.999999, "5–10" to 5.0..9.999999, "10–15" to 10.0..14.999999,
-        "15–20" to 15.0..19.999999, "20–25" to 20.0..24.999999, ">25" to 25.0..100.0,
+        "< 0" to -100.0..-0.000001, "0–10" to 0.0..9.999999, "10–20" to 10.0..19.999999,
+        "20–30" to 20.0..29.999999, "> 30" to 30.0..100.0,
     )
 
     /**

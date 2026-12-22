@@ -257,7 +257,7 @@ class Repository(
     /** Charges that ended before this time come from an older app version; they are never recalculated by the app itself. */
     private suspend fun chargesSince(): Long = kv(CHARGES_SINCE)?.toLongOrNull() ?: (System.currentTimeMillis() / 1000).also { putKv(CHARGES_SINCE, it.toString()) }
 
-    private suspend fun old(c: Charge): Boolean = c.source == null && c.endTs != null && c.endTs <= chargesSince()
+    private suspend fun old(c: Charge): Boolean = app.plumen.domain.ChargeMatch.isOld(c, chargesSince())
 
     private val chargeLock = Mutex()
 
@@ -303,6 +303,42 @@ class Repository(
                 own.filter { it !in taken && it.start >= since && it.end < now - 3600 && it.kwh >= 0.05 }
                     .forEach { dao.insert(ChargeCalc.fromSession(it, vehicleId, home, price)) }
             }
+        }
+    }
+
+    /** What matching the home charges of older app versions with evcc would change. Reads only; throws when evcc cannot be reached. */
+    suspend fun matchPlan(): app.plumen.domain.ChargeMatch.Plan {
+        val vid = vehicleId
+        val sessions = evccClient.sessions(settings.value.evccUrl)
+        val now = System.currentTimeMillis() / 1000
+        val charges = db.charges().all(vid)
+        val from = listOfNotNull(charges.minOfOrNull { it.startTs }, db.trips().all(vid).firstOrNull()?.startTs).minOrNull() ?: now
+        val home = home()
+        val price = homePrice(from, now)
+        return app.plumen.domain.ChargeMatch.plan(
+            charges, sessions, from, chargesSince(), now,
+            atHome = { MyPlaces.atHome(home, it.latitude, it.longitude) }, new = { ChargeCalc.fromSession(it, vid, home, price) }, priceAt = price,
+        )
+    }
+
+    /**
+     * Saves the chosen [changes] of the preview (the charge as it was, null for a new one, and as it
+     * shall be), all or nothing. Returns false without changing anything when one of them is no
+     * longer what the preview showed.
+     */
+    suspend fun applyMatch(changes: List<Pair<Charge?, Charge>>): Boolean = chargeLock.withLock {
+        val now = System.currentTimeMillis() / 1000
+        db.withTransaction {
+            val saved = db.charges().all(vehicleId).filter { it.kind == "charge" }
+            val valid = changes.all { (before, after) ->
+                if (before != null) before in saved
+                else after.vehicleId == vehicleId && saved.none { app.plumen.domain.ChargeMatch.overlaps(it, after.startTs, after.endTs ?: now, now) }
+            }
+            if (!valid) return@withTransaction false
+            changes.forEach { (before, after) ->
+                if (before == null) db.charges().insert(after) else { db.charges().update(after); moveSamples(before, after) }
+            }
+            true
         }
     }
 
