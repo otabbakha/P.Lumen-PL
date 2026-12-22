@@ -872,7 +872,7 @@ FR = {
 'setup_wrong': "Le code SMS ou le code PIN n'est pas correct.",
 'setup_refused': "Activé, mais Stellantis a refusé la connexion de l'application.",
 'setup_no_connection': "Activé, mais il n'y a pas de connexion au service Stellantis.",
-'remote_reset_ask': 'Supprimer la commande à distance\xa0?',
+'remote_reset_ask': 'Supprimer le contrôle à distance\xa0?',
 'remote_reset_text': 'P.Lumen ne pourra plus envoyer de commandes à votre voiture. Pour les utiliser à nouveau, il vous faudra un nouveau code SMS et votre code PIN.',
 'remote_reset_limit': 'Les 6 codes du jour sont épuisés\xa0: une nouvelle configuration ne sera possible qu’après minuit.',
 'setup_no_codes': 'Les 6 codes du jour sont épuisés. Vous pourrez relancer la configuration après minuit.',
