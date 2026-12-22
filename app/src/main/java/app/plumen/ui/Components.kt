@@ -363,6 +363,41 @@ fun PButton(text: String, modifier: Modifier = Modifier, icon: ImageVector? = nu
     }
 }
 
+/** Wide button that folds a part of a card out and in (with [Unfold]). */
+@Composable
+fun FoldButton(text: String, open: Boolean, enabled: Boolean = true, onClick: () -> Unit) {
+    val p = P.c
+    val turn by androidx.compose.animation.core.animateFloatAsState(if (open) 180f else 0f, androidx.compose.animation.core.tween(300), label = "chevron")
+    val shape = RoundedCornerShape(12.dp)
+    val interaction = remember { MutableInteractionSource() }
+    Row(
+        Modifier.fillMaxWidth().height(48.dp).plumenBorder(interaction, open, shape).clip(shape).background(p.surface)
+            .clickable(interaction, null, enabled = enabled, role = Role.Button, onClick = onClick),
+        horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Txt(text, size = 15, weight = FontWeight.Medium)
+        Spacer(Modifier.width(8.dp))
+        Icon(Ic.down, null, tint = p.muted, modifier = Modifier.size(16.dp).graphicsLayer { rotationZ = turn })
+    }
+}
+
+/** Button for something that takes away what is set up: red, with a bin. */
+@Composable
+fun RemoveButton(text: String, modifier: Modifier = Modifier, enabled: Boolean = true, onClick: () -> Unit) {
+    val p = P.c
+    val shape = RoundedCornerShape(12.dp)
+    val color = if (enabled) p.red else p.dim
+    Row(
+        modifier.heightIn(min = 48.dp).border(1.5.dp, if (enabled) p.red.copy(alpha = 0.45f) else p.border, shape).clip(shape).background(p.surface)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick).padding(horizontal = 14.dp),
+        horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(Ic.trash, null, tint = color, modifier = Modifier.size(17.dp))
+        Spacer(Modifier.width(8.dp))
+        Txt(text, size = 14, weight = FontWeight.SemiBold, color = color, maxLines = 1)
+    }
+}
+
 /** Small header button (e.g. PDF / CSV), same border behaviour as [PButton]. */
 @Composable
 fun SmallButton(text: String, icon: ImageVector?, enabled: Boolean = true, onClick: () -> Unit) {

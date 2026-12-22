@@ -869,7 +869,7 @@
     <string name="setup_wrong">Der SMS-Code oder die PIN stimmt nicht.</string>
     <string name="setup_refused">Aktiviert, aber Stellantis hat die Verbindung der App abgelehnt.</string>
     <string name="setup_no_connection">Aktiviert, aber es gibt keine Verbindung zum Stellantis-Dienst.</string>
-    <string name="setup_no_codes">Alle 6 Einmal-Codes für heute sind verbraucht. Du kannst das morgen einrichten. Es wurde nichts geändert.</string>
+    <string name="setup_no_codes">Alle 6 Codes für heute sind verbraucht. Nach Mitternacht kannst du neu einrichten.</string>
     <string name="setup_limit">Aktiviert, aber das Tageslimit ist erreicht. Morgen wieder möglich.</string>
     <string name="setup_check">Verbindungsprüfung</string>
     <string name="rep_activated">Aktiviert</string>

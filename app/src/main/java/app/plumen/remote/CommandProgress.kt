@@ -5,7 +5,8 @@ import androidx.annotation.StringRes
 /** The three steps of a command that the card under the buttons shows. */
 enum class CommandStep { SENT, ACCEPTED, DONE }
 
-enum class StepState { NEXT, ACTIVE, OK, FAILED }
+/** [WAITING]: nobody confirmed it in time, but the car may still do it. */
+enum class StepState { NEXT, ACTIVE, OK, FAILED, WAITING }
 
 /**
  * A running or just finished command. [step] is the one that is under way: SENT until Stellantis
@@ -27,10 +28,26 @@ data class CommandProgress(
 ) {
     val running: Boolean get() = !finished && error == null
 
+    val unconfirmed: Boolean get() = error != null && report?.problem == CommandProblem.UNCONFIRMED
+
+    /** How many steps are confirmed. */
+    val reached: Int get() = if (finished) CommandStep.entries.size else step.ordinal
+
+    /**
+     * What the card draws for a step while it catches up: [at] steps are green, and the next one only
+     * starts once the line to it is [full]. Two confirmations at once then still show one after the other.
+     */
+    fun drawn(of: CommandStep, at: Int, full: Boolean): StepState = when {
+        of.ordinal < at -> StepState.OK
+        of.ordinal > at || !full -> StepState.NEXT
+        at < reached -> StepState.ACTIVE
+        else -> state(of)
+    }
+
     fun state(of: CommandStep): StepState = when {
         finished || of < step -> StepState.OK
         of > step -> StepState.NEXT
-        error != null -> StepState.FAILED
+        error != null -> if (unconfirmed) StepState.WAITING else StepState.FAILED
         else -> StepState.ACTIVE
     }
 

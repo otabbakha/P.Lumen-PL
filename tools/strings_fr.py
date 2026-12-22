@@ -869,7 +869,7 @@ FR = {
 'setup_wrong': "Le code SMS ou le code PIN n'est pas correct.",
 'setup_refused': "Activé, mais Stellantis a refusé la connexion de l'application.",
 'setup_no_connection': "Activé, mais il n'y a pas de connexion au service Stellantis.",
-'setup_no_codes': "Les 6 codes à usage unique du jour sont épuisés. Vous pourrez effectuer la configuration demain. Rien n'a été modifié.",
+'setup_no_codes': 'Les 6 codes du jour sont épuisés. Vous pourrez relancer la configuration après minuit.',
 'setup_limit': 'Activé, mais la limite quotidienne est atteinte. Réessayez demain.',
 'setup_check': 'Vérification de la connexion',
 'rep_activated': 'Activé',

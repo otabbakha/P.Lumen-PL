@@ -43,14 +43,13 @@ import app.plumen.domain.Stats
 import app.plumen.ui.Card
 import app.plumen.ui.Divider
 import app.plumen.ui.Fmt
+import app.plumen.ui.FoldButton
 import app.plumen.ui.Ic
 import app.plumen.ui.ListRow
 import app.plumen.ui.PButton
-import androidx.compose.ui.draw.rotate
 import androidx.compose.runtime.mutableStateMapOf
 import app.plumen.ui.Chip
 import app.plumen.ui.ChipFlow
-import app.plumen.ui.plumenBorder
 import androidx.compose.ui.draw.alpha
 import app.plumen.domain.Pricing
 import app.plumen.ui.MainViewModel
@@ -120,7 +119,7 @@ fun StatsScreen(vm: MainViewModel, again: kotlinx.coroutines.flow.Flow<*>) {
                 }
                 VersusLine(km, null, per100, remember(trips, from, per100) { per100?.let { Stats.versusOwn(trips, from, it, status?.outsideTemp, fuel = true) } })
                 Spacer(Modifier.height(12.dp))
-                MoreButton(moreSince) { moreSince = !moreSince }
+                FoldButton(stringResource(if (moreSince) R.string.less else R.string.more), moreSince) { moreSince = !moreSince }
                 Unfold(moreSince) {
                     Spacer(Modifier.height(4.dp))
                     StatLine(Ic.calendar, stringResource(R.string.refuelled_at), last?.let { Fmt.dateTime(it.startTs) } ?: stringResource(R.string.no_refuel_yet))
@@ -144,7 +143,7 @@ fun StatsScreen(vm: MainViewModel, again: kotlinx.coroutines.flow.Flow<*>) {
                     remember(comparable, from, since.kwhPer100) { since.kwhPer100?.let { Stats.versusOwn(comparable, from, it, status?.outsideTemp, fuel = false) } },
                 )
                 Spacer(Modifier.height(12.dp))
-                MoreButton(moreSince) { moreSince = !moreSince }
+                FoldButton(stringResource(if (moreSince) R.string.less else R.string.more), moreSince) { moreSince = !moreSince }
                 Unfold(moreSince) {
                     Spacer(Modifier.height(4.dp))
                     StatLine(Ic.calendar, stringResource(R.string.charged_at), since.charge?.let { Fmt.dateTime(it.endTs ?: it.startTs) } ?: stringResource(R.string.no_charge_yet))
@@ -207,7 +206,7 @@ fun StatsScreen(vm: MainViewModel, again: kotlinx.coroutines.flow.Flow<*>) {
                 CategoryBar(st.byCategory)
             }
             Spacer(Modifier.height(14.dp))
-            MoreButton(more) { more = !more }
+            FoldButton(stringResource(if (more) R.string.less else R.string.more), more) { more = !more }
             Unfold(more) {
                 Spacer(Modifier.height(4.dp))
                 if (combustion) StatLine(Ic.fuel, stringResource(R.string.fuel_used), Fmt.litres(st.fuelL))
@@ -247,23 +246,6 @@ private fun EstimateSheet(cycles: List<Cycle>, trips: List<app.plumen.db.Trip>, 
         Segmented(listOf(CycleSpan.MONTHS to stringResource(R.string.months), CycleSpan.YEAR to stringResource(R.string.year)), span) { span = it }
         Spacer(Modifier.height(12.dp))
         if (span == CycleSpan.YEAR) CyclesYear(cycles, trips, today, energy) else CyclesMonths(cycles, trips, today, energy)
-    }
-}
-
-/** Wide button that unfolds the rest of a card. */
-@Composable
-private fun MoreButton(open: Boolean, onClick: () -> Unit) {
-    val p = P.c
-    val turn by androidx.compose.animation.core.animateFloatAsState(if (open) 180f else 0f, androidx.compose.animation.core.tween(300), label = "chevron")
-    val shape = RoundedCornerShape(12.dp)
-    val interaction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
-    Row(
-        Modifier.fillMaxWidth().height(48.dp).plumenBorder(interaction, open, shape).clip(shape).background(p.surface).clickable(interaction, null, role = androidx.compose.ui.semantics.Role.Button, onClick = onClick),
-        horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Txt(stringResource(if (open) R.string.less else R.string.more), size = 15, weight = FontWeight.Medium)
-        Spacer(Modifier.width(8.dp))
-        Icon(Ic.down, null, tint = p.muted, modifier = Modifier.size(16.dp).rotate(turn))
     }
 }
 

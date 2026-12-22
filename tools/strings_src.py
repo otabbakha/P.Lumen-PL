@@ -883,7 +883,7 @@ S = {
 "setup_wrong": ('The SMS code or PIN is not correct.', 'Der SMS-Code oder die PIN stimmt nicht.'),
 "setup_refused": ("Activated, but Stellantis refused the app's connection.", 'Aktiviert, aber Stellantis hat die Verbindung der App abgelehnt.'),
 "setup_no_connection": ('Activated, but there is no connection to the Stellantis service.', 'Aktiviert, aber es gibt keine Verbindung zum Stellantis-Dienst.'),
-"setup_no_codes": ('All 6 one-time codes for today are used up. You can set this up tomorrow. Nothing was changed.', 'Alle 6 Einmal-Codes für heute sind verbraucht. Du kannst das morgen einrichten. Es wurde nichts geändert.'),
+"setup_no_codes": ('All 6 codes for today are used. You can set up again after midnight.', 'Alle 6 Codes für heute sind verbraucht. Nach Mitternacht kannst du neu einrichten.'),
 "setup_limit": ('Activated, but the daily limit is reached. Try again tomorrow.', 'Aktiviert, aber das Tageslimit ist erreicht. Morgen wieder möglich.'),
 "setup_check": ('Connection check', 'Verbindungsprüfung'),
 "rep_activated": ('Activated', 'Aktiviert'),

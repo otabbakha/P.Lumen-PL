@@ -820,8 +820,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /** The results belong to the visit of the page; what still runs goes on, and so does the wait for the next SMS. */
     fun leaveSetup() {
+        // The code of an SMS that did its work is used up.
+        if (_sms.value.error != null || _setup.value.phase == SetupPhase.WORKS) _sms.value = SmsUi()
         if (!_setup.value.busy) _setup.value = SetupUi()
-        if (_sms.value.error != null) _sms.value = SmsUi()
     }
 
     /** The last command when it failed; the demo has none. */
