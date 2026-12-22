@@ -87,7 +87,7 @@ import java.io.File
 
 /** Version of the terms the user accepts in the setup; raise it when the terms change. */
 // 5 was already used by 0.3.2-beta.36, so the next change is 6.
-const val TERMS_VERSION = 4
+const val TERMS_VERSION = 6
 
 private enum class Step { SPLASH, WELCOME, CAR, LOGO, TERMS, ACCOUNT, PICTURE, CHARGING, DONE }
 
