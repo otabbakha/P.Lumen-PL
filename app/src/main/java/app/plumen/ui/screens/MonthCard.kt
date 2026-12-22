@@ -1,13 +1,8 @@
 package app.plumen.ui.screens
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -100,11 +95,7 @@ internal fun MonthCard(month: YearMonth, groups: List<TripGroup>, st: PeriodStat
                 Tile(Ic.euro, stringResource(R.string.cost), if (st.hasCost) Fmt.n(st.cost, 2) else "–", "€".takeIf { st.hasCost }, Modifier.weight(1f))
             }
         }
-        AnimatedVisibility(
-            isOpen,
-            enter = expandVertically(tween(350, easing = FastOutSlowInEasing)) + fadeIn(tween(300, delayMillis = 60)),
-            exit = shrinkVertically(tween(300, easing = FastOutSlowInEasing)) + fadeOut(tween(200)),
-        ) { Column(Modifier.padding(start = 10.dp, end = 10.dp, top = 6.dp, bottom = 2.dp)) { weeks() } }
+        app.plumen.ui.Unfold(isOpen) { Column(Modifier.padding(start = 10.dp, end = 10.dp, top = 6.dp, bottom = 2.dp)) { weeks() } }
     }
 }
 

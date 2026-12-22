@@ -473,6 +473,19 @@ fun ListRow(
     }
 }
 
+/** Opens and closes softly, the same everywhere: the card around it grows or shrinks while the content fades. */
+@Composable
+fun Unfold(open: Boolean, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+    val ease = androidx.compose.animation.core.FastOutSlowInEasing
+    androidx.compose.animation.AnimatedVisibility(
+        open, modifier,
+        enter = androidx.compose.animation.expandVertically(androidx.compose.animation.core.tween(350, easing = ease)) +
+            androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(300, delayMillis = 60)),
+        exit = androidx.compose.animation.shrinkVertically(androidx.compose.animation.core.tween(300, easing = ease)) +
+            androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(200)),
+    ) { Column(content = content) }
+}
+
 @Composable
 fun Divider() = Box(Modifier.fillMaxWidth().height(1.dp).background(P.c.border.copy(alpha = 0.6f)))
 

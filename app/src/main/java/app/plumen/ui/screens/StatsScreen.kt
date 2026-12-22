@@ -61,6 +61,7 @@ import app.plumen.ui.Sheet
 import app.plumen.ui.StatTile
 import app.plumen.ui.TileGrid
 import app.plumen.ui.Txt
+import app.plumen.ui.Unfold
 import app.plumen.ui.BottomBarSpace
 import java.time.LocalDate
 
@@ -119,7 +120,7 @@ fun StatsScreen(vm: MainViewModel, again: kotlinx.coroutines.flow.Flow<*>) {
                 VersusLine(km, null, per100, remember(trips, from, per100) { per100?.let { Stats.versusOwn(trips, from, it, status?.outsideTemp, fuel = true) } })
                 Spacer(Modifier.height(12.dp))
                 MoreButton(moreSince) { moreSince = !moreSince }
-                if (moreSince) {
+                Unfold(moreSince) {
                     Spacer(Modifier.height(4.dp))
                     StatLine(Ic.calendar, stringResource(R.string.refuelled_at), last?.let { Fmt.dateTime(it.startTs) } ?: stringResource(R.string.no_refuel_yet))
                     Divider()
@@ -143,7 +144,7 @@ fun StatsScreen(vm: MainViewModel, again: kotlinx.coroutines.flow.Flow<*>) {
                 )
                 Spacer(Modifier.height(12.dp))
                 MoreButton(moreSince) { moreSince = !moreSince }
-                if (moreSince) {
+                Unfold(moreSince) {
                     Spacer(Modifier.height(4.dp))
                     StatLine(Ic.calendar, stringResource(R.string.charged_at), since.charge?.let { Fmt.dateTime(it.endTs ?: it.startTs) } ?: stringResource(R.string.no_charge_yet))
                     Divider()
@@ -206,7 +207,7 @@ fun StatsScreen(vm: MainViewModel, again: kotlinx.coroutines.flow.Flow<*>) {
             }
             Spacer(Modifier.height(14.dp))
             MoreButton(more) { more = !more }
-            if (more) {
+            Unfold(more) {
                 Spacer(Modifier.height(4.dp))
                 if (combustion) StatLine(Ic.fuel, stringResource(R.string.fuel_used), Fmt.litres(st.fuelL))
                 else StatLine(Ic.bolt, stringResource(R.string.kwh_used), Fmt.kwh(st.kwh, 0))
@@ -252,6 +253,7 @@ private fun EstimateSheet(cycles: List<Cycle>, trips: List<app.plumen.db.Trip>, 
 @Composable
 private fun MoreButton(open: Boolean, onClick: () -> Unit) {
     val p = P.c
+    val turn by androidx.compose.animation.core.animateFloatAsState(if (open) 180f else 0f, androidx.compose.animation.core.tween(300), label = "chevron")
     val shape = RoundedCornerShape(12.dp)
     val interaction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
     Row(
@@ -260,7 +262,7 @@ private fun MoreButton(open: Boolean, onClick: () -> Unit) {
     ) {
         Txt(stringResource(if (open) R.string.less else R.string.more), size = 15, weight = FontWeight.Medium)
         Spacer(Modifier.width(8.dp))
-        Icon(Ic.down, null, tint = p.muted, modifier = Modifier.size(16.dp).rotate(if (open) 180f else 0f))
+        Icon(Ic.down, null, tint = p.muted, modifier = Modifier.size(16.dp).rotate(turn))
     }
 }
 
