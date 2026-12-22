@@ -172,13 +172,14 @@ Erst mal umschauen? Wähle **Demo ansehen**, um die App ohne Konto mit Beispield
 
 Stellantis erlaubt nur etwa 6 Einmalcodes pro Tag. P.Lumen nutzt seine Sitzung weiter, deshalb brauchst du im Alltag nur sehr wenige Codes.
 
-Aufwecken und Klima sind an einem Peugeot e-2008 getestet. Laden starten und stoppen sowie das Ladelimit sind am Auto noch nicht getestet. Andere Modelle und Marken sind ungetestet.
+Aufwecken und Klima sind an einem Peugeot e-2008 getestet. Laden starten und stoppen, das Ladelimit, Hupe, Licht und Schlösser sind am Auto noch nicht getestet. Andere Modelle und Marken sind ungetestet.
 
 ## Gut zu wissen
 
 - **Akku-Optimierung.** Damit P.Lumen im Hintergrund das Laden prüfen und dich benachrichtigen kann, nimm es von der Akku-Optimierung aus (*Einstellungen → Benachrichtigungen*).
 - **Fernsteuerung in manchen Netzen.** Manche VPNs und Netzwerke blockieren die Verbindung, die die Fernsteuerung nutzt. Ein Wechsel zwischen WLAN und mobilen Daten hilft meistens.
 - **Autobilder** werden während der Nutzung aus deinem eigenen Konto geladen. Die App enthält keine Markenlogos.
+- **Fahrzeugwarnungen.** An dem getesteten e-2008 hat Stellantis bisher keine Warnungen geliefert. Verlass dich deshalb nicht auf P.Lumen, sondern achte immer auf die Meldungen in deinem Auto.
 - **Marken.** Peugeot wird jeden Tag getestet. Citroën, DS, Opel und Vauxhall nutzen denselben Stellantis-Dienst und sollten ebenfalls funktionieren, wir suchen aber noch Tester. Bitte sag uns, wie es mit deinem Auto läuft. Fiat, Jeep, Alfa Romeo und andere Marken mit Uconnect laufen über ein anderes System und werden nicht unterstützt.
 
 ## Feedback

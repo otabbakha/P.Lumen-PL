@@ -172,13 +172,14 @@ Want to look around first? Choose **Try the demo** to see the app with sample da
 
 Stellantis allows only about 6 one-time codes per day. P.Lumen reuses its session, so normal use needs very few codes.
 
-Waking the car and climate have been tested on a Peugeot e-2008. Starting and stopping charging and the charge limit have not been tested on a car yet. Other models and brands are untested.
+Waking the car and climate have been tested on a Peugeot e-2008. Starting and stopping charging, the charge limit, horn, lights and locks have not been tested on a car yet. Other models and brands are untested.
 
 ## Good to know
 
 - **Battery optimisation.** So that P.Lumen can check the charge and notify you in the background, allow it to ignore battery optimisation (*Settings → Notifications*).
 - **Remote commands on some networks.** Some VPNs and networks block the connection that remote commands use. Switching between Wi-Fi and mobile data usually helps.
 - **Car pictures** are loaded from your own account while the app runs. The app contains no brand logos.
+- **Vehicle alerts.** On the e-2008 we tested, Stellantis has not delivered any alerts yet, so don't rely on P.Lumen for warnings. Always follow the messages in your car.
 - **Brands.** Peugeot is tested every day. Citroën, DS, Opel and Vauxhall use the same Stellantis service and should work too, but we are still looking for testers. Please tell us how it works with your car. Fiat, Jeep, Alfa Romeo and other brands that use Uconnect run on a different system and are not supported.
 
 ## Feedback
