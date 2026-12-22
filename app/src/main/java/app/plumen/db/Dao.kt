@@ -97,6 +97,9 @@ interface KvDao {
     @Query("SELECT value FROM kv WHERE `key` = :key")
     suspend fun get(key: String): String?
 
+    @Query("SELECT * FROM kv WHERE substr(`key`, 1, length(:start)) = :start")
+    suspend fun startingWith(start: String): List<KeyValue>
+
     @Query("SELECT value FROM kv WHERE `key` = :key")
     fun observe(key: String): Flow<String?>
 

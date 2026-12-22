@@ -65,6 +65,7 @@ import app.plumen.remote.RemoteBlock
 import app.plumen.ui.Card
 import app.plumen.ui.Chip
 import app.plumen.domain.Powertrain
+import app.plumen.domain.RawKind
 import app.plumen.ui.Divider
 import app.plumen.ui.Field
 import app.plumen.ui.Fmt
@@ -91,12 +92,23 @@ import java.io.File
 
 /** [parent]: the page that going back leads to (null = the menu). */
 enum class SettingsPage(val title: Int, val parent: SettingsPage? = null) {
-    CONNECTION(R.string.set_connection), REMOTE(R.string.set_remote), CLOUD(R.string.set_cloud),
-    VEHICLE(R.string.set_vehicle), WEATHER(R.string.weather), PRICES(R.string.set_prices), BATTERY(R.string.set_battery),
-    NOTIFICATIONS(R.string.set_notifications), APP(R.string.set_app), UPDATES(R.string.set_updates), ABOUT(R.string.set_about),
-    BACKUP(R.string.set_backup), SECURITY(R.string.set_security), ANDROID_AUTO(R.string.set_android_auto),
-    PLACES(R.string.set_places),
-    CLOUD_TRIPS(R.string.tab_trips, CLOUD),
+    CONNECTION(R.string.set_connection), VEHICLE(R.string.set_vehicle), PRICES(R.string.set_prices),
+    NOTIFICATIONS(R.string.set_notifications), MAP(R.string.set_map), SECURITY(R.string.set_security_backup),
+    APP(R.string.set_app), ABOUT(R.string.set_about), ADVANCED(R.string.set_advanced),
+    CLOUD(R.string.set_cloud, ADVANCED),
+    /** The stored answers of one kind; its title is the kind (see [MainViewModel.rawKind]). */
+    RAW(R.string.set_cloud, CLOUD),
+
+    // Pages of older versions. An update installed while one of them was open restores it by name.
+    REMOTE(R.string.set_remote), WEATHER(R.string.weather), BATTERY(R.string.set_advanced), UPDATES(R.string.set_updates),
+    BACKUP(R.string.set_backup), ANDROID_AUTO(R.string.set_android_auto), PLACES(R.string.set_places), CLOUD_TRIPS(R.string.tab_trips);
+
+    /** The page that has the content of an old one now, otherwise the page itself. */
+    val current: SettingsPage get() = when (this) {
+        REMOTE -> CONNECTION; WEATHER -> VEHICLE; BATTERY -> ADVANCED; UPDATES -> ABOUT
+        BACKUP -> SECURITY; ANDROID_AUTO -> APP; PLACES -> MAP; CLOUD_TRIPS -> CLOUD
+        else -> this
+    }
 }
 
 /**
@@ -197,25 +209,33 @@ private fun PageContent(vm: MainViewModel, current: SettingsPage, navigate: (Set
     Row(Modifier.padding(top = 18.dp, bottom = 14.dp).clickable { navigate(current.parent) }, verticalAlignment = Alignment.CenterVertically) {
         Icon(Ic.back, stringResource(R.string.back), tint = p.muted, modifier = Modifier.size(24.dp))
         Spacer(Modifier.width(8.dp))
-        Txt(stringResource(current.title), size = 22, weight = FontWeight.SemiBold)
+        val kind by vm.rawKind.collectAsStateWithLifecycle()
+        Txt(stringResource(if (current == SettingsPage.RAW) kind.title else current.title), size = 22, weight = FontWeight.SemiBold, maxLines = 1)
     }
     when (current) {
         SettingsPage.CONNECTION -> ConnectionPage(vm)
-        SettingsPage.REMOTE -> RemotePage(vm)
-        SettingsPage.CLOUD -> CloudPage(vm) { navigate(it) }
-        SettingsPage.CLOUD_TRIPS -> RawTripsPage(vm)
         SettingsPage.VEHICLE -> VehiclePage(vm)
-        SettingsPage.WEATHER -> { val st by vm.settings.collectAsStateWithLifecycle(); WeatherSettings(vm, st) }
         SettingsPage.PRICES -> PricesPage(vm) { navigate(it) }
-        SettingsPage.BATTERY -> BatteryPage(vm)
         SettingsPage.NOTIFICATIONS -> NotificationsPage(vm)
-        SettingsPage.APP -> AppPage(vm)
-        SettingsPage.UPDATES -> UpdatesPage(vm)
+        SettingsPage.MAP -> PlacesPage(vm)
+        SettingsPage.SECURITY -> {
+            SectionLabel(stringResource(R.string.set_security))
+            SecurityPage(vm)
+            Spacer(Modifier.height(20.dp))
+            SectionLabel(stringResource(R.string.set_backup))
+            BackupPage(vm)
+        }
+        SettingsPage.APP -> {
+            AppPage(vm)
+            Spacer(Modifier.height(20.dp))
+            SectionLabel(stringResource(R.string.set_android_auto))
+            AndroidAutoPage(vm) { navigate(it) }
+        }
         SettingsPage.ABOUT -> AboutPage(vm)
-        SettingsPage.BACKUP -> BackupPage(vm)
-        SettingsPage.SECURITY -> SecurityPage(vm)
-        SettingsPage.ANDROID_AUTO -> AndroidAutoPage(vm) { navigate(it) }
-        SettingsPage.PLACES -> PlacesPage(vm)
+        SettingsPage.ADVANCED -> AdvancedPage(vm) { navigate(it) }
+        SettingsPage.CLOUD -> CloudPage(vm) { navigate(it) }
+        SettingsPage.RAW -> RawPage(vm)
+        else -> Unit // never shown, see SettingsPage.current
     }
     BottomBarSpace()
 }
@@ -237,21 +257,10 @@ private fun SettingsMenu(vm: MainViewModel, navigate: (SettingsPage) -> Unit) {
             Ic.link, stringResource(R.string.set_connection),
             value = stringResource(when (login) { LoginState.OK -> R.string.connected; LoginState.EXPIRED -> R.string.expired; LoginState.NONE -> R.string.not_connected }),
             valueColor = when (login) { LoginState.OK -> p.green; LoginState.EXPIRED -> p.red; LoginState.NONE -> p.muted },
+            sub = stringResource(R.string.set_connection_sub, remoteState(remote.block).lowercase()),
         ) { navigate(SettingsPage.CONNECTION) }
         Divider()
-        ListRow(
-            Ic.remote, stringResource(R.string.set_remote),
-            value = stringResource(when (remote.block) { RemoteBlock.NONE -> R.string.ready; RemoteBlock.REJECTED -> R.string.rejected; else -> R.string.not_set_up }),
-            valueColor = when (remote.block) { RemoteBlock.NONE -> p.green; RemoteBlock.REJECTED -> p.red; else -> p.muted },
-        ) { navigate(SettingsPage.REMOTE) }
-        Divider()
-        ListRow(Ic.cloud, stringResource(R.string.set_cloud)) { navigate(SettingsPage.CLOUD) }
-    }
-    Spacer(Modifier.height(12.dp))
-    Card(padding = 8.dp) {
-        ListRow(Ic.image, stringResource(R.string.set_vehicle)) { navigate(SettingsPage.VEHICLE) }
-        Divider()
-        ListRow(Ic.cloudSun, stringResource(R.string.weather), value = if (s.weatherOn) s.weatherPlace.ifEmpty { stringResource(R.string.weather_choose_place) } else stringResource(R.string.off)) { navigate(SettingsPage.WEATHER) }
+        ListRow(Ic.image, stringResource(R.string.set_vehicle), sub = stringResource(R.string.set_vehicle_sub)) { navigate(SettingsPage.VEHICLE) }
         Divider()
         val ev by vm.repo.evcc.collectAsStateWithLifecycle()
         ListRow(Ic.euro, stringResource(R.string.set_prices), value = if (s.evccOn) {
@@ -263,36 +272,31 @@ private fun SettingsMenu(vm: MainViewModel, navigate: (SettingsPage) -> Unit) {
             PriceMode.DYNAMIC -> stringResource(R.string.price_dynamic)
         }) { navigate(SettingsPage.PRICES) }
         Divider()
-        ListRow(Ic.battery, stringResource(R.string.set_battery)) { navigate(SettingsPage.BATTERY) }
-        Divider()
         ListRow(Ic.bell, stringResource(R.string.set_notifications)) { navigate(SettingsPage.NOTIFICATIONS) }
         Divider()
-        ListRow(Ic.car, stringResource(R.string.set_android_auto)) { navigate(SettingsPage.ANDROID_AUTO) }
+        ListRow(Ic.map, stringResource(R.string.set_map), sub = stringResource(R.string.set_places)) { navigate(SettingsPage.MAP) }
         Divider()
-        ListRow(Ic.shield, stringResource(R.string.set_security), value = stringResource(if (s.lockMode == LockMode.OFF) R.string.off else R.string.on)) { navigate(SettingsPage.SECURITY) }
+        ListRow(Ic.shield, stringResource(R.string.set_security_backup), value = stringResource(if (s.lockMode == LockMode.OFF) R.string.off else R.string.on)) { navigate(SettingsPage.SECURITY) }
         Divider()
-        ListRow(Ic.archive, stringResource(R.string.set_backup)) { navigate(SettingsPage.BACKUP) }
-        Divider()
-        ListRow(Ic.sliders, stringResource(R.string.set_app)) { navigate(SettingsPage.APP) }
+        ListRow(Ic.sliders, stringResource(R.string.set_app), sub = stringResource(R.string.set_app_sub)) { navigate(SettingsPage.APP) }
         Divider()
         val upd by vm.updateUi.collectAsStateWithLifecycle()
         ListRow(
-            Ic.download, stringResource(R.string.set_updates),
-            value = if (upd.release != null) stringResource(R.string.update_available) else BuildConfig.VERSION_NAME,
-            valueColor = if (upd.release != null) p.gold else p.muted,
-        ) { navigate(SettingsPage.UPDATES) }
-    }
-    Spacer(Modifier.height(16.dp))
-    SectionLabel(stringResource(R.string.set_map))
-    Card(padding = 8.dp) {
-        val places by vm.places.collectAsStateWithLifecycle()
-        ListRow(Ic.pin, stringResource(R.string.set_places), value = places.size.takeIf { it > 0 }?.toString()) { navigate(SettingsPage.PLACES) }
+            Ic.info, stringResource(R.string.set_about), sub = stringResource(R.string.set_about_sub),
+            value = if (upd.release != null) stringResource(R.string.update_available) else null, valueColor = p.gold,
+        ) { navigate(SettingsPage.ABOUT) }
     }
     Spacer(Modifier.height(12.dp))
     Card(padding = 8.dp) {
-        ListRow(Ic.info, stringResource(R.string.set_about)) { navigate(SettingsPage.ABOUT) }
+        ListRow(Ic.wrench, stringResource(R.string.set_advanced), sub = stringResource(R.string.set_advanced_sub)) { navigate(SettingsPage.ADVANCED) }
     }
 }
+
+@Composable
+private fun remoteState(b: RemoteBlock): String = stringResource(when (b) {
+    RemoteBlock.NONE -> R.string.ready; RemoteBlock.REJECTED -> R.string.rejected
+    RemoteBlock.NOT_CONNECTED -> R.string.not_connected; RemoteBlock.NOT_SET_UP -> R.string.not_set_up
+})
 
 // ---------------- account connection ----------------
 
@@ -320,11 +324,9 @@ internal fun CountryPicker(vm: MainViewModel) {
 @Composable
 private fun ConnectionPage(vm: MainViewModel) {
     val p = P.c
-    val ctx = LocalContext.current
     val login by vm.loginState.collectAsStateWithLifecycle()
+    // The country shown below follows the settings.
     val s by vm.settings.collectAsStateWithLifecycle()
-    val refreshing by vm.refreshing.collectAsStateWithLifecycle()
-    var code by remember { mutableStateOf("") }
 
     Card {
         KeyValueLine(stringResource(R.string.state), stringResource(when (login) { LoginState.OK -> R.string.connected; LoginState.EXPIRED -> R.string.expired; LoginState.NONE -> R.string.not_connected }))
@@ -342,7 +344,23 @@ private fun ConnectionPage(vm: MainViewModel) {
     } else {
         Txt(stringResource(R.string.country_change_note), size = 12, color = p.dim, modifier = Modifier.padding(top = 6.dp, start = 4.dp))
     }
-    Spacer(Modifier.height(14.dp))
+    // Signed in, remote control matters more than signing in again.
+    if (login == LoginState.OK) RemoteSection(vm)
+    LoginSteps(vm)
+    if (login != LoginState.OK) RemoteSection(vm)
+    if (login != LoginState.NONE) {
+        Spacer(Modifier.height(14.dp))
+        PButton(stringResource(R.string.disconnect), Modifier.fillMaxWidth()) { vm.disconnect() }
+    }
+}
+
+@Composable
+private fun LoginSteps(vm: MainViewModel) {
+    val p = P.c
+    val ctx = LocalContext.current
+    val refreshing by vm.refreshing.collectAsStateWithLifecycle()
+    var code by remember { mutableStateOf("") }
+    Spacer(Modifier.height(20.dp))
     SectionLabel(stringResource(R.string.login_steps))
     Card {
         Txt(stringResource(R.string.login_step1, vm.repo.auth.chosenBrand.appName), size = 14, color = p.muted)
@@ -361,20 +379,12 @@ private fun ConnectionPage(vm: MainViewModel) {
         Spacer(Modifier.height(8.dp))
         Txt(stringResource(R.string.login_note, vm.repo.auth.chosenBrand.appName), size = 12, color = p.dim)
     }
-    if (login != LoginState.NONE) {
-        Spacer(Modifier.height(14.dp))
-        PButton(stringResource(R.string.disconnect), Modifier.fillMaxWidth()) { vm.disconnect() }
-    }
-    Spacer(Modifier.height(14.dp))
-    Card(padding = 8.dp) {
-        ToggleRow(stringResource(R.string.demo_mode), stringResource(R.string.demo_mode_sub), s.demo) { vm.setDemo(it) }
-    }
 }
 
 // ---------------- remote control (SMS + PIN) ----------------
 
 @Composable
-private fun RemotePage(vm: MainViewModel) {
+private fun RemoteSection(vm: MainViewModel) {
     val p = P.c
     val remote by vm.remote.collectAsStateWithLifecycle()
     val login by vm.loginState.collectAsStateWithLifecycle()
@@ -382,11 +392,10 @@ private fun RemotePage(vm: MainViewModel) {
     var pin by remember { mutableStateOf("") }
     LaunchedEffect(Unit) { vm.updateRemoteInfo() }
 
+    Spacer(Modifier.height(20.dp))
+    SectionLabel(stringResource(R.string.set_remote))
     Card {
-        KeyValueLine(stringResource(R.string.state), stringResource(when (remote.block) {
-            RemoteBlock.NONE -> R.string.ready; RemoteBlock.REJECTED -> R.string.rejected
-            RemoteBlock.NOT_CONNECTED -> R.string.not_connected; RemoteBlock.NOT_SET_UP -> R.string.not_set_up
-        }))
+        KeyValueLine(stringResource(R.string.state), remoteState(remote.block))
         KeyValueLine(stringResource(R.string.codes_today), "${remote.codesToday} / 6")
         Txt(stringResource(R.string.remote_explain), size = 12, color = p.dim, modifier = Modifier.padding(top = 6.dp))
     }
@@ -434,61 +443,19 @@ private fun RemotePage(vm: MainViewModel) {
 
 @Composable
 private fun CloudPage(vm: MainViewModel, open: (SettingsPage) -> Unit) {
-    val p = P.c
-    val ctx = LocalContext.current
-    val s by vm.settings.collectAsStateWithLifecycle()
-    val vid = s.selectedVehicleId
-    val keys = listOf(
-        R.string.cloud_status to "raw:status:$vid",
-        R.string.cloud_maintenance to "maintenance:$vid",
-        R.string.cloud_vehicles to "vehicles",
-        R.string.cloud_import to "import_result:$vid",
-        R.string.cloud_last_command to "last_command",
-    )
-    var shown by remember { mutableStateOf<Pair<String, String?>?>(null) }
-    var loadKey by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(loadKey) { loadKey?.let { k -> shown = k to vm.raw(k) } }
-
-    Txt(stringResource(R.string.cloud_explain), size = 13, color = p.muted)
+    Txt(stringResource(R.string.cloud_explain), size = 13, color = P.c.muted)
     Spacer(Modifier.height(12.dp))
-    RawDays(vm) { open(SettingsPage.CLOUD_TRIPS) }
+    RawDays(vm)
     Card(padding = 8.dp) {
-        keys.forEachIndexed { i, (label, key) ->
+        val counts = rawCounts(vm)
+        RawKind.entries.forEachIndexed { i, k ->
             if (i > 0) Divider()
-            ListRow(Ic.cloud, stringResource(label), value = if (shown?.first == key) stringResource(R.string.selected) else null) { loadKey = key }
-            if (i == 0) {
-                Divider()
-                ListRow(Ic.cloud, stringResource(R.string.tab_trips)) { vm.rawDayOnly.value = false; open(SettingsPage.CLOUD_TRIPS) }
-            }
+            ListRow(k.icon, stringResource(k.title), value = counts[k]?.toString() ?: "0") { vm.openRaw(k); open(SettingsPage.RAW) }
         }
     }
     Spacer(Modifier.height(12.dp))
     val importing by vm.refreshing.collectAsStateWithLifecycle()
     PButton(stringResource(R.string.import_history), Modifier.fillMaxWidth(), icon = Ic.download, enabled = !importing) { vm.importTrips() }
-    // Only while there is something it can remove.
-    val trips by vm.trips.collectAsStateWithLifecycle()
-    val doubles = remember(trips) { app.plumen.domain.TripCleanup.plan(trips).delete.size }
-    if (doubles > 0) {
-        Spacer(Modifier.height(10.dp))
-        PButton(stringResource(R.string.dup_title) + " · " + doubles, Modifier.fillMaxWidth(), icon = Ic.layers, enabled = !importing) { vm.startCleanup() }
-    }
-    val cleanup by vm.cleanup.collectAsStateWithLifecycle()
-    cleanup?.let { CleanupSheet(it, vm) }
-    shown?.let { (key, value) ->
-        Spacer(Modifier.height(12.dp))
-        Card {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Txt(key, size = 12, color = p.dim, modifier = Modifier.weight(1f))
-                Icon(Ic.copy, stringResource(R.string.copy), tint = p.muted, modifier = Modifier.size(22.dp).clickable { copyText(ctx, key, value.orEmpty()) })
-            }
-            Spacer(Modifier.height(8.dp))
-            androidx.compose.material3.Text(
-                value?.let { pretty(it) } ?: stringResource(R.string.no_data),
-                fontFamily = FontFamily.Monospace, fontSize = 11.sp, color = p.muted,
-                modifier = Modifier.horizontalScroll(rememberScrollState()),
-            )
-        }
-    }
 }
 
 internal fun pretty(raw: String): String = runCatching {
@@ -584,6 +551,9 @@ private fun VehiclePage(vm: MainViewModel) {
             PButton(stringResource(R.string.show_again), Modifier.fillMaxWidth().padding(bottom = 6.dp), icon = Ic.refresh) { vm.showHornAndLights() }
         }
     }
+    Spacer(Modifier.height(20.dp))
+    SectionLabel(stringResource(R.string.weather))
+    WeatherSettings(vm, s)
 }
 
 // ---------------- prices ----------------
@@ -672,7 +642,7 @@ private fun PricesPage(vm: MainViewModel, open: (SettingsPage) -> Unit) {
     if (homeSet) HintLine(Ic.home, stringResource(R.string.price_home_note))
     else {
         Spacer(Modifier.height(10.dp))
-        Card(padding = 8.dp) { ListRow(Ic.home, stringResource(R.string.price_set_home)) { open(SettingsPage.PLACES) } }
+        Card(padding = 8.dp) { ListRow(Ic.home, stringResource(R.string.price_set_home)) { open(SettingsPage.MAP) } }
     }
     Spacer(Modifier.height(16.dp))
     SectionLabel(stringResource(R.string.on_the_road))
@@ -718,36 +688,80 @@ private fun HintLine(icon: androidx.compose.ui.graphics.vector.ImageVector, text
     }
 }
 
-// ---------------- battery & energy ----------------
+// ---------------- advanced ----------------
 
+private enum class AdvSheet { KWH, BATTERY, MERGE }
+
+/** Everything that hardly anyone changes: energy values, cloud data, help. */
 @Composable
-private fun BatteryPage(vm: MainViewModel) {
-    val p = P.c
+private fun AdvancedPage(vm: MainViewModel, open: (SettingsPage) -> Unit) {
     val s by vm.settings.collectAsStateWithLifecycle()
     val status by vm.status.collectAsStateWithLifecycle()
-    var kwh by remember { mutableStateOf(if (s.batteryKwh > 0) Fmt.n(s.batteryKwh, 1) else "") }
+    val busy by vm.refreshing.collectAsStateWithLifecycle()
+    var sheet by remember { mutableStateOf<AdvSheet?>(null) }
 
-    SectionLabel(stringResource(R.string.kwh_correction))
-    Segmented(
-        listOf(KwhCorrection.AUTOMATIC to stringResource(R.string.automatic), KwhCorrection.ON to stringResource(R.string.on), KwhCorrection.OFF to stringResource(R.string.off)),
-        s.kwhCorrection,
-    ) { v -> vm.update { it.copy(kwhCorrection = v) } }
-    Txt(stringResource(R.string.kwh_correction_note), size = 12, color = p.dim, modifier = Modifier.padding(top = 6.dp))
-    Spacer(Modifier.height(16.dp))
-    app.plumen.ui.LimitSlider(stringResource(R.string.charge_limit), s.chargeLimit) { v -> vm.update { it.copy(chargeLimit = v) } }
-    Txt(stringResource(R.string.charge_limit_hint), size = 12, color = p.dim, modifier = Modifier.padding(top = 6.dp))
-    Spacer(Modifier.height(16.dp))
-    SectionLabel(stringResource(R.string.battery_size))
-    Card {
-        Field(kwh, { v -> kwh = v; vm.update { it.copy(batteryKwh = num(v) ?: 0.0) } }, stringResource(R.string.battery_size_field), number = true)
-        Spacer(Modifier.height(8.dp))
-        Txt(stringResource(R.string.battery_size_note, Fmt.kwh(status?.energyCapacityKwh)), size = 12, color = p.dim)
+    SectionLabel(stringResource(R.string.energy))
+    Card(padding = 8.dp) {
+        ListRow(Ic.bolt, stringResource(R.string.kwh_correction), value = stringResource(when (s.kwhCorrection) {
+            KwhCorrection.AUTOMATIC -> R.string.automatic; KwhCorrection.ON -> R.string.on; KwhCorrection.OFF -> R.string.off
+        })) { sheet = AdvSheet.KWH }
+        Divider()
+        ListRow(Ic.battery, stringResource(R.string.battery_size), value = Fmt.kwh(s.batteryKwh.takeIf { it > 0 } ?: status?.energyCapacityKwh)) { sheet = AdvSheet.BATTERY }
+        Divider()
+        ListRow(Ic.trips, stringResource(R.string.merge_trips), value = if (s.mergePauseMinutes == 0) stringResource(R.string.off) else s.mergePauseMinutes.toString()) { sheet = AdvSheet.MERGE }
     }
-    Spacer(Modifier.height(16.dp))
-    SectionLabel(stringResource(R.string.merge_trips))
-    Segmented(listOf(0 to stringResource(R.string.off), 5 to "5", 15 to "15", 30 to "30", 45 to "45"), s.mergePauseMinutes, fit = true) { v -> vm.update { it.copy(mergePauseMinutes = v) } }
-    Txt(stringResource(R.string.merge_trips_note), size = 12, color = p.dim, modifier = Modifier.padding(top = 6.dp))
+    Spacer(Modifier.height(14.dp))
+    SectionLabel(stringResource(R.string.adv_data))
+    Card(padding = 8.dp) {
+        ListRow(Ic.cloud, stringResource(R.string.set_cloud)) { open(SettingsPage.CLOUD) }
+        // Only while there is something it can remove.
+        val trips by vm.trips.collectAsStateWithLifecycle()
+        val doubles = remember(trips) { app.plumen.domain.TripCleanup.plan(trips).delete.size }
+        if (doubles > 0) {
+            Divider()
+            ListRow(Ic.layers, stringResource(R.string.dup_title), value = doubles.toString()) { if (!busy) vm.startCleanup() }
+        }
+    }
+    val cleanup by vm.cleanup.collectAsStateWithLifecycle()
+    cleanup?.let { CleanupSheet(it, vm) }
+    Spacer(Modifier.height(14.dp))
+    SectionLabel(stringResource(R.string.adv_help))
+    Card(padding = 8.dp) {
+        val log by app.plumen.core.AppLog.version.collectAsStateWithLifecycle()
+        var crashed by remember { mutableStateOf(false) }
+        LaunchedEffect(log) {
+            crashed = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { app.plumen.core.AppLog.read().any { it.event == app.plumen.core.LogEvent.CRASH } }
+        }
+        if (crashed) {
+            ListRow(Ic.bug, stringResource(R.string.last_crash), sub = stringResource(R.string.last_crash_sub)) { vm.appLog.value = app.plumen.core.LogLevel.ERROR }
+            Divider()
+        }
+        ToggleRow(stringResource(R.string.demo_mode), stringResource(R.string.demo_mode_sub), s.demo) { vm.setDemo(it) }
+    }
+
+    when (sheet) {
+        AdvSheet.KWH -> Sheet(stringResource(R.string.kwh_correction), { sheet = null }) {
+            Segmented(
+                listOf(KwhCorrection.AUTOMATIC to stringResource(R.string.automatic), KwhCorrection.ON to stringResource(R.string.on), KwhCorrection.OFF to stringResource(R.string.off)),
+                s.kwhCorrection,
+            ) { v -> vm.update { it.copy(kwhCorrection = v) } }
+            SheetNote(stringResource(R.string.kwh_correction_note))
+        }
+        AdvSheet.BATTERY -> Sheet(stringResource(R.string.battery_size), { sheet = null }) {
+            var kwh by remember { mutableStateOf(if (s.batteryKwh > 0) Fmt.n(s.batteryKwh, 1) else "") }
+            Field(kwh, { v -> kwh = v; vm.update { it.copy(batteryKwh = num(v) ?: 0.0) } }, stringResource(R.string.battery_size_field), number = true)
+            SheetNote(stringResource(R.string.battery_size_note, Fmt.kwh(status?.energyCapacityKwh)))
+        }
+        AdvSheet.MERGE -> Sheet(stringResource(R.string.merge_trips), { sheet = null }) {
+            Segmented(listOf(0 to stringResource(R.string.off), 5 to "5", 15 to "15", 30 to "30", 45 to "45"), s.mergePauseMinutes, fit = true) { v -> vm.update { it.copy(mergePauseMinutes = v) } }
+            SheetNote(stringResource(R.string.merge_trips_note))
+        }
+        null -> Unit
+    }
 }
+
+@Composable
+private fun SheetNote(text: String) = Txt(text, size = 12, color = P.c.dim, modifier = Modifier.padding(start = 4.dp, top = 10.dp, end = 4.dp))
 
 // ---------------- notifications ----------------
 
@@ -974,7 +988,6 @@ private fun UpdatesPage(vm: MainViewModel) {
     val u by vm.updateUi.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { if (u.release == null && !u.upToDate) vm.checkUpdate() }
 
-    SectionLabel(stringResource(R.string.installed))
     Card(padding = 8.dp) {
         ListRow(null, stringResource(R.string.version), value = BuildConfig.VERSION_NAME, chevron = false)
         Divider()
@@ -1040,7 +1053,11 @@ private fun AboutPage(vm: MainViewModel) {
         Spacer(Modifier.height(10.dp))
         Txt(stringResource(R.string.about_license), size = 13, color = p.muted)
     }
-    Spacer(Modifier.height(14.dp))
+    Spacer(Modifier.height(20.dp))
+    SectionLabel(stringResource(R.string.set_updates))
+    UpdatesPage(vm)
+    Spacer(Modifier.height(20.dp))
+    SectionLabel(stringResource(R.string.set_support))
     val ctxR = LocalContext.current
     var support by remember { mutableStateOf(false) }
     var legal by remember { mutableStateOf(false) }
@@ -1063,27 +1080,6 @@ private fun AboutPage(vm: MainViewModel) {
     }
     if (support) SupportSheet { support = false }
     if (legal) LegalSheet { legal = false }
-    val ctx = LocalContext.current
-    var crash by remember { mutableStateOf(app.plumen.core.CrashLog.read(ctx)) }
-    crash?.let { text ->
-        Spacer(Modifier.height(14.dp))
-        SectionLabel(stringResource(R.string.last_crash))
-        Card {
-            Txt(stringResource(R.string.last_crash_sub), size = 13, color = p.muted)
-            Spacer(Modifier.height(8.dp))
-            Txt(text.lines().take(8).joinToString("\n"), size = 11, color = p.dim, maxLines = 8)
-            Spacer(Modifier.height(12.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                PButton(stringResource(R.string.copy), Modifier.weight(1f), icon = Ic.copy) {
-                    val cm = ctx.getSystemService(android.content.ClipboardManager::class.java)
-                    cm.setPrimaryClip(android.content.ClipData.newPlainText("P.Lumen crash", text))
-                }
-                PButton(stringResource(R.string.clear), Modifier.weight(1f), icon = Ic.close) {
-                    app.plumen.core.CrashLog.clear(ctx); crash = null
-                }
-            }
-        }
-    }
 }
 
 private fun num(v: String): Double? = v.trim().replace(',', '.').toDoubleOrNull()?.takeIf { it >= 0 }

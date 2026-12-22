@@ -1,13 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Tokens, keys and the trip database never leave the device. -->
+<!-- Tokens, keys, the trip database and all files (raw answers, app log, crash report) never leave the device. -->
 <data-extraction-rules>
     <cloud-backup>
         <exclude domain="root" />
+        <exclude domain="file" />
+        <exclude domain="external" />
         <exclude domain="database" />
         <exclude domain="sharedpref" />
     </cloud-backup>
     <device-transfer>
         <exclude domain="root" />
+        <exclude domain="file" />
+        <exclude domain="external" />
         <exclude domain="database" />
         <exclude domain="sharedpref" />
     </device-transfer>

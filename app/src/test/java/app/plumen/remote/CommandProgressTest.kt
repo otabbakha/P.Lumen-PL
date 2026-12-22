@@ -1,0 +1,30 @@
+package app.plumen.remote
+
+import app.plumen.remote.StepState.ACTIVE
+import app.plumen.remote.StepState.FAILED
+import app.plumen.remote.StepState.NEXT
+import app.plumen.remote.StepState.OK
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class CommandProgressTest {
+    private val c = CommandProgress(1, Command.CLIMATE_ON)
+    private fun states(p: CommandProgress) = CommandStep.entries.map { p.state(it) }
+
+    @Test fun stepsFollowEachOther() {
+        assertEquals(listOf(ACTIVE, NEXT, NEXT), states(c))
+        assertEquals(listOf(OK, ACTIVE, NEXT), states(c.copy(step = CommandStep.ACCEPTED)))
+        assertEquals(listOf(OK, OK, ACTIVE), states(c.copy(step = CommandStep.DONE)))
+        assertEquals(listOf(OK, OK, OK), states(c.copy(step = CommandStep.ACCEPTED, finished = true)))
+    }
+
+    @Test fun failsWhereItStopped() {
+        fun after(r: CommandResult) = states(c.copy(step = CommandProgress.failedAt(r), error = 1))
+        // Nothing came back from the car, or it refused.
+        assertEquals(listOf(OK, FAILED, NEXT), after(CommandResult(false, error = "no_answer")))
+        assertEquals(listOf(OK, FAILED, NEXT), after(CommandResult(false, "500", "vehicle_error")))
+        // It never got as far as the car.
+        for (r in listOf(CommandResult(false, error = "network"), CommandResult(false, error = "limit"), CommandResult(false, "400", "rejected")))
+            assertEquals(listOf(FAILED, NEXT, NEXT), after(r))
+    }
+}

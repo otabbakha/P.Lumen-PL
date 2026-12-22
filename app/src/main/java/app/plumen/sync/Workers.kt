@@ -12,6 +12,9 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import app.plumen.PLumenApp
 import app.plumen.R
+import app.plumen.core.AppLog
+import app.plumen.core.LogEvent
+import app.plumen.core.LogText
 import app.plumen.data.SecureStore
 import java.util.concurrent.TimeUnit
 
@@ -19,12 +22,9 @@ import java.util.concurrent.TimeUnit
 class PollWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, params) {
     override suspend fun doWork(): Result {
         val repo = (applicationContext as PLumenApp).repository
+        AppLog.add(LogEvent.BACKGROUND_RUN, LogText.EVERY_15_MIN.arg)
         // Reads the status; plugged in, it also guards the charge limit and wakes a silent car.
         Scheduler.chargeWatchNext(applicationContext, repo.chargeWatchTick())
-        // After a planned departure: put the car's own delayed charging back.
-        runCatching { repo.finishDeparture() }
-        // Away from Home: the plan rests and must not hold back charging there.
-        runCatching { repo.restDepartureAway() }
         return Result.success()
     }
 }
@@ -33,6 +33,7 @@ class PollWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, 
 class ChargeWatchWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, params) {
     override suspend fun doWork(): Result {
         val repo = (applicationContext as PLumenApp).repository
+        AppLog.add(LogEvent.BACKGROUND_RUN, LogText.PLUGGED_IN.arg)
         var next = repo.chargeWatchTick()
         // After a command, wait here for the car's answer: with the phone asleep, a new job could come hours later.
         var rounds = 0

@@ -23,6 +23,7 @@ import app.plumen.domain.ClimateProgram
 import app.plumen.domain.Programs
 import app.plumen.weather.WeatherClient
 import app.plumen.ui.Chip
+import app.plumen.ui.CommandCard
 import app.plumen.ui.ChipFlow
 import app.plumen.ui.LevelIcon
 import app.plumen.ui.VehicleImage
@@ -79,7 +80,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.intOrNull
 import java.io.File
 
-private enum class VSheet { VEHICLES, LOCATION, DEPART, CLIMATE, CHARGING, SERVICE, ALERTS, WEATHER }
+private enum class VSheet { VEHICLES, LOCATION, CLIMATE, CHARGING, SERVICE, ALERTS, WEATHER }
 
 @Composable
 fun VehicleScreen(vm: MainViewModel, again: kotlinx.coroutines.flow.Flow<*>, openSettings: (SettingsPage) -> Unit) {
@@ -93,7 +94,7 @@ fun VehicleScreen(vm: MainViewModel, again: kotlinx.coroutines.flow.Flow<*>, ope
     val hidden = MainViewModel.hidden(settings, missing)
     val hold by vm.repo.limitHold.collectAsStateWithLifecycle()
     val busy by vm.busy.collectAsStateWithLifecycle()
-    val phase by vm.phase.collectAsStateWithLifecycle()
+    val command by vm.command.collectAsStateWithLifecycle()
     val refreshing by vm.refreshing.collectAsStateWithLifecycle()
     val remote by vm.remote.collectAsStateWithLifecycle()
     val maint by vm.maintenance.collectAsStateWithLifecycle()
@@ -101,8 +102,6 @@ fun VehicleScreen(vm: MainViewModel, again: kotlinx.coroutines.flow.Flow<*>, ope
     val trips by vm.trips.collectAsStateWithLifecycle()
     val weather by vm.weather.collectAsStateWithLifecycle()
     var sheet by remember { mutableStateOf<VSheet?>(null) }
-    val departure by vm.departure.collectAsStateWithLifecycle()
-    androidx.compose.runtime.LaunchedEffect(Unit) { vm.loadDeparture() }
     val openReq by vm.openRequest.collectAsStateWithLifecycle()
     androidx.compose.runtime.LaunchedEffect(openReq) {
         if (openReq == "location") { sheet = VSheet.LOCATION; vm.consumeOpen() }
@@ -115,7 +114,7 @@ fun VehicleScreen(vm: MainViewModel, again: kotlinx.coroutines.flow.Flow<*>, ope
     // Car buttons need the network; offline they are grey like before setup.
     val ready = remote.block == RemoteBlock.NONE
     val net = online || settings.demo
-    val needSetup: () -> Unit = { openSettings(SettingsPage.REMOTE) }
+    val needSetup: () -> Unit = { openSettings(SettingsPage.CONNECTION) }
 
     val scroll = rememberScrollState()
     app.plumen.ui.ScrollUpOn(again, scroll)
@@ -255,23 +254,23 @@ fun VehicleScreen(vm: MainViewModel, again: kotlinx.coroutines.flow.Flow<*>, ope
         val actions = buildList<@Composable () -> Unit> {
             if (electric) {
                 val on = s?.preconditioning == true
-                add { RoundAction(Ic.fan, stringResource(if (on) R.string.action_climate_running else R.string.action_climate), selected = on, enabled = ready && net, busy = busy == Command.CLIMATE_ON || busy == Command.CLIMATE_OFF, anim = app.plumen.ui.ActionAnim.SPIN) {
+                add { RoundAction(Ic.fan, stringResource(if (on) R.string.action_climate_running else R.string.action_climate), selected = on, enabled = ready && net, busy = busy == Command.CLIMATE_ON || busy == Command.CLIMATE_OFF, blocked = busy != null, anim = app.plumen.ui.ActionAnim.SPIN) {
                     vm.send(if (on) Command.CLIMATE_OFF else Command.CLIMATE_ON)
                 } }
                 val charging = s?.charging == true
-                add { RoundAction(Ic.bolt, stringResource(if (charging) R.string.state_charging else R.string.action_charge), selected = charging, enabled = ready && net && (s?.plugged == true || charging), busy = busy == Command.CHARGE_START || busy == Command.CHARGE_STOP, anim = app.plumen.ui.ActionAnim.BREATHE) {
+                add { RoundAction(Ic.bolt, stringResource(if (charging) R.string.state_charging else R.string.action_charge), selected = charging, enabled = ready && net && (s?.plugged == true || charging), busy = busy == Command.CHARGE_START || busy == Command.CHARGE_STOP, blocked = busy != null, anim = app.plumen.ui.ActionAnim.BREATHE) {
                     vm.send(if (charging) Command.CHARGE_STOP else Command.CHARGE_START)
                 } }
-                add { RoundAction(Ic.remote, stringResource(R.string.action_wake), enabled = ready && net, busy = busy == Command.WAKE, anim = app.plumen.ui.ActionAnim.RISE) { vm.send(Command.WAKE) } }
+                add { RoundAction(Ic.remote, stringResource(R.string.action_wake), enabled = ready && net, busy = busy == Command.WAKE, blocked = busy != null, anim = app.plumen.ui.ActionAnim.RISE) { vm.send(Command.WAKE) } }
             }
             if (s?.doorsLocked != null && "DOORS" !in hidden) {
                 val locked = s.doorsLocked == true
-                add { RoundAction(if (locked) Ic.lock else Ic.unlock, stringResource(if (locked) R.string.action_locked else R.string.action_unlocked), selected = !locked, enabled = ready && net, busy = busy == Command.LOCK || busy == Command.UNLOCK) {
+                add { RoundAction(if (locked) Ic.lock else Ic.unlock, stringResource(if (locked) R.string.action_locked else R.string.action_unlocked), selected = !locked, enabled = ready && net, busy = busy == Command.LOCK || busy == Command.UNLOCK, blocked = busy != null) {
                     vm.send(if (locked) Command.UNLOCK else Command.LOCK)
                 } }
             }
-            if (s != null && "HORN" !in hidden) add { RoundAction(Ic.horn, stringResource(R.string.action_horn), enabled = ready && net, busy = busy == Command.HORN, anim = app.plumen.ui.ActionAnim.SOUND) { vm.send(Command.HORN) } }
-            if (s != null && "LIGHTS" !in hidden) add { RoundAction(Ic.lights, stringResource(R.string.action_lights), enabled = ready && net, busy = busy == Command.LIGHTS, anim = app.plumen.ui.ActionAnim.BEAM) { vm.send(Command.LIGHTS) } }
+            if (s != null && "HORN" !in hidden) add { RoundAction(Ic.horn, stringResource(R.string.action_horn), enabled = ready && net, busy = busy == Command.HORN, blocked = busy != null, anim = app.plumen.ui.ActionAnim.SOUND) { vm.send(Command.HORN) } }
+            if (s != null && "LIGHTS" !in hidden) add { RoundAction(Ic.lights, stringResource(R.string.action_lights), enabled = ready && net, busy = busy == Command.LIGHTS, blocked = busy != null, anim = app.plumen.ui.ActionAnim.BEAM) { vm.send(Command.LIGHTS) } }
         }
         // Up to five per row, always spread evenly over the full width (three supported → three across).
         actions.chunked(5).forEachIndexed { i, rowItems ->
@@ -280,14 +279,10 @@ fun VehicleScreen(vm: MainViewModel, again: kotlinx.coroutines.flow.Flow<*>, ope
                 rowItems.forEach { it() }
             }
         }
-        // Where the running command is, so a tap never looks like nothing happened.
-        phase?.let { ph ->
-            Spacer(Modifier.height(10.dp))
-            Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                DotSpinner(14.dp, p.gold)
-                Spacer(Modifier.width(8.dp))
-                Txt(stringResource(if (ph == app.plumen.remote.CommandPhase.SENDING) R.string.cmd_phase_sending else R.string.cmd_phase_waiting), size = 12, color = p.dim)
-            }
+        // How far the last command is, so a tap never looks like nothing happened.
+        command?.let { c ->
+            Spacer(Modifier.height(16.dp))
+            CommandCard(c, canRetry = ready && net) { vm.retryCommand() }
         }
         if (remote.block != RemoteBlock.NONE && login == LoginState.OK) {
             Spacer(Modifier.height(8.dp))
@@ -305,20 +300,6 @@ fun VehicleScreen(vm: MainViewModel, again: kotlinx.coroutines.flow.Flow<*>, ope
             val atHome = app.plumen.domain.MyPlaces.atHome(app.plumen.domain.MyPlaces.home(places), s?.latitude, s?.longitude)
             if (s?.latitude != null) {
                 ListRow(Ic.pin, stringResource(R.string.row_location), value = stringResource(if (atHome == true) R.string.place_home else R.string.show)) { sheet = VSheet.LOCATION }
-                Divider()
-            }
-            if (electric) {
-                // Plan departure charges at Home: away from Home the row rests. A saved plan stays
-                // and can still be opened (to see or delete it).
-                if (atHome == false && departure == null) ListRow(
-                    Ic.calendar, stringResource(R.string.row_depart), value = stringResource(R.string.depart_only_home),
-                    sub = stringResource(R.string.depart_only_home_sub), valueColor = P.c.dim, chevron = false, dimmed = true,
-                )
-                else ListRow(
-                    Ic.calendar, stringResource(R.string.row_depart),
-                    value = departure?.let { departLabel(it.departTs) } ?: stringResource(R.string.off),
-                    sub = if (atHome == false) stringResource(R.string.depart_resting) else null,
-                ) { sheet = VSheet.DEPART }
                 Divider()
             }
             if (electric) {
@@ -375,11 +356,6 @@ fun VehicleScreen(vm: MainViewModel, again: kotlinx.coroutines.flow.Flow<*>, ope
                 saved = Programs.parse(s?.programsJson), ready = ready, busy = busy == Command.PROGRAMS,
                 onSetup = { sheet = null; needSetup() },
             ) { list -> vm.savePrograms(Programs.toJson(list)) { } }
-        }
-        VSheet.DEPART -> {
-            val places by vm.places.collectAsStateWithLifecycle()
-            val away = app.plumen.domain.MyPlaces.atHome(app.plumen.domain.MyPlaces.home(places), s?.latitude, s?.longitude) == false
-            DepartSheet(vm, ready, needSetup, away) { sheet = null }
         }
         VSheet.WEATHER -> Sheet(stringResource(R.string.weather), { sheet = null }) {
             WeatherSettings(vm, settings)

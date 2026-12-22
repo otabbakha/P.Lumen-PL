@@ -102,7 +102,7 @@ private fun Screen.sendCommand(cmd: Command) {
         CarToast.makeText(ctx, ctx.getString(msg, r?.code ?: r?.error ?: ""), CarToast.LENGTH_LONG).show()
         // Look again a little later, when the car has had time to act.
         kotlinx.coroutines.delay(20_000)
-        withContext(Dispatchers.IO) { runCatching { repo.refresh(force = true) } }
+        withContext(Dispatchers.IO) { runCatching { repo.refresh(force = true, why = app.plumen.core.LogText.COMMAND) } }
     }
 }
 
@@ -112,7 +112,7 @@ class StatusScreen(ctx: CarContext) : Screen(ctx) {
 
     init {
         lifecycleScope.launch { repeatOnLifecycle(Lifecycle.State.STARTED) { repo.status.collect { invalidate() } } }
-        lifecycleScope.launch { withContext(Dispatchers.IO) { runCatching { repo.refresh() } } }
+        lifecycleScope.launch { withContext(Dispatchers.IO) { runCatching { repo.refresh(why = app.plumen.core.LogText.CAR) } } }
     }
 
     override fun onGetTemplate(): Template {

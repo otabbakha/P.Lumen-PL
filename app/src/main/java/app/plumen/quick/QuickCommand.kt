@@ -6,6 +6,7 @@ import android.widget.Toast
 import app.plumen.MainActivity
 import app.plumen.PLumenApp
 import app.plumen.R
+import app.plumen.core.LogText
 import app.plumen.remote.Command
 import app.plumen.sync.Scheduler
 import kotlinx.coroutines.Dispatchers
@@ -33,7 +34,7 @@ object QuickCommand {
             val r = app.repository.send(cmd)
             if (r.ok && (cmd == Command.CHARGE_START || cmd == Command.WAKE)) Scheduler.startChargeWatch(ctx, 90)
             withContext(Dispatchers.Main) { say(ctx, if (r.ok) R.string.msg_command_ok else R.string.msg_command_failed) }
-            runCatching { app.repository.refresh() }
+            runCatching { app.repository.refresh(why = LogText.COMMAND) }
         }
     }
 

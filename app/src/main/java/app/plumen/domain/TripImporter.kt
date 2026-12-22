@@ -1,6 +1,7 @@
 package app.plumen.domain
 
 import app.plumen.api.StellantisApi
+import app.plumen.core.LogText
 import app.plumen.core.arr
 import app.plumen.core.el
 import app.plumen.core.isoToEpoch
@@ -291,6 +292,14 @@ class TripImporter(private val trips: TripDao, private val page: suspend (vehicl
                 ?: end?.takeIf { duration > 0 }?.let { it - duration }
                 ?: isoToEpoch(o.str("createdAt")) ?: return null
             return start to (end ?: (start + duration))
+        }
+
+        /** Why [parse] cannot use an entry; null when it can. */
+        fun unusable(raw: JsonElement): LogText? = when {
+            raw !is JsonObject || times(raw) == null -> LogText.NO_START
+            raw.num("distance") == null -> LogText.NO_DISTANCE
+            raw.num("distance")!! < 0.1 -> LogText.TOO_SHORT
+            else -> null
         }
 
         /** Parses one entry of the trip history. Returns null for unusable entries. */

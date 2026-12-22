@@ -74,9 +74,8 @@
         <!-- Charge limit: the check that must not be missed while the phone sleeps. -->
         <receiver android:name=".sync.ChargeAlarmReceiver" android:exported="false" />
 
-        <!-- Planned departure: alarms for charging and climate, set again after a restart. -->
-        <receiver android:name=".sync.DepartReceiver" android:exported="false" />
-        <receiver android:name=".sync.DepartBootReceiver" android:exported="true">
+        <!-- Charge limit: goes on after a restart or an update. -->
+        <receiver android:name=".sync.BootReceiver" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />

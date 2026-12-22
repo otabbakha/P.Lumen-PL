@@ -10,6 +10,8 @@ import android.provider.OpenableColumns
 import androidx.room.withTransaction
 import app.plumen.BuildConfig
 import app.plumen.core.AppJson
+import app.plumen.core.AppLog
+import app.plumen.core.LogEvent
 import app.plumen.db.AppDatabase
 import app.plumen.db.Charge
 import app.plumen.db.KeyValue
@@ -76,7 +78,16 @@ class Backup(private val ctx: Context, private val db: AppDatabase, private val 
         "p-lumen-" + SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).format(Date(now)) + ".plumen"
 
     /** Writes a backup to [uri] (a document the user picked) and returns its summary. */
-    suspend fun write(uri: Uri): BackupInfo = info(writeFile(uri))
+    suspend fun write(uri: Uri): BackupInfo = info(logged(uri) { writeFile(uri) })
+
+    private suspend fun <T> logged(uri: Uri, block: suspend () -> T): T = try {
+        block().also { AppLog.add(LogEvent.BACKUP_SAVED, displayName(uri) ?: fileName()) }
+    } catch (e: kotlinx.coroutines.CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        AppLog.add(LogEvent.BACKUP_FAILED, AppLog.reason(e))
+        throw e
+    }
 
     private suspend fun writeFile(uri: Uri): BackupFile = withContext(Dispatchers.IO) {
         val dao = db.backup()
@@ -108,12 +119,12 @@ class Backup(private val ctx: Context, private val db: AppDatabase, private val 
         folder?.let { f -> runCatching { safeCopy(create(Uri.parse(f), name), name, folderName) }.getOrNull() } ?: safeCopy(downloads(name), name, "Download")
     }
 
-    private suspend fun safeCopy(uri: Uri, name: String, place: String?): SafeCopy {
+    private suspend fun safeCopy(uri: Uri, name: String, place: String?): SafeCopy = logged(uri) {
         try {
             val written = writeFile(uri)
             val copy = read(uri)
             if (copy.trips.size != written.trips.size || copy.trips.toSet() != written.trips.toSet()) throw IOException("backup incomplete")
-            return SafeCopy(listOfNotNull(place, displayName(uri) ?: name).joinToString("/"), written.created, copy.trips.toSet())
+            SafeCopy(listOfNotNull(place, displayName(uri) ?: name).joinToString("/"), written.created, copy.trips.toSet())
         } catch (e: Exception) {
             // No half backup is left behind.
             runCatching { if (DocumentsContract.isDocumentUri(ctx, uri)) DocumentsContract.deleteDocument(ctx.contentResolver, uri) else ctx.contentResolver.delete(uri, null, null) }

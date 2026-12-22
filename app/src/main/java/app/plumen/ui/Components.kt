@@ -239,6 +239,8 @@ enum class ActionAnim { NONE, SPIN, BREATHE, RISE, SOUND, BEAM }
 @Composable
 fun RoundAction(
     icon: ImageVector, label: String, selected: Boolean = false, enabled: Boolean = true, busy: Boolean = false,
+    /** Another command is running: dimmed and not tappable until it is through. */
+    blocked: Boolean = false,
     anim: ActionAnim = ActionAnim.NONE, onClick: () -> Unit,
 ) {
     val p = P.c
@@ -256,7 +258,7 @@ fun RoundAction(
     val tint by androidx.compose.animation.animateColorAsState(
         when { lit -> p.active; enabled -> p.text; else -> p.dim }, tween(250), label = "tint",
     )
-    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(66.dp)) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(66.dp).alpha(if (blocked && !busy) 0.38f else 1f)) {
         Box(
             Modifier
                 .size(54.dp)
@@ -264,7 +266,7 @@ fun RoundAction(
                 .border(BorderStroke(1.5.dp, ring), CircleShape)
                 .clip(CircleShape)
                 .background(p.surface)
-                .clickable(interaction, null, enabled = enabled && !busy, role = Role.Button, onClick = onClick),
+                .clickable(interaction, null, enabled = enabled && !busy && !blocked, role = Role.Button, onClick = onClick),
             contentAlignment = Alignment.Center,
         ) {
             // Icon: turns and shrinks away during the first ~60 %, comes back the same way.

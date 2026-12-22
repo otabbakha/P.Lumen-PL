@@ -45,8 +45,10 @@ class StellantisApi(private val auth: StellantisAuth) {
         return r.json ?: JsonObject(emptyMap())
     }
 
-    suspend fun vehicles(): List<VehicleInfo> {
+    /** [onRaw] gets the answer as it came. */
+    suspend fun vehicles(onRaw: suspend (JsonElement) -> Unit = {}): List<VehicleInfo> {
         val j = getJson("/vehicles")
+        onRaw(j)
         val list = j.obj("_embedded").arr("vehicles") ?: JsonArray(emptyList())
         return list.mapNotNull { v ->
             val o = v as? JsonObject ?: return@mapNotNull null
