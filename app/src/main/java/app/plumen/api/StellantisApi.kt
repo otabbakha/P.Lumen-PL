@@ -16,6 +16,9 @@ data class VehicleInfo(
     val pictures: List<String>,
 )
 
+/** [renewed]: the sign-in of the account was refused first and renewed for it. */
+class RemoteAnswer(val result: HttpResult, val renewed: Boolean)
+
 /** Read-only Connected Car v4 API plus the endpoints the remote-control setup needs. */
 class StellantisApi(private val auth: StellantisAuth) {
     private val base = "https://api.groupe-psa.com/connectedcar/v4/user"
@@ -87,10 +90,10 @@ class StellantisApi(private val auth: StellantisAuth) {
      * Remote-access (MQTT) token by one-time code or by refresh token. A 401 is about the sign-in of
      * the account, not about the code: try once more with a new one before calling it a refusal.
      */
-    suspend fun remoteAccessToken(body: String): HttpResult {
+    suspend fun remoteAccessToken(body: String): RemoteAnswer {
         val r = Http.postJson(withQuery(remoteToken), headers(), body)
-        if (r.code != 401) return r
-        val renewed = try { headers(force = true) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { return r }
-        return Http.postJson(withQuery(remoteToken), renewed, body)
+        if (r.code != 401) return RemoteAnswer(r, false)
+        val renewed = try { headers(force = true) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { return RemoteAnswer(r, false) }
+        return RemoteAnswer(Http.postJson(withQuery(remoteToken), renewed, body), true)
     }
 }

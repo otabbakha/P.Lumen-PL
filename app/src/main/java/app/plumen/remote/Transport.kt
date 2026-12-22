@@ -40,11 +40,22 @@ class CodeLimitException : Exception("limit")
 /** Stellantis refused the enrolment or the tokens. [message]: step and technical reason, shown in the details. */
 class RemoteRejectedException(message: String) : Exception(message)
 
-/** Status and the error name of an answer, such as "HTTP 400 · invalid_grant"; never its free text. */
-internal fun refusal(code: Int, error: String?): String =
-    listOfNotNull("HTTP $code", error?.takeIf { Regex("[a-z_]{3,40}|[0-9]{3,6}").matches(it) }).joinToString(" · ")
+/** Known explanations next to an error name. Any other text is left out: it could repeat something secret. */
+private val KNOWN_TEXTS = listOf("grant is invalid", "The provided access grant is invalid, expired, or revoked.")
 
-private fun refusal(r: HttpResult) = refusal(r.code, r.obj?.str("error") ?: r.obj?.str("code"))
+/** Status and the error name of an answer, such as "HTTP 400 · invalid_grant"; of its text only [KNOWN_TEXTS]. */
+internal fun refusal(code: Int, error: String?, text: String? = null): String =
+    listOfNotNull(
+        "HTTP $code",
+        error?.takeIf { Regex("[a-z_]{3,40}|[0-9]{3,6}").matches(it) },
+        KNOWN_TEXTS.firstOrNull { it.trimEnd('.').equals(text?.trim()?.trimEnd('.'), ignoreCase = true) },
+    ).joinToString(" · ")
+
+private fun refusal(r: HttpResult) = refusal(r.code, r.obj?.str("error") ?: r.obj?.str("code"), r.obj?.str("error_description"))
+
+/** The reason of a refused one-time code with how it was made: tells an unusable code from an account that is refused. */
+internal fun codeRefusal(refusal: String, note: String, triesToday: Int, renewed: Boolean): String =
+    listOfNotNull("one-time sign-in: $refusal", note, "try $triesToday of ${TokenProvider.DAILY_CODES} today", if (renewed) "account sign-in renewed" else null).joinToString(" · ")
 
 /** Cached remote access token and refresh token (epoch seconds), stored as JSON under [SecureStore.MQTT]. */
 @Serializable
@@ -53,7 +64,17 @@ internal data class TokenCache(
     val accessUntil: Long = 0,
     val refresh: String? = null,
     val refreshUntil: Long = 0,
-)
+) {
+    /**
+     * Whether the refresh token should be used now so that it does not run out. Other clients have seen it
+     * refused after about a day, and then only a new one-time code helps.
+     */
+    fun renewalDue(now: Long): Boolean = refresh != null && now < refreshUntil && now >= refreshUntil - TokenProvider.REFRESH_LIFETIME + RENEW_EVERY
+
+    companion object {
+        const val RENEW_EVERY = 8 * 3600L
+    }
+}
 
 /**
  * Decides when a one-time code may be used, so that a night of server errors does not take all
@@ -108,7 +129,7 @@ internal class TokenProvider(
         val refresh = cache.refresh
         if (refresh != null && now < cache.refreshUntil) {
             val body = buildJsonObject { put("grant_type", "refresh_token"); put("refresh_token", refresh) }.toString()
-            val r = remoteStep("sign-in") { api.remoteAccessToken(body) }
+            val r = remoteStep("sign-in") { api.remoteAccessToken(body) }.result
             accept(r.code, r.obj?.str("access_token"), r.obj?.str("expires_in"), r.obj?.str("refresh_token"), cache)
                 ?.let { return@withContext RemoteToken(it, true) }
             if (r.code in REJECT_CODES) {
@@ -124,17 +145,32 @@ internal class TokenProvider(
         }
 
         if (!budget().allowsCode()) throw RemoteFault("one-time access", "paused after a server error")
-        val code = remoteStep("one-time access") { newCode() }
-        val body = buildJsonObject { put("grant_type", "password"); put("password", code) }.toString()
-        val r = remoteStep("one-time sign-in") { api.remoteAccessToken(body) }
+        val made = remoteStep("one-time access") { newCode() }
+        val body = buildJsonObject { put("grant_type", "password"); put("password", made.code) }.toString()
+        val answer = remoteStep("one-time sign-in") { api.remoteAccessToken(body) }
+        val r = answer.result
         accept(r.code, r.obj?.str("access_token"), r.obj?.str("expires_in"), r.obj?.str("refresh_token"), cache)
             ?.let { return@withContext RemoteToken(it, true) }
         if (r.code in REJECT_CODES) {
             markRejected()
-            throw RemoteRejectedException("one-time sign-in: ${refusal(r)}")
+            throw RemoteRejectedException(codeRefusal(refusal(r), made.note, codesToday, answer.renewed))
         }
         store.putLong(SecureStore.CODE_FAILED_AT, nowSec())
         throw RemoteFault("one-time sign-in", refusal(r))
+    }
+
+    /**
+     * Uses the refresh token before it runs out, never a one-time code. True when there is a new
+     * access token (MQTT must reconnect).
+     */
+    suspend fun keepAlive(): Boolean = withContext(Dispatchers.IO) {
+        val cache = load()
+        if (!cache.renewalDue(nowSec())) return@withContext false
+        val body = buildJsonObject { put("grant_type", "refresh_token"); put("refresh_token", cache.refresh) }.toString()
+        val r = api.remoteAccessToken(body).result
+        if (accept(r.code, r.obj?.str("access_token"), r.obj?.str("expires_in"), r.obj?.str("refresh_token"), cache) != null) return@withContext true
+        if (r.code in REJECT_CODES) save(cache.copy(refresh = null, refreshUntil = 0))
+        false
     }
 
     /** Stores a successful answer and returns its access token, or null when it was no success. */
@@ -157,22 +193,26 @@ internal class TokenProvider(
     private fun budget() = CodeBudget(codesToday, store.getLong(SecureStore.CODE_FALLBACK_AT), store.getLong(SecureStore.CODE_FAILED_AT), nowSec())
 
     /** Generates one one-time code, persisting the authenticator state and the daily counter. */
-    private suspend fun newCode(): String {
+    private suspend fun newCode(): OneTimeCode {
         if (codesToday >= DAILY_CODES) throw CodeLimitException()
         val raw = store.get(SecureStore.OTP_STATE) ?: throw RemoteRejectedException("not set up")
         val state = AppJson.decodeFromString(AuthenticatorState.serializer(), raw)
-        val (code, next) = try {
+        val made = try {
             authenticator.nextCode(state)
         } catch (e: AuthenticatorRejectedException) {
             markRejected()
             throw RemoteRejectedException("one-time access: ${e.code ?: e.message}")
         }
-        store.put(SecureStore.OTP_STATE, AppJson.encodeToString(AuthenticatorState.serializer(), next))
+        store.put(SecureStore.OTP_STATE, AppJson.encodeToString(AuthenticatorState.serializer(), made.state))
         val day = today()
         val used = if (store.getLong(SecureStore.OTP_DAY) == day) store.getLong(SecureStore.OTP_COUNT) else 0L
         store.putLong(SecureStore.OTP_DAY, day)
         store.putLong(SecureStore.OTP_COUNT, used + 1)
-        return code
+        if (made.code == null) {
+            markRejected()
+            throw RemoteRejectedException("one-time access: ${made.note}")
+        }
+        return made
     }
 
     private fun load(): TokenCache =

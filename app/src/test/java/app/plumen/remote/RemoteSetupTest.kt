@@ -3,9 +3,11 @@ package app.plumen.remote
 import app.plumen.R
 import app.plumen.core.AppJson
 import app.plumen.remote.AuthenticatorRejectedException.Reason
+import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class RemoteSetupTest {
@@ -37,6 +39,48 @@ class RemoteSetupTest {
         assertEquals(why, app.plumen.domain.Redact.text(why))
         assertEquals("one-time access: NOK:ACCESS", app.plumen.domain.Redact.text("one-time access: NOK:ACCESS"))
         assertEquals(CommandProblem.SETUP, CommandProblem.of(CommandResult(false, error = "rejected", detail = why)))
+    }
+
+    @Test fun aRefusedCodeSaysHowItWasMade() {
+        val why = codeRefusal(refusal(400, "invalid_grant", "grant is invalid"), "2 rounds", 3, renewed = true)
+        assertEquals("one-time sign-in: HTTP 400 · invalid_grant · grant is invalid · 2 rounds · try 3 of 6 today · account sign-in renewed", why)
+        assertEquals(why, app.plumen.domain.Redact.text(why))
+        // Text that is not known stays out.
+        assertEquals("HTTP 400 · invalid_grant", refusal(400, "invalid_grant", "password sql9it0b is wrong"))
+        val token = codeRefusal(refusal(401, "invalid_token"), "1 round", 1, renewed = false)
+        assertEquals(token, app.plumen.domain.Redact.text(token))
+    }
+
+    /** An authenticator server that gives the answers of [finals] one after another. */
+    private fun authenticator(vararg finals: String): Authenticator {
+        val left = finals.toMutableList()
+        return Authenticator(okhttp3.OkHttpClient.Builder().addInterceptor { chain ->
+            val action = chain.request().url.queryParameter("action")
+            val inner = if (action == "ActionSetup") "<challenge>c</challenge>" else left.removeAt(0)
+            okhttp3.Response.Builder().request(chain.request()).protocol(okhttp3.Protocol.HTTP_1_1).code(200).message("OK")
+                .body("<?xml version=\"1.0\"?><$action><err>OK</err>$inner</$action>".toResponseBody()).build()
+        }.build())
+    }
+
+    private val state = AuthenticatorState.create("1234").copy(k1 = "00112233445566778899aabbccddeeff", secVal = "ffeeddccbbaa99887766554433221100")
+    private fun made(vararg finals: String) = kotlinx.coroutines.runBlocking { authenticator(*finals).nextCode(state) }
+
+    @Test fun aSecondRoundCountsAndAnUnfinishedCodeIsNotUsed() {
+        val one = made("<defi>12345678</defi>")
+        assertEquals("sql9it0b", one.code); assertEquals("1 round", one.note)
+        // The first answer asks for another round; only the second challenge counts, with the state after both.
+        val two = made("<defi>1</defi><J>x</J><dK1>a</dK1>", "<defi>2</defi><dK1>b</dK1>")
+        val k1 = Crypto.nextK1(Crypto.nextK1(state.k1, "a"), "b")
+        assertEquals(Crypto.otpCode(k1, "2", state.secVal), two.code); assertEquals(k1, two.state.k1); assertEquals("2 rounds", two.note)
+        assertNull(made("<defi>1</defi><J>x</J>", "<defi>2</defi><J>x</J>").code)
+        assertNull(made("").code)
+    }
+
+    @Test fun theAccessIsRenewedBeforeItRunsOut() {
+        val issued = 1_000_000L
+        val c = TokenCache("a", issued + 780, "r", issued + TokenProvider.REFRESH_LIFETIME)
+        assertFalse(c.renewalDue(issued + 7 * 3600)); assertTrue(c.renewalDue(issued + 8 * 3600)); assertTrue(c.renewalDue(issued + 30 * 3600))
+        assertFalse(c.copy(refresh = null).renewalDue(issued + 9 * 3600)); assertFalse(c.renewalDue(c.refreshUntil))
     }
 
     /** Reports stored by older app versions still open. */

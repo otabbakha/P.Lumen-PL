@@ -25,6 +25,7 @@ class PollWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, 
         AppLog.add(LogEvent.BACKGROUND_RUN, LogText.EVERY_15_MIN.arg)
         // Reads the status; plugged in, it also guards the charge limit and wakes a silent car.
         Scheduler.chargeWatchNext(applicationContext, repo.chargeWatchTick())
+        if (!repo.demo) try { repo.remote.keepAlive() } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { /* the next run tries again */ }
         return Result.success()
     }
 }
