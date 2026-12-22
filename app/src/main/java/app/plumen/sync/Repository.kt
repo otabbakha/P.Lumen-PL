@@ -261,7 +261,7 @@ class Repository(
     private val _since = MutableStateFlow(0L)
 
     /** How the energy of older trips compares with that of newer ones. With a size the user typed in, or none measured, all have the same. */
-    val tripEnergy: Flow<app.plumen.domain.TripEnergy> = kotlinx.coroutines.flow.combine(_since, _usable, settings, _status) { since, usable, st, s ->
+    val tripEnergy: Flow<app.plumen.domain.TripEnergy> = kotlinx.coroutines.flow.combine(_since, _usable, settings.state, _status) { since, usable, st, s ->
         if (st.demo || st.batteryKwh > 0 || usable == null) app.plumen.domain.TripEnergy(st.batteryKwh.takeIf { it > 0 } ?: s?.energyCapacityKwh, 0)
         else app.plumen.domain.TripEnergy(usable.kwh, since)
     }

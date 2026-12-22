@@ -14,6 +14,7 @@ import app.plumen.domain.RawKind
 import app.plumen.data.AppSettings
 import app.plumen.db.Charge
 import app.plumen.db.Trip
+import app.plumen.domain.TripEnergy
 import app.plumen.db.TripCategory
 import app.plumen.db.VehicleAlert
 import app.plumen.remote.Command
@@ -121,8 +122,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     val trips: StateFlow<List<Trip>> = vehicleId.flatMapLatest { repo.db.trips().observe(it) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
-    val tripEnergy: StateFlow<app.plumen.domain.TripEnergy> = repo.tripEnergy.distinctUntilChanged()
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), app.plumen.domain.TripEnergy(null, 0))
+    val tripEnergy: StateFlow<TripEnergy> = repo.tripEnergy.distinctUntilChanged()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), TripEnergy(null, 0))
     /** [trips] for comparisons and forecasts: their energy worked out with the same battery size. */
     val comparableTrips: StateFlow<List<Trip>> = kotlinx.coroutines.flow.combine(trips, repo.tripEnergy.distinctUntilChanged()) { list, e -> e.comparable(list) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
