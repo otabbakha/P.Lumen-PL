@@ -98,6 +98,17 @@ Markiere die Ladeklappe einmal im Einrichtungsassistenten mit 4 bis 8 Punkten. D
   <img src="images/charge.png" width="260" alt="Ladungsdetails mit AC/DC und Preis">
 </p>
 
+**Abfahrt planen** (Elektro und Plug-in-Hybrid)
+- Sag P.Lumen, wann du losfährst (heute oder morgen), wie voll der Akku sein soll und ob das Auto vorklimatisiert werden soll
+- P.Lumen zeigt vorher, wann das Laden beginnt, wie weit geladen wird und wann der Akku bereit ist, und schaltet die Klimatisierung 20 Minuten vor der Abfahrt ein
+- Geladen wird im günstigsten Zeitfenster: bei festem Preis so spät wie möglich, sonst in deinen Niedertarif-Stunden oder den günstigsten Stunden des dynamischen Preises
+- Reicht die Zeit nicht, warnt dich die App und nennt den Akkustand, den du bis zur Abfahrt erreichst
+- Zum Laden muss dein Auto angesteckt sein, und die Fernsteuerung muss eingerichtet sein. Geplant wird immer eine Abfahrt. Ist Zuhause gesetzt, gilt der Plan nur zu Hause und hält öffentliches Laden nie auf.
+
+<p align="center">
+  <img src="images/departure.png" width="260" alt="Abfahrt planen">
+</p>
+
 **Karte und Routenplaner**
 - Ein Reiter *Karte* mit deinem Auto und Ladestationen in der Nähe auf OpenStreetMap, deine bevorzugten Ladenetze hervorgehoben
 - Meine Orte: Lege Zuhause, Arbeit und eigene Orte unter *Einstellungen → Karte → Meine Orte* an. Sie erscheinen als Chips auf der Karte, und ein Tipp plant die Route.

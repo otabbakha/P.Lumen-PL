@@ -98,6 +98,17 @@ Marquez une seule fois la trappe de recharge dans l'assistant de configuration, 
   <img src="images/charge.png" width="260" alt="Détail de recharge avec AC/DC et prix">
 </p>
 
+**Planifier le départ** (électrique et hybride rechargeable)
+- Indiquez à P.Lumen quand vous partez (aujourd'hui ou demain), le niveau de batterie souhaité et si la voiture doit être préclimatisée
+- P.Lumen affiche à l'avance quand la recharge commence, jusqu'où elle va et quand la batterie est prête, et lance la clim 20 minutes avant le départ
+- La recharge se fait dans le créneau le moins cher : le plus tard possible avec un prix fixe, sinon pendant vos heures creuses ou les heures les moins chères du prix dynamique
+- Si le temps ne suffit pas, l'appli vous prévient et indique le niveau que vous atteindrez au départ
+- Pour la recharge, la voiture doit être branchée, et le contrôle à distance doit être configuré. Un seul départ est planifié à la fois. Une fois le Domicile défini, le plan ne s'applique qu'à domicile et ne bloque jamais une recharge publique.
+
+<p align="center">
+  <img src="images/departure.png" width="260" alt="Planifier le départ">
+</p>
+
 **Carte et planificateur d'itinéraire**
 - Un onglet *Carte* avec votre voiture et les bornes à proximité sur OpenStreetMap, vos réseaux préférés mis en avant
 - Mes lieux : enregistrez Domicile, Travail et vos propres lieux dans *Réglages → Carte → Mes lieux*. Ils apparaissent comme raccourcis sur la carte, et un appui lance le calcul de l'itinéraire.

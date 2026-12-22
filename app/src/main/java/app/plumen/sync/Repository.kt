@@ -778,6 +778,7 @@ class Repository(
     /**
      * "Plan departure" is gone: deletes saved plans and their alarms. Where a plan had changed the
      * car's delayed charging, the user's own setting goes back like after the charge limit.
+     * An alarm that is not found here does nothing: its receiver no longer exists.
      */
     private suspend fun retireDepartures() {
         val now = System.currentTimeMillis() / 1000
