@@ -98,6 +98,17 @@ enum class SettingsPage(val title: Int, val parent: SettingsPage? = null) {
     CLOUD(R.string.set_cloud, ADVANCED),
     /** The stored answers of one kind; its title is the kind (see [MainViewModel.rawKind]). */
     RAW(R.string.set_cloud, CLOUD),
+
+    // Pages of older versions. An update installed while one of them was open restores it by name.
+    REMOTE(R.string.set_remote), WEATHER(R.string.weather), BATTERY(R.string.set_advanced), UPDATES(R.string.set_updates),
+    BACKUP(R.string.set_backup), ANDROID_AUTO(R.string.set_android_auto), PLACES(R.string.set_places), CLOUD_TRIPS(R.string.tab_trips);
+
+    /** The page that has the content of an old one now, otherwise the page itself. */
+    val current: SettingsPage get() = when (this) {
+        REMOTE -> CONNECTION; WEATHER -> VEHICLE; BATTERY -> ADVANCED; UPDATES -> ABOUT
+        BACKUP -> SECURITY; ANDROID_AUTO -> APP; PLACES -> MAP; CLOUD_TRIPS -> CLOUD
+        else -> this
+    }
 }
 
 /**
@@ -224,6 +235,7 @@ private fun PageContent(vm: MainViewModel, current: SettingsPage, navigate: (Set
         SettingsPage.ADVANCED -> AdvancedPage(vm) { navigate(it) }
         SettingsPage.CLOUD -> CloudPage(vm) { navigate(it) }
         SettingsPage.RAW -> RawPage(vm)
+        else -> Unit // never shown, see SettingsPage.current
     }
     BottomBarSpace()
 }
@@ -683,7 +695,6 @@ private enum class AdvSheet { KWH, BATTERY, MERGE }
 /** Everything that hardly anyone changes: energy values, cloud data, help. */
 @Composable
 private fun AdvancedPage(vm: MainViewModel, open: (SettingsPage) -> Unit) {
-    val ctx = LocalContext.current
     val s by vm.settings.collectAsStateWithLifecycle()
     val status by vm.status.collectAsStateWithLifecycle()
     val busy by vm.refreshing.collectAsStateWithLifecycle()
@@ -717,7 +728,10 @@ private fun AdvancedPage(vm: MainViewModel, open: (SettingsPage) -> Unit) {
     SectionLabel(stringResource(R.string.adv_help))
     Card(padding = 8.dp) {
         val log by app.plumen.core.AppLog.version.collectAsStateWithLifecycle()
-        val crashed = remember(log) { app.plumen.core.CrashLog.read(ctx) != null }
+        var crashed by remember { mutableStateOf(false) }
+        LaunchedEffect(log) {
+            crashed = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { app.plumen.core.AppLog.read().any { it.event == app.plumen.core.LogEvent.CRASH } }
+        }
         if (crashed) {
             ListRow(Ic.bug, stringResource(R.string.last_crash), sub = stringResource(R.string.last_crash_sub)) { vm.appLog.value = app.plumen.core.LogLevel.ERROR }
             Divider()
