@@ -58,7 +58,8 @@ class RemoteCryptoTest {
     @Test
     fun challengeNumbers() {
         assertEquals(7L, Challenge.of("007").number)
-        for (t in listOf("0", "", null, "x", "-3")) assertEquals(0L, Challenge.of(t).number)
+        assertEquals(-3L, Challenge.of("-3").number)
+        for (t in listOf("0", "", null, "x", "2147483648")) assertEquals(0L, Challenge.of(t).number)
         assertEquals(listOf("above zero", "zero", "missing", "missing", "unreadable"), listOf("7", "0", "", null, "x").map { Challenge.of(it).kind })
     }
 

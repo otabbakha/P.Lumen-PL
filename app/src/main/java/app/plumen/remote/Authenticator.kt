@@ -96,8 +96,9 @@ internal class Challenge private constructor(val number: Long, val kind: String)
             val n = t.toIntOrNull()?.toLong()
             return when {
                 t.isEmpty() -> Challenge(0, "missing")
-                n == null || n < 0 -> Challenge(0, "unreadable")
+                n == null -> Challenge(0, "unreadable")
                 n == 0L -> Challenge(0, "zero")
+                n < 0 -> Challenge(n, "below zero")
                 else -> Challenge(n, "above zero")
             }
         }
@@ -187,6 +188,7 @@ class Authenticator(private val http: OkHttpClient, private val random: (Int) ->
         var st = state
         var defi = Challenge.of(null)
         var format = ""
+        var offered = false
         var rounds = 0
         val got = mutableListOf<String>()
         var again = true
@@ -207,6 +209,7 @@ class Authenticator(private val http: OkHttpClient, private val random: (Int) ->
             st = synchronise(st, fin)
             defi = Challenge.of(fin["defi"])
             format = fin.nonEmpty("format") ?: ""
+            if ((fin["ms_n"]?.trim()?.toIntOrNull() ?: 0) > 0) offered = true
             again = fin.has("J")
             got += KEY_FIELDS.filter { fin.nonEmpty(it) != null }.joinToString("+").ifEmpty { "no new key" }
         }
@@ -216,6 +219,8 @@ class Authenticator(private val http: OkHttpClient, private val random: (Int) ->
             "defi ${defi.kind}",
             "format " + when (format) { "" -> "missing"; Crypto.LETTERS, Crypto.DIGITS -> format; else -> "other" },
             made?.let { "${it.length} characters" } ?: "not sent",
+            // Not followed yet: whether the server ever does this here is not known.
+            if (offered) "new secret offered" else null,
         ).joinToString(" · ")
         OneTimeCode(made, st, note)
     }

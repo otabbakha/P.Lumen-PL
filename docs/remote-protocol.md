@@ -71,14 +71,16 @@ Repeat at most twice:
 2. Finalize: `mode=otp`, `action=ActionFinalize`, `lang=fr`, `ack=`, `keytype=0`, `sid=<s_id>`, plus R0, R1, R2 with the stored action. `err` must be `OK`. Synchronise state, store `defi` and `format`.
 3. If the answer has no element `J`, stop repeating. A `J` after the second round means that there is no usable code: use none, but keep the state and count the try.
 
-`defi` is an integer; missing, empty or unreadable counts as 0. It goes into the code as a plain number without leading zeros. The secret that goes into the code depends on it:
+`defi` is a signed 32-bit integer; missing, empty, unreadable or out of range counts as 0. It goes into the code as a plain number without leading zeros. The secret that goes into the code depends on it:
 - `defi` above 0: `secVal` decrypted with the local key (the random bytes RB of the activation), as 32 lowercase hex characters.
-- `defi` 0: `secVal` as stored, i.e. encrypted.
+- `defi` 0 or below: `secVal` as stored, i.e. encrypted.
 
 The code: H = SHA-256 of the UTF-8 string `K1:defi:secret`. Let A = big-endian unsigned 32-bit value of H[0..3] AND 0x0FFFFFFF, B = big-endian unsigned 32-bit value of H[4..7] AND 1023. N = A × 1024 + B. The server names the format:
 - `8LC`: N in base 36 with the alphabet `abcdefghijklmnopqrstuvwxyz0123456789`, **least significant digit first**, always 8 characters: shorter ones are filled with `a` (zero) at the end. About 28 % of the codes need this.
 - `8C`: the lowest 23 bits of N in decimal, filled with leading zeros to 8 digits.
 - Missing: treated as `8LC`. Any other format: use no code.
+
+The answer to Finalize may also carry `ms_n` above 0, which offers a new secret to register (as in 3.3, step 3) before the code is made. P.Lumen only notes this for the problem report.
 
 Not confirmed with the real server yet (22 December 2026): the rules for `defi` above 0, the length and the format. Other open projects always use the encrypted `secVal` and do not fill up short codes.
 

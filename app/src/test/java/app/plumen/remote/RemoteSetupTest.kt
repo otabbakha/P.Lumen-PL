@@ -85,10 +85,28 @@ class RemoteSetupTest {
         // No challenge counts as 0 and then the stored form of the secret is used.
         val none = made("<format>8LC</format>")
         assertEquals(Crypto.otpCode(state.k1, 0, state.secVal, "8LC"), none.code); assertTrue(none.note, "defi missing" in none.note)
+        // A new secret offered along with the challenge is only noted.
+        val offer = made("<defi>7</defi><format>8LC</format><ms_n>1</ms_n>")
+        assertEquals("iu6bztla", offer.code); assertEquals("1 round (no new key) · defi above zero · format 8LC · 8 characters · new secret offered", offer.note)
         // An unknown format gives no code, and its text is not repeated.
         val other = made("<defi>7</defi><format>secret9</format>")
         assertNull(other.code); assertEquals("1 round (no new key) · defi above zero · format other · not sent", other.note)
         assertEquals(other.note, app.plumen.domain.Redact.text(other.note))
+    }
+
+    /** The recorded activation, but the server says [change] instead of naming one secret to register. */
+    private fun activation(change: String) {
+        val rec = AppJson.parseToJsonElement(javaClass.getResource("/remote/exchange.json")!!.readText()).jsonObject
+        val answers = rec.getValue("steps").jsonArray.take(2).map { it.jsonObject.getValue("answer").jsonPrimitive.content }.toMutableList()
+        assertTrue(answers[1].contains("<ms_n>1</ms_n>"))
+        answers[1] = answers[1].replace("<ms_n>1</ms_n>", change)
+        val http = okhttp3.OkHttpClient.Builder().addInterceptor { chain ->
+            okhttp3.Response.Builder().request(chain.request()).protocol(okhttp3.Protocol.HTTP_1_1).code(200).message("OK").body(answers.removeAt(0).toResponseBody()).build()
+        }.build()
+        val random = rec.getValue("random").jsonArray.map { Crypto.unhex(it.jsonPrimitive.content) }.toMutableList()
+        kotlinx.coroutines.runBlocking {
+            Authenticator(http) { random.removeAt(0) }.activate(rec.getValue("sms").jsonPrimitive.content, rec.getValue("pin").jsonPrimitive.content)
+        }
     }
 
     @Test fun anActivationWithoutASecretFails() {
