@@ -21,6 +21,7 @@ import app.plumen.remote.Command
 import app.plumen.remote.CommandProblem
 import app.plumen.remote.CommandProgress
 import app.plumen.remote.CommandReport
+import app.plumen.remote.CommandResult
 import app.plumen.remote.CommandStep
 import app.plumen.remote.ReportStep
 import app.plumen.remote.StepAt
@@ -30,8 +31,12 @@ import app.plumen.data.SecureStore
 import app.plumen.update.AppRelease
 import app.plumen.update.UpdateException
 import app.plumen.update.Updater
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -42,6 +47,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.withContext
 import java.io.File
 
@@ -626,21 +632,42 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         try {
             // The button (not a delayed-charging setting, which has its own follow-up).
             if (cmd == Command.CHARGE_START && onOk == null) withContext(Dispatchers.IO) { repo.startedByUser() }
-            val r = withContext(Dispatchers.IO) { repo.send(cmd, delayedAt, programs) }
+            val taken = CompletableDeferred<Unit>()
+            var lastAnswer: String? = null
+            // Only what the car visibly does counts without the final answer; a setting never does.
+            val visible = onOk == null && canLookEarly(cmd)
+            // Null: the car showed it before Stellantis sent its final answer, which can take minutes.
+            val answer: CommandResult? = coroutineScope {
+                val sending = async(Dispatchers.IO) { repo.send(cmd, delayedAt, programs) { lastAnswer = it; taken.complete(Unit) } }
+                val looking = async {
+                    taken.await()
+                    show { it.copy(step = CommandStep.ACCEPTED) }
+                    val seen = visible && waitForCar(sentAt, LOOK_EARLY_S, LOOK_EARLY_GAP_MS, { showsEarly(cmd, it, sentAt, delayedAt) }) { show { it.copy(step = CommandStep.DONE) } }
+                    if (!seen) awaitCancellation()
+                }
+                select {
+                    sending.onAwait { looking.cancel(); it }
+                    looking.onAwait { sending.cancel(); null }
+                }
+            }
+            val r = answer ?: CommandResult(false, error = CommandResult.UNDERWAY)
             val feature = featureOf(cmd)
             if (!r.ok && r.code == "300" && feature != null) {
                 // The vehicle refused it: it does not have this function, so the button goes away.
                 update { it.copy(unsupported = it.unsupported + feature, keepShown = it.keepShown - feature) }
                 _command.value = null
                 say(R.string.msg_not_supported)
-            } else if (r.ok) {
-                onOk?.invoke()
+            } else if (r.ok || r.underway) {
+                if (r.ok) onOk?.invoke()
                 // "0" only means Stellantis took the command. The button stays busy until the car
                 // itself shows it (new state or a fresh report), at most [CONFIRM_TIMEOUT_S].
-                show { it.copy(step = CommandStep.ACCEPTED) }
-                val confirmed = repo.demo || waitForCar(cmd, sentAt, delayedAt) { show { it.copy(step = CommandStep.DONE) } }
+                show { it.copy(step = maxOf(it.step, CommandStep.ACCEPTED)) }
+                val confirmed = repo.demo || answer == null || (r.ok || visible) && waitForCar(
+                    sentAt, if (r.ok) CONFIRM_AFTER_S else LAST_LOOK_S, shown = { if (r.ok) shows(cmd, it, sentAt, delayedAt) else showsEarly(cmd, it, sentAt, delayedAt) },
+                ) { show { it.copy(step = CommandStep.DONE) } }
                 when {
                     confirmed -> {
+                        if (!r.ok) withContext(Dispatchers.IO) { repo.confirmedByCar(cmd, lastAnswer, System.currentTimeMillis() / 1000 - sentAt) }
                         show { it.copy(finished = true) }
                         if (onOk != null) say(R.string.msg_command_ok)
                         featureOf(cmd)?.let { repo.putKv("noreply:$it", "0") }
@@ -649,9 +676,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                             if (_command.value?.id == id) _command.value = null
                         }
                     }
-                    noReply(cmd) -> { _command.value = null; say(R.string.msg_hidden_no_reply) }
+                    r.ok && noReply(cmd) -> { _command.value = null; say(R.string.msg_hidden_no_reply) }
                     else -> fail(null, R.string.cmd_not_confirmed, CommandReport(
-                        cmd, sentAt * 1000, CommandProblem.UNCONFIRMED, r.steps + StepAt(ReportStep.UNCONFIRMED, System.currentTimeMillis()),
+                        cmd, sentAt * 1000, CommandProblem.UNCONFIRMED, if (r.ok) r.steps + StepAt(ReportStep.UNCONFIRMED, System.currentTimeMillis()) else r.steps,
                     ))
                 }
                 if (cmd == Command.CHARGE_START || cmd == Command.WAKE) Scheduler.startChargeWatch(getApplication(), 90)
@@ -693,14 +720,17 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * locks, delayed time) or, for commands without a state (horn, lights, wake), any report
      * newer than the command. False when nothing came in time. [onReport]: the car has reported since.
      */
-    private suspend fun waitForCar(cmd: Command, sentAt: Long, delayedAt: Pair<Int, Int>?, onReport: () -> Unit): Boolean {
-        val until = sentAt + CONFIRM_TIMEOUT_S
+    private suspend fun waitForCar(
+        sentAt: Long, atLeast: Long, gapMs: Long = 8_000, shown: (app.plumen.domain.VehicleStatus) -> Boolean, onReport: () -> Unit,
+    ): Boolean {
+        // The answer from Stellantis may itself have taken minutes.
+        val until = maxOf(sentAt + CONFIRM_TIMEOUT_S, System.currentTimeMillis() / 1000 + atLeast)
         kotlinx.coroutines.delay(4_000)
         while (System.currentTimeMillis() / 1000 < until) {
             val s = withContext(Dispatchers.IO) { runCatching { repo.refresh(force = true, why = LogText.COMMAND) }.getOrNull() }
-            if (s != null && shows(cmd, s, sentAt, delayedAt)) return true
+            if (s != null && shown(s)) return true
             if ((s?.updatedAt ?: 0L) > sentAt) onReport()
-            kotlinx.coroutines.delay(8_000)
+            kotlinx.coroutines.delay(gapMs)
         }
         return false
     }
@@ -904,6 +934,30 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         /** Optional vehicle functions, hidden once the vehicle refuses them. */
         /** Longest wait for the car to confirm a command, in seconds. */
         const val CONFIRM_TIMEOUT_S = 120L
+        /** At least so long after a late "done" from Stellantis, and after no final answer at all. */
+        const val CONFIRM_AFTER_S = 60L
+        const val LAST_LOOK_S = 20L
+        /** Looking at the car while Stellantis has not sent its final answer yet: until that comes. */
+        const val LOOK_EARLY_S = 300L
+        const val LOOK_EARLY_GAP_MS = 15_000L
+
+        /**
+         * Only commands whose effect the car reports. Horn, lights and doors wait for the final
+         * answer, which may say that the car has no such function.
+         */
+        fun canLookEarly(cmd: Command): Boolean = when (cmd) {
+            Command.CLIMATE_ON, Command.CLIMATE_OFF, Command.CHARGE_START, Command.CHARGE_STOP, Command.WAKE -> true
+            else -> false
+        }
+
+        /**
+         * Whether the car shows it although the final answer is missing. Stricter than [shows]: any
+         * report may still come from the car waking up. Never for a setting ([delayedAt]): the car
+         * may have had that time before, and "PT0S" (none) reads as 23:00.
+         */
+        fun showsEarly(cmd: Command, s: app.plumen.domain.VehicleStatus, sentAt: Long, delayedAt: Pair<Int, Int>?): Boolean =
+            canLookEarly(cmd) && delayedAt == null && (s.updatedAt ?: 0L) > sentAt && shows(cmd, s, sentAt, delayedAt) &&
+                !(cmd == Command.CHARGE_STOP && s.charging)
 
         /** True when the status [s] shows [cmd] took effect (see [waitForCar]). */
         fun shows(cmd: Command, s: app.plumen.domain.VehicleStatus, sentAt: Long, delayedAt: Pair<Int, Int>?): Boolean {

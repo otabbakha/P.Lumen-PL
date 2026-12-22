@@ -80,7 +80,9 @@ data class WatchNext(val delaySec: Long, val alarmAt: Long?, val awaitCar: Boole
 
 /** The user's own delayed charging (on or off, start time) while the guard holds the car at the limit. */
 @Serializable
-data class LimitHold(val plugAt: Long, val delayed: Boolean, val hour: Int? = null, val minute: Int? = null, val tries: Int = 0, val lastTry: Long = 0)
+data class LimitHold(val plugAt: Long, val delayed: Boolean, val hour: Int? = null, val minute: Int? = null, val tries: Int = 0, val lastTry: Long = 0,
+    /** Tries to give it back since the car was plugged in. */
+    val cableTries: Int = 0)
 
 /**
  * Single source of truth: talks to the cloud, keeps the database up to date and exposes state.
@@ -992,13 +994,16 @@ class Repository(
     /** Unplugged (or plugged in anew): gives the car the user's own delayed charging back. */
     private suspend fun restoreAfterLimit(s: VehicleStatus, w: ChargeWatchState, now: Long) {
         loadHold()
-        val h = _limitHold.value ?: return
+        var h = _limitHold.value ?: return
+        val connected = s.plugged || s.charging
+        if (!connected && h.cableTries > 0) h = h.copy(cableTries = 0).also { saveHold(it) }
+        val time = if (h.hour != null && h.minute != null) h.hour!! to h.minute!! else null
+        if (ChargeGuard.restored(s, h.delayed, time, h.lastTry)) { saveHold(null); return }
         if (remote.block != app.plumen.remote.RemoteBlock.NONE) return
         if (!ChargeGuard.restoreNow(ChargeGuard.Restore(
-                now, connected = s.plugged || s.charging, samePlugIn = h.plugAt == w.startedAt, delayed = h.delayed,
-                soc = s.soc, limit = settings.value.chargeLimit, tries = h.tries, lastTry = h.lastTry))) return
-        saveHold(h.copy(tries = h.tries + 1, lastTry = now))
-        val time = if (h.hour != null && h.minute != null) h.hour to h.minute else null
+                now, connected = connected, samePlugIn = h.plugAt == w.startedAt, delayed = h.delayed,
+                soc = s.soc, limit = settings.value.chargeLimit, tries = if (connected) h.cableTries else h.tries, lastTry = h.lastTry))) return
+        saveHold(if (connected) h.copy(cableTries = h.cableTries + 1, lastTry = now) else h.copy(tries = h.tries + 1, lastTry = now))
         val r = send(if (h.delayed) Command.CHARGE_STOP else Command.CHARGE_START, delayedAt = time, background = true)
         logGuard(now, s, "restore", r)
         if (r.ok) saveHold(null)
@@ -1033,8 +1038,8 @@ class Repository(
     // ---------------- commands ----------------
 
     /** [delayedAt]: new start time (hour, minute) for delayed charging, sent with a charge command. */
-    /** [programs]: new preconditioning programs (command JSON) for [Command.PROGRAMS]. */
-    suspend fun send(cmd: Command, delayedAt: Pair<Int, Int>? = null, programs: String? = null, background: Boolean = false): CommandResult {
+    /** [programs]: new preconditioning programs (command JSON) for [Command.PROGRAMS]. [onStep]: Stellantis has taken the command. */
+    suspend fun send(cmd: Command, delayedAt: Pair<Int, Int>? = null, programs: String? = null, background: Boolean = false, onStep: (String?) -> Unit = {}): CommandResult {
         val time = delayedAt?.let { (h, m) -> "PT${h}H${m}M" }
         fun applied(s: VehicleStatus) = s.let { if (time != null) it.copy(nextDelayedTime = time) else it }
             .let { if (programs != null) it.copy(programsJson = programs) else it }
@@ -1042,8 +1047,9 @@ class Repository(
         val vin = vehicle?.vin ?: return CommandResult(false, error = "no_vehicle")
         val status = _status.value?.let(::applied)
         AppLog.add(LogEvent.COMMAND_SENT, AppLog.command(cmd))
-        val r = remote.send(cmd, status, vin, background)
+        val r = remote.send(cmd, status, vin, background, onStep)
         if (r.ok) AppLog.add(LogEvent.COMMAND_ACCEPTED, AppLog.command(cmd))
+        else if (r.underway) AppLog.add(LogEvent.COMMAND_UNDERWAY, AppLog.command(cmd))
         else AppLog.add(LogEvent.COMMAND_FAILED, AppLog.command(cmd), when (r.error) {
             "no_answer" -> LogText.NO_ANSWER.arg; "not_ready" -> LogText.NOT_READY.arg; "limit" -> LogText.COMMAND_LIMIT.arg; "rejected" -> LogText.REJECTED.arg
             else -> listOfNotNull(r.code, r.detail ?: r.error).joinToString(" · ")
@@ -1062,7 +1068,8 @@ class Repository(
             }
         }
         // A function the car does not have says nothing about remote control itself.
-        if (r.ok || r.code != "300") keepFault(r.takeIf { !it.ok }?.let { report(cmd, it) }, r.ok)
+        // Still under way is no failure: the car may have done it.
+        if (r.ok || r.code != "300" && !r.underway) keepFault(r.takeIf { !it.ok }?.let { report(cmd, it) }, r.ok)
         putKv("last_command", "${System.currentTimeMillis() / 1000};${cmd.name};${r.ok};${r.detail ?: r.error.orEmpty()}")
         return r
     }
@@ -1089,6 +1096,16 @@ class Repository(
         AppLog.add(if (f == null) LogEvent.REMOTE_CHECKED else LogEvent.REMOTE_CHECK_FAILED, r.detail ?: r.error)
         keepFault(f, worked = true)
         return f
+    }
+
+    /** The car shows the last command although Stellantis never sent the final answer. */
+    suspend fun confirmedByCar(cmd: Command, lastAnswer: String?, seconds: Long) {
+        keepRaw(RawKind.COMMANDS, vehicleId, buildJsonObject {
+            put("command", cmd.name); put("accepted", true); put("shownByCar", true); put("lastAnswer", lastAnswer); put("seconds", seconds)
+        }, System.currentTimeMillis() / 1000)
+        AppLog.add(LogEvent.COMMAND_ACCEPTED, AppLog.command(cmd))
+        keepFault(null, worked = true)
+        putKv("last_command", "${System.currentTimeMillis() / 1000};${cmd.name};true;")
     }
 
     private suspend fun loadFault() {

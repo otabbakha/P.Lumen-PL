@@ -709,7 +709,7 @@
     <string name="cmd_step_sent">Envoyée</string>
     <string name="cmd_step_accepted">Acceptée par la voiture</string>
     <string name="cmd_step_done">Exécutée</string>
-    <string name="cmd_slow">Réveil de la voiture. Cela peut prendre jusqu\'à 2 minutes.</string>
+    <string name="cmd_slow">Réveil de la voiture. Cela peut prendre quelques minutes.</string>
     <string name="cmd_no_answer">Voiture injoignable.</string>
     <string name="cmd_not_confirmed">Votre voiture n\'a pas encore confirmé.</string>
     <string name="try_again">Réessayer</string>
@@ -768,6 +768,7 @@
     <string name="log_fetch_done_trips">Récupération terminée · trajets : %1$s lus, %2$s enregistrés, %3$s mis à jour</string>
     <string name="log_command_sent">Commande envoyée · %1$s</string>
     <string name="log_command_accepted">Commande acceptée · %1$s</string>
+    <string name="log_command_underway">Commande transmise, pas encore de réponse finale · %1$s</string>
     <string name="log_command_failed">Échec de la commande · %1$s</string>
     <string name="log_notification">Notification · %1$s</string>
     <string name="log_backup_saved">Sauvegarde enregistrée · %1$s</string>
@@ -814,6 +815,9 @@
     <string name="rep_sent">Envoyée à Stellantis</string>
     <string name="rep_retry">Une nouvelle tentative</string>
     <string name="rep_accepted">Acceptée par Stellantis</string>
+    <string name="rep_waking">Réveil de la voiture</string>
+    <string name="rep_forwarded">Transmise à la voiture</string>
+    <string name="rep_in_progress">En cours</string>
     <string name="rep_no_connection">Pas de connexion</string>
     <string name="rep_lost">Connexion perdue</string>
     <string name="rep_no_answer">Pas de réponse</string>
@@ -832,6 +836,16 @@
     <string name="report_note">Figure aussi dans le journal de l\'application, sous Erreurs. La copie ne contient ni VIN, ni compte, ni position.</string>
     <string name="cmd_err_sign_in">Stellantis a refusé la connexion de l\'application.</string>
     <string name="why_sign_in">Votre téléphone a bien joint le service Stellantis, mais celui-ci a refusé la connexion de l\'application. Votre accès Internet n\'est pas en cause. La commande n\'a pas été envoyée : rien n\'a changé sur votre voiture.</string>
+    <string name="cmd_err_privacy">Votre voiture est en mode privé.</string>
+    <string name="cmd_err_battery">La batterie de votre voiture est trop faible.</string>
+    <string name="cmd_err_quota">Trop de commandes pour le moment.</string>
+    <string name="cmd_err_running">Cette commande est déjà en cours.</string>
+    <string name="cmd_err_too_often">Cette commande a été envoyée trop souvent.</string>
+    <string name="why_privacy">La commande a été refusée, car le mode privé est activé dans votre voiture. Désactivez-le dans la voiture, puis réessayez. Rien n\'a été modifié sur votre voiture.</string>
+    <string name="why_battery">La commande a été refusée, car la batterie de votre voiture est trop faible. Rechargez votre voiture ou roulez un moment, puis renvoyez la commande. Rien n\'a été modifié sur votre voiture.</string>
+    <string name="why_quota">Stellantis n\'accepte qu\'un nombre limité de commandes, et ce nombre est atteint pour le moment. Réessayer tout de suite ne servirait à rien : patientez un peu. Rien n\'a été modifié sur votre voiture.</string>
+    <string name="why_running">La même commande est déjà en route vers votre voiture. Attendez qu\'elle soit terminée avant de la renvoyer.</string>
+    <string name="why_too_often">Stellantis limite la fréquence d\'envoi de cette commande. Réessayer tout de suite ne servirait à rien : patientez un peu. Rien n\'a été modifié sur votre voiture.</string>
     <string name="charge_provisional">Provisoire</string>
     <string name="charge_from_wallbox">Fourni par la wallbox</string>
     <string name="charge_into_battery">Dans la batterie</string>

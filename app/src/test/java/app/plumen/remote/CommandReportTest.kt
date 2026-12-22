@@ -27,6 +27,20 @@ class CommandReportTest {
         assertNull(CommandProblem.of(of(error = "not_ready")))
     }
 
+    @Test fun knownAnswersSayWhy() {
+        val known = mapOf(
+            "422" to CommandProblem.PRIVACY, "423" to CommandProblem.BATTERY, "501" to CommandProblem.QUOTA, "502" to CommandProblem.RUNNING,
+            "503" to CommandProblem.TOO_OFTEN, "504" to CommandProblem.TOO_OFTEN, "505" to CommandProblem.TOO_OFTEN,
+        )
+        for ((code, problem) in known) {
+            val r = of(code, RemoteControl.errorFor(code))
+            assertEquals(code, problem, CommandProblem.of(r))
+            assertEquals(code, code == "422", problem.canRetry)
+            assertEquals(code, ReportStep.REFUSED, CommandProblem.lastStep(r))
+        }
+        assertEquals(CommandProblem.REFUSED, CommandProblem.of(of("506", RemoteControl.errorFor("506"))))
+    }
+
     @Test fun lastStep() {
         assertEquals(ReportStep.ACCEPTED, CommandProblem.lastStep(CommandResult(true, "0")))
         assertEquals(ReportStep.REFUSED, CommandProblem.lastStep(of(error = "network", detail = "MQTT connect: code 2")))

@@ -26,6 +26,7 @@ enum class LogEvent(val level: LogLevel, @StringRes val text: Int, val args: Int
     FETCH_DONE_TRIPS(LogLevel.JOB, R.string.log_fetch_done_trips, 3),
     COMMAND_SENT(LogLevel.JOB, R.string.log_command_sent, 1),
     COMMAND_ACCEPTED(LogLevel.JOB, R.string.log_command_accepted, 1),
+    COMMAND_UNDERWAY(LogLevel.JOB, R.string.log_command_underway, 1),
     NOTIFICATION(LogLevel.JOB, R.string.log_notification, 1),
     SMS_REQUESTED(LogLevel.JOB, R.string.log_sms_requested),
     REMOTE_CHECKED(LogLevel.JOB, R.string.log_remote_checked),

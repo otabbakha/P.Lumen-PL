@@ -170,9 +170,23 @@ class ChargeGuardTest {
         assertFalse(ChargeGuard.restoreNow(again))
         assertTrue(ChargeGuard.restoreNow(again.copy(delayed = true)))
         assertTrue(ChargeGuard.restoreNow(again.copy(limit = 0)))
-        // Not too often, and unplugged at most five times.
+        // Not too often, and at most five times, with or without the cable.
         assertFalse(ChargeGuard.restoreNow(r.copy(lastTry = t0 - 60, tries = 1)))
         assertFalse(ChargeGuard.restoreNow(r.copy(tries = 5)))
-        assertTrue(ChargeGuard.restoreNow(again.copy(soc = 60.0, tries = 5)))
+        assertFalse(ChargeGuard.restoreNow(again.copy(soc = 60.0, tries = 5)))
+        assertTrue(ChargeGuard.restoreNow(again.copy(soc = 60.0, tries = 4)))
+    }
+
+    @Test fun nothingToRestoreWhenTheCarShowsIt() {
+        val s = VehicleStatus(fetchedAt = t0, updatedAt = t0, nextDelayedTime = "PT22H30M")
+        assertTrue(ChargeGuard.restored(s, delayed = true, own = 22 to 30, lastTry = t0 - 60))
+        assertFalse(ChargeGuard.restored(s, delayed = true, own = 23 to 0, lastTry = t0 - 60))
+        assertFalse(ChargeGuard.restored(s, delayed = true, own = null, lastTry = t0 - 60))
+        // Not sent yet, or a report from before the try.
+        assertFalse(ChargeGuard.restored(s, delayed = true, own = 22 to 30, lastTry = 0))
+        assertFalse(ChargeGuard.restored(s, delayed = true, own = 22 to 30, lastTry = t0))
+        // "Charge now" shows only while it charges.
+        assertFalse(ChargeGuard.restored(s, delayed = false, own = 22 to 30, lastTry = t0 - 60))
+        assertTrue(ChargeGuard.restored(s.copy(charging = true), delayed = false, own = null, lastTry = t0 - 60))
     }
 }

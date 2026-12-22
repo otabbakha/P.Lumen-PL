@@ -25,11 +25,16 @@ enum class RemoteBlock { NONE, NOT_CONNECTED, NOT_SET_UP, REJECTED }
 /**
  * Outcome of a command. [code] is the vehicle's return code when one arrived. [error] is one of
  * "rejected", "limit", "no_answer", "not_ready", "no_vehicle", "refused", "vehicle_error",
- * "unknown_vehicle", "network", "failed". [detail] is the technical reason of a connection problem, such as
+ * "unknown_vehicle", "network", "failed", or [UNDERWAY]. [detail] is the technical reason of a connection problem, such as
  * "MQTT connect: code 5"; it never holds a token, code or customer number.
  */
 data class CommandResult(
     val ok: Boolean, val code: String? = null, val error: String? = null, val detail: String? = null,
     /** What happened on the way, oldest first. */
     val steps: List<StepAt> = emptyList(),
-)
+) {
+    /** Stellantis took it, but the outcome is not known: the car may still carry it out. */
+    val underway: Boolean get() = error == UNDERWAY
+
+    companion object { const val UNDERWAY = "underway" }
+}

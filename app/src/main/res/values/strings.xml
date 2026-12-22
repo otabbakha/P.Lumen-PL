@@ -710,7 +710,7 @@
     <string name="cmd_step_sent">Sent</string>
     <string name="cmd_step_accepted">Accepted by car</string>
     <string name="cmd_step_done">Done</string>
-    <string name="cmd_slow">Waking the car. This can take up to 2 minutes.</string>
+    <string name="cmd_slow">Waking the car. This can take a few minutes.</string>
     <string name="cmd_no_answer">Car not reachable.</string>
     <string name="cmd_not_confirmed">Your car hasn\'t confirmed it yet.</string>
     <string name="try_again">Try again</string>
@@ -769,6 +769,7 @@
     <string name="log_fetch_done_trips">Fetch done · trips: %1$s read, %2$s saved, %3$s updated</string>
     <string name="log_command_sent">Command sent · %1$s</string>
     <string name="log_command_accepted">Command accepted · %1$s</string>
+    <string name="log_command_underway">Command passed on, no final answer yet · %1$s</string>
     <string name="log_command_failed">Command failed · %1$s</string>
     <string name="log_notification">Notification · %1$s</string>
     <string name="log_backup_saved">Backup saved · %1$s</string>
@@ -815,6 +816,9 @@
     <string name="rep_sent">Sent to Stellantis</string>
     <string name="rep_retry">Tried again once</string>
     <string name="rep_accepted">Accepted by Stellantis</string>
+    <string name="rep_waking">Waking the car</string>
+    <string name="rep_forwarded">Passed on to the car</string>
+    <string name="rep_in_progress">In progress</string>
     <string name="rep_no_connection">No connection</string>
     <string name="rep_lost">Connection lost</string>
     <string name="rep_no_answer">No answer</string>
@@ -833,6 +837,16 @@
     <string name="report_note">Also in the app log under Errors. Copy leaves out VIN, account and location.</string>
     <string name="cmd_err_sign_in">Stellantis refused the app\'s connection.</string>
     <string name="why_sign_in">Your phone reached the Stellantis service, but it refused the app\'s connection. Your internet is fine. The command wasn\'t sent, so nothing was changed on your car.</string>
+    <string name="cmd_err_privacy">Your car is in privacy mode.</string>
+    <string name="cmd_err_battery">Your car\'s battery is too low.</string>
+    <string name="cmd_err_quota">Too many commands for now.</string>
+    <string name="cmd_err_running">This command is already running.</string>
+    <string name="cmd_err_too_often">This command was sent too often.</string>
+    <string name="why_privacy">The command was refused because privacy mode is on in your car. Turn it off in the car, then try again. Nothing was changed on your car.</string>
+    <string name="why_battery">The command was refused because your car\'s battery is too low. Charge your car or drive for a while, then send the command again. Nothing was changed on your car.</string>
+    <string name="why_quota">Stellantis only accepts a limited number of commands, and that number is used up for now. Trying again right away won\'t help, so please wait a while. Nothing was changed on your car.</string>
+    <string name="why_running">The same command is already on its way to your car. Wait until it\'s finished before you send it again.</string>
+    <string name="why_too_often">Stellantis limits how often this command can be sent. Trying again right away won\'t help, so please wait a while. Nothing was changed on your car.</string>
     <string name="charge_provisional">Provisional</string>
     <string name="charge_from_wallbox">From the wallbox</string>
     <string name="charge_into_battery">Into the battery</string>

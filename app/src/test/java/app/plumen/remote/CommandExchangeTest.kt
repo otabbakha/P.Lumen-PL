@@ -1,5 +1,8 @@
 package app.plumen.remote
 
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.eclipse.paho.client.mqttv3.MqttException
 import org.junit.Assert.assertEquals
@@ -29,6 +32,51 @@ class CommandExchangeTest {
             mayRenew = { mayRenew },
             note = { s, _ -> notes += s },
         ).run()
+    }
+
+    /** [codes] as they come in, then nothing more; a number is a pause in ms. */
+    private fun final(vararg codes: Any): Pair<String?, List<String>> = runBlocking {
+        val inbox = Channel<String>(Channel.UNLIMITED)
+        val seen = mutableListOf<String>()
+        launch { for (c in codes) if (c is Int) delay(c.toLong()) else inbox.send(c as String) }
+        Answers.final(inbox, AnswerWait(firstMs = 400, stepMs = 800, totalMs = 2_000, lateMs = 300)) { seen += it } to seen
+    }
+
+    @Test fun stepsAreNoOutcome() {
+        assertEquals("0" to listOf("900", "901", "902", "903"), final("900", "901", "902", "903", "0"))
+        // The final answer may come later than a first answer would have to.
+        assertEquals("0" to listOf("903"), final("903", 550, "0"))
+        assertEquals("903" to listOf("901", "903"), final("901", "903"))
+        assertEquals(null to emptyList<String>(), final())
+    }
+
+    @Test fun lostConnectionAfterAStepIsStillUnderWay() = runBlocking {
+        val lost = RemoteFault(RemoteFault.ANSWER, "closed")
+        val wait = AnswerWait(400, 800, 2_000)
+        val inbox = Channel<String>(Channel.UNLIMITED)
+        inbox.send("903"); inbox.close(lost)
+        assertEquals("903", Answers.final(inbox, wait) {})
+        val before = Channel<String>(Channel.UNLIMITED).apply { close(lost) }
+        assertTrue(runCatching { Answers.final(before, wait) {} }.exceptionOrNull() is RemoteFault)
+    }
+
+    @Test fun lateRefusalMeansNoAnswer() {
+        assertEquals("300", final("300").first)
+        assertEquals("300", final("903", "300").first)
+        assertEquals(null, final("901", 450, "300").first)
+        assertEquals("500", final("901", 450, "500").first)
+        assertEquals(null, final("901", Answers.code("300", "request time out")).first)
+        assertEquals("300", Answers.code("300", null))
+        assertEquals("300", Answers.code("300", "not supported"))
+    }
+
+    @Test fun passedOnIsNotRefused() {
+        val r = run("903")
+        assertFalse(r.ok)
+        assertTrue(r.underway)
+        assertEquals(1, used.size)
+        assertEquals(CommandProblem.UNCONFIRMED, CommandProblem.of(r))
+        assertEquals(CommandStep.ACCEPTED, CommandProgress.failedAt(r))
     }
 
     @Test fun oneTryWhenItWorks() {

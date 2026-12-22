@@ -5,6 +5,8 @@
 package app.plumen.remote
 
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.channels.ReceiveChannel
+import kotlinx.coroutines.withTimeoutOrNull
 import org.eclipse.paho.client.mqttv3.MqttException
 import java.io.IOException
 
@@ -40,6 +42,55 @@ internal inline fun <T> remoteStep(step: String, block: () -> T): T = try {
     throw RemoteFault(step, RemoteFault.reason(e), e)
 } catch (e: MqttException) {
     throw RemoteFault(step, RemoteFault.reason(e), e)
+}
+
+/** How long to wait for the answer to a command; [totalMs] holds however many steps are reported. */
+internal data class AnswerWait(val firstMs: Long, val stepMs: Long, val totalMs: Long, val lateMs: Long = 60_000L) {
+    companion object {
+        /** The final answer can come two minutes after the last step. */
+        val USER = AnswerWait(60_000L, 150_000L, 240_000L)
+        /** The charge guard looks at the car itself afterwards, and its job may only run for ten minutes. */
+        val BACKGROUND = AnswerWait(60_000L, 75_000L, 75_000L)
+    }
+}
+
+internal object Answers {
+    /** Steps on the way, never the outcome: accepted, waking the car, checking, passed on to the car. */
+    val INTERIM = setOf("900", "901", "902", "903")
+    /** A refusal that only says that the car did not answer in time. */
+    const val TIMED_OUT = "timeout"
+
+    /** The code to go on with: [reason] tells a "refusal" for lack of an answer from a real one. */
+    fun code(code: String, reason: String?): String =
+        if (code == "300" && reason != null && Regex("time[ds_. -]*out", RegexOption.IGNORE_CASE).containsMatchIn(reason)) TIMED_OUT else code
+
+    /**
+     * The final code; the last step if only steps came ([INTERIM]); null when the car or Stellantis
+     * did not answer in time.
+     */
+    suspend fun final(inbox: ReceiveChannel<String>, wait: AnswerWait, onStep: (String) -> Unit): String? {
+        var step: String? = null
+        var stepAt = 0L
+        val last = withTimeoutOrNull(wait.totalMs) {
+            while (true) {
+                val code = try {
+                    withTimeoutOrNull(if (step == null) wait.firstMs else wait.stepMs) { inbox.receive() }
+                } catch (e: RemoteFault) {
+                    // The connection is gone, but the command is on its way: only the car can tell now.
+                    if (step == null) throw e
+                    null
+                } ?: break
+                if (code !in INTERIM) return@withTimeoutOrNull code
+                step = code
+                stepAt = System.nanoTime()
+                onStep(code)
+            }
+            null
+        } ?: return step
+        // A car without the function says so at once; so late, it is Stellantis that stopped waiting.
+        val late = step != null && (System.nanoTime() - stepAt) / 1_000_000 >= wait.lateMs
+        return last.takeUnless { it == TIMED_OUT || it == "300" && late }
+    }
 }
 
 /**
@@ -80,6 +131,7 @@ internal class CommandExchange(
             when (code) {
                 null -> return CommandResult(false, error = "no_answer")
                 "0" -> return CommandResult(true, code)
+                in Answers.INTERIM -> return CommandResult(false, code, CommandResult.UNDERWAY)
                 "400" -> {
                     if (tokenRetried) {
                         markRejected()

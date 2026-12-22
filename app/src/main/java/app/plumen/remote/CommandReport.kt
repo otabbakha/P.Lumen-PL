@@ -8,10 +8,24 @@ import kotlinx.serialization.Serializable
 /** What happened to a command, step by step. [failed] steps are shown in red. */
 enum class ReportStep(@StringRes val text: Int, val failed: Boolean = false) {
     ACTIVATED(R.string.rep_activated),
+    WAKING(R.string.rep_waking), FORWARDED(R.string.rep_forwarded), IN_PROGRESS(R.string.rep_in_progress),
     STARTED(R.string.rep_started), SENT(R.string.rep_sent), RETRY(R.string.rep_retry), ACCEPTED(R.string.rep_accepted),
     NO_CONNECTION(R.string.rep_no_connection, true), LOST(R.string.rep_lost, true), NO_ANSWER(R.string.rep_no_answer, true),
     CAR_ERROR(R.string.cmd_err_car, true), REFUSED(R.string.rep_refused, true), LIMIT(R.string.rep_limit, true),
     UNCONFIRMED(R.string.rep_unconfirmed, true),
+    ;
+
+    companion object {
+        val TAKEN = setOf(ACCEPTED, WAKING, FORWARDED, IN_PROGRESS)
+
+        /** The step behind an interim answer ([Answers.INTERIM]). */
+        fun of(code: String): ReportStep = when (code) {
+            "900" -> ACCEPTED
+            "901" -> WAKING
+            "903" -> FORWARDED
+            else -> IN_PROGRESS
+        }
+    }
 }
 
 /** [detail]: technical reason (step, code or exception class), never personal data. */
@@ -29,10 +43,15 @@ enum class CommandProblem(@StringRes val text: Int, @StringRes val explain: Int)
     SETUP(R.string.cmd_err_refused, R.string.why_setup),
     LIMIT(R.string.cmd_err_limit, R.string.why_limit),
     UNCONFIRMED(R.string.cmd_not_confirmed, R.string.why_unconfirmed),
+    PRIVACY(R.string.cmd_err_privacy, R.string.why_privacy),
+    BATTERY(R.string.cmd_err_battery, R.string.why_battery),
+    QUOTA(R.string.cmd_err_quota, R.string.why_quota),
+    RUNNING(R.string.cmd_err_running, R.string.why_running),
+    TOO_OFTEN(R.string.cmd_err_too_often, R.string.why_too_often),
     ;
 
-    /** Trying again cannot help before tomorrow. */
-    val canRetry: Boolean get() = this != LIMIT
+    /** False where trying again right away cannot help. */
+    val canRetry: Boolean get() = this !in setOf(LIMIT, BATTERY, QUOTA, RUNNING, TOO_OFTEN)
 
     companion object {
         /** Null when it worked, or when there was nothing to send with (not set up, no vehicle). */
@@ -40,13 +59,24 @@ enum class CommandProblem(@StringRes val text: Int, @StringRes val explain: Int)
             r.ok -> null
             r.error == "not_ready" || r.error == "no_vehicle" -> null
             r.error == "limit" -> LIMIT
+            r.underway -> UNCONFIRMED
             r.error == "rejected" -> SETUP
             r.error == "no_answer" -> CAR
             r.error == "vehicle_error" -> CAR_ERROR
-            r.code != null -> REFUSED
+            r.code != null -> byCode(r.code)
             r.detail?.contains("UnknownHostException") == true -> OFFLINE
             isSignInRefused(r.detail) -> SIGN_IN
             else -> CONNECTION
+        }
+
+        /** Answers whose meaning is known; not seen from the real server yet. Any other code is a plain refusal. */
+        private fun byCode(code: String): CommandProblem = when (code) {
+            "422" -> PRIVACY
+            "423" -> BATTERY
+            "501" -> QUOTA
+            "502" -> RUNNING
+            "503", "504", "505" -> TOO_OFTEN // horn, lights, wake-up
+            else -> REFUSED
         }
 
         /** The broker answered and refused: 2 = client id, 4 = user name or password, 5 = not authorised. */
@@ -60,7 +90,7 @@ enum class CommandProblem(@StringRes val text: Int, @StringRes val explain: Int)
             OFFLINE, CONNECTION -> ReportStep.NO_CONNECTION
             CAR -> if (r.detail != null) ReportStep.LOST else ReportStep.NO_ANSWER
             CAR_ERROR -> ReportStep.CAR_ERROR
-            REFUSED, SETUP, SIGN_IN -> ReportStep.REFUSED
+            REFUSED, SETUP, SIGN_IN, PRIVACY, BATTERY, QUOTA, RUNNING, TOO_OFTEN -> ReportStep.REFUSED
             LIMIT -> ReportStep.LIMIT
             UNCONFIRMED -> ReportStep.UNCONFIRMED
         }
