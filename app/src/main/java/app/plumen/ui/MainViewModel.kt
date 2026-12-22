@@ -392,7 +392,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             appendLine("Remote: ${remote.value.block} · unsupported: ${st.unsupported.joinToString().ifEmpty { "–" }} · codes today: ${repo.remote.codesToday} · small packets: ${repo.remote.smallPackets ?: "–"}")
             appendLine("Last command: ${last?.substringAfter(';') ?: "–"}")
             val exempt = plumen.getSystemService(android.os.PowerManager::class.java)?.isIgnoringBatteryOptimizations(plumen.packageName)
-            appendLine("Background: battery optimisation ${if (exempt == true) "off" else "on"} · limit ${st.chargeLimit} % · delayed charging ${st.delayedStart ?: "–"}${if (repo.limitHold.value != null) " (held)" else ""}")
+            appendLine("Background: battery optimisation ${if (exempt == true) "off" else "on"} · exact alarms ${if (app.plumen.sync.ChargeAlarm.exact(plumen)) "yes" else "no"} · limit ${st.chargeLimit} % · delayed charging ${st.delayedStart ?: "–"}${if (repo.limitHold.value != null) " (held)" else ""}")
             runCatching { kotlinx.coroutines.runBlocking { repo.kv("watch:log:${st.selectedVehicleId}") } }.getOrNull()?.takeIf { it.isNotBlank() }?.let { appendLine("Charge guard:\n  " + it.lines().joinToString("\n  ")) }
             appendLine("Last error: ${repo.lastError.value ?: "–"}")
             // Services of the car's contract (which remote functions it has); no VIN, see the mask below.
