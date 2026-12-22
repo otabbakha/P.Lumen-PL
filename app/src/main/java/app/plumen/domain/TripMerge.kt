@@ -24,10 +24,17 @@ object TripMerge {
     }
 
     /** The two overlap for at least half of the shorter one (or start in the same second). */
-    private fun sameTime(a: Trip, b: Trip): Boolean {
+    fun sameTime(a: Trip, b: Trip): Boolean {
         if (a.startTs == b.startTs) return true
-        val overlap = minOf(a.endTs, b.endTs) - maxOf(a.startTs, b.startTs)
+        // Another log may have saved a trip without a duration.
+        val overlap = minOf(maxOf(a.endTs, a.startTs + 1), maxOf(b.endTs, b.startTs + 1)) - maxOf(a.startTs, b.startTs)
         return overlap > 0 && overlap * 2 >= minOf(a.durationSec, b.durationSec)
+    }
+
+    /** Both cover the same way: the kilometres differ by at most 1 km or 5 %. */
+    fun sameKm(a: List<Trip>, b: List<Trip>): Boolean {
+        val km = b.sumOf { it.distanceKm }
+        return kotlin.math.abs(a.sumOf { it.distanceKm } - km) <= maxOf(1.0, km * 0.05)
     }
 
     /**
@@ -36,8 +43,7 @@ object TripMerge {
      * when the kilometres match, so a partly saved trip never gets the energy of the whole one.
      */
     private fun fill(same: List<Trip>, f: Trip): List<Trip> {
-        val km = same.sumOf { it.distanceKm }
-        if (kotlin.math.abs(km - f.distanceKm) > maxOf(1.0, f.distanceKm * 0.05)) return emptyList()
+        if (!sameKm(same, listOf(f))) return emptyList()
         // The other log detected the trip itself and calculated the energy from the battery level.
         val calculated = f.kwhEstimated || (f.source == "live" && f.startSoc != null && f.endSoc != null)
         val open = same.filter { it.kwh == null }
@@ -52,6 +58,7 @@ object TripMerge {
                 kwhEstimated = if (share != null) calculated || same.size > 1 else t.kwhEstimated,
                 // Says where the energy came from: SocLog does not recalculate "live" values (see Trip.source).
                 source = if (share != null) f.source else t.source,
+                socEntry = if (share != null) f.socEntry else t.socEntry,
             )
             out.takeIf { it != t }
         }

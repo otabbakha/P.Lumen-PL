@@ -22,7 +22,7 @@ import java.time.format.DateTimeFormatter
 data class ImportResult(val seen: Int, val added: Int, val skipped: Map<String, Int>, val timesFixed: Int, val filled: Int = 0, val pageLimitReached: Boolean = false,
     /** Trips that were saved before they had ended and now got their real end. */
     val extended: Int = 0,
-    /** Saved trips that lie inside another saved trip (only counted, never deleted). */
+    /** Trips saved twice (only counted here, see TripCleanup). */
     val possibleDoubles: Int = 0,
     /** Saved energy values that lack the correction factor (only counted, never changed). */
     val uncorrected: Int = 0,
@@ -111,6 +111,8 @@ class TripImporter(private val api: StellantisApi, private val trips: TripDao) {
         var fixed = 0
         fix.forEach { (id, se) ->
             existing.firstOrNull { it.id == id }?.let { e ->
+                // The history may really have such a short trip: then there is nothing to fix.
+                if (e.startTs == se[0] && e.endTs == se[1]) return@let
                 val d = (se[1] - se[0]).coerceAtLeast(1)
                 trips.update(e.copy(startTs = se[0], endTs = se[1], avgSpeed = speed(e.distanceKm, d)))
                 fixed++
@@ -142,29 +144,12 @@ class TripImporter(private val api: StellantisApi, private val trips: TripDao) {
          */
         fun extend(saved: Trip, fresh: Trip): Trip = saved.copy(
             endTs = fresh.endTs, distanceKm = fresh.distanceKm, endOdo = fresh.endOdo, avgSpeed = fresh.avgSpeed,
-            kwh = fresh.kwh, kwhEstimated = false, fuelL = fresh.fuelL, endSoc = null,
+            kwh = fresh.kwh, kwhEstimated = false, fuelL = fresh.fuelL, endSoc = null, socEntry = null,
             endLat = fresh.endLat, endLon = fresh.endLon, endAlt = fresh.endAlt,
         )
 
-        /** Trips that lie for the most part inside a longer one of [list]. */
-        fun possibleDoubles(list: List<Trip>): Int {
-            val sorted = list.sortedBy { it.startTs }
-            val longest = sorted.maxOfOrNull { it.durationSec } ?: return 0
-            return sorted.indices.count { i ->
-                val t = sorted[i]
-                fun inside(o: Trip, j: Int): Boolean {
-                    if (o.vehicleId != t.vehicleId || o.durationSec < t.durationSec || (o.durationSec == t.durationSec && j > i)) return false
-                    val overlap = minOf(o.endTs, t.endTs) - maxOf(o.startTs, t.startTs)
-                    return overlap > 0 && overlap * 2 >= t.durationSec
-                }
-                var j = i - 1
-                var hit = false
-                while (!hit && j >= 0 && sorted[j].startTs >= t.startTs - longest) { hit = inside(sorted[j], j); j-- }
-                j = i + 1
-                while (!hit && j < sorted.size && sorted[j].startTs < t.endTs) { hit = inside(sorted[j], j); j++ }
-                hit
-            }
-        }
+        /** Trips saved twice: those that [TripCleanup] would remove and those it leaves alone. */
+        fun possibleDoubles(list: List<Trip>): Int = TripCleanup.plan(list).doubles
 
         /** The energy of [saved] is the history's value of the same trip ([fresh]) without [factor]. */
         fun lacksFactor(saved: Trip, fresh: Trip, factor: Double): Boolean {

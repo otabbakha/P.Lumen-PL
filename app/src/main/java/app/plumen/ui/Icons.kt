@@ -57,6 +57,7 @@ object Ic {
     val bell = line("bell", "M6 16V11a6 6 0 0 1 12 0v5l2 2H4z", "M10 21h4")
     val app = line("app", "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z")
     val download = line("download", "M12 3v12", "M7 10l5 5 5-5", "M4 21h16")
+    val layers = line("layers", "M12 3l9 5-9 5-9-5z", "M3 13l9 5 9-5")
     val copy = line("copy", "M9 9h11v11H9z", "M5 15H4V4h11v1")
     val leaf = line("leaf", "M5 19c0-9 6-14 15-14 0 9-5 15-14 15", "M5 19l7-7")
     val calendar = line("calendar", "M4 5h16v16H4z", "M4 10h16", "M8 3v4M16 3v4")

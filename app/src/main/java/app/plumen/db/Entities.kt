@@ -41,6 +41,8 @@ data class Trip(
     val category: TripCategory = TripCategory.PRIVATE,
     /** [kwh] was calculated from the battery level, not reported by the trip history. */
     val kwhEstimated: Boolean = false,
+    /** The user typed in the battery levels (see ManualSoc): start time of the first trip they were entered for, the same for all of them. */
+    val socEntry: Long? = null,
 ) {
     val durationSec get() = (endTs - startTs).coerceAtLeast(0)
     val kwhPer100: Double? get() = kwh?.takeIf { distanceKm > 0 }?.let { it / distanceKm * 100 }

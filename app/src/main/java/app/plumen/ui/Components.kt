@@ -652,13 +652,13 @@ fun RowScope.Fill() = Spacer(Modifier.weight(1f))
 @Composable
 fun LimitSlider(label: String, value: Int, onChange: (Int) -> Unit) {
     val off = stringResource(R.string.off)
-    StepSlider(label, value, remember { listOf(0) + (50..100 step 5).toList() }, { if (it == 0) off else "$it %" }, onChange)
+    StepSlider(label, value, remember { listOf(0) + (50..100 step 5).toList() }, { if (it == 0) off else "$it %" }, onChange = onChange)
 }
 
-/** The same slider for any list of [stops]; [format] shows the chosen value (0 = "Off" shown muted). */
+/** The same slider for any list of [stops]; [format] shows the chosen value (0 = "Off" or less shown muted). [onMove] follows the finger, [onChange] comes on release. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun StepSlider(label: String, value: Int, stops: List<Int>, format: (Int) -> String, onChange: (Int) -> Unit) {
+fun StepSlider(label: String, value: Int, stops: List<Int>, format: (Int) -> String, onMove: ((Int) -> Unit)? = null, onChange: (Int) -> Unit) {
     val p = P.c
     var pos by remember(value, stops) { mutableStateOf(stops.indexOf(value).let { if (it < 0) stops.indexOfFirst { s -> s >= value }.coerceAtLeast(0) else it }.toFloat()) }
     val interaction = remember { MutableInteractionSource() }
@@ -672,14 +672,14 @@ fun StepSlider(label: String, value: Int, stops: List<Int>, format: (Int) -> Str
     val shown = stops[pos.roundToInt().coerceIn(0, stops.size - 1)]
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
         Txt(label, size = 13, color = p.muted, modifier = Modifier.weight(1f))
-        Txt(format(shown), size = 22, weight = FontWeight.SemiBold, color = if (shown == 0) p.muted else p.text)
+        Txt(format(shown), size = 22, weight = FontWeight.SemiBold, color = if (shown <= 0) p.muted else p.text)
     }
     Spacer(Modifier.height(4.dp))
     androidx.compose.material3.Slider(
         value = pos,
         // The thumb glides freely under the finger (only the number moves in steps); on release it
         // eases onto the nearest stop, then the value is saved.
-        onValueChange = { pos = it },
+        onValueChange = { pos = it; onMove?.invoke(stops[it.roundToInt().coerceIn(0, stops.size - 1)]) },
         onValueChangeFinished = {
             val t = pos.roundToInt().coerceIn(0, stops.size - 1)
             scope.launch {
