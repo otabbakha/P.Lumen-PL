@@ -76,7 +76,7 @@ private sealed interface WeekItem { val ts: Long }
 private data class TripItem(val g: TripGroup) : WeekItem { override val ts get() = g.startTs }
 
 @Composable
-fun TripsScreen(vm: MainViewModel) {
+fun TripsScreen(vm: MainViewModel, again: kotlinx.coroutines.flow.Flow<*>) {
     val p = P.c
     val ctx = LocalContext.current
     val trips by vm.trips.collectAsStateWithLifecycle()
@@ -93,7 +93,9 @@ fun TripsScreen(vm: MainViewModel) {
         Stats.byWeek(items.sortedByDescending { it.ts }) { it.ts }
     }
 
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp)) {
+    val list = androidx.compose.foundation.lazy.rememberLazyListState()
+    app.plumen.ui.ScrollUpOn(again, list)
+    LazyColumn(Modifier.fillMaxSize(), state = list, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp)) {
         item {
             Txt(stringResource(R.string.tab_trips), size = 26, weight = FontWeight.SemiBold, modifier = Modifier.padding(top = 22.dp, bottom = 14.dp))
             SectionLabel(stringResource(R.string.km_per_day))

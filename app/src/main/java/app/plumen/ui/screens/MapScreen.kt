@@ -108,7 +108,7 @@ private data class Planned(val plan: TripPlan, val candidates: List<Candidate>, 
  * from OpenStreetMap (Overpass), place search from Photon. No Google, no key.
  */
 @Composable
-fun MapScreen(vm: MainViewModel, active: Boolean) {
+fun MapScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.flow.Flow<*>) {
     val p = P.c
     val ctx = LocalContext.current
     val status by vm.status.collectAsStateWithLifecycle()
@@ -185,6 +185,7 @@ fun MapScreen(vm: MainViewModel, active: Boolean) {
 
     Box(Modifier.fillMaxSize().background(p.background)) {
         OsmMap(
+            again = again,
             car = if (lat != null && lon != null) GeoPoint(lat, lon) else null,
             chargers = if (planned == null) nearby.orEmpty() else emptyList(),
             planned = planned,
@@ -621,7 +622,7 @@ private fun StopSheet(pl: Planned, index: Int, onDismiss: () -> Unit, onPick: (C
 /** The osmdroid map with car, chargers, route, numbered stops and destination. */
 @Composable
 private fun OsmMap(
-    car: GeoPoint?, chargers: List<Charger>, planned: Planned?,
+    again: kotlinx.coroutines.flow.Flow<*>, car: GeoPoint?, chargers: List<Charger>, planned: Planned?,
     onCharger: (Charger) -> Unit, onStop: (Int) -> Unit,
     dropped: GeoPoint?, onLongPress: (GeoPoint) -> Unit, modifier: Modifier,
 ) {
@@ -642,6 +643,12 @@ private fun OsmMap(
     // Centre on the car once it is known; fit the whole route each time a new plan arrives.
     var centred by remember { mutableStateOf(false) }
     LaunchedEffect(car, centred) { if (car != null && !centred) { map.controller.setCenter(car); map.controller.setZoom(13.0); centred = true } }
+    // Map tab tapped again: back to the car, a planned route stays.
+    val carNow = androidx.compose.runtime.rememberUpdatedState(car)
+    val still = app.plumen.ui.rememberAnimationsOff()
+    LaunchedEffect(again, still) {
+        again.collect { carNow.value?.let { c -> if (still) map.controller.setCenter(c) else map.controller.animateTo(c) } }
+    }
     LaunchedEffect(planned?.plan) {
         val pts = planned?.plan?.road?.points ?: return@LaunchedEffect
         val box = BoundingBox.fromGeoPointsSafe(pts.map { GeoPoint(it.lat, it.lon) }).increaseByScale(1.25f)

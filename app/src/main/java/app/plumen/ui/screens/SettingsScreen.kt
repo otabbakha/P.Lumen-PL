@@ -106,13 +106,14 @@ enum class SettingsPage(val title: Int, val parent: SettingsPage? = null) {
  * slides it in from the right.
  */
 @Composable
-fun SettingsScreen(vm: MainViewModel, page: SettingsPage?, active: Boolean, navigate: (SettingsPage?) -> Unit) {
+fun SettingsScreen(vm: MainViewModel, page: SettingsPage?, active: Boolean, again: kotlinx.coroutines.flow.Flow<*>, navigate: (SettingsPage?) -> Unit) {
     val p = P.c
     val scope = rememberCoroutineScope()
     var shown by remember { mutableStateOf(page) }
     val slide = remember { Animatable(if (page != null) 0f else 1f) }   // 0 = page fully shown, 1 = slid away
     var dir by remember { mutableFloatStateOf(1f) }                     // +1 slides to the right, -1 to the left
     val menuScroll = rememberScrollState()
+    app.plumen.ui.ScrollUpOn(again, menuScroll)
     // A page keeps its position while one of its own sub-pages is open.
     val scrolls = remember { mutableMapOf<SettingsPage, androidx.compose.foundation.ScrollState>() }
     LaunchedEffect(page) {
@@ -151,7 +152,8 @@ fun SettingsScreen(vm: MainViewModel, page: SettingsPage?, active: Boolean, navi
         val w = constraints.maxWidth.toFloat()
         val k = slide.value
         val current = shown
-        val behind = current?.parent
+        // On the way to the menu itself (tab tapped again) the menu stands behind.
+        val behind = current?.parent?.takeIf { page != null }
         if (behind != null) {
             // Under a sub-page: always composed, so nothing blinks when it becomes the page itself.
             Column(
