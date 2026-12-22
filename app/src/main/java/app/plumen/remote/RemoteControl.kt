@@ -132,12 +132,12 @@ class RemoteControl(
 
     fun disconnect() = link.closeInBackground()
 
-    /** [background]: sent by the app itself (charge guard), not by the user. [onStep]: Stellantis has taken the command. */
-    suspend fun send(cmd: Command, status: VehicleStatus?, vin: String, background: Boolean = false, onStep: () -> Unit = {}): CommandResult = mutex.withLock {
+    /** [background]: sent by the app itself (charge guard), not by the user. [onStep]: Stellantis has taken the command; gets the answer, such as "code 903". */
+    suspend fun send(cmd: Command, status: VehicleStatus?, vin: String, background: Boolean = false, onStep: (String?) -> Unit = {}): CommandResult = mutex.withLock {
         val steps = mutableListOf(StepAt(ReportStep.STARTED, System.currentTimeMillis()))
         val note = { s: ReportStep, detail: String? ->
             steps += StepAt(s, System.currentTimeMillis(), detail)
-            if (s in ReportStep.TAKEN) onStep()
+            if (s in ReportStep.TAKEN) onStep(detail)
         }
         val r = run(cmd, status, vin, background, note)
         if (r.ok) store.put(SecureStore.REMOTE_CHECKED, "1")

@@ -633,13 +633,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             // The button (not a delayed-charging setting, which has its own follow-up).
             if (cmd == Command.CHARGE_START && onOk == null) withContext(Dispatchers.IO) { repo.startedByUser() }
             val taken = CompletableDeferred<Unit>()
+            var lastAnswer: String? = null
+            // Only what the car visibly does counts without the final answer; a setting never does.
+            val visible = onOk == null && canLookEarly(cmd)
             // Null: the car showed it before Stellantis sent its final answer, which can take minutes.
             val answer: CommandResult? = coroutineScope {
-                val sending = async(Dispatchers.IO) { repo.send(cmd, delayedAt, programs) { taken.complete(Unit) } }
+                val sending = async(Dispatchers.IO) { repo.send(cmd, delayedAt, programs) { lastAnswer = it; taken.complete(Unit) } }
                 val looking = async {
                     taken.await()
                     show { it.copy(step = CommandStep.ACCEPTED) }
-                    val seen = canLookEarly(cmd) && waitForCar(sentAt, LOOK_EARLY_S, LOOK_EARLY_GAP_MS, { showsEarly(cmd, it, sentAt, delayedAt) }) { show { it.copy(step = CommandStep.DONE) } }
+                    val seen = visible && waitForCar(sentAt, LOOK_EARLY_S, LOOK_EARLY_GAP_MS, { showsEarly(cmd, it, sentAt, delayedAt) }) { show { it.copy(step = CommandStep.DONE) } }
                     if (!seen) awaitCancellation()
                 }
                 select {
@@ -659,10 +662,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 // "0" only means Stellantis took the command. The button stays busy until the car
                 // itself shows it (new state or a fresh report), at most [CONFIRM_TIMEOUT_S].
                 show { it.copy(step = maxOf(it.step, CommandStep.ACCEPTED)) }
-                val confirmed = repo.demo || answer == null || waitForCar(sentAt, if (r.ok) CONFIRM_AFTER_S else LAST_LOOK_S, shown = { shows(cmd, it, sentAt, delayedAt) }) { show { it.copy(step = CommandStep.DONE) } }
+                val confirmed = repo.demo || answer == null || (r.ok || visible) && waitForCar(
+                    sentAt, if (r.ok) CONFIRM_AFTER_S else LAST_LOOK_S, shown = { if (r.ok) shows(cmd, it, sentAt, delayedAt) else showsEarly(cmd, it, sentAt, delayedAt) },
+                ) { show { it.copy(step = CommandStep.DONE) } }
                 when {
                     confirmed -> {
-                        if (!r.ok) { onOk?.invoke(); withContext(Dispatchers.IO) { repo.confirmedByCar(cmd) } }
+                        if (!r.ok) withContext(Dispatchers.IO) { repo.confirmedByCar(cmd, lastAnswer, System.currentTimeMillis() / 1000 - sentAt) }
                         show { it.copy(finished = true) }
                         if (onOk != null) say(R.string.msg_command_ok)
                         featureOf(cmd)?.let { repo.putKv("noreply:$it", "0") }
@@ -945,10 +950,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             else -> false
         }
 
-        /** Stricter than [shows]: any report may still come from the car waking up. */
+        /**
+         * Whether the car shows it although the final answer is missing. Stricter than [shows]: any
+         * report may still come from the car waking up. Never for a setting ([delayedAt]): the car
+         * may have had that time before, and "PT0S" (none) reads as 23:00.
+         */
         fun showsEarly(cmd: Command, s: app.plumen.domain.VehicleStatus, sentAt: Long, delayedAt: Pair<Int, Int>?): Boolean =
-            canLookEarly(cmd) && (s.updatedAt ?: 0L) > sentAt && shows(cmd, s, sentAt, delayedAt) &&
-                !(cmd == Command.CHARGE_STOP && delayedAt == null && s.charging)
+            canLookEarly(cmd) && delayedAt == null && (s.updatedAt ?: 0L) > sentAt && shows(cmd, s, sentAt, delayedAt) &&
+                !(cmd == Command.CHARGE_STOP && s.charging)
 
         /** True when the status [s] shows [cmd] took effect (see [waitForCar]). */
         fun shows(cmd: Command, s: app.plumen.domain.VehicleStatus, sentAt: Long, delayedAt: Pair<Int, Int>?): Boolean {

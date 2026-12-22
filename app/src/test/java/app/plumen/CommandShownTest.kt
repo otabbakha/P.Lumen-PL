@@ -22,7 +22,12 @@ class CommandShownTest {
         // The report of the car waking up: it still charges.
         assertFalse(early(Command.CHARGE_STOP, s.copy(charging = true)))
         assertTrue(early(Command.CHARGE_STOP, s))
-        assertTrue(early(Command.CHARGE_STOP, s.copy(charging = true, nextDelayedTime = "PT22H30M"), 22 to 30))
-        for (c in listOf(Command.HORN, Command.LIGHTS, Command.LOCK, Command.UNLOCK, Command.PROGRAMS)) assertFalse(c.name, early(c, s.copy(doorsLocked = c == Command.LOCK)))
+        // A setting: the time may have been there before, and none at all reads as 23:00.
+        assertFalse(early(Command.CHARGE_STOP, s.copy(nextDelayedTime = "PT22H30M"), 22 to 30))
+        assertFalse(early(Command.CHARGE_STOP, s.copy(nextDelayedTime = "PT0S"), 23 to 0))
+        for (c in listOf(Command.HORN, Command.LIGHTS, Command.LOCK, Command.UNLOCK, Command.PROGRAMS)) {
+            assertFalse(c.name, MainViewModel.canLookEarly(c))
+            assertFalse(c.name, early(c, s.copy(doorsLocked = c == Command.LOCK)))
+        }
     }
 }
