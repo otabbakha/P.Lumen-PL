@@ -705,7 +705,7 @@ class Repository(
             released = w.released, wakeIdle = settings.value.autoWake,
         ))
         when (step.act) {
-            ChargeGuard.Act.NONE -> Unit
+            ChargeGuard.Act.NONE -> if (step.gaveUp) logGaveUp(now, s)
             ChargeGuard.Act.WAKE -> {
                 saveWatch(w.copy(lastWake = now))
                 logGuard(now, s, "wake", send(Command.WAKE, background = true))
@@ -729,7 +729,19 @@ class Repository(
     private suspend fun logGuard(now: Long, s: VehicleStatus, what: String, r: CommandResult) {
         val t = java.time.Instant.ofEpochSecond(now).atZone(Stats.zone).toLocalTime().toString().take(5)
         val line = "$t $what · ${s.soc?.toInt() ?: "–"} % · report ${(now - (s.updatedAt ?: now)) / 60} min old · ${if (r.ok) "ok" else r.detail ?: r.error ?: r.code}"
-        putKv("watch:log:$vehicleId", (kv("watch:log:$vehicleId").orEmpty().lines().filter { it.isNotBlank() } + line).takeLast(15).joinToString("\n"))
+        addGuardLine(line)
+    }
+
+    private suspend fun guardLines() = kv("watch:log:$vehicleId").orEmpty().lines().filter { it.isNotBlank() }
+
+    private suspend fun addGuardLine(line: String) = putKv("watch:log:$vehicleId", (guardLines() + line).takeLast(15).joinToString("\n"))
+
+    /** Once: the car has been silent for a day, so it is not woken any more until it reports. */
+    private suspend fun logGaveUp(now: Long, s: VehicleStatus) {
+        val what = "no more wake-ups, car silent for a day"
+        if (guardLines().lastOrNull()?.contains(what) == true) return
+        val t = java.time.Instant.ofEpochSecond(now).atZone(Stats.zone).toLocalTime().toString().take(5)
+        addGuardLine("$t $what · ${s.soc?.toInt() ?: "–"} %")
     }
 
     /** The user started charging by hand: if that is at the limit, it is on purpose and this charge goes on. */

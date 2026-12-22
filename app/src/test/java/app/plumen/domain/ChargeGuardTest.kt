@@ -61,6 +61,25 @@ class ChargeGuardTest {
         assertEquals(t0 + 10600, ChargeGuard.next(lost.copy(charging = false)).alarmAt)
     }
 
+    /** Out of reach for days: few wake-ups, none after a day, and the phone still reads the status. */
+    @Test fun carOutOfReachIsNotWokenForever() {
+        for (charging in listOf(true, false)) for (soc in listOf(30.0, 88.0)) {
+            var now = t0; var lastWake = 0L; val wakes = mutableListOf<Long>()
+            while (now < t0 + 72 * 3600) {
+                val s = ChargeGuard.next(input(now, soc, charging = charging, rate = null).copy(lastWake = lastWake))
+                if (s.act == Act.WAKE) { lastWake = now; wakes += now; now += 90 }
+                else { assertEquals(Act.NONE, s.act); assertTrue(s.alarmAt in now + 1..now + 3600); now = s.alarmAt }
+            }
+            assertTrue("${wakes.size} wake-ups", wakes.size in 20..45)
+            assertTrue(wakes.last() < t0 + 24 * 3600)
+            val later = input(now, soc, charging = charging, rate = null).copy(lastWake = lastWake)
+            assertTrue(ChargeGuard.next(later).gaveUp)
+            // It reports again: everything as before.
+            assertFalse(ChargeGuard.next(later.copy(reportedAt = now - 60)).gaveUp)
+            assertEquals(Act.WAKE, ChargeGuard.next(later.copy(reportedAt = now - 3300)).act)
+        }
+    }
+
     @Test fun parkedCarIsCheckedForTheCable() {
         assertEquals(t0 + 1800, ChargeGuard.parkedCheck(t0, t0 - 60))
         assertNull(ChargeGuard.parkedCheck(t0, t0 - 12 * 3600))
