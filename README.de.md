@@ -84,7 +84,6 @@ Markiere die Ladeklappe einmal im Einrichtungsassistenten mit 4 bis 8 Punkten. D
 
 <p align="center">
   <img src="images/prices.png" width="260" alt="Preise je Antrieb">
-  <img src="images/charge.png" width="260" alt="Ladungsdetails mit AC/DC und Preis">
 </p>
 
 **Karte und Routenplaner**

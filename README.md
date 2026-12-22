@@ -84,7 +84,6 @@ Mark the charge flap once in the setup assistant with 4 to 8 points. P.Lumen the
 
 <p align="center">
   <img src="images/prices.png" width="260" alt="Prices by powertrain">
-  <img src="images/charge.png" width="260" alt="Charge details with AC/DC and price">
 </p>
 
 **Map and route planner**

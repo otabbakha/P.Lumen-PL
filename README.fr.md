@@ -84,7 +84,6 @@ Marquez une seule fois la trappe de recharge dans l'assistant de configuration, 
 
 <p align="center">
   <img src="images/prices.png" width="260" alt="Prix selon la motorisation">
-  <img src="images/charge.png" width="260" alt="Détail de recharge avec AC/DC et prix">
 </p>
 
 **Carte et planificateur d'itinéraire**
