@@ -28,12 +28,6 @@
 
 > **Unofficial.** P.Lumen is an independent hobby project. It is not affiliated with, endorsed by or connected to Stellantis or any of its brands. "Stellantis", "Peugeot", "Citroën", "DS", "Opel", "Vauxhall" and the names of their apps are trademarks of their respective owners and are used here only to describe which cars the app works with. Use at your own risk.
 
-<p align="center">
-  <img src="images/vehicle.png" width="200" alt="Vehicle screen">
-  <img src="images/statistics.png" width="200" alt="Statistics screen">
-  <img src="images/trips.png" width="200" alt="Trips screen">
-</p>
-
 ## Why P.Lumen
 
 P.Lumen talks directly to the Stellantis Connected Car services from your phone. There is no P.Lumen server in between: your sign-in, tokens and PIN stay on your device. It doesn't need Google Play Services, and maps come from OpenStreetMap.

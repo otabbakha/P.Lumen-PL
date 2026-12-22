@@ -28,12 +28,6 @@
 
 > **Inoffiziell.** P.Lumen ist ein unabhängiges Hobbyprojekt. Es ist weder mit Stellantis oder einer seiner Marken verbunden noch von ihnen unterstützt oder beauftragt. „Stellantis“, „Peugeot“, „Citroën“, „DS“, „Opel“, „Vauxhall“ und die Namen ihrer Apps sind Marken ihrer jeweiligen Inhaber und werden hier nur genannt, um zu beschreiben, mit welchen Autos die App funktioniert. Nutzung auf eigene Gefahr.
 
-<p align="center">
-  <img src="images/vehicle.png" width="200" alt="Fahrzeug">
-  <img src="images/statistics.png" width="200" alt="Statistik">
-  <img src="images/trips.png" width="200" alt="Fahrten">
-</p>
-
 ## Warum P.Lumen
 
 P.Lumen spricht direkt von deinem Handy mit den Connected-Car-Diensten von Stellantis. Dazwischen gibt es keinen P.Lumen-Server: Anmeldung, Tokens und PIN bleiben auf deinem Gerät. Die App braucht keine Google Play Services, und die Karten kommen von OpenStreetMap.
@@ -179,7 +173,7 @@ Aufwecken und Klima sind an einem Peugeot e-2008 getestet. Laden starten und sto
 - **Akku-Optimierung.** Damit P.Lumen im Hintergrund das Laden prüfen und dich benachrichtigen kann, nimm es von der Akku-Optimierung aus (*Einstellungen → Benachrichtigungen*).
 - **Fernsteuerung in manchen Netzen.** Manche VPNs und Netzwerke blockieren die Verbindung, die die Fernsteuerung nutzt. Ein Wechsel zwischen WLAN und mobilen Daten hilft meistens.
 - **Autobilder** werden während der Nutzung aus deinem eigenen Konto geladen. Die App enthält keine Markenlogos.
-- **Fahrzeugwarnungen.** An dem getesteten e-2008 hat Stellantis bisher keine Warnungen geliefert. Verlass dich deshalb nicht auf P.Lumen, sondern achte immer auf die Meldungen in deinem Auto.
+- **Fahrzeugwarnungen.** An dem getesteten e-2008 hat Stellantis bisher keine Warnungen geliefert. Verlass dich bei Warnungen deshalb nicht auf P.Lumen, sondern achte immer auf die Meldungen in deinem Auto.
 - **Marken.** Peugeot wird jeden Tag getestet. Citroën, DS, Opel und Vauxhall nutzen denselben Stellantis-Dienst und sollten ebenfalls funktionieren, wir suchen aber noch Tester. Bitte sag uns, wie es mit deinem Auto läuft. Fiat, Jeep, Alfa Romeo und andere Marken mit Uconnect laufen über ein anderes System und werden nicht unterstützt.
 
 ## Feedback

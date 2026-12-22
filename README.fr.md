@@ -28,12 +28,6 @@
 
 > **Non officielle.** P.Lumen est un projet personnel indépendant. Il n'est pas affilié à Stellantis ni à aucune de ses marques, et n'est pas approuvé par elles. « Stellantis », « Peugeot », « Citroën », « DS », « Opel », « Vauxhall » et les noms de leurs applis sont des marques de leurs propriétaires respectifs et ne sont citées ici que pour indiquer avec quelles voitures l'appli fonctionne. Utilisation à vos propres risques.
 
-<p align="center">
-  <img src="images/vehicle.png" width="200" alt="Véhicule">
-  <img src="images/statistics.png" width="200" alt="Statistiques">
-  <img src="images/trips.png" width="200" alt="Trajets">
-</p>
-
 ## Pourquoi P.Lumen
 
 P.Lumen communique directement depuis votre téléphone avec les services connectés de Stellantis. Il n'y a aucun serveur P.Lumen entre les deux : vos identifiants, vos jetons et votre code PIN restent sur votre appareil. L'appli n'a pas besoin des services Google Play, et les cartes viennent d'OpenStreetMap.
