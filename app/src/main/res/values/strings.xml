@@ -899,4 +899,7 @@
     <string name="match_done">%1$d charges matched</string>
     <string name="match_done_one">1 charge matched</string>
     <string name="log_charges_matched">Old home charges matched with evcc · %1$s</string>
+    <string name="more">More</string>
+    <string name="less">Less</string>
+    <string name="actual_vs_estimate">Actual vs estimate</string>
 </resources>

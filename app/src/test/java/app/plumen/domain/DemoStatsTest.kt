@@ -44,6 +44,10 @@ class DemoStatsTest {
         assertEquals(Stats.tempBands.size, v.size)
         assertTrue(v.any { it != null })
         assertTrue(Stats.byTemperature(emptyList(), null, fuel = false).all { it == null })
+        // Five bands: below 0, 0–10, 10–20, 20–30, 30 and above; one without trips stays empty.
+        val one = h.trips.first { it.distanceKm >= 5 && it.kwh != null }
+        fun band(temp: Double) = Stats.byTemperature(listOf(one.copy(temp = temp)), null, fuel = false).let { b -> assertEquals(1, b.count { it != null }); b.indexOfFirst { it != null } }
+        assertEquals(listOf(0, 0, 1, 1, 2, 2, 3, 3, 4, 4), listOf(-12.0, -0.5, 0.0, 9.5, 10.0, 19.5, 20.0, 29.5, 30.0, 36.0).map(::band))
     }
 
     @Test fun categoriesPresent() {

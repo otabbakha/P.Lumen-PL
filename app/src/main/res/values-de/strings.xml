@@ -898,4 +898,7 @@
     <string name="match_done">%1$d Ladungen abgeglichen</string>
     <string name="match_done_one">1 Ladung abgeglichen</string>
     <string name="log_charges_matched">Alte Heimladungen mit evcc abgeglichen · %1$s</string>
+    <string name="more">Mehr</string>
+    <string name="less">Weniger</string>
+    <string name="actual_vs_estimate">Tatsächlich gegen Schätzung</string>
 </resources>

@@ -898,4 +898,7 @@ FR = {
 'match_done': '%1$d recharges rapprochées',
 'match_done_one': '1 recharge rapprochée',
 'log_charges_matched': 'Anciennes recharges rapprochées avec evcc · %1$s',
+'more': 'Plus',
+'less': 'Moins',
+'actual_vs_estimate': 'Réel et estimation',
 }

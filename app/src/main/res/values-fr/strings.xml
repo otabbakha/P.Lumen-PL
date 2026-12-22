@@ -898,4 +898,7 @@
     <string name="match_done">%1$d recharges rapprochées</string>
     <string name="match_done_one">1 recharge rapprochée</string>
     <string name="log_charges_matched">Anciennes recharges rapprochées avec evcc · %1$s</string>
+    <string name="more">Plus</string>
+    <string name="less">Moins</string>
+    <string name="actual_vs_estimate">Réel et estimation</string>
 </resources>

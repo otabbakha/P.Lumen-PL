@@ -2,7 +2,6 @@ package app.plumen.ui.screens
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.ui.draw.clip
-import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Box
@@ -39,7 +38,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.plumen.R
 import app.plumen.db.TripCategory
 import app.plumen.domain.Cycle
-import app.plumen.domain.PeriodStats
 import app.plumen.domain.Powertrain
 import app.plumen.domain.Stats
 import app.plumen.ui.Card
@@ -85,7 +83,10 @@ fun StatsScreen(vm: MainViewModel, again: kotlinx.coroutines.flow.Flow<*>) {
     /** 1..12, or 0 = the whole year. */
     var month by rememberSaveable { mutableIntStateOf(LocalDate.now(Stats.zone).monthValue) }
     var cyclesOpen by remember { mutableStateOf(false) }
+    var estimateOpen by remember { mutableStateOf(false) }
     var chargesOpen by remember { mutableStateOf(false) }
+    /** The rest of the statistics card is unfolded. */
+    var more by rememberSaveable { mutableStateOf(false) }
 
     val combustion = status?.powertrain == Powertrain.COMBUSTION
     val today = LocalDate.now(Stats.zone)
@@ -176,26 +177,38 @@ fun StatsScreen(vm: MainViewModel, again: kotlinx.coroutines.flow.Flow<*>) {
             val st = Stats.period(trips, charges, from, toDate, Pricing.typical(settings), settings.fuelPrice)
             Spacer(Modifier.height(16.dp))
             Row(Modifier.fillMaxWidth()) {
-                BigFigure(Ic.route, stringResource(R.string.kilometres), Fmt.n(st.distanceKm), Modifier.weight(1f))
+                BigFigure(Ic.route, stringResource(R.string.kilometres), Fmt.n(st.distanceKm), Modifier.weight(1f), unit = "km")
+                val use = if (combustion) st.lPer100?.let { Fmt.n(it, 1) } else st.kwhPer100?.let { Fmt.approx(st.kwhEstimated, Fmt.n(it, 1)) }
+                BigFigure(Ic.gauge, stringResource(R.string.avg_consumption), use ?: "–", Modifier.weight(1f), unit = (if (combustion) "L/100" else "kWh/100").takeIf { use != null })
+            }
+            Spacer(Modifier.height(10.dp))
+            Row(Modifier.fillMaxWidth()) {
+                BigFigure(Ic.euro, stringResource(R.string.trip_costs), if (st.hasCost) Fmt.n(st.cost, 2) else "–", Modifier.weight(1f), unit = "€".takeIf { st.hasCost })
                 BigFigure(Ic.flag, stringResource(R.string.trips_count), st.trips.toString(), Modifier.weight(1f))
             }
             if (st.byCategory.values.any { it > 0 }) {
                 Spacer(Modifier.height(14.dp))
                 CategoryBar(st.byCategory)
             }
-            Spacer(Modifier.height(6.dp))
-            if (combustion) StatLine(Ic.fuel, stringResource(R.string.fuel_used), Fmt.litres(st.fuelL))
-            else StatLine(Ic.bolt, stringResource(R.string.kwh_used), Fmt.kwh(st.kwh, 0))
-            Divider()
-            StatLine(Ic.gauge, stringResource(R.string.avg_consumption), consumption(st, combustion))
-            Divider()
-            StatLine(Ic.euro, stringResource(R.string.trip_costs), if (st.hasCost) Fmt.euro(st.cost) else "–")
-            Divider()
-            StatLine(Ic.coins, stringResource(R.string.avg_cost_100), st.costPer100?.let { Fmt.euro(it) } ?: "–")
-            Divider()
-            StatLine(Ic.ruler, stringResource(R.string.avg_km_trip), Fmt.km(st.kmPerTrip, 1))
-            Divider()
-            StatLine(Ic.mountain, stringResource(R.string.elevation_gain), Fmt.n(st.elevationGain) + " m")
+            Spacer(Modifier.height(14.dp))
+            MoreButton(more) { more = !more }
+            if (more) {
+                Spacer(Modifier.height(4.dp))
+                if (combustion) StatLine(Ic.fuel, stringResource(R.string.fuel_used), Fmt.litres(st.fuelL))
+                else StatLine(Ic.bolt, stringResource(R.string.kwh_used), Fmt.kwh(st.kwh, 0))
+                Divider()
+                StatLine(Ic.coins, stringResource(R.string.avg_cost_100), st.costPer100?.let { Fmt.euro(it) } ?: "–")
+                Divider()
+                StatLine(Ic.ruler, stringResource(R.string.avg_km_trip), Fmt.km(st.kmPerTrip, 1))
+                Divider()
+                StatLine(Ic.mountain, stringResource(R.string.elevation_gain), Fmt.n(st.elevationGain) + " m")
+                if (!combustion) {
+                    Divider()
+                    ListRow(Ic.stats, stringResource(R.string.charging_cycles)) { cyclesOpen = true }
+                    Divider()
+                    ListRow(Ic.gauge, stringResource(R.string.actual_vs_estimate)) { estimateOpen = true }
+                }
+            }
         }
 
         // ---- consumption by outside temperature
@@ -207,6 +220,34 @@ fun StatsScreen(vm: MainViewModel, again: kotlinx.coroutines.flow.Flow<*>) {
 
     if (chargesOpen) ChargesSheet(charges, vm) { chargesOpen = false }
     if (cyclesOpen) CyclesSheet(Stats.cycles(trips, charges, status?.soc, cap, now, status?.odometerKm), trips, today, vm) { cyclesOpen = false }
+    if (estimateOpen) EstimateSheet(Stats.cycles(trips, charges, status?.soc, cap, now, status?.odometerKm), trips, today) { estimateOpen = false }
+}
+
+/** What was really driven against the estimate: the months, or one year against another. */
+@Composable
+private fun EstimateSheet(cycles: List<Cycle>, trips: List<app.plumen.db.Trip>, today: LocalDate, onDismiss: () -> Unit) {
+    var span by remember { mutableStateOf(CycleSpan.MONTHS) }
+    Sheet(stringResource(R.string.actual_vs_estimate), onDismiss) {
+        Segmented(listOf(CycleSpan.MONTHS to stringResource(R.string.months), CycleSpan.YEAR to stringResource(R.string.year)), span) { span = it }
+        Spacer(Modifier.height(12.dp))
+        if (span == CycleSpan.YEAR) CyclesYear(cycles, trips, today) else CyclesMonths(cycles, trips, today)
+    }
+}
+
+/** Wide button that unfolds the rest of a card. */
+@Composable
+private fun MoreButton(open: Boolean, onClick: () -> Unit) {
+    val p = P.c
+    val shape = RoundedCornerShape(12.dp)
+    val interaction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    Row(
+        Modifier.fillMaxWidth().height(48.dp).plumenBorder(interaction, open, shape).clip(shape).background(p.surface).clickable(interaction, null, role = androidx.compose.ui.semantics.Role.Button, onClick = onClick),
+        horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Txt(stringResource(if (open) R.string.less else R.string.more), size = 15, weight = FontWeight.Medium)
+        Spacer(Modifier.width(8.dp))
+        Icon(Ic.down, null, tint = p.muted, modifier = Modifier.size(16.dp).rotate(if (open) 180f else 0f))
+    }
 }
 
 @Composable
@@ -568,7 +609,7 @@ private fun SmallButton(text: String, icon: androidx.compose.ui.graphics.vector.
 
 /** Big number with an icon and a label above (statistics header). */
 @Composable
-private fun BigFigure(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, value: String, modifier: Modifier = Modifier) {
+private fun BigFigure(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, value: String, modifier: Modifier = Modifier, unit: String? = null) {
     val p = P.c
     Column(modifier) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -576,7 +617,10 @@ private fun BigFigure(icon: androidx.compose.ui.graphics.vector.ImageVector, lab
             Spacer(Modifier.width(6.dp))
             Txt(label, size = 12, color = p.muted)
         }
-        Txt(value, size = 32, weight = FontWeight.Bold)
+        Row {
+            Txt(value, size = 32, weight = FontWeight.Bold, maxLines = 1, modifier = Modifier.alignByBaseline())
+            if (unit != null) Txt(" $unit", size = 14, color = p.muted, maxLines = 1, modifier = Modifier.alignByBaseline())
+        }
     }
 }
 
@@ -598,11 +642,6 @@ private fun <T> Picker(text: String, options: List<Pair<T, String>>, modifier: M
         }
     }
 }
-
-@Composable
-private fun consumption(st: PeriodStats, combustion: Boolean): String =
-    if (combustion) st.lPer100?.let { Fmt.n(it, 1) + " L/100" } ?: "–"
-    else st.kwhPer100?.let { Fmt.approx(st.kwhEstimated, Fmt.n(it, 1)) + " kWh/100" } ?: "–"
 
 /** Category colours, the same everywhere: private grey, tax blue, business green. */
 @Composable
@@ -676,22 +715,20 @@ private fun TemperatureChart(trips: List<app.plumen.db.Trip>, fuel: Boolean, tod
     }?.atStartOfDay(Stats.zone)?.toEpochSecond()
     val values = remember(trips, from, fuel) { Stats.byTemperature(trips, from, fuel) }
     val max = values.filterNotNull().maxOrNull()?.takeIf { it > 0 } ?: 1.0
-    Row(Modifier.fillMaxWidth().height(150.dp), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.Bottom) {
-        values.forEach { v ->
-            Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.Bottom, horizontalAlignment = Alignment.CenterHorizontally) {
+    Stats.tempBands.forEachIndexed { i, (label, _) ->
+        val v = values[i]
+        Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Txt("$label °C", size = 13, color = p.muted, maxLines = 1, modifier = Modifier.width(72.dp))
+            Row(Modifier.weight(1f).height(16.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (v != null) {
-                    Txt(Fmt.n(v, 1), size = 11, weight = FontWeight.SemiBold, maxLines = 1)
-                    Spacer(Modifier.height(4.dp))
-                    Box(Modifier.fillMaxWidth().fillMaxHeight((v / max).toFloat().coerceIn(0.04f, 1f) * 0.82f).clip(RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp)).background(if (fuel) p.gold else p.blue))
-                } else {
-                    Box(Modifier.fillMaxWidth().height(2.dp).background(p.border))
+                    // The longest bar still leaves room for its end mark.
+                    Box(Modifier.fillMaxWidth((v / max).toFloat().coerceIn(0.04f, 1f) * 0.94f).height(10.dp).clip(RoundedCornerShape(5.dp)).background(p.active))
+                    Spacer(Modifier.width(3.dp))
+                    Box(Modifier.width(4.dp).height(16.dp).clip(RoundedCornerShape(2.dp)).background(p.active))
                 }
             }
+            Txt(v?.let { Fmt.n(it, 1) } ?: "–", size = 13, color = if (v == null) p.dim else p.text, weight = FontWeight.SemiBold, maxLines = 1, align = androidx.compose.ui.text.style.TextAlign.End, modifier = Modifier.width(48.dp))
         }
-    }
-    Spacer(Modifier.height(6.dp))
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        Stats.tempBands.forEach { (label, _) -> Txt(label, size = 10, color = p.dim, maxLines = 1, modifier = Modifier.weight(1f).wrapContentWidth(Alignment.CenterHorizontally)) }
     }
     Spacer(Modifier.height(8.dp))
     Txt(stringResource(if (fuel) R.string.by_temperature_hint_fuel else R.string.by_temperature_hint), size = 11, color = p.dim)

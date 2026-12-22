@@ -912,6 +912,9 @@ S = {
 "match_done": ('%1$d charges matched', '%1$d Ladungen abgeglichen'),
 "match_done_one": ('1 charge matched', '1 Ladung abgeglichen'),
 "log_charges_matched": ('Old home charges matched with evcc · %1$s', 'Alte Heimladungen mit evcc abgeglichen · %1$s'),
+"more": ('More', 'Mehr'),
+"less": ('Less', 'Weniger'),
+"actual_vs_estimate": ('Actual vs estimate', 'Tatsächlich gegen Schätzung'),
 }
 
 def esc(t):
