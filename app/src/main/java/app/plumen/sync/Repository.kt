@@ -255,7 +255,16 @@ class Repository(
     }
 
     /** Charges that ended before this time come from an older app version; they are never recalculated by the app itself. */
-    private suspend fun chargesSince(): Long = kv(CHARGES_SINCE)?.toLongOrNull() ?: (System.currentTimeMillis() / 1000).also { putKv(CHARGES_SINCE, it.toString()) }
+    private suspend fun chargesSince(): Long =
+        (kv(CHARGES_SINCE)?.toLongOrNull() ?: (System.currentTimeMillis() / 1000).also { putKv(CHARGES_SINCE, it.toString()) }).also { _since.value = it }
+
+    private val _since = MutableStateFlow(0L)
+
+    /** How the energy of older trips compares with that of newer ones. With a size the user typed in, or none measured, all have the same. */
+    val tripEnergy: Flow<app.plumen.domain.TripEnergy> = kotlinx.coroutines.flow.combine(_since, _usable, settings, _status) { since, usable, st, s ->
+        if (st.demo || st.batteryKwh > 0 || usable == null) app.plumen.domain.TripEnergy(st.batteryKwh.takeIf { it > 0 } ?: s?.energyCapacityKwh, 0)
+        else app.plumen.domain.TripEnergy(usable.kwh, since)
+    }
 
     private suspend fun old(c: Charge): Boolean = app.plumen.domain.ChargeMatch.isOld(c, chargesSince())
 

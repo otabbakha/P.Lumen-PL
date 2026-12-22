@@ -121,6 +121,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     val trips: StateFlow<List<Trip>> = vehicleId.flatMapLatest { repo.db.trips().observe(it) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    val tripEnergy: StateFlow<app.plumen.domain.TripEnergy> = repo.tripEnergy.distinctUntilChanged()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), app.plumen.domain.TripEnergy(null, 0))
+    /** [trips] for comparisons and forecasts: their energy worked out with the same battery size. */
+    val comparableTrips: StateFlow<List<Trip>> = kotlinx.coroutines.flow.combine(trips, repo.tripEnergy.distinctUntilChanged()) { list, e -> e.comparable(list) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
     val charges: StateFlow<List<Charge>> = vehicleId.flatMapLatest { repo.db.charges().observe(it) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
     val alerts: StateFlow<List<VehicleAlert>> = vehicleId.flatMapLatest { repo.db.alerts().observeActive(it) }

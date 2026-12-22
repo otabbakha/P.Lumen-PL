@@ -109,7 +109,7 @@ fun VehicleScreen(vm: MainViewModel, again: kotlinx.coroutines.flow.Flow<*>, ope
     val remote by vm.remote.collectAsStateWithLifecycle()
     val maint by vm.maintenance.collectAsStateWithLifecycle()
     val alerts by vm.alerts.collectAsStateWithLifecycle()
-    val trips by vm.trips.collectAsStateWithLifecycle()
+    val trips by vm.comparableTrips.collectAsStateWithLifecycle()
     val weather by vm.weather.collectAsStateWithLifecycle()
     var sheet by remember { mutableStateOf<VSheet?>(null) }
     val openReq by vm.openRequest.collectAsStateWithLifecycle()

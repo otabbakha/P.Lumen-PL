@@ -929,6 +929,7 @@ S = {
 "size_note_own": ('kWh are worked out with the battery size you entered (%1$s).', 'Die kWh sind mit der von dir eingetragenen Akkugröße berechnet (%1$s).'),
 "size_note_nominal": ('kWh are worked out with the nominal battery size (%1$s) until the usable size is measured.', 'Die kWh sind mit der Nenngröße des Akkus berechnet (%1$s), bis die nutzbare Größe gemessen ist.'),
 "versus_note": ('Since the charge, energy used while parked counts too, such as pre-heating. Your average only counts trips.', 'Seit der Ladung zählt auch Verbrauch im Stand mit, zum Beispiel beim Vorheizen. Dein Schnitt zählt nur Fahrten.'),
+"only_rough": ('only roughly comparable', 'nur grob vergleichbar'),
 }
 
 def esc(t):
