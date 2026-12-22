@@ -1033,7 +1033,7 @@ class Repository(
 
     /** [delayedAt]: new start time (hour, minute) for delayed charging, sent with a charge command. */
     /** [programs]: new preconditioning programs (command JSON) for [Command.PROGRAMS]. [onStep]: Stellantis has taken the command. */
-    suspend fun send(cmd: Command, delayedAt: Pair<Int, Int>? = null, programs: String? = null, background: Boolean = false, onStep: () -> Unit = {}): CommandResult {
+    suspend fun send(cmd: Command, delayedAt: Pair<Int, Int>? = null, programs: String? = null, background: Boolean = false, onStep: (String?) -> Unit = {}): CommandResult {
         val time = delayedAt?.let { (h, m) -> "PT${h}H${m}M" }
         fun applied(s: VehicleStatus) = s.let { if (time != null) it.copy(nextDelayedTime = time) else it }
             .let { if (programs != null) it.copy(programsJson = programs) else it }
@@ -1093,7 +1093,10 @@ class Repository(
     }
 
     /** The car shows the last command although Stellantis never sent the final answer. */
-    suspend fun confirmedByCar(cmd: Command) {
+    suspend fun confirmedByCar(cmd: Command, lastAnswer: String?, seconds: Long) {
+        keepRaw(RawKind.COMMANDS, vehicleId, buildJsonObject {
+            put("command", cmd.name); put("accepted", true); put("shownByCar", true); put("lastAnswer", lastAnswer); put("seconds", seconds)
+        }, System.currentTimeMillis() / 1000)
         AppLog.add(LogEvent.COMMAND_ACCEPTED, AppLog.command(cmd))
         keepFault(null, worked = true)
         putKv("last_command", "${System.currentTimeMillis() / 1000};${cmd.name};true;")
