@@ -28,13 +28,6 @@
 
 > **Inoffiziell.** P.Lumen ist ein unabhängiges Hobbyprojekt. Es ist weder mit Stellantis oder einer seiner Marken verbunden noch von ihnen unterstützt oder beauftragt. „Stellantis“, „Peugeot“, „Citroën“, „DS“, „Opel“, „Vauxhall“ und die Namen ihrer Apps sind Marken ihrer jeweiligen Inhaber und werden hier nur genannt, um zu beschreiben, mit welchen Autos die App funktioniert. Nutzung auf eigene Gefahr.
 
-<p align="center">
-  <img src="images/vehicle.png" width="200" alt="Fahrzeug">
-  <img src="images/statistics.png" width="200" alt="Statistik">
-  <img src="images/trips.png" width="200" alt="Fahrten">
-  <img src="images/settings.png" width="200" alt="Einstellungen">
-</p>
-
 ## Warum P.Lumen
 
 P.Lumen spricht direkt von deinem Handy mit den Connected-Car-Diensten von Stellantis. Dazwischen gibt es keinen P.Lumen-Server: Anmeldung, Tokens und PIN bleiben auf deinem Gerät. Die App braucht keine Google Play Services, und die Karten kommen von OpenStreetMap.
@@ -50,8 +43,8 @@ Die ganze App ist Open Source. Alles, was du zum Lesen, Prüfen oder Selbstbauen
 **Dein Auto auf einen Blick**
 - Reichweite, Akku- und Tankstand, passend zu deinem Antrieb (Elektro, Plug-in-Hybrid, Mild-Hybrid, Verbrenner)
 - Live-Ladeansicht mit Leistung, Zeit bis zum Ladelimit und voraussichtlichem Ladeende
-- Fernsteuerung: Klima, Laden starten und stoppen, Aufwecken, dazu Hupe, Licht und Schlösser, wenn dein Auto sie unterstützt
-- Ladelimit: P.Lumen beendet das Laden bei dem Wert, den du einstellst
+- Fernsteuerung: Klima, Laden starten und stoppen, Aufwecken, dazu Hupe, Licht und Schlösser, wenn dein Auto sie unterstützt (was getestet ist, steht unter [Fernsteuerung](#fernsteuerung))
+- Ladelimit: Du stellst ein, bei welchem Stand das Laden enden soll (nutzt die Fernsteuerung, an einem echten Auto noch nicht bestätigt)
 - Klimaprogramme und verzögertes Laden mit einer einfachen Zeitauswahl
 - Standort auf einer OpenStreetMap-Karte, Wartungserinnerung, 12-V-Batterie, Warnungen und Akkugesundheit
 - Wetter und Außentemperatur am Standort deines Autos
@@ -68,23 +61,19 @@ Markiere die Ladeklappe einmal im Einrichtungsassistenten mit 4 bis 8 Punkten. D
 </p>
 
 **Statistik**
-- Seit der letzten Ladung oder Tankung
+- Seit der letzten Ladung oder Tankung, im Vergleich zu deinem eigenen Schnitt bei ähnlicher Außentemperatur oder der letzten 30 Tage, wenn es dafür nicht genug Fahrten gibt
 - Monats- und Jahreswerte für Strecke, Verbrauch, Energie, Kosten und Höhenmeter
-- Verbrauch nach Außentemperatur
+- Verbrauch nach Außentemperatur, in fünf Temperaturstufen
 - Jede Ladung mit Energie und Kosten, nach Wochen gruppiert, dazu die Ladekurve, wenn die App die Ladung live verfolgt hat
+- Mit [evcc](https://evcc.io), für Ladungen zu Hause: Energie aus der Wallbox und Energie im Akku getrennt, mit dem Preis für die Tarifzeiten, in denen du geladen hast
 - Ladezyklen nach Woche, Monat und Jahr
 
-<p align="center">
-  <img src="images/temperature.png" width="400" alt="Verbrauch nach Außentemperatur">
-</p>
-
 **Fahrten**
-- Kilometer pro Tag
-- Fahrten nach Kalenderwoche gruppiert, kurze Stopps werden zu einer Fahrt zusammengefasst
-- Streckenkarte für jede Fahrt
-- In der [Beta](#beta-versionen): Liefert Stellantis bei einem Elektroauto keinen Verbrauch für eine Fahrt, schätzt P.Lumen ihn aus dem Akkustand vor und nach der Fahrt und markiert ihn mit ≈. Das gilt für neue Fahrten; fehlende Werte älterer Fahrten lassen sich aus einer Sicherungsdatei ergänzen (*Einstellungen → Sicherung → Aus Datei wiederherstellen → Mit diesem Handy zusammenführen*), wenn sie dort stehen
-- Kategorien Privat, Steuer und Dienst mit Filtern
-- Export als CSV oder PDF
+- Heute, die letzten 7 Tage, Monatskarten mit kleinem Kalender und alle Fahrten nach Jahr
+- Kurze Stopps werden zu einer Fahrt zusammengefasst
+- Karte mit Start, Stopps und Ziel einer Fahrt, wenn das Auto sie meldet
+- Liefert Stellantis bei einem Elektroauto keinen Verbrauch für eine Fahrt, schätzt P.Lumen ihn aus dem Akkustand vor und nach der Fahrt und markiert ihn mit ≈. Start- und Endstand kannst du auch selbst eintragen. Ein gemessener Wert von Stellantis ersetzt die Schätzung immer.
+- Kategorien Privat, Steuer und Dienst, mit Filtern und Export (CSV oder PDF) in einem Blatt
 
 **Strom- und Kraftstoffpreise**
 - Festpreis, HT/NT-Tarif oder dynamischer Preis
@@ -95,18 +84,6 @@ Markiere die Ladeklappe einmal im Einrichtungsassistenten mit 4 bis 8 Punkten. D
 
 <p align="center">
   <img src="images/prices.png" width="260" alt="Preise je Antrieb">
-  <img src="images/charge.png" width="260" alt="Ladungsdetails mit AC/DC und Preis">
-</p>
-
-**Abfahrt planen** (Elektro und Plug-in-Hybrid)
-- Sag P.Lumen, wann du losfährst (heute oder morgen), wie voll der Akku sein soll und ob das Auto vorklimatisiert werden soll
-- P.Lumen zeigt vorher, wann das Laden beginnt, wie weit geladen wird und wann der Akku bereit ist, und schaltet die Klimatisierung 20 Minuten vor der Abfahrt ein
-- Geladen wird im günstigsten Zeitfenster: bei festem Preis so spät wie möglich, sonst in deinen Niedertarif-Stunden oder den günstigsten Stunden des dynamischen Preises
-- Reicht die Zeit nicht, warnt dich die App und nennt den Akkustand, den du bis zur Abfahrt erreichst
-- Zum Laden muss dein Auto angesteckt sein, und die Fernsteuerung muss eingerichtet sein. Geplant wird immer eine Abfahrt. Ist Zuhause gesetzt, gilt der Plan nur zu Hause und hält öffentliches Laden nie auf.
-
-<p align="center">
-  <img src="images/departure.png" width="260" alt="Abfahrt planen">
 </p>
 
 **Karte und Routenplaner**
@@ -119,6 +96,7 @@ Markiere die Ladeklappe einmal im Einrichtungsassistenten mit 4 bis 8 Punkten. D
 - Du siehst Strecke, Zeit inklusive Laden, Akku bei Ankunft und jeden Stopp mit Leistung, Ladezeit und ungefähren Kosten
 - Wähle bei Bedarf eine andere Station und übergib die Route dann an deine Navi-App
 - Verfügbarkeit und Preise der Ladestationen sind nicht live, und P.Lumen navigiert nicht selbst. Routen kommen von OSRM, Ladestationen von OpenStreetMap, ohne Google.
+- Bekanntes Problem: Manchmal werden die Ladestationen nicht geladen, dann lässt sich keine Route planen. Eine Lösung ist in Arbeit.
 
 <p align="center">
   <img src="images/map.png" width="260" alt="Karte mit Ladestationen in der Nähe">
@@ -132,7 +110,7 @@ Markiere die Ladeklappe einmal im Einrichtungsassistenten mit 4 bis 8 Punkten. D
 - Akku, Reichweite, Restzeit bis zum Ladelimit und Außentemperatur auf dem Display deines Autos
 - Klima oder Laden vom Auto aus starten, standardmäßig mit Rückfrage
 - Ladestationen in der Nähe aus OpenStreetMap, deine bevorzugten Ladenetze zuerst, mit Übergabe an deine Navi-App
-- Einrichten unter *Einstellungen → Android Auto*
+- Einrichten unter *Einstellungen → App-Einstellungen → Android Auto*
 
 **Für jeden Tag gemacht**
 
@@ -148,7 +126,8 @@ Markiere die Ladeklappe einmal im Einrichtungsassistenten mit 4 bis 8 Punkten. D
 - Benachrichtigungen bei Ladelimit, niedrigem Akku, Warnungen und Wartung
 - App-Verknüpfungen und Kacheln für die Schnelleinstellungen
 - App-Sperre mit Fingerabdruck oder Gesichtserkennung
-- Sicherung und Wiederherstellung
+- Sicherung und Wiederherstellung (*Einstellungen → Sicherheit und Sicherung*). *Mit diesem Handy zusammenführen* ergänzt Werte, die deinen vorhandenen Fahrten fehlen.
+- Werkzeuge unter *Einstellungen → Erweitert*: alte Heimladungen mit evcc abgleichen, alte geschätzte Fahrten umrechnen, doppelte Fahrten bereinigen. Sie erscheinen nur, wenn es etwas zu tun gibt, und zeigen vorher eine Vorschau.
 - Englisch, Deutsch und Französisch, mit dunklem und hellem Design
 - Eingebaute Update-Suche und ein Knopf *Fehler melden*, der einen fertigen Bericht erstellt, den du selbst verschickst, ohne FIN, Standort oder Kontodaten
 
@@ -168,7 +147,7 @@ Markiere die Ladeklappe einmal im Einrichtungsassistenten mit 4 bis 8 Punkten. D
   <img src="images/setup-assistant.gif" width="300" alt="Der Einrichtungsassistent Schritt für Schritt">
 </p>
 
-Danach sucht P.Lumen auf dieser Seite selbst nach neuen Versionen und installiert Updates (*Einstellungen → Updates*).
+Danach sucht P.Lumen auf dieser Seite selbst nach neuen Versionen und installiert Updates (*Einstellungen → Über → Updates*).
 
 Du verwaltest deine Apps lieber an einem Ort? Füge P.Lumen mit [einem Tipp](https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/otabbakha/P.Lumen-PL) zu [Obtainium](https://github.com/ImranR98/Obtainium) hinzu, oder füge dort `https://github.com/otabbakha/P.Lumen-PL` ein.
 
@@ -182,16 +161,19 @@ Erst mal umschauen? Wähle **Demo ansehen**, um die App ohne Konto mit Beispield
 
 ## Fernsteuerung
 
-1. Öffne *Einstellungen → Fernsteuerung* und tippe auf **SMS-Code anfordern**.
+1. Öffne *Einstellungen → Kontoverbindung* und tippe auf **SMS-Code anfordern**.
 2. Gib den SMS-Code und die PIN aus der App deiner Marke ein und tippe auf **Aktivieren**.
 
-Stellantis erlaubt nur wenige Einmalcodes pro Tag. P.Lumen nutzt seine Sitzung weiter, deshalb brauchst du im Alltag nur sehr wenige Codes.
+Stellantis erlaubt nur etwa 6 Einmalcodes pro Tag. P.Lumen nutzt seine Sitzung weiter, deshalb brauchst du im Alltag nur sehr wenige Codes.
+
+Aufwecken und Klima sind an einem Peugeot e-2008 getestet. Laden starten und stoppen, das Ladelimit, Hupe, Licht und Schlösser sind am Auto noch nicht getestet. Andere Modelle und Marken sind ungetestet.
 
 ## Gut zu wissen
 
-- **Akku-Optimierung.** Damit Ladelimit und Benachrichtigungen zuverlässig funktionieren, nimm P.Lumen von der Akku-Optimierung aus (*Einstellungen → Benachrichtigungen*).
+- **Akku-Optimierung.** Damit P.Lumen im Hintergrund das Laden prüfen und dich benachrichtigen kann, nimm es von der Akku-Optimierung aus (*Einstellungen → Benachrichtigungen*).
 - **Fernsteuerung in manchen Netzen.** Manche VPNs und Netzwerke blockieren die Verbindung, die die Fernsteuerung nutzt. Ein Wechsel zwischen WLAN und mobilen Daten hilft meistens.
 - **Autobilder** werden während der Nutzung aus deinem eigenen Konto geladen. Die App enthält keine Markenlogos.
+- **Fahrzeugwarnungen.** An dem getesteten e-2008 hat Stellantis bisher keine Warnungen geliefert. Verlass dich bei Warnungen deshalb nicht auf P.Lumen, sondern achte immer auf die Meldungen in deinem Auto.
 - **Marken.** Peugeot wird jeden Tag getestet. Citroën, DS, Opel und Vauxhall nutzen denselben Stellantis-Dienst und sollten ebenfalls funktionieren, wir suchen aber noch Tester. Bitte sag uns, wie es mit deinem Auto läuft. Fiat, Jeep, Alfa Romeo und andere Marken mit Uconnect laufen über ein anderes System und werden nicht unterstützt.
 
 ## Feedback
@@ -204,7 +186,7 @@ P.Lumen ist kostenlos. Wenn dir die App gefällt, kannst du mir auf [Ko-fi](http
 
 ## Beta-Versionen
 
-Jede Änderung im Hauptzweig wird getestet und als laufende [Beta](https://github.com/otabbakha/P.Lumen-PL/releases/tag/beta) veröffentlicht. Um Betas in der App zu bekommen, wähle *Einstellungen → Updates → Beta*. Betas installieren sich ohne Deinstallieren über die letzte stabile Version.
+Jede Änderung im Hauptzweig wird getestet und als laufende [Beta](https://github.com/otabbakha/P.Lumen-PL/releases/tag/beta) veröffentlicht. Um Betas in der App zu bekommen, wähle *Einstellungen → Über → Updates → Beta*. Betas installieren sich ohne Deinstallieren über die letzte stabile Version.
 
 ## Selbst bauen
 
@@ -224,7 +206,7 @@ Ein kurzer Überblick über den Code:
 - `app/src/main/java/app/plumen/remote/` – die Fernsteuerung, von Grund auf neu geschrieben nach der Protokollbeschreibung in [docs/remote-protocol.md](docs/remote-protocol.md)
 - `tools/strings_src.py` (Englisch und Deutsch) und `tools/strings_fr.py` (Französisch) – alle App-Texte. Ändere sie dort und führe `python3 -B tools/strings_src.py` aus, um die `strings.xml`-Dateien neu zu erzeugen.
 
-Offizielle Builds werden in der CI mit einem Schlüssel signiert, der nicht in diesem Repository liegt. Ein selbst gebauter Build hat eine andere Signatur, deshalb installiert Android ihn nicht über die offizielle App. Erstelle zuerst eine Sicherung (*Einstellungen → Sicherung*) und deinstalliere dann die offizielle App.
+Offizielle Builds werden in der CI mit einem Schlüssel signiert, der nicht in diesem Repository liegt. Ein selbst gebauter Build hat eine andere Signatur, deshalb installiert Android ihn nicht über die offizielle App. Erstelle zuerst eine Sicherung (*Einstellungen → Sicherheit und Sicherung*) und deinstalliere dann die offizielle App.
 
 ## Mitmachen
 

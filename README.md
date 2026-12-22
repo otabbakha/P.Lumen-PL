@@ -28,13 +28,6 @@
 
 > **Unofficial.** P.Lumen is an independent hobby project. It is not affiliated with, endorsed by or connected to Stellantis or any of its brands. "Stellantis", "Peugeot", "Citroën", "DS", "Opel", "Vauxhall" and the names of their apps are trademarks of their respective owners and are used here only to describe which cars the app works with. Use at your own risk.
 
-<p align="center">
-  <img src="images/vehicle.png" width="200" alt="Vehicle screen">
-  <img src="images/statistics.png" width="200" alt="Statistics screen">
-  <img src="images/trips.png" width="200" alt="Trips screen">
-  <img src="images/settings.png" width="200" alt="Settings screen">
-</p>
-
 ## Why P.Lumen
 
 P.Lumen talks directly to the Stellantis Connected Car services from your phone. There is no P.Lumen server in between: your sign-in, tokens and PIN stay on your device. It doesn't need Google Play Services, and maps come from OpenStreetMap.
@@ -50,8 +43,8 @@ The whole app is open source. Everything you need to read, check or build it you
 **Your car at a glance**
 - Range, battery and fuel level, matched to your powertrain (EV, PHEV, mild hybrid, combustion)
 - Live charging view with power, time to your charge limit and finish time
-- Remote control: climate, start and stop charging, wake up, and horn, lights and locks where your car supports them
-- Charge limit: P.Lumen stops charging at the limit you set
+- Remote control: climate, start and stop charging, wake up, and horn, lights and locks where your car supports them (see [Remote control](#remote-control) for what is tested)
+- Charge limit: you set the level where charging should stop (uses remote control, not yet confirmed on a real car)
 - Climate schedules and delayed charging with a simple time picker
 - Location on an OpenStreetMap map, service reminder, 12 V battery, alerts and battery health
 - Weather and outside temperature at your car's location
@@ -68,23 +61,19 @@ Mark the charge flap once in the setup assistant with 4 to 8 points. P.Lumen the
 </p>
 
 **Statistics**
-- Since your last charge or refuel
+- Since your last charge or refuel, compared with your own average at a similar outside temperature, or of the last 30 days if there aren't enough such trips
 - Monthly and yearly figures for distance, consumption, energy, cost and elevation
-- Consumption by outside temperature
+- Consumption by outside temperature, in five temperature bands
 - Every charge with its energy and cost, grouped by week, plus the charge curve when the app followed it live
+- With [evcc](https://evcc.io), for charges at home: energy from the wallbox and energy in the battery shown separately, with the price for the tariff times you charged in
 - Charging cycles by week, month and year
 
-<p align="center">
-  <img src="images/temperature.png" width="400" alt="Consumption by outside temperature">
-</p>
-
 **Trips**
-- Kilometres per day
-- Trips grouped by calendar week, with short stops merged into one trip
-- Route map for every trip
-- In the [beta](#beta-versions): on electric cars, if Stellantis sends no consumption for a trip, P.Lumen estimates it from the battery level before and after and marks it with ≈. This works for new trips; missing values of older trips can be filled in from a backup file (*Settings → Backup → Restore from file → Merge with this phone*) if they are in it
-- Private, tax and business categories with filters
-- Export as CSV or PDF
+- Today, the last 7 days, month cards with a small calendar, and all trips by year
+- Short stops merged into one trip
+- Map with the start, stops and end of a trip, when the car reports them
+- On electric cars, if Stellantis sends no consumption for a trip, P.Lumen estimates it from the battery level before and after and marks it with ≈. You can also enter the start and end level yourself. A measured value from Stellantis always replaces the estimate.
+- Private, tax and business categories, with filters and export (CSV or PDF) in one sheet
 
 **Electricity and fuel prices**
 - Fixed price, peak and off-peak tariff, or dynamic price
@@ -95,18 +84,6 @@ Mark the charge flap once in the setup assistant with 4 to 8 points. P.Lumen the
 
 <p align="center">
   <img src="images/prices.png" width="260" alt="Prices by powertrain">
-  <img src="images/charge.png" width="260" alt="Charge details with AC/DC and price">
-</p>
-
-**Plan departure** (electric and plug-in hybrid)
-- Tell P.Lumen when you leave (today or tomorrow), how full the battery should be, and whether to pre-heat or pre-cool the car
-- P.Lumen shows in advance when charging starts, how far it charges and when the battery is ready, and turns on climate 20 minutes before you leave
-- Charging runs in the cheapest window: as late as possible with a fixed price, otherwise in your off-peak hours or the cheapest hours of the dynamic price
-- If there isn't enough time, the app warns you and tells you the level you will reach
-- Charging needs your car plugged in, and remote control must be set up. It plans one departure at a time. Once Home is set, plans apply only at home and never hold up public charging.
-
-<p align="center">
-  <img src="images/departure.png" width="260" alt="Plan departure">
 </p>
 
 **Map and route planner**
@@ -119,6 +96,7 @@ Mark the charge flap once in the setup assistant with 4 to 8 points. P.Lumen the
 - See distance, time including charging, battery on arrival, and every stop with its power, charging time and approximate cost
 - Pick another station if you like, then hand the route over to your navigation app
 - Charger availability and prices are not live, and P.Lumen does not navigate by itself. Routes come from OSRM, chargers from OpenStreetMap, no Google.
+- Known issue: sometimes the charging stations don't load, and then a route can't be planned. A fix is in progress.
 
 <p align="center">
   <img src="images/map.png" width="260" alt="Map with nearby chargers">
@@ -132,7 +110,7 @@ Mark the charge flap once in the setup assistant with 4 to 8 points. P.Lumen the
 - Battery, range, time to your charge limit and outside temperature on your car's screen
 - Start climate or charging from the car, with a confirmation first (on by default)
 - Nearby charging stations from OpenStreetMap, with your preferred networks first, handed over to your navigation app
-- Set it up under *Settings → Android Auto*
+- Set it up under *Settings → App settings → Android Auto*
 
 **Made for everyday use**
 
@@ -148,7 +126,8 @@ Mark the charge flap once in the setup assistant with 4 to 8 points. P.Lumen the
 - Notifications for charge limit, low battery, alerts and service
 - App shortcuts and Quick Settings tiles
 - App lock with fingerprint or face unlock
-- Backup and restore
+- Backup and restore (*Settings → Security and backup*). *Merge with this phone* fills in values that your existing trips lack.
+- Tools under *Settings → Advanced*: match old home charges with evcc, recalculate old estimated trips, clean up double trips. They are shown when they apply, and each shows a preview first.
 - English, German and French, with dark and light themes
 - Built-in update check, plus a *Report a problem* button that opens a ready-made report you send yourself, with no VIN, location or account data
 
@@ -168,7 +147,7 @@ Mark the charge flap once in the setup assistant with 4 to 8 points. P.Lumen the
   <img src="images/setup-assistant.gif" width="300" alt="Setup assistant, step by step">
 </p>
 
-After that, P.Lumen checks this page for new versions and installs updates itself (*Settings → Updates*).
+After that, P.Lumen checks this page for new versions and installs updates itself (*Settings → About → Updates*).
 
 Prefer to manage your apps in one place? Add P.Lumen to [Obtainium](https://github.com/ImranR98/Obtainium) with [one tap](https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/otabbakha/P.Lumen-PL), or paste `https://github.com/otabbakha/P.Lumen-PL` into it.
 
@@ -182,16 +161,19 @@ Want to look around first? Choose **Try the demo** to see the app with sample da
 
 ## Remote control
 
-1. Go to *Settings → Remote control* and tap **Request SMS code**.
+1. Go to *Settings → Account connection* and tap **Request SMS code**.
 2. Enter the SMS code and the PIN of your brand's app, then tap **Activate**.
 
-Stellantis allows only a few one-time codes per day. P.Lumen reuses its session, so normal use needs very few codes.
+Stellantis allows only about 6 one-time codes per day. P.Lumen reuses its session, so normal use needs very few codes.
+
+Waking the car and climate have been tested on a Peugeot e-2008. Starting and stopping charging, the charge limit, horn, lights and locks have not been tested on a car yet. Other models and brands are untested.
 
 ## Good to know
 
-- **Battery optimisation.** For a reliable charge limit and notifications, allow P.Lumen to ignore battery optimisation (*Settings → Notifications*).
+- **Battery optimisation.** So that P.Lumen can check the charge and notify you in the background, allow it to ignore battery optimisation (*Settings → Notifications*).
 - **Remote commands on some networks.** Some VPNs and networks block the connection that remote commands use. Switching between Wi-Fi and mobile data usually helps.
 - **Car pictures** are loaded from your own account while the app runs. The app contains no brand logos.
+- **Vehicle alerts.** On the e-2008 we tested, Stellantis has not delivered any alerts yet, so don't rely on P.Lumen for warnings. Always follow the messages in your car.
 - **Brands.** Peugeot is tested every day. Citroën, DS, Opel and Vauxhall use the same Stellantis service and should work too, but we are still looking for testers. Please tell us how it works with your car. Fiat, Jeep, Alfa Romeo and other brands that use Uconnect run on a different system and are not supported.
 
 ## Feedback
@@ -204,7 +186,7 @@ P.Lumen is free. If you like it, you can buy me a coffee on [Ko-fi](https://ko-f
 
 ## Beta versions
 
-Every change that is merged into the main branch is tested and published as the rolling [beta](https://github.com/otabbakha/P.Lumen-PL/releases/tag/beta) pre-release. To get betas in the app, choose *Settings → Updates → Beta*. Betas install over the last stable version without uninstalling.
+Every change that is merged into the main branch is tested and published as the rolling [beta](https://github.com/otabbakha/P.Lumen-PL/releases/tag/beta) pre-release. To get betas in the app, choose *Settings → About → Updates → Beta*. Betas install over the last stable version without uninstalling.
 
 ## Build from source
 
@@ -224,7 +206,7 @@ A quick tour of the code:
 - `app/src/main/java/app/plumen/remote/` – remote control, written from scratch based on the protocol description in [docs/remote-protocol.md](docs/remote-protocol.md)
 - `tools/strings_src.py` (English and German) and `tools/strings_fr.py` (French) – all app texts. Edit them there and run `python3 -B tools/strings_src.py` to regenerate the `strings.xml` files.
 
-Official builds are signed in CI with a key that is not part of this repository. A build you make yourself has a different signature, so Android will not install it over the official app. Make a backup first (*Settings → Backup*), then uninstall the official app.
+Official builds are signed in CI with a key that is not part of this repository. A build you make yourself has a different signature, so Android will not install it over the official app. Make a backup first (*Settings → Security and backup*), then uninstall the official app.
 
 ## Contributing
 
