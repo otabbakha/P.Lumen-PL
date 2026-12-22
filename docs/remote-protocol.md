@@ -85,7 +85,8 @@ Errors from the authenticator mean the enrolment is no longer valid: mark remote
 - Success: HTTP OK and `access_token` present. Also read `expires_in` (seconds, default 3600) and `refresh_token` (may be missing).
 - Cache: access token valid until now + expires_in − 120 s. A refresh token is valid for about 3 days; treat it as valid until now + 3 days − 1 hour from when it was issued. Keep the old refresh token if a response carries none.
 - Order: cached access token → refresh token → new one-time code (counts against the daily limit; refuse when 6 codes were used today).
-- HTTP 400/401/403 on the token request → mark remote control as *rejected*.
+- Refresh token answered with 429/502/503/504 → try again later. Any other failure → use a one-time code, at most once in 30 minutes, and for commands the app sends by itself only while 2 codes stay left. HTTP 400/401/403 also means that the refresh token is dead: forget it.
+- One-time code answered with HTTP 400/401/403 → mark remote control as *rejected*. Any other failure → use no further code for 30 minutes. These times are stored, because background jobs often run in a new process.
 - After getting a new access token, an existing MQTT connection must be closed (its password is outdated).
 
 ## 5. MQTT
@@ -115,7 +116,9 @@ Not every vehicle supports horn, lights or remote locking. The app shows lock/un
 
 Answers arrive on the subscribed topic as JSON with `correlation_id` and `return_code` (or `process_code`). Codes `900` and `901` are interim (vehicle waking up / still processing): keep waiting. `0` = success. `400` = token not accepted: get a fresh token (forced, skipping the cache) and retry once; if it happens again mark *rejected*. Other known codes: `300` refused, `500` vehicle error, `113` unknown vehicle. Wait at most 60 s for the final answer ("no answer" otherwise).
 
-On a transport error, drop the connection and retry once.
+If connecting or sending fails, drop the connection and retry once. If the connection is lost after sending, do not send again (the car may have got the command): report "no answer". The broker closes the connection without any MQTT answer when it does not take the access token, even one that should still be valid. So the retry uses a new access token (forced, skipping the cache), unless the current one was issued for this command or less than 2 minutes ago.
+
+Assumption, not proven: the broker seems to drop full-size TCP packets, which is why other clients ask for smaller ones; ask for a smaller maximum segment size where the platform allows it.
 
 ## 6. State shown to the app
 

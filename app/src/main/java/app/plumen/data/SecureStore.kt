@@ -40,6 +40,10 @@ class SecureStore(context: Context) {
         const val CUSTOMER_ID = "customer_id"
         const val OTP_DAY = "otp_day"
         const val OTP_COUNT = "otp_count"
+        /** When a remote access token was last issued, and when a one-time code was last used or useless (epoch seconds). */
+        const val MQTT_RENEWED_AT = "mqtt_renewed_at"
+        const val CODE_FALLBACK_AT = "code_fallback_at"
+        const val CODE_FAILED_AT = "code_failed_at"
         const val REMOTE_REJECTED = "remote_rejected"
         const val GITHUB_TOKEN = "github_token"
     }

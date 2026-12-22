@@ -4,6 +4,10 @@
  */
 package app.plumen.remote
 
+import android.os.ParcelFileDescriptor
+import android.os.SystemClock
+import android.system.Os
+import android.system.OsConstants
 import app.plumen.api.StellantisApi
 import app.plumen.core.AppJson
 import app.plumen.core.str
@@ -21,7 +25,8 @@ import org.eclipse.paho.client.mqttv3.MqttClient
 import org.eclipse.paho.client.mqttv3.MqttConnectOptions
 import org.eclipse.paho.client.mqttv3.MqttMessage
 import org.eclipse.paho.client.mqttv3.persist.MemoryPersistence
-import java.io.IOException
+import java.net.InetAddress
+import java.net.Socket
 import java.time.LocalDate
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
@@ -42,6 +47,29 @@ internal data class TokenCache(
     val refreshUntil: Long = 0,
 )
 
+/**
+ * Decides when a one-time code may be used, so that a night of server errors does not take all
+ * [TokenProvider.DAILY_CODES] of them. The times are stored: background jobs often run in a new process.
+ */
+internal class CodeBudget(private val usedToday: Int, private val fallbackAt: Long, private val failedAt: Long, private val now: Long) {
+    private fun recent(at: Long) = now - at in 0 until PAUSE
+
+    /** Not again for a while after a code brought a server error. */
+    fun allowsCode(): Boolean = !recent(failedAt)
+
+    /**
+     * A code although the refresh token was not refused, only answered with a server error: once per
+     * [PAUSE] whether it helps or not, and in the background only while [RESERVE] codes stay left.
+     */
+    fun allowsFallback(background: Boolean): Boolean =
+        allowsCode() && !recent(fallbackAt) && (!background || TokenProvider.DAILY_CODES - usedToday > RESERVE)
+
+    companion object {
+        const val PAUSE = 1800L
+        const val RESERVE = 2
+    }
+}
+
 /** A remote access token; [fresh] is true when it was just issued (MQTT must reconnect). */
 internal class RemoteToken(val value: String, val fresh: Boolean)
 
@@ -59,9 +87,11 @@ internal class TokenProvider(
 
     fun markRejected() = store.put(SecureStore.REMOTE_REJECTED, "1")
 
-    fun clearCache() = store.clear(SecureStore.MQTT)
+    /** False shortly after a new token: when the broker is down, more tokens do not help. */
+    fun mayRenew(): Boolean = nowSec() - store.getLong(SecureStore.MQTT_RENEWED_AT) !in 0 until RENEW_PAUSE
 
-    suspend fun token(force: Boolean): RemoteToken = withContext(Dispatchers.IO) {
+    /** [background]: no user is waiting, so some one-time codes are left for them (see [CodeBudget]). */
+    suspend fun token(force: Boolean, background: Boolean = false): RemoteToken = withContext(Dispatchers.IO) {
         val now = nowSec()
         var cache = load()
         val cached = cache.access
@@ -70,34 +100,40 @@ internal class TokenProvider(
         val refresh = cache.refresh
         if (refresh != null && now < cache.refreshUntil) {
             val body = buildJsonObject { put("grant_type", "refresh_token"); put("refresh_token", refresh) }.toString()
-            val r = api.remoteAccessToken(body)
+            val r = remoteStep("token") { api.remoteAccessToken(body) }
             accept(r.code, r.obj?.str("access_token"), r.obj?.str("expires_in"), r.obj?.str("refresh_token"), cache)
                 ?.let { return@withContext RemoteToken(it, true) }
             if (r.code in REJECT_CODES) {
                 // The refresh token is no longer accepted: forget it and fall back to a one-time code.
                 cache = cache.copy(refresh = null, refreshUntil = 0)
                 save(cache)
+            } else if (r.code in BUSY_CODES || !budget().allowsFallback(background)) {
+                throw RemoteFault("token", "HTTP ${r.code}")
             } else {
-                throw IOException("remote token HTTP ${r.code}")
+                // Any other answer: the server does not take this refresh token now, a one-time code may still work.
+                store.putLong(SecureStore.CODE_FALLBACK_AT, nowSec())
             }
         }
 
-        val code = newCode()
+        if (!budget().allowsCode()) throw RemoteFault("one-time code", "paused after a server error")
+        val code = remoteStep("one-time code") { newCode() }
         val body = buildJsonObject { put("grant_type", "password"); put("password", code) }.toString()
-        val r = api.remoteAccessToken(body)
+        val r = remoteStep("token by code") { api.remoteAccessToken(body) }
         accept(r.code, r.obj?.str("access_token"), r.obj?.str("expires_in"), r.obj?.str("refresh_token"), cache)
             ?.let { return@withContext RemoteToken(it, true) }
         if (r.code in REJECT_CODES) {
             markRejected()
             throw RemoteRejectedException("remote token HTTP ${r.code}")
         }
-        throw IOException("remote token HTTP ${r.code}")
+        store.putLong(SecureStore.CODE_FAILED_AT, nowSec())
+        throw RemoteFault("token by code", "HTTP ${r.code}")
     }
 
     /** Stores a successful answer and returns its access token, or null when it was no success. */
     private fun accept(code: Int, access: String?, expiresIn: String?, refresh: String?, old: TokenCache): String? {
         if (code !in 200..299 || access.isNullOrEmpty()) return null
         val now = nowSec()
+        store.putLong(SecureStore.MQTT_RENEWED_AT, now)
         val ttl = expiresIn?.toLongOrNull() ?: 3600L
         save(
             TokenCache(
@@ -109,6 +145,8 @@ internal class TokenProvider(
         )
         return access
     }
+
+    private fun budget() = CodeBudget(codesToday, store.getLong(SecureStore.CODE_FALLBACK_AT), store.getLong(SecureStore.CODE_FAILED_AT), nowSec())
 
     /** Generates one one-time code, persisting the authenticator state and the daily counter. */
     private suspend fun newCode(): String {
@@ -141,6 +179,9 @@ internal class TokenProvider(
     companion object {
         const val DAILY_CODES = 6
         val REJECT_CODES = setOf(400, 401, 403)
+        /** The server is overloaded or asks to wait: no reason to spend a one-time code. */
+        val BUSY_CODES = setOf(429, 502, 503, 504)
+        const val RENEW_PAUSE = 120L
         const val REFRESH_LIFETIME = 3L * 24 * 3600 - 3600
     }
 }
@@ -152,6 +193,7 @@ internal class TokenProvider(
 internal class MqttLink {
     private var client: MqttClient? = null
     private var clientToken: String? = null
+    private var usedAt = 0L
     private val waiters = ConcurrentHashMap<String, Channel<String>>()
 
     /**
@@ -164,7 +206,9 @@ internal class MqttLink {
             val inbox = Channel<String>(Channel.UNLIMITED)
             waiters[correlationId] = inbox
             try {
-                c.publish(TOPIC_FROM + customer + service, MqttMessage(payload.toByteArray(Charsets.UTF_8)).apply { qos = 0 })
+                remoteStep("MQTT send") {
+                    c.publish(TOPIC_FROM + customer + service, MqttMessage(payload.toByteArray(Charsets.UTF_8)).apply { qos = 0 })
+                }
                 withTimeoutOrNull(ANSWER_TIMEOUT_MS) {
                     var code = inbox.receive()
                     while (code in INTERIM) code = inbox.receive()
@@ -178,13 +222,16 @@ internal class MqttLink {
     @Synchronized
     private fun connected(customer: String, token: String): MqttClient {
         val existing = client
-        if (existing != null && existing.isConnected && clientToken == token) return existing
+        // An unused connection may be dead without the phone knowing (other network, sleep): open a new one.
+        val idle = SystemClock.elapsedRealtime() - usedAt
+        usedAt = SystemClock.elapsedRealtime()
+        if (existing != null && existing.isConnected && clientToken == token && idle < REUSE_MS) return existing
         closeNow()
         val id = "pl" + UUID.randomUUID().toString().replace("-", "").take(20)
         val c = MqttClient(BROKER, id, MemoryPersistence())
         c.setCallback(object : MqttCallback {
             override fun connectionLost(cause: Throwable?) {
-                val err = IOException("MQTT connection lost", cause)
+                val err = RemoteFault(RemoteFault.ANSWER, RemoteFault.reason(cause), cause)
                 waiters.values.forEach { it.close(err) }
             }
 
@@ -205,14 +252,14 @@ internal class MqttLink {
             connectionTimeout = 20
             userName = USERNAME
             password = token.toCharArray()
-            socketFactory = SSLSocketFactory.getDefault()
+            socketFactory = SmallSegments(SSLSocketFactory.getDefault() as SSLSocketFactory)
         }
         try {
             c.connect(opts)
             c.subscribe(TOPIC_TO + customer + "/#", 0)
         } catch (e: Exception) {
             runCatching { c.close() }
-            throw IOException("MQTT connect failed", e)
+            throw RemoteFault("MQTT connect", RemoteFault.reason(e), e)
         }
         client = c
         clientToken = token
@@ -247,6 +294,37 @@ internal class MqttLink {
         const val TOPIC_FROM = "psa/RemoteServices/from/cid/"
         const val TOPIC_TO = "psa/RemoteServices/to/cid/"
         const val ANSWER_TIMEOUT_MS = 60_000L
+        const val REUSE_MS = 90_000L
         val INTERIM = setOf("900", "901")
+    }
+}
+
+/**
+ * Asks for slightly smaller TCP packets. Assumption, not proven: other clients do the same because the
+ * broker seems to drop full-size packets. The connection works the same when the system refuses it.
+ */
+internal class SmallSegments(private val ssl: SSLSocketFactory) : SSLSocketFactory() {
+    override fun createSocket(): Socket = ssl.createSocket().also { s ->
+        runCatching {
+            s.tcpNoDelay = true // creates the descriptor of the unconnected socket
+            ParcelFileDescriptor.fromSocket(s).use { Os.setsockoptInt(it.fileDescriptor, OsConstants.IPPROTO_TCP, TCP_MAXSEG, MAX_SEGMENT) }
+        }.also { applied = it.isSuccess }
+    }
+
+    override fun createSocket(s: Socket?, host: String?, port: Int, autoClose: Boolean): Socket = ssl.createSocket(s, host, port, autoClose)
+    override fun createSocket(host: String?, port: Int): Socket = ssl.createSocket(host, port)
+    override fun createSocket(host: String?, port: Int, local: InetAddress?, localPort: Int): Socket = ssl.createSocket(host, port, local, localPort)
+    override fun createSocket(host: InetAddress?, port: Int): Socket = ssl.createSocket(host, port)
+    override fun createSocket(host: InetAddress?, port: Int, local: InetAddress?, localPort: Int): Socket = ssl.createSocket(host, port, local, localPort)
+    override fun getDefaultCipherSuites(): Array<String> = ssl.defaultCipherSuites
+    override fun getSupportedCipherSuites(): Array<String> = ssl.supportedCipherSuites
+
+    companion object {
+        private const val TCP_MAXSEG = 2 // linux/tcp.h; not in OsConstants
+        private const val MAX_SEGMENT = 1400
+
+        /** Whether the last connection took the setting; null before the first one. For the problem report. */
+        @Volatile var applied: Boolean? = null
+            private set
     }
 }
