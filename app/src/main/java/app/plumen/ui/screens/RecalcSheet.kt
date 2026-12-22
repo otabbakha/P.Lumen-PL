@@ -41,7 +41,7 @@ internal fun RecalcSheet(r: RecalcUi, vm: MainViewModel) {
     val p = P.c
     val settings by vm.settings.collectAsStateWithLifecycle()
     val charges by vm.charges.collectAsStateWithLifecycle()
-    fun cost(trips: List<Trip>) = Stats.summary(trips, charges, Pricing.typical(settings), settings.fuelPrice).cost
+    fun cost(trips: List<Trip>) = Stats.summary(trips, trips.size, charges, Pricing.typical(settings), settings.fuelPrice).cost
     val costs = remember(r.plan, charges, settings) {
         r.plan.months.associate { m -> m.month to (cost(m.changes.map { it.before }) to cost(m.changes.map { it.after })) }
     }

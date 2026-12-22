@@ -442,6 +442,10 @@ class Repository(
             putKv("vehicles", AppJson.encodeToString(ListSerializer(StoredVehicle.serializer()), list))
             if (list.none { it.id == vehicleId }) selectVehicle(list.first().id)
         }
+        // For the problem report: whether the cloud offers alerts for this car at all.
+        raw?.obj("_embedded").arr("vehicles")?.firstOrNull { it.str("id") == vehicleId }?.let {
+            putKv("alerts_link:$vehicleId", if (it.obj("_links").obj("alerts") != null) "yes" else "no")
+        }
         raw?.let { if (vehicleId.isNotEmpty()) keepRaw(RawKind.VEHICLES, vehicleId, it, System.currentTimeMillis() / 1000) }
         return list
     }
@@ -718,11 +722,18 @@ class Repository(
     private suspend fun refreshAlerts(now: Long) {
         // Also when it fails: not again with every fetch.
         putKv("alerts_at:$vehicleId", now.toString())
-        val j = try { api.alerts(vehicleId) } catch (e: app.plumen.api.ApiException) {
-            // One car got 404 for every plain request; whether naming the period helps shows only there.
-            if (e.code != 404) throw e
-            api.alerts(vehicleId, java.time.Instant.ofEpochSecond(now - 7 * 86400).toString())
+        var note = ""
+        val j = try {
+            try { api.alerts(vehicleId) } catch (e: app.plumen.api.ApiException) {
+                // One car got 404 for every plain request; whether asking for the page helps shows only there.
+                if (e.code == 404) api.alerts(vehicleId, paged = true) else throw e
+            }
+        } catch (e: app.plumen.api.ApiException) {
+            if (!CarAlerts.isNone(e)) throw e
+            note = "none (${e.short})"
+            CarAlerts.NONE
         }
+        putKv("alerts_note:$vehicleId", note)
         keepRaw(RawKind.ALERTS, vehicleId, j, now)
         val u = CarAlerts.update(j, vehicleId, db.alerts().all(vehicleId), now)
         db.alerts().replace(vehicleId, u.alerts)

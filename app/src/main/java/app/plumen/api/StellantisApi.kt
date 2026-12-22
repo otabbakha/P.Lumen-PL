@@ -63,9 +63,9 @@ class StellantisApi(private val auth: StellantisAuth) {
 
     suspend fun status(vehicleId: String) = getJson("/vehicles/$vehicleId/status")
     suspend fun maintenance(vehicleId: String) = getJson("/vehicles/$vehicleId/maintenance")
-    /** The car's alerts; [fromIso]: only those since then. */
-    suspend fun alerts(vehicleId: String, fromIso: String? = null) =
-        getJson("/vehicles/$vehicleId/alerts", if (fromIso != null) mapOf("timestamps" to "$fromIso/") else emptyMap())
+    /** The car's alerts; [paged]: with the page asked for, as in the examples of the API's documentation. */
+    suspend fun alerts(vehicleId: String, paged: Boolean = false) =
+        getJson("/vehicles/$vehicleId/alerts", if (paged) mapOf("indexRange" to "0-", "pageSize" to "60") else emptyMap())
 
     /** First page of the trip history since [fromIso]; follow `_links.next.href` for more. */
     suspend fun tripsPage(vehicleId: String, fromIso: String?, nextUrl: String?): JsonElement =

@@ -73,7 +73,7 @@ import kotlinx.coroutines.launch
 /** What the weeks need besides their trips. */
 private class TripsContext(val charges: List<app.plumen.db.Charge>, val settings: app.plumen.data.AppSettings, val history: List<app.plumen.db.Trip>, val today: LocalDate) {
     fun stats(groups: List<TripGroup>) =
-        Stats.summary(groups.flatMap { it.trips }, charges, app.plumen.domain.Pricing.typical(settings), settings.fuelPrice)
+        Stats.summary(groups.flatMap { it.trips }, groups.size, charges, app.plumen.domain.Pricing.typical(settings), settings.fuelPrice)
 }
 
 @Composable

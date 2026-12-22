@@ -86,6 +86,8 @@ fun StatsScreen(vm: MainViewModel, again: kotlinx.coroutines.flow.Flow<*>) {
     val charges by vm.charges.collectAsStateWithLifecycle()
     val status by vm.status.collectAsStateWithLifecycle()
     val settings by vm.settings.collectAsStateWithLifecycle()
+    /** Trips as the Trips tab counts them. */
+    val groups = remember(trips, settings.mergePauseMinutes) { Stats.merge(trips, settings.mergePauseMinutes) }
     var year by rememberSaveable { mutableIntStateOf(LocalDate.now(Stats.zone).year) }
     /** 1..12, or 0 = the whole year. */
     var month by rememberSaveable { mutableIntStateOf(LocalDate.now(Stats.zone).monthValue) }
@@ -199,7 +201,7 @@ fun StatsScreen(vm: MainViewModel, again: kotlinx.coroutines.flow.Flow<*>) {
                 month == 0 -> LocalDate.of(year, 1, 1) to LocalDate.of(year + 1, 1, 1)
                 else -> Stats.monthRange(year, month)
             }
-            val st = Stats.period(trips, charges, from, toDate, Pricing.typical(settings), settings.fuelPrice)
+            val st = Stats.period(groups, charges, from, toDate, Pricing.typical(settings), settings.fuelPrice)
             Spacer(Modifier.height(16.dp))
             Row(Modifier.fillMaxWidth()) {
                 BigFigure(Ic.route, stringResource(R.string.kilometres), Fmt.n(st.distanceKm), Modifier.weight(1f), unit = "km")
@@ -239,28 +241,28 @@ fun StatsScreen(vm: MainViewModel, again: kotlinx.coroutines.flow.Flow<*>) {
         // ---- consumption by outside temperature
         Spacer(Modifier.height(14.dp))
         SectionLabel(stringResource(R.string.by_temperature))
-        Card { TemperatureChart(trips, combustion, today) }
+        Card { TemperatureChart(groups, combustion, today) }
         BottomBarSpace()
     }
 
     if (chargesOpen) ChargesSheet(charges, vm) { chargesOpen = false }
-    if (cyclesOpen) CyclesSheet(Stats.cycles(comparable, charges, status?.soc, cap, now, status?.odometerKm), trips, today, energy, vm) { cyclesOpen = false }
-    if (estimateOpen) EstimateSheet(Stats.cycles(comparable, charges, status?.soc, cap, now, status?.odometerKm), trips, today, energy) { estimateOpen = false }
+    if (cyclesOpen) CyclesSheet(Stats.cycles(comparable, charges, status?.soc, cap, now, status?.odometerKm), trips, groups, today, energy, vm) { cyclesOpen = false }
+    if (estimateOpen) EstimateSheet(Stats.cycles(comparable, charges, status?.soc, cap, now, status?.odometerKm), trips, groups, today, energy) { estimateOpen = false }
 }
 
 /** What was really driven against the estimate: the months, or one year against another. */
 @Composable
-private fun EstimateSheet(cycles: List<Cycle>, trips: List<app.plumen.db.Trip>, today: LocalDate, energy: app.plumen.domain.TripEnergy, onDismiss: () -> Unit) {
+private fun EstimateSheet(cycles: List<Cycle>, trips: List<app.plumen.db.Trip>, groups: List<app.plumen.domain.TripGroup>, today: LocalDate, energy: app.plumen.domain.TripEnergy, onDismiss: () -> Unit) {
     var span by remember { mutableStateOf(CycleSpan.MONTHS) }
     Sheet(stringResource(R.string.actual_vs_estimate), onDismiss) {
         Segmented(listOf(CycleSpan.MONTHS to stringResource(R.string.months), CycleSpan.YEAR to stringResource(R.string.year)), span) { span = it }
         Spacer(Modifier.height(12.dp))
-        if (span == CycleSpan.YEAR) CyclesYear(cycles, trips, today, energy) else CyclesMonths(cycles, trips, today, energy)
+        if (span == CycleSpan.YEAR) CyclesYear(cycles, trips, groups, today, energy) else CyclesMonths(cycles, trips, groups, today, energy)
     }
 }
 
 @Composable
-private fun CyclesSheet(cycles: List<Cycle>, trips: List<app.plumen.db.Trip>, today: LocalDate, energy: app.plumen.domain.TripEnergy, vm: MainViewModel, onDismiss: () -> Unit) {
+private fun CyclesSheet(cycles: List<Cycle>, trips: List<app.plumen.db.Trip>, groups: List<app.plumen.domain.TripGroup>, today: LocalDate, energy: app.plumen.domain.TripEnergy, vm: MainViewModel, onDismiss: () -> Unit) {
     var span by remember { mutableStateOf(CycleSpan.WEEKS) }
     var open by remember { mutableStateOf<app.plumen.db.Charge?>(null) }
     Sheet(stringResource(R.string.cycles_title), onDismiss) {
@@ -271,8 +273,8 @@ private fun CyclesSheet(cycles: List<Cycle>, trips: List<app.plumen.db.Trip>, to
         Spacer(Modifier.height(12.dp))
         when (span) {
             CycleSpan.WEEKS -> CyclesWeeks(cycles) { open = it }
-            CycleSpan.MONTHS -> CyclesMonths(cycles, trips, today, energy)
-            CycleSpan.YEAR -> CyclesYear(cycles, trips, today, energy)
+            CycleSpan.MONTHS -> CyclesMonths(cycles, trips, groups, today, energy)
+            CycleSpan.YEAR -> CyclesYear(cycles, trips, groups, today, energy)
         }
     }
     // Tapping a cycle opens its charge with the charge curve, like in All charges.
@@ -420,12 +422,12 @@ private fun UsedBar(top: Double?, now: Double?) {
 
 /** Months: average consumption, speed, estimated and real range at 100 %, change to the previous month. */
 @Composable
-private fun CyclesMonths(cycles: List<Cycle>, trips: List<app.plumen.db.Trip>, today: LocalDate, energy: app.plumen.domain.TripEnergy) {
+private fun CyclesMonths(cycles: List<Cycle>, trips: List<app.plumen.db.Trip>, groups: List<app.plumen.domain.TripGroup>, today: LocalDate, energy: app.plumen.domain.TripEnergy) {
     val p = P.c
     val yFrom = LocalDate.of(today.year, 1, 1)
     val yTo = yFrom.plusYears(1)
     val yTrips = Stats.tripsIn(trips, yFrom, yTo)
-    val yStats = Stats.period(trips, emptyList(), yFrom, yTo, 0.0, 0.0)
+    val yStats = Stats.period(groups, emptyList(), yFrom, yTo, 0.0, 0.0)
     val (yReal, yEst) = Stats.rangeAt100(Stats.cyclesIn(cycles, yFrom, yTo))
     TileGrid(
         { m -> StatTile(stringResource(R.string.avg_consumption) + " " + today.year, Fmt.approx(yStats.kwhEstimated, kwh100(yStats.kwhPer100)), sub = "kWh/100 km", modifier = m) },
@@ -435,12 +437,12 @@ private fun CyclesMonths(cycles: List<Cycle>, trips: List<app.plumen.db.Trip>, t
     )
     Spacer(Modifier.height(12.dp))
     val months = trips.map { val d = Stats.date(it.startTs); d.year * 100 + d.monthValue }.distinct().sortedDescending()
-    val maxCons = months.mapNotNull { k -> Stats.period(trips, emptyList(), LocalDate.of(k / 100, k % 100, 1), LocalDate.of(k / 100, k % 100, 1).plusMonths(1), 0.0, 0.0).kwhPer100 }.maxOrNull() ?: 1.0
+    val maxCons = months.mapNotNull { k -> Stats.period(groups, emptyList(), LocalDate.of(k / 100, k % 100, 1), LocalDate.of(k / 100, k % 100, 1).plusMonths(1), 0.0, 0.0).kwhPer100 }.maxOrNull() ?: 1.0
     months.forEach { k ->
         val from = LocalDate.of(k / 100, k % 100, 1)
         val to = from.plusMonths(1)
-        val st = Stats.period(trips, emptyList(), from, to, 0.0, 0.0)
-        val prev = Stats.period(trips, emptyList(), from.minusMonths(1), from, 0.0, 0.0)
+        val st = Stats.period(groups, emptyList(), from, to, 0.0, 0.0)
+        val prev = Stats.period(groups, emptyList(), from.minusMonths(1), from, 0.0, 0.0)
         val rough = energy.mixed(Stats.tripsIn(trips, from.minusMonths(1), to))
         val ch = if (st.kwhPer100 != null && prev.kwhPer100 != null && prev.kwhPer100 > 0) (st.kwhPer100 - prev.kwhPer100) / prev.kwhPer100 * 100 else null
         val (real, est) = Stats.rangeAt100(Stats.cyclesIn(cycles, from, to))
@@ -472,7 +474,7 @@ private fun rangeColor(real: Double?, est: Double?): androidx.compose.ui.graphic
 
 /** Year: one year against another, month by month. */
 @Composable
-private fun CyclesYear(cycles: List<Cycle>, trips: List<app.plumen.db.Trip>, today: LocalDate, energy: app.plumen.domain.TripEnergy) {
+private fun CyclesYear(cycles: List<Cycle>, trips: List<app.plumen.db.Trip>, groups: List<app.plumen.domain.TripGroup>, today: LocalDate, energy: app.plumen.domain.TripEnergy) {
     val p = P.c
     val years = remember(trips) { (trips.map { Stats.date(it.startTs).year } + today.year).distinct().sortedDescending() }
     var a by remember { mutableIntStateOf(years.first()) }
@@ -486,8 +488,8 @@ private fun CyclesYear(cycles: List<Cycle>, trips: List<app.plumen.db.Trip>, tod
     Spacer(Modifier.height(12.dp))
     fun yr(y: Int) = LocalDate.of(y, 1, 1) to LocalDate.of(y + 1, 1, 1)
     val (af, at) = yr(a)
-    val sa = Stats.period(trips, emptyList(), af, at, 0.0, 0.0)
-    val sb = b?.let { val (f, t) = yr(it); Stats.period(trips, emptyList(), f, t, 0.0, 0.0) }
+    val sa = Stats.period(groups, emptyList(), af, at, 0.0, 0.0)
+    val sb = b?.let { val (f, t) = yr(it); Stats.period(groups, emptyList(), f, t, 0.0, 0.0) }
     val ra = Stats.rangeAt100(Stats.cyclesIn(cycles, af, at))
     val rb = b?.let { val (f, t) = yr(it); Stats.rangeAt100(Stats.cyclesIn(cycles, f, t)) }
     val va = Stats.avgSpeed(Stats.tripsIn(trips, af, at))
@@ -502,9 +504,9 @@ private fun CyclesYear(cycles: List<Cycle>, trips: List<app.plumen.db.Trip>, tod
     Spacer(Modifier.height(12.dp))
     (1..12).forEach { mo ->
         val fa = LocalDate.of(a, mo, 1)
-        val ma = Stats.period(trips, emptyList(), fa, fa.plusMonths(1), 0.0, 0.0)
-        val mb = b?.let { val f = LocalDate.of(it, mo, 1); Stats.period(trips, emptyList(), f, f.plusMonths(1), 0.0, 0.0) }
-        if (ma.trips == 0 && (mb?.trips ?: 0) == 0) return@forEach
+        val ma = Stats.period(groups, emptyList(), fa, fa.plusMonths(1), 0.0, 0.0)
+        val mb = b?.let { val f = LocalDate.of(it, mo, 1); Stats.period(groups, emptyList(), f, f.plusMonths(1), 0.0, 0.0) }
+        if (ma.distanceKm <= 0 && (mb?.distanceKm ?: 0.0) <= 0) return@forEach
         val rma = Stats.rangeAt100(Stats.cyclesIn(cycles, fa, fa.plusMonths(1))).first
         val rough = energy.mixed(Stats.tripsIn(trips, fa, fa.plusMonths(1)) + (b?.let { val f = LocalDate.of(it, mo, 1); Stats.tripsIn(trips, f, f.plusMonths(1)) }).orEmpty())
         val ch = if (ma.kwhPer100 != null && mb?.kwhPer100 != null && mb.kwhPer100 > 0) (ma.kwhPer100 - mb.kwhPer100) / mb.kwhPer100 * 100 else null
@@ -663,7 +665,7 @@ private enum class TempSpan { MONTH, YEAR, ALL }
 
 /** Average consumption per outside-temperature band (trips of 5 km and more). */
 @Composable
-private fun TemperatureChart(trips: List<app.plumen.db.Trip>, fuel: Boolean, today: LocalDate) {
+private fun TemperatureChart(groups: List<app.plumen.domain.TripGroup>, fuel: Boolean, today: LocalDate) {
     val p = P.c
     var span by rememberSaveable { mutableStateOf(TempSpan.MONTH) }
     Segmented(
@@ -676,7 +678,7 @@ private fun TemperatureChart(trips: List<app.plumen.db.Trip>, fuel: Boolean, tod
         TempSpan.YEAR -> today.withDayOfYear(1)
         TempSpan.ALL -> null
     }?.atStartOfDay(Stats.zone)?.toEpochSecond()
-    val values = remember(trips, from, fuel) { Stats.byTemperature(trips, from, fuel) }
+    val values = remember(groups, from, fuel) { Stats.byTemperature(groups, from, fuel) }
     val max = Stats.fullBar(values)
     // At most one band is open; another period closes it.
     var open by remember(span) { mutableStateOf<Int?>(null) }

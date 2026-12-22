@@ -103,13 +103,18 @@ object Stats {
      * Statistics of a period, calculated like the dashboard: consumption only over trips with a
      * known energy use, costs only over trips with a known cost (cost per 100 km over those
      * kilometres), elevation = sum of the climbs. A trip's electricity costs the price of the
-     * charge before it (that charge's own tariff), else [fallbackKwh].
+     * charge before it (that charge's own tariff), else [fallbackKwh]. [groups]: all trips as the
+     * user has them merged, see [merge]; trips are counted like that, everything else is per stored trip.
      */
-    fun period(trips: List<Trip>, charges: List<Charge>, from: LocalDate, toExclusive: LocalDate, fallbackKwh: Double, pricePerL: Double): PeriodStats =
-        summary(tripsIn(trips, from, toExclusive), charges, fallbackKwh, pricePerL)
+    fun period(groups: List<TripGroup>, charges: List<Charge>, from: LocalDate, toExclusive: LocalDate, fallbackKwh: Double, pricePerL: Double): PeriodStats =
+        summary(tripsIn(groups.flatMap { it.trips }, from, toExclusive), countIn(groups, from, toExclusive), charges, fallbackKwh, pricePerL)
 
-    /** The same for exactly these trips. */
-    fun summary(sel: List<Trip>, charges: List<Charge>, fallbackKwh: Double, pricePerL: Double): PeriodStats {
+    /** Trips as shown to the user: merged ones are one, on the day they start. */
+    fun countIn(groups: List<TripGroup>, from: LocalDate, toExclusive: LocalDate): Int =
+        groups.count { val d = date(it.startTs); !d.isBefore(from) && d.isBefore(toExclusive) }
+
+    /** The same for exactly these trips, shown to the user as [count]. */
+    fun summary(sel: List<Trip>, count: Int, charges: List<Charge>, fallbackKwh: Double, pricePerL: Double): PeriodStats {
         val homeCharges = charges.filter { it.kind == "charge" && it.pricePerKwh != null }.sortedBy { it.startTs }
         val km = sel.sumOf { it.distanceKm }
         val withKwh = sel.filter { it.kwh != null && it.distanceKm > 0 }
@@ -123,11 +128,11 @@ object Stats {
             tripCost(t, homeCharges, fallbackKwh, pricePerL)?.let { cost += it; kmCost += t.distanceKm }
         }
         return PeriodStats(
-            distanceKm = km, trips = sel.size, kwh = kwh, fuelL = fuel,
+            distanceKm = km, trips = count, kwh = kwh, fuelL = fuel,
             kwhPer100 = if (kmKwh > 0) kwh / kmKwh * 100 else null,
             lPer100 = if (kmFuel > 0) fuel / kmFuel * 100 else null,
             cost = cost, costPer100 = if (kmCost > 0) cost / kmCost * 100 else null,
-            kmPerTrip = if (sel.isNotEmpty()) km / sel.size else null,
+            kmPerTrip = if (count > 0) km / count else null,
             elevationGain = sel.sumOf { (it.altDiff ?: 0.0).coerceAtLeast(0.0) },
             byCategory = TripCategory.entries.associateWith { c -> sel.filter { it.category == c }.sumOf { it.distanceKm } },
             hasCost = kmCost > 0,
@@ -259,7 +264,7 @@ object Stats {
     private const val ENOUGH_KM = 25.0
     fun tooFew(trips: Int, km: Double): Boolean = trips < ENOUGH_TRIPS || km < ENOUGH_KM
 
-    /** Average consumption ([per100]) of the [trips] in a temperature band. */
+    /** Average consumption ([per100]) in a temperature band; [trips] as the user has them merged. */
     data class TempUse(val per100: Double, val trips: Int, val km: Double) {
         val thin: Boolean get() = tooFew(trips, km)
     }
@@ -272,12 +277,13 @@ object Stats {
      * (null = all). kWh/100 km, or L/100 km when [fuel] is true. Null for a band without data; a band
      * with few trips stays in, marked as [TempUse.thin].
      */
-    fun byTemperature(trips: List<Trip>, from: Long?, fuel: Boolean): List<TempUse?> {
-        val sel = trips.filter { it.distanceKm >= 5 && it.temp != null && (from == null || it.startTs >= from) && (if (fuel) it.fuelL != null else it.kwh != null) }
+    fun byTemperature(groups: List<TripGroup>, from: Long?, fuel: Boolean): List<TempUse?> {
+        val sel = groups.map { g -> g.trips.filter { it.distanceKm >= 5 && it.temp != null && (from == null || it.startTs >= from) && (if (fuel) it.fuelL != null else it.kwh != null) } }
         return tempBands.map { (_, range) ->
-            val band = sel.filter { it.temp!! in range }
+            val parts = sel.map { l -> l.filter { it.temp!! in range } }.filter { it.isNotEmpty() }
+            val band = parts.flatten()
             val km = band.sumOf { it.distanceKm }
-            if (km <= 0) null else TempUse(band.sumOf { if (fuel) it.fuelL!! else it.kwh!! } / km * 100, band.size, km)
+            if (km <= 0) null else TempUse(band.sumOf { if (fuel) it.fuelL!! else it.kwh!! } / km * 100, parts.size, km)
         }
     }
 
