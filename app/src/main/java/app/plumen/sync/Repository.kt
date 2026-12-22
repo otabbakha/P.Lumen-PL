@@ -127,7 +127,7 @@ class Repository(
     val capacityKwh: Double? get() = settings.value.batteryKwh.takeIf { it > 0 } ?: _usable.value?.kwh?.takeIf { !demo } ?: _status.value?.energyCapacityKwh
 
     /** What values of older app versions were calculated with. */
-    private val nominalKwh: Double? get() = settings.value.batteryKwh.takeIf { it > 0 } ?: _status.value?.energyCapacityKwh
+    val nominalKwh: Double? get() = settings.value.batteryKwh.takeIf { it > 0 } ?: _status.value?.energyCapacityKwh
 
     val demo: Boolean get() = settings.value.demo
 
@@ -570,7 +570,7 @@ class Repository(
         // A trip that may still go on has no level at its end yet.
         // Trips of an older app version keep what was calculated with the nominal battery size.
         val since = chargesSince()
-        trips.filter { it.endTs <= now - TripImporter.RUNNING_SEC && (it.startTs >= since || !it.kwhEstimated) }.forEach { t -> SocLog.apply(t, est[t.id])?.let { db.trips().update(it) } }
+        trips.filter { it.endTs <= now - TripImporter.RUNNING_SEC && (it.startTs >= since || !it.kwhEstimated) }.forEach { t -> SocLog.apply(t, est[t.id])?.let { db.trips().update(if (it.startTs < since && it.kwhEstimated) it.copy(packKwh = cap) else it) } }
     }
 
     /** [fillAll]: also fill missing consumption of older trips (the manual history import). */
@@ -603,7 +603,10 @@ class Repository(
         logSkipped(raw, before)
         if (r.filled + r.extended > 0) runCatching {
             val since = chargesSince()
-            val (new, old) = db.trips().all(vid).partition { (it.socEntry ?: it.startTs) >= since }
+            val all = db.trips().all(vid)
+            // Entries that were worked out again keep the measured size.
+            val again = all.filter { it.packKwh != null }.mapNotNull { it.socEntry }.toSet()
+            val (new, old) = all.partition { (it.socEntry ?: it.startTs) >= since || it.socEntry in again }
             (app.plumen.domain.ManualSoc.reshare(new, capacityKwh) + app.plumen.domain.ManualSoc.reshare(old, nominalKwh)).forEach { db.trips().update(it) }
         }
         runCatching { estimateTrips(now) }
@@ -647,10 +650,23 @@ class Repository(
                 val old = if (app.plumen.domain.ManualSoc.measured(t)) kv("soc:before:${t.id}")?.split(';') else null
                 db.kv().delete("soc:before:${t.id}")
                 if (old == null) t else t.copy(startSoc = old[0].toDoubleOrNull(), endSoc = old.getOrNull(1)?.toDoubleOrNull())
-            } else app.plumen.domain.ManualSoc.set(trips, levels.first, levels.second, capacityKwh)
+            } else app.plumen.domain.ManualSoc.set(trips, levels.first, levels.second, capacityKwh).map { t ->
+                // Calculated with the size of today, however old the trip is.
+                if (t.kwhEstimated && t.startTs < chargesSince()) t.copy(packKwh = capacityKwh) else t
+            }
             next.forEach { db.trips().update(it) }
         }
         if (levels == null) runCatching { estimateTrips() }
+    }
+
+    /** Saves [changes] of a [app.plumen.domain.TripRecalc.Plan], all or nothing. False without changing anything when one of the trips changed in the meantime. */
+    suspend fun applyRecalc(changes: List<app.plumen.domain.TripRecalc.Change>): Boolean = lock.withLock {
+        db.withTransaction {
+            val saved = changes.map { it.before.id }.chunked(500).flatMap { db.trips().byIds(it) }.associateBy { it.id }
+            if (changes.any { saved[it.before.id] != it.before }) return@withTransaction false
+            changes.forEach { db.trips().update(it.after) }
+            true
+        }
     }
 
     /**

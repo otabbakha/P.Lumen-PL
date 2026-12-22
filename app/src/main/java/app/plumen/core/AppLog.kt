@@ -30,6 +30,7 @@ enum class LogEvent(val level: LogLevel, @StringRes val text: Int, val args: Int
     SMS_REQUESTED(LogLevel.JOB, R.string.log_sms_requested),
     REMOTE_CHECKED(LogLevel.JOB, R.string.log_remote_checked),
     CHARGES_MATCHED(LogLevel.JOB, R.string.log_charges_matched, 1),
+    TRIPS_RECALCULATED(LogLevel.JOB, R.string.log_trips_recalculated, 1),
     BACKUP_SAVED(LogLevel.JOB, R.string.log_backup_saved, 1),
 
     CRASH(LogLevel.ERROR, R.string.log_crash, 1),

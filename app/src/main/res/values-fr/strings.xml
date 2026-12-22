@@ -103,9 +103,7 @@
     <string name="week_short">Sem. %1$d</string>
     <string name="n_cycles">%1$d cycles</string>
     <string name="vs_estimate">%1$s par rapport à l\'estimation</string>
-    <string name="km_per_day">Kilomètres par jour</string>
     <string name="avg_per_day">Ø %1$s par jour</string>
-    <string name="total_14_days">%1$s en 14 jours</string>
     <string name="all">Tous</string>
     <string name="no_trips">Aucun trajet pour l\'instant.</string>
     <string name="import_history">Importer l\'historique des trajets</string>
@@ -910,4 +908,29 @@
     <string name="size_note_own">Les kWh sont calculés avec la capacité de batterie que vous avez saisie (%1$s).</string>
     <string name="size_note_nominal">Les kWh sont calculés avec la capacité nominale de la batterie (%1$s) tant que la capacité utile n\'est pas mesurée.</string>
     <string name="versus_note">Depuis la recharge, l\'énergie utilisée à l\'arrêt compte aussi, par exemple pour le préchauffage. Votre moyenne ne compte que les trajets.</string>
+    <string name="last_driving_day">Dernier jour de conduite</string>
+    <string name="last_7_days">7 derniers jours</string>
+    <string name="total_7_days">%1$s en 7 jours</string>
+    <string name="one_driving_day">1 jour de conduite</string>
+    <string name="n_driving_days">%1$d jours de conduite</string>
+    <string name="all_trips">Tous les trajets</string>
+    <string name="by_year_month">%1$s · par année et par mois</string>
+    <string name="no_trips_month">Aucun trajet</string>
+    <string name="no_trips_filter">Aucun trajet avec ce filtre.</string>
+    <string name="filter_export">Filtre et export</string>
+    <string name="export_shown">Exporter les trajets affichés</string>
+    <string name="this_month">Ce mois-ci</string>
+    <string name="this_year">Cette année</string>
+    <string name="recalc_title">Recalculer les anciens trajets estimés</string>
+    <string name="recalc_sub">Capacité utilisable mesurée : %1$s</string>
+    <string name="recalc_explain">Ces trajets ont été estimés avec %1$s. La capacité utilisable mesurée est de %2$s. Seuls les mois cochés sont modifiés.</string>
+    <string name="recalc_scaled">≈ = trajets sans valeur de Stellantis ; le calcul utilise le rapport capacité utilisable ÷ capacité nominale.</string>
+    <string name="recalc_stays">Reste inchangé</string>
+    <string name="recalc_measured">Valeur mesurée par Stellantis</string>
+    <string name="recalc_no_level">Niveau de batterie manquant au départ ou à l\'arrivée, par exemple après un import du dashboard</string>
+    <string name="recalc_note">Une sauvegarde est d\'abord enregistrée. La capacité mesurée est une valeur d\'hiver ; pour les trajets d\'été, c\'est une approximation. Les distances, les heures et les niveaux de batterie sont conservés ; seuls les kWh changent, et avec eux la consommation et le coût.</string>
+    <string name="recalc_done">%1$d trajets recalculés</string>
+    <string name="recalc_done_one">1 trajet recalculé</string>
+    <string name="recalc_changed">Certains trajets ont changé entre-temps. Rien n\'a été enregistré. Veuillez vérifier le nouvel aperçu.</string>
+    <string name="log_trips_recalculated">Anciens trajets estimés recalculés · %1$s</string>
 </resources>

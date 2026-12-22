@@ -6,12 +6,13 @@ import app.plumen.db.Trip
  * Energy of trips that was calculated from the battery level is only as right as the battery size it
  * was calculated with. Trips before [since] still have the nominal size (or that of another trip
  * log), newer ones the measured [capacityKwh]. Side by side the old ones look much too thirsty, so
- * comparisons go through here. Nothing is saved. [since] is 0 when the size never changed.
+ * comparisons go through here, unless they were worked out again and saved ([Trip.packKwh], see
+ * [TripRecalc]). Nothing is saved here. [since] is 0 when the size never changed.
  */
 data class TripEnergy(val capacityKwh: Double?, val since: Long) {
     /** From the battery level: marked as such, or saved by another trip log that worked it out that way (see [Trip.source]). */
     private fun byLevel(t: Trip) = t.kwh != null && (t.kwhEstimated || t.source == "live")
-    private fun old(t: Trip) = byLevel(t) && t.startTs < since
+    fun old(t: Trip) = byLevel(t) && t.startTs < since && t.packKwh == null
 
     /**
      * [trips] with energy values of one kind: old ones worked out again from their own two levels.

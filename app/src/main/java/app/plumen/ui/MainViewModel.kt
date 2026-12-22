@@ -97,6 +97,16 @@ data class MatchUi(
     val changes: List<Pair<app.plumen.db.Charge?, app.plumen.db.Charge>> get() = plan?.rows.orEmpty().indices.filter { it !in off }.map { plan!!.rows[it].before to result(it) }
 }
 
+/** Working out old estimated trips again: the preview and the months without a tick. */
+data class RecalcUi(
+    val plan: app.plumen.domain.TripRecalc.Plan,
+    val busy: Boolean = false,
+    @StringRes val error: Int? = null,
+    val off: Set<java.time.YearMonth> = emptySet(),
+) {
+    val chosen: List<app.plumen.domain.TripRecalc.Month> get() = plan.months.filter { it.month !in off }
+}
+
 data class UpdateUi(
     val checking: Boolean = false,
     val release: AppRelease? = null,
@@ -481,6 +491,62 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 throw e
             } catch (e: Exception) {
                 _match.value = null
+                say(R.string.msg_failed, e.message)
+            }
+        }
+    }
+
+    private val _recalc = MutableStateFlow<RecalcUi?>(null)
+    val recalc = _recalc.asStateFlow()
+    /** How many trips were worked out again just now; shown until the page is left. */
+    private val _recalculated = MutableStateFlow<Int?>(null)
+    val recalculated = _recalculated.asStateFlow()
+
+    private suspend fun recalcPlan() = withContext(Dispatchers.Default) { app.plumen.domain.TripRecalc.plan(trips.value, tripEnergy.value, repo.nominalKwh) }
+
+    /** Shows what would change. Nothing is changed yet. */
+    fun startRecalc() {
+        if (_recalc.value != null) return
+        _recalculated.value = null
+        viewModelScope.launch { _recalc.value = recalcPlan()?.let { RecalcUi(it) } }
+    }
+
+    fun closeRecalc() { if (_recalc.value?.busy != true) _recalc.value = null }
+
+    fun leaveRecalc() { _recalculated.value = null }
+
+    fun toggleRecalc(m: java.time.YearMonth) { _recalc.value?.let { if (!it.busy) _recalc.value = it.copy(off = if (m in it.off) it.off - m else it.off + m) } }
+
+    /** A checked backup first, then all ticked months at once. */
+    fun confirmRecalc() {
+        val r = _recalc.value ?: return
+        val changes = r.chosen.flatMap { it.changes }
+        if (r.busy || changes.isEmpty()) return
+        _recalc.value = r.copy(busy = true, error = null)
+        viewModelScope.launch {
+            try {
+                val copy = backup.writeSafe()
+                check(copy.trips.containsAll(changes.map { it.before })) { "backup incomplete" }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _recalc.value = r.copy(error = R.string.dup_backup_failed)
+                return@launch
+            }
+            loadBackupUi()
+            try {
+                if (withContext(Dispatchers.IO) { repo.applyRecalc(changes) }) {
+                    AppLog.add(LogEvent.TRIPS_RECALCULATED, changes.size.toString())
+                    _recalc.value = null
+                    _recalculated.value = changes.size
+                } else {
+                    // A trip changed since the preview: new preview with the same ticks.
+                    _recalc.value = recalcPlan()?.let { RecalcUi(it, error = R.string.recalc_changed, off = r.off) }
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _recalc.value = null
                 say(R.string.msg_failed, e.message)
             }
         }

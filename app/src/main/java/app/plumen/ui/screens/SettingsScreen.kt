@@ -824,10 +824,21 @@ private fun AdvancedPage(vm: MainViewModel, open: (SettingsPage) -> Unit) {
             Divider()
             ListRow(Ic.plug, stringResource(R.string.match_title), sub = stringResource(R.string.match_sub)) { vm.startMatch() }
         }
+        // Only with a measured size and trips it changes.
+        val energy by vm.tripEnergy.collectAsStateWithLifecycle()
+        val again = remember(trips, energy, status) { app.plumen.domain.TripRecalc.plan(trips, energy, vm.repo.nominalKwh) }
+        if (again != null) {
+            Divider()
+            ListRow(Ic.trips, stringResource(R.string.recalc_title), sub = stringResource(R.string.recalc_sub, Fmt.kwh(again.usableKwh))) { vm.startRecalc() }
+        }
     }
+    val recalculated by vm.recalculated.collectAsStateWithLifecycle()
+    recalculated?.let { ResultLine(true, if (it == 1) stringResource(R.string.recalc_done_one) else stringResource(R.string.recalc_done, it)) }
+    val recalc by vm.recalc.collectAsStateWithLifecycle()
+    recalc?.let { RecalcSheet(it, vm) }
     val matched by vm.matched.collectAsStateWithLifecycle()
     matched?.let { ResultLine(true, if (it == 1) stringResource(R.string.match_done_one) else stringResource(R.string.match_done, it)) }
-    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { vm.leaveMatch() } }
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { vm.leaveMatch(); vm.leaveRecalc() } }
     val match by vm.match.collectAsStateWithLifecycle()
     match?.let { MatchSheet(it, vm) }
     val cleanup by vm.cleanup.collectAsStateWithLifecycle()

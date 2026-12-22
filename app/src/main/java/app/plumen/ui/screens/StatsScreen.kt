@@ -557,7 +557,7 @@ private fun BigFigure(icon: androidx.compose.ui.graphics.vector.ImageVector, lab
 
 /** One of the three numbers since the last charge; [sub] stands small below it. */
 @Composable
-private fun SinceFigure(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, value: String, unit: String, modifier: Modifier, sub: String? = null) {
+internal fun SinceFigure(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, value: String, unit: String, modifier: Modifier, sub: String? = null) {
     val p = P.c
     Column(modifier) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -613,7 +613,7 @@ private fun StatLine(icon: androidx.compose.ui.graphics.vector.ImageVector, labe
 
 /** Bordered selector that opens a short list (year, month). */
 @Composable
-private fun <T> Picker(text: String, options: List<Pair<T, String>>, modifier: Modifier = Modifier, onPick: (T) -> Unit) {
+internal fun <T> Picker(text: String, options: List<Pair<T, String>>, modifier: Modifier = Modifier, onPick: (T) -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box(modifier) {
         PButton(text, Modifier.fillMaxWidth(), icon = Ic.down, selected = open) { open = true }

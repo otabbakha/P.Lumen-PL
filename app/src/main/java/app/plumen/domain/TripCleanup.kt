@@ -109,6 +109,7 @@ object TripCleanup {
                 // As in TripMerge: SocLog does not recalculate "live" values.
                 source = if (share != null && calculated) "live" else k.source,
                 socEntry = if (share != null) from.singleOrNull()?.socEntry else k.socEntry,
+                packKwh = if (share != null) from.firstNotNullOfOrNull { it.packKwh } else k.packKwh,
                 fuelL = k.fuelL ?: from.singleOrNull()?.fuelL?.takeIf { keep.size == 1 },
                 startSoc = k.startSoc ?: first.startSoc.takeIf { i == 0 },
                 endSoc = k.endSoc ?: last.endSoc.takeIf { i == keep.lastIndex },

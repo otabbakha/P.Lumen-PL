@@ -105,8 +105,11 @@ object Stats {
      * kilometres), elevation = sum of the climbs. A trip's electricity costs the price of the
      * charge before it (that charge's own tariff), else [fallbackKwh].
      */
-    fun period(trips: List<Trip>, charges: List<Charge>, from: LocalDate, toExclusive: LocalDate, fallbackKwh: Double, pricePerL: Double): PeriodStats {
-        val sel = trips.filter { val d = date(it.startTs); !d.isBefore(from) && d.isBefore(toExclusive) }
+    fun period(trips: List<Trip>, charges: List<Charge>, from: LocalDate, toExclusive: LocalDate, fallbackKwh: Double, pricePerL: Double): PeriodStats =
+        summary(tripsIn(trips, from, toExclusive), charges, fallbackKwh, pricePerL)
+
+    /** The same for exactly these trips. */
+    fun summary(sel: List<Trip>, charges: List<Charge>, fallbackKwh: Double, pricePerL: Double): PeriodStats {
         val homeCharges = charges.filter { it.kind == "charge" && it.pricePerKwh != null }.sortedBy { it.startTs }
         val km = sel.sumOf { it.distanceKm }
         val withKwh = sel.filter { it.kwh != null && it.distanceKm > 0 }

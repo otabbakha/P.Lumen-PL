@@ -63,7 +63,7 @@ internal fun WeekCardShell(
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.Top) {
                     Column(Modifier.weight(1f)) {
-                        Txt(Fmt.shortDate(from) + " – " + Fmt.shortDate(to), size = 15, weight = FontWeight.SemiBold, maxLines = 1)
+                        Txt(if (from == to) Fmt.shortDate(from) else Fmt.shortDate(from) + " – " + Fmt.shortDate(to), size = 15, weight = FontWeight.SemiBold, maxLines = 1)
                         Spacer(Modifier.height(5.dp))
                         ChipFlow { chips() }
                     }

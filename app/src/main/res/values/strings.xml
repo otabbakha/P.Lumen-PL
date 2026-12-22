@@ -104,9 +104,7 @@
     <string name="week_short">Week %1$d</string>
     <string name="n_cycles">%1$d cycles</string>
     <string name="vs_estimate">%1$s vs. estimate</string>
-    <string name="km_per_day">Kilometres per day</string>
     <string name="avg_per_day">Ø %1$s per day</string>
-    <string name="total_14_days">%1$s in 14 days</string>
     <string name="all">All</string>
     <string name="no_trips">No trips yet.</string>
     <string name="import_history">Import trip history</string>
@@ -911,4 +909,29 @@
     <string name="size_note_own">kWh are worked out with the battery size you entered (%1$s).</string>
     <string name="size_note_nominal">kWh are worked out with the nominal battery size (%1$s) until the usable size is measured.</string>
     <string name="versus_note">Since the charge, energy used while parked counts too, such as pre-heating. Your average only counts trips.</string>
+    <string name="last_driving_day">Last driving day</string>
+    <string name="last_7_days">Last 7 days</string>
+    <string name="total_7_days">%1$s in 7 days</string>
+    <string name="one_driving_day">1 driving day</string>
+    <string name="n_driving_days">%1$d driving days</string>
+    <string name="all_trips">All trips</string>
+    <string name="by_year_month">%1$s · by year and month</string>
+    <string name="no_trips_month">No trips</string>
+    <string name="no_trips_filter">No trips with this filter.</string>
+    <string name="filter_export">Filter and export</string>
+    <string name="export_shown">Export what is shown</string>
+    <string name="this_month">This month</string>
+    <string name="this_year">This year</string>
+    <string name="recalc_title">Recalculate old estimated trips</string>
+    <string name="recalc_sub">Measured usable size %1$s</string>
+    <string name="recalc_explain">These trips were estimated with %1$s. The measured usable size is %2$s. Only the ticked months change.</string>
+    <string name="recalc_scaled">≈ = trips without a value from Stellantis; they use usable ÷ nominal size.</string>
+    <string name="recalc_stays">Stays unchanged</string>
+    <string name="recalc_measured">Measured by Stellantis</string>
+    <string name="recalc_no_level">Battery level at start or end missing, e.g. imported from the dashboard</string>
+    <string name="recalc_note">A backup is saved first. The measured size is a winter value; for summer trips it is an approximation. Distances, times and battery levels stay; only kWh change, and with them consumption and cost.</string>
+    <string name="recalc_done">%1$d trips recalculated</string>
+    <string name="recalc_done_one">1 trip recalculated</string>
+    <string name="recalc_changed">Some trips have changed in the meantime. Nothing was saved. Please check the new preview.</string>
+    <string name="log_trips_recalculated">Old estimated trips recalculated · %1$s</string>
 </resources>
