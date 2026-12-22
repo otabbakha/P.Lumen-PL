@@ -106,13 +106,13 @@ class Backup(private val ctx: Context, private val db: AppDatabase, private val 
         file
     }
 
-    /** A backup that was read back after writing: [trips] are really in it. [name] with its folder, to find it again. */
-    data class SafeCopy(val name: String, val created: Long, val trips: Set<Trip>)
+    /** A backup that was read back after writing: [trips] and [charges] are really in it. [name] with its folder, to find it again. */
+    data class SafeCopy(val name: String, val created: Long, val trips: Set<Trip>, val charges: Set<app.plumen.db.Charge>)
 
     /**
-     * Writes a backup before trips are deleted, without asking for a place: into the backup folder
+     * Writes a backup before saved trips or charges are changed, without asking for a place: into the backup folder
      * if one is chosen and usable, otherwise into the phone's Downloads. Throws unless the file
-     * could be read again and holds every trip.
+     * could be read again and holds every trip and charge.
      */
     suspend fun writeSafe(): SafeCopy = withContext(Dispatchers.IO) {
         val name = "p-lumen-" + SimpleDateFormat("yyyy-MM-dd-HHmmss", Locale.ROOT).format(Date()) + ".plumen"
@@ -123,8 +123,8 @@ class Backup(private val ctx: Context, private val db: AppDatabase, private val 
         try {
             val written = writeFile(uri)
             val copy = read(uri)
-            if (copy.trips.size != written.trips.size || copy.trips.toSet() != written.trips.toSet()) throw IOException("backup incomplete")
-            SafeCopy(listOfNotNull(place, displayName(uri) ?: name).joinToString("/"), written.created, copy.trips.toSet())
+            if (copy.trips.size != written.trips.size || copy.trips.toSet() != written.trips.toSet() || copy.charges.toSet() != written.charges.toSet()) throw IOException("backup incomplete")
+            SafeCopy(listOfNotNull(place, displayName(uri) ?: name).joinToString("/"), written.created, copy.trips.toSet(), copy.charges.toSet())
         } catch (e: Exception) {
             // No half backup is left behind.
             runCatching { if (DocumentsContract.isDocumentUri(ctx, uri)) DocumentsContract.deleteDocument(ctx.contentResolver, uri) else ctx.contentResolver.delete(uri, null, null) }

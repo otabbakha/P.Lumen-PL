@@ -878,4 +878,24 @@
     <string name="setup_blocked">Zu oft eine falsche PIN. Fordere einen neuen SMS-Code an und versuche es noch einmal.</string>
     <string name="setup_locked">Stellantis hat die Fernsteuerung für dein Konto gesperrt. Entferne in der App deiner Automarke die registrierten Smartphones und versuche es dann noch einmal.</string>
     <string name="setup_other">Stellantis hat die Aktivierung abgelehnt.</string>
+    <string name="match_title">Alte Heimladungen abgleichen</string>
+    <string name="match_sub">Nur mit Import aus evcc</string>
+    <string name="match_explain">Aus evcc gelesen. Nur die Ladungen mit Haken ändern sich. Nichts wird gelöscht.</string>
+    <string name="match_not_home">evcc ist nur in deinem Heim-WLAN erreichbar.</string>
+    <string name="match_failed">evcc konnte nicht gelesen werden.</string>
+    <string name="match_nothing">Keine alte Heimladung muss abgeglichen werden.</string>
+    <string name="match_own_price">Eigener Preis</string>
+    <string name="match_new">Neu aus evcc</string>
+    <string name="match_price_stays">%1$s · dein Preis bleibt</string>
+    <string name="match_use_evcc">Stattdessen den Preis aus evcc nehmen · %1$s</string>
+    <string name="match_total">Summe</string>
+    <string name="match_no_session">Keine Sitzung in evcc gefunden</string>
+    <string name="match_unchanged">Bleibt unverändert</string>
+    <string name="match_changes">Ändert %1$d Ladungen.</string>
+    <string name="match_changes_one">Ändert 1 Ladung.</string>
+    <string name="match_note">Vorher wird eine Sicherung gespeichert. Fahrten und ihr Verbrauch bleiben; die Fahrtkosten in diesen Zeiträumen rechnen danach mit dem neuen Preis.</string>
+    <string name="match_apply">Übernehmen</string>
+    <string name="match_done">%1$d Ladungen abgeglichen</string>
+    <string name="match_done_one">1 Ladung abgeglichen</string>
+    <string name="log_charges_matched">Alte Heimladungen mit evcc abgeglichen · %1$s</string>
 </resources>

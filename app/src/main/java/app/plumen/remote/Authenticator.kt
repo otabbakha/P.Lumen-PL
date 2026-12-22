@@ -47,7 +47,8 @@ data class AuthenticatorState(
 
 /** The authenticator server answered with an error: the enrolment is no longer valid. */
 class AuthenticatorRejectedException(message: String, val reason: Reason = Reason.OTHER, val code: String? = null) : Exception(message) {
-    /** WRONG: SMS code or PIN; BLOCKED: too many wrong PINs; LOCKED: too many devices or activations for the account. */
+    /** WRONG: SMS code or PIN; BLOCKED: too many wrong PINs; LOCKED: too many devices or activations for the account.
+     * BLOCKED and LOCKED are what other projects read from these codes; Stellantis does not document them. */
     enum class Reason { WRONG, BLOCKED, LOCKED, OTHER }
 
     companion object {

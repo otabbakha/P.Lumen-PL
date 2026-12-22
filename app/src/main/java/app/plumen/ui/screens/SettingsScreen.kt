@@ -819,7 +819,16 @@ private fun AdvancedPage(vm: MainViewModel, open: (SettingsPage) -> Unit) {
             Divider()
             ListRow(Ic.layers, stringResource(R.string.dup_title), value = doubles.toString()) { if (!busy) vm.startCleanup() }
         }
+        if (s.evccOn && s.evccImport && s.evccUrl.isNotBlank() && !s.demo) {
+            Divider()
+            ListRow(Ic.plug, stringResource(R.string.match_title), sub = stringResource(R.string.match_sub)) { vm.startMatch() }
+        }
     }
+    val matched by vm.matched.collectAsStateWithLifecycle()
+    matched?.let { ResultLine(true, if (it == 1) stringResource(R.string.match_done_one) else stringResource(R.string.match_done, it)) }
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { vm.leaveMatch() } }
+    val match by vm.match.collectAsStateWithLifecycle()
+    match?.let { MatchSheet(it, vm) }
     val cleanup by vm.cleanup.collectAsStateWithLifecycle()
     cleanup?.let { CleanupSheet(it, vm) }
     Spacer(Modifier.height(14.dp))

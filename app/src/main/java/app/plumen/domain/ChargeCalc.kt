@@ -140,6 +140,8 @@ object ChargeCalc {
      * [kwh] divided among the prices at which it went in between [from] and [to]: the rise of the
      * level between two readings counts evenly over that time, everything outside the charging time
      * not at all. Without a rise the energy is spread evenly.
+     * Known limit: with only a few readings a price change between two of them is placed by time, not by the
+     * real power, so without a meter the price can be several cents off.
      */
     fun parts(points: List<SocPoint>, from: Long, to: Long, kwh: Double, priceAt: (Long) -> Double): List<Part> {
         if (to <= from) return listOf(Part(kwh, priceAt(from)))
