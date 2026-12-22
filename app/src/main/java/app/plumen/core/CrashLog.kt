@@ -1,6 +1,7 @@
 package app.plumen.core
 
 import android.content.Context
+import app.plumen.domain.Redact
 import java.io.File
 import java.io.PrintWriter
 import java.io.StringWriter
@@ -19,7 +20,7 @@ object CrashLog {
                 val sw = StringWriter()
                 e.printStackTrace(PrintWriter(sw))
                 val info = app.packageManager.getPackageInfo(app.packageName, 0)
-                val report = app.plumen.domain.Redact.secrets(
+                val report = Redact.secrets(
                     "P.Lumen ${info.versionName} · Android ${android.os.Build.VERSION.RELEASE} · ${android.os.Build.MODEL}\n" +
                         "${java.time.Instant.now()} · thread ${thread.name}\n\n" + sw.toString().take(20_000),
                 )

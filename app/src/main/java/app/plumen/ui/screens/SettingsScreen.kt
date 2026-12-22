@@ -65,6 +65,7 @@ import app.plumen.remote.RemoteBlock
 import app.plumen.ui.Card
 import app.plumen.ui.Chip
 import app.plumen.domain.Powertrain
+import app.plumen.domain.RawKind
 import app.plumen.ui.Divider
 import app.plumen.ui.Field
 import app.plumen.ui.Fmt
