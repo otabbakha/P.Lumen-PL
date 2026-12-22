@@ -451,24 +451,24 @@ private fun SocSheet(g: TripGroup, vm: MainViewModel, onDismiss: () -> Unit) {
         )
         Spacer(Modifier.height(16.dp))
         Card(padding = 12.dp) {
-        app.plumen.ui.StepSlider(
-            stringResource(R.string.start), start, stops, format, onMove = { startNow = it },
-            buttons = stringResource(R.string.soc_start_less) to stringResource(R.string.soc_start_more),
-        ) { start = it; startNow = it }
-        Spacer(Modifier.height(12.dp))
-        app.plumen.ui.StepSlider(
-            stringResource(R.string.end), end, stops, format, onMove = { endNow = it },
-            buttons = stringResource(R.string.soc_end_less) to stringResource(R.string.soc_end_more),
-        ) { end = it; endNow = it }
-        Spacer(Modifier.height(8.dp))
-        if (both && endNow >= startNow) Txt(stringResource(R.string.soc_order), size = 13, color = p.yellow)
-        else {
-            val kwh = if (both) app.plumen.domain.ManualSoc.kwh(startNow.toDouble(), endNow.toDouble(), vm.repo.capacityKwh) else null
-            Txt(
-                kwh?.let { "\u2248 " + Fmt.kwh(it) + " · \u2248 " + Fmt.n(it / g.distanceKm.coerceAtLeast(0.1) * 100, 1) + " kWh/100" } ?: "–",
-                size = 14, weight = FontWeight.SemiBold, color = if (kwh != null) p.text else p.dim,
-            )
-        }
+            app.plumen.ui.StepSlider(
+                stringResource(R.string.start), start, stops, format, onMove = { startNow = it },
+                buttons = stringResource(R.string.soc_start_less) to stringResource(R.string.soc_start_more),
+            ) { start = it; startNow = it }
+            Spacer(Modifier.height(12.dp))
+            app.plumen.ui.StepSlider(
+                stringResource(R.string.end), end, stops, format, onMove = { endNow = it },
+                buttons = stringResource(R.string.soc_end_less) to stringResource(R.string.soc_end_more),
+            ) { end = it; endNow = it }
+            Spacer(Modifier.height(8.dp))
+            if (both && endNow >= startNow) Txt(stringResource(R.string.soc_order), size = 13, color = p.yellow)
+            else {
+                val kwh = if (both) app.plumen.domain.ManualSoc.kwh(startNow.toDouble(), endNow.toDouble(), vm.repo.capacityKwh) else null
+                Txt(
+                    kwh?.let { "\u2248 " + Fmt.kwh(it) + " · \u2248 " + Fmt.n(it / g.distanceKm.coerceAtLeast(0.1) * 100, 1) + " kWh/100" } ?: "–",
+                    size = 14, weight = FontWeight.SemiBold, color = if (kwh != null) p.text else p.dim,
+                )
+            }
         }
         Spacer(Modifier.height(8.dp))
         Txt(stringResource(R.string.soc_hint), size = 12, color = p.dim)
