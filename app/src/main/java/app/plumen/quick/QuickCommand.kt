@@ -33,7 +33,7 @@ object QuickCommand {
             val r = app.repository.send(cmd)
             if (r.ok && (cmd == Command.CHARGE_START || cmd == Command.WAKE)) Scheduler.startChargeWatch(ctx, 90)
             withContext(Dispatchers.Main) { say(ctx, if (r.ok) R.string.msg_command_ok else R.string.msg_command_failed) }
-            runCatching { app.repository.refresh() }
+            runCatching { app.repository.refresh(why = app.plumen.core.LogText.COMMAND) }
         }
     }
 

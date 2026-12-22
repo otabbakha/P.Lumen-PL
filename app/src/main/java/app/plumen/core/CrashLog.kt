@@ -6,8 +6,7 @@ import java.io.PrintWriter
 import java.io.StringWriter
 
 /**
- * Keeps the last crash on the device (never sent anywhere) so it can be shown and copied
- * under Settings › About on the next start.
+ * Keeps the last crash on the device for 7 days (never sent anywhere). The app log shows it.
  */
 object CrashLog {
     private fun file(ctx: Context) = File(ctx.filesDir, "last_crash.txt")
@@ -20,15 +19,20 @@ object CrashLog {
                 val sw = StringWriter()
                 e.printStackTrace(PrintWriter(sw))
                 val info = app.packageManager.getPackageInfo(app.packageName, 0)
-                file(app).writeText(
+                val report = app.plumen.domain.Redact.secrets(
                     "P.Lumen ${info.versionName} · Android ${android.os.Build.VERSION.RELEASE} · ${android.os.Build.MODEL}\n" +
                         "${java.time.Instant.now()} · thread ${thread.name}\n\n" + sw.toString().take(20_000),
                 )
+                file(app).writeText(report)
+                AppLog.add(LogEvent.CRASH, e.javaClass.simpleName, report)
             }
             previous?.uncaughtException(thread, e)
         }
     }
 
-    fun read(ctx: Context): String? = file(ctx).takeIf { it.exists() }?.readText()
-    fun clear(ctx: Context) { file(ctx).delete() }
+    fun read(ctx: Context): String? {
+        val f = file(ctx).takeIf { it.exists() } ?: return null
+        if (System.currentTimeMillis() - f.lastModified() > LogStore.DAYS * 86_400_000L) { f.delete(); return null }
+        return f.readText()
+    }
 }

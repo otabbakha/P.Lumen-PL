@@ -46,11 +46,14 @@ private fun icon(c: Command): ImageVector = when (c) {
 }
 
 @StringRes
-private fun title(c: CommandProgress): Int = when (c.cmd) {
+private fun title(c: CommandProgress): Int = if (c.setting) R.string.cmd_delayed else c.cmd.label
+
+@get:StringRes
+val Command.label: Int get() = when (this) {
     Command.CLIMATE_ON -> R.string.cmd_climate_on
     Command.CLIMATE_OFF -> R.string.cmd_climate_off
-    Command.CHARGE_START -> if (c.setting) R.string.cmd_delayed else R.string.cmd_charge_start
-    Command.CHARGE_STOP -> if (c.setting) R.string.cmd_delayed else R.string.cmd_charge_stop
+    Command.CHARGE_START -> R.string.cmd_charge_start
+    Command.CHARGE_STOP -> R.string.cmd_charge_stop
     Command.WAKE -> R.string.cmd_wake
     Command.PROGRAMS -> R.string.cmd_programs
     Command.HORN -> R.string.cmd_horn

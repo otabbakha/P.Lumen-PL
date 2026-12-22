@@ -66,11 +66,11 @@ object Exporter {
     /** "≈ " in front of a PDF value that contains an estimate (never for empty cells). */
     private fun est(g: TripGroup, v: String) = if (g.kwhEstimated && v.isNotEmpty()) "\u2248 $v" else v
 
-    private fun file(ctx: Context, name: String) = File(ctx.cacheDir, "exports").apply { mkdirs() }.let { File(it, name) }
+    internal fun file(ctx: Context, name: String) = File(ctx.cacheDir, "exports").apply { mkdirs() }.let { File(it, name) }
     private fun ts(t: Long) = Instant.ofEpochSecond(t).atZone(Stats.zone).format(dt)
     private fun n(v: Double?) = v?.let { String.format(Locale.US, "%.1f", it) } ?: ""
 
-    private fun share(ctx: Context, f: File, mime: String) {
+    internal fun share(ctx: Context, f: File, mime: String) {
         val uri = FileProvider.getUriForFile(ctx, ctx.packageName + ".files", f)
         val i = Intent(Intent.ACTION_SEND).setType(mime).putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         ctx.startActivity(Intent.createChooser(i, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))

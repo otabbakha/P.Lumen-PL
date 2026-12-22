@@ -45,5 +45,6 @@ object Notifier {
             .apply { if (action != null) addAction(0, action.first, action.second) }
             .build()
         runCatching { NotificationManagerCompat.from(ctx).notify(id, n) }
+            .onSuccess { app.plumen.core.AppLog.add(app.plumen.core.LogEvent.NOTIFICATION, title) }
     }
 }

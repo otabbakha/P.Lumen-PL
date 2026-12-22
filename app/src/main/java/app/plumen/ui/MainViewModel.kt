@@ -7,6 +7,8 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import app.plumen.PLumenApp
 import app.plumen.R
+import app.plumen.core.LogText
+import app.plumen.domain.RawKind
 import app.plumen.data.AppSettings
 import app.plumen.db.Charge
 import app.plumen.db.Trip
@@ -30,6 +32,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -180,7 +183,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 c.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED)
             val was = _online.value
             _online.value = now
-            if (now && !was) refresh() // back online: load again by itself
+            if (now && !was) refresh(LogText.ONLINE) // back online: load again by itself
         }
         override fun onLost(n: android.net.Network) { _online.value = false }
     }
@@ -195,14 +198,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         super.onCleared()
     }
 
-    fun refresh() = viewModelScope.launch {
+    /** [why] is for the app log. */
+    fun refresh(why: LogText = LogText.PULLED) = viewModelScope.launch {
         if (_refreshing.value) return@launch
         if (!_online.value && !repo.demo) { say(R.string.msg_offline); return@launch }
         _refreshing.value = true
         try {
             val started = System.currentTimeMillis()
             withContext(Dispatchers.IO) {
-                repo.refresh(force = true)
+                repo.refresh(force = true, why = why)
                 runCatching { repo.refreshWeather(force = true) }
             }
             (700 - (System.currentTimeMillis() - started)).takeIf { it > 0 }?.let { kotlinx.coroutines.delay(it) }
@@ -401,7 +405,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             vehicles.value.firstOrNull { it.id == st.selectedVehicleId }?.pictures.orEmpty().take(4).forEachIndexed { i, u ->
                 appendLine("Picture ${i + 1}: ${app.plumen.ui.carPictureUrl(u).replace(vin, "<vin>")}")
             }
-            app.plumen.core.CrashLog.read(plumen)?.let { appendLine(); appendLine("Last crash:"); appendLine(it.lines().take(25).joinToString("\n")) }
+            app.plumen.core.CrashLog.read(plumen)?.let { appendLine(); appendLine("Last crash:"); appendLine(app.plumen.domain.Redact.text(it).lines().take(25).joinToString("\n")) }
         }
     }
 
@@ -517,7 +521,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val until = sentAt + CONFIRM_TIMEOUT_S
         kotlinx.coroutines.delay(4_000)
         while (System.currentTimeMillis() / 1000 < until) {
-            val s = withContext(Dispatchers.IO) { runCatching { repo.refresh(force = true) }.getOrNull() }
+            val s = withContext(Dispatchers.IO) { runCatching { repo.refresh(force = true, why = LogText.COMMAND) }.getOrNull() }
             if (s != null && shows(cmd, s, sentAt, delayedAt)) return true
             if ((s?.updatedAt ?: 0L) > sentAt) onReport()
             kotlinx.coroutines.delay(8_000)
@@ -561,7 +565,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         _refreshing.value = true
         try {
             val r = withContext(Dispatchers.IO) {
-                if (repo.status.value == null) repo.refresh()
+                if (repo.status.value == null) repo.refresh(why = LogText.IMPORT)
                 repo.importHistory()
             }
             if (r == null && !repo.demo) {
@@ -594,7 +598,24 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val syncDays: StateFlow<String?> = vehicleId.flatMapLatest { repo.db.kv().observe("raw:sync:$it") }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
-    suspend fun raw(key: String): String? = withContext(Dispatchers.IO) { repo.kv(key) }
+
+    /** The kind whose stored answers are open, and the one trip they are limited to ([openTripRaw]). */
+    val rawKind = MutableStateFlow(RawKind.STATUS)
+    val rawTrip = MutableStateFlow<LongRange?>(null)
+    fun openRaw(kind: RawKind) { rawKind.value = kind; rawTrip.value = null }
+    fun openTripRaw(starts: LongRange) { rawKind.value = RawKind.TRIPS; rawTrip.value = starts; rawDayOnly.value = false }
+
+    /** The stored answers of every kind but the trips (those are [rawTrips]). */
+    val rawAnswers: StateFlow<Map<RawKind, List<app.plumen.domain.RawAnswer>>> =
+        kotlinx.coroutines.flow.combine(vehicleId, repo.rawStore.version) { v, _ -> v }
+            .mapLatest { v ->
+                val now = System.currentTimeMillis() / 1000
+                withContext(Dispatchers.IO) { (RawKind.entries - RawKind.TRIPS).associateWith { k -> runCatching { repo.rawStore.read(k, v, now) }.getOrDefault(emptyList()) } }
+            }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
+
+    /** The hidden app log: the tab it opens on, null while it is closed. */
+    val appLog = MutableStateFlow<app.plumen.core.LogLevel?>(null)
 
     /** Logo candidates for [brand] from Wikimedia Commons (thumbnail URLs, PNG renderings of SVGs included). */
     suspend fun searchLogos(brand: String): List<String> = withContext(Dispatchers.IO) {

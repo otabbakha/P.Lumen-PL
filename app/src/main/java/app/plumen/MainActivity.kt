@@ -43,7 +43,7 @@ class MainActivity : AppCompatActivity() {
             }
         }
         // Refresh once when the app is really started; switching apps does not refresh (pull down for that).
-        if (savedInstanceState == null) vm.refresh()
+        if (savedInstanceState == null) vm.refresh(app.plumen.core.LogText.OPENED)
         if (Build.VERSION.SDK_INT >= 33) notifPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
         setContent {
             val s by vm.settings.collectAsStateWithLifecycle()

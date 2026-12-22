@@ -28,6 +28,7 @@ class PLumenApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        app.plumen.core.AppLog.init(this)
         app.plumen.core.CrashLog.install(this)
         val settings = Settings(this)
         store = SecureStore(this)

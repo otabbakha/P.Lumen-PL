@@ -76,7 +76,7 @@ private sealed interface WeekItem { val ts: Long }
 private data class TripItem(val g: TripGroup) : WeekItem { override val ts get() = g.startTs }
 
 @Composable
-fun TripsScreen(vm: MainViewModel, again: kotlinx.coroutines.flow.Flow<*>) {
+fun TripsScreen(vm: MainViewModel, again: kotlinx.coroutines.flow.Flow<*>, openSettings: (SettingsPage) -> Unit) {
     val p = P.c
     val ctx = LocalContext.current
     val trips by vm.trips.collectAsStateWithLifecycle()
@@ -132,7 +132,7 @@ fun TripsScreen(vm: MainViewModel, again: kotlinx.coroutines.flow.Flow<*>) {
         item { BottomBarSpace() }
     }
 
-    open?.let { g -> TripSheet(g, trips, vm) { open = null } }
+    open?.let { g -> TripSheet(g, trips, vm, openRaw = { open = null; openSettings(SettingsPage.RAW) }) { open = null } }
 }
 
 @Composable
@@ -313,8 +313,11 @@ private fun TripRow(g: TripGroup, history: List<app.plumen.db.Trip>, onClick: ()
     }
 }
 
+/** Start times that belong to a shown trip, also of the parts it was put together from. */
+private fun rawSpan(g: TripGroup): LongRange = g.startTs - 60..maxOf(g.startTs, g.endTs - 1)
+
 @Composable
-private fun TripSheet(opened: TripGroup, history: List<app.plumen.db.Trip>, vm: MainViewModel, onDismiss: () -> Unit) {
+private fun TripSheet(opened: TripGroup, history: List<app.plumen.db.Trip>, vm: MainViewModel, openRaw: () -> Unit, onDismiss: () -> Unit) {
     val p = P.c
     val ctx = LocalContext.current
     // The saved state of the opened trips, so a change (battery levels, a new import) shows at once.
@@ -391,6 +394,27 @@ private fun TripSheet(opened: TripGroup, history: List<app.plumen.db.Trip>, vm: 
             g.altDiff?.let { v -> row { SheetLine(stringResource(R.string.elevation), (if (v >= 0) "+" else "") + Fmt.n(v) + " m", icon = Ic.mountain) } }
             g.temp?.let { v -> row { SheetLine(stringResource(R.string.row_outside), Fmt.n(v) + " °C", icon = Ic.thermo) } }
             eco?.let { e -> row { SheetLine(stringResource(R.string.efficiency), Fmt.signedPct(e), valueColor = if (e >= 0) p.green else p.red, icon = Ic.leaf) } }
+            // Where the values come from: the stored answers for this trip.
+            row {
+                val old = g.endTs < System.currentTimeMillis() / 1000 - app.plumen.domain.TripRawLog.KEEP_SEC
+                val saved by vm.rawTrips.collectAsStateWithLifecycle()
+                val span = rawSpan(g)
+                val n = remember(saved, span) { app.plumen.domain.TripRawLog.trips(saved, 1.0).filter { it.start != null && it.start in span }.sumOf { it.answers.size } }
+                Row(Modifier.fillMaxWidth().then(if (n > 0) Modifier.clickable { vm.openTripRaw(span); openRaw() } else Modifier), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.weight(1f)) {
+                        SheetLine(
+                            stringResource(R.string.origin), valueColor = if (n > 0) p.text else p.dim, icon = Ic.cloud,
+                            value = when {
+                                n == 1 -> stringResource(R.string.raw_answer_one)
+                                n > 1 -> stringResource(R.string.raw_answers_n, n)
+                                old -> stringResource(R.string.origin_old)
+                                else -> stringResource(R.string.origin_none)
+                            },
+                        )
+                    }
+                    if (n > 0) { Spacer(Modifier.width(6.dp)); Icon(Ic.chevron, null, tint = p.dim, modifier = Modifier.size(18.dp)) }
+                }
+            }
         }
         if (levels) SocSheet(g, vm) { levels = false }
         if (g.count > 1) {

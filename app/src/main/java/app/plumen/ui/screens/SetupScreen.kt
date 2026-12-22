@@ -631,7 +631,7 @@ private fun Done(vm: MainViewModel) {
         Spacer(Modifier.weight(1.4f))
         PButton(stringResource(R.string.setup_open), Modifier.fillMaxWidth(), selected = true) {
             vm.update { it.copy(setupDone = true) }
-            if (login == LoginState.OK) vm.refresh()
+            if (login == LoginState.OK) vm.refresh(app.plumen.core.LogText.OPENED)
         }
     }
 }

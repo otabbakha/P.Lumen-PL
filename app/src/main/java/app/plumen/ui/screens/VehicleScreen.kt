@@ -23,6 +23,7 @@ import app.plumen.domain.ClimateProgram
 import app.plumen.domain.Programs
 import app.plumen.weather.WeatherClient
 import app.plumen.ui.Chip
+import app.plumen.ui.CommandCard
 import app.plumen.ui.ChipFlow
 import app.plumen.ui.LevelIcon
 import app.plumen.ui.VehicleImage
@@ -113,7 +114,7 @@ fun VehicleScreen(vm: MainViewModel, again: kotlinx.coroutines.flow.Flow<*>, ope
     // Car buttons need the network; offline they are grey like before setup.
     val ready = remote.block == RemoteBlock.NONE
     val net = online || settings.demo
-    val needSetup: () -> Unit = { openSettings(SettingsPage.REMOTE) }
+    val needSetup: () -> Unit = { openSettings(SettingsPage.CONNECTION) }
 
     val scroll = rememberScrollState()
     app.plumen.ui.ScrollUpOn(again, scroll)

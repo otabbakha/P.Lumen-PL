@@ -44,6 +44,8 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.changedToDownIgnoreConsumed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -66,6 +68,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -176,7 +179,7 @@ fun PLumenRoot(vm: MainViewModel) {
         return
     }
 
-    Box(Modifier.fillMaxSize().background(p.background)) {
+    Box(Modifier.fillMaxSize().background(p.background).logGesture(consume = tab != Tab.MAP) { vm.appLog.value = app.plumen.core.LogLevel.JOB }) {
         // Tabs are pages: swipe left/right or tap the bar, both animate.
         HorizontalPager(
             state = pager,
@@ -215,24 +218,60 @@ fun PLumenRoot(vm: MainViewModel) {
                         Tab.VEHICLE -> VehicleScreen(vm, again, openSettings)
                         Tab.MAP -> Unit
                         Tab.STATS -> StatsScreen(vm, again)
-                        Tab.TRIPS -> TripsScreen(vm, again)
+                        Tab.TRIPS -> TripsScreen(vm, again, openSettings)
                         Tab.SETTINGS -> SettingsScreen(vm, settingsPage, active = tab == Tab.SETTINGS, again) { settingsPage = it }
                     }
                 }
             }
         }
+        app.plumen.ui.screens.AppLogPage(vm, Modifier.fillMaxSize())
         BottomBar(tab, haze, Modifier.align(Alignment.BottomCenter)) { t ->
             // First back to the tab's main page, the next tap scrolls to the top.
-            if (t == tab) { if (t == Tab.SETTINGS && settingsPage != null) settingsPage = null else reselected.tryEmit(t) }
+            if (vm.appLog.value != null) vm.appLog.value = null
+            else if (t == tab) { if (t == Tab.SETTINGS && settingsPage != null) settingsPage = null else reselected.tryEmit(t) }
             go(t)
         }
         SnackbarHost(snack, Modifier.align(Alignment.BottomCenter).padding(bottom = BottomBarHeight + 12.dp).navigationBarsPadding())
         ToastPopup(toast, Modifier.align(Alignment.BottomEnd), onDone = { vm.consumeToast(it) }) { t ->
-            if (t.good == true) openSettings(SettingsPage.UPDATES)
+            if (t.good == true) openSettings(SettingsPage.ABOUT)
         }
         if (locked) LockCover()
         // Changed terms: shown once to people who accepted an older version.
         else if (settings.termsAccepted < app.plumen.ui.screens.TERMS_VERSION) app.plumen.ui.screens.TermsUpdateDialog(vm)
+    }
+}
+
+/**
+ * Five taps with two fingers on the title area open the app log. [consume]: keep the touch away
+ * from what lies below; the map still gets it, for zooming with two fingers.
+ */
+@Composable
+private fun Modifier.logGesture(consume: Boolean, onOpen: () -> Unit): Modifier {
+    val open by androidx.compose.runtime.rememberUpdatedState(onOpen)
+    val top = androidx.compose.foundation.layout.WindowInsets.statusBars
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    return pointerInput(consume) {
+        val taps = app.plumen.core.TwoFingerTaps()
+        val height = top.getTop(density) + 84.dp.toPx()
+        awaitPointerEventScope {
+            while (true) {
+                val first = awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull { it.changedToDownIgnoreConsumed() } ?: continue
+                if (first.position.y > height) continue
+                val start = mutableMapOf(first.id to first.position)
+                var ok = true
+                var last = first.uptimeMillis
+                do {
+                    val e = awaitPointerEvent(PointerEventPass.Initial)
+                    e.changes.forEach { c ->
+                        val from = start.getOrPut(c.id) { c.position }
+                        if (from.y > height || (c.position - from).getDistance() > viewConfiguration.touchSlop) ok = false
+                        last = c.uptimeMillis
+                    }
+                    if (ok && consume && start.size == 2) e.changes.forEach { it.consume() }
+                } while (e.changes.any { it.pressed })
+                if (ok && start.size == 2 && last - first.uptimeMillis <= app.plumen.core.TwoFingerTaps.TAP_MS && taps.tap(last)) open()
+            }
+        }
     }
 }
 

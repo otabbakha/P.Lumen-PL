@@ -9,6 +9,9 @@ import app.plumen.api.StellantisApi
 import app.plumen.api.StellantisAuth
 import app.plumen.api.VehicleInfo
 import app.plumen.core.AppJson
+import app.plumen.core.AppLog
+import app.plumen.core.LogEvent
+import app.plumen.core.LogText
 import app.plumen.core.arr
 import app.plumen.core.bool
 import app.plumen.core.isoToEpoch
@@ -26,6 +29,8 @@ import app.plumen.domain.ChargeDedupe
 import app.plumen.domain.ChargeGuard
 import app.plumen.domain.DemoData
 import app.plumen.domain.ImportResult
+import app.plumen.domain.RawKind
+import app.plumen.domain.RawStore
 import app.plumen.domain.Stats
 import app.plumen.domain.StatusParser
 import app.plumen.domain.SocLog
@@ -51,6 +56,8 @@ import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 
 @Serializable
 data class StoredVehicle(val id: String, val vin: String, val label: String, val pictures: List<String>)
@@ -88,6 +95,13 @@ class Repository(
     val remote: RemoteControl,
 ) {
     private val lock = Mutex()
+
+    /** Every answer of the last 7 days, for the cloud data pages. */
+    val rawStore = RawStore(java.io.File(ctx.filesDir, "raw")) { Stats.date(it) }
+    /** Never lets a full disk stop the real work. */
+    private fun keepRaw(kind: RawKind, vid: String, answer: JsonElement, now: Long): Boolean =
+        runCatching { rawStore.add(kind, vid, answer, now) }.getOrDefault(false)
+
     private val _status = MutableStateFlow<VehicleStatus?>(null)
     val status: StateFlow<VehicleStatus?> = _status.asStateFlow()
     private val _vehicles = MutableStateFlow<List<StoredVehicle>>(emptyList())
@@ -248,6 +262,8 @@ class Repository(
         kv("vehicles")?.let { _vehicles.value = runCatching { AppJson.decodeFromString(ListSerializer(StoredVehicle.serializer()), it) }.getOrDefault(emptyList()) }
         kv("status:$vehicleId")?.let { _status.value = runCatching { AppJson.decodeFromString(VehicleStatus.serializer(), it) }.getOrNull() }
         kv("maintenance:$vehicleId")?.let { _maintenance.value = runCatching { AppJson.decodeFromString(Maintenance.serializer(), it) }.getOrNull() }
+        // Older versions kept only the last answer of each kind here.
+        listOf("raw:status:", "raw:maintenance:", "raw:alerts:").forEach { k -> db.kv().startingWith(k).forEach { db.kv().delete(it.key) } }
         retireDepartures()
         loadMissing(); loadHold()
         _loginState.value = auth.state
@@ -260,7 +276,7 @@ class Repository(
         auth.exchangeCode(codeOrUrl)
         _loginState.value = auth.state
         refreshVehicles()
-        refresh(force = true)
+        refresh(force = true, why = LogText.CONNECTED)
         importTrips(days = 40)
     }
 
@@ -272,12 +288,14 @@ class Repository(
     }
 
     suspend fun refreshVehicles(): List<StoredVehicle> {
-        val list = api.vehicles().map { StoredVehicle(it.id, it.vin, it.label, it.pictures) }
+        var raw: JsonElement? = null
+        val list = api.vehicles { raw = it }.map { StoredVehicle(it.id, it.vin, it.label, it.pictures) }
         if (list.isNotEmpty()) {
             _vehicles.value = list
             putKv("vehicles", AppJson.encodeToString(ListSerializer(StoredVehicle.serializer()), list))
             if (list.none { it.id == vehicleId }) selectVehicle(list.first().id)
         }
+        raw?.let { if (vehicleId.isNotEmpty()) keepRaw(RawKind.VEHICLES, vehicleId, it, System.currentTimeMillis() / 1000) }
         return list
     }
 
@@ -290,11 +308,12 @@ class Repository(
 
     // ---------------- polling ----------------
 
-    /** Fetches the status and everything that is due. Returns the new status, or null when not connected. */
-    suspend fun refresh(force: Boolean = false): VehicleStatus? = lock.withLock {
+    /** Fetches the status and everything that is due. Returns the new status, or null when not connected. [why] is for the app log. */
+    suspend fun refresh(force: Boolean = false, why: LogText = LogText.BACKGROUND): VehicleStatus? = lock.withLock {
         if (demo) return@withLock _status.value?.copy(fetchedAt = System.currentTimeMillis() / 1000, updatedAt = System.currentTimeMillis() / 1000 - 180)?.also { _status.value = it }
         if (auth.state != LoginState.OK || vehicleId.isEmpty()) return@withLock null
         val now = System.currentTimeMillis() / 1000
+        AppLog.add(LogEvent.FETCH_START, why.arg)
         runCatching { refreshEvcc() } // home price first, so this poll already uses it
         try {
             if (vehicle == null) refreshVehicles()
@@ -302,28 +321,32 @@ class Repository(
             val s = settings.value
             val new = StatusParser.parse(raw, now, s.kwhCorrection, s.batteryKwh.takeIf { it > 0 })
             val prev = _status.value
-            putKv("raw:status:$vehicleId", raw.toString())
+            val changed = keepRaw(RawKind.STATUS, vehicleId, raw, now)
             putKv("status:$vehicleId", AppJson.encodeToString(VehicleStatus.serializer(), new))
             _status.value = new
+            logStatus(new, raw, changed)
             if (new.energyCapacityKwh != null) putKv("kwh_corrected:$vehicleId", new.kwhCorrected.toString())
             _lastError.value = null
             trackCharging(prev, new, now)
             if (prev?.moving == true && !new.moving) putKv("park_at:$vehicleId", now.toString())
             runCatching { rightsIfStale() }
             Live.after(ctx, this, prev, new, now)
-            if (force || now - (kv("maint_at:$vehicleId")?.toLongOrNull() ?: 0) > 6 * 3600) runCatching { refreshMaintenance(now) }
-            if (force || now - (kv("alerts_at:$vehicleId")?.toLongOrNull() ?: 0) > 1800) runCatching { refreshAlerts(now) }
+            if (force || now - (kv("maint_at:$vehicleId")?.toLongOrNull() ?: 0) > 6 * 3600) part(LogText.MAINTENANCE) { refreshMaintenance(now) }
+            if (force || now - (kv("alerts_at:$vehicleId")?.toLongOrNull() ?: 0) > 1800) part(LogText.ALERTS) { refreshAlerts(now) }
             val parkAt = kv("park_at:$vehicleId")?.toLongOrNull() ?: 0
             val lastImport = kv("import_at:$vehicleId")?.toLongOrNull() ?: 0
             suspend fun lastEnd() = db.trips().since(vehicleId, now - 7 * 86400).mapNotNull { it.endOdo }.maxOrNull()
+            var trips: ImportResult? = null
             // Right after parking, then again until the history has caught up with the mileage.
             if (parkAt > lastImport || TripImporter.importDue(now, lastImport,
-                    kv("import_recheck:$vehicleId")?.toLongOrNull(), new.odometerKm, new.odometerAt, lastEnd())) runCatching { importTrips() }
+                    kv("import_recheck:$vehicleId")?.toLongOrNull(), new.odometerKm, new.odometerAt, lastEnd())) runCatching { trips = importTrips() }
             runCatching { recordSoc(new, raw, now); estimateTrips(now) }
+            logDone(trips)
             new
         } catch (e: AuthExpiredException) {
             markSync(false)
             _loginState.value = LoginState.EXPIRED
+            AppLog.add(LogEvent.SIGN_IN_EXPIRED)
             if (settings.value.notifyAlerts) Notifier.show(ctx, Notifier.CH_ALERTS, 10, ctx.getString(R.string.notif_reconnect_title), ctx.getString(R.string.notif_reconnect_text))
             null
         } catch (e: kotlinx.coroutines.CancellationException) {
@@ -331,8 +354,32 @@ class Repository(
         } catch (e: Exception) {
             markSync(false)
             _lastError.value = e.message
+            AppLog.add(if ((e as? app.plumen.api.ApiException)?.code == 429) LogEvent.LIMITED else LogEvent.FETCH_FAILED, AppLog.reason(e))
             null
         }
+    }
+
+    /** One of the smaller requests; the rest of the fetch goes on without it. */
+    private suspend fun part(what: LogText, block: suspend () -> Unit) {
+        try { block() }
+        catch (e: kotlinx.coroutines.CancellationException) { throw e }
+        catch (e: Exception) { AppLog.add(LogEvent.PART_FAILED, what.arg, AppLog.reason(e)) }
+    }
+
+    private fun logStatus(s: VehicleStatus, raw: JsonElement, changed: Boolean) {
+        val level = s.soc ?: s.fuelLevel
+        val range = s.rangeTotalKm
+        AppLog.add(LogEvent.STATUS_READ,
+            listOfNotNull(level?.let { "${it.toInt()} %" }, range?.let { "${it.toInt()} km" }).joinToString(", ").ifEmpty { "–" },
+            if (s.latitude != null && s.longitude != null) "%.4f, %.4f".format(java.util.Locale.ROOT, s.latitude, s.longitude) else null)
+        // Implausible values of the battery health are not shown (see StatusParser.soh).
+        val health = StatusParser.batteryLoad(raw)?.healthPct
+        if (changed && health != null && health !in 50.0..110.0) AppLog.add(LogEvent.HEALTH_DROPPED, "${health.toInt()} %", s.soh?.let { "→ ${it.toInt()} %" })
+    }
+
+    private fun logDone(r: ImportResult?) {
+        if (r == null) AppLog.add(LogEvent.FETCH_DONE)
+        else AppLog.add(LogEvent.FETCH_DONE_TRIPS, r.seen.toString(), r.added.toString(), (r.filled + r.extended + r.timesFixed).toString())
     }
 
     /** Remembers for the 7-day view whether reading from the cloud worked today. */
@@ -382,17 +429,20 @@ class Repository(
         val factor = tripFactor()
         val vid = vehicleId
         val raw = mutableListOf<JsonElement>()
+        val before = kv("raw:trips:$vid")
         val r = try {
             TripImporter(api, db.trips()).import(vid, since, factor, fillAll, now) { raw += it }.also { markSync(true) }
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Exception) {
             markSync(false)
+            AppLog.add(LogEvent.TRIPS_FAILED, AppLog.reason(e))
             throw e
         } finally {
             // What was read is kept too when a later page failed.
             if (raw.isNotEmpty()) runCatching { putKv("raw:trips:$vid", app.plumen.domain.TripRawLog.add(kv("raw:trips:$vid"), raw, now)) }
         }
+        logSkipped(raw, before)
         if (r.filled + r.extended > 0) runCatching { app.plumen.domain.ManualSoc.reshare(db.trips().all(vid), capacityKwh).forEach { db.trips().update(it) } }
         runCatching { estimateTrips(now) }
         putKv("import_at:$vehicleId", now.toString())
@@ -402,8 +452,20 @@ class Repository(
         return r
     }
 
+    /** Entries of the history that are no usable trip, once each: when they are new or changed. */
+    private fun logSkipped(raw: List<JsonElement>, before: String?) {
+        for (t in raw) {
+            val why = TripImporter.unusable(t) ?: continue
+            if (before != null && t is JsonObject && JsonObject(t.filterKeys { it != "_links" }).toString() in before) continue
+            AppLog.add(LogEvent.TRIP_SKIPPED, listOfNotNull((t as? JsonObject)?.let { TripImporter.times(it) }?.first?.let { app.plumen.ui.Fmt.dateTime(it) }, why.arg).joinToString(" · "))
+        }
+    }
+
     /** The whole trip history, asked for by the user. Not at the same time as a poll or [cleanDoubles]. */
-    suspend fun importHistory(): ImportResult? = lock.withLock { importTrips(days = 400, fillAll = true) }
+    suspend fun importHistory(): ImportResult? = lock.withLock {
+        if (!demo) AppLog.add(LogEvent.FETCH_START, LogText.IMPORT.arg)
+        importTrips(days = 400, fillAll = true).also { if (it != null) logDone(it) }
+    }
 
     /** The factor for energy values of the trip history (see StatusParser). */
     suspend fun tripFactor(): Double {
@@ -444,7 +506,7 @@ class Repository(
 
     private suspend fun refreshMaintenance(now: Long) {
         val j = api.maintenance(vehicleId)
-        putKv("raw:maintenance:$vehicleId", j.toString())
+        keepRaw(RawKind.MAINTENANCE, vehicleId, j, now)
         val m = Maintenance(j.num("mileageBeforeMaintenance"), j.num("daysBeforeMaintenance"), now)
         _maintenance.value = m
         putKv("maintenance:$vehicleId", AppJson.encodeToString(Maintenance.serializer(), m))
@@ -460,7 +522,7 @@ class Repository(
     /** Alerts: the shape for every model is not known, so this reads them defensively. */
     private suspend fun refreshAlerts(now: Long) {
         val j = api.alerts(vehicleId)
-        putKv("raw:alerts:$vehicleId", j.toString())
+        keepRaw(RawKind.ALERTS, vehicleId, j, now)
         putKv("alerts_at:$vehicleId", now.toString())
         val list = j.obj("_embedded").arr("alerts") ?: (j as? JsonArray) ?: JsonArray(emptyList())
         val known = db.alerts().knownKeys(vehicleId).toSet()
@@ -749,7 +811,19 @@ class Repository(
         if (demo) return sendDemo(cmd).also { r -> if (r.ok) _status.value = _status.value?.let(::applied) }
         val vin = vehicle?.vin ?: return CommandResult(false, error = "no_vehicle")
         val status = _status.value?.let(::applied)
+        AppLog.add(LogEvent.COMMAND_SENT, AppLog.command(cmd))
         val r = remote.send(cmd, status, vin)
+        if (r.ok) AppLog.add(LogEvent.COMMAND_ACCEPTED, AppLog.command(cmd))
+        else AppLog.add(LogEvent.COMMAND_FAILED, AppLog.command(cmd), when (r.error) {
+            "no_answer" -> LogText.NO_ANSWER.arg; "not_ready" -> LogText.NOT_READY.arg; "limit" -> LogText.COMMAND_LIMIT.arg; "rejected" -> LogText.REJECTED.arg
+            "network" -> LogText.OFFLINE.arg
+            else -> listOfNotNull(r.code, r.error).joinToString(" · ")
+        })
+        // Only the command and its outcome: the request itself holds a token.
+        keepRaw(RawKind.COMMANDS, vehicleId, buildJsonObject {
+            put("command", cmd.name); time?.let { put("startTime", it) }
+            put("accepted", r.ok); put("code", r.code); put("error", r.error)
+        }, System.currentTimeMillis() / 1000)
         if (r.ok) {
             _status.value = _status.value?.let(::applied)
             when (cmd) {
