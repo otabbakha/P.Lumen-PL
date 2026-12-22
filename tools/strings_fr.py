@@ -262,7 +262,6 @@ FR = {
 'notif_limit_failed_title': "La recharge ne s'est pas arrêtée",
 'notif_limit_failed_text': "Votre voiture continue de charger au-delà de votre limite de %1$d %%. P.Lumen réessaie. Si cela continue, débranchez votre voiture.",
 'msg_import_nothing': "Aucun nouveau trajet. Le dernier trajet de l'historique date du %1$s.",
-'msg_import_running': "Votre dernier trajet vient de se terminer. Il apparaîtra dans une dizaine de minutes.",
 'notif_limit_title': 'Recharge arrêtée à %1$d %%',
 'notif_limit_text': 'Limite de charge de %1$d %% atteinte.',
 'action_climate_running': 'Clim en marche',

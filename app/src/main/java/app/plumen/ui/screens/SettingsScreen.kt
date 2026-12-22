@@ -745,7 +745,7 @@ private fun BatteryPage(vm: MainViewModel) {
     }
     Spacer(Modifier.height(16.dp))
     SectionLabel(stringResource(R.string.merge_trips))
-    Segmented(listOf(0 to stringResource(R.string.off), 5 to "5", 15 to "15", 30 to "30"), s.mergePauseMinutes) { v -> vm.update { it.copy(mergePauseMinutes = v) } }
+    Segmented(listOf(0 to stringResource(R.string.off), 5 to "5", 15 to "15", 30 to "30", 45 to "45"), s.mergePauseMinutes, fit = true) { v -> vm.update { it.copy(mergePauseMinutes = v) } }
     Txt(stringResource(R.string.merge_trips_note), size = 12, color = p.dim, modifier = Modifier.padding(top = 6.dp))
 }
 

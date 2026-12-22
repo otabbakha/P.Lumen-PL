@@ -315,9 +315,10 @@ class Repository(
             if (force || now - (kv("alerts_at:$vehicleId")?.toLongOrNull() ?: 0) > 1800) runCatching { refreshAlerts(now) }
             val parkAt = kv("park_at:$vehicleId")?.toLongOrNull() ?: 0
             val lastImport = kv("import_at:$vehicleId")?.toLongOrNull() ?: 0
-            val lastEnd = db.trips().since(vehicleId, now - 7 * 86400).mapNotNull { it.endOdo }.maxOrNull()
-            if ((parkAt > lastImport && now - parkAt > 900) || TripImporter.importDue(now, lastImport,
-                    kv("import_recheck:$vehicleId")?.toLongOrNull(), new.moving, new.odometerKm, new.odometerAt, lastEnd)) runCatching { importTrips() }
+            suspend fun lastEnd() = db.trips().since(vehicleId, now - 7 * 86400).mapNotNull { it.endOdo }.maxOrNull()
+            // Right after parking, then again until the history has caught up with the mileage.
+            if (parkAt > lastImport || TripImporter.importDue(now, lastImport,
+                    kv("import_recheck:$vehicleId")?.toLongOrNull(), new.odometerKm, new.odometerAt, lastEnd())) runCatching { importTrips() }
             runCatching { recordSoc(new, raw, now); estimateTrips(now) }
             new
         } catch (e: AuthExpiredException) {
@@ -363,7 +364,8 @@ class Repository(
         // One day more than the log reaches back, so a chain is never cut at its start.
         val trips = db.trips().since(vehicleId, minOf(now - SocLog.KEEP_SEC, log.first().ts) - 86400)
         val est = SocLog.estimateAll(log, trips, cap)
-        trips.forEach { t -> SocLog.apply(t, est[t.id])?.let { db.trips().update(it) } }
+        // A trip that may still go on has no level at its end yet.
+        trips.filter { it.endTs <= now - TripImporter.RUNNING_SEC }.forEach { t -> SocLog.apply(t, est[t.id])?.let { db.trips().update(it) } }
     }
 
     /** [fillAll]: also fill missing consumption of older trips (the manual history import). */
@@ -391,10 +393,10 @@ class Repository(
             // What was read is kept too when a later page failed.
             if (raw.isNotEmpty()) runCatching { putKv("raw:trips:$vid", app.plumen.domain.TripRawLog.add(kv("raw:trips:$vid"), raw, now)) }
         }
-        if (r.filled > 0) runCatching { app.plumen.domain.ManualSoc.reshare(db.trips().all(vid), capacityKwh).forEach { db.trips().update(it) } }
+        if (r.filled + r.extended > 0) runCatching { app.plumen.domain.ManualSoc.reshare(db.trips().all(vid), capacityKwh).forEach { db.trips().update(it) } }
         runCatching { estimateTrips(now) }
         putKv("import_at:$vehicleId", now.toString())
-        // A trip left out as "still running" is looked at again as soon as it can be taken.
+        // A trip that ended only just now is looked at again: it may have gone on, or its energy comes later.
         putKv("import_recheck:$vehicleId", r.runningEnd?.let { (it + TripImporter.RUNNING_SEC + 60).toString() }.orEmpty())
         putKv("import_result:$vehicleId", "${r.seen} read, ${r.added} added, ${r.filled} filled, ${r.extended} extended, ${r.timesFixed} times fixed, skipped ${r.skipped}, possible doubles ${r.possibleDoubles}, energy without correction ${r.uncorrected}, factor $factor" + if (r.pageLimitReached) ", page limit reached (older trips not read)" else "")
         return r
@@ -605,9 +607,12 @@ class Repository(
         restoreAfterLimit(s, w, now)
         if (s.moving) return@withLock WatchNext(60, null)
         if (!connected) {
-            // Parked: only a trip that was left out as "still running" is worth another look.
-            val recheck = kv("import_recheck:$vehicleId")?.toLongOrNull()?.takeIf { it > now } ?: return@withLock null
-            return@withLock WatchNext((recheck - now).coerceAtLeast(60), recheck + 60)
+            // Parked: look again only for the last trip, until the history has it complete.
+            val recheck = kv("import_recheck:$vehicleId")?.toLongOrNull()?.takeIf { it > now }
+            val lastEnd = db.trips().since(vehicleId, now - 7 * 86400).mapNotNull { it.endOdo }.maxOrNull()
+            val behind = TripImporter.behindFor(now, s.odometerKm, s.odometerAt, lastEnd)?.takeIf { it < 3600 }?.let { now + 300 }
+            val at = listOfNotNull(recheck, behind).minOrNull() ?: return@withLock null
+            return@withLock WatchNext((at - now).coerceAtLeast(60), at + 60)
         }
         if (remote.block != app.plumen.remote.RemoteBlock.NONE) return@withLock WatchNext(if (s.charging) 120 else 900, null)
 

@@ -38,33 +38,92 @@ class TripImportFlowTest {
         raw("07:08", "07:10", 0.8, 58955.8.takeIf { odo }, null),
     ).joinToString() + "]}}")
 
-    @Test fun tripsLeftOutAsRunningComeWithTheNextImport() = runBlocking {
+    private fun history(vararg trips: String) = AppJson.parseToJsonElement("""{"_embedded":{"trips":[${trips.joinToString()}]}}""")
+    private suspend fun Dao.read(time: String, answer: kotlinx.serialization.json.JsonElement) =
+        TripImporter(this) { _, _, _ -> answer }.import("v", at("00:00") - 86400, 1.343, now = at(time))
+
+    @Test fun allTripsAreSavedAtOnceAndOnlyOnce() = runBlocking {
         for (odo in listOf(true, false)) {
             val dao = Dao()
-            val first = TripImporter(dao) { _, _, _ -> morning(odo) }.import("v", at("00:00") - 86400, 1.343, now = at("07:57"))
-            assertEquals(1, first.added)
-            assertEquals(2, first.skipped["running"])
+            val first = dao.read("07:57", morning(odo))
+            assertEquals(3, first.added)
             assertEquals(at("07:55"), first.runningEnd)
             assertEquals(at("07:51"), first.newestStart)
-
-            val second = TripImporter(dao) { _, _, _ -> morning(odo) }.import("v", at("00:00") - 400 * 86400, 1.343, fillAll = true, now = at("08:45"))
-            assertEquals(2, second.added)
-            assertEquals(1, second.skipped["duplicate"])
+            assertEquals(listOf(0.8, 34.8, 0.6), dao.all("v").map { it.distanceKm })
+            val second = dao.read("08:45", morning(odo))
+            assertEquals(0, second.added + second.extended + second.filled)
             assertEquals(null, second.runningEnd)
+            assertEquals(3, dao.list.size)
+        }
+    }
+
+    /** Used to be lost: the last trip came with a later answer and lay within 5 minutes of the one before. */
+    @Test fun shortTripRightAfterAnotherIsNotADouble() = runBlocking {
+        for (odo in listOf(true, false)) {
+            val dao = Dao()
+            fun o(v: Double) = v.takeIf { odo }
+            val a = raw("07:08", "07:10", 0.8, o(58955.8), null)
+            val b = raw("07:18", "07:50", 34.8, o(58956.6), 4770)
+            val c = raw("07:51", "07:55", 0.6, o(58991.4), 150)
+            dao.read("07:11", history(a)); dao.read("07:51", history(a, b)); dao.read("07:57", history(a, b, c))
             assertEquals(listOf(0.8, 34.8, 0.6), dao.all("v").map { it.distanceKm })
         }
+    }
+
+    @Test fun runningTripGrows() = runBlocking {
+        for (odo in listOf(true, false)) {
+            val dao = Dao()
+            fun o(v: Double) = v.takeIf { odo }
+            dao.read("07:21", history(raw("07:18", "07:20", 1.2, o(58956.6), null)))
+            dao.update(dao.list.single().copy(category = TripCategory.BUSINESS, startSoc = 80.0))
+            dao.read("07:31", history(raw("07:18", "07:30", 12.0, o(58956.6), 1500)))
+            dao.read("07:51", history(raw("07:18", "07:50", 34.7, o(58956.6), 4000)))
+            // The last metres, then the full energy.
+            dao.read("07:56", history(raw("07:18", "07:52", 34.8, o(58956.6), 4100)))
+            dao.read("08:10", history(raw("07:18", "07:52", 34.8, o(58956.6), 4770)))
+            val again = dao.read("09:10", history(raw("07:18", "07:52", 34.8, o(58956.6), 4770)))
+            assertEquals(0, again.extended + again.added + again.filled)
+            val t = dao.list.single()
+            assertEquals(34.8, t.distanceKm, 1e-9)
+            assertEquals(at("07:52"), t.endTs)
+            assertEquals(4.77 * 1.343, t.kwh!!, 1e-9)
+            assertEquals(TripCategory.BUSINESS, t.category)
+            assertEquals(80.0, t.startSoc!!, 1e-9)
+        }
+    }
+
+    @Test fun energyThatComesLaterKeepsTypedLevels() = runBlocking {
+        val dao = Dao()
+        dao.read("07:57", history(raw("07:18", "07:50", 34.8, 58956.6, null)))
+        dao.update(dao.list.single().copy(startSoc = 100.0, endSoc = 82.0, socEntry = at("07:18"), kwh = 8.3, kwhEstimated = true))
+        dao.read("08:20", history(raw("07:18", "07:50", 34.8, 58956.6, 4770)))
+        val t = dao.list.single()
+        assertEquals(82.0, t.endSoc!!, 1e-9)
+        assertEquals(at("07:18"), t.socEntry)
+        assertEquals(4.77 * 1.343, t.kwh!!, 1e-9)
+        assertFalse(t.kwhEstimated)
+    }
+
+    /** Another log saw all three as one trip: nothing is added next to it. */
+    @Test fun tripsInsideAWiderOneStayDoubles() = runBlocking {
+        val dao = Dao()
+        dao.insert(Trip(vehicleId = "v", startTs = at("07:08"), endTs = at("07:55"), distanceKm = 36.2, startOdo = 58955.8, endOdo = 58992.0, source = "live"))
+        assertEquals(3, dao.read("07:57", morning(true)).skipped["duplicate"])
+        assertEquals(1, dao.list.size)
     }
 
     @Test fun nextImportIsDueWithoutWaitingAnHour() {
         val last = at("07:57")
         val recheck = at("07:55") + TripImporter.RUNNING_SEC + 60
-        assertFalse(TripImporter.importDue(at("08:03"), last, recheck, false, null, null, null))
-        assertTrue(TripImporter.importDue(at("08:06"), last, recheck, false, null, null, null))
-        // The mileage is ahead of the last saved trip: every 15 minutes, but not while driving or for days.
-        assertTrue(TripImporter.importDue(at("08:12"), last, null, false, 58992.0, at("07:55"), 58956.6))
-        assertFalse(TripImporter.importDue(at("08:12"), last, null, true, 58992.0, at("07:55"), 58956.6))
-        assertFalse(TripImporter.importDue(at("08:12"), last, null, false, 58992.0, at("07:55"), 58992.0))
-        assertFalse(TripImporter.importDue(at("08:12"), last, null, false, 58992.0, at("00:00"), 58956.6))
-        assertTrue(TripImporter.importDue(at("08:58"), last, null, false, null, null, null))
+        assertFalse(TripImporter.importDue(at("08:03"), last, recheck, null, null, null))
+        assertTrue(TripImporter.importDue(at("08:06"), last, recheck, null, null, null))
+        // The mileage is ahead of the last saved trip: soon at first, then every 15 minutes, not for days.
+        assertFalse(TripImporter.importDue(at("07:59"), last, null, 58992.0, at("07:55"), 58956.6))
+        assertTrue(TripImporter.importDue(at("08:02"), last, null, 58992.0, at("07:55"), 58956.6))
+        assertFalse(TripImporter.importDue(at("08:05"), last, null, 58992.0, at("06:55"), 58956.6))
+        assertTrue(TripImporter.importDue(at("08:12"), last, null, 58992.0, at("06:55"), 58956.6))
+        assertFalse(TripImporter.importDue(at("08:12"), last, null, 58992.0, at("07:55"), 58992.0))
+        assertFalse(TripImporter.importDue(at("08:12"), last, null, 58992.0, at("00:00"), 58956.6))
+        assertTrue(TripImporter.importDue(at("08:58"), last, null, null, null, null))
     }
 }

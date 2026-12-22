@@ -607,7 +607,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val newest = r?.newestStart
             when {
                 r == null || r.added + r.filled + r.extended > 0 || newest == null -> say(R.string.msg_import_done, (r?.added ?: 0).toString(), ((r?.filled ?: 0) + (r?.extended ?: 0)).toString())
-                r.runningEnd != null -> say(R.string.msg_import_running)
                 else -> say(R.string.msg_import_nothing, app.plumen.ui.Fmt.dateTime(newest))
             }
         } catch (e: Exception) { say(R.string.msg_failed, e.message) } finally { _refreshing.value = false }

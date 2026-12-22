@@ -268,7 +268,6 @@ S = {
 "notif_service_text": ('Your car needs a service soon.', 'Dein Auto braucht bald eine Wartung.'),
 "notif_alert_title": ("Vehicle alert", "Fahrzeugmeldung"),
 "msg_import_nothing": ("No new trips. The latest trip in the history is from %1$s.", "Keine neuen Fahrten. Die letzte Fahrt im Verlauf ist vom %1$s."),
-"msg_import_running": ("Your last trip has only just ended. It appears after about 10 minutes.", "Deine letzte Fahrt ist gerade erst zu Ende. Sie erscheint nach etwa 10 Minuten."),
 "notif_limit_title": ('Charging stopped at %1$d %%', 'Laden bei %1$d %% gestoppt'),
 "notif_limit_failed_title": ("Charging did not stop", "Laden wurde nicht gestoppt"),
 "notif_limit_failed_text": ("Your car is still charging above your limit of %1$d %%. P.Lumen keeps trying. If it goes on, unplug your car.", "Dein Auto lädt trotz Ladelimit von %1$d %% weiter. P.Lumen versucht es weiter. Hilft das nicht, zieh den Stecker."),

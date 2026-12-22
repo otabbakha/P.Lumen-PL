@@ -28,7 +28,7 @@ data class ImportResult(val seen: Int, val added: Int, val skipped: Map<String, 
     val uncorrected: Int = 0,
     /** Start of the newest trip in the history, also when it was skipped. */
     val newestStart: Long? = null,
-    /** End of the newest trip that was left out because it may still go on. */
+    /** End of the newest trip when that was only just now: it may still go on. */
     val runningEnd: Long? = null,
 )
 
@@ -36,10 +36,11 @@ data class ImportResult(val seen: Int, val added: Int, val skipped: Map<String, 
  * Imports trips from the cloud trip history.
  * Duplicate protection: a trip is skipped if its kilometre range (±0.3 km) lies inside an existing
  * trip, or if its time span lies inside an existing trip (±5 min). Existing trips without a real
- * duration take start and end from the history.
+ * duration take start and end from the history. Two trips one after the other are never the same
+ * trip, however short the pause.
  *
- * A trip that is still running can already be in the history. It is left out until it ended
- * [RUNNING_SEC] ago, and if a part was saved before, that trip is extended, not added again.
+ * Every trip is saved as soon as the history has it, also while it is still running: with each
+ * later answer the saved trip grows ([hasGrown], [isPartOf]), it is not added again.
  *
  * The history often lists a fresh trip before its energy use is known. A trip already saved
  * without consumption (or without positions) therefore takes those values from a later answer:
@@ -84,7 +85,12 @@ class TripImporter(private val trips: TripDao, private val page: suspend (vehicl
                 val t = parse(raw, vehicleId, kwhFactor)
                 if (t == null) { skipped.inc("invalid"); continue }
                 newestStart = maxOf(newestStart ?: 0, t.startTs)
-                if (t.endTs > now - RUNNING_SEC) { runningEnd = maxOf(runningEnd ?: 0, t.endTs); skipped.inc("running"); continue }
+                if (t.endTs > now - RUNNING_SEC) { runningEnd = maxOf(runningEnd ?: 0, t.endTs) }
+                val grown = existing.indexOfFirst { hasGrown(it, t) }
+                if (grown >= 0) {
+                    existing[grown] = grow(existing[grown], t).also { trips.update(it) }
+                    extended++; continue
+                }
                 val startOdo = t.startOdo
                 if (startOdo != null) {
                     val hit = existing.firstOrNull { e ->
@@ -99,7 +105,7 @@ class TripImporter(private val trips: TripDao, private val page: suspend (vehicl
                         skipped.inc("duplicate"); continue
                     }
                 }
-                val byTime = existing.firstOrNull { e -> !isPartOf(e, t) && t.startTs in (e.startTs - 300)..(e.endTs + 300) && t.endTs in (e.startTs - 300)..(e.endTs + 300) }
+                val byTime = existing.firstOrNull { e -> !isPartOf(e, t) && !isApart(e, t) && t.startTs in (e.startTs - 300)..(e.endTs + 300) && t.endTs in (e.startTs - 300)..(e.endTs + 300) }
                 if (byTime != null) {
                     fill(byTime, t)
                     skipped.inc("duplicate"); continue
@@ -135,33 +141,76 @@ class TripImporter(private val trips: TripDao, private val page: suspend (vehicl
         /** How far back a normal import fills gaps in saved trips. */
         const val FILL_WINDOW_SEC = 48 * 3600L
 
-        /** A trip that ended less than this ago may still go on. */
+        /** A trip that ended less than this ago may still go on: it is saved, and looked at again. */
         const val RUNNING_SEC = 600L
 
         /** Between two imports: normally, and while the history is behind the car. */
         const val INTERVAL_SEC = 3600L
         const val CATCH_UP_SEC = 840L
+        /** In the first hour after the last kilometre. */
+        const val CATCH_UP_SOON_SEC = 280L
         /** So long after the last kilometre the app keeps asking more often. */
         const val CATCH_UP_FOR_SEC = 6 * 3600L
 
         /**
-         * Whether the trip history should be read now. [recheckAt]: when a trip that was left out as
-         * "still running" can be taken. [odoNow] (reported at [odoAt]) beyond [lastEndOdo], the end of
+         * Whether the trip history should be read now. [recheckAt]: when a trip that may
+         * still have been running should have ended. [odoNow] (reported at [odoAt]) beyond [lastEndOdo], the end of
          * the newest saved trip, means that a trip is missing.
          */
-        fun importDue(now: Long, lastImport: Long, recheckAt: Long?, moving: Boolean, odoNow: Double?, odoAt: Long?, lastEndOdo: Double?): Boolean {
+        fun importDue(now: Long, lastImport: Long, recheckAt: Long?, odoNow: Double?, odoAt: Long?, lastEndOdo: Double?): Boolean {
             if (now - lastImport > INTERVAL_SEC) return true
             if (recheckAt != null && now >= recheckAt) return true
-            if (moving || odoNow == null || odoAt == null || lastEndOdo == null) return false
-            return odoNow - lastEndOdo > 0.5 && now - odoAt < CATCH_UP_FOR_SEC && now - lastImport >= CATCH_UP_SEC
+            val behindFor = behindFor(now, odoNow, odoAt, lastEndOdo) ?: return false
+            return now - lastImport >= if (behindFor < 3600) CATCH_UP_SOON_SEC else CATCH_UP_SEC
+        }
+
+        /** Seconds since the car reported kilometres that no saved trip covers; null when there are none, or for too long. */
+        fun behindFor(now: Long, odoNow: Double?, odoAt: Long?, lastEndOdo: Double?): Long? {
+            if (odoNow == null || odoAt == null || lastEndOdo == null || odoNow - lastEndOdo <= 0.5) return null
+            return (now - odoAt).takeIf { it < CATCH_UP_FOR_SEC }
         }
 
         /** [saved] is the beginning of [fresh]: same start, overlapping, but shorter and ended earlier. */
         fun isPartOf(saved: Trip, fresh: Trip): Boolean {
-            if (saved.source != "cloud" || fresh.startTs > saved.endTs || fresh.endTs <= saved.endTs) return false
+            if (saved.source != "cloud" || fresh.endTs <= saved.endTs || (fresh.startTs >= saved.endTs && fresh.startTs != saved.startTs)) return false
             if (fresh.distanceKm <= saved.distanceKm + 0.3) return false
             val a = saved.startOdo; val b = fresh.startOdo
             return if (a != null && b != null) kotlin.math.abs(a - b) <= 0.3 else kotlin.math.abs(saved.startTs - fresh.startTs) <= 300
+        }
+
+        /** [fresh] is [saved] with a later end or more energy, as the history had it while the trip was running. */
+        fun hasGrown(saved: Trip, fresh: Trip): Boolean {
+            if (saved.source != "cloud" || kotlin.math.abs(saved.startTs - fresh.startTs) > 60) return false
+            val a = saved.startOdo; val b = fresh.startOdo
+            if (a != null && b != null && kotlin.math.abs(a - b) > 0.3) return false
+            if (fresh.endTs > saved.endTs) return fresh.distanceKm >= saved.distanceKm - 0.05
+            // The same end, but the energy was not complete yet.
+            fun more(old: Double?, new: Double?) = old != null && new != null && new > old * 1.01
+            return fresh.endTs == saved.endTs && kotlin.math.abs(fresh.distanceKm - saved.distanceKm) < 0.05 && saved.socEntry == null &&
+                ((!saved.kwhEstimated && more(saved.kwh, fresh.kwh) && !lacksFactor(saved, fresh, app.plumen.domain.StatusParser.KWH_FACTOR)) || more(saved.fuelL, fresh.fuelL))
+        }
+
+        /**
+         * [saved] grown to [fresh]. With more kilometres the battery level at the end is no longer
+         * right ([extend]); if only the end or the energy became more exact, everything else stays.
+         */
+        fun grow(saved: Trip, fresh: Trip): Trip {
+            if (fresh.distanceKm > saved.distanceKm + 0.3) return extend(saved, fresh)
+            return saved.copy(
+                endTs = fresh.endTs, distanceKm = fresh.distanceKm, endOdo = fresh.endOdo ?: saved.endOdo, avgSpeed = fresh.avgSpeed ?: saved.avgSpeed,
+                kwh = fresh.kwh ?: saved.kwh, kwhEstimated = fresh.kwh == null && saved.kwhEstimated, fuelL = fresh.fuelL ?: saved.fuelL,
+                endLat = fresh.endLat ?: saved.endLat, endLon = fresh.endLon ?: saved.endLon, endAlt = fresh.endAlt ?: saved.endAlt,
+            )
+        }
+
+        /**
+         * Different kilometres, or without a mileage different times: not the same trip, even if
+         * both lie within a few minutes.
+         */
+        fun isApart(a: Trip, b: Trip): Boolean {
+            val a0 = a.startOdo; val a1 = a.endOdo; val b0 = b.startOdo; val b1 = b.endOdo
+            if (a0 != null && a1 != null && b0 != null && b1 != null && a1 > a0) return minOf(a1, b1) - maxOf(a0, b0) < b.distanceKm / 2
+            return minOf(a.endTs, b.endTs) - maxOf(a.startTs, b.startTs) < b.durationSec / 2
         }
 
         /**

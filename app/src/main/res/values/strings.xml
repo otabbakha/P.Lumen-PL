@@ -261,7 +261,6 @@
     <string name="notif_service_text">Your car needs a service soon.</string>
     <string name="notif_alert_title">Vehicle alert</string>
     <string name="msg_import_nothing">No new trips. The latest trip in the history is from %1$s.</string>
-    <string name="msg_import_running">Your last trip has only just ended. It appears after about 10 minutes.</string>
     <string name="notif_limit_title">Charging stopped at %1$d %%</string>
     <string name="notif_limit_failed_title">Charging did not stop</string>
     <string name="notif_limit_failed_text">Your car is still charging above your limit of %1$d %%. P.Lumen keeps trying. If it goes on, unplug your car.</string>
