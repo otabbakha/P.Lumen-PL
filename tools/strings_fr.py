@@ -838,7 +838,7 @@ FR = {
 'cmd_err_running': "Cette commande est déjà en cours.",
 'cmd_err_too_often': "Cette commande a été envoyée trop souvent.",
 'why_privacy': "La commande a été refusée, car le mode privé est activé dans votre voiture. Désactivez-le dans la voiture, puis réessayez. Rien n'a été modifié sur votre voiture.",
-'why_battery': "La commande a été refusée, car la batterie de votre voiture est trop faible. Rechargez d'abord votre voiture, puis renvoyez la commande. Rien n'a été modifié sur votre voiture.",
+'why_battery': "La commande a été refusée, car la batterie de votre voiture est trop faible. Rechargez votre voiture ou roulez un moment, puis renvoyez la commande. Rien n'a été modifié sur votre voiture.",
 'why_quota': "Stellantis n'accepte qu'un nombre limité de commandes, et ce nombre est atteint pour le moment. Réessayer tout de suite ne servirait à rien\xa0: patientez un peu. Rien n'a été modifié sur votre voiture.",
 'why_running': "La même commande est déjà en route vers votre voiture. Attendez qu'elle soit terminée avant de la renvoyer.",
 'why_too_often': "Stellantis limite la fréquence d'envoi de cette commande. Réessayer tout de suite ne servirait à rien\xa0: patientez un peu. Rien n'a été modifié sur votre voiture.",

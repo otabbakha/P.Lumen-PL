@@ -839,7 +839,7 @@
     <string name="cmd_err_running">This command is already running.</string>
     <string name="cmd_err_too_often">This command was sent too often.</string>
     <string name="why_privacy">The command was refused because privacy mode is on in your car. Turn it off in the car, then try again. Nothing was changed on your car.</string>
-    <string name="why_battery">The command was refused because your car\'s battery is too low. Charge your car first, then send the command again. Nothing was changed on your car.</string>
+    <string name="why_battery">The command was refused because your car\'s battery is too low. Charge your car or drive for a while, then send the command again. Nothing was changed on your car.</string>
     <string name="why_quota">Stellantis only accepts a limited number of commands, and that number is used up for now. Trying again right away won\'t help, so please wait a while. Nothing was changed on your car.</string>
     <string name="why_running">The same command is already on its way to your car. Wait until it\'s finished before you send it again.</string>
     <string name="why_too_often">Stellantis limits how often this command can be sent. Trying again right away won\'t help, so please wait a while. Nothing was changed on your car.</string>
