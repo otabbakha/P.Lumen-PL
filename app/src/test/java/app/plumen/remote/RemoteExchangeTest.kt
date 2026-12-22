@@ -55,6 +55,7 @@ class RemoteExchangeTest {
         val authenticator = Authenticator(http) { n -> random.removeAt(0).also { assertEquals(n, it.size) } }
         val codes = runBlocking {
             var st = authenticator.activate(rec.text("sms"), rec.text("pin"))
+            assertEquals("Kfact is kept", 256, st.kfact.length)
             List(2) {
                 // Kept on the phone in between, as in the app.
                 st = AppJson.decodeFromString(AuthenticatorState.serializer(), AppJson.encodeToString(AuthenticatorState.serializer(), st))

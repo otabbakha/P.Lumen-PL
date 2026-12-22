@@ -32,6 +32,8 @@ data class AuthenticatorState(
     /** "synchro" once a secret was registered, otherwise empty. */
     val action: String = "",
     val challenge: String = "",
+    /** The server's signing key (a modulus, not secret), needed to register a new secret later; empty for older set-ups. */
+    val kfact: String = "",
 ) {
     internal val localKey: ByteArray get() = Crypto.unhex(kma)
 
@@ -136,7 +138,7 @@ class Authenticator(private val http: OkHttpClient, private val random: (Int) ->
         val kfactHex = setup.nonEmpty("Kfact") ?: throw AuthenticatorRejectedException("Kfact missing")
         val kfact = Crypto.modulus(kfactHex)
         val kiw = Crypto.modulus(Crypto.openWithPublicKey(setup.nonEmpty("Kiw") ?: throw AuthenticatorRejectedException("Kiw missing"), kfact))
-        st = st.copy(challenge = "")
+        st = st.copy(challenge = "", kfact = kfactHex)
 
         // 2. finalize
         val fin = call(
@@ -189,13 +191,16 @@ class Authenticator(private val http: OkHttpClient, private val random: (Int) ->
         var defi = Challenge.of(null)
         var format = ""
         var offered = false
+        var keySent = false
         var rounds = 0
         val got = mutableListOf<String>()
         var again = true
         while (again && rounds < 2) {
             rounds++
             val setup = call("ActionSetup", common(st, "otp") + listOf("action" to "ActionSetup", "sid" to st.sId))
-            st = st.copy(challenge = setup["challenge"].orEmpty())
+            val key = setup.nonEmpty("Kfact")
+            if (key != null) keySent = true
+            st = st.copy(challenge = setup["challenge"].orEmpty(), kfact = key ?: st.kfact)
             val fin = call(
                 "ActionFinalize",
                 common(st, "otp") + listOf(
@@ -220,7 +225,7 @@ class Authenticator(private val http: OkHttpClient, private val random: (Int) ->
             "format " + when (format) { "" -> "missing"; Crypto.LETTERS, Crypto.DIGITS -> format; else -> "other" },
             made?.let { "${it.length} characters" } ?: "not sent",
             // Not followed yet: whether the server ever does this here is not known.
-            if (offered) "new secret offered" else null,
+            if (offered) "new secret offered (key sent: ${if (keySent) "yes" else "no"}, stored: ${if (state.kfact.isEmpty()) "no" else "yes"})" else null,
         ).joinToString(" · ")
         OneTimeCode(made, st, note)
     }

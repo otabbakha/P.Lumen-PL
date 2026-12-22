@@ -87,7 +87,8 @@ class RemoteSetupTest {
         assertEquals(Crypto.otpCode(state.k1, 0, state.secVal, "8LC"), none.code); assertTrue(none.note, "defi missing" in none.note)
         // A new secret offered along with the challenge is only noted.
         val offer = made("<defi>7</defi><format>8LC</format><ms_n>1</ms_n>")
-        assertEquals("iu6bztla", offer.code); assertEquals("1 round (no new key) · defi above zero · format 8LC · 8 characters · new secret offered", offer.note)
+        assertEquals("iu6bztla", offer.code); assertEquals("1 round (no new key) · defi above zero · format 8LC · 8 characters · new secret offered (key sent: no, stored: no)", offer.note)
+        assertEquals(offer.note, app.plumen.domain.Redact.text(offer.note))
         // An unknown format gives no code, and its text is not repeated.
         val other = made("<defi>7</defi><format>secret9</format>")
         assertNull(other.code); assertEquals("1 round (no new key) · defi above zero · format other · not sent", other.note)

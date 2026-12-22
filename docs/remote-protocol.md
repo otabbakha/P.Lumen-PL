@@ -80,7 +80,7 @@ The code: H = SHA-256 of the UTF-8 string `K1:defi:secret`. Let A = big-endian u
 - `8C`: the lowest 23 bits of N in decimal, filled with leading zeros to 8 digits.
 - Missing: treated as `8LC`. Any other format: use no code.
 
-The answer to Finalize may also carry `ms_n` above 0, which offers a new secret to register (as in 3.3, step 3) before the code is made. P.Lumen only notes this for the problem report.
+The answer to Finalize may also carry `ms_n` above 0, which offers a new secret to register (as in 3.3, step 3) before the code is made. `ms_key` is then opened with the last `Kfact` seen in any Setup answer, so `Kfact` is kept with the state. P.Lumen only notes this for the problem report.
 
 Not confirmed with the real server yet (22 December 2026): the rules for `defi` above 0, the length and the format. Other open projects always use the encrypted `secVal` and do not fill up short codes.
 
