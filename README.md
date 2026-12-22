@@ -35,7 +35,6 @@
   <img src="images/vehicle.png" width="200" alt="Vehicle screen">
   <img src="images/statistics.png" width="200" alt="Statistics screen">
   <img src="images/trips.png" width="200" alt="Trips screen">
-  <img src="images/settings.png" width="200" alt="Settings screen">
 </p>
 
 ## Why P.Lumen
@@ -77,10 +76,6 @@ Mark the charge flap once in the setup assistant with 4 to 8 points. P.Lumen the
 - Every charge with its energy and cost, grouped by week, plus the charge curve when the app followed it live
 - With [evcc](https://evcc.io), for charges at home: energy from the wallbox and energy in the battery shown separately, with the price for the tariff times you charged in
 - Charging cycles by week, month and year
-
-<p align="center">
-  <img src="images/temperature.png" width="400" alt="Consumption by outside temperature">
-</p>
 
 **Trips**
 - Today, the last 7 days, month cards with a small calendar, and all trips by year
@@ -141,7 +136,7 @@ Mark the charge flap once in the setup assistant with 4 to 8 points. P.Lumen the
 - App shortcuts and Quick Settings tiles
 - App lock with fingerprint or face unlock
 - Backup and restore (*Settings → Security and backup*). *Merge with this phone* fills in values that your existing trips lack.
-- Tools under *Settings → Advanced*: match old home charges with evcc, recalculate old estimated trips, clean up double trips. Each shows a preview first.
+- Tools under *Settings → Advanced*: match old home charges with evcc, recalculate old estimated trips, clean up double trips. They are shown when they apply, and each shows a preview first.
 - English, German and French, with dark and light themes
 - Built-in update check, plus a *Report a problem* button that opens a ready-made report you send yourself, with no VIN, location or account data
 
@@ -182,7 +177,7 @@ Stellantis allows only a few one-time codes per day. P.Lumen reuses its session,
 
 ## Good to know
 
-- **Battery optimisation.** For a reliable charge limit and notifications, allow P.Lumen to ignore battery optimisation (*Settings → Notifications*).
+- **Battery optimisation.** So that P.Lumen can check the charge and notify you in the background, allow it to ignore battery optimisation (*Settings → Notifications*).
 - **Remote commands on some networks.** Some VPNs and networks block the connection that remote commands use. Switching between Wi-Fi and mobile data usually helps.
 - **Car pictures** are loaded from your own account while the app runs. The app contains no brand logos.
 - **Brands.** Peugeot is tested every day. Citroën, DS, Opel and Vauxhall use the same Stellantis service and should work too, but we are still looking for testers. Please tell us how it works with your car. Fiat, Jeep, Alfa Romeo and other brands that use Uconnect run on a different system and are not supported.
@@ -217,7 +212,7 @@ A quick tour of the code:
 - `app/src/main/java/app/plumen/remote/` – remote control, written from scratch based on the protocol description in [docs/remote-protocol.md](docs/remote-protocol.md)
 - `tools/strings_src.py` (English and German) and `tools/strings_fr.py` (French) – all app texts. Edit them there and run `python3 -B tools/strings_src.py` to regenerate the `strings.xml` files.
 
-Official builds are signed in CI with a key that is not part of this repository. A build you make yourself has a different signature, so Android will not install it over the official app. Make a backup first (*Settings → Backup*), then uninstall the official app.
+Official builds are signed in CI with a key that is not part of this repository. A build you make yourself has a different signature, so Android will not install it over the official app. Make a backup first (*Settings → Security and backup*), then uninstall the official app.
 
 ## Contributing
 

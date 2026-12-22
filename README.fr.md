@@ -35,7 +35,6 @@
   <img src="images/vehicle.png" width="200" alt="Véhicule">
   <img src="images/statistics.png" width="200" alt="Statistiques">
   <img src="images/trips.png" width="200" alt="Trajets">
-  <img src="images/settings.png" width="200" alt="Réglages">
 </p>
 
 ## Pourquoi P.Lumen
@@ -77,10 +76,6 @@ Marquez une seule fois la trappe de recharge dans l'assistant de configuration, 
 - Chaque recharge avec son énergie et son coût, regroupée par semaine, plus la courbe de charge quand l'appli l'a suivie en direct
 - Avec [evcc](https://evcc.io), pour les recharges à domicile : l'énergie fournie par la borne et l'énergie entrée dans la batterie affichées séparément, avec le prix des plages tarifaires où vous avez rechargé
 - Cycles de charge par semaine, mois et année
-
-<p align="center">
-  <img src="images/temperature.png" width="400" alt="Consommation selon la température extérieure">
-</p>
 
 **Trajets**
 - Aujourd'hui, les 7 derniers jours, des cartes par mois avec un petit calendrier, et tous les trajets par année
@@ -141,7 +136,7 @@ Marquez une seule fois la trappe de recharge dans l'assistant de configuration, 
 - Raccourcis de l'appli et tuiles des réglages rapides
 - Verrouillage de l'appli par empreinte digitale ou reconnaissance faciale
 - Sauvegarde et restauration (*Réglages → Sécurité et sauvegarde*). *Fusionner avec ce téléphone* complète les valeurs qui manquent à vos trajets existants.
-- Outils dans *Réglages → Avancé* : rapprocher les anciennes recharges avec evcc, recalculer les anciens trajets estimés, nettoyer les trajets en double. Chacun affiche d'abord un aperçu.
+- Outils dans *Réglages → Avancé* : rapprocher les anciennes recharges avec evcc, recalculer les anciens trajets estimés, nettoyer les trajets en double. Ils n'apparaissent que lorsqu'ils sont utiles, et chacun affiche d'abord un aperçu.
 - Anglais, allemand et français, avec thème sombre et clair
 - Recherche de mises à jour intégrée, et un bouton *Signaler un problème* qui prépare un rapport que vous envoyez vous-même, sans VIN, position ni données de compte
 
@@ -182,7 +177,7 @@ Stellantis n'autorise que quelques codes à usage unique par jour. P.Lumen réut
 
 ## Bon à savoir
 
-- **Optimisation de la batterie.** Pour que la limite de charge et les notifications fonctionnent de façon fiable, autorisez P.Lumen à ignorer l'optimisation de la batterie (*Réglages → Notifications*).
+- **Optimisation de la batterie.** Pour que P.Lumen puisse vérifier la recharge et vous avertir en arrière-plan, autorisez-le à ignorer l'optimisation de la batterie (*Réglages → Notifications*).
 - **Contrôle à distance sur certains réseaux.** Certains VPN et réseaux bloquent la connexion utilisée par les commandes à distance. Passer du Wi-Fi aux données mobiles (ou l'inverse) aide en général.
 - **Les photos de la voiture** sont chargées depuis votre propre compte pendant l'utilisation. L'appli ne contient aucun logo de marque.
 - **Marques.** Peugeot est testé tous les jours. Citroën, DS, Opel et Vauxhall utilisent le même service Stellantis et devraient aussi fonctionner, mais nous cherchons encore des testeurs. Dites-nous comment ça se passe avec votre voiture. Fiat, Jeep, Alfa Romeo et les autres marques qui utilisent Uconnect reposent sur un autre système et ne sont pas prises en charge.
@@ -217,7 +212,7 @@ Petit tour du code :
 - `app/src/main/java/app/plumen/remote/` – le contrôle à distance, écrit de zéro à partir de la description du protocole dans [docs/remote-protocol.md](docs/remote-protocol.md)
 - `tools/strings_src.py` (anglais et allemand) et `tools/strings_fr.py` (français) – tous les textes de l'appli. Modifiez-les là, puis lancez `python3 -B tools/strings_src.py` pour régénérer les fichiers `strings.xml`.
 
-Les versions officielles sont signées dans la CI avec une clé qui ne fait pas partie de ce dépôt. Une version que vous compilez vous-même a une autre signature, et Android refusera de l'installer par-dessus l'appli officielle. Faites d'abord une sauvegarde (*Réglages → Sauvegarde*), puis désinstallez l'appli officielle.
+Les versions officielles sont signées dans la CI avec une clé qui ne fait pas partie de ce dépôt. Une version que vous compilez vous-même a une autre signature, et Android refusera de l'installer par-dessus l'appli officielle. Faites d'abord une sauvegarde (*Réglages → Sécurité et sauvegarde*), puis désinstallez l'appli officielle.
 
 ## Contribuer
 

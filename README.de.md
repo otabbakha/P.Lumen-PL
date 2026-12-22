@@ -35,7 +35,6 @@
   <img src="images/vehicle.png" width="200" alt="Fahrzeug">
   <img src="images/statistics.png" width="200" alt="Statistik">
   <img src="images/trips.png" width="200" alt="Fahrten">
-  <img src="images/settings.png" width="200" alt="Einstellungen">
 </p>
 
 ## Warum P.Lumen
@@ -77,10 +76,6 @@ Markiere die Ladeklappe einmal im Einrichtungsassistenten mit 4 bis 8 Punkten. D
 - Jede Ladung mit Energie und Kosten, nach Wochen gruppiert, dazu die Ladekurve, wenn die App die Ladung live verfolgt hat
 - Mit [evcc](https://evcc.io), für Ladungen zu Hause: Energie aus der Wallbox und Energie im Akku getrennt, mit dem Preis für die Tarifzeiten, in denen du geladen hast
 - Ladezyklen nach Woche, Monat und Jahr
-
-<p align="center">
-  <img src="images/temperature.png" width="400" alt="Verbrauch nach Außentemperatur">
-</p>
 
 **Fahrten**
 - Heute, die letzten 7 Tage, Monatskarten mit kleinem Kalender und alle Fahrten nach Jahr
@@ -141,7 +136,7 @@ Markiere die Ladeklappe einmal im Einrichtungsassistenten mit 4 bis 8 Punkten. D
 - App-Verknüpfungen und Kacheln für die Schnelleinstellungen
 - App-Sperre mit Fingerabdruck oder Gesichtserkennung
 - Sicherung und Wiederherstellung (*Einstellungen → Sicherheit und Sicherung*). *Mit diesem Handy zusammenführen* ergänzt Werte, die deinen vorhandenen Fahrten fehlen.
-- Werkzeuge unter *Einstellungen → Erweitert*: alte Heimladungen mit evcc abgleichen, alte geschätzte Fahrten umrechnen, doppelte Fahrten bereinigen. Jedes zeigt vorher eine Vorschau.
+- Werkzeuge unter *Einstellungen → Erweitert*: alte Heimladungen mit evcc abgleichen, alte geschätzte Fahrten umrechnen, doppelte Fahrten bereinigen. Sie erscheinen nur, wenn es etwas zu tun gibt, und zeigen vorher eine Vorschau.
 - Englisch, Deutsch und Französisch, mit dunklem und hellem Design
 - Eingebaute Update-Suche und ein Knopf *Fehler melden*, der einen fertigen Bericht erstellt, den du selbst verschickst, ohne FIN, Standort oder Kontodaten
 
@@ -182,7 +177,7 @@ Stellantis erlaubt nur wenige Einmalcodes pro Tag. P.Lumen nutzt seine Sitzung w
 
 ## Gut zu wissen
 
-- **Akku-Optimierung.** Damit Ladelimit und Benachrichtigungen zuverlässig funktionieren, nimm P.Lumen von der Akku-Optimierung aus (*Einstellungen → Benachrichtigungen*).
+- **Akku-Optimierung.** Damit P.Lumen im Hintergrund das Laden prüfen und dich benachrichtigen kann, nimm es von der Akku-Optimierung aus (*Einstellungen → Benachrichtigungen*).
 - **Fernsteuerung in manchen Netzen.** Manche VPNs und Netzwerke blockieren die Verbindung, die die Fernsteuerung nutzt. Ein Wechsel zwischen WLAN und mobilen Daten hilft meistens.
 - **Autobilder** werden während der Nutzung aus deinem eigenen Konto geladen. Die App enthält keine Markenlogos.
 - **Marken.** Peugeot wird jeden Tag getestet. Citroën, DS, Opel und Vauxhall nutzen denselben Stellantis-Dienst und sollten ebenfalls funktionieren, wir suchen aber noch Tester. Bitte sag uns, wie es mit deinem Auto läuft. Fiat, Jeep, Alfa Romeo und andere Marken mit Uconnect laufen über ein anderes System und werden nicht unterstützt.
@@ -217,7 +212,7 @@ Ein kurzer Überblick über den Code:
 - `app/src/main/java/app/plumen/remote/` – die Fernsteuerung, von Grund auf neu geschrieben nach der Protokollbeschreibung in [docs/remote-protocol.md](docs/remote-protocol.md)
 - `tools/strings_src.py` (Englisch und Deutsch) und `tools/strings_fr.py` (Französisch) – alle App-Texte. Ändere sie dort und führe `python3 -B tools/strings_src.py` aus, um die `strings.xml`-Dateien neu zu erzeugen.
 
-Offizielle Builds werden in der CI mit einem Schlüssel signiert, der nicht in diesem Repository liegt. Ein selbst gebauter Build hat eine andere Signatur, deshalb installiert Android ihn nicht über die offizielle App. Erstelle zuerst eine Sicherung (*Einstellungen → Sicherung*) und deinstalliere dann die offizielle App.
+Offizielle Builds werden in der CI mit einem Schlüssel signiert, der nicht in diesem Repository liegt. Ein selbst gebauter Build hat eine andere Signatur, deshalb installiert Android ihn nicht über die offizielle App. Erstelle zuerst eine Sicherung (*Einstellungen → Sicherheit und Sicherung*) und deinstalliere dann die offizielle App.
 
 ## Mitmachen
 
