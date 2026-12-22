@@ -100,7 +100,7 @@ internal class TokenProvider(
         val refresh = cache.refresh
         if (refresh != null && now < cache.refreshUntil) {
             val body = buildJsonObject { put("grant_type", "refresh_token"); put("refresh_token", refresh) }.toString()
-            val r = remoteStep("token") { api.remoteAccessToken(body) }
+            val r = remoteStep("sign-in") { api.remoteAccessToken(body) }
             accept(r.code, r.obj?.str("access_token"), r.obj?.str("expires_in"), r.obj?.str("refresh_token"), cache)
                 ?.let { return@withContext RemoteToken(it, true) }
             if (r.code in REJECT_CODES) {
@@ -108,17 +108,17 @@ internal class TokenProvider(
                 cache = cache.copy(refresh = null, refreshUntil = 0)
                 save(cache)
             } else if (r.code in BUSY_CODES || !budget().allowsFallback(background)) {
-                throw RemoteFault("token", "HTTP ${r.code}")
+                throw RemoteFault("sign-in", "HTTP ${r.code}")
             } else {
                 // Any other answer: the server does not take this refresh token now, a one-time code may still work.
                 store.putLong(SecureStore.CODE_FALLBACK_AT, nowSec())
             }
         }
 
-        if (!budget().allowsCode()) throw RemoteFault("one-time code", "paused after a server error")
-        val code = remoteStep("one-time code") { newCode() }
+        if (!budget().allowsCode()) throw RemoteFault("one-time access", "paused after a server error")
+        val code = remoteStep("one-time access") { newCode() }
         val body = buildJsonObject { put("grant_type", "password"); put("password", code) }.toString()
-        val r = remoteStep("token by code") { api.remoteAccessToken(body) }
+        val r = remoteStep("one-time sign-in") { api.remoteAccessToken(body) }
         accept(r.code, r.obj?.str("access_token"), r.obj?.str("expires_in"), r.obj?.str("refresh_token"), cache)
             ?.let { return@withContext RemoteToken(it, true) }
         if (r.code in REJECT_CODES) {
@@ -126,7 +126,7 @@ internal class TokenProvider(
             throw RemoteRejectedException("remote token HTTP ${r.code}")
         }
         store.putLong(SecureStore.CODE_FAILED_AT, nowSec())
-        throw RemoteFault("token by code", "HTTP ${r.code}")
+        throw RemoteFault("one-time sign-in", "HTTP ${r.code}")
     }
 
     /** Stores a successful answer and returns its access token, or null when it was no success. */
@@ -200,7 +200,7 @@ internal class MqttLink {
      * Publishes [payload] and waits for the final return code of [correlationId].
      * Returns null when no final answer arrived in time; throws on transport errors.
      */
-    suspend fun request(customer: String, token: String, service: String, correlationId: String, payload: String): String? =
+    suspend fun request(customer: String, token: String, service: String, correlationId: String, payload: String, onSent: () -> Unit): String? =
         withContext(Dispatchers.IO) {
             val c = connected(customer, token)
             val inbox = Channel<String>(Channel.UNLIMITED)
@@ -209,6 +209,7 @@ internal class MqttLink {
                 remoteStep("MQTT send") {
                     c.publish(TOPIC_FROM + customer + service, MqttMessage(payload.toByteArray(Charsets.UTF_8)).apply { qos = 0 })
                 }
+                onSent()
                 withTimeoutOrNull(ANSWER_TIMEOUT_MS) {
                     var code = inbox.receive()
                     while (code in INTERIM) code = inbox.receive()

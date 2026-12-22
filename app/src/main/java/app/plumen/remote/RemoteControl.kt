@@ -99,7 +99,15 @@ class RemoteControl(
 
     /** [background]: sent by the app itself (charge guard), not by the user. */
     suspend fun send(cmd: Command, status: VehicleStatus?, vin: String, background: Boolean = false): CommandResult = mutex.withLock {
-        withContext(Dispatchers.IO) {
+        val steps = mutableListOf(StepAt(ReportStep.STARTED, System.currentTimeMillis()))
+        val note = { s: ReportStep, detail: String? -> steps += StepAt(s, System.currentTimeMillis(), detail) }
+        val r = run(cmd, status, vin, background, note)
+        CommandProblem.lastStep(r)?.let { note(it, r.detail ?: r.code?.takeIf { c -> c != "0" }?.let { c -> "code $c" }) }
+        r.copy(steps = steps)
+    }
+
+    private suspend fun run(cmd: Command, status: VehicleStatus?, vin: String, background: Boolean, note: (ReportStep, String?) -> Unit): CommandResult {
+        return withContext(Dispatchers.IO) {
             when (block) {
                 RemoteBlock.NONE -> Unit
                 RemoteBlock.REJECTED -> return@withContext CommandResult(false, error = "rejected")
@@ -107,7 +115,7 @@ class RemoteControl(
             }
             val customer = store.get(SecureStore.CUSTOMER_ID) ?: return@withContext CommandResult(false, error = "not_ready")
             try {
-                exchange(cmd, status, vin, customer, background)
+                exchange(cmd, status, vin, customer, background, note)
             } catch (e: CancellationException) {
                 throw e
             } catch (_: CodeLimitException) {
@@ -127,7 +135,7 @@ class RemoteControl(
     private suspend fun fetchCustomerId(): String =
         api.customerId()?.takeIf { it.isNotBlank() } ?: throw IllegalStateException("No customer number for this account")
 
-    private suspend fun exchange(cmd: Command, status: VehicleStatus?, vin: String, customer: String, background: Boolean): CommandResult =
+    private suspend fun exchange(cmd: Command, status: VehicleStatus?, vin: String, customer: String, background: Boolean, note: (ReportStep, String?) -> Unit): CommandResult =
         CommandExchange(
             token = { force ->
                 tokens.token(force, background).also { if (it.fresh) link.closeNow() } // the open connection uses the old password
@@ -135,11 +143,12 @@ class RemoteControl(
             request = { token ->
                 val now = Instant.now()
                 val cid = UUID.randomUUID().toString().replace("-", "") + STAMP.format(now)
-                link.request(customer, token, cmd.service, cid, buildRequest(cmd, status, vin, customer, token, cid, now))
+                link.request(customer, token, cmd.service, cid, buildRequest(cmd, status, vin, customer, token, cid, now)) { note(ReportStep.SENT, null) }
             },
             close = { link.closeNow() },
             markRejected = { tokens.markRejected() },
             mayRenew = { tokens.mayRenew() },
+            note = note,
         ).run()
 
     internal companion object {

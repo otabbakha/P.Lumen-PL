@@ -16,6 +16,7 @@ class CommandExchangeTest {
     private val used = mutableListOf<String>()
     private var closed = 0
     private var rejected = false
+    private val notes = mutableListOf<ReportStep>()
 
     /** [answers]: per request a return code, null for no answer, or an exception. */
     private fun run(vararg answers: Any?, fresh: Boolean = false, mayRenew: Boolean = true): CommandResult = runBlocking {
@@ -26,6 +27,7 @@ class CommandExchangeTest {
             close = { closed++ },
             markRejected = { rejected = true },
             mayRenew = { mayRenew },
+            note = { s, _ -> notes += s },
         ).run()
     }
 
@@ -37,6 +39,7 @@ class CommandExchangeTest {
     @Test fun failedConnectionGetsANewToken() {
         assertTrue(run(IOException("closed"), "0").ok)
         assertEquals(listOf("old", "new"), used)
+        assertEquals(listOf(ReportStep.NO_CONNECTION, ReportStep.RETRY), notes)
         assertEquals(1, closed)
     }
 
@@ -98,7 +101,7 @@ class CommandExchangeTest {
         assertEquals("code 32109 · EOFException", RemoteFault.reason(lost))
         assertEquals("code 5", RemoteFault.reason(MqttException(5)))
         assertEquals("closed", RemoteFault.reason(null))
-        val e = assertThrows(RemoteFault::class.java) { remoteStep("token") { throw UnknownHostException("host.example") } }
-        assertEquals("token: UnknownHostException", RemoteFault.describe(e))
+        val e = assertThrows(RemoteFault::class.java) { remoteStep("sign-in") { throw UnknownHostException("host.example") } }
+        assertEquals("sign-in: UnknownHostException", RemoteFault.describe(e))
     }
 }

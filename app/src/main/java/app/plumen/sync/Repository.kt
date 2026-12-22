@@ -38,6 +38,8 @@ import app.plumen.domain.SocPoint
 import app.plumen.domain.TripImporter
 import app.plumen.domain.VehicleStatus
 import app.plumen.remote.Command
+import app.plumen.remote.CommandProblem
+import app.plumen.remote.CommandReport
 import app.plumen.remote.CommandResult
 import app.plumen.remote.RemoteControl
 import kotlinx.coroutines.flow.Flow
@@ -265,7 +267,7 @@ class Repository(
         // Older versions kept only the last answer of each kind here.
         listOf("raw:status:", "raw:maintenance:", "raw:alerts:").forEach { k -> db.kv().startingWith(k).forEach { db.kv().delete(it.key) } }
         retireDepartures()
-        loadMissing(); loadHold()
+        loadMissing(); loadHold(); loadFault()
         _loginState.value = auth.state
         kv("weather")?.let { _weather.value = runCatching { AppJson.decodeFromString(WeatherNow.serializer(), it) }.getOrNull() }
     }
@@ -478,7 +480,13 @@ class Repository(
         db.withTransaction {
             val trips = db.trips().byIds(ids)
             if (trips.isEmpty()) return@withTransaction
-            val next = if (levels == null) app.plumen.domain.ManualSoc.clear(trips) else app.plumen.domain.ManualSoc.set(trips, levels.first, levels.second, capacityKwh)
+            // Levels a measured trip had before are kept: the app cannot calculate old ones again.
+            if (levels != null) trips.filter { it.socEntry == null && app.plumen.domain.ManualSoc.measured(it) && (it.startSoc != null || it.endSoc != null) }
+                .forEach { putKv("soc:before:${it.id}", "${it.startSoc ?: ""};${it.endSoc ?: ""}") }
+            val next = if (levels == null) app.plumen.domain.ManualSoc.clear(trips).map { t ->
+                val old = if (app.plumen.domain.ManualSoc.measured(t)) kv("soc:before:${t.id}")?.split(';') else null
+                if (old == null) t else t.copy(startSoc = old[0].toDoubleOrNull(), endSoc = old.getOrNull(1)?.toDoubleOrNull())
+            } else app.plumen.domain.ManualSoc.set(trips, levels.first, levels.second, capacityKwh)
             next.forEach { db.trips().update(it) }
         }
         if (levels == null) runCatching { estimateTrips() }
@@ -832,8 +840,31 @@ class Repository(
                 else -> Unit
             }
         }
+        // A function the car does not have says nothing about remote control itself.
+        if (r.ok || r.code != "300") keepFault(r.takeIf { !it.ok }?.let { report(cmd, it) }, r.ok)
         putKv("last_command", "${System.currentTimeMillis() / 1000};${cmd.name};${r.ok};${r.detail ?: r.error.orEmpty()}")
         return r
+    }
+
+    private val FAULT = "command:fault"
+    private val _commandFault = MutableStateFlow<CommandReport?>(null)
+    /** The last command when it failed; null again as soon as one works. */
+    val commandFault: StateFlow<CommandReport?> = _commandFault.asStateFlow()
+
+    private fun report(cmd: Command, r: CommandResult): CommandReport? =
+        CommandProblem.of(r)?.let { CommandReport(cmd, r.steps.firstOrNull()?.atMs ?: System.currentTimeMillis(), it, r.steps) }
+
+    private suspend fun keepFault(f: CommandReport?, worked: Boolean) {
+        if (f == null && !worked) return // nothing was sent
+        _commandFault.value = f
+        putKv(FAULT, f?.let { AppJson.encodeToString(CommandReport.serializer(), it) }.orEmpty())
+    }
+
+    /** Remote control was set up anew. */
+    suspend fun clearCommandFault() = keepFault(null, worked = true)
+
+    private suspend fun loadFault() {
+        _commandFault.value = kv(FAULT)?.takeIf { it.isNotEmpty() }?.let { runCatching { AppJson.decodeFromString(CommandReport.serializer(), it) }.getOrNull() }
     }
 
     // ---------------- key/value helpers ----------------

@@ -50,6 +50,13 @@ data class VehicleStatus(
             Powertrain.PLUGIN_HYBRID -> listOfNotNull(rangeElectricKm, rangeFuelKm).takeIf { it.isNotEmpty() }?.sum()
         }
 
+    /** "AC" or "DC" while the car says how it charges; its raw value ("No", "Slow", "Quick") is never shown. */
+    val chargingType: String? get() = when {
+        dcCharging -> "DC"
+        chargingMode.equals("Slow", ignoreCase = true) -> "AC"
+        else -> null
+    }
+
     /** DC fast charging: the car reports the charging mode "Quick" (AC is "Slow"). No value counts as AC. */
     val dcCharging: Boolean get() = chargingMode.equals("Quick", ignoreCase = true)
 

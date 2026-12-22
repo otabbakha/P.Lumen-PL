@@ -377,20 +377,18 @@ private fun TripSheet(opened: TripGroup, history: List<app.plumen.db.Trip>, vm: 
             }
             g.fuelL?.let { v -> row { SheetLine(stringResource(R.string.fuel_used), Fmt.litres(v), icon = Ic.fuel) } }
             val level = if (known) "${Fmt.n(g.startSoc)} → ${Fmt.n(g.endSoc)} %" else null
-            if (editable) row {
-                Row(Modifier.fillMaxWidth().clickable { levels = true }, verticalAlignment = Alignment.CenterVertically) {
+            // With a measured consumption the levels can be corrected too, but no longer change the energy.
+            if (electric) row {
+                Column { Row(Modifier.fillMaxWidth().clickable { levels = true }, verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.weight(1f)) {
                         SheetLine(stringResource(R.string.soc_title), level ?: stringResource(R.string.soc_enter), valueColor = if (known) p.text else p.muted, icon = Ic.battery)
                     }
-                    Spacer(Modifier.width(6.dp))
-                    Icon(Ic.chevron, null, tint = p.dim, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Icon(Ic.pen, stringResource(R.string.edit), tint = p.muted, modifier = Modifier.size(18.dp))
                 }
-            } else if (level != null) row {
-                Column {
-                    SheetLine(stringResource(R.string.soc_title), level, icon = Ic.battery)
-                    if (g.socManual) EnergyNote(stringResource(R.string.soc_replaced))
+                    if (g.socManual && !editable) EnergyNote(stringResource(R.string.soc_replaced))
                 }
-            }
+            } else if (level != null) row { SheetLine(stringResource(R.string.soc_title), level, icon = Ic.battery) }
             g.altDiff?.let { v -> row { SheetLine(stringResource(R.string.elevation), (if (v >= 0) "+" else "") + Fmt.n(v) + " m", icon = Ic.mountain) } }
             g.temp?.let { v -> row { SheetLine(stringResource(R.string.row_outside), Fmt.n(v) + " °C", icon = Ic.thermo) } }
             eco?.let { e -> row { SheetLine(stringResource(R.string.efficiency), Fmt.signedPct(e), valueColor = if (e >= 0) p.green else p.red, icon = Ic.leaf) } }
@@ -486,7 +484,7 @@ private fun SocSheet(g: TripGroup, vm: MainViewModel, onDismiss: () -> Unit) {
             ) { end = it; endNow = it }
             Spacer(Modifier.height(8.dp))
             if (both && endNow >= startNow) Txt(stringResource(R.string.soc_order), size = 13, color = p.yellow)
-            else {
+            else if (g.kwhOpen) {
                 val kwh = if (both) app.plumen.domain.ManualSoc.kwh(startNow.toDouble(), endNow.toDouble(), vm.repo.capacityKwh) else null
                 Txt(
                     kwh?.let { "\u2248 " + Fmt.kwh(it) + " · \u2248 " + Fmt.n(it / g.distanceKm.coerceAtLeast(0.1) * 100, 1) + " kWh/100" } ?: "–",
@@ -495,7 +493,7 @@ private fun SocSheet(g: TripGroup, vm: MainViewModel, onDismiss: () -> Unit) {
             }
         }
         Spacer(Modifier.height(8.dp))
-        Txt(stringResource(R.string.soc_hint), size = 12, color = p.dim)
+        Txt(stringResource(if (g.kwhOpen) R.string.soc_hint else R.string.soc_measured), size = 12, color = p.dim)
         Spacer(Modifier.height(14.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             PButton(stringResource(R.string.clear), Modifier.weight(1f), enabled = g.socManual) { vm.setTripSoc(g.ids, null); onDismiss() }

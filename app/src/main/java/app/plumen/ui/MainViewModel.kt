@@ -15,8 +15,12 @@ import app.plumen.db.Trip
 import app.plumen.db.TripCategory
 import app.plumen.db.VehicleAlert
 import app.plumen.remote.Command
+import app.plumen.remote.CommandProblem
 import app.plumen.remote.CommandProgress
+import app.plumen.remote.CommandReport
 import app.plumen.remote.CommandStep
+import app.plumen.remote.ReportStep
+import app.plumen.remote.StepAt
 import app.plumen.remote.RemoteBlock
 import app.plumen.sync.Scheduler
 import app.plumen.data.SecureStore
@@ -438,10 +442,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         retry = { send(cmd, delayedAt, programs, onOk) }
         fun show(block: (CommandProgress) -> CommandProgress) { _command.value = _command.value?.let { if (it.id == id) block(it) else it } }
         val slow = launch { kotlinx.coroutines.delay(CommandProgress.SLOW_SEC * 1000); show { it.copy(slow = true) } }
-        fun fail(step: CommandStep?, res: Int, arg: String? = null) {
-            show { it.copy(step = step ?: it.step, error = res, errorArg = arg) }
+        fun fail(step: CommandStep?, res: Int, report: CommandReport? = null) {
+            show { it.copy(step = step ?: it.step, error = res, report = report) }
             // Sent from a sheet, which covers the card.
-            if (onOk != null) say(res, arg)
+            if (onOk != null) say(res)
         }
         try {
             // The button (not a delayed-charging setting, which has its own follow-up).
@@ -470,19 +474,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         }
                     }
                     noReply(cmd) -> { _command.value = null; say(R.string.msg_hidden_no_reply) }
-                    else -> fail(null, R.string.cmd_not_confirmed)
+                    else -> fail(null, R.string.cmd_not_confirmed, CommandReport(
+                        cmd, sentAt * 1000, CommandProblem.UNCONFIRMED, r.steps + StepAt(ReportStep.UNCONFIRMED, System.currentTimeMillis()),
+                    ))
                 }
                 if (cmd == Command.CHARGE_START || cmd == Command.WAKE) Scheduler.startChargeWatch(getApplication(), 90)
             } else fail(
                 CommandProgress.failedAt(r),
-                when (r.error) {
-                    "rejected" -> R.string.msg_command_rejected
-                    "limit" -> R.string.msg_command_limit
-                    "no_answer" -> R.string.cmd_no_answer
-                    "not_ready", "no_vehicle" -> R.string.msg_command_not_ready
-                    else -> R.string.msg_command_failed
-                },
-                r.code ?: r.detail ?: r.error,
+                CommandProblem.of(r)?.text ?: R.string.msg_command_not_ready,
+                CommandProblem.of(r)?.let { CommandReport(cmd, sentAt * 1000, it, r.steps) },
             )
         } finally { slow.cancel(); _busy.value = null; updateRemoteInfo() }
     }
@@ -545,11 +545,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun activateRemote(sms: String, pin: String, done: () -> Unit) = viewModelScope.launch {
         try {
-            withContext(Dispatchers.IO) { repo.remote.activate(sms.trim(), pin.trim()) }
+            withContext(Dispatchers.IO) { repo.remote.activate(sms.trim(), pin.trim()); repo.clearCommandFault() }
             say(R.string.msg_remote_ready)
             done()
         } catch (e: Exception) { say(R.string.msg_failed, e.message) } finally { updateRemoteInfo() }
     }
+
+    /** The last command when it failed; the demo has none. */
+    val commandFault = kotlinx.coroutines.flow.combine(repo.commandFault, settings) { f, s -> f.takeIf { !s.demo } }
 
     fun resetRemote() { repo.remote.reset(); updateRemoteInfo() }
 
