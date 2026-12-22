@@ -6,9 +6,6 @@
 
 <p align="center"><a href="README.md">English</a> · <b>Deutsch</b> · <a href="README.fr.md">Français</a></p>
 
-> [!CAUTION]
-> **Die Fernsteuerung hat noch Fehler und ist noch nicht behoben.** Befehle an dein Auto können fehlschlagen: Klima, Laden starten und stoppen, Aufwecken (auch das automatische), Ladelimit, Hupe, Licht und Schlösser, auch aus Android Auto. Fahrten, Statistik und Karte funktionieren ohne sie. Die Daten des Autos können beim Parken oder Laden älter sein, weil P.Lumen es nicht wecken kann. Wir arbeiten daran.
-
 <p align="center">
   <b>Eine kostenlose, quelloffene und inoffizielle App für Peugeot-Fahrzeuge auf Android</b><br>
   Elektro, Plug-in-Hybrid, Mild-Hybrid und Verbrenner.<br>
@@ -52,7 +49,7 @@ Die ganze App ist Open Source. Alles, was du zum Lesen, Prüfen oder Selbstbauen
 **Dein Auto auf einen Blick**
 - Reichweite, Akku- und Tankstand, passend zu deinem Antrieb (Elektro, Plug-in-Hybrid, Mild-Hybrid, Verbrenner)
 - Live-Ladeansicht mit Leistung, Zeit bis zum Ladelimit und voraussichtlichem Ladeende
-- Fernsteuerung: Klima, Laden starten und stoppen, Aufwecken, dazu Hupe, Licht und Schlösser, wenn dein Auto sie unterstützt (hat derzeit Fehler, siehe Hinweis oben)
+- Fernsteuerung: Klima, Laden starten und stoppen, Aufwecken, dazu Hupe, Licht und Schlösser, wenn dein Auto sie unterstützt (was getestet ist, steht unter [Fernsteuerung](#fernsteuerung))
 - Ladelimit: Du stellst ein, bei welchem Stand das Laden enden soll (nutzt die Fernsteuerung, an einem echten Auto noch nicht bestätigt)
 - Klimaprogramme und verzögertes Laden mit einer einfachen Zeitauswahl
 - Standort auf einer OpenStreetMap-Karte, Wartungserinnerung, 12-V-Batterie, Warnungen und Akkugesundheit
@@ -173,7 +170,9 @@ Erst mal umschauen? Wähle **Demo ansehen**, um die App ohne Konto mit Beispield
 1. Öffne *Einstellungen → Kontoverbindung* und tippe auf **SMS-Code anfordern**.
 2. Gib den SMS-Code und die PIN aus der App deiner Marke ein und tippe auf **Aktivieren**.
 
-Stellantis erlaubt nur wenige Einmalcodes pro Tag. P.Lumen nutzt seine Sitzung weiter, deshalb brauchst du im Alltag nur sehr wenige Codes.
+Stellantis erlaubt nur etwa 6 Einmalcodes pro Tag. P.Lumen nutzt seine Sitzung weiter, deshalb brauchst du im Alltag nur sehr wenige Codes.
+
+Aufwecken und Klima sind an einem Peugeot e-2008 getestet. Laden starten und stoppen sowie das Ladelimit sind am Auto noch nicht getestet. Andere Modelle und Marken sind ungetestet.
 
 ## Gut zu wissen
 

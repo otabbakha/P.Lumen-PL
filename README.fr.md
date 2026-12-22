@@ -6,9 +6,6 @@
 
 <p align="center"><a href="README.md">English</a> · <a href="README.de.md">Deutsch</a> · <b>Français</b></p>
 
-> [!CAUTION]
-> **Le contrôle à distance a encore des bugs et n'est pas encore corrigé.** Les commandes envoyées à votre voiture peuvent échouer : clim, démarrage et arrêt de la recharge, réveil (y compris le réveil automatique), limite de charge, klaxon, feux et verrouillage, aussi depuis Android Auto. Les trajets, les statistiques et la carte fonctionnent sans lui. Les données de la voiture peuvent être plus anciennes quand elle est garée ou en charge, car P.Lumen ne peut pas la réveiller. Nous y travaillons.
-
 <p align="center">
   <b>Une appli Android gratuite, open source et non officielle pour les voitures Peugeot</b><br>
   Électrique, hybride rechargeable, hybride léger et thermique.<br>
@@ -52,7 +49,7 @@ Toute l'appli est open source. Tout ce qu'il faut pour lire le code, le vérifie
 **Votre voiture en un coup d'œil**
 - Autonomie, niveau de batterie et de carburant, adaptés à votre motorisation (électrique, hybride rechargeable, hybride léger, thermique)
 - Suivi de la recharge en direct, avec la puissance, le temps restant jusqu'à votre limite de charge et l'heure de fin
-- Contrôle à distance : clim, démarrage et arrêt de la recharge, réveil du véhicule, ainsi que klaxon, feux et verrouillage si votre voiture les prend en charge (a encore des bugs, voir la note en haut)
+- Contrôle à distance : clim, démarrage et arrêt de la recharge, réveil du véhicule, ainsi que klaxon, feux et verrouillage si votre voiture les prend en charge (ce qui est testé : voir [Contrôle à distance](#contrôle-à-distance))
 - Limite de charge : vous choisissez le niveau où la recharge doit s'arrêter (utilise le contrôle à distance, pas encore confirmé sur une vraie voiture)
 - Programmes de climatisation et recharge différée, avec un sélecteur d'heure simple
 - Position sur une carte OpenStreetMap, rappel d'entretien, batterie 12 V, alertes et état de la batterie
@@ -173,7 +170,9 @@ Envie de jeter un œil d'abord ? Choisissez **Essayer la démo** pour découvri
 1. Ouvrez *Réglages → Connexion au compte* et appuyez sur **Demander un code SMS**.
 2. Saisissez le code SMS et le code PIN de l'appli de votre marque, puis appuyez sur **Activer**.
 
-Stellantis n'autorise que quelques codes à usage unique par jour. P.Lumen réutilise sa session, donc un usage normal ne demande que très peu de codes.
+Stellantis n'autorise qu'environ 6 codes à usage unique par jour. P.Lumen réutilise sa session, donc un usage normal ne demande que très peu de codes.
+
+Le réveil et la clim ont été testés sur une Peugeot e-2008. Le démarrage et l'arrêt de la recharge ainsi que la limite de charge n'ont pas encore été testés sur une voiture. Les autres modèles et marques ne sont pas testés.
 
 ## Bon à savoir
 

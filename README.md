@@ -6,9 +6,6 @@
 
 <p align="center"><b>English</b> · <a href="README.de.md">Deutsch</a> · <a href="README.fr.md">Français</a></p>
 
-> [!CAUTION]
-> **Remote control still has bugs and is not fixed yet.** Commands to your car may fail: climate, start and stop charging, wake up (including the automatic wake-up), charge limit, horn, lights and locks, also from Android Auto. Trips, statistics and the map work without it. The car's data may be older while it is parked or charging, because P.Lumen can't wake it. We're working on it.
-
 <p align="center">
   <b>A free, open-source and unofficial companion app for Peugeot cars on Android</b><br>
   Electric, plug-in hybrid, mild hybrid and combustion.<br>
@@ -52,7 +49,7 @@ The whole app is open source. Everything you need to read, check or build it you
 **Your car at a glance**
 - Range, battery and fuel level, matched to your powertrain (EV, PHEV, mild hybrid, combustion)
 - Live charging view with power, time to your charge limit and finish time
-- Remote control: climate, start and stop charging, wake up, and horn, lights and locks where your car supports them (currently has bugs, see the note at the top)
+- Remote control: climate, start and stop charging, wake up, and horn, lights and locks where your car supports them (see [Remote control](#remote-control) for what is tested)
 - Charge limit: you set the level where charging should stop (uses remote control, not yet confirmed on a real car)
 - Climate schedules and delayed charging with a simple time picker
 - Location on an OpenStreetMap map, service reminder, 12 V battery, alerts and battery health
@@ -173,7 +170,9 @@ Want to look around first? Choose **Try the demo** to see the app with sample da
 1. Go to *Settings → Account connection* and tap **Request SMS code**.
 2. Enter the SMS code and the PIN of your brand's app, then tap **Activate**.
 
-Stellantis allows only a few one-time codes per day. P.Lumen reuses its session, so normal use needs very few codes.
+Stellantis allows only about 6 one-time codes per day. P.Lumen reuses its session, so normal use needs very few codes.
+
+Waking the car and climate have been tested on a Peugeot e-2008. Starting and stopping charging and the charge limit have not been tested on a car yet. Other models and brands are untested.
 
 ## Good to know
 
