@@ -8,7 +8,10 @@ import kotlinx.coroutines.CancellationException
 import org.eclipse.paho.client.mqttv3.MqttException
 import java.io.IOException
 
-/** A command that got stuck on the way to Stellantis: at which [step], and the technical [reason]. */
+/**
+ * A command that got stuck on the way to Stellantis: at which [step], and the technical
+ * [reason]. The step is not called "token" or "code": Redact would remove what follows it.
+ */
 internal class RemoteFault(val step: String, val reason: String, cause: Throwable? = null) : IOException("$step: $reason", cause) {
     companion object {
         /** The connection was lost after the command had been sent. */
@@ -47,6 +50,7 @@ internal class CommandExchange(
     private val close: () -> Unit,
     private val markRejected: () -> Unit,
     private val mayRenew: () -> Boolean,
+    private val note: (ReportStep, String?) -> Unit = { _, _ -> },
 ) {
     suspend fun run(): CommandResult {
         var current = token(false)
@@ -64,6 +68,8 @@ internal class CommandExchange(
                 if (e is RemoteFault && e.step == RemoteFault.ANSWER) return CommandResult(false, error = "no_answer", detail = RemoteFault.describe(e))
                 if (transportRetried) throw if (e is IOException) e else IOException(e)
                 transportRetried = true
+                note(ReportStep.NO_CONNECTION, RemoteFault.describe(e))
+                note(ReportStep.RETRY, null)
                 if (!current.fresh && mayRenew()) current = token(true)
                 continue
             }
@@ -76,6 +82,8 @@ internal class CommandExchange(
                         return CommandResult(false, code, "rejected")
                     }
                     tokenRetried = true
+                    note(ReportStep.REFUSED, "code 400")
+                    note(ReportStep.RETRY, null)
                     current = token(true)
                 }
                 else -> return CommandResult(false, code, RemoteControl.errorFor(code))

@@ -1,0 +1,63 @@
+package app.plumen.remote
+
+import androidx.annotation.StringRes
+import app.plumen.R
+import kotlinx.serialization.Serializable
+
+/** What happened to a command, step by step. [failed] steps are shown in red. */
+enum class ReportStep(@StringRes val text: Int, val failed: Boolean = false) {
+    STARTED(R.string.rep_started), SENT(R.string.rep_sent), RETRY(R.string.rep_retry), ACCEPTED(R.string.rep_accepted),
+    NO_CONNECTION(R.string.rep_no_connection, true), LOST(R.string.rep_lost, true), NO_ANSWER(R.string.rep_no_answer, true),
+    CAR_ERROR(R.string.cmd_err_car, true), REFUSED(R.string.rep_refused, true), LIMIT(R.string.rep_limit, true),
+    UNCONFIRMED(R.string.rep_unconfirmed, true),
+}
+
+/** [detail]: technical reason (step, code or exception class), never personal data. */
+@Serializable
+data class StepAt(val step: ReportStep, val atMs: Long, val detail: String? = null)
+
+/** Why a command failed: the sentence on the card and the paragraph in the details. */
+enum class CommandProblem(@StringRes val text: Int, @StringRes val explain: Int) {
+    OFFLINE(R.string.cmd_err_connection, R.string.why_offline),
+    CONNECTION(R.string.cmd_err_connection, R.string.why_connection),
+    CAR(R.string.cmd_no_answer, R.string.why_car),
+    CAR_ERROR(R.string.cmd_err_car, R.string.why_car_error),
+    REFUSED(R.string.cmd_err_refused, R.string.why_refused),
+    SETUP(R.string.cmd_err_refused, R.string.why_setup),
+    LIMIT(R.string.cmd_err_limit, R.string.why_limit),
+    UNCONFIRMED(R.string.cmd_not_confirmed, R.string.why_unconfirmed),
+    ;
+
+    /** Trying again cannot help before tomorrow. */
+    val canRetry: Boolean get() = this != LIMIT
+
+    companion object {
+        /** Null when it worked, or when there was nothing to send with (not set up, no vehicle). */
+        fun of(r: CommandResult): CommandProblem? = when {
+            r.ok -> null
+            r.error == "not_ready" || r.error == "no_vehicle" -> null
+            r.error == "limit" -> LIMIT
+            r.error == "rejected" -> SETUP
+            r.error == "no_answer" -> CAR
+            r.error == "vehicle_error" -> CAR_ERROR
+            r.code != null -> REFUSED
+            r.detail?.contains("UnknownHostException") == true -> OFFLINE
+            else -> CONNECTION
+        }
+
+        /** The last line of the report for [r]. */
+        fun lastStep(r: CommandResult): ReportStep? = when (of(r)) {
+            null -> if (r.ok) ReportStep.ACCEPTED else null
+            OFFLINE, CONNECTION -> ReportStep.NO_CONNECTION
+            CAR -> if (r.detail != null) ReportStep.LOST else ReportStep.NO_ANSWER
+            CAR_ERROR -> ReportStep.CAR_ERROR
+            REFUSED, SETUP -> ReportStep.REFUSED
+            LIMIT -> ReportStep.LIMIT
+            UNCONFIRMED -> ReportStep.UNCONFIRMED
+        }
+    }
+}
+
+/** A failed command, for its details. The last one is stored until a command works again. */
+@Serializable
+data class CommandReport(val command: Command, val atMs: Long, val problem: CommandProblem, val steps: List<StepAt>)

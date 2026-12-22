@@ -5,6 +5,8 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -18,12 +20,16 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -66,6 +72,8 @@ val Command.label: Int get() = when (this) {
 @Composable
 fun CommandCard(c: CommandProgress, canRetry: Boolean, onRetry: () -> Unit) {
     val p = P.c
+    var details by remember(c.id) { mutableStateOf(false) }
+    c.report?.let { r -> if (details) CommandReportSheet(r, canRetry, onRetry) { details = false } }
     Card(
         Modifier.semantics { liveRegion = LiveRegionMode.Polite }, padding = 14.dp,
         borderColor = if (c.finished) p.green.copy(alpha = 0.35f) else p.border.copy(alpha = 0.6f),
@@ -86,9 +94,19 @@ fun CommandCard(c: CommandProgress, canRetry: Boolean, onRetry: () -> Unit) {
         if (c.running && c.slow) Txt(stringResource(R.string.cmd_slow), size = 12, color = p.yellow, modifier = Modifier.padding(top = 8.dp))
         c.error?.let { e ->
             Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                Txt(stringResource(e, c.errorArg.orEmpty()), size = 13, color = p.red, modifier = Modifier.weight(1f))
-                Spacer(Modifier.width(10.dp))
-                SmallButton(stringResource(R.string.try_again), Ic.refresh, enabled = canRetry, onClick = onRetry)
+                Txt(stringResource(e), size = 13, color = p.red, modifier = Modifier.weight(1f))
+                if (c.report?.problem?.canRetry != false) {
+                    Spacer(Modifier.width(10.dp))
+                    SmallButton(stringResource(R.string.try_again), Ic.refresh, enabled = canRetry, onClick = onRetry)
+                }
+                if (c.report != null) {
+                    Spacer(Modifier.width(8.dp))
+                    val shape = RoundedCornerShape(12.dp)
+                    Box(
+                        Modifier.size(38.dp).clip(shape).border(1.5.dp, p.red, shape).clickable(role = Role.Button) { details = true },
+                        contentAlignment = Alignment.Center,
+                    ) { Icon(Ic.doc, stringResource(R.string.details), tint = p.red, modifier = Modifier.size(18.dp)) }
+                }
             }
         }
     }

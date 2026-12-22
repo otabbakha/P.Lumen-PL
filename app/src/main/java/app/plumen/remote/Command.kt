@@ -28,4 +28,8 @@ enum class RemoteBlock { NONE, NOT_CONNECTED, NOT_SET_UP, REJECTED }
  * "unknown_vehicle", "network", "failed". [detail] is the technical reason of a connection problem, such as
  * "MQTT connect: code 5"; it never holds a token, code or customer number.
  */
-data class CommandResult(val ok: Boolean, val code: String? = null, val error: String? = null, val detail: String? = null)
+data class CommandResult(
+    val ok: Boolean, val code: String? = null, val error: String? = null, val detail: String? = null,
+    /** What happened on the way, oldest first. */
+    val steps: List<StepAt> = emptyList(),
+)

@@ -8,6 +8,7 @@ import app.plumen.PLumenApp
 import app.plumen.R
 import app.plumen.core.LogText
 import app.plumen.remote.Command
+import app.plumen.remote.CommandProblem
 import app.plumen.sync.Scheduler
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -33,7 +34,7 @@ object QuickCommand {
             if (cmd == Command.CHARGE_START) app.repository.startedByUser()
             val r = app.repository.send(cmd)
             if (r.ok && (cmd == Command.CHARGE_START || cmd == Command.WAKE)) Scheduler.startChargeWatch(ctx, 90)
-            withContext(Dispatchers.Main) { say(ctx, if (r.ok) R.string.msg_command_ok else R.string.msg_command_failed) }
+            withContext(Dispatchers.Main) { say(ctx, if (r.ok) R.string.msg_command_ok else CommandProblem.of(r)?.text ?: R.string.msg_command_not_ready) }
             runCatching { app.repository.refresh(why = LogText.COMMAND) }
         }
     }

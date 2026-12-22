@@ -23,6 +23,18 @@ object Ic {
         return b.build()
     }
 
+    /** Own drawing with its own box size and line widths. */
+    private fun drawn(name: String, box: Float, vararg paths: Pair<String, Float>): ImageVector {
+        val b = ImageVector.Builder(name, 24.dp, 24.dp, box, box)
+        paths.forEach { (d, w) ->
+            b.addPath(
+                pathData = addPathNodes(d), stroke = SolidColor(androidx.compose.ui.graphics.Color.Black), strokeLineWidth = w,
+                strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round,
+            )
+        }
+        return b.build()
+    }
+
     private fun circle(cx: Float, cy: Float, r: Float) =
         "M${cx - r},${cy}a$r,$r 0 1,0 ${2 * r},0a$r,$r 0 1,0 ${-2 * r},0"
 
@@ -43,6 +55,13 @@ object Ic {
     val stop = line("stop", "M6 6h12v12H6z")
     val refresh = line("refresh", "M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8", "M3 3v5h5")
     val pin = line("pin", "M12 21s-7-6-7-11a7 7 0 0 1 14 0c0 5-7 11-7 11z", circle(12f, 10f, 2.5f))
+    val road = drawn("road", 48f, "M14 42L21 8M34 42L27 8" to 2f, "M24 12v4M24 21v5M24 31v7" to 2.4f, "M6 42h36" to 1.6f)
+    /** The instrument display of the car: a wide housing with the number in the middle. */
+    val cockpit = drawn(
+        "cockpit", 24f, "M2 17.5L4 9.5Q4.6 7 7 7h10q2.4 0 3 2.5l2 8" to 1.8f, "M1.5 17.5h21" to 1.8f,
+        "M6.6 9.8h10.8l1.6 5H5z" to 1.8f, "M11 11.6h2v1.8h-2z" to 1.8f,
+    )
+    val pen = line("pen", "M4 20h4L19 9l-4-4L4 16z", "M13.5 6.5l4 4")
     val clock = line("clock", circle(12f, 12f, 9f), "M12 7v5l3 2")
     val wrench = line("wrench", "M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-.6-.6-2.4z")
     val alert = line("alert", "M12 3l10 18H2z", "M12 10v5", "M12 18h.01")

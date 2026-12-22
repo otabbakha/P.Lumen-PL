@@ -3,6 +3,7 @@ package app.plumen.ui.screens
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -12,6 +13,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -156,20 +158,20 @@ fun VehicleScreen(vm: MainViewModel, again: kotlinx.coroutines.flow.Flow<*>, ope
                 if (s != null) {
                     val own = if (electric) Stats.ownRange(trips, s.soc, vm.repo.capacityKwh, s.outsideTemp, System.currentTimeMillis() / 1000)?.first else null
                     Spacer(Modifier.height(10.dp))
+                    // The own calculation is the large number, what the car shows stands below. Without one, only the car's.
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Ic.route, stringResource(R.string.range), tint = p.muted, modifier = Modifier.size(22.dp))
-                        Spacer(Modifier.width(10.dp))
-                        Column(horizontalAlignment = Alignment.Start) {
-                            Row(verticalAlignment = Alignment.Bottom) {
-                                Txt(Fmt.n(own ?: s.rangeTotalKm), size = 34, weight = FontWeight.SemiBold, letter = -1f)
-                                Txt(" km", size = 14, color = p.muted, modifier = Modifier.padding(bottom = 6.dp))
-                            }
-                            // starts under the second digit
-                            Txt(
-                                if (own != null) vm.repo.auth.brand.label + " " + Fmt.km(s.rangeTotalKm) else stringResource(R.string.range),
-                                size = 12, color = p.dim, modifier = Modifier.padding(start = 20.dp),
-                            )
-                        }
+                        Txt(stringResource(if (own != null) R.string.range_own else R.string.range_display).uppercase(), size = 12, color = p.dim, weight = FontWeight.SemiBold, letter = 1f)
+                        Spacer(Modifier.width(6.dp))
+                        Icon(if (own != null) Ic.road else Ic.cockpit, null, tint = p.muted, modifier = Modifier.size(20.dp))
+                    }
+                    Row(verticalAlignment = Alignment.Bottom) {
+                        Txt(Fmt.n(own ?: s.rangeTotalKm), size = 34, weight = FontWeight.SemiBold, letter = -1f)
+                        Txt(" km", size = 14, color = p.muted, modifier = Modifier.padding(bottom = 6.dp))
+                    }
+                    if (own != null) Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Ic.cockpit, null, tint = p.muted, modifier = Modifier.size(20.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Txt(stringResource(R.string.range_display) + " " + Fmt.km(s.rangeTotalKm), size = 13, color = p.muted, maxLines = 1)
                     }
                 }
             }
@@ -365,10 +367,10 @@ fun VehicleScreen(vm: MainViewModel, again: kotlinx.coroutines.flow.Flow<*>, ope
             Spacer(Modifier.height(6.dp))
             Txt(stringResource(R.string.charge_limit_hint), size = 12, color = p.dim)
             Spacer(Modifier.height(14.dp))
+            // The car reports "PT0S" (00:00) even when nothing is set, so only a real time counts as on.
+            // While the charge limit holds, the car has another start time: show the user's own setting.
+            val delayed = hold?.delayed ?: settings.delayedStart ?: app.plumen.remote.RemoteControl.hasDelayedTime(s)
             if (electric) {
-                // The car reports "PT0S" (00:00) even when nothing is set, so only a real time counts as on.
-                // While the charge limit holds, the car has another start time: show the user's own setting.
-                val delayed = hold?.delayed ?: settings.delayedStart ?: app.plumen.remote.RemoteControl.hasDelayedTime(s)
                 val (dh, dm) = hold?.let { h -> (h.hour ?: 23) to (h.minute ?: 0) } ?: app.plumen.remote.RemoteControl.delayedTime(s)
                 var pickDelayed by remember { mutableStateOf(false) }
                 if (pickDelayed) {
@@ -379,33 +381,33 @@ fun VehicleScreen(vm: MainViewModel, again: kotlinx.coroutines.flow.Flow<*>, ope
                 val sending = busy == Command.CHARGE_START || busy == Command.CHARGE_STOP
                 SheetCard {
                     row {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Box(Modifier.weight(1f)) {
-                                ToggleRow(
-                                    stringResource(R.string.delayed_start),
-                                    if (delayed) stringResource(R.string.delayed_start_on, "%02d:%02d".format(dh, dm)) else stringResource(R.string.delayed_start_off),
-                                    delayed,
-                                ) { on -> if (ready) vm.setDelayedStart(on) else needSetup() }
-                            }
-                            if (sending) DotSpinner(18.dp, p.gold)
-                        }
-                    }
-                    row {
-                        ListRow(
-                            Ic.clock, stringResource(R.string.start_time), value = "%02d:%02d".format(dh, dm),
-                            valueColor = if (delayed) p.text else p.dim,
-                        ) {
-                            if (!ready) needSetup()
-                            else pickDelayed = true
+                        Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Ic.clock, null, tint = p.muted, modifier = Modifier.size(20.dp))
+                            Spacer(Modifier.width(12.dp))
+                            Txt(stringResource(R.string.delayed_start), size = 15, modifier = Modifier.weight(1f))
+                            if (sending) { DotSpinner(18.dp, p.gold); Spacer(Modifier.width(10.dp)) }
+                            // Grey with the switch off, in the active colour with it on.
+                            val shape = RoundedCornerShape(12.dp)
+                            Box(
+                                Modifier.heightIn(min = 40.dp).clip(shape).background(p.surface).border(1.5.dp, if (delayed) p.active else p.border, shape)
+                                    .clickable(onClickLabel = stringResource(R.string.start_time), role = androidx.compose.ui.semantics.Role.Button) { if (ready) pickDelayed = true else needSetup() }
+                                    .padding(horizontal = 12.dp),
+                                contentAlignment = Alignment.Center,
+                            ) { Txt("%02d:%02d".format(java.util.Locale.ROOT, dh, dm), size = 14, weight = FontWeight.SemiBold, color = if (delayed) p.active else p.dim) }
+                            Spacer(Modifier.width(10.dp))
+                            app.plumen.ui.PSwitch(delayed) { on -> if (ready) vm.setDelayedStart(on) else needSetup() }
                         }
                     }
                 }
                 Spacer(Modifier.height(12.dp))
             }
             SheetCard {
-                row { SheetLine(stringResource(R.string.state), stringResource(if (s?.charging == true) R.string.state_charging else if (s?.plugged == true) R.string.state_plugged else R.string.not_plugged), icon = Ic.plug) }
+                row { SheetLine(stringResource(R.string.charge_state), stringResource(if (s?.charging == true) R.string.state_charging else if (s?.plugged == true) R.string.state_plugged else R.string.not_plugged), icon = Ic.plug) }
                 if (s != null) {
-                    s.chargingMode?.let { m -> row { SheetLine(stringResource(R.string.mode), m, icon = Ic.bolt) } }
+                    if (electric) row {
+                        SheetLine(stringResource(R.string.status), stringResource(if (delayed) R.string.active else R.string.not_active), if (delayed) p.green else p.dim, Ic.bolt)
+                    }
+                    if (s.charging) s.chargingType?.let { t -> row { SheetLine(stringResource(R.string.charging_type), t, icon = Ic.plug) } }
                     if (s.charging) {
                         s.chargingRate?.let { r -> row { SheetLine(stringResource(R.string.rate), Fmt.n(r) + " km/h", icon = Ic.gauge) } }
                         s.chargeDoneAt?.let { t -> row { SheetLine(stringResource(R.string.full_at), Fmt.time(t), icon = Ic.clock) } }

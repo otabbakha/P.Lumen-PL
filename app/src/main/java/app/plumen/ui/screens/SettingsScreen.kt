@@ -21,6 +21,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -245,6 +246,7 @@ private fun SettingsMenu(vm: MainViewModel, navigate: (SettingsPage) -> Unit) {
     val p = P.c
     val login by vm.loginState.collectAsStateWithLifecycle()
     val remote by vm.remote.collectAsStateWithLifecycle()
+    val fault by vm.commandFault.collectAsStateWithLifecycle(null)
     val s by vm.settings.collectAsStateWithLifecycle()
     if (s.demo) {
         Card(padding = 8.dp) {
@@ -255,9 +257,8 @@ private fun SettingsMenu(vm: MainViewModel, navigate: (SettingsPage) -> Unit) {
     Card(padding = 8.dp) {
         ListRow(
             Ic.link, stringResource(R.string.set_connection),
-            value = stringResource(when (login) { LoginState.OK -> R.string.connected; LoginState.EXPIRED -> R.string.expired; LoginState.NONE -> R.string.not_connected }),
-            valueColor = when (login) { LoginState.OK -> p.green; LoginState.EXPIRED -> p.red; LoginState.NONE -> p.muted },
-            sub = stringResource(R.string.set_connection_sub, remoteState(remote.block).lowercase()),
+            value = loginText(login).first, valueColor = loginText(login).second,
+            sub = stringResource(R.string.set_connection_sub, "").trimEnd(), subValue = remoteState(remote.block, fault != null),
         ) { navigate(SettingsPage.CONNECTION) }
         Divider()
         ListRow(Ic.image, stringResource(R.string.set_vehicle), sub = stringResource(R.string.set_vehicle_sub)) { navigate(SettingsPage.VEHICLE) }
@@ -293,10 +294,20 @@ private fun SettingsMenu(vm: MainViewModel, navigate: (SettingsPage) -> Unit) {
 }
 
 @Composable
-private fun remoteState(b: RemoteBlock): String = stringResource(when (b) {
-    RemoteBlock.NONE -> R.string.ready; RemoteBlock.REJECTED -> R.string.rejected
-    RemoteBlock.NOT_CONNECTED -> R.string.not_connected; RemoteBlock.NOT_SET_UP -> R.string.not_set_up
-})
+private fun loginText(l: LoginState): Pair<String, androidx.compose.ui.graphics.Color> = when (l) {
+    LoginState.OK -> stringResource(R.string.connected) to P.c.green
+    LoginState.EXPIRED -> stringResource(R.string.expired) to P.c.red
+    LoginState.NONE -> stringResource(R.string.not_connected) to P.c.muted
+}
+
+/** Green only when it works: after a failed command ([failed]) it is not "Ready" until one gets through. */
+@Composable
+private fun remoteState(b: RemoteBlock, failed: Boolean): Pair<String, androidx.compose.ui.graphics.Color> = when (b) {
+    RemoteBlock.NONE -> if (failed) stringResource(R.string.not_working) to P.c.red else stringResource(R.string.ready) to P.c.green
+    RemoteBlock.REJECTED -> stringResource(R.string.rejected) to P.c.red
+    RemoteBlock.NOT_CONNECTED -> stringResource(R.string.not_connected) to P.c.muted
+    RemoteBlock.NOT_SET_UP -> stringResource(R.string.not_set_up) to P.c.muted
+}
 
 // ---------------- account connection ----------------
 
@@ -329,7 +340,7 @@ private fun ConnectionPage(vm: MainViewModel) {
     val s by vm.settings.collectAsStateWithLifecycle()
 
     Card {
-        KeyValueLine(stringResource(R.string.state), stringResource(when (login) { LoginState.OK -> R.string.connected; LoginState.EXPIRED -> R.string.expired; LoginState.NONE -> R.string.not_connected }))
+        loginText(login).let { (t, c) -> KeyValueLine(stringResource(R.string.state), t, c) }
         if (vm.repo.auth.account.isNotEmpty()) KeyValueLine(stringResource(R.string.account), vm.repo.auth.account)
         KeyValueLine(stringResource(R.string.brand), vm.repo.auth.brand.label)
     }
@@ -391,11 +402,19 @@ private fun RemoteSection(vm: MainViewModel) {
     var sms by remember { mutableStateOf("") }
     var pin by remember { mutableStateOf("") }
     LaunchedEffect(Unit) { vm.updateRemoteInfo() }
+    val fault by vm.commandFault.collectAsStateWithLifecycle(null)
+    var details by remember { mutableStateOf(false) }
+    // Only to read here: what exactly to send again is known on the vehicle page.
+    fault?.let { f -> if (details) app.plumen.ui.CommandReportSheet(f, canRetry = false, onRetry = null) { details = false } }
 
     Spacer(Modifier.height(20.dp))
     SectionLabel(stringResource(R.string.set_remote))
     Card {
-        KeyValueLine(stringResource(R.string.state), remoteState(remote.block))
+        remoteState(remote.block, fault != null).let { (t, c) ->
+            val f = fault
+            if (f != null && remote.block == RemoteBlock.NONE) Box(Modifier.clickable { details = true }) { KeyValueLine(stringResource(R.string.state), t, c) }
+            else KeyValueLine(stringResource(R.string.state), t, c)
+        }
         KeyValueLine(stringResource(R.string.codes_today), "${remote.codesToday} / 6")
         Txt(stringResource(R.string.remote_explain), size = 12, color = p.dim, modifier = Modifier.padding(top = 6.dp))
     }

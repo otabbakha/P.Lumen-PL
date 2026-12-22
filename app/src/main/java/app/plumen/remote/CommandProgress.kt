@@ -22,7 +22,8 @@ data class CommandProgress(
     val finished: Boolean = false,
     /** Why it failed; the card then stays until the next command. */
     @StringRes val error: Int? = null,
-    val errorArg: String? = null,
+    /** How it came to that, for the details. */
+    val report: CommandReport? = null,
 ) {
     val running: Boolean get() = !finished && error == null
 

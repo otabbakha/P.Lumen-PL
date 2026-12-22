@@ -93,13 +93,12 @@ private fun Screen.sendCommand(cmd: Command) {
     lifecycleScope.launch {
         val r = withContext(Dispatchers.IO) { runCatching { repo.send(cmd) }.getOrNull() }
         val msg = when {
-            r == null -> R.string.msg_command_failed
+            r == null -> R.string.cmd_err_connection
             r.ok -> R.string.aa_command_sent
-            r.error == "no_answer" -> R.string.msg_command_no_answer
             r.code == "300" -> R.string.msg_not_supported
-            else -> R.string.msg_command_failed
+            else -> app.plumen.remote.CommandProblem.of(r)?.text ?: R.string.msg_command_not_ready
         }
-        CarToast.makeText(ctx, ctx.getString(msg, r?.code ?: r?.error ?: ""), CarToast.LENGTH_LONG).show()
+        CarToast.makeText(ctx, msg, CarToast.LENGTH_LONG).show()
         // Look again a little later, when the car has had time to act.
         kotlinx.coroutines.delay(20_000)
         withContext(Dispatchers.IO) { runCatching { repo.refresh(force = true, why = app.plumen.core.LogText.COMMAND) } }
