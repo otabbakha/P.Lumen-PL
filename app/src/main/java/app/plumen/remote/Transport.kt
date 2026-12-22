@@ -198,6 +198,13 @@ internal class TokenProvider(
         if (codesToday >= DAILY_CODES) throw CodeLimitException()
         val raw = store.get(SecureStore.OTP_STATE) ?: throw RemoteRejectedException("not set up")
         val state = AppJson.decodeFromString(AuthenticatorState.serializer(), raw)
+        // Codes are made from K1 and the secret; without them they can only be wrong: do not spend one.
+        // K1 comes with the answer to ActionFinalize, encrypted with the local key (Authenticator.synchronise);
+        // the state starts without one, so an activation that worked has always stored it.
+        if (state.k1.isEmpty() || state.secVal.isEmpty()) {
+            markRejected()
+            throw RemoteRejectedException("set-up incomplete: missing ${state.missing.joinToString()}")
+        }
         val made = try {
             authenticator.nextCode(state)
         } catch (e: AuthenticatorRejectedException) {

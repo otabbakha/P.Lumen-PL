@@ -57,6 +57,12 @@ class RemoteControl(
 
     val codesToday: Int get() = tokens.codesToday
 
+    /** For the problem report: whether the set-up kept on this phone is complete; sends nothing. */
+    val setupSummary: String?
+        get() = store.get(SecureStore.OTP_STATE)?.let { raw ->
+            runCatching { AppJson.decodeFromString(AuthenticatorState.serializer(), raw).summary }.getOrDefault("unreadable")
+        }
+
     /** Enrolment steps 1 and 2: remember the customer number and have the SMS code sent. */
     suspend fun requestSms() = withContext(Dispatchers.IO) {
         store.put(SecureStore.CUSTOMER_ID, fetchCustomerId())

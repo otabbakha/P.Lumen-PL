@@ -35,6 +35,20 @@ data class AuthenticatorState(
 ) {
     internal val localKey: ByteArray get() = Crypto.unhex(kma)
 
+    /** Parts of the set-up that the server did not deliver. Names only. */
+    val missing: List<String>
+        get() = listOfNotNull(
+            "id".takeIf { id.isEmpty() },
+            "K0".takeIf { k0.isEmpty() },
+            "K1".takeIf { k1.isEmpty() },
+            "secret".takeIf { secVal.isEmpty() },
+            "secret id".takeIf { sId.isEmpty() || sId == "[]" },
+        )
+
+    /** For the problem report: whether everything is there and how long the keys are, never a value. */
+    val summary: String
+        get() = (if (missing.isEmpty()) "complete" else "missing " + missing.joinToString()) + " (K0 ${k0.length}, K1 ${k1.length}, secret ${secVal.length})"
+
     companion object {
         fun create(pin: String, random: (Int) -> ByteArray = Crypto::randomBytes): AuthenticatorState {
             val deviceId = Crypto.hex(random(8))
@@ -116,7 +130,8 @@ class Authenticator(private val http: OkHttpClient, private val random: (Int) ->
         )
         st = synchronise(st, fin)
         val msN = fin["ms_n"]
-        if (msN.isNullOrEmpty() || msN == "0") return@withContext st
+        // Without a registered secret the set-up would look fine and every code would be refused.
+        if (msN.isNullOrEmpty() || msN == "0") throw AuthenticatorRejectedException("no secret registered")
         // Only one secret is known how to register. With more, every later code would be wrong.
         if (msN != "1") throw AuthenticatorRejectedException("more than one secret")
 
