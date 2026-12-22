@@ -103,6 +103,9 @@ enum class CommandProblem(@StringRes val text: Int, @StringRes val explain: Int)
  */
 @Serializable
 data class CommandReport(val command: Command?, val atMs: Long, val problem: CommandProblem, val steps: List<StepAt>) {
+    /** Kept by an older version, which took an interim answer for a refusal. Nothing failed there. */
+    val onlyInterim: Boolean get() = steps.lastOrNull()?.detail?.removePrefix("code ") in Answers.INTERIM
+
     @get:StringRes val title: Int get() = command?.label ?: R.string.setup_check
 
     @get:StringRes val explain: Int get() = when {

@@ -1,8 +1,15 @@
 package app.plumen.domain
 
+import androidx.annotation.StringRes
+import app.plumen.R
 import kotlinx.serialization.Serializable
 
 enum class Powertrain { ELECTRIC, PLUGIN_HYBRID, COMBUSTION }
+
+enum class CarState(@StringRes val text: Int) {
+    CHARGING(R.string.state_charging), DRIVING(R.string.state_driving), IGNITION_ON(R.string.state_ignition),
+    PLUGGED(R.string.state_plugged), PARKED(R.string.state_parked),
+}
 
 /** One cleaned-up reading of /vehicles/{id}/status with all known corrections applied. */
 @Serializable
@@ -19,6 +26,10 @@ data class VehicleStatus(
     val moving: Boolean = false,
     val movingAt: Long? = null,
     val ignition: String = "",
+    /** The ignition was on in a report that was fresh when it was read; the car drives or stands. */
+    val ignitionOn: Boolean = false,
+    /** Time of the car's latest report, whatever it was about. */
+    val reportedAt: Long? = null,
     val charging: Boolean = false,
     val plugged: Boolean = false,
     val chargingMode: String? = null,
@@ -43,6 +54,21 @@ data class VehicleStatus(
     /** Doors locked as reported; null when the vehicle does not report a lock state (no remote locking). */
     val doorsLocked: Boolean? = null,
 ) {
+    /** On the road: drives, or stands with the ignition on, e.g. at a light. */
+    val inUse: Boolean get() = moving || ignitionOn
+
+    /** What the car does, the same everywhere in the app. A report from the road that is no longer fresh says nothing. */
+    fun state(now: Long = System.currentTimeMillis() / 1000): CarState {
+        val fresh = now - (listOfNotNull(reportedAt, movingAt).maxOrNull() ?: updatedAt ?: fetchedAt) < FRESH
+        return when {
+            charging -> CarState.CHARGING
+            moving && fresh -> CarState.DRIVING
+            plugged -> CarState.PLUGGED
+            ignitionOn && fresh -> CarState.IGNITION_ON
+            else -> CarState.PARKED
+        }
+    }
+
     val rangeTotalKm: Double?
         get() = when (powertrain) {
             Powertrain.ELECTRIC -> rangeElectricKm
@@ -71,5 +97,10 @@ data class VehicleStatus(
         if (s >= target) return null
         if (s >= 100) return null
         return (updatedAt ?: fetchedAt) + (rem * (target - s) / (100 - s)).toLong()
+    }
+
+    companion object {
+        /** Seconds for which a report from the road says what the car does now. */
+        const val FRESH = 900L
     }
 }

@@ -9,14 +9,14 @@ import androidx.security.crypto.MasterKey
  * Encrypted storage for everything secret: OAuth tokens, the remote-control key (inWebo state
  * including the PIN), the MQTT token and the customer id. Backed by the Android Keystore.
  */
-class SecureStore(context: Context) {
-    private val prefs: SharedPreferences = EncryptedSharedPreferences.create(
+class SecureStore internal constructor(private val prefs: SharedPreferences) {
+    constructor(context: Context) : this(EncryptedSharedPreferences.create(
         context,
         "secure",
         MasterKey.Builder(context).setKeyScheme(MasterKey.KeyScheme.AES256_GCM).build(),
         EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
         EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM,
-    )
+    ))
 
     fun get(key: String): String? = prefs.getString(key, null)
     fun put(key: String, value: String?) {

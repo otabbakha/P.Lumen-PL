@@ -10,6 +10,7 @@ import app.plumen.R
 import app.plumen.core.AppLog
 import app.plumen.core.LogEvent
 import app.plumen.core.LogText
+import app.plumen.domain.CarAlerts
 import app.plumen.domain.RawKind
 import app.plumen.data.AppSettings
 import app.plumen.db.Charge
@@ -147,7 +148,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
     /** Active ones first, and those of the last day that are over. */
     val alerts: StateFlow<List<VehicleAlert>> = vehicleId.flatMapLatest { repo.db.alerts().observe(it) }
-        .map { l -> val now = System.currentTimeMillis() / 1000; l.filter { app.plumen.domain.CarAlerts.recent(it, now) } }
+        .map { l -> val now = System.currentTimeMillis() / 1000; l.filter { CarAlerts.recent(it, now) } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     private val _refreshing = MutableStateFlow(false)
@@ -266,7 +267,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 runCatching { repo.refreshWeather(force = true) }
             }
             (700 - (System.currentTimeMillis() - started)).takeIf { it > 0 }?.let { kotlinx.coroutines.delay(it) }
-            if (repo.status.value?.let { it.plugged || it.charging || it.moving } == true) Scheduler.startChargeWatch(getApplication(), 60)
+            if (repo.status.value?.let { it.plugged || it.charging || it.inUse } == true) Scheduler.startChargeWatch(getApplication(), 60)
         } finally { _refreshing.value = false; updateRemoteInfo() }
     }
 
@@ -578,6 +579,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val exempt = plumen.getSystemService(android.os.PowerManager::class.java)?.isIgnoringBatteryOptimizations(plumen.packageName)
             appendLine("Background: battery optimisation ${if (exempt == true) "off" else "on"} · exact alarms ${if (app.plumen.sync.ChargeAlarm.exact(plumen)) "yes" else "no"} · limit ${st.chargeLimit} % · delayed charging ${st.delayedStart ?: "–"}${if (repo.limitHold.value != null) " (held)" else ""}")
             runCatching { kotlinx.coroutines.runBlocking { repo.kv("watch:log:${st.selectedVehicleId}") } }.getOrNull()?.takeIf { it.isNotBlank() }?.let { appendLine("Charge guard:\n  " + it.lines().joinToString("\n  ")) }
+            val part = runCatching { kotlinx.coroutines.runBlocking { listOf(app.plumen.core.LogText.ALERTS, app.plumen.core.LogText.MAINTENANCE).map { repo.kv("part_failed:${it.name}:${st.selectedVehicleId}") } } }.getOrNull()
+            appendLine("Not read: alerts ${part?.get(0)?.ifEmpty { null } ?: "–"} · maintenance ${part?.get(1)?.ifEmpty { null } ?: "–"} · ignition ${s?.ignition?.ifEmpty { null } ?: "–"} · state ${s?.state() ?: "–"}")
             appendLine("Last error: ${repo.lastError.value ?: "–"}")
             // Services of the car's contract (which remote functions it has); no VIN, see the mask below.
             val rights = runCatching { kotlinx.coroutines.runBlocking { repo.kv("raw:rights:${st.selectedVehicleId}") } }.getOrNull()
@@ -752,6 +755,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Why a request to Stellantis failed, as a sentence; never what the server answered. */
     private fun reason(e: Exception): Int = when (e) {
         is app.plumen.api.AuthExpiredException -> R.string.remote_need_login
+        is app.plumen.remote.CodeLimitException -> R.string.setup_no_codes
         is java.io.IOException -> R.string.cmd_err_connection
         else -> R.string.sms_refused
     }

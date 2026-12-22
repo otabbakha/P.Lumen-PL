@@ -23,6 +23,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import kotlinx.coroutines.launch
 import app.plumen.domain.CarAlerts
+import app.plumen.domain.CarState
 import app.plumen.domain.ClimateProgram
 import app.plumen.domain.Programs
 import app.plumen.weather.WeatherClient
@@ -146,10 +147,10 @@ fun VehicleScreen(vm: MainViewModel, again: kotlinx.coroutines.flow.Flow<*>, ope
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     val (dot, state) = when {
                         s == null -> p.dim to stringResource(R.string.state_unknown)
-                        s.charging -> p.blue to stringResource(R.string.state_charging)
-                        s.moving -> p.gold to stringResource(R.string.state_driving)
-                        s.plugged -> p.green to stringResource(R.string.state_plugged)
-                        else -> p.green to stringResource(R.string.state_parked)
+                        else -> s.state().let { st ->
+                            val c = when (st) { CarState.CHARGING -> p.blue; CarState.DRIVING, CarState.IGNITION_ON -> p.gold; else -> p.green }
+                            c to stringResource(st.text)
+                        }
                     }
                     if (!online && !settings.demo) {
                         Icon(Ic.cloudOff, null, tint = p.muted, modifier = Modifier.size(15.dp))
@@ -447,9 +448,11 @@ fun VehicleScreen(vm: MainViewModel, again: kotlinx.coroutines.flow.Flow<*>, ope
             if (alerts.isEmpty()) Txt(stringResource(R.string.no_alerts_today), color = p.muted)
             else SheetCard {
                 alerts.forEach { a ->
-                    val name = CarAlerts.name(a.type)?.let { stringResource(it) } ?: CarAlerts.plain(a.text)
-                    val over = if (a.active) null else stringResource(R.string.alert_over)
-                    row { ListRow(Ic.alert, name, sub = listOfNotNull(a.since?.let { Fmt.dateTime(it) }, over).joinToString(" · ").ifEmpty { null }, chevron = false) }
+                    row {
+                        val name = CarAlerts.name(a.type)?.let { stringResource(it) } ?: CarAlerts.plain(a.text)
+                        val over = if (a.active) null else stringResource(R.string.alert_over)
+                        ListRow(Ic.alert, name, sub = listOfNotNull(a.since?.let { Fmt.dateTime(it) }, over).joinToString(" · ").ifEmpty { null }, chevron = false)
+                    }
                 }
             }
         }
@@ -464,14 +467,7 @@ fun VehicleScreen(vm: MainViewModel, again: kotlinx.coroutines.flow.Flow<*>, ope
 @Composable
 private fun LevelBlock(s: VehicleStatus, limit: Int) {
     val p = P.c
-    val state = stringResource(
-        when {
-            s.charging -> R.string.state_charging
-            s.moving -> R.string.state_driving
-            s.plugged -> R.string.state_plugged
-            else -> R.string.state_parked
-        },
-    )
+    val state = stringResource(s.state().text)
     val temp = s.outsideTemp?.let { Fmt.n(it, 1) to "°C" }
     if (s.powertrain != Powertrain.COMBUSTION && s.soc != null) {
         val color = if (s.charging) p.blue else p.green

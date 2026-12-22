@@ -121,11 +121,7 @@ class StatusScreen(ctx: CarContext) : Screen(ctx) {
         val pane = Pane.Builder()
         if (s == null) pane.setLoading(true) else {
             val limit = repo.settings.value.chargeLimit
-            val state = when {
-                s.charging -> c.getString(R.string.state_charging)
-                s.plugged -> c.getString(R.string.aa_plugged_in)
-                else -> c.getString(R.string.aa_parked)
-            }
+            val state = c.getString(s.state().text)
             pane.addRow(Row.Builder().setTitle(c.getString(R.string.aa_battery))
                 .addText(listOf(Fmt.pct(s.soc), state, if (limit > 0) c.getString(R.string.limit_value, limit) else null).filterNotNull().joinToString(" · "))
                 .setImage(c.icon(R.drawable.ic_q_bolt, if (s.charging) CarColor.GREEN else CarColor.DEFAULT)).build())

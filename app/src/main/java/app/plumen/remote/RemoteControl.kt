@@ -68,17 +68,25 @@ class RemoteControl(
 
     /** Enrolment steps 1 and 2: remember the customer number and have the SMS code sent. */
     suspend fun requestSms() = withContext(Dispatchers.IO) {
+        requireCode()
         store.put(SecureStore.CUSTOMER_ID, fetchCustomerId())
         api.requestSmsCode()
     }
 
     /**
-     * Enrolment steps 3–5. Throws [AuthenticatorRejectedException] when the SMS code or the PIN is
+     * A new set-up needs a one-time code for its first access. Without one left today it would only
+     * replace an access that may still work.
+     */
+    private fun requireCode() { if (codesToday >= TokenProvider.DAILY_CODES) throw CodeLimitException() }
+
+    /**
+     * Enrolment steps 3–5. Throws [CodeLimitException] before anything is changed when no one-time code is left today, and [AuthenticatorRejectedException] when the SMS code or the PIN is
      * refused; an earlier set-up then stays as it was. [check] has to follow.
      */
     suspend fun activate(sms: String, pin: String) {
         if (!SMS_PATTERN.matches(sms) || !PIN_PATTERN.matches(pin)) throw AuthenticatorRejectedException("format", AuthenticatorRejectedException.Reason.WRONG)
         mutex.withLock {
+            requireCode()
             withContext(Dispatchers.IO) {
                 if (store.get(SecureStore.CUSTOMER_ID) == null) store.put(SecureStore.CUSTOMER_ID, fetchCustomerId())
                 val state = authenticator.activate(sms, pin)

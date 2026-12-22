@@ -10,6 +10,7 @@
     <string name="state_unknown">Noch keine Daten</string>
     <string name="state_charging">Lädt</string>
     <string name="state_driving">Fährt</string>
+    <string name="state_ignition">Zündung an</string>
     <string name="state_plugged">Angesteckt</string>
     <string name="state_parked">Geparkt</string>
     <string name="not_plugged">Nicht angesteckt</string>
@@ -517,8 +518,6 @@
     <string name="aa_range">Reichweite</string>
     <string name="aa_full_in">Bis zum Limit geladen in</string>
     <string name="aa_outside">Außen</string>
-    <string name="aa_plugged_in">Angesteckt</string>
-    <string name="aa_parked">Geparkt</string>
     <string name="aa_start_charging">Laden starten</string>
     <string name="aa_stop_charging">Laden stoppen</string>
     <string name="aa_climate_on">Klima an</string>
@@ -870,6 +869,7 @@
     <string name="setup_wrong">Der SMS-Code oder die PIN stimmt nicht.</string>
     <string name="setup_refused">Aktiviert, aber Stellantis hat die Verbindung der App abgelehnt.</string>
     <string name="setup_no_connection">Aktiviert, aber es gibt keine Verbindung zum Stellantis-Dienst.</string>
+    <string name="setup_no_codes">Alle 6 Einmal-Codes für heute sind verbraucht. Du kannst das morgen einrichten. Es wurde nichts geändert.</string>
     <string name="setup_limit">Aktiviert, aber das Tageslimit ist erreicht. Morgen wieder möglich.</string>
     <string name="setup_check">Verbindungsprüfung</string>
     <string name="rep_activated">Aktiviert</string>

@@ -466,8 +466,8 @@ class Repository(
             if (vehicle == null) refreshVehicles()
             val raw = api.status(vehicleId)
             val s = settings.value
-            val new = StatusParser.parse(raw, now, s.kwhCorrection, s.batteryKwh.takeIf { it > 0 })
             val prev = _status.value
+            val new = StatusParser.parse(raw, now, s.kwhCorrection, s.batteryKwh.takeIf { it > 0 }, prev)
             val changed = keepRaw(RawKind.STATUS, vehicleId, raw, now)
             putKv("status:$vehicleId", AppJson.encodeToString(VehicleStatus.serializer(), new))
             _status.value = new
@@ -476,7 +476,7 @@ class Repository(
             _lastError.value = null
             runCatching { recordSoc(new, raw, now) }
             trackCharging(prev, new, now)
-            if (prev?.moving == true && !new.moving) putKv("park_at:$vehicleId", now.toString())
+            if (prev?.inUse == true && !new.inUse) putKv("park_at:$vehicleId", now.toString())
             runCatching { rightsIfStale() }
             Live.after(ctx, this, prev, new, now)
             if (force || now - (kv("maint_at:$vehicleId")?.toLongOrNull() ?: 0) > 6 * 3600) part(LogText.MAINTENANCE) { refreshMaintenance(now) }
@@ -510,9 +510,16 @@ class Repository(
 
     /** One of the smaller requests; the rest of the fetch goes on without it. */
     private suspend fun part(what: LogText, block: suspend () -> Unit) {
-        try { block() }
-        catch (e: kotlinx.coroutines.CancellationException) { throw e }
-        catch (e: Exception) { AppLog.add(LogEvent.PART_FAILED, what.arg, AppLog.reason(e)) }
+        val key = "part_failed:${what.name}:$vehicleId"
+        try {
+            block()
+            if (!kv(key).isNullOrEmpty()) putKv(key, "")
+        } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+        catch (e: Exception) {
+            AppLog.add(LogEvent.PART_FAILED, what.arg, AppLog.reason(e))
+            // For the problem report; only the kind of error, its text could name the car.
+            putKv(key, (e as? app.plumen.api.ApiException)?.let { "HTTP ${it.code}" } ?: e.javaClass.simpleName)
+        }
     }
 
     private fun logStatus(s: VehicleStatus, raw: JsonElement, changed: Boolean) {
@@ -880,7 +887,7 @@ class Repository(
         if (fresh == null) return@withLock if (connected) WatchNext(180, now + 900) else parked?.let { WatchNext(it - now, it) }
         var w = watch() ?: ChargeWatchState(startedAt = now)
         restoreAfterLimit(s, w, now)
-        if (s.moving) return@withLock WatchNext(60, now + 900)
+        if (s.inUse) return@withLock WatchNext(60, now + 900)
         if (!connected) {
             // Parked: look again for the cable, and for the last trip until the history has it complete.
             val recheck = kv("import_recheck:$vehicleId")?.toLongOrNull()?.takeIf { it > now }
@@ -1103,7 +1110,9 @@ class Repository(
     }
 
     private suspend fun loadFault() {
-        _commandFault.value = kv(FAULT)?.takeIf { it.isNotEmpty() }?.let { runCatching { AppJson.decodeFromString(CommandReport.serializer(), it) }.getOrNull() }
+        val f = kv(FAULT)?.takeIf { it.isNotEmpty() }?.let { runCatching { AppJson.decodeFromString(CommandReport.serializer(), it) }.getOrNull() }
+        if (f?.onlyInterim == true) putKv(FAULT, "")
+        _commandFault.value = f?.takeIf { !it.onlyInterim }
     }
 
     // ---------------- key/value helpers ----------------

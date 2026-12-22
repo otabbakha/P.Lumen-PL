@@ -47,18 +47,4 @@ class CarAlertsTest {
         assertEquals("Some new fault", CarAlerts.plain("someNewFault"))
         assertEquals("Fehler in der Feststellbremse", CarAlerts.plain("Fehler in der Feststellbremse"))
     }
-
-    @Test fun driving() {
-        fun d(moving: Boolean, movingAt: Long?, ignition: String, reportedAt: Long?, connected: Boolean = false) =
-            StatusParser.driving(moving, movingAt, ignition, reportedAt, connected, now)
-        assertTrue(d(true, now - 60, "StartUp", now))
-        // On the motorway "moving" may keep the time of the start.
-        assertTrue(d(true, now - 3600, "StartUp", now - 60))
-        // At a red light.
-        assertTrue(d(false, now - 60, "StartUp", now - 60))
-        assertFalse(d(true, now - 60, "Stop", now))
-        assertFalse(d(true, now - 3600, "StartUp", now - 3600))
-        assertFalse(d(true, now - 3600, "", now))
-        assertFalse(d(true, now - 60, "StartUp", now, connected = true))
-    }
 }

@@ -45,6 +45,7 @@ import app.plumen.R
 import app.plumen.domain.ChargeCalc
 import app.plumen.core.AppJson
 import app.plumen.domain.Powertrain
+import app.plumen.domain.CarState
 import app.plumen.domain.VehicleStatus
 import app.plumen.quick.QuickCommand
 import app.plumen.remote.Command
@@ -57,7 +58,7 @@ import kotlinx.coroutines.withContext
 private data class WidgetData(
     val name: String, val soc: Int?, val rangeKm: Double?, val limit: Int, val electric: Boolean,
     val charging: Boolean, val plugged: Boolean, val climate: Boolean, val updatedAt: Long?, val fullAt: Long?, val lockCommands: Boolean,
-    val hasLimit: Boolean, val car: android.graphics.Bitmap?, val kw: Double?,
+    val hasLimit: Boolean, val car: android.graphics.Bitmap?, val kw: Double?, val state: CarState,
 )
 
 private suspend fun load(ctx: Context): WidgetData {
@@ -81,7 +82,7 @@ private suspend fun load(ctx: Context): WidgetData {
         rangeKm = s?.rangeTotalKm, limit = limit, electric = s?.powertrain != Powertrain.COMBUSTION,
         charging = s?.charging == true, plugged = s?.plugged == true, climate = s?.preconditioning == true,
         updatedAt = s?.updatedAt ?: s?.fetchedAt, fullAt = s?.reachAt(limit), lockCommands = st.lockMode.onCommands,
-        hasLimit = st.chargeLimit > 0, car = car, kw = kw,
+        hasLimit = st.chargeLimit > 0, car = car, kw = kw, state = s?.state() ?: CarState.PARKED,
     )
 }
 
@@ -120,11 +121,7 @@ private fun Big(d: WidgetData, size: Int) = Row(verticalAlignment = Alignment.Bo
 
 @Composable
 private fun StateLine(ctx: Context, d: WidgetData) {
-    val state = when {
-        d.charging -> ctx.getString(R.string.state_charging)
-        d.plugged -> ctx.getString(R.string.state_plugged)
-        else -> ctx.getString(R.string.state_parked)
-    }
+    val state = ctx.getString(d.state.text)
     val parts = listOfNotNull(state, if (d.charging) d.fullAt?.let { ctx.getString(R.string.full_at_short, Fmt.time(it)) } else Fmt.ago(d.updatedAt))
     Text(parts.joinToString(" · "), style = TextStyle(color = Muted, fontSize = 12.sp), maxLines = 1)
 }
