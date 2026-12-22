@@ -954,6 +954,14 @@ class Repository(
         WatchNext(step.delaySec, step.alarmAt, awaitCar = step.act != ChargeGuard.Act.NONE)
     }
 
+    /** Shows a new charge limit at once, and lets the guard plan its next check with it. */
+    suspend fun chargingSettingsChanged(limit: Boolean) {
+        val s = _status.value ?: return
+        if (demo) return
+        Live.again(ctx, this, s, System.currentTimeMillis() / 1000)
+        if (limit && (s.plugged || s.charging)) Scheduler.chargeWatchNow(ctx)
+    }
+
     private fun notifyStopped(soc: Double, limit: Int) = Notifier.show(ctx, Notifier.CH_CHARGING, 30,
         ctx.getString(R.string.notif_limit_title, soc.toInt()), ctx.getString(R.string.notif_limit_text, limit))
 

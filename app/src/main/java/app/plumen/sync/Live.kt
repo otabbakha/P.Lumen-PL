@@ -41,6 +41,12 @@ object Live {
         runCatching { Widgets.updateAll(ctx) }
     }
 
+    /** The same reading again after the user changed a setting that the notification or the widgets show. */
+    suspend fun again(ctx: Context, repo: Repository, s: VehicleStatus, now: Long) {
+        runCatching { charging(ctx, repo, null, s, now) }
+        runCatching { Widgets.updateAll(ctx) }
+    }
+
     // ---------------- live charging ----------------
 
     private suspend fun charging(ctx: Context, repo: Repository, prev: VehicleStatus?, new: VehicleStatus, now: Long) {
@@ -82,7 +88,8 @@ object Live {
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(title)
             .setContentText(parts.joinToString(" · ").ifEmpty { ctx.getString(R.string.live_target, limit) })
-            .setSubText(ctx.getString(R.string.live_target, limit))
+            // Only beside other values; without any, the text itself is the target.
+            .setSubText(if (parts.isEmpty()) null else ctx.getString(R.string.live_target, limit))
             .setProgress(100, soc, false)
             .setOngoing(true)
             .setOnlyAlertOnce(true)

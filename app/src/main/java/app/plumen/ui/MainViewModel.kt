@@ -860,7 +860,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         } catch (e: Exception) { say(R.string.msg_failed, e.message) } finally { _refreshing.value = false }
     }
 
-    fun update(block: (AppSettings) -> AppSettings) = repo.settings.update(block)
+    fun update(block: (AppSettings) -> AppSettings) {
+        val before = repo.settings.value
+        repo.settings.update(block)
+        val after = repo.settings.value
+        if (before.chargeLimit != after.chargeLimit || before.liveCharging != after.liveCharging)
+            viewModelScope.launch { repo.chargingSettingsChanged(limit = before.chargeLimit != after.chargeLimit) }
+    }
 
     /** Home, Work and own places for the map (Settings › Map › My places). */
     val places: StateFlow<List<app.plumen.domain.MyPlace>> = repo.places
