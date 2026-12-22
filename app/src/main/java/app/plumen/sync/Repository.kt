@@ -20,6 +20,7 @@ import app.plumen.data.Settings
 import app.plumen.db.AppDatabase
 import app.plumen.db.Charge
 import app.plumen.db.KeyValue
+import app.plumen.db.Trip
 import app.plumen.db.VehicleAlert
 import app.plumen.domain.ChargeDedupe
 import app.plumen.domain.DemoData
@@ -305,13 +306,23 @@ class Repository(
             runCatching { recordSoc(new, raw, now); estimateTrips(now) }
             new
         } catch (e: AuthExpiredException) {
+            markSync(false)
             _loginState.value = LoginState.EXPIRED
             if (settings.value.notifyAlerts) Notifier.show(ctx, Notifier.CH_ALERTS, 10, ctx.getString(R.string.notif_reconnect_title), ctx.getString(R.string.notif_reconnect_text))
             null
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
+            markSync(false)
             _lastError.value = e.message
             null
         }
+    }
+
+    /** Remembers for the 7-day view whether reading from the cloud worked today. */
+    private suspend fun markSync(ok: Boolean) {
+        val key = "raw:sync:$vehicleId"
+        runCatching { putKv(key, app.plumen.domain.SyncDays.mark(kv(key), Stats.date(System.currentTimeMillis() / 1000), ok)) }
     }
 
     /** Keeps the battery level of each reading (only on the phone, 7 days) for [estimateTrips]. */
@@ -351,20 +362,65 @@ class Repository(
         // Reach back to the oldest recent trip that still lacks its consumption (at most 48 h).
         val gap = db.trips().since(vehicleId, now - TripImporter.FILL_WINDOW_SEC).firstOrNull { TripImporter.hasGaps(it) }
         val since = TripImporter.importSince(now, days, lastImport, fillAll, gap?.startTs)
-        val remembered = kv("kwh_corrected:$vehicleId")?.toBooleanStrictOrNull() ?: _status.value?.takeIf { it.energyCapacityKwh != null }?.kwhCorrected
-        val factor = StatusParser.tripFactor(settings.value.kwhCorrection, remembered)
+        val factor = tripFactor()
         val vid = vehicleId
         val raw = mutableListOf<JsonElement>()
         val r = try {
-            TripImporter(api, db.trips()).import(vid, since, factor, fillAll, now) { raw += it }
+            TripImporter(api, db.trips()).import(vid, since, factor, fillAll, now) { raw += it }.also { markSync(true) }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            markSync(false)
+            throw e
         } finally {
             // What was read is kept too when a later page failed.
             if (raw.isNotEmpty()) runCatching { putKv("raw:trips:$vid", app.plumen.domain.TripRawLog.add(kv("raw:trips:$vid"), raw, now)) }
         }
+        if (r.filled > 0) runCatching { app.plumen.domain.ManualSoc.reshare(db.trips().all(vid), capacityKwh).forEach { db.trips().update(it) } }
         runCatching { estimateTrips(now) }
         putKv("import_at:$vehicleId", now.toString())
         putKv("import_result:$vehicleId", "${r.seen} read, ${r.added} added, ${r.filled} filled, ${r.extended} extended, ${r.timesFixed} times fixed, skipped ${r.skipped}, possible doubles ${r.possibleDoubles}, energy without correction ${r.uncorrected}, factor $factor" + if (r.pageLimitReached) ", page limit reached (older trips not read)" else "")
         return r
+    }
+
+    /** The whole trip history, asked for by the user. Not at the same time as a poll or [cleanDoubles]. */
+    suspend fun importHistory(): ImportResult? = lock.withLock { importTrips(days = 400, fillAll = true) }
+
+    /** The factor for energy values of the trip history (see StatusParser). */
+    suspend fun tripFactor(): Double {
+        val remembered = kv("kwh_corrected:$vehicleId")?.toBooleanStrictOrNull() ?: _status.value?.takeIf { it.energyCapacityKwh != null }?.kwhCorrected
+        return StatusParser.tripFactor(settings.value.kwhCorrection, remembered)
+    }
+
+    /** Battery levels typed in by the user for the trips [ids] (one shown trip); null hands them back to the app. */
+    suspend fun setTripSoc(ids: List<Long>, levels: Pair<Double, Double>?) {
+        db.withTransaction {
+            val trips = db.trips().byIds(ids)
+            if (trips.isEmpty()) return@withTransaction
+            val next = if (levels == null) app.plumen.domain.ManualSoc.clear(trips) else app.plumen.domain.ManualSoc.set(trips, levels.first, levels.second, capacityKwh)
+            next.forEach { db.trips().update(it) }
+        }
+        if (levels == null) runCatching { estimateTrips() }
+    }
+
+    /**
+     * Removes the doubles of [plan], which was made from [trips] (all trips of the vehicle), all or
+     * nothing. Returns false without changing anything when the trips changed in the meantime.
+     */
+    suspend fun cleanDoubles(vid: String, trips: List<Trip>, plan: app.plumen.domain.TripCleanup.Plan): Boolean = lock.withLock {
+        val done = db.withTransaction {
+            if (db.trips().all(vid).toSet() != trips.toSet()) return@withTransaction false
+            plan.update.forEach { db.trips().update(it) }
+            plan.delete.map { it.id }.chunked(500).forEach { db.trips().deleteByIds(it) }
+            // The line of the last import shows what is left.
+            db.kv().get("import_result:$vid")?.let { r ->
+                val n = app.plumen.domain.TripCleanup.plan(db.trips().all(vid)).doubles
+                putKv("import_result:$vid", r.replace(Regex("possible doubles \\d+"), "possible doubles $n"))
+            }
+            true
+        }
+        if (done) runCatching { estimateTrips() }
+        done
     }
 
     private suspend fun refreshMaintenance(now: Long) {

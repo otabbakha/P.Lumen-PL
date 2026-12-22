@@ -1,8 +1,12 @@
 package app.plumen.data
 
+import android.content.ContentValues
 import android.content.Context
 import android.net.Uri
+import android.os.Build
 import android.provider.DocumentsContract
+import android.provider.MediaStore
+import android.provider.OpenableColumns
 import androidx.room.withTransaction
 import app.plumen.BuildConfig
 import app.plumen.core.AppJson
@@ -21,6 +25,7 @@ import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.longOrNull
+import java.io.File
 import java.io.IOException
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -44,6 +49,7 @@ private data class BackupFile(
 )
 
 private const val FORMAT = "plumen-backup"
+private const val MIME = "application/octet-stream"
 
 /**
  * One-file backup (.plumen, gzip-compressed JSON) of trips, charges, cached vehicle data and all
@@ -70,7 +76,9 @@ class Backup(private val ctx: Context, private val db: AppDatabase, private val 
         "p-lumen-" + SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).format(Date(now)) + ".plumen"
 
     /** Writes a backup to [uri] (a document the user picked) and returns its summary. */
-    suspend fun write(uri: Uri): BackupInfo = withContext(Dispatchers.IO) {
+    suspend fun write(uri: Uri): BackupInfo = info(writeFile(uri))
+
+    private suspend fun writeFile(uri: Uri): BackupFile = withContext(Dispatchers.IO) {
         val dao = db.backup()
         val file = BackupFile(
             created = System.currentTimeMillis() / 1000,
@@ -84,16 +92,56 @@ class Backup(private val ctx: Context, private val db: AppDatabase, private val 
         val out = ctx.contentResolver.openOutputStream(uri, "wt") ?: throw IOException("open")
         GZIPOutputStream(out).use { it.write(text.toByteArray()) }
         last = file.created
-        info(file)
+        file
+    }
+
+    /** A backup that was read back after writing: [trips] are really in it. [name] with its folder, to find it again. */
+    data class SafeCopy(val name: String, val created: Long, val trips: Set<Trip>)
+
+    /**
+     * Writes a backup before trips are deleted, without asking for a place: into the backup folder
+     * if one is chosen and usable, otherwise into the phone's Downloads. Throws unless the file
+     * could be read again and holds every trip.
+     */
+    suspend fun writeSafe(): SafeCopy = withContext(Dispatchers.IO) {
+        val name = "p-lumen-" + SimpleDateFormat("yyyy-MM-dd-HHmmss", Locale.ROOT).format(Date()) + ".plumen"
+        folder?.let { f -> runCatching { safeCopy(create(Uri.parse(f), name), name, folderName) }.getOrNull() } ?: safeCopy(downloads(name), name, "Download")
+    }
+
+    private suspend fun safeCopy(uri: Uri, name: String, place: String?): SafeCopy {
+        try {
+            val written = writeFile(uri)
+            val copy = read(uri)
+            if (copy.trips.size != written.trips.size || copy.trips.toSet() != written.trips.toSet()) throw IOException("backup incomplete")
+            return SafeCopy(listOfNotNull(place, displayName(uri) ?: name).joinToString("/"), written.created, copy.trips.toSet())
+        } catch (e: Exception) {
+            // No half backup is left behind.
+            runCatching { if (DocumentsContract.isDocumentUri(ctx, uri)) DocumentsContract.deleteDocument(ctx.contentResolver, uri) else ctx.contentResolver.delete(uri, null, null) }
+            throw e
+        }
+    }
+
+    /** A new file in Downloads; before Android 10 (no access without permission) in the app's own folder on the shared storage. */
+    private fun downloads(name: String): Uri {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return Uri.fromFile(File(ctx.getExternalFilesDir(null) ?: throw IOException("storage"), name))
+        val v = ContentValues().apply {
+            put(MediaStore.Downloads.DISPLAY_NAME, name)
+            put(MediaStore.Downloads.MIME_TYPE, MIME)
+        }
+        return ctx.contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v) ?: throw IOException("create")
+    }
+
+    private fun displayName(uri: Uri): String? = runCatching {
+        ctx.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c -> if (c.moveToFirst()) c.getString(0) else null }
+    }.getOrNull()
+
+    private fun create(tree: Uri, name: String): Uri {
+        val parent = DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
+        return DocumentsContract.createDocument(ctx.contentResolver, parent, MIME, name) ?: throw IOException("create")
     }
 
     /** Creates a new backup file in the folder [tree] (picked once for automatic backups). */
-    suspend fun writeToFolder(tree: Uri): BackupInfo = withContext(Dispatchers.IO) {
-        val parent = DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
-        val doc = DocumentsContract.createDocument(ctx.contentResolver, parent, "application/octet-stream", fileName())
-            ?: throw IOException("create")
-        write(doc)
-    }
+    suspend fun writeToFolder(tree: Uri): BackupInfo = withContext(Dispatchers.IO) { write(create(tree, fileName())) }
 
     /** Reads the summary of a backup without changing anything. */
     suspend fun peek(uri: Uri): BackupInfo = withContext(Dispatchers.IO) { info(read(uri)) }

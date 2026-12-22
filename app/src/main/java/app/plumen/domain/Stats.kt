@@ -24,6 +24,10 @@ data class TripGroup(val trips: List<Trip>) {
     val lPer100: Double? get() = per100(trips.filter { it.fuelL != null }) { it.fuelL!! }
     /** At least one energy value in it was calculated from the battery level (shown with "≈"). */
     val kwhEstimated: Boolean get() = trips.any { it.kwh != null && it.kwhEstimated }
+    /** At least one trip in it has no measured electric energy. */
+    val kwhOpen: Boolean get() = trips.any { !ManualSoc.measured(it) }
+    /** The user typed in the battery levels. */
+    val socManual: Boolean get() = trips.any { it.socEntry != null }
     val drivingSec get() = trips.sumOf { it.durationSec }
     val startSoc get() = trips.first().startSoc
     val endSoc get() = trips.last().endSoc

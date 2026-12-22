@@ -75,7 +75,7 @@ import java.time.temporal.IsoFields
 private enum class CycleSpan { WEEKS, MONTHS, YEAR }
 
 @Composable
-fun StatsScreen(vm: MainViewModel) {
+fun StatsScreen(vm: MainViewModel, again: kotlinx.coroutines.flow.Flow<*>) {
     val p = P.c
     val trips by vm.trips.collectAsStateWithLifecycle()
     val charges by vm.charges.collectAsStateWithLifecycle()
@@ -92,7 +92,9 @@ fun StatsScreen(vm: MainViewModel) {
     val cap = vm.repo.capacityKwh
     val now = System.currentTimeMillis() / 1000
 
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 8.dp)) {
+    val scroll = rememberScrollState()
+    app.plumen.ui.ScrollUpOn(again, scroll)
+    Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(horizontal = 8.dp)) {
         Txt(stringResource(R.string.tab_stats), size = 26, weight = FontWeight.SemiBold, modifier = Modifier.padding(top = 22.dp, bottom = 14.dp))
 
         // ---- since last charge / refuel

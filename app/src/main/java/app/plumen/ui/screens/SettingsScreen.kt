@@ -11,9 +11,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.graphics.graphicsLayer
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.launch
-import android.content.ClipData
-import android.content.ClipboardManager
-import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings as AndroidSettings
@@ -92,12 +89,14 @@ import app.plumen.data.PlugFilter
 import coil.compose.AsyncImage
 import java.io.File
 
-enum class SettingsPage(val title: Int) {
+/** [parent]: the page that going back leads to (null = the menu). */
+enum class SettingsPage(val title: Int, val parent: SettingsPage? = null) {
     CONNECTION(R.string.set_connection), REMOTE(R.string.set_remote), CLOUD(R.string.set_cloud),
     VEHICLE(R.string.set_vehicle), WEATHER(R.string.weather), PRICES(R.string.set_prices), BATTERY(R.string.set_battery),
     NOTIFICATIONS(R.string.set_notifications), APP(R.string.set_app), UPDATES(R.string.set_updates), ABOUT(R.string.set_about),
     BACKUP(R.string.set_backup), SECURITY(R.string.set_security), ANDROID_AUTO(R.string.set_android_auto),
     PLACES(R.string.set_places),
+    CLOUD_TRIPS(R.string.tab_trips, CLOUD),
 }
 
 /**
@@ -107,15 +106,24 @@ enum class SettingsPage(val title: Int) {
  * slides it in from the right.
  */
 @Composable
-fun SettingsScreen(vm: MainViewModel, page: SettingsPage?, active: Boolean, navigate: (SettingsPage?) -> Unit) {
+fun SettingsScreen(vm: MainViewModel, page: SettingsPage?, active: Boolean, again: kotlinx.coroutines.flow.Flow<*>, navigate: (SettingsPage?) -> Unit) {
     val p = P.c
     val scope = rememberCoroutineScope()
     var shown by remember { mutableStateOf(page) }
     val slide = remember { Animatable(if (page != null) 0f else 1f) }   // 0 = page fully shown, 1 = slid away
     var dir by remember { mutableFloatStateOf(1f) }                     // +1 slides to the right, -1 to the left
     val menuScroll = rememberScrollState()
+    app.plumen.ui.ScrollUpOn(again, menuScroll)
+    // A page keeps its position while one of its own sub-pages is open.
+    val scrolls = remember { mutableMapOf<SettingsPage, androidx.compose.foundation.ScrollState>() }
     LaunchedEffect(page) {
-        if (page != null) {
+        if (page != null && shown?.parent == page) {
+            // Back from a sub-page: it slides away and its parent already stands behind it.
+            slide.animateTo(1f, tween(260, easing = FastOutSlowInEasing))
+            scrolls.remove(shown)
+            shown = page
+            slide.snapTo(0f)
+        } else if (page != null) {
             if (shown != page || slide.value > 0f) {
                 shown = page; dir = 1f
                 slide.snapTo(1f)
@@ -124,6 +132,7 @@ fun SettingsScreen(vm: MainViewModel, page: SettingsPage?, active: Boolean, navi
         } else if (shown != null) {
             slide.animateTo(1f, tween(260, easing = FastOutSlowInEasing))
             shown = null
+            scrolls.clear()
         }
     }
     PredictiveBackHandler(enabled = active && page != null) { events ->
@@ -132,7 +141,7 @@ fun SettingsScreen(vm: MainViewModel, page: SettingsPage?, active: Boolean, navi
                 dir = if (e.swipeEdge == BackEventCompat.EDGE_RIGHT) -1f else 1f
                 slide.snapTo(e.progress * 0.85f)
             }
-            navigate(null)
+            navigate(page?.parent)
         } catch (e: CancellationException) {
             scope.launch { slide.animateTo(0f, tween(220, easing = FastOutSlowInEasing)) }
             throw e
@@ -143,7 +152,16 @@ fun SettingsScreen(vm: MainViewModel, page: SettingsPage?, active: Boolean, navi
         val w = constraints.maxWidth.toFloat()
         val k = slide.value
         val current = shown
-        if (current == null || k > 0f) {
+        // On the way to the menu itself (tab tapped again) the menu stands behind.
+        val behind = current?.parent?.takeIf { page != null }
+        if (behind != null) {
+            // Under a sub-page: always composed, so nothing blinks when it becomes the page itself.
+            Column(
+                Modifier.fillMaxSize()
+                    .graphicsLayer { translationX = -dir * (1f - k) * w * 0.22f; alpha = if (k > 0f) 0.55f + 0.45f * k else 0f }
+                    .verticalScroll(scrolls.getOrPut(behind) { androidx.compose.foundation.ScrollState(0) }).padding(horizontal = 8.dp),
+            ) { PageContent(vm, behind, navigate) }
+        } else if (current == null || k > 0f) {
             // the previous page (menu), waiting behind with a little parallax
             Column(
                 Modifier.fillMaxSize()
@@ -167,34 +185,39 @@ fun SettingsScreen(vm: MainViewModel, page: SettingsPage?, active: Boolean, navi
                         shadowElevation = if (k > 0f) 16.dp.toPx() else 0f
                     }
                     .background(p.background)
-                    .verticalScroll(rememberScrollState()).padding(horizontal = 8.dp),
-            ) {
-                Row(Modifier.padding(top = 18.dp, bottom = 14.dp).clickable { navigate(null) }, verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Ic.back, stringResource(R.string.back), tint = p.muted, modifier = Modifier.size(24.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Txt(stringResource(current.title), size = 22, weight = FontWeight.SemiBold)
-                }
-                when (current) {
-                    SettingsPage.CONNECTION -> ConnectionPage(vm)
-                    SettingsPage.REMOTE -> RemotePage(vm)
-                    SettingsPage.CLOUD -> CloudPage(vm)
-                    SettingsPage.VEHICLE -> VehiclePage(vm)
-                    SettingsPage.WEATHER -> { val st by vm.settings.collectAsStateWithLifecycle(); WeatherSettings(vm, st) }
-                    SettingsPage.PRICES -> PricesPage(vm) { navigate(it) }
-                    SettingsPage.BATTERY -> BatteryPage(vm)
-                    SettingsPage.NOTIFICATIONS -> NotificationsPage(vm)
-                    SettingsPage.APP -> AppPage(vm)
-                    SettingsPage.UPDATES -> UpdatesPage(vm)
-                    SettingsPage.ABOUT -> AboutPage(vm)
-                    SettingsPage.BACKUP -> BackupPage(vm)
-                    SettingsPage.SECURITY -> SecurityPage(vm)
-                    SettingsPage.ANDROID_AUTO -> AndroidAutoPage(vm) { navigate(it) }
-                    SettingsPage.PLACES -> PlacesPage(vm)
-                }
-                BottomBarSpace()
-            }
+                    .verticalScroll(scrolls.getOrPut(current) { androidx.compose.foundation.ScrollState(0) }).padding(horizontal = 8.dp),
+            ) { PageContent(vm, current, navigate) }
         }
     }
+}
+
+@Composable
+private fun PageContent(vm: MainViewModel, current: SettingsPage, navigate: (SettingsPage?) -> Unit) {
+    val p = P.c
+    Row(Modifier.padding(top = 18.dp, bottom = 14.dp).clickable { navigate(current.parent) }, verticalAlignment = Alignment.CenterVertically) {
+        Icon(Ic.back, stringResource(R.string.back), tint = p.muted, modifier = Modifier.size(24.dp))
+        Spacer(Modifier.width(8.dp))
+        Txt(stringResource(current.title), size = 22, weight = FontWeight.SemiBold)
+    }
+    when (current) {
+        SettingsPage.CONNECTION -> ConnectionPage(vm)
+        SettingsPage.REMOTE -> RemotePage(vm)
+        SettingsPage.CLOUD -> CloudPage(vm) { navigate(it) }
+        SettingsPage.CLOUD_TRIPS -> RawTripsPage(vm)
+        SettingsPage.VEHICLE -> VehiclePage(vm)
+        SettingsPage.WEATHER -> { val st by vm.settings.collectAsStateWithLifecycle(); WeatherSettings(vm, st) }
+        SettingsPage.PRICES -> PricesPage(vm) { navigate(it) }
+        SettingsPage.BATTERY -> BatteryPage(vm)
+        SettingsPage.NOTIFICATIONS -> NotificationsPage(vm)
+        SettingsPage.APP -> AppPage(vm)
+        SettingsPage.UPDATES -> UpdatesPage(vm)
+        SettingsPage.ABOUT -> AboutPage(vm)
+        SettingsPage.BACKUP -> BackupPage(vm)
+        SettingsPage.SECURITY -> SecurityPage(vm)
+        SettingsPage.ANDROID_AUTO -> AndroidAutoPage(vm) { navigate(it) }
+        SettingsPage.PLACES -> PlacesPage(vm)
+    }
+    BottomBarSpace()
 }
 
 @Composable
@@ -409,7 +432,7 @@ private fun RemotePage(vm: MainViewModel) {
 // ---------------- cloud data (raw API answers) ----------------
 
 @Composable
-private fun CloudPage(vm: MainViewModel) {
+private fun CloudPage(vm: MainViewModel, open: (SettingsPage) -> Unit) {
     val p = P.c
     val ctx = LocalContext.current
     val s by vm.settings.collectAsStateWithLifecycle()
@@ -427,23 +450,35 @@ private fun CloudPage(vm: MainViewModel) {
 
     Txt(stringResource(R.string.cloud_explain), size = 13, color = p.muted)
     Spacer(Modifier.height(12.dp))
+    RawDays(vm) { open(SettingsPage.CLOUD_TRIPS) }
     Card(padding = 8.dp) {
         keys.forEachIndexed { i, (label, key) ->
             if (i > 0) Divider()
             ListRow(Ic.cloud, stringResource(label), value = if (shown?.first == key) stringResource(R.string.selected) else null) { loadKey = key }
+            if (i == 0) {
+                Divider()
+                ListRow(Ic.cloud, stringResource(R.string.tab_trips)) { vm.rawDayOnly.value = false; open(SettingsPage.CLOUD_TRIPS) }
+            }
         }
     }
     Spacer(Modifier.height(12.dp))
-    PButton(stringResource(R.string.import_history), Modifier.fillMaxWidth(), icon = Ic.download) { vm.importTrips() }
+    val importing by vm.refreshing.collectAsStateWithLifecycle()
+    PButton(stringResource(R.string.import_history), Modifier.fillMaxWidth(), icon = Ic.download, enabled = !importing) { vm.importTrips() }
+    // Only while there is something it can remove.
+    val trips by vm.trips.collectAsStateWithLifecycle()
+    val doubles = remember(trips) { app.plumen.domain.TripCleanup.plan(trips).delete.size }
+    if (doubles > 0) {
+        Spacer(Modifier.height(10.dp))
+        PButton(stringResource(R.string.dup_title) + " · " + doubles, Modifier.fillMaxWidth(), icon = Ic.layers, enabled = !importing) { vm.startCleanup() }
+    }
+    val cleanup by vm.cleanup.collectAsStateWithLifecycle()
+    cleanup?.let { CleanupSheet(it, vm) }
     shown?.let { (key, value) ->
         Spacer(Modifier.height(12.dp))
         Card {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Txt(key, size = 12, color = p.dim, modifier = Modifier.weight(1f))
-                Icon(Ic.copy, stringResource(R.string.copy), tint = p.muted, modifier = Modifier.size(22.dp).clickable {
-                    val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                    cm.setPrimaryClip(ClipData.newPlainText(key, value.orEmpty()))
-                })
+                Icon(Ic.copy, stringResource(R.string.copy), tint = p.muted, modifier = Modifier.size(22.dp).clickable { copyText(ctx, key, value.orEmpty()) })
             }
             Spacer(Modifier.height(8.dp))
             androidx.compose.material3.Text(
@@ -455,7 +490,7 @@ private fun CloudPage(vm: MainViewModel) {
     }
 }
 
-private fun pretty(raw: String): String = runCatching {
+internal fun pretty(raw: String): String = runCatching {
     val el = app.plumen.core.AppJson.parseToJsonElement(raw)
     kotlinx.serialization.json.Json { prettyPrint = true }.encodeToString(kotlinx.serialization.json.JsonElement.serializer(), el)
 }.getOrDefault(raw).take(20000)

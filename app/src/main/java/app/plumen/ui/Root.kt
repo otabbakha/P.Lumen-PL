@@ -1,6 +1,11 @@
 package app.plumen.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.lazy.LazyListState
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.filter
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.pager.HorizontalPager
@@ -117,6 +122,8 @@ fun PLumenRoot(vm: MainViewModel) {
     val pager = rememberPagerState(pageCount = { Tab.entries.size })
     val tab = Tab.entries[pager.currentPage]
     var settingsPage by rememberSaveable { mutableStateOf<SettingsPage?>(null) }
+    // A tap on the tab that is already open: its screen goes back to the top (the map to the car).
+    val reselected = remember { kotlinx.coroutines.flow.MutableSharedFlow<Tab>(extraBufferCapacity = 1) }
     val snack = remember { SnackbarHostState() }
     val haze = remember { HazeState() }
     val ctx = LocalContext.current
@@ -124,7 +131,7 @@ fun PLumenRoot(vm: MainViewModel) {
     LaunchedEffect(msg) {
         val m = msg ?: return@LaunchedEffect
         vm.consumeMessage(m)
-        snack.showSnackbar(ctx.getString(m.res, m.arg ?: "", m.arg2 ?: ""))
+        snack.showSnackbar(ctx.getString(m.res, m.arg ?: "", m.arg2 ?: "", *m.more.toTypedArray()))
     }
     // Status bar icons follow the app theme: white on dark, black on light.
     val view = LocalView.current
@@ -180,9 +187,10 @@ fun PLumenRoot(vm: MainViewModel) {
         ) { page ->
             val current = pager.currentPage == page || pager.targetPage == page
             val away = pager.settledPage != page && !current
+            val again = remember(page) { reselected.filter { it.ordinal == page } }
             TabEnter(current, away) {
                 // The map has no pull-to-refresh: a drag there moves the map.
-                if (Tab.entries[page] == Tab.MAP) app.plumen.ui.screens.MapScreen(vm, active = tab == Tab.MAP)
+                if (Tab.entries[page] == Tab.MAP) app.plumen.ui.screens.MapScreen(vm, active = tab == Tab.MAP, again)
                 // Pull down to refresh; besides that the app only refreshes once when it is opened.
                 else PullToRefreshBox(
                     isRefreshing = refreshing,
@@ -204,17 +212,18 @@ fun PLumenRoot(vm: MainViewModel) {
                     },
                 ) {
                     when (Tab.entries[page]) {
-                        Tab.VEHICLE -> VehicleScreen(vm, openSettings)
+                        Tab.VEHICLE -> VehicleScreen(vm, again, openSettings)
                         Tab.MAP -> Unit
-                        Tab.STATS -> StatsScreen(vm)
-                        Tab.TRIPS -> TripsScreen(vm)
-                        Tab.SETTINGS -> SettingsScreen(vm, settingsPage, active = tab == Tab.SETTINGS) { settingsPage = it }
+                        Tab.STATS -> StatsScreen(vm, again)
+                        Tab.TRIPS -> TripsScreen(vm, again)
+                        Tab.SETTINGS -> SettingsScreen(vm, settingsPage, active = tab == Tab.SETTINGS, again) { settingsPage = it }
                     }
                 }
             }
         }
         BottomBar(tab, haze, Modifier.align(Alignment.BottomCenter)) { t ->
-            if (t == tab && t == Tab.SETTINGS) settingsPage = null
+            // First back to the tab's main page, the next tap scrolls to the top.
+            if (t == tab) { if (t == Tab.SETTINGS && settingsPage != null) settingsPage = null else reselected.tryEmit(t) }
             go(t)
         }
         SnackbarHost(snack, Modifier.align(Alignment.BottomCenter).padding(bottom = BottomBarHeight + 12.dp).navigationBarsPadding())
@@ -225,6 +234,19 @@ fun PLumenRoot(vm: MainViewModel) {
         // Changed terms: shown once to people who accepted an older version.
         else if (settings.termsAccepted < app.plumen.ui.screens.TERMS_VERSION) app.plumen.ui.screens.TermsUpdateDialog(vm)
     }
+}
+
+/** Scrolls to the top when the open tab is tapped again; at once when the system animations are off. */
+@Composable
+internal fun ScrollUpOn(again: Flow<*>, scroll: ScrollState) {
+    val still = rememberAnimationsOff()
+    LaunchedEffect(again, scroll, still) { again.collectLatest { if (still) scroll.scrollTo(0) else scroll.animateScrollTo(0) } }
+}
+
+@Composable
+internal fun ScrollUpOn(again: Flow<*>, list: LazyListState) {
+    val still = rememberAnimationsOff()
+    LaunchedEffect(again, list, still) { again.collectLatest { if (still) list.scrollToItem(0) else list.animateScrollToItem(0) } }
 }
 
 /**

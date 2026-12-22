@@ -10,6 +10,7 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
+import java.time.LocalDate
 
 /**
  * The trip history's own answers of the last 7 days, to see whether and when a value arrived. For
@@ -50,6 +51,34 @@ object TripRawLog {
             val energy = t.arr("energyConsumptions")?.joinToString(" + ") { "${it.str("type") ?: "?"} ${it.num("consumption") ?: "none"}" }
             "${t.num("distance") ?: "?"} km · energy: ${energy?.ifEmpty { "empty" } ?: "missing"} · answers: ${answers.size} · fields: ${t?.keys.orEmpty().sorted().joinToString()}"
         }
+
+    /** One stored answer for a trip. [first]: the first one with an energy value. */
+    data class Answer(val at: Long, val kwh: Double?, val fuelL: Double?, val first: Boolean, val raw: JsonObject)
+    /** A trip with all its answers (oldest first) and the distance from the newest one. */
+    data class RawTrip(val start: Long?, val km: Double?, val answers: List<Answer>)
+    /** What was stored on one day. */
+    data class Day(val chars: Int, val answers: Int)
+
+    /** All trips of the log, newest first. Electric energy with [kwhFactor], as in the trip list. */
+    fun trips(saved: String?, kwhFactor: Double): List<RawTrip> =
+        decode(saved).groupBy { key(it.obj("trip")) }.toSortedMap().values.reversed().map { list ->
+            var found = false
+            val answers = list.sortedBy { time(it) }.map { e ->
+                val t = e.obj("trip") ?: JsonObject(emptyMap())
+                fun energy(type: String) = t.arr("energyConsumptions")?.firstOrNull { it.str("type") == type }?.num("consumption")?.takeIf { it > 0 }?.let { it / 1000 }
+                val kwh = energy("Electric")?.let { it * kwhFactor }
+                val fuel = energy("Fuel")
+                val first = !found && (kwh != null || fuel != null)
+                if (first) found = true
+                Answer(time(e), kwh, fuel, first, t)
+            }
+            val newest = answers.last().raw
+            RawTrip(TripImporter.times(newest)?.first, newest.num("distance"), answers)
+        }
+
+    /** How much was stored on which day (only days with data). */
+    fun days(saved: String?, date: (Long) -> LocalDate): Map<LocalDate, Day> =
+        decode(saved).groupBy { date(time(it)) }.mapValues { (_, l) -> Day(l.sumOf { it.toString().length }, l.size) }
 
     private fun decode(s: String?): List<JsonObject> =
         runCatching { (AppJson.parseToJsonElement(s ?: "[]") as JsonArray).filterIsInstance<JsonObject>() }.getOrDefault(emptyList())

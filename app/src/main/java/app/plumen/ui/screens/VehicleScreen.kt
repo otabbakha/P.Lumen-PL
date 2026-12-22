@@ -82,7 +82,7 @@ import java.io.File
 private enum class VSheet { VEHICLES, LOCATION, DEPART, CLIMATE, CHARGING, SERVICE, ALERTS, WEATHER }
 
 @Composable
-fun VehicleScreen(vm: MainViewModel, openSettings: (SettingsPage) -> Unit) {
+fun VehicleScreen(vm: MainViewModel, again: kotlinx.coroutines.flow.Flow<*>, openSettings: (SettingsPage) -> Unit) {
     val p = P.c
     val ctx = LocalContext.current
     val status by vm.status.collectAsStateWithLifecycle()
@@ -114,7 +114,9 @@ fun VehicleScreen(vm: MainViewModel, openSettings: (SettingsPage) -> Unit) {
     val net = online || settings.demo
     val needSetup: () -> Unit = { openSettings(SettingsPage.REMOTE) }
 
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 8.dp)) {
+    val scroll = rememberScrollState()
+    app.plumen.ui.ScrollUpOn(again, scroll)
+    Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(horizontal = 8.dp)) {
         // ---- header: name (+ arrow when several vehicles), state line, SOH / logo
         Row(Modifier.fillMaxWidth().padding(top = 22.dp), verticalAlignment = Alignment.Top) {
             Column(

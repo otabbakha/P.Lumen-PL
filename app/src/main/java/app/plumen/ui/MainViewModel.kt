@@ -35,7 +35,7 @@ import kotlinx.coroutines.withContext
 import java.io.File
 
 /** One-off message shown as a snackbar. */
-data class UiMessage(@StringRes val res: Int, val arg: String? = null, val arg2: String? = null, val id: Long = System.nanoTime())
+data class UiMessage(@StringRes val res: Int, val arg: String? = null, val arg2: String? = null, val more: List<String> = emptyList(), val id: Long = System.nanoTime())
 
 data class Toast(@StringRes val res: Int, val arg: String? = null, val good: Boolean? = null, val error: Boolean = false, val id: Long = System.nanoTime())
 
@@ -48,6 +48,16 @@ data class BackupUi(
     val folderName: String? = null,
     /** A picked backup file waiting for "replace" or "merge". */
     val pending: Pair<android.net.Uri, app.plumen.data.BackupInfo>? = null,
+)
+
+/** Removing trips that are saved twice: first a checked backup, then the preview, then the question. */
+data class CleanupUi(
+    val busy: Boolean = true,
+    /** The backup could not be written; there is no preview then. */
+    val failed: Boolean = false,
+    val saved: app.plumen.data.Backup.SafeCopy? = null,
+    val trips: List<Trip> = emptyList(),
+    val plan: app.plumen.domain.TripCleanup.Plan? = null,
 )
 
 data class UpdateUi(
@@ -351,6 +361,58 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         loadBackupUi()
     }
 
+    private val _cleanup = MutableStateFlow<CleanupUi?>(null)
+    val cleanup = _cleanup.asStateFlow()
+
+    /** Writes the backup and shows what would be removed. Nothing is changed yet. */
+    fun startCleanup() {
+        if (_cleanup.value != null) return
+        _cleanup.value = CleanupUi()
+        viewModelScope.launch { prepareCleanup() }
+    }
+
+    private suspend fun prepareCleanup() {
+        val next = try {
+            val copy = backup.writeSafe()
+            val trips = withContext(Dispatchers.IO) { repo.db.trips().all(repo.vehicleId) }
+            check(copy.trips.containsAll(trips)) { "backup incomplete" }
+            CleanupUi(busy = false, saved = copy, trips = trips, plan = withContext(Dispatchers.Default) { app.plumen.domain.TripCleanup.plan(trips) })
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            CleanupUi(busy = false, failed = true)
+        }
+        // Closed in the meantime: stays closed.
+        if (_cleanup.value != null) _cleanup.value = next
+        loadBackupUi()
+    }
+
+    fun closeCleanup() { _cleanup.value = null }
+
+    fun confirmCleanup() {
+        val c = _cleanup.value ?: return
+        val plan = c.plan?.takeIf { it.delete.isNotEmpty() } ?: return
+        if (c.busy || c.saved == null) return
+        _cleanup.value = c.copy(busy = true)
+        viewModelScope.launch {
+            try {
+                if (withContext(Dispatchers.IO) { repo.cleanDoubles(c.trips.first().vehicleId, c.trips, plan) }) {
+                    _cleanup.value = null
+                    _message.value = UiMessage(R.string.dup_done, plan.delete.size.toString(), plan.energy.toString(), listOf(plan.category.toString(), plan.leftAlone.toString()))
+                } else {
+                    // A new trip arrived since the preview: new backup, new preview.
+                    _cleanup.value = CleanupUi()
+                    prepareCleanup()
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _cleanup.value = null
+                say(R.string.msg_failed, e.message)
+            }
+        }
+    }
+
     fun backupFileName() = backup.fileName()
 
     /** Problem report for testers: app, phone and vehicle model, no personal data (no VIN, place, account). */
@@ -508,12 +570,18 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun setCategory(ids: List<Long>, c: TripCategory) = viewModelScope.launch(Dispatchers.IO) { repo.db.trips().setCategory(ids, c) }
 
+    /** Battery levels (start, end) typed in for a shown trip; null lets the app calculate them again. */
+    fun setTripSoc(ids: List<Long>, levels: Pair<Double, Double>?) = viewModelScope.launch {
+        try { withContext(Dispatchers.IO) { repo.setTripSoc(ids, levels) } }
+        catch (e: Exception) { say(R.string.msg_failed, e.message) }
+    }
+
     fun importTrips() = viewModelScope.launch {
         _refreshing.value = true
         try {
             val r = withContext(Dispatchers.IO) {
                 if (repo.status.value == null) repo.refresh()
-                repo.importTrips(days = 400, fillAll = true)
+                repo.importHistory()
             }
             if (r == null && !repo.demo) {
                 repo.lastError.value?.let { say(R.string.msg_failed, it) } ?: say(R.string.msg_no_vehicle_data)
@@ -531,6 +599,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun savePlace(p: app.plumen.domain.MyPlace) { viewModelScope.launch { repo.savePlace(p) } }
     fun deletePlace(id: String) { viewModelScope.launch { repo.deletePlace(id) } }
+
+    /** Stored raw answers of the last 7 days: the day chosen in the bars, and whether the trips are limited to it. */
+    val rawDay = MutableStateFlow<java.time.LocalDate?>(null)
+    val rawDayOnly = MutableStateFlow(false)
+    val rawTrips: StateFlow<String?> = vehicleId.flatMapLatest { repo.db.kv().observe("raw:trips:$it") }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+    val syncDays: StateFlow<String?> = vehicleId.flatMapLatest { repo.db.kv().observe("raw:sync:$it") }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
     suspend fun raw(key: String): String? = withContext(Dispatchers.IO) { repo.kv(key) }
 

@@ -149,8 +149,8 @@ object SocLog {
     /** From here on a reading counts as after [t]. */
     private fun endOf(t: Trip) = maxOf(t.startTs + 1, t.endTs - END_TOLERANCE_SEC)
 
-    /** Its energy came with another trip log (source "live"), which is not recalculated here. */
-    private fun imported(t: Trip) = t.kwh != null && t.source == "live"
+    /** Its energy came with another trip log (source "live") or from levels the user typed in, which is not recalculated here. */
+    private fun imported(t: Trip) = t.socEntry != null || (t.kwh != null && t.source == "live")
 
     private fun known(t: Trip) = t.kwh != null && (!t.kwhEstimated || imported(t))
 
@@ -173,7 +173,7 @@ object SocLog {
      * replaced, and a trip with one only gets missing levels. Null when nothing changes.
      */
     fun apply(trip: Trip, e: Estimate?): Trip? {
-        if (e == null) return null
+        if (e == null || trip.socEntry != null) return null
         val measured = trip.kwh != null && !trip.kwhEstimated
         val out = trip.copy(
             startSoc = if (measured) trip.startSoc ?: e.startSoc else e.startSoc,

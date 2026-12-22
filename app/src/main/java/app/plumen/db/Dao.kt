@@ -29,6 +29,12 @@ interface TripDao {
     @Update
     suspend fun update(t: Trip)
 
+    @Query("SELECT * FROM trips WHERE id IN (:ids) ORDER BY startTs")
+    suspend fun byIds(ids: List<Long>): List<Trip>
+
+    @Query("DELETE FROM trips WHERE id IN (:ids)")
+    suspend fun deleteByIds(ids: List<Long>)
+
     @Query("UPDATE trips SET category = :category WHERE id IN (:ids)")
     suspend fun setCategory(ids: List<Long>, category: TripCategory)
 }
