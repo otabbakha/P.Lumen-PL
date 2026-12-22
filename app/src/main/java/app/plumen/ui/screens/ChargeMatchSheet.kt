@@ -23,6 +23,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import app.plumen.R
 import app.plumen.db.Charge
+import app.plumen.domain.ChargeMatch
 import app.plumen.domain.Stats
 import app.plumen.ui.DotSpinner
 import app.plumen.ui.Fmt
@@ -70,6 +71,7 @@ internal fun MatchSheet(m: MatchUi, vm: MainViewModel) {
                                     Txt(change(Fmt.n(r.before.kwh, 1), Fmt.n(after.kwh, 1), "kWh"), size = 13, color = p.muted)
                                     val cost = change(Fmt.n(r.before.cost, 2), Fmt.n(after.cost, 2), "€")
                                     Txt(if (after.priceManual) stringResource(R.string.match_price_stays, cost) else cost, size = 13, color = p.muted)
+                                    r.doubt?.let { Txt(stringResource(if (it == ChargeMatch.Doubt.PART) R.string.match_part else R.string.match_more), size = 13, color = p.yellow) }
                                 }
                             }
                         }

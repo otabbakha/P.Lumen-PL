@@ -895,7 +895,6 @@ S = {
 "match_title": ('Match old home charges', 'Alte Heimladungen abgleichen'),
 "match_sub": ('Only with evcc import', 'Nur mit Import aus evcc'),
 "match_explain": ('Read from evcc. Only the ticked charges change. Nothing is deleted.', 'Aus evcc gelesen. Nur die Ladungen mit Haken ändern sich. Nichts wird gelöscht.'),
-"match_not_home": ('evcc can only be reached on your home WiFi.', 'evcc ist nur in deinem Heim-WLAN erreichbar.'),
 "match_failed": ('evcc could not be read.', 'evcc konnte nicht gelesen werden.'),
 "match_nothing": ('No old home charge needs matching.', 'Keine alte Heimladung muss abgeglichen werden.'),
 "match_own_price": ('Own price', 'Eigener Preis'),
@@ -907,7 +906,6 @@ S = {
 "match_unchanged": ('Stays unchanged', 'Bleibt unverändert'),
 "match_changes": ('Changes %1$d charges.', 'Ändert %1$d Ladungen.'),
 "match_changes_one": ('Changes 1 charge.', 'Ändert 1 Ladung.'),
-"match_note": ('A backup is saved first. Trips and their consumption stay; trip costs for these periods use the new price afterwards.', 'Vorher wird eine Sicherung gespeichert. Fahrten und ihr Verbrauch bleiben; die Fahrtkosten in diesen Zeiträumen rechnen danach mit dem neuen Preis.'),
 "match_apply": ('Apply', 'Übernehmen'),
 "match_done": ('%1$d charges matched', '%1$d Ladungen abgeglichen'),
 "match_done_one": ('1 charge matched', '1 Ladung abgeglichen'),
@@ -915,6 +913,10 @@ S = {
 "more": ('More', 'Mehr'),
 "less": ('Less', 'Weniger'),
 "actual_vs_estimate": ('Actual vs estimate', 'Tatsächlich gegen Schätzung'),
+"match_not_home": ('evcc is only reachable in your home Wi-Fi.', 'evcc ist nur in deinem WLAN erreichbar.'),
+"match_part": ('evcc only knows part of this charge.', 'evcc kennt nur einen Teil dieser Ladung.'),
+"match_more": ('evcc measured much more. Please check.', 'evcc hat deutlich mehr gemessen. Bitte prüfen.'),
+"match_note": ('A backup is saved first. The times on the cable also come from evcc. Trips and their consumption stay; trip costs for these periods use the new price afterwards.', 'Vorher wird eine Sicherung gespeichert. Die Zeiten am Kabel kommen ebenfalls aus evcc. Fahrten und ihr Verbrauch bleiben; die Fahrtkosten in diesen Zeiträumen rechnen danach mit dem neuen Preis.'),
 }
 
 def esc(t):

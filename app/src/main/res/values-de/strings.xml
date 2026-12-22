@@ -881,7 +881,6 @@
     <string name="match_title">Alte Heimladungen abgleichen</string>
     <string name="match_sub">Nur mit Import aus evcc</string>
     <string name="match_explain">Aus evcc gelesen. Nur die Ladungen mit Haken ändern sich. Nichts wird gelöscht.</string>
-    <string name="match_not_home">evcc ist nur in deinem Heim-WLAN erreichbar.</string>
     <string name="match_failed">evcc konnte nicht gelesen werden.</string>
     <string name="match_nothing">Keine alte Heimladung muss abgeglichen werden.</string>
     <string name="match_own_price">Eigener Preis</string>
@@ -893,7 +892,6 @@
     <string name="match_unchanged">Bleibt unverändert</string>
     <string name="match_changes">Ändert %1$d Ladungen.</string>
     <string name="match_changes_one">Ändert 1 Ladung.</string>
-    <string name="match_note">Vorher wird eine Sicherung gespeichert. Fahrten und ihr Verbrauch bleiben; die Fahrtkosten in diesen Zeiträumen rechnen danach mit dem neuen Preis.</string>
     <string name="match_apply">Übernehmen</string>
     <string name="match_done">%1$d Ladungen abgeglichen</string>
     <string name="match_done_one">1 Ladung abgeglichen</string>
@@ -901,4 +899,8 @@
     <string name="more">Mehr</string>
     <string name="less">Weniger</string>
     <string name="actual_vs_estimate">Tatsächlich gegen Schätzung</string>
+    <string name="match_not_home">evcc ist nur in deinem WLAN erreichbar.</string>
+    <string name="match_part">evcc kennt nur einen Teil dieser Ladung.</string>
+    <string name="match_more">evcc hat deutlich mehr gemessen. Bitte prüfen.</string>
+    <string name="match_note">Vorher wird eine Sicherung gespeichert. Die Zeiten am Kabel kommen ebenfalls aus evcc. Fahrten und ihr Verbrauch bleiben; die Fahrtkosten in diesen Zeiträumen rechnen danach mit dem neuen Preis.</string>
 </resources>

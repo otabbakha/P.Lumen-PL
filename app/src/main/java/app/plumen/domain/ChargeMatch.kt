@@ -14,8 +14,12 @@ object ChargeMatch {
     /**
      * One line of the preview. [before] is null for a session the app has no charge for. With a
      * price the user typed in, [after] keeps that price and [evccPrice] is the same charge with evcc's.
+     * With a [doubt] the user has to tick the line.
      */
-    data class Row(val before: Charge?, val after: Charge, val evccPrice: Charge? = null)
+    data class Row(val before: Charge?, val after: Charge, val evccPrice: Charge? = null, val doubt: Doubt? = null)
+
+    /** evcc knows only a [PART] of the charge, or measured much [MORE] than the app had. */
+    enum class Doubt { PART, MORE }
 
     /** [rows] and [unmatched] (evcc knows nothing about them), newest first. */
     data class Plan(val rows: List<Row>, val unmatched: List<Charge>)
@@ -45,12 +49,24 @@ object ChargeMatch {
             if (mine == null) { unmatched += c; continue }
             val after = ChargeCalc.withSessions(c, mine, priceAt)
             val evcc = if (c.priceManual) ChargeCalc.withSessions(c.copy(priceManual = false), mine, priceAt).takeIf { it.meterPrice != null && !same(it, after) } else null
-            if (!same(c, after)) rows += Row(c, after, evcc)
+            if (!same(c, after)) rows += Row(c, after, evcc, doubt(c, mine))
         }
         val taken = claimed.values.flatten().toSet()
         own.filter { s -> s !in taken && s.start in from until since && charges.none { overlaps(it, s.start, s.end, now) } }
             .mapTo(rows) { Row(null, new(it)) }
         return Plan(rows.sortedByDescending { it.after.startTs }, unmatched.sortedByDescending { it.startTs })
+    }
+
+    /** Sessions that hardly fit the charge: less than half of its time, or an energy more than 30 % away from what the app had. */
+    private fun doubt(c: Charge, sessions: List<EvccSession>): Doubt? {
+        val end = c.endTs ?: return null
+        val covered = sessions.sumOf { (min(it.end, end) - max(it.start, c.startTs)).coerceAtLeast(0) }
+        val ratio = c.kwh?.takeIf { it > 0 }?.let { k -> sessions.sumOf { it.kwh } / k }
+        return when {
+            ratio != null && ratio < 0.7 || covered * 2 < end - c.startTs -> Doubt.PART
+            ratio != null && ratio > 1.3 -> Doubt.MORE
+            else -> null
+        }
     }
 
     fun overlaps(c: Charge, start: Long, end: Long, now: Long) = min(end, c.endTs ?: now) > max(start, c.startTs)

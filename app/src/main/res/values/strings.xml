@@ -882,7 +882,6 @@
     <string name="match_title">Match old home charges</string>
     <string name="match_sub">Only with evcc import</string>
     <string name="match_explain">Read from evcc. Only the ticked charges change. Nothing is deleted.</string>
-    <string name="match_not_home">evcc can only be reached on your home WiFi.</string>
     <string name="match_failed">evcc could not be read.</string>
     <string name="match_nothing">No old home charge needs matching.</string>
     <string name="match_own_price">Own price</string>
@@ -894,7 +893,6 @@
     <string name="match_unchanged">Stays unchanged</string>
     <string name="match_changes">Changes %1$d charges.</string>
     <string name="match_changes_one">Changes 1 charge.</string>
-    <string name="match_note">A backup is saved first. Trips and their consumption stay; trip costs for these periods use the new price afterwards.</string>
     <string name="match_apply">Apply</string>
     <string name="match_done">%1$d charges matched</string>
     <string name="match_done_one">1 charge matched</string>
@@ -902,4 +900,8 @@
     <string name="more">More</string>
     <string name="less">Less</string>
     <string name="actual_vs_estimate">Actual vs estimate</string>
+    <string name="match_not_home">evcc is only reachable in your home Wi-Fi.</string>
+    <string name="match_part">evcc only knows part of this charge.</string>
+    <string name="match_more">evcc measured much more. Please check.</string>
+    <string name="match_note">A backup is saved first. The times on the cable also come from evcc. Trips and their consumption stay; trip costs for these periods use the new price afterwards.</string>
 </resources>

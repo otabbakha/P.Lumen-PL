@@ -420,7 +420,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private suspend fun prepareMatch() {
         val next = try {
-            MatchUi(busy = false, plan = withContext(Dispatchers.IO) { repo.matchPlan() })
+            val plan = withContext(Dispatchers.IO) { repo.matchPlan() }
+            // What evcc hardly fits is not ticked beforehand.
+            MatchUi(busy = false, plan = plan, off = plan.rows.indices.filter { plan.rows[it].doubt != null }.toSet())
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: java.io.IOException) {
