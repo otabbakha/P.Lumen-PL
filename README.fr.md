@@ -177,7 +177,7 @@ Stellantis n'autorise que quelques codes à usage unique par jour. P.Lumen réut
 
 ## Bon à savoir
 
-- **Optimisation de la batterie.** Pour que P.Lumen puisse vérifier la recharge et vous avertir en arrière-plan, autorisez-le à ignorer l'optimisation de la batterie (*Réglages → Notifications*).
+- **Optimisation de la batterie.** Pour que P.Lumen puisse vérifier la recharge et vous avertir en arrière-plan, autorisez-la à ignorer l'optimisation de la batterie (*Réglages → Notifications*).
 - **Contrôle à distance sur certains réseaux.** Certains VPN et réseaux bloquent la connexion utilisée par les commandes à distance. Passer du Wi-Fi aux données mobiles (ou l'inverse) aide en général.
 - **Les photos de la voiture** sont chargées depuis votre propre compte pendant l'utilisation. L'appli ne contient aucun logo de marque.
 - **Marques.** Peugeot est testé tous les jours. Citroën, DS, Opel et Vauxhall utilisent le même service Stellantis et devraient aussi fonctionner, mais nous cherchons encore des testeurs. Dites-nous comment ça se passe avec votre voiture. Fiat, Jeep, Alfa Romeo et les autres marques qui utilisent Uconnect reposent sur un autre système et ne sont pas prises en charge.
