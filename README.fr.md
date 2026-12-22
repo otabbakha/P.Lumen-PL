@@ -80,7 +80,7 @@ Marquez une seule fois la trappe de recharge dans l'assistant de configuration, 
 **Trajets**
 - Aujourd'hui, les 7 derniers jours, des cartes par mois avec un petit calendrier, et tous les trajets par année
 - Les arrêts courts sont fusionnés en un seul trajet
-- Carte de l'itinéraire pour chaque trajet
+- Carte avec le départ, les arrêts et l'arrivée d'un trajet, quand la voiture les transmet
 - Sur une voiture électrique, si Stellantis n'envoie pas de consommation pour un trajet, P.Lumen l'estime à partir du niveau de batterie avant et après le trajet et la marque d'un ≈. Vous pouvez aussi saisir vous-même le niveau de départ et d'arrivée. Une valeur mesurée par Stellantis remplace toujours l'estimation.
 - Catégories Privé, Fiscal et Professionnel, avec filtres et export (CSV ou PDF) dans une seule feuille
 

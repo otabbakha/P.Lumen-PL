@@ -80,7 +80,7 @@ Mark the charge flap once in the setup assistant with 4 to 8 points. P.Lumen the
 **Trips**
 - Today, the last 7 days, month cards with a small calendar, and all trips by year
 - Short stops merged into one trip
-- Route map for every trip
+- Map with the start, stops and end of a trip, when the car reports them
 - On electric cars, if Stellantis sends no consumption for a trip, P.Lumen estimates it from the battery level before and after and marks it with ≈. You can also enter the start and end level yourself. A measured value from Stellantis always replaces the estimate.
 - Private, tax and business categories, with filters and export (CSV or PDF) in one sheet
 

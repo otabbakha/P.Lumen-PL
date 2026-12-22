@@ -80,7 +80,7 @@ Markiere die Ladeklappe einmal im Einrichtungsassistenten mit 4 bis 8 Punkten. D
 **Fahrten**
 - Heute, die letzten 7 Tage, Monatskarten mit kleinem Kalender und alle Fahrten nach Jahr
 - Kurze Stopps werden zu einer Fahrt zusammengefasst
-- Streckenkarte für jede Fahrt
+- Karte mit Start, Stopps und Ziel einer Fahrt, wenn das Auto sie meldet
 - Liefert Stellantis bei einem Elektroauto keinen Verbrauch für eine Fahrt, schätzt P.Lumen ihn aus dem Akkustand vor und nach der Fahrt und markiert ihn mit ≈. Start- und Endstand kannst du auch selbst eintragen. Ein gemessener Wert von Stellantis ersetzt die Schätzung immer.
 - Kategorien Privat, Steuer und Dienst, mit Filtern und Export (CSV oder PDF) in einem Blatt
 
