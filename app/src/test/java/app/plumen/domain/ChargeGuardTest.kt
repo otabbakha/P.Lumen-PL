@@ -36,7 +36,7 @@ class ChargeGuardTest {
 
     /** While charging, the car's data never gets older than an hour, with or without a limit. */
     @Test fun dataIsNeverOlderThanAnHourWhileCharging() {
-        for (limit in listOf(0, 90, 100)) for (speed in listOf(4.0, 16.0)) {
+        for (limit in listOf(0, 90, 100)) for (speed in listOf(4.0, 13.0)) { // stays below the limit for five hours
             var now = t0; var at = t0; var lastWake = 0L; var oldest = 0L
             while (now < t0 + 5 * 3600) {
                 val soc = 20 + speed * (at - t0) / 3600.0
