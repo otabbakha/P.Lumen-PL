@@ -5,6 +5,7 @@ import app.plumen.R
 import app.plumen.core.arr
 import app.plumen.core.bool
 import app.plumen.core.isoToEpoch
+import app.plumen.core.num
 import app.plumen.core.obj
 import app.plumen.core.str
 import app.plumen.db.VehicleAlert
@@ -20,11 +21,15 @@ object CarAlerts {
     /** [alerts] as they are now; [news]: those to notify about. */
     data class Update(val alerts: List<VehicleAlert>, val news: List<VehicleAlert>)
 
+    /** The answer has no list of alerts and does not say that there are none; the known ones then stay as they are. */
+    class NoList : Exception()
+
     /** Compares the answer [j] with the alerts [known] so far. The shape for every model is not known, so this reads it defensively. */
     fun update(j: JsonElement, vehicleId: String, known: List<VehicleAlert>, now: Long): Update {
         val before = known.associateBy { it.key }
         val news = mutableListOf<VehicleAlert>()
-        val list = (j.obj("_embedded").arr("alerts") ?: (j as? JsonArray) ?: JsonArray(emptyList())).mapNotNull { x ->
+        val answer = j.obj("_embedded").arr("alerts") ?: j as? JsonArray ?: if (j.num("total") == 0.0) JsonArray(emptyList()) else throw NoList()
+        val list = answer.mapNotNull { x ->
             val o = x as? JsonObject ?: return@mapNotNull null
             val type = o.str("type").orEmpty()
             val text = (o.str("message") ?: o.str("label") ?: o.str("description") ?: type.ifEmpty { "Alert" }).take(140)

@@ -54,7 +54,7 @@ object StatusParser {
         fun coord(i: Int) = (coords?.getOrNull(i) as? JsonPrimitive)?.contentOrNull?.toDoubleOrNull()
         val odometer = j.obj("odometer").num("mileage")
         val reportedAt = listOfNotNull(updatedAt, isoToEpoch(j.obj("ignition").str("createdAt"))).maxOrNull()
-        val moving = driving(kinetic.bool("moving"), kinAt, ignition, reportedAt, connected, wentOn(prev, reportedAt, odometer, coord(1), coord(0)), now)
+        val moving = driving(kinetic.bool("moving"), kinAt, ignition, reportedAt, connected, ch.str("status") == "InProgress", wentOn(prev, reportedAt, odometer, coord(1), coord(0)), now)
         val ac = j.obj("preconditioning").obj("airConditioning")
 
         val capRaw = battery.obj("load").num("capacity")?.div(1000)
@@ -106,12 +106,13 @@ object StatusParser {
      * Drives: the car says that it moves, or its ignition is on and it is clearly somewhere else than
      * in its report before ([wentOn]). Some cars send no "kinetic" at all while they drive; ignition
      * on alone can also be a standing car, so it only counts as [VehicleStatus.ignitionOn].
-     * A reading older than [VehicleStatus.FRESH] says nothing, and neither does one of a car with the
-     * cable in. [moving]: null when the car did not say. [reportedAt]: the latest report of the car.
+     * A reading older than [VehicleStatus.FRESH] says nothing, and neither does one of a car that
+     * charges. With the cable in, only a fresh [moving] counts: the cable state can lag behind. [moving]: null when the car did not say. [reportedAt]: the latest report of the car.
      */
-    fun driving(moving: Boolean?, movingAt: Long?, ignition: String, reportedAt: Long?, connected: Boolean, wentOn: Boolean, now: Long): Boolean {
-        if (connected || ignition == "Stop") return false
+    fun driving(moving: Boolean?, movingAt: Long?, ignition: String, reportedAt: Long?, connected: Boolean, charging: Boolean, wentOn: Boolean, now: Long): Boolean {
+        if (charging || ignition == "Stop") return false
         fun fresh(t: Long?) = t != null && now - t < VehicleStatus.FRESH
+        if (connected) return moving == true && fresh(movingAt)
         val started = ignition == "StartUp" && fresh(reportedAt)
         return when (moving) {
             true -> movingAt == null || fresh(movingAt) || started

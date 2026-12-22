@@ -122,8 +122,10 @@ class RemoteControl(
 
     /** The check once more with the set-up as it is; at most one one-time code. */
     suspend fun checkAgain(): CommandResult {
+        val refused = store.get(SecureStore.REMOTE_REJECTED)
         store.clear(SecureStore.REMOTE_REJECTED)
-        return check()
+        // Without a code left nothing was tried, so the refusal still stands.
+        return check().also { if (it.error == "limit") store.put(SecureStore.REMOTE_REJECTED, refused) }
     }
 
     /** Keeps the remote access from running out while nobody uses it. Sends nothing to the car and uses no one-time code. */

@@ -48,6 +48,8 @@ class CarStateTest {
         assertEquals(CarState.PARKED, read(status(1004.0, ignition = "Stop"), before(1000.0)).state(now))
         val cable = read(status(1004.0, plugged = true), before(1000.0))
         assertEquals(CarState.PLUGGED, cable.state(now)); assertFalse(cable.inUse)
+        // The cable state can lag behind.
+        assertEquals(CarState.DRIVING, read(status(1000.0, kinetic = kinetic(true), plugged = true)).state(now))
     }
 
     @Test fun anOldReportSaysNothing() {
@@ -58,7 +60,7 @@ class CarStateTest {
     }
 
     @Test fun movingWithAnOldTimeStillCounts() {
-        fun d(movingAt: Long, ignition: String, reportedAt: Long) = StatusParser.driving(true, movingAt, ignition, reportedAt, false, false, now)
+        fun d(movingAt: Long, ignition: String, reportedAt: Long) = StatusParser.driving(true, movingAt, ignition, reportedAt, false, false, false, now)
         // On the motorway "moving" may keep the time of the start.
         assertTrue(d(now - 3600, "StartUp", now - 60))
         assertFalse(d(now - 3600, "StartUp", now - 3600))

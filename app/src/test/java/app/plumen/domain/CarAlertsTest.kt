@@ -5,6 +5,7 @@ import app.plumen.core.AppJson
 import app.plumen.core.isoToEpoch
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -39,6 +40,11 @@ class CarAlertsTest {
         assertEquals(first[0].firstSeen, u.alerts[0].firstSeen)
         // Gone in between, then active again with the same start.
         assertEquals(1, CarAlerts.update(answer(alert(null, "2026-12-22T08:00:00Z", true)), "v", first.map { it.copy(active = false) }, now).news.size)
+    }
+
+    @Test fun anAnswerWithoutTheListChangesNothing() {
+        assertThrows(CarAlerts.NoList::class.java) { CarAlerts.update(AppJson.parseToJsonElement("{}"), "v", emptyList(), now) }
+        assertTrue(CarAlerts.update(AppJson.parseToJsonElement("""{"total":0,"_links":{}}"""), "v", emptyList(), now).alerts.isEmpty())
     }
 
     @Test fun names() {
