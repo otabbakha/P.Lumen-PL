@@ -77,7 +77,6 @@
     <string name="no_charge_yet">No charging session recorded yet.</string>
     <string name="no_refuel_yet">No refuel recorded yet.</string>
     <string name="driven">Driven</string>
-    <string name="battery_used">Battery used</string>
     <string name="fuel_used">Fuel used</string>
     <string name="consumption">Consumption</string>
     <string name="cost">Cost</string>
@@ -349,7 +348,6 @@
     <string name="refuelled_at">Refuelled on</string>
     <string name="refuelled_to">Refuelled to</string>
     <string name="used_litres">Used (L)</string>
-    <string name="consumption_since">Consumption since</string>
     <string name="fuel_price_short">Fuel price</string>
     <string name="charged_at">Charged on</string>
     <string name="charged_to">Charged to</string>
@@ -904,4 +902,17 @@
     <string name="match_part">evcc only knows part of this charge.</string>
     <string name="match_more">evcc measured much more. Please check.</string>
     <string name="match_note">A backup is saved first. The times on the cable also come from evcc. Trips and their consumption stay; trip costs for these periods use the new price afterwards.</string>
+    <string name="battery_used">Battery used</string>
+    <string name="fuel_used_short">Fuel used</string>
+    <string name="versus_temp_below">%1$s below your average at this temperature (%2$s)</string>
+    <string name="versus_temp_above">%1$s above your average at this temperature (%2$s)</string>
+    <string name="versus_temp_like">Like your average at this temperature (%1$s)</string>
+    <string name="versus_month_below">%1$s below your average of the last 30 days (%2$s)</string>
+    <string name="versus_month_above">%1$s above your average of the last 30 days (%2$s)</string>
+    <string name="versus_month_like">Like your average of the last 30 days (%1$s)</string>
+    <string name="versus_too_short">Not driven enough yet for a comparison</string>
+    <string name="versus_no_data">Not enough earlier trips to compare with yet</string>
+    <string name="size_note_measured">kWh are worked out with the measured usable battery size (%1$s).</string>
+    <string name="size_note_own">kWh are worked out with the battery size you entered (%1$s).</string>
+    <string name="size_note_nominal">kWh are worked out with the nominal battery size (%1$s) until the usable size is measured.</string>
 </resources>

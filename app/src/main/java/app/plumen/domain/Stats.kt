@@ -58,6 +58,12 @@ data class SinceLastCharge(
     val charge: Charge?, val drivenKm: Double, val socUsed: Double?, val kwhUsed: Double?, val kwhPer100: Double?,
 )
 
+/** Consumption against the own [average] (per 100 km): at the same outside temperature, or of the last 30 days. */
+data class Versus(val average: Double, val pct: Double, val sameTemperature: Boolean) {
+    /** −1 = clearly less, 1 = clearly more, 0 = about the same (within 3 %). */
+    val verdict get() = if (pct < -3) -1 else if (pct > 3) 1 else 0
+}
+
 data class Cycle(
     val charge: Charge, val next: Charge?, val drivenKm: Double, val socUsed: Double?, val kwhUsed: Double?,
     val kwhPer100: Double?, val estimateKm: Double?, val days: Double,
@@ -215,6 +221,37 @@ object Stats {
         "< 0" to -100.0..-0.000001, "0–10" to 0.0..9.999999, "10–20" to 10.0..19.999999,
         "20–30" to 20.0..29.999999, "> 30" to 30.0..100.0,
     )
+
+    /** Below this distance (km) and battery use (%) since the charge, its consumption says too little to be judged; up to [ROUGH_KM] only roughly. */
+    const val JUDGE_KM = 5.0
+    const val JUDGE_SOC = 3.0
+    const val ROUGH_KM = 15.0
+
+    /**
+     * [per100] (kWh or, with [fuel], L per 100 km since the charge or refuel at [since]) against the
+     * trips before it: those of the last 12 months in the same temperature band, or without enough of
+     * them all of the 30 days before. The temperature is that of the trips since then, otherwise
+     * [outside]. Null without enough earlier trips.
+     */
+    fun versusOwn(trips: List<Trip>, since: Long, per100: Double, outside: Double?, fuel: Boolean, capacityKwh: Double?): Versus? {
+        // A level-based estimate is worked out again with the battery size used now: older ones were made with the nominal size.
+        fun used(t: Trip) = if (fuel) t.fuelL else if (t.kwhEstimated && capacityKwh != null && t.startSoc != null && t.endSoc != null && t.startSoc > t.endSoc) (t.startSoc - t.endSoc) / 100 * capacityKwh else t.kwh
+        fun average(sel: List<Trip>): Double? {
+            val km = sel.sumOf { it.distanceKm }
+            return if (sel.size < 3 || km < 25) null else (sel.sumOf { used(it)!! } / km * 100).takeIf { it > 0 }
+        }
+        val now = trips.filter { it.startTs >= since && it.temp != null && it.distanceKm > 0 }
+        val km = now.sumOf { it.distanceKm }
+        val temp = if (km > 0) now.sumOf { it.temp!! * it.distanceKm } / km else outside
+        val before = trips.filter { it.startTs < since && it.startTs >= since - 365 * 86400L && it.distanceKm >= 5 && (used(it) ?: 0.0) > 0 }
+        val i = temp?.let(::tempBand)
+        val same = if (i == null) null else average(before.filter { t -> t.temp?.let(::tempBand) == i })
+        val avg = same ?: average(before.filter { it.startTs >= since - 30 * 86400L }) ?: return null
+        return Versus(avg, (per100 - avg) / avg * 100, same != null)
+    }
+
+    /** Position in [tempBands]. */
+    private fun tempBand(temp: Double): Int = when { temp < 0 -> 0; temp < 10 -> 1; temp < 20 -> 2; temp < 30 -> 3; else -> 4 }
 
     /**
      * Average consumption per outside-temperature band, from trips of at least 5 km since [from]
