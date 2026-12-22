@@ -352,9 +352,6 @@
     <string name="charged_to">Geladen auf</string>
     <string name="used_kwh">Verbraucht (kWh)</string>
     <string name="battery_price">Kosten der Energie im Akku</string>
-    <string name="more_consumption">höherer Verbrauch</string>
-    <string name="less_consumption">geringerer Verbrauch</string>
-    <string name="previous_month_value">Vormonat %1$s</string>
     <string name="weather_choose_place">Ort wählen</string>
     <string name="outside">Außen</string>
     <string name="status">Status</string>
@@ -385,8 +382,6 @@
     <string name="cycles_months_note" formatted="false">Schätzung: was vorher für die Ladungen des Monats erwartet wurde (Temperatur, dein Verbrauch). Tatsächlich: wirklich gefahren, auf 100 % hochgerechnet; grün, wenn mehr als geschätzt.</string>
     <string name="cycles_year_note" formatted="false">Kacheln: ganzes Jahr. Prozente vergleichen den Verbrauch mit demselben Monat des anderen Jahres; weniger ist grün. Reichweite: tatsächlich gefahren, auf 100 % hochgerechnet.</string>
     <string name="all_years">Alle Jahre</string>
-    <string name="same_as_prev">wie im Vormonat</string>
-    <string name="too_little_data">zu wenig Daten</string>
     <string name="action_climate_on">Klima an</string>
     <string name="action_lock">Verriegeln</string>
     <string name="msg_sending">Wird ans Auto gesendet…</string>
@@ -915,5 +910,4 @@
     <string name="size_note_own">Die kWh sind mit der von dir eingetragenen Akkugröße berechnet (%1$s).</string>
     <string name="size_note_nominal">Die kWh sind mit der Nenngröße des Akkus berechnet (%1$s), bis die nutzbare Größe gemessen ist.</string>
     <string name="versus_note">Seit der Ladung zählt auch Verbrauch im Stand mit, zum Beispiel beim Vorheizen. Dein Schnitt zählt nur Fahrten.</string>
-    <string name="only_rough">nur grob vergleichbar</string>
 </resources>

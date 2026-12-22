@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -47,15 +46,11 @@ import app.plumen.ui.Fmt
 import app.plumen.ui.Ic
 import app.plumen.ui.ListRow
 import app.plumen.ui.PButton
-import androidx.compose.foundation.interaction.collectIsPressedAsState
-import app.plumen.ui.glow
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.rotate
 import androidx.compose.runtime.mutableStateMapOf
 import app.plumen.ui.Chip
 import app.plumen.ui.ChipFlow
 import app.plumen.ui.plumenBorder
-import app.plumen.ui.DotSpinner
 import androidx.compose.ui.draw.alpha
 import app.plumen.domain.Pricing
 import app.plumen.ui.MainViewModel
@@ -67,9 +62,7 @@ import app.plumen.ui.StatTile
 import app.plumen.ui.TileGrid
 import app.plumen.ui.Txt
 import app.plumen.ui.BottomBarSpace
-import app.plumen.ui.SheetCard
 import java.time.LocalDate
-import java.time.temporal.IsoFields
 
 private enum class CycleSpan { WEEKS, MONTHS, YEAR }
 
@@ -168,8 +161,9 @@ fun StatsScreen(vm: MainViewModel, again: kotlinx.coroutines.flow.Flow<*>) {
                     Txt(stringResource(R.string.versus_note), size = 12, color = p.dim, modifier = Modifier.padding(horizontal = 4.dp))
                 }
             }
-            Spacer(Modifier.height(12.dp))
-            MonthConsumption(trips, today, combustion, energy) { chargesOpen = true }
+            Spacer(Modifier.height(8.dp))
+            Divider()
+            ListRow(Ic.bolt, stringResource(R.string.all_charges)) { chargesOpen = true }
         }
 
         // ---- statistics by year / month (like the dashboard)
@@ -535,77 +529,6 @@ private fun CyclesYear(cycles: List<Cycle>, trips: List<app.plumen.db.Trip>, tod
         Divider()
     }
     Txt(stringResource(R.string.cycles_year_note), size = 12, color = p.dim, modifier = Modifier.padding(top = 8.dp))
-}
-
-/** This month's average consumption against last month (whole month), like the dashboard. */
-@Composable
-private fun MonthConsumption(trips: List<app.plumen.db.Trip>, today: LocalDate, combustion: Boolean, energy: app.plumen.domain.TripEnergy, onAll: () -> Unit) {
-    val p = P.c
-    val first = today.withDayOfMonth(1)
-    val cur = Stats.period(trips, emptyList(), first, today.plusDays(1), 0.0, 0.0)
-    val prev = Stats.period(trips, emptyList(), first.minusMonths(1), first, 0.0, 0.0)
-    val c = if (combustion) cur.lPer100 else cur.kwhPer100
-    val pc = if (combustion) prev.lPer100 else prev.kwhPer100
-    val unit = if (combustion) "L/100 km" else "kWh/100 km"
-    val pct = if (c != null && pc != null && pc > 0) kotlin.math.round((c - pc) / pc * 100) else null
-    // like the dashboard: from +3 % red (more), from −3 % green (more efficient), between grey
-    // Old and new battery estimates side by side: only roughly comparable, so no verdict.
-    val rough = !combustion && energy.mixed(Stats.tripsIn(trips, first.minusMonths(1), today.plusDays(1)))
-    val color = when { pct == null || rough -> p.muted; pct >= 3 -> p.red; pct <= -3 -> p.green; else -> p.muted }
-    val label = when { pct == null -> null; rough -> R.string.only_rough; pct >= 3 -> R.string.more_consumption; pct <= -3 -> R.string.less_consumption; else -> R.string.same_as_prev }
-    val sel = trips.filter { val d = Stats.date(it.startTs); !d.isBefore(first) && !d.isAfter(today) }
-    val hours = sel.sumOf { it.durationSec } / 3600.0
-    val speed = if (hours > 0) sel.sumOf { it.distanceKm } / hours else null
-    // Dashboard animation: grey with turning dots first (layout stays), then number and labels fade
-    // in (650 ms) while their colour and the tile's border tint turn to the result colour, and the
-    // bars grow with an ease-out (600 ms). Pressing: silver border and slightly pressed in.
-    var shown by remember { mutableStateOf(false) }
-    androidx.compose.runtime.LaunchedEffect(Unit) { kotlinx.coroutines.delay(650); shown = true }
-    val easeOut = androidx.compose.animation.core.CubicBezierEasing(0.33f, 1f, 0.68f, 1f)
-    val fade by androidx.compose.animation.core.animateFloatAsState(if (shown) 1f else 0f, androidx.compose.animation.core.tween(650), label = "fade")
-    val grow by androidx.compose.animation.core.animateFloatAsState(if (shown) 1f else 0f, androidx.compose.animation.core.tween(600, easing = easeOut), label = "grow")
-    val tint by androidx.compose.animation.animateColorAsState(if (shown) color else p.muted, androidx.compose.animation.core.tween(650), label = "tint")
-    val interaction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
-    val press by androidx.compose.animation.core.animateFloatAsState(if (pressed) 0.99f else 1f, androidx.compose.animation.core.tween(150), label = "press")
-    val shape = RoundedCornerShape(14.dp)
-    val border = if (pressed) p.silver else tint.copy(alpha = 0.3f)
-    Row(
-        Modifier.fillMaxWidth().scale(press)
-            .then(if (pressed) Modifier.glow(p.silver, shape) else Modifier)
-            .border(1.5.dp, border, shape).clip(shape).background(p.surface)
-            .clickable(interaction, null, enabled = shown, onClick = onAll).padding(14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(Modifier.width(96.dp).heightIn(min = 64.dp), contentAlignment = Alignment.Center) {
-            if (!shown) DotSpinner(26.dp, p.muted)
-            else Column(Modifier.alpha(fade), horizontalAlignment = Alignment.CenterHorizontally) {
-                Txt(pct?.let { Fmt.approx(rough, (if (it > 0) "+" else if (it < 0) "−" else "±") + Fmt.n(kotlin.math.abs(it)) + " %") } ?: "–", size = if (rough) 20 else 24, maxLines = 1, weight = FontWeight.Bold, color = tint)
-                Txt(stringResource(label ?: R.string.too_little_data).uppercase(), size = 9, weight = FontWeight.SemiBold, color = tint, align = androidx.compose.ui.text.style.TextAlign.Center, maxLines = 3)
-            }
-        }
-        Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f)) {
-            Txt(Fmt.monthName(today.monthValue) + " · Ø " + (c?.let { Fmt.approx(!combustion && (cur.kwhEstimated || rough), Fmt.n(it, 1)) + " " + unit } ?: "–"), size = 14, weight = FontWeight.Medium, maxLines = 1,
-                color = if (shown) p.text else p.muted)
-            Spacer(Modifier.height(8.dp))
-            val max = (maxOf(c ?: 0.0, pc ?: 0.0) * 1.08).takeIf { it > 0 } ?: 1.0
-            MiniBar(((c ?: 0.0) / max).toFloat() * grow, tint)
-            Spacer(Modifier.height(4.dp))
-            MiniBar(((pc ?: 0.0) / max).toFloat() * grow, p.muted, height = 4.dp)
-            Spacer(Modifier.height(4.dp))
-            Row(Modifier.fillMaxWidth().alpha(fade)) {
-                Txt("Ø " + (speed?.let { Fmt.n(it) } ?: "–") + " km/h", size = 12, color = p.dim, modifier = Modifier.weight(1f))
-                Txt(stringResource(R.string.previous_month_value, pc?.let { Fmt.approx(!combustion && (prev.kwhEstimated || rough), Fmt.n(it, 1)) } ?: "–"), size = 12, color = p.dim)
-            }
-            Spacer(Modifier.height(6.dp))
-            Row(Modifier.padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-                Txt(stringResource(R.string.all_charges), size = 13, color = p.gold)
-                Spacer(Modifier.width(4.dp))
-                Icon(Ic.chevron, null, tint = p.gold, modifier = Modifier.size(14.dp))
-            }
-        }
-    }
 }
 
 @Composable

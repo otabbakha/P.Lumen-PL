@@ -352,9 +352,6 @@
     <string name="charged_to">Rechargé jusqu\'à</string>
     <string name="used_kwh">Consommé (kWh)</string>
     <string name="battery_price">Coût de l\'énergie dans la batterie</string>
-    <string name="more_consumption">consommation plus élevée</string>
-    <string name="less_consumption">consommation plus faible</string>
-    <string name="previous_month_value">Mois précédent %1$s</string>
     <string name="weather_choose_place">Choisir un lieu</string>
     <string name="outside">Extérieur</string>
     <string name="status">État</string>
@@ -385,8 +382,6 @@
     <string name="cycles_months_note" formatted="false">Estimation : ce qui était prévu à l\'avance pour les recharges du mois (température, votre consommation). Réel : ce que vous avez vraiment parcouru, ramené à 100 % ; en vert quand c\'est au-dessus de l\'estimation.</string>
     <string name="cycles_year_note" formatted="false">Tuiles : année entière. Les pourcentages comparent la consommation avec le même mois de l\'autre année ; plus bas, c\'est en vert. Autonomie : ce que vous avez vraiment parcouru, ramené à 100 %.</string>
     <string name="all_years">Toutes les années</string>
-    <string name="same_as_prev">comme le mois dernier</string>
-    <string name="too_little_data">trop peu de données</string>
     <string name="action_climate_on">Allumer la clim</string>
     <string name="action_lock">Verrouiller</string>
     <string name="msg_sending">Envoi à votre voiture…</string>
@@ -915,5 +910,4 @@
     <string name="size_note_own">Les kWh sont calculés avec la capacité de batterie que vous avez saisie (%1$s).</string>
     <string name="size_note_nominal">Les kWh sont calculés avec la capacité nominale de la batterie (%1$s) tant que la capacité utile n\'est pas mesurée.</string>
     <string name="versus_note">Depuis la recharge, l\'énergie utilisée à l\'arrêt compte aussi, par exemple pour le préchauffage. Votre moyenne ne compte que les trajets.</string>
-    <string name="only_rough">comparaison approximative</string>
 </resources>
