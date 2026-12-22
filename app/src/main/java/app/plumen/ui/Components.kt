@@ -173,6 +173,22 @@ fun Txt(
     overflow = TextOverflow.Ellipsis, letterSpacing = letter.sp, textAlign = align,
 )
 
+/** One line that gets smaller rather than wrapping or being cut, also with a large system font. */
+@Composable
+fun FitTxt(text: String, size: Int, color: Color = P.c.text, weight: FontWeight = FontWeight.Normal, at: Alignment = Alignment.Center, modifier: Modifier = Modifier) {
+    val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+    val style = androidx.compose.material3.LocalTextStyle.current
+    androidx.compose.foundation.layout.BoxWithConstraints(modifier.fillMaxWidth(), contentAlignment = at) {
+        val room = constraints.maxWidth
+        val fits = remember(text, size, weight, room, style, androidx.compose.ui.platform.LocalDensity.current) {
+            (size downTo 6).firstOrNull {
+                measurer.measure(text, style.copy(fontSize = it.sp, fontWeight = weight, letterSpacing = 0.sp), softWrap = false, maxLines = 1).size.width <= room
+            } ?: 6
+        }
+        Txt(text, size = fits, color = color, weight = weight, maxLines = 1)
+    }
+}
+
 @Composable
 fun Card(
     modifier: Modifier = Modifier, padding: Dp = 8.dp,
@@ -281,8 +297,8 @@ fun RoundAction(
             if (inn > 0f) DotSpinner(26.dp, p.active, Modifier.scale(0.3f + 0.7f * inn).alpha(inn))
         }
         Spacer(Modifier.height(6.dp))
-        Txt(
-            label, size = 12, maxLines = 1,
+        FitTxt(
+            label, size = 12,
             color = when { !enabled -> p.dim; lit -> p.text; else -> p.muted },
             weight = if (lit) FontWeight.SemiBold else FontWeight.Normal,
         )

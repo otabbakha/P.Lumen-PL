@@ -248,7 +248,7 @@
     <string name="notif_limit_failed_title">La recharge ne s\'est pas arrêtée</string>
     <string name="notif_limit_failed_text">Votre voiture continue de charger au-delà de votre limite de %1$d %%. P.Lumen réessaie. Si cela continue, débranchez votre voiture.</string>
     <string name="notif_limit_text">Limite de charge de %1$d %% atteinte.</string>
-    <string name="action_climate_running">Clim en marche</string>
+    <string name="action_climate_running">Clim active</string>
     <string name="end_demo">Quitter la démo</string>
     <string name="end_demo_sub">Revenir à votre propre voiture</string>
     <string name="toast_new_version">Nouvelle version %1$s disponible</string>
