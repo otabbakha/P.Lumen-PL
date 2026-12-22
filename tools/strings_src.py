@@ -886,8 +886,12 @@ S = {
 "why_check_refused": ("Your phone reached the Stellantis service, but it refused the app's connection. Your internet is fine. Remote control doesn't work yet. Nothing was sent to your car.", 'Dein Handy hat den Stellantis-Dienst erreicht, aber er hat die Verbindung der App abgelehnt. Dein Internet ist in Ordnung. Die Fernsteuerung funktioniert noch nicht. An dein Auto wurde nichts gesendet.'),
 "why_check_connection": ("The app couldn't connect to the Stellantis service. Please check your internet connection. Remote control is set up, but not checked yet. Nothing was sent to your car.", 'Die App konnte keine Verbindung zum Stellantis-Dienst herstellen. Bitte prüfe deine Internetverbindung. Die Fernsteuerung ist eingerichtet, aber noch nicht geprüft. An dein Auto wurde nichts gesendet.'),
 "log_remote_checked": ('Remote control connection works', 'Verbindung der Fernsteuerung funktioniert'),
-"log_remote_check_failed": ('Remote control connection check failed', 'Verbindungsprüfung der Fernsteuerung fehlgeschlagen'),
 "cmd_last_failed": ('Last command failed', 'Letzter Befehl fehlgeschlagen'),
+"log_remote_check_failed": ('Remote control set-up failed', 'Einrichtung der Fernsteuerung fehlgeschlagen'),
+"log_sms_requested": ('SMS code requested', 'SMS-Code angefordert'),
+"setup_blocked": ('Too many wrong PINs. Request a new SMS code and try again.', 'Zu oft eine falsche PIN. Fordere einen neuen SMS-Code an und versuche es noch einmal.'),
+"setup_locked": ("Stellantis has locked remote control for your account. Remove the registered smartphones in your car brand's app, then try again.", 'Stellantis hat die Fernsteuerung für dein Konto gesperrt. Entferne in der App deiner Automarke die registrierten Smartphones und versuche es dann noch einmal.'),
+"setup_other": ('Stellantis refused the activation.', 'Stellantis hat die Aktivierung abgelehnt.'),
 }
 
 def esc(t):

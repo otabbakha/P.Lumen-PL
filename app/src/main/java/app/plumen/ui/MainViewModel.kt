@@ -7,6 +7,8 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import app.plumen.PLumenApp
 import app.plumen.R
+import app.plumen.core.AppLog
+import app.plumen.core.LogEvent
 import app.plumen.core.LogText
 import app.plumen.domain.RawKind
 import app.plumen.data.AppSettings
@@ -565,6 +567,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             _sms.value = try {
                 withContext(Dispatchers.IO) { repo.remote.requestSms() }
+                AppLog.add(LogEvent.SMS_REQUESTED)
                 SmsUi(okAt = android.os.SystemClock.elapsedRealtime())
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
@@ -587,7 +590,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: app.plumen.remote.AuthenticatorRejectedException) {
-                _setup.value = SetupUi(SetupPhase.FAILED, R.string.setup_wrong)
+                AppLog.add(LogEvent.REMOTE_CHECK_FAILED, e.code ?: e.message)
+                _setup.value = SetupUi(SetupPhase.FAILED, when (e.reason) {
+                    app.plumen.remote.AuthenticatorRejectedException.Reason.WRONG -> R.string.setup_wrong
+                    app.plumen.remote.AuthenticatorRejectedException.Reason.BLOCKED -> R.string.setup_blocked
+                    app.plumen.remote.AuthenticatorRejectedException.Reason.LOCKED -> R.string.setup_locked
+                    app.plumen.remote.AuthenticatorRejectedException.Reason.OTHER -> R.string.setup_other
+                })
             } catch (e: Exception) {
                 _setup.value = SetupUi(SetupPhase.FAILED, reason(e))
             } finally { updateRemoteInfo() }

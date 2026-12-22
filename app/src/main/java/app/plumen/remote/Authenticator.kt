@@ -46,7 +46,25 @@ data class AuthenticatorState(
 }
 
 /** The authenticator server answered with an error: the enrolment is no longer valid. */
-class AuthenticatorRejectedException(message: String) : Exception(message)
+class AuthenticatorRejectedException(message: String, val reason: Reason = Reason.OTHER, val code: String? = null) : Exception(message) {
+    /** WRONG: SMS code or PIN; BLOCKED: too many wrong PINs; LOCKED: too many devices or activations for the account. */
+    enum class Reason { WRONG, BLOCKED, LOCKED, OTHER }
+
+    companion object {
+        /** From the `err` value of an answer, such as "NOK:ACCESS". Only plain codes are kept, never anything the user typed. */
+        fun of(err: String?): AuthenticatorRejectedException {
+            val reason = when {
+                err == null -> Reason.OTHER
+                "MAXNBTOOLS" in err || "FORBIDDEN" in err -> Reason.LOCKED
+                "BLOCKED" in err -> Reason.BLOCKED
+                "ACCESS" in err -> Reason.WRONG
+                else -> Reason.OTHER
+            }
+            val plain = err?.takeIf { Regex("[A-Z_:]{2,40}").matches(it) }
+            return AuthenticatorRejectedException("authenticator error ${plain ?: "unknown"}", reason, plain)
+        }
+    }
+}
 
 /** Parsed XML answer: root element name and first-occurrence key/value pairs. */
 internal class IwAnswer(val root: String, val values: Map<String, String>) {
@@ -169,7 +187,7 @@ class Authenticator(private val http: OkHttpClient) {
         val answer = parseAnswer(body)
         if (answer.root != expectedRoot) throw AuthenticatorRejectedException("unexpected answer ${answer.root}")
         val err = answer["err"]
-        if (err != "OK") throw AuthenticatorRejectedException("authenticator error ${err ?: "missing"}")
+        if (err != "OK") throw AuthenticatorRejectedException.of(err)
         return answer
     }
 

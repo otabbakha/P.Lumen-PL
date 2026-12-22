@@ -872,6 +872,10 @@
     <string name="why_check_refused">Dein Handy hat den Stellantis-Dienst erreicht, aber er hat die Verbindung der App abgelehnt. Dein Internet ist in Ordnung. Die Fernsteuerung funktioniert noch nicht. An dein Auto wurde nichts gesendet.</string>
     <string name="why_check_connection">Die App konnte keine Verbindung zum Stellantis-Dienst herstellen. Bitte prüfe deine Internetverbindung. Die Fernsteuerung ist eingerichtet, aber noch nicht geprüft. An dein Auto wurde nichts gesendet.</string>
     <string name="log_remote_checked">Verbindung der Fernsteuerung funktioniert</string>
-    <string name="log_remote_check_failed">Verbindungsprüfung der Fernsteuerung fehlgeschlagen</string>
     <string name="cmd_last_failed">Letzter Befehl fehlgeschlagen</string>
+    <string name="log_remote_check_failed">Einrichtung der Fernsteuerung fehlgeschlagen</string>
+    <string name="log_sms_requested">SMS-Code angefordert</string>
+    <string name="setup_blocked">Zu oft eine falsche PIN. Fordere einen neuen SMS-Code an und versuche es noch einmal.</string>
+    <string name="setup_locked">Stellantis hat die Fernsteuerung für dein Konto gesperrt. Entferne in der App deiner Automarke die registrierten Smartphones und versuche es dann noch einmal.</string>
+    <string name="setup_other">Stellantis hat die Aktivierung abgelehnt.</string>
 </resources>

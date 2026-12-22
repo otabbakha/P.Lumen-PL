@@ -873,6 +873,10 @@
     <string name="why_check_refused">Your phone reached the Stellantis service, but it refused the app\'s connection. Your internet is fine. Remote control doesn\'t work yet. Nothing was sent to your car.</string>
     <string name="why_check_connection">The app couldn\'t connect to the Stellantis service. Please check your internet connection. Remote control is set up, but not checked yet. Nothing was sent to your car.</string>
     <string name="log_remote_checked">Remote control connection works</string>
-    <string name="log_remote_check_failed">Remote control connection check failed</string>
     <string name="cmd_last_failed">Last command failed</string>
+    <string name="log_remote_check_failed">Remote control set-up failed</string>
+    <string name="log_sms_requested">SMS code requested</string>
+    <string name="setup_blocked">Too many wrong PINs. Request a new SMS code and try again.</string>
+    <string name="setup_locked">Stellantis has locked remote control for your account. Remove the registered smartphones in your car brand\'s app, then try again.</string>
+    <string name="setup_other">Stellantis refused the activation.</string>
 </resources>

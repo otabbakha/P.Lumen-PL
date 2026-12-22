@@ -68,7 +68,7 @@ class RemoteControl(
      * refused; an earlier set-up then stays as it was. [check] has to follow.
      */
     suspend fun activate(sms: String, pin: String) {
-        if (!SMS_PATTERN.matches(sms) || !PIN_PATTERN.matches(pin)) throw AuthenticatorRejectedException("format")
+        if (!SMS_PATTERN.matches(sms) || !PIN_PATTERN.matches(pin)) throw AuthenticatorRejectedException("format", AuthenticatorRejectedException.Reason.WRONG)
         mutex.withLock {
             withContext(Dispatchers.IO) {
                 if (store.get(SecureStore.CUSTOMER_ID) == null) store.put(SecureStore.CUSTOMER_ID, fetchCustomerId())

@@ -842,7 +842,7 @@
     <string name="cmd_err_sign_in">Stellantis a refusé la connexion de l\'application.</string>
     <string name="why_sign_in">Votre téléphone a bien joint le service Stellantis, mais celui-ci a refusé la connexion de l\'application. Votre accès Internet n\'est pas en cause. La commande n\'a pas été envoyée : rien n\'a changé sur votre voiture.</string>
     <string name="charge_provisional">Provisoire</string>
-    <string name="charge_from_wallbox">Depuis la wallbox</string>
+    <string name="charge_from_wallbox">Fourni par la wallbox</string>
     <string name="charge_into_battery">Dans la batterie</string>
     <string name="charge_level">Niveau de batterie</string>
     <string name="charge_price_row">Prix</string>
@@ -872,6 +872,10 @@
     <string name="why_check_refused">Votre téléphone a atteint le service Stellantis, mais celui-ci a refusé la connexion de l\'application. Votre connexion Internet fonctionne. Le contrôle à distance ne fonctionne pas encore. Rien n\'a été envoyé à votre voiture.</string>
     <string name="why_check_connection">L\'application n\'a pas pu se connecter au service Stellantis. Veuillez vérifier votre connexion Internet. Le contrôle à distance est configuré, mais pas encore vérifié. Rien n\'a été envoyé à votre voiture.</string>
     <string name="log_remote_checked">La connexion du contrôle à distance fonctionne</string>
-    <string name="log_remote_check_failed">Échec de la vérification de la connexion du contrôle à distance</string>
     <string name="cmd_last_failed">Échec de la dernière commande</string>
+    <string name="log_remote_check_failed">Échec de la configuration du contrôle à distance</string>
+    <string name="log_sms_requested">Code SMS demandé</string>
+    <string name="setup_blocked">Trop de codes PIN incorrects. Demandez un nouveau code SMS et réessayez.</string>
+    <string name="setup_locked">Stellantis a bloqué le contrôle à distance pour votre compte. Supprimez les smartphones enregistrés dans l\'application de votre marque, puis réessayez.</string>
+    <string name="setup_other">Stellantis a refusé l\'activation.</string>
 </resources>

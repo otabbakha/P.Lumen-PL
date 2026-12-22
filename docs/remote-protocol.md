@@ -35,7 +35,7 @@ Resetting remote control deletes the authenticator state, the cached tokens and 
 - Method: HTTP GET; all parameters are URL-encoded query parameters.
 - User-Agent: `Dalvik/2.1.0 (Linux; U; Android 8.0.0; Android SDK built for x86_64 Build/OSR1.180418.004)`
 - The answer is XML (an XML declaration may precede it). Its root element is named after the step: `ActionSetup` for a setup step, `ActionFinalize` for a finalize step; any other root is an error. Each direct child element is a key; its trimmed text is the value. If a key repeats, the first occurrence counts.
-- Every answer has `err`; anything other than `OK` is a failure.
+- Every answer has `err`; anything other than `OK` is a failure. Known values: `NOK:ACCESS` (SMS code or PIN wrong), `NOK:NOK_BLOCKED` (too many wrong PINs), `NOK:MAXNBTOOLS` and `NOK:FORBIDDEN` (too many registered devices or SMS activations; the user removes the registered smartphones in the brand's own app).
 
 ### 3.2 Common parameters and helpers
 
