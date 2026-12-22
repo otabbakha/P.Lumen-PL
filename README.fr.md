@@ -96,6 +96,7 @@ Marquez une seule fois la trappe de recharge dans l'assistant de configuration, 
 - Vous voyez la distance, la durée recharge comprise, la batterie à l'arrivée et chaque arrêt avec sa puissance, son temps de charge et son coût approximatif
 - Choisissez une autre borne si vous le souhaitez, puis transmettez l'itinéraire à votre appli de navigation
 - La disponibilité et les prix des bornes ne sont pas en direct, et P.Lumen ne fait pas de navigation guidée. Les itinéraires viennent d'OSRM, les bornes d'OpenStreetMap, sans Google.
+- Problème connu : il arrive que les bornes ne s'affichent pas ; dans ce cas, aucun itinéraire ne peut être calculé. Une correction est en cours.
 
 <p align="center">
   <img src="images/map.png" width="260" alt="Carte avec les bornes à proximité">

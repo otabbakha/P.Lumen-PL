@@ -96,6 +96,7 @@ Mark the charge flap once in the setup assistant with 4 to 8 points. P.Lumen the
 - See distance, time including charging, battery on arrival, and every stop with its power, charging time and approximate cost
 - Pick another station if you like, then hand the route over to your navigation app
 - Charger availability and prices are not live, and P.Lumen does not navigate by itself. Routes come from OSRM, chargers from OpenStreetMap, no Google.
+- Known issue: sometimes the charging stations don't load, and then a route can't be planned. A fix is in progress.
 
 <p align="center">
   <img src="images/map.png" width="260" alt="Map with nearby chargers">

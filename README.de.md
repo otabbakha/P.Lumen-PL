@@ -96,6 +96,7 @@ Markiere die Ladeklappe einmal im Einrichtungsassistenten mit 4 bis 8 Punkten. D
 - Du siehst Strecke, Zeit inklusive Laden, Akku bei Ankunft und jeden Stopp mit Leistung, Ladezeit und ungefähren Kosten
 - Wähle bei Bedarf eine andere Station und übergib die Route dann an deine Navi-App
 - Verfügbarkeit und Preise der Ladestationen sind nicht live, und P.Lumen navigiert nicht selbst. Routen kommen von OSRM, Ladestationen von OpenStreetMap, ohne Google.
+- Bekanntes Problem: Manchmal werden die Ladestationen nicht geladen, dann lässt sich keine Route planen. Eine Lösung ist in Arbeit.
 
 <p align="center">
   <img src="images/map.png" width="260" alt="Karte mit Ladestationen in der Nähe">
