@@ -20,6 +20,7 @@ data class StepAt(val step: ReportStep, val atMs: Long, val detail: String? = nu
 enum class CommandProblem(@StringRes val text: Int, @StringRes val explain: Int) {
     OFFLINE(R.string.cmd_err_connection, R.string.why_offline),
     CONNECTION(R.string.cmd_err_connection, R.string.why_connection),
+    SIGN_IN(R.string.cmd_err_sign_in, R.string.why_sign_in),
     CAR(R.string.cmd_no_answer, R.string.why_car),
     CAR_ERROR(R.string.cmd_err_car, R.string.why_car_error),
     REFUSED(R.string.cmd_err_refused, R.string.why_refused),
@@ -42,8 +43,14 @@ enum class CommandProblem(@StringRes val text: Int, @StringRes val explain: Int)
             r.error == "vehicle_error" -> CAR_ERROR
             r.code != null -> REFUSED
             r.detail?.contains("UnknownHostException") == true -> OFFLINE
+            isSignInRefused(r.detail) -> SIGN_IN
             else -> CONNECTION
         }
+
+        /** The broker answered and refused: 2 = client id, 4 = user name or password, 5 = not authorised. */
+        private val SIGN_IN_REFUSED = Regex("^MQTT connect: code [245](?!\\d)")
+
+        fun isSignInRefused(detail: String?): Boolean = detail != null && SIGN_IN_REFUSED.containsMatchIn(detail)
 
         /** The last line of the report for [r]. */
         fun lastStep(r: CommandResult): ReportStep? = when (of(r)) {
@@ -51,7 +58,7 @@ enum class CommandProblem(@StringRes val text: Int, @StringRes val explain: Int)
             OFFLINE, CONNECTION -> ReportStep.NO_CONNECTION
             CAR -> if (r.detail != null) ReportStep.LOST else ReportStep.NO_ANSWER
             CAR_ERROR -> ReportStep.CAR_ERROR
-            REFUSED, SETUP -> ReportStep.REFUSED
+            REFUSED, SETUP, SIGN_IN -> ReportStep.REFUSED
             LIMIT -> ReportStep.LIMIT
             UNCONFIRMED -> ReportStep.UNCONFIRMED
         }

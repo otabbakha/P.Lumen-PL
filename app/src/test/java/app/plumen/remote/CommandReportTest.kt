@@ -11,7 +11,9 @@ class CommandReportTest {
     private fun of(code: String? = null, error: String? = null, detail: String? = null) = CommandResult(false, code, error, detail)
 
     @Test fun everyFailureHasItsSentence() {
-        assertEquals(CommandProblem.CONNECTION, CommandProblem.of(of(error = "network", detail = "MQTT connect: code 5")))
+        for (c in listOf(2, 4, 5)) assertEquals(CommandProblem.SIGN_IN, CommandProblem.of(of(error = "network", detail = "MQTT connect: code $c")))
+        assertEquals(CommandProblem.CONNECTION, CommandProblem.of(of(error = "network", detail = "MQTT connect: code 3")))
+        assertEquals(CommandProblem.CONNECTION, CommandProblem.of(of(error = "network", detail = "MQTT connect: code 32109 · EOFException")))
         assertEquals(CommandProblem.OFFLINE, CommandProblem.of(of(error = "network", detail = "sign-in: UnknownHostException")))
         assertEquals(CommandProblem.CONNECTION, CommandProblem.of(of(error = "failed")))
         assertEquals(CommandProblem.CAR, CommandProblem.of(of(error = "no_answer")))
@@ -27,6 +29,7 @@ class CommandReportTest {
 
     @Test fun lastStep() {
         assertEquals(ReportStep.ACCEPTED, CommandProblem.lastStep(CommandResult(true, "0")))
+        assertEquals(ReportStep.REFUSED, CommandProblem.lastStep(of(error = "network", detail = "MQTT connect: code 2")))
         assertEquals(ReportStep.LOST, CommandProblem.lastStep(of(error = "no_answer", detail = "MQTT answer: closed")))
         assertEquals(ReportStep.NO_ANSWER, CommandProblem.lastStep(of(error = "no_answer")))
     }
@@ -38,7 +41,7 @@ class CommandReportTest {
 
     /** The log and the copied report go through Redact, which must leave the reason readable. */
     @Test fun reasonsSurviveRedact() {
-        for (s in listOf("sign-in: HTTP 500", "one-time access: IOException", "one-time sign-in: HTTP 503", "MQTT connect: code 32109 · EOFException", "MQTT send: code 32104", "MQTT answer: closed", "code 400"))
+        for (s in listOf("sign-in: HTTP 500", "one-time access: IOException", "one-time sign-in: HTTP 503", "MQTT connect: code 32109 · EOFException", "MQTT connect: code 2", "MQTT subscribe: code 128", "MQTT send: code 32104", "new access", "same access", "MQTT answer: closed", "code 400"))
             assertEquals(s, Redact.text(s))
     }
 }

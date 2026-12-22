@@ -91,7 +91,8 @@ Errors from the authenticator mean the enrolment is no longer valid: mark remote
 
 ## 5. MQTT
 
-- Broker: `ssl://mwa.mpsa.com:8885`, MQTT 3.1.1, clean session, keep-alive 120 s, connect timeout 20 s, random client id.
+- Broker: `ssl://mwa.mpsa.com:8885`, MQTT 3.1.1, clean session, keep-alive 120 s, connect timeout 20 s.
+- Client id: send an empty one, so the broker assigns an id (allowed in MQTT 3.1.1 with a clean session). When the broker answers the connection with code 2 (identifier rejected), try once more at once with a random id of 22 letters and digits. Observed on 22 December 2026: an id made of a fixed prefix and 20 hex characters was refused with code 2.
 - Username: `IMA_OAUTH_ACCESS_TOKEN`; password: the remote access token.
 - Subscribe (QoS 0) to `psa/RemoteServices/to/cid/<customer>/#`.
 - Publish (QoS 0) a request to `psa/RemoteServices/from/cid/<customer>` + the command's service path.

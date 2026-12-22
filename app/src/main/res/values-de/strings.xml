@@ -843,4 +843,6 @@
     <string name="why_limit">Alle 6 Einmal-Codes für heute sind verbraucht. Morgen geht die Fernsteuerung wieder. An deinem Auto wurde nichts geändert.</string>
     <string name="why_unconfirmed">Stellantis hat den Befehl angenommen, aber dein Auto hat ihn noch nicht bestätigt. Vielleicht führt es ihn noch aus.</string>
     <string name="report_note">Steht auch im App-Log unter Fehler. Beim Kopieren bleiben FIN, Konto und Standort weg.</string>
+    <string name="cmd_err_sign_in">Stellantis hat die Verbindung der App abgelehnt.</string>
+    <string name="why_sign_in">Dein Handy hat den Stellantis-Dienst erreicht, aber er hat die Verbindung der App abgelehnt. An deinem Internet liegt es nicht. Der Befehl wurde nicht gesendet, an deinem Auto hat sich also nichts geändert.</string>
 </resources>

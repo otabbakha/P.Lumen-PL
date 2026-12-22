@@ -843,4 +843,6 @@ FR = {
 'why_limit': "Les 6 codes à usage unique du jour sont épuisés. Le contrôle à distance sera de nouveau disponible demain. Rien n'a été modifié sur votre voiture.",
 'why_unconfirmed': "Stellantis a accepté la commande, mais votre voiture ne l'a pas encore confirmée. Elle peut encore l'exécuter.",
 'report_note': "Figure aussi dans le journal de l'application, sous Erreurs. La copie ne contient ni VIN, ni compte, ni position.",
+'cmd_err_sign_in': "Stellantis a refusé la connexion de l'application.",
+'why_sign_in': "Votre téléphone a bien joint le service Stellantis, mais celui-ci a refusé la connexion de l'application. Votre accès Internet n'est pas en cause. La commande n'a pas été envoyée\xa0: rien n'a changé sur votre voiture.",
 }
