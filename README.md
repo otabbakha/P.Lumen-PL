@@ -98,17 +98,6 @@ Mark the charge flap once in the setup assistant with 4 to 8 points. P.Lumen the
   <img src="images/charge.png" width="260" alt="Charge details with AC/DC and price">
 </p>
 
-**Plan departure** (electric and plug-in hybrid)
-- Tell P.Lumen when you leave (today or tomorrow), how full the battery should be, and whether to pre-heat or pre-cool the car
-- P.Lumen shows in advance when charging starts, how far it charges and when the battery is ready, and turns on climate 20 minutes before you leave
-- Charging runs in the cheapest window: as late as possible with a fixed price, otherwise in your off-peak hours or the cheapest hours of the dynamic price
-- If there isn't enough time, the app warns you and tells you the level you will reach
-- Charging needs your car plugged in, and remote control must be set up. It plans one departure at a time. Once Home is set, plans apply only at home and never hold up public charging.
-
-<p align="center">
-  <img src="images/departure.png" width="260" alt="Plan departure">
-</p>
-
 **Map and route planner**
 - A *Map* tab with your car and nearby chargers on OpenStreetMap, with your preferred networks highlighted
 - My places: save Home, Work and your own places under *Settings → Map → My places*. They appear as chips on the map, and one tap plans the route.

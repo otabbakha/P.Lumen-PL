@@ -28,6 +28,3 @@ enum class RemoteBlock { NONE, NOT_CONNECTED, NOT_SET_UP, REJECTED }
  * "unknown_vehicle", "network", "failed".
  */
 data class CommandResult(val ok: Boolean, val code: String? = null, val error: String? = null)
-
-/** Progress of a command shown under the buttons. */
-enum class CommandPhase { SENDING, WAITING }

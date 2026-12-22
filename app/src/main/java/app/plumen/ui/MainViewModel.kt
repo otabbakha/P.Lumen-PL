@@ -13,7 +13,8 @@ import app.plumen.db.Trip
 import app.plumen.db.TripCategory
 import app.plumen.db.VehicleAlert
 import app.plumen.remote.Command
-import app.plumen.remote.CommandPhase
+import app.plumen.remote.CommandProgress
+import app.plumen.remote.CommandStep
 import app.plumen.remote.RemoteBlock
 import app.plumen.sync.Scheduler
 import app.plumen.data.SecureStore
@@ -230,6 +231,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun disconnect() { repo.disconnect(); updateRemoteInfo() }
 
     fun selectVehicle(id: String) = viewModelScope.launch {
+        if (_busy.value == null) _command.value = null // a failed command of the other car
         withContext(Dispatchers.IO) { repo.selectVehicle(id) }
         refresh()
     }
@@ -251,64 +253,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun setDelayedTime(hour: Int, minute: Int) = send(Command.CHARGE_STOP, delayedAt = hour to minute) {
         update { it.copy(delayedStart = true) }
         dropHold()
-    }
-
-    // ---------------- departure plan ----------------
-
-    private val _departure = MutableStateFlow<app.plumen.domain.DeparturePlan?>(null)
-    val departure: StateFlow<app.plumen.domain.DeparturePlan?> = _departure.asStateFlow()
-    fun loadDeparture() = viewModelScope.launch { _departure.value = withContext(Dispatchers.IO) { repo.departure() } }
-
-    /**
-     * Saves a departure plan: the car gets the charging start as its delayed start time (or
-     * starts at once when there is no time to wait); the plan is kept only when the car accepted.
-     * The car's own delayed-charging setting is remembered and put back after the departure.
-     */
-    fun saveDeparture(plan: app.plumen.domain.DeparturePlan) = viewModelScope.launch {
-        val old = withContext(Dispatchers.IO) { repo.storedDeparture() }
-        val s = status.value
-        // What to put back later: from an earlier plan that already changed it, else the car's state now.
-        val base = if (old?.delayedSet == true) plan.copy(prevDelayed = old.prevDelayed, prevHour = old.prevHour, prevMinute = old.prevMinute)
-        else {
-            val (h, m) = app.plumen.remote.RemoteControl.delayedTime(s)
-            val held = repo.limitHold.value // the charge limit changed it before: the user's own setting counts
-            if (held != null) plan.copy(prevDelayed = held.delayed, prevHour = held.hour ?: 23, prevMinute = held.minute ?: 0)
-            else plan.copy(prevDelayed = settings.value.delayedStart ?: app.plumen.remote.RemoteControl.hasDelayedTime(s), prevHour = h, prevMinute = m)
-        }
-        val keep: (app.plumen.domain.DeparturePlan) -> Unit = { p ->
-            viewModelScope.launch {
-                withContext(Dispatchers.IO) { repo.saveDeparture(p); if (p.delayedSet) repo.saveHold(null) }
-                _departure.value = p
-                say(R.string.msg_depart_saved)
-            }
-        }
-        val start = plan.startTs
-        val now = System.currentTimeMillis() / 1000
-        when {
-            start == null -> {
-                // No charging needed: an earlier plan's change goes back now.
-                // If that fails, the plan keeps the old values and the poll puts them back later.
-                val restored = old?.delayedSet != true || withContext(Dispatchers.IO) { repo.restoreDelayed(old) }
-                keep(base.copy(delayedSet = !restored))
-            }
-            start <= now + 120 -> send(Command.CHARGE_START) { keep(base.copy(delayedSet = true)) }
-            else -> {
-                val t = java.time.Instant.ofEpochSecond(start).atZone(app.plumen.domain.Stats.zone)
-                send(Command.CHARGE_STOP, delayedAt = t.hour to t.minute) { update { it.copy(delayedStart = true) }; keep(base.copy(delayedSet = true)) }
-            }
-        }
-    }
-
-    /** Removes the plan and puts the car's delayed charging back as it was. */
-    fun removeDeparture() = viewModelScope.launch {
-        val old = withContext(Dispatchers.IO) { repo.storedDeparture() }
-        if (old?.delayedSet == true && !withContext(Dispatchers.IO) { repo.restoreDelayed(old) }) {
-            say(R.string.msg_command_failed, "")
-            return@launch
-        }
-        withContext(Dispatchers.IO) { repo.saveDeparture(null) }
-        _departure.value = null
-        say(R.string.msg_depart_removed)
     }
 
     /** Saves the climate programs (command JSON with program1…program4) in the vehicle. */
@@ -483,8 +427,18 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private fun doSend(cmd: Command, delayedAt: Pair<Int, Int>?, programs: String?, onOk: (() -> Unit)?) = viewModelScope.launch {
         if (_busy.value != null) return@launch
         _busy.value = cmd
-        _phase.value = CommandPhase.SENDING
         val sentAt = System.currentTimeMillis() / 1000
+        val id = System.nanoTime()
+        val setting = onOk != null && (cmd == Command.CHARGE_START || cmd == Command.CHARGE_STOP)
+        _command.value = CommandProgress(id, cmd, setting)
+        retry = { send(cmd, delayedAt, programs, onOk) }
+        fun show(block: (CommandProgress) -> CommandProgress) { _command.value = _command.value?.let { if (it.id == id) block(it) else it } }
+        val slow = launch { kotlinx.coroutines.delay(CommandProgress.SLOW_SEC * 1000); show { it.copy(slow = true) } }
+        fun fail(step: CommandStep?, res: Int, arg: String? = null) {
+            show { it.copy(step = step ?: it.step, error = res, errorArg = arg) }
+            // Sent from a sheet, which covers the card.
+            if (onOk != null) say(res, arg)
+        }
         try {
             // The button (not a delayed-charging setting, which has its own follow-up).
             if (cmd == Command.CHARGE_START && onOk == null) withContext(Dispatchers.IO) { repo.startedByUser() }
@@ -493,32 +447,40 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             if (!r.ok && r.code == "300" && feature != null) {
                 // The vehicle refused it: it does not have this function, so the button goes away.
                 update { it.copy(unsupported = it.unsupported + feature, keepShown = it.keepShown - feature) }
+                _command.value = null
                 say(R.string.msg_not_supported)
             } else if (r.ok) {
                 onOk?.invoke()
                 // "0" only means Stellantis took the command. The button stays busy until the car
                 // itself shows it (new state or a fresh report), at most [CONFIRM_TIMEOUT_S].
-                if (repo.demo) say(R.string.msg_command_ok)
-                else {
-                    _phase.value = CommandPhase.WAITING
-                    val confirmed = waitForCar(cmd, sentAt, delayedAt)
-                    _phase.value = null
-                    if (!confirmed && noReply(cmd)) say(R.string.msg_hidden_no_reply)
-                    else say(if (confirmed) R.string.msg_command_ok else R.string.msg_command_unconfirmed)
-                    if (confirmed) featureOf(cmd)?.let { repo.putKv("noreply:$it", "0") }
+                show { it.copy(step = CommandStep.ACCEPTED) }
+                val confirmed = repo.demo || waitForCar(cmd, sentAt, delayedAt) { show { it.copy(step = CommandStep.DONE) } }
+                when {
+                    confirmed -> {
+                        show { it.copy(finished = true) }
+                        if (onOk != null) say(R.string.msg_command_ok)
+                        featureOf(cmd)?.let { repo.putKv("noreply:$it", "0") }
+                        viewModelScope.launch {
+                            kotlinx.coroutines.delay(CommandProgress.SHOW_DONE_SEC * 1000)
+                            if (_command.value?.id == id) _command.value = null
+                        }
+                    }
+                    noReply(cmd) -> { _command.value = null; say(R.string.msg_hidden_no_reply) }
+                    else -> fail(null, R.string.cmd_not_confirmed)
                 }
                 if (cmd == Command.CHARGE_START || cmd == Command.WAKE) Scheduler.startChargeWatch(getApplication(), 90)
-            } else say(
+            } else fail(
+                CommandProgress.failedAt(r),
                 when (r.error) {
                     "rejected" -> R.string.msg_command_rejected
                     "limit" -> R.string.msg_command_limit
-                    "no_answer" -> R.string.msg_command_no_answer
+                    "no_answer" -> R.string.cmd_no_answer
                     "not_ready", "no_vehicle" -> R.string.msg_command_not_ready
                     else -> R.string.msg_command_failed
                 },
                 r.code ?: r.error,
             )
-        } finally { _busy.value = null; _phase.value = null; updateRemoteInfo() }
+        } finally { slow.cancel(); _busy.value = null; updateRemoteInfo() }
     }
 
     /**
@@ -540,21 +502,24 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         update { it.copy(unsupported = it.unsupported - HORN_LIGHTS, keepShown = it.keepShown + (HORN_LIGHTS intersect repo.missing.value)) }
     }
 
-    /** Where a running command is: sent to Stellantis, or waiting for the car to show it. */
-    private val _phase = MutableStateFlow<CommandPhase?>(null)
-    val phase = _phase.asStateFlow()
+    /** The command shown under the buttons: running, just finished, or failed. */
+    private val _command = MutableStateFlow<CommandProgress?>(null)
+    val command = _command.asStateFlow()
+    private var retry: (() -> Unit)? = null
+    fun retryCommand() { retry?.invoke() }
 
     /**
      * Polls the car's status until it shows the command: the expected state (climate, charging,
      * locks, delayed time) or, for commands without a state (horn, lights, wake), any report
-     * newer than the command. False when nothing came in time.
+     * newer than the command. False when nothing came in time. [onReport]: the car has reported since.
      */
-    private suspend fun waitForCar(cmd: Command, sentAt: Long, delayedAt: Pair<Int, Int>?): Boolean {
+    private suspend fun waitForCar(cmd: Command, sentAt: Long, delayedAt: Pair<Int, Int>?, onReport: () -> Unit): Boolean {
         val until = sentAt + CONFIRM_TIMEOUT_S
         kotlinx.coroutines.delay(4_000)
         while (System.currentTimeMillis() / 1000 < until) {
             val s = withContext(Dispatchers.IO) { runCatching { repo.refresh(force = true) }.getOrNull() }
             if (s != null && shows(cmd, s, sentAt, delayedAt)) return true
+            if ((s?.updatedAt ?: 0L) > sentAt) onReport()
             kotlinx.coroutines.delay(8_000)
         }
         return false
@@ -677,7 +642,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     companion object {
         /** Optional vehicle functions, hidden once the vehicle refuses them. */
         /** Longest wait for the car to confirm a command, in seconds. */
-        const val CONFIRM_TIMEOUT_S = 90L
+        const val CONFIRM_TIMEOUT_S = 120L
 
         /** True when the status [s] shows [cmd] took effect (see [waitForCar]). */
         fun shows(cmd: Command, s: app.plumen.domain.VehicleStatus, sentAt: Long, delayedAt: Pair<Int, Int>?): Boolean {

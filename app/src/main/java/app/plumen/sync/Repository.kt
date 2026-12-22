@@ -151,9 +151,6 @@ class Repository(
     /** Was this charge at Home (plug-in position)? null = Home not set or no position. */
     suspend fun chargeAtHome(c: Charge): Boolean? = MyPlaces.atHome(home(), c.latitude, c.longitude)
 
-    /** Is the car at Home now? null = Home not set or no position. */
-    suspend fun carAtHome(): Boolean? = MyPlaces.atHome(home(), _status.value?.latitude, _status.value?.longitude)
-
     /** The price the app chooses for a charge without an own price: DC, AC on the road, or the home price of the session. */
     suspend fun appPrice(c: Charge): Double? = when (MyPlaces.priceSource(c.dc, chargeAtHome(c))) {
         MyPlaces.Source.DC -> settings.value.dcPrice
@@ -251,6 +248,7 @@ class Repository(
         kv("vehicles")?.let { _vehicles.value = runCatching { AppJson.decodeFromString(ListSerializer(StoredVehicle.serializer()), it) }.getOrDefault(emptyList()) }
         kv("status:$vehicleId")?.let { _status.value = runCatching { AppJson.decodeFromString(VehicleStatus.serializer(), it) }.getOrNull() }
         kv("maintenance:$vehicleId")?.let { _maintenance.value = runCatching { AppJson.decodeFromString(Maintenance.serializer(), it) }.getOrNull() }
+        retireDepartures()
         loadMissing(); loadHold()
         _loginState.value = auth.state
         kv("weather")?.let { _weather.value = runCatching { AppJson.decodeFromString(WeatherNow.serializer(), it) }.getOrNull() }
@@ -620,10 +618,10 @@ class Repository(
 
         if (!s.charging && w.lastStopTry > 0) {
             // The car confirms the stop: a charge that goes on later gets all tries again.
-            if (w.stoppedAtSoc != null && settings.value.notifyCharging && !settings.value.remindLimit) notifyStopped(w.stoppedAtSoc!!, effectiveLimit(now))
+            if (w.stoppedAtSoc != null && settings.value.notifyCharging && !settings.value.remindLimit) notifyStopped(w.stoppedAtSoc!!, settings.value.chargeLimit)
             w = w.copy(stopTries = 0, lastStopTry = 0, stoppedAtSoc = null, lateStop = w.lateStop || w.stopTries > ChargeGuard.PAST_TRIES); saveWatch(w)
         }
-        val limit = effectiveLimit(now)
+        val limit = settings.value.chargeLimit
         val log = SocLog.decode(kv("${SocLog.KEY}:$vehicleId"))
         val reported = s.updatedAt ?: s.fetchedAt
         val step = ChargeGuard.next(ChargeGuard.Input(
@@ -663,7 +661,7 @@ class Repository(
     suspend fun startedByUser() {
         val s = _status.value ?: return
         val now = System.currentTimeMillis() / 1000
-        val limit = effectiveLimit(now)
+        val limit = settings.value.chargeLimit
         if (limit > 0 && (s.soc ?: return) >= limit - 1) saveWatch((watch() ?: ChargeWatchState(startedAt = now)).copy(released = true))
     }
 
@@ -684,10 +682,9 @@ class Repository(
 
     /**
      * The start time to send with "stop" (null: the car's own one is far enough away), after
-     * remembering the user's own setting. A departure plan sets the start time itself.
+     * remembering the user's own setting.
      */
     private suspend fun holdForLimit(s: VehicleStatus, w: ChargeWatchState): Pair<Int, Int>? {
-        if (departure()?.delayedSet == true) return null
         val t = java.time.LocalTime.now(Stats.zone)
         val minute = t.hour * 60 + t.minute
         val tries = if (w.lateStop) ChargeGuard.PAST_TRIES else w.stopTries
@@ -708,7 +705,7 @@ class Repository(
         if (remote.block != app.plumen.remote.RemoteBlock.NONE) return
         if (!ChargeGuard.restoreNow(ChargeGuard.Restore(
                 now, connected = s.plugged || s.charging, samePlugIn = h.plugAt == w.startedAt, delayed = h.delayed,
-                soc = s.soc, limit = effectiveLimit(now), tries = h.tries, lastTry = h.lastTry))) return
+                soc = s.soc, limit = settings.value.chargeLimit, tries = h.tries, lastTry = h.lastTry))) return
         saveHold(h.copy(tries = h.tries + 1, lastTry = now))
         val time = if (h.hour != null && h.minute != null) h.hour to h.minute else null
         val r = send(if (h.delayed) Command.CHARGE_STOP else Command.CHARGE_START, delayedAt = time)
@@ -716,78 +713,27 @@ class Repository(
         if (r.ok) saveHold(null)
     }
 
-    /** The charge limit, lowered to the battery level of a planned departure until it has passed. */
-    private suspend fun effectiveLimit(now: Long): Int {
-        val limit = settings.value.chargeLimit
-        val plan = departure() ?: return limit
-        if (now > plan.departTs || plan.startTs == null) return limit
-        return if (limit > 0) minOf(limit, plan.target) else plan.target
-    }
-
-    // ---------------- departure plan ----------------
-
-    /** The planned departure of the selected car, until one hour after it. */
-    suspend fun departure(): app.plumen.domain.DeparturePlan? =
-        storedDeparture()?.takeIf { it.departTs + 3600 > System.currentTimeMillis() / 1000 }
-
-    /** The stored plan, also after its departure (it may still have a setting to put back). */
-    suspend fun storedDeparture(): app.plumen.domain.DeparturePlan? {
-        val raw = kv("depart:$vehicleId").orEmpty()
-        if (raw.isEmpty()) return null
-        return runCatching { AppJson.decodeFromString(app.plumen.domain.DeparturePlan.serializer(), raw) }.getOrNull()
-    }
-
     /**
-     * Puts the car's delayed charging back to how it was before [plan] changed it: the old start
-     * time, or delayed charging off when there was none. True when nothing (more) is to be done.
+     * "Plan departure" is gone: deletes saved plans and their alarms. Where a plan had changed the
+     * car's delayed charging, the user's own setting goes back like after the charge limit.
      */
-    suspend fun restoreDelayed(plan: app.plumen.domain.DeparturePlan): Boolean {
-        if (!plan.delayedSet) return true
-        val r = if (plan.prevDelayed) send(Command.CHARGE_STOP, delayedAt = plan.prevHour to plan.prevMinute) else send(Command.CHARGE_START)
-        if (r.ok) settings.update { it.copy(delayedStart = plan.prevDelayed) }
-        return r.ok
-    }
-
-    /** After the departure: restore the car's own delayed charging once (called by the poll and an alarm). */
-    suspend fun finishDeparture() {
-        val plan = storedDeparture() ?: return
-        if (!plan.delayedSet || System.currentTimeMillis() / 1000 < plan.departTs) return
-        if (remote.block != app.plumen.remote.RemoteBlock.NONE) return
-        if (restoreDelayed(plan)) putKv("depart:$vehicleId", AppJson.encodeToString(app.plumen.domain.DeparturePlan.serializer(), plan.copy(delayedSet = false)))
-    }
-
-    /**
-     * Away from Home before the departure: a plan that set the car's delayed charging would hold
-     * back a public AC charge until its start time. Put the car's own setting back once; the plan
-     * stays saved and rests (its alarms do nothing away from Home).
-     */
-    suspend fun restDepartureAway() {
-        val plan = storedDeparture() ?: return
-        if (!plan.delayedSet || System.currentTimeMillis() / 1000 >= plan.departTs) return
-        if (carAtHome() != false) return
-        if (remote.block != app.plumen.remote.RemoteBlock.NONE) return
-        if (restoreDelayed(plan)) putKv("depart:$vehicleId", AppJson.encodeToString(app.plumen.domain.DeparturePlan.serializer(), plan.copy(delayedSet = false)))
-    }
-
-    /** Saves (or with null removes) the departure plan and sets the phone alarms for it. */
-    suspend fun saveDeparture(plan: app.plumen.domain.DeparturePlan?) {
-        putKv("depart:$vehicleId", plan?.let { AppJson.encodeToString(app.plumen.domain.DeparturePlan.serializer(), it) } ?: "")
-        DepartAlarm.schedule(ctx, plan)
-    }
-
-    /** Home charging power from the charge curves of the last AC charges (kW), or a common wallbox value. */
-    suspend fun homeChargeKw(): Double {
-        val cap = capacityKwh ?: return app.plumen.domain.Departure.DEFAULT_KW
-        val curves = db.charges().all(vehicleId).filter { it.kind == "charge" && it.dc != true && it.endTs != null }
-            .sortedByDescending { it.startTs }.take(10).map { chargeSamples(it) }
-        return app.plumen.domain.Departure.homeKw(curves, cap) ?: app.plumen.domain.Departure.DEFAULT_KW
-    }
-
-    /** Spot prices for a time span (dynamic tariff only; empty otherwise or offline). */
-    suspend fun spotPrices(start: Long, end: Long): List<app.plumen.domain.SpotSlot> {
-        val st = settings.value
-        if (st.priceMode != app.plumen.data.PriceMode.DYNAMIC) return emptyList()
-        return runCatching { spotClient.prices(st.country, start, end) }.getOrDefault(emptyList())
+    private suspend fun retireDepartures() {
+        val now = System.currentTimeMillis() / 1000
+        for (e in db.kv().startingWith("depart:")) {
+            val vid = e.key.removePrefix("depart:")
+            app.plumen.domain.OldDeparture.own(e.value, now)?.let { own ->
+                if (kv("limit:hold:$vid").isNullOrEmpty())
+                    putKv("limit:hold:$vid", AppJson.encodeToString(LimitHold.serializer(), LimitHold(0, own.delayed, own.hour, own.minute)))
+                if (vid == vehicleId) settings.update { it.copy(delayedStart = own.delayed) }
+            }
+            db.kv().delete(e.key)
+        }
+        val am = ctx.getSystemService(android.app.AlarmManager::class.java) ?: return
+        for (action in listOf("app.plumen.DEPART_CHARGE", "app.plumen.DEPART_CLIMATE", "app.plumen.DEPART_FINISH")) {
+            val intent = android.content.Intent(action).setClassName(ctx, "app.plumen.sync.DepartReceiver")
+            android.app.PendingIntent.getBroadcast(ctx, action.hashCode(), intent, android.app.PendingIntent.FLAG_NO_CREATE or android.app.PendingIntent.FLAG_IMMUTABLE)
+                ?.let { am.cancel(it); it.cancel() }
+        }
     }
 
     private suspend fun saveWatch(w: ChargeWatchState) = putKv("watch:$vehicleId", AppJson.encodeToString(ChargeWatchState.serializer(), w))

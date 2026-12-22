@@ -21,10 +21,6 @@ class PollWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, 
         val repo = (applicationContext as PLumenApp).repository
         // Reads the status; plugged in, it also guards the charge limit and wakes a silent car.
         Scheduler.chargeWatchNext(applicationContext, repo.chargeWatchTick())
-        // After a planned departure: put the car's own delayed charging back.
-        runCatching { repo.finishDeparture() }
-        // Away from Home: the plan rests and must not hold back charging there.
-        runCatching { repo.restDepartureAway() }
         return Result.success()
     }
 }
