@@ -518,7 +518,7 @@ class Repository(
         catch (e: Exception) {
             AppLog.add(LogEvent.PART_FAILED, what.arg, AppLog.reason(e))
             // For the problem report; only the kind of error, its text could name the car.
-            putKv(key, (e as? app.plumen.api.ApiException)?.let { "HTTP ${it.code}" } ?: e.javaClass.simpleName)
+            putKv(key, (e as? app.plumen.api.ApiException)?.short ?: e.javaClass.simpleName)
         }
     }
 
@@ -716,9 +716,14 @@ class Repository(
     }
 
     private suspend fun refreshAlerts(now: Long) {
-        val j = api.alerts(vehicleId)
-        keepRaw(RawKind.ALERTS, vehicleId, j, now)
+        // Also when it fails: not again with every fetch.
         putKv("alerts_at:$vehicleId", now.toString())
+        val j = try { api.alerts(vehicleId) } catch (e: app.plumen.api.ApiException) {
+            // One car got 404 for every plain request; whether naming the period helps shows only there.
+            if (e.code != 404) throw e
+            api.alerts(vehicleId, java.time.Instant.ofEpochSecond(now - 7 * 86400).toString())
+        }
+        keepRaw(RawKind.ALERTS, vehicleId, j, now)
         val u = CarAlerts.update(j, vehicleId, db.alerts().all(vehicleId), now)
         db.alerts().replace(vehicleId, u.alerts)
         if (settings.value.notifyAlerts) for (a in u.news) {

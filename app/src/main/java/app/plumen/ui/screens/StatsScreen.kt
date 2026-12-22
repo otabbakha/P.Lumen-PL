@@ -1,5 +1,15 @@
 package app.plumen.ui.screens
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.keyframes
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -667,22 +677,69 @@ private fun TemperatureChart(trips: List<app.plumen.db.Trip>, fuel: Boolean, tod
         TempSpan.ALL -> null
     }?.atStartOfDay(Stats.zone)?.toEpochSecond()
     val values = remember(trips, from, fuel) { Stats.byTemperature(trips, from, fuel) }
-    val max = values.filterNotNull().maxOrNull()?.takeIf { it > 0 } ?: 1.0
+    val max = Stats.fullBar(values)
+    // At most one band is open; another period closes it.
+    var open by remember(span) { mutableStateOf<Int?>(null) }
     Stats.tempBands.forEachIndexed { i, (label, _) ->
-        val v = values[i]
-        Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            Txt("$label °C", size = 13, color = p.muted, maxLines = 1, modifier = Modifier.width(72.dp))
-            Row(Modifier.weight(1f).height(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (v != null) {
-                    // The longest bar still leaves room for its end mark.
-                    Box(Modifier.fillMaxWidth((v / max).toFloat().coerceIn(0.04f, 1f) * 0.94f).height(10.dp).clip(RoundedCornerShape(5.dp)).background(p.active))
-                    Spacer(Modifier.width(3.dp))
-                    Box(Modifier.width(4.dp).height(16.dp).clip(RoundedCornerShape(2.dp)).background(p.active))
-                }
-            }
-            Txt(v?.let { Fmt.n(it, 1) } ?: "–", size = 13, color = if (v == null) p.dim else p.text, weight = FontWeight.SemiBold, maxLines = 1, align = androidx.compose.ui.text.style.TextAlign.End, modifier = Modifier.width(48.dp))
-        }
+        TemperatureRow("$label °C", values[i], max, open == i) { open = if (open == i) null else i }
     }
     Spacer(Modifier.height(8.dp))
     Txt(stringResource(if (fuel) R.string.by_temperature_hint_fuel else R.string.by_temperature_hint), size = 11, color = p.dim)
 }
+
+/** One temperature band. The bar glides to a new value; opened, it grows, calibrates once and tells which trips it rests on. */
+@Composable
+private fun TemperatureRow(label: String, use: Stats.TempUse?, max: Double, open: Boolean, onClick: () -> Unit) {
+    val p = P.c
+    val still = app.plumen.ui.rememberAnimationsOff()
+    val target = if (use == null) 0f else ((use.per100 / max).toFloat().coerceIn(0.04f, 1f) * BAR_ROOM)
+    val length = remember { Animatable(target) }
+    var calibrated by remember(open) { mutableStateOf(false) }
+    LaunchedEffect(target, open, still) {
+        if (still) length.snapTo(target)
+        else if (open && !calibrated) {
+            calibrated = true
+            length.snapTo(0f)
+            length.animateTo(target, keyframes {
+                durationMillis = 800
+                0f at 0 using FastOutSlowInEasing
+                target * 1.12f at 440 using FastOutSlowInEasing
+                target * 0.96f at 600 using FastOutSlowInEasing
+            })
+        } else length.animateTo(target, tween(400, easing = FastOutSlowInEasing))
+    }
+    val thick by animateDpAsState(if (open) 12.dp else 6.dp, tween(250), label = "thick")
+    val color by animateColorAsState(if (use?.thin == true) p.dim else p.active, tween(400), label = "bar")
+    Column(
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(10.dp)).clickable(enabled = use != null, role = androidx.compose.ui.semantics.Role.Button, onClick = onClick),
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Txt(label, size = 13, color = p.muted, maxLines = 1, modifier = Modifier.width(72.dp))
+            androidx.compose.foundation.Canvas(Modifier.weight(1f).height(20.dp)) {
+                val h = thick.toPx()
+                val w = size.width * length.value.coerceIn(0f, 1f - 7.dp.toPx() / size.width)
+                if (w > 0f) drawRoundRect(color, Offset(0f, (size.height - h) / 2), Size(w, h), CornerRadius(minOf(h, w) / 2))
+                // The end mark; a band without a value has none.
+                if (use != null) {
+                    val m = h + 8.dp.toPx()
+                    drawRoundRect(color, Offset(w + 3.dp.toPx(), (size.height - m) / 2), Size(4.dp.toPx(), m), CornerRadius(2.dp.toPx()))
+                }
+            }
+            Txt(
+                use?.let { (if (it.thin) "≈ " else "") + Fmt.n(it.per100, 1) } ?: "–", size = 13, color = if (use == null) p.dim else if (use.thin) p.muted else p.text,
+                weight = FontWeight.SemiBold, maxLines = 1, align = androidx.compose.ui.text.style.TextAlign.End, modifier = Modifier.width(54.dp),
+            )
+        }
+        Unfold(open && use != null) {
+            val u = use ?: return@Unfold
+            Txt(
+                listOfNotNull(tripsText(u.trips), Fmt.km(u.km), if (u.thin) stringResource(R.string.temp_too_few) else null).joinToString(" · "),
+                size = 12, color = p.muted, modifier = Modifier.padding(start = 72.dp, bottom = 6.dp),
+            )
+        }
+    }
+}
+
+/** Share of the row that the longest bar takes; the rest is for calibrating past the value and the end mark. */
+private const val BAR_ROOM = 0.86f

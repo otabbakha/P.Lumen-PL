@@ -318,6 +318,7 @@ FR = {
 'clear': 'Effacer',
 'start_time': 'Heure de début',
 'by_temperature': 'Consommation selon la température',
+'temp_too_few': 'trop peu pour une moyenne',
 'by_temperature_hint': 'Moyenne en kWh/100 km selon la température extérieure (°C), trajets de 5 km ou plus.',
 'by_temperature_hint_fuel': 'Moyenne en L/100 km selon la température extérieure (°C), trajets de 5 km ou plus.',
 'all_time': 'Tout',

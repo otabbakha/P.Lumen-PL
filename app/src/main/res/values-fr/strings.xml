@@ -318,6 +318,7 @@
     <string name="clear">Effacer</string>
     <string name="start_time">Heure de début</string>
     <string name="by_temperature">Consommation selon la température</string>
+    <string name="temp_too_few">trop peu pour une moyenne</string>
     <string name="by_temperature_hint">Moyenne en kWh/100 km selon la température extérieure (°C), trajets de 5 km ou plus.</string>
     <string name="by_temperature_hint_fuel">Moyenne en L/100 km selon la température extérieure (°C), trajets de 5 km ou plus.</string>
     <string name="all_time">Tout</string>

@@ -326,6 +326,7 @@ S = {
 "clear": ("Clear", "Löschen"),
 "start_time": ("Start time", "Startzeit"),
 "by_temperature": ("Consumption by temperature", "Verbrauch nach Temperatur"),
+"temp_too_few": ('too few for an average', 'zu wenig für einen Schnitt'),
 "by_temperature_hint": ('Average kWh/100 km by outside temperature (°C), trips of 5 km or more.', 'Ø kWh/100 km nach Außentemperatur (°C), nur Fahrten ab 5 km.'),
 "by_temperature_hint_fuel": ('Average L/100 km by outside temperature (°C), trips of 5 km or more.', 'Ø L/100 km nach Außentemperatur (°C), nur Fahrten ab 5 km.'),
 "all_time": ("All", "Gesamt"),

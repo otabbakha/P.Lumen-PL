@@ -319,6 +319,7 @@
     <string name="clear">Clear</string>
     <string name="start_time">Start time</string>
     <string name="by_temperature">Consumption by temperature</string>
+    <string name="temp_too_few">too few for an average</string>
     <string name="by_temperature_hint">Average kWh/100 km by outside temperature (°C), trips of 5 km or more.</string>
     <string name="by_temperature_hint_fuel">Average L/100 km by outside temperature (°C), trips of 5 km or more.</string>
     <string name="all_time">All</string>

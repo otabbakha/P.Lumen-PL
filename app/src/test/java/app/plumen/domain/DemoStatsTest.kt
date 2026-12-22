@@ -50,6 +50,22 @@ class DemoStatsTest {
         assertEquals(listOf(0, 0, 1, 1, 2, 2, 3, 3, 4, 4), listOf(-12.0, -0.5, 0.0, 9.5, 10.0, 19.5, 20.0, 29.5, 30.0, 36.0).map(::band))
     }
 
+    @Test fun fewTripsAreNoAverage() {
+        val one = h.trips.first { it.distanceKm >= 5 && it.kwh != null }.copy(temp = 5.0)
+        fun trip(km: Double, per100: Double, temp: Double = 5.0) = one.copy(distanceKm = km, kwh = km * per100 / 100, temp = temp)
+        fun use(vararg t: app.plumen.db.Trip) = Stats.byTemperature(t.toList(), null, fuel = false)
+        assertTrue(use(trip(100.0, 20.0))[1]!!.thin)
+        assertTrue(use(trip(8.3, 20.0), trip(8.3, 20.0), trip(8.3, 20.0))[1]!!.thin) // 24.9 km
+        val three = use(trip(8.0, 20.0), trip(8.0, 20.0), trip(9.0, 20.0))[1]!!
+        assertTrue(!three.thin); assertEquals(3, three.trips); assertEquals(25.0, three.km, 1e-9); assertEquals(20.0, three.per100, 1e-9)
+        // A band with a single trip does not set the length of the others.
+        val solid = arrayOf(trip(20.0, 20.0), trip(20.0, 20.0), trip(20.0, 20.0))
+        assertEquals(20.0, Stats.fullBar(use(*solid)), 1e-9)
+        assertEquals(20.0, Stats.fullBar(use(*solid, trip(6.8, 40.0, temp = 15.0))), 1e-9)
+        assertEquals(40.0, Stats.fullBar(use(trip(6.8, 40.0, temp = 15.0), trip(10.0, 20.0))), 1e-9)
+        assertEquals(1.0, Stats.fullBar(emptyList()), 1e-9)
+    }
+
     @Test fun categoriesPresent() {
         val st = Stats.period(h.trips, h.charges, today.minusDays(80), today.plusDays(1), 0.3, 1.7)
         assertTrue((st.byCategory[TripCategory.TAX] ?: 0.0) > 0)

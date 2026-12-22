@@ -132,6 +132,6 @@ object AppLog {
             e is java.net.SocketTimeoutException -> LogText.TIMEOUT
             else -> null
         }
-        return if (code > 0 && known != null) "HTTP $code · ${known.arg}" else known?.arg ?: "${e.javaClass.simpleName} ${e.message.orEmpty()}".trim()
+        return if (code > 0 && known != null) "${(e as app.plumen.api.ApiException).short} · ${known.arg}" else known?.arg ?: "${e.javaClass.simpleName} ${e.message.orEmpty()}".trim()
     }
 }

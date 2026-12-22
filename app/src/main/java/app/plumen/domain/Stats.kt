@@ -242,7 +242,7 @@ object Stats {
         fun used(t: Trip) = if (fuel) t.fuelL else t.kwh
         fun average(sel: List<Trip>): Double? {
             val km = sel.sumOf { it.distanceKm }
-            return if (sel.size < 3 || km < 25) null else (sel.sumOf { used(it)!! } / km * 100).takeIf { it > 0 }
+            return if (tooFew(sel.size, km)) null else (sel.sumOf { used(it)!! } / km * 100).takeIf { it > 0 }
         }
         val now = trips.filter { it.startTs >= since && it.temp != null && it.distanceKm > 0 }
         val km = now.sumOf { it.distanceKm }
@@ -254,20 +254,37 @@ object Stats {
         return Versus(avg, (per100 - avg) / avg * 100, same != null)
     }
 
+    /** From so many trips and kilometres on, their average says something; a single trip can be off by a third from whole battery percents alone. */
+    private const val ENOUGH_TRIPS = 3
+    private const val ENOUGH_KM = 25.0
+    fun tooFew(trips: Int, km: Double): Boolean = trips < ENOUGH_TRIPS || km < ENOUGH_KM
+
+    /** Average consumption ([per100]) of the [trips] in a temperature band. */
+    data class TempUse(val per100: Double, val trips: Int, val km: Double) {
+        val thin: Boolean get() = tooFew(trips, km)
+    }
+
     /** Position in [tempBands]. */
     private fun tempBand(temp: Double): Int = when { temp < 0 -> 0; temp < 10 -> 1; temp < 20 -> 2; temp < 30 -> 3; else -> 4 }
 
     /**
      * Average consumption per outside-temperature band, from trips of at least 5 km since [from]
-     * (null = all). kWh/100 km, or L/100 km when [fuel] is true. Null for a band without data.
+     * (null = all). kWh/100 km, or L/100 km when [fuel] is true. Null for a band without data; a band
+     * with few trips stays in, marked as [TempUse.thin].
      */
-    fun byTemperature(trips: List<Trip>, from: Long?, fuel: Boolean): List<Double?> {
+    fun byTemperature(trips: List<Trip>, from: Long?, fuel: Boolean): List<TempUse?> {
         val sel = trips.filter { it.distanceKm >= 5 && it.temp != null && (from == null || it.startTs >= from) && (if (fuel) it.fuelL != null else it.kwh != null) }
         return tempBands.map { (_, range) ->
             val band = sel.filter { it.temp!! in range }
             val km = band.sumOf { it.distanceKm }
-            if (km <= 0) null else band.sumOf { if (fuel) it.fuelL!! else it.kwh!! } / km * 100
+            if (km <= 0) null else TempUse(band.sumOf { if (fuel) it.fuelL!! else it.kwh!! } / km * 100, band.size, km)
         }
+    }
+
+    /** The value of a full bar: the highest average that rests on enough trips, or of all when none does. */
+    fun fullBar(bands: List<TempUse?>): Double {
+        val all = bands.filterNotNull()
+        return (all.filter { !it.thin }.ifEmpty { all }).maxOfOrNull { it.per100 }?.takeIf { it > 0 } ?: 1.0
     }
 
     fun perDay(trips: List<Trip>, days: Int, today: LocalDate): List<DayBar> {

@@ -18,9 +18,15 @@ class HttpResult(val code: Int, val body: String) {
         if (t.startsWith("{") || t.startsWith("[")) runCatching { AppJson.parseToJsonElement(t) }.getOrNull() else null
     }
     val obj: JsonObject? get() = json as? JsonObject
+    /** The number of the error in the answer. */
+    val errorNumber: String? get() = (obj?.get("code") as? kotlinx.serialization.json.JsonPrimitive)?.content?.takeIf { it.matches(Regex("[0-9]{3,6}")) && it != code.toString() }
 }
 
-class ApiException(message: String, val code: Int = 0) : Exception(message)
+/** [reply]: the server's own number for the error, e.g. "40400"; its text is never kept, it could name the car. */
+class ApiException(message: String, val code: Int = 0, val reply: String? = null) : Exception(message) {
+    /** "HTTP 404 · 40400" */
+    val short: String get() = "HTTP $code" + (reply?.let { " · $it" } ?: "")
+}
 
 /** Thin OkHttp wrapper; every call runs on the IO dispatcher. */
 object Http {
