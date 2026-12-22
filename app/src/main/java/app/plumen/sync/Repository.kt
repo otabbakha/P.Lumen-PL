@@ -675,7 +675,7 @@ class Repository(
         val now = System.currentTimeMillis() / 1000
         val connected = s.plugged || s.charging
         // A sleeping phone reads the status only hours later; without this, a cable plugged in at night goes unnoticed.
-        val guards = s.powertrain != Powertrain.COMBUSTION && (settings.value.chargeLimit in 1..99 || settings.value.autoWake)
+        val guards = s.powertrain != app.plumen.domain.Powertrain.COMBUSTION && (settings.value.chargeLimit in 1..99 || settings.value.autoWake)
         val parked = if (guards && !connected) ChargeGuard.parkedCheck(now, listOfNotNull(s.odometerAt, s.movingAt).maxOrNull()) else null
         if (fresh == null) return@withLock if (connected) WatchNext(180, now + 900) else parked?.let { WatchNext(it - now, it) }
         var w = watch() ?: ChargeWatchState(startedAt = now)
