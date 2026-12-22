@@ -809,8 +809,8 @@
     <string name="log_too_short">moins de 100 m</string>
     <string name="expired">Connexion expirée</string>
     <string name="not_working">Ne fonctionne pas</string>
-    <string name="active">Activé</string>
-    <string name="not_active">Désactivé</string>
+    <string name="active">Activée</string>
+    <string name="not_active">Désactivée</string>
     <string name="charging_type">Type de charge</string>
     <string name="charge_state">Situation</string>
     <string name="range_own">Réelle</string>
@@ -840,7 +840,7 @@
     <string name="why_car_error">Votre voiture a reçu la commande, mais n\'a pas pu l\'exécuter.</string>
     <string name="why_refused">La commande a été refusée. Rien n\'a été modifié sur votre voiture.</string>
     <string name="why_setup">Stellantis n\'accepte plus l\'accès de cette application. Configurez à nouveau le contrôle à distance sous Réglages › Connexion au compte. Rien n\'a été modifié sur votre voiture.</string>
-    <string name="why_limit">Les 6 codes à usage unique du jour sont épuisés. Le contrôle à distance refonctionnera demain. Rien n\'a été modifié sur votre voiture.</string>
+    <string name="why_limit">Les 6 codes à usage unique du jour sont épuisés. Le contrôle à distance sera de nouveau disponible demain. Rien n\'a été modifié sur votre voiture.</string>
     <string name="why_unconfirmed">Stellantis a accepté la commande, mais votre voiture ne l\'a pas encore confirmée. Elle peut encore l\'exécuter.</string>
     <string name="report_note">Figure aussi dans le journal de l\'application, sous Erreurs. La copie ne contient ni VIN, ni compte, ni position.</string>
 </resources>
