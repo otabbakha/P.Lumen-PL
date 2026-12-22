@@ -260,7 +260,11 @@
     <string name="notif_service_title">Service due soon</string>
     <string name="notif_service_text">Your car needs a service soon.</string>
     <string name="notif_alert_title">Vehicle alert</string>
+    <string name="msg_import_nothing">No new trips. The latest trip in the history is from %1$s.</string>
+    <string name="msg_import_running">Your last trip has only just ended. It appears after about 10 minutes.</string>
     <string name="notif_limit_title">Charging stopped at %1$d %%</string>
+    <string name="notif_limit_failed_title">Charging did not stop</string>
+    <string name="notif_limit_failed_text">Your car is still charging above your limit of %1$d %%. P.Lumen keeps trying. If it goes on, unplug your car.</string>
     <string name="notif_limit_text">Charge limit of %1$d %% reached.</string>
     <string name="action_climate_running">Climate running</string>
     <string name="delayed_start_on">Charging starts at %1$s</string>
@@ -658,6 +662,7 @@
     <string name="horn_lights">Horn and lights</string>
     <string name="hidden">Hidden</string>
     <string name="horn_lights_sub">Your car didn\'t respond twice</string>
+    <string name="horn_lights_missing">Not part of your car\'s connected services</string>
     <string name="show_again">Show again</string>
     <string name="set_map">Map</string>
     <string name="set_places">My places</string>

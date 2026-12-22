@@ -18,6 +18,7 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 
 /** A public charging station from OpenStreetMap. */
+@kotlinx.serialization.Serializable
 data class Charger(
     val name: String,
     val lat: Double,
@@ -31,6 +32,23 @@ data class Charger(
     val operator: String = "",
     val preferred: Boolean = false,
 )
+
+/** The stations of the last successful search, kept on the phone: shown at once, and when no server answers. */
+@kotlinx.serialization.Serializable
+data class SavedChargers(val lat: Double, val lon: Double, val at: Long, val list: List<Charger>) {
+    /** For another position close by: distances and preferred networks anew. Null when too far away or too old. */
+    fun near(lat: Double, lon: Double, preferred: Set<String>, now: Long): List<Charger>? {
+        if (now - at > KEEP_SEC || Chargers.distanceKm(this.lat, this.lon, lat, lon) > MAX_KM) return null
+        return list.map { it.copy(distanceKm = Chargers.distanceKm(lat, lon, it.lat, it.lon), preferred = Chargers.matches(it.operator, preferred)) }
+            .sortedWith(compareBy({ !it.preferred }, { it.distanceKm }))
+    }
+
+    companion object {
+        const val KEEP_SEC = 30 * 86400L
+        const val MAX_KM = 5.0
+        const val KEY = "raw:chargers"
+    }
+}
 
 /** Charging stations near a place, from OpenStreetMap (Overpass API; free, no key). */
 class Chargers(private val http: OkHttpClient) {
@@ -80,12 +98,12 @@ class Chargers(private val http: OkHttpClient) {
      * server answers 429/504, or 200 with a "remark" about a timeout and no results: both count
      * as errors, never as "no chargers".
      */
-    /** At most 20 s per server, so a dead server does not hold up the next one. */
-    private val perServer = http.newBuilder().callTimeout(20, java.util.concurrent.TimeUnit.SECONDS).build()
+    /** At most 15 s per server, so a dead server does not hold up the next one. */
+    private val perServer = http.newBuilder().callTimeout(15, java.util.concurrent.TimeUnit.SECONDS).build()
 
     private fun query(q: String): String {
         var last: Exception? = null
-        for (url in SERVERS) {
+        for (url in SERVERS.sortedBy { it != lastGood }) {
             try {
                 val req = Request.Builder().url(url).post(okhttp3.FormBody.Builder().add("data", q).build()).header("User-Agent", UA).build()
                 val body = perServer.newCall(req).execute().use { r ->
@@ -95,6 +113,7 @@ class Chargers(private val http: OkHttpClient) {
                 val o = AppJson.parseToJsonElement(body) as? JsonObject ?: throw java.io.IOException("Overpass: no JSON")
                 val remark = (o["remark"] as? JsonPrimitive)?.contentOrNull
                 if (remark != null && (o["elements"] as? JsonArray).isNullOrEmpty()) throw java.io.IOException("Overpass: $remark")
+                lastGood = url
                 return body
             } catch (e: Exception) {
                 last = e
@@ -107,10 +126,13 @@ class Chargers(private val http: OkHttpClient) {
         /** Main Overpass server first, then public mirrors listed on the OpenStreetMap wiki. */
         private val SERVERS = listOf(
             "https://overpass-api.de/api/interpreter",
-            "https://overpass.kumi.systems/api/interpreter",
             "https://overpass.private.coffee/api/interpreter",
+            "https://ovp.dresel.systems/api/interpreter",
         )
-        private val UA get() = "P.Lumen/" + app.plumen.BuildConfig.VERSION_NAME + " (Android app)"
+        /** The servers refuse apps that do not say who they are, so with the project page as contact. */
+        private val UA get() = "P.Lumen/" + app.plumen.BuildConfig.VERSION_NAME + " (+https://github.com/otabbakha/P.Lumen-PL)"
+        /** The server that answered last is asked first. */
+        @Volatile private var lastGood: String? = null
 
         /** Common networks in Germany and Europe, offered as "preferred" choices. */
         val NETWORKS = listOf(

@@ -259,7 +259,11 @@
     <string name="notif_service_title">Wartung bald fällig</string>
     <string name="notif_service_text">Dein Auto braucht bald eine Wartung.</string>
     <string name="notif_alert_title">Fahrzeugmeldung</string>
+    <string name="msg_import_nothing">Keine neuen Fahrten. Die letzte Fahrt im Verlauf ist vom %1$s.</string>
+    <string name="msg_import_running">Deine letzte Fahrt ist gerade erst zu Ende. Sie erscheint nach etwa 10 Minuten.</string>
     <string name="notif_limit_title">Laden bei %1$d %% gestoppt</string>
+    <string name="notif_limit_failed_title">Laden wurde nicht gestoppt</string>
+    <string name="notif_limit_failed_text">Dein Auto lädt trotz Ladelimit von %1$d %% weiter. P.Lumen versucht es weiter. Hilft das nicht, zieh den Stecker.</string>
     <string name="notif_limit_text">Ladelimit von %1$d %% erreicht.</string>
     <string name="action_climate_running">Klima läuft</string>
     <string name="delayed_start_on">Laden startet um %1$s</string>
@@ -657,6 +661,7 @@
     <string name="horn_lights">Hupe und Licht</string>
     <string name="hidden">Ausgeblendet</string>
     <string name="horn_lights_sub">Dein Auto hat zweimal nicht reagiert</string>
+    <string name="horn_lights_missing">Nicht in den vernetzten Diensten deines Autos enthalten</string>
     <string name="show_again">Wieder einblenden</string>
     <string name="set_map">Karte</string>
     <string name="set_places">Meine Orte</string>

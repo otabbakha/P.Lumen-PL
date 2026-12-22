@@ -259,7 +259,11 @@
     <string name="notif_service_title">Entretien bientôt nécessaire</string>
     <string name="notif_service_text">Votre voiture aura bientôt besoin d\'un entretien.</string>
     <string name="notif_alert_title">Alerte du véhicule</string>
+    <string name="msg_import_nothing">Aucun nouveau trajet. Le dernier trajet de l\'historique date du %1$s.</string>
+    <string name="msg_import_running">Votre dernier trajet vient de se terminer. Il apparaîtra dans une dizaine de minutes.</string>
     <string name="notif_limit_title">Recharge arrêtée à %1$d %%</string>
+    <string name="notif_limit_failed_title">La recharge ne s\'est pas arrêtée</string>
+    <string name="notif_limit_failed_text">Votre voiture continue de charger au-delà de votre limite de %1$d %%. P.Lumen réessaie. Si cela continue, débranchez votre voiture.</string>
     <string name="notif_limit_text">Limite de charge de %1$d %% atteinte.</string>
     <string name="action_climate_running">Clim en marche</string>
     <string name="delayed_start_on">La recharge commence à %1$s</string>
@@ -657,6 +661,7 @@
     <string name="horn_lights">Klaxon et feux</string>
     <string name="hidden">Masqués</string>
     <string name="horn_lights_sub">Votre voiture n\'a pas réagi à deux reprises</string>
+    <string name="horn_lights_missing">Non inclus dans les services connectés de votre voiture</string>
     <string name="show_again">Réafficher</string>
     <string name="set_map">Carte</string>
     <string name="set_places">Mes lieux</string>

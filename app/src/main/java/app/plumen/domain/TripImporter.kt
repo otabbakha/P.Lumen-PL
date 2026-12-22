@@ -26,6 +26,10 @@ data class ImportResult(val seen: Int, val added: Int, val skipped: Map<String, 
     val possibleDoubles: Int = 0,
     /** Saved energy values that lack the correction factor (only counted, never changed). */
     val uncorrected: Int = 0,
+    /** Start of the newest trip in the history, also when it was skipped. */
+    val newestStart: Long? = null,
+    /** End of the newest trip that was left out because it may still go on. */
+    val runningEnd: Long? = null,
 )
 
 /**
@@ -42,7 +46,8 @@ data class ImportResult(val seen: Int, val added: Int, val skipped: Map<String, 
  * only gaps are filled, nothing that is already there or that the user set is changed. Normal
  * imports do this for trips of the last [FILL_WINDOW_SEC]; the manual history import for all.
  */
-class TripImporter(private val api: StellantisApi, private val trips: TripDao) {
+class TripImporter(private val trips: TripDao, private val page: suspend (vehicleId: String, fromIso: String, next: String?) -> JsonElement) {
+    constructor(api: StellantisApi, trips: TripDao) : this(trips, { v, from, next -> api.tripsPage(v, from, next) })
 
     suspend fun import(vehicleId: String, sinceEpoch: Long, kwhFactor: Double, fillAll: Boolean = false, now: Long = System.currentTimeMillis() / 1000, onRaw: (JsonElement) -> Unit = {}): ImportResult {
         val existing = trips.since(vehicleId, sinceEpoch - 86400).toMutableList()
@@ -52,6 +57,8 @@ class TripImporter(private val api: StellantisApi, private val trips: TripDao) {
         var added = 0
         var filled = 0
         var extended = 0
+        var newestStart: Long? = null
+        var runningEnd: Long? = null
         val uncorrected = mutableSetOf<Long>()
         val fillFrom = if (fillAll) Long.MIN_VALUE else now - FILL_WINDOW_SEC
         // Saves the gaps that a later answer for the same trip can fill.
@@ -68,15 +75,16 @@ class TripImporter(private val api: StellantisApi, private val trips: TripDao) {
         val fromIso = DateTimeFormatter.ISO_INSTANT.format(Instant.ofEpochSecond(sinceEpoch).atOffset(ZoneOffset.UTC))
         var limitReached = false
         val maxPages = if (fillAll) 200 else 40
-        for (page in 0 until maxPages) {
-            val j = api.tripsPage(vehicleId, fromIso, next)
+        for (n in 0 until maxPages) {
+            val j = page(vehicleId, fromIso, next)
             val list = j.obj("_embedded").arr("trips") ?: JsonArray(emptyList())
             for (raw in list) {
                 seen++
                 onRaw(raw)
                 val t = parse(raw, vehicleId, kwhFactor)
                 if (t == null) { skipped.inc("invalid"); continue }
-                if (t.endTs > now - RUNNING_SEC) { skipped.inc("running"); continue }
+                newestStart = maxOf(newestStart ?: 0, t.startTs)
+                if (t.endTs > now - RUNNING_SEC) { runningEnd = maxOf(runningEnd ?: 0, t.endTs); skipped.inc("running"); continue }
                 val startOdo = t.startOdo
                 if (startOdo != null) {
                     val hit = existing.firstOrNull { e ->
@@ -106,7 +114,7 @@ class TripImporter(private val api: StellantisApi, private val trips: TripDao) {
                 added++
             }
             next = (j.obj("_links").obj("next")).str("href")?.takeIf { "/trips" in it } ?: break
-            if (page == maxPages - 1) limitReached = true
+            if (n == maxPages - 1) limitReached = true
         }
         var fixed = 0
         fix.forEach { (id, se) ->
@@ -118,7 +126,7 @@ class TripImporter(private val api: StellantisApi, private val trips: TripDao) {
                 fixed++
             }
         }
-        return ImportResult(seen, added, skipped, fixed, filled, limitReached, extended, possibleDoubles(existing), uncorrected.size)
+        return ImportResult(seen, added, skipped, fixed, filled, limitReached, extended, possibleDoubles(existing), uncorrected.size, newestStart, runningEnd)
     }
 
     private fun MutableMap<String, Int>.inc(k: String) { this[k] = (this[k] ?: 0) + 1 }
@@ -129,6 +137,24 @@ class TripImporter(private val api: StellantisApi, private val trips: TripDao) {
 
         /** A trip that ended less than this ago may still go on. */
         const val RUNNING_SEC = 600L
+
+        /** Between two imports: normally, and while the history is behind the car. */
+        const val INTERVAL_SEC = 3600L
+        const val CATCH_UP_SEC = 840L
+        /** So long after the last kilometre the app keeps asking more often. */
+        const val CATCH_UP_FOR_SEC = 6 * 3600L
+
+        /**
+         * Whether the trip history should be read now. [recheckAt]: when a trip that was left out as
+         * "still running" can be taken. [odoNow] (reported at [odoAt]) beyond [lastEndOdo], the end of
+         * the newest saved trip, means that a trip is missing.
+         */
+        fun importDue(now: Long, lastImport: Long, recheckAt: Long?, moving: Boolean, odoNow: Double?, odoAt: Long?, lastEndOdo: Double?): Boolean {
+            if (now - lastImport > INTERVAL_SEC) return true
+            if (recheckAt != null && now >= recheckAt) return true
+            if (moving || odoNow == null || odoAt == null || lastEndOdo == null) return false
+            return odoNow - lastEndOdo > 0.5 && now - odoAt < CATCH_UP_FOR_SEC && now - lastImport >= CATCH_UP_SEC
+        }
 
         /** [saved] is the beginning of [fresh]: same start, overlapping, but shorter and ended earlier. */
         fun isPartOf(saved: Trip, fresh: Trip): Boolean {

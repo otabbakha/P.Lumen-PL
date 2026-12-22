@@ -1,0 +1,95 @@
+package app.plumen.domain
+
+import app.plumen.domain.ChargeGuard.Act
+import app.plumen.domain.ChargeGuard.Input
+import app.plumen.domain.ChargeGuard.Rate
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class ChargeGuardTest {
+    private val t0 = 1_000_000L
+    private fun input(now: Long, soc: Double?, at: Long = t0, limit: Int = 90, charging: Boolean = true, rate: Rate? = Rate(16.0, 16.0)) =
+        Input(now = now, reportedAt = at, soc = soc, limit = limit, charging = charging, rate = rate)
+
+    /** The car reports only when woken. The guard has to stop it close to the limit, not up to an hour later. */
+    @Test fun aNightWithASilentCarStopsAtTheLimit() {
+        for (speed in listOf(5.0, 16.0, 22.0)) for (start in listOf(21.0, 48.0, 79.0, 88.0)) {
+            var now = t0; var at = t0; var soc = start; var lastWake = 0L; var wakes = 0
+            var stoppedAt: Double? = null
+            fun real() = start + speed * (now - t0) / 3600.0
+            while (stoppedAt == null && now < t0 + 24 * 3600) {
+                val s = ChargeGuard.next(input(now, soc, at, rate = null).copy(lastWake = lastWake))
+                when (s.act) {
+                    Act.WAKE -> { lastWake = now; wakes++; now += 60; at = now; soc = Math.floor(real()); now += 30 }
+                    Act.STOP -> stoppedAt = real()
+                    // The phone sleeps: only the alarm is on time.
+                    Act.NONE -> { assertTrue(s.alarmAt > now); now = s.alarmAt }
+                }
+            }
+            assertTrue("$start % at $speed %/h stopped at $stoppedAt", stoppedAt!! in 89.9..92.0)
+            assertTrue("$wakes wake-ups", wakes <= 30)
+        }
+    }
+
+    @Test fun wakesWhenTheLimitIsDueNotAfterAnHour() {
+        // 87 % at 16 %/h: 90 % after 11 minutes.
+        assertEquals(Act.NONE, ChargeGuard.next(input(t0 + 600, 87.0)).act)
+        assertEquals(Act.WAKE, ChargeGuard.next(input(t0 + 680, 87.0)).act)
+        // Far from the limit: hourly.
+        assertEquals(Act.NONE, ChargeGuard.next(input(t0 + 3500, 30.0)).act)
+        assertEquals(Act.WAKE, ChargeGuard.next(input(t0 + 3600, 30.0)).act)
+    }
+
+    @Test fun stopIsCheckedAndRepeated() {
+        val i = input(t0, 91.0)
+        assertEquals(Act.STOP, ChargeGuard.next(i).act)
+        val sent = i.copy(lastStop = t0, stopTries = 1)
+        assertEquals(Act.NONE, ChargeGuard.next(sent.copy(now = t0 + 60)).act)
+        assertEquals(Act.WAKE, ChargeGuard.next(sent.copy(now = t0 + 90)).act)
+        assertEquals(Act.NONE, ChargeGuard.next(sent.copy(now = t0 + 200, lastWake = t0 + 90)).act)
+        assertEquals(Act.STOP, ChargeGuard.next(sent.copy(now = t0 + 600, lastWake = t0 + 90)).act)
+        assertEquals(Act.NONE, ChargeGuard.next(sent.copy(now = t0 + 600, stopTries = ChargeGuard.MAX_STOPS)).act)
+    }
+
+    @Test fun carThatDoesNotAnswerIsStoppedByTheMeasuredSpeed() {
+        // 88 % half an hour ago at 16 %/h = 96 %, the wake-up two minutes ago brought nothing.
+        val i = input(t0 + 1800, 88.0).copy(lastWake = t0 + 1680)
+        assertEquals(Act.STOP, ChargeGuard.next(i).act)
+        // Never by the assumed speed.
+        assertTrue(ChargeGuard.next(i.copy(rate = null)).act != Act.STOP)
+    }
+
+    @Test fun noStopWithoutLimitOrWhenStartedByHand() {
+        for (i in listOf(input(t0 + 60, 95.0, limit = 0), input(t0 + 60, 95.0, limit = 100), input(t0 + 60, 95.0).copy(released = true)))
+            assertEquals(Act.NONE, ChargeGuard.next(i).act)
+    }
+
+    @Test fun pluggedInButNotCharging() {
+        val i = input(t0 + 3600, 60.0, charging = false)
+        assertEquals(Act.WAKE, ChargeGuard.next(i).act)
+        assertEquals(Act.NONE, ChargeGuard.next(i.copy(wakeIdle = false)).act)
+        assertEquals(Act.NONE, ChargeGuard.next(i.copy(lastWake = t0 + 3000)).act)
+        // At the limit and stopped: no command.
+        assertEquals(Act.NONE, ChargeGuard.next(input(t0 + 60, 92.0, charging = false)).act)
+    }
+
+    @Test fun speedFromTheCarAndFromTheLog() {
+        val s = VehicleStatus(fetchedAt = t0, soc = 80.0, remainingChargeSec = 7200)
+        assertEquals(10.0, ChargeGuard.rate(s, emptyList())!!.fast, 1e-9)
+        val log = listOf(SocPoint(t0 - 9000, 20.0, true), SocPoint(t0 - 3600, 64.0, true), SocPoint(t0, 80.0, true))
+        val r = ChargeGuard.rate(s, log)!!
+        assertEquals(16.0, r.fast, 1e-9); assertEquals(10.0, r.slow, 1e-9)
+        assertNull(ChargeGuard.rate(s.copy(remainingChargeSec = null), log.map { it.copy(charging = false) }))
+    }
+
+    @Test fun chargingDoesNotGoOnTheSameNight() {
+        // 90 % at 20:07; without an own time the car would have started again at 23:00.
+        assertEquals(19 to 40, ChargeGuard.holdTime(20 * 60 + 7, null))
+        assertEquals(19 to 40, ChargeGuard.holdTime(20 * 60 + 7, 22 to 30))
+        // Own start at 22:30, full at 02:00: the next start is far away, it stays.
+        assertNull(ChargeGuard.holdTime(2 * 60, 22 to 30))
+        assertEquals(23 to 50, ChargeGuard.holdTime(12, null))
+    }
+}

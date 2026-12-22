@@ -420,12 +420,13 @@ private fun RemotePage(vm: MainViewModel) {
     }
     val st by vm.settings.collectAsStateWithLifecycle()
     // Horn and lights have their own row under Settings › Vehicle.
-    val hidden = st.unsupported - MainViewModel.HORN_LIGHTS
+    val missing by vm.repo.missing.collectAsStateWithLifecycle()
+    val hidden = MainViewModel.hidden(st, missing) - MainViewModel.HORN_LIGHTS
     if (hidden.isNotEmpty()) {
         Spacer(Modifier.height(14.dp))
         Txt(stringResource(R.string.hidden_functions, hidden.size), size = 12, color = p.dim)
         Spacer(Modifier.height(8.dp))
-        PButton(stringResource(R.string.show_hidden_functions), Modifier.fillMaxWidth()) { vm.update { it.copy(unsupported = it.unsupported - hidden) } }
+        PButton(stringResource(R.string.show_hidden_functions), Modifier.fillMaxWidth()) { vm.update { it.copy(unsupported = it.unsupported - hidden, keepShown = it.keepShown + (hidden intersect missing)) } }
     }
 }
 
@@ -574,11 +575,12 @@ private fun VehiclePage(vm: MainViewModel) {
         Txt(stringResource(R.string.logo_note), size = 12, color = p.dim)
     }
     // Horn and lights hidden because the car did not respond (or refused them): show them again.
-    val hiddenHl = s.unsupported.intersect(MainViewModel.HORN_LIGHTS)
+    val missing by vm.repo.missing.collectAsStateWithLifecycle()
+    val hiddenHl = MainViewModel.hidden(s, missing).intersect(MainViewModel.HORN_LIGHTS)
     if (hiddenHl.isNotEmpty()) {
         Spacer(Modifier.height(16.dp))
         Card(padding = 8.dp) {
-            ListRow(Ic.horn, stringResource(R.string.horn_lights), value = stringResource(R.string.hidden), sub = stringResource(R.string.horn_lights_sub), chevron = false)
+            ListRow(Ic.horn, stringResource(R.string.horn_lights), value = stringResource(R.string.hidden), sub = stringResource(if (s.unsupported.none { it in hiddenHl }) R.string.horn_lights_missing else R.string.horn_lights_sub), chevron = false)
             PButton(stringResource(R.string.show_again), Modifier.fillMaxWidth().padding(bottom = 6.dp), icon = Ic.refresh) { vm.showHornAndLights() }
         }
     }

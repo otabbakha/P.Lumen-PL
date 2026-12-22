@@ -35,4 +35,15 @@ class ChargersTest {
         assertEquals(listOf(slow), Chargers.filter(all, 0, app.plumen.data.PlugFilter.TYPE2))
         assertEquals(listOf(fast), Chargers.filter(all, 0, app.plumen.data.PlugFilter.CCS))
     }
+
+    @Test fun savedStationsNearby() {
+        val c = Charger("A", 49.0, 11.0, 0.0, 2, 150.0, ccs = true, type2 = false, operator = "EnBW")
+        val saved = SavedChargers(49.0, 11.0, 1_000, listOf(c, c.copy(name = "B", lat = 49.01, operator = "")))
+        val l = saved.near(49.01, 11.0, emptySet(), 2_000)!!
+        assertEquals(listOf("B", "A"), l.map { it.name })
+        assertEquals(1.1, l[1].distanceKm, 0.1)
+        assertEquals("A", saved.near(49.01, 11.0, setOf("EnBW"), 2_000)!!.first().name)
+        assertEquals(null, saved.near(49.1, 11.0, emptySet(), 2_000))
+        assertEquals(null, saved.near(49.0, 11.0, emptySet(), 1_000 + SavedChargers.KEEP_SEC + 1))
+    }
 }

@@ -130,7 +130,7 @@ object Live {
         }
         val session = if (connected) repo.db.charges().running(vid) else null
         // charge limit reached
-        if (s.remindLimit && electric && connected && soc != null && soc >= limit && session != null &&
+        if (s.remindLimit && electric && connected && !new.charging && soc != null && soc >= limit && session != null &&
             repo.kv("rem_limit:$vid") != session.startTs.toString()) {
             repo.putKv("rem_limit:$vid", session.startTs.toString())
             Notifier.show(ctx, Notifier.CH_CHARGING, ID_LIMIT, ctx.getString(R.string.notif_limit_title, soc.toInt()), ctx.getString(R.string.notif_limit_text, limit))
@@ -146,7 +146,7 @@ object Live {
             repo.kv("rem_unlock:$vid") != parkAt.toString()) {
             repo.putKv("rem_unlock:$vid", parkAt.toString())
             Notifier.show(ctx, Notifier.CH_REMINDERS, ID_UNLOCKED, ctx.getString(R.string.rem_unlocked_title), ctx.getString(R.string.rem_unlocked_text),
-                ctx.getString(R.string.action_lock) to action(ctx, Command.LOCK, 13))
+                (ctx.getString(R.string.action_lock) to action(ctx, Command.LOCK, 13)).takeIf { "DOORS" !in s.unsupported && ("DOORS" !in repo.missing.value || "DOORS" in s.keepShown) })
         }
         // frost in the morning
         val temp = repo.weather.value?.tempC ?: new.outsideTemp

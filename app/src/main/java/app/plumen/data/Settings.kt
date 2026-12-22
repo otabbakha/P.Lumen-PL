@@ -105,6 +105,8 @@ data class AppSettings(
     val termsAccepted: Int = 0,
     /** Commands this vehicle refused as not supported (horn, lights, doors). */
     val unsupported: Set<String> = emptySet(),
+    /** Functions the user wants to see although the car's connected services do not list them. */
+    val keepShown: Set<String> = emptySet(),
     /** Ongoing charging notification (Android 16 Live Update / Samsung Now Bar). */
     val liveCharging: Boolean = true,
     /** Reminder: battery low and not plugged in, below [remindLowPct] from [remindLowHour] o'clock. */
@@ -225,6 +227,7 @@ class Settings(context: Context) {
             remindFrost = prefs.getBoolean("remind_frost", d.remindFrost),
             lockMode = enumOr(prefs.getString("lock_mode", null), d.lockMode),
             lockGraceMin = prefs.getInt("lock_grace", d.lockGraceMin),
+            keepShown = prefs.getStringSet("keep_shown", d.keepShown)!!.toSet(),
             unsupported = prefs.getStringSet("unsupported", d.unsupported)!!.toSet(),
             // Installations from before the assistant (a vehicle is already chosen) skip it.
             setupDone = prefs.getBoolean("setup_done", prefs.getString("vehicle", "").orEmpty().isNotEmpty()),
@@ -286,6 +289,7 @@ class Settings(context: Context) {
             .putFloat("weather_lon", s.weatherLon.toFloat())
             .putBoolean("fahrenheit", s.fahrenheit)
             .putStringSet("unsupported", s.unsupported)
+            .putStringSet("keep_shown", s.keepShown)
             .putBoolean("live_charging", s.liveCharging)
             .putBoolean("remind_low", s.remindLow)
             .putInt("remind_low_pct", s.remindLowPct)

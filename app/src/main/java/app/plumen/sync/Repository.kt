@@ -23,6 +23,7 @@ import app.plumen.db.KeyValue
 import app.plumen.db.Trip
 import app.plumen.db.VehicleAlert
 import app.plumen.domain.ChargeDedupe
+import app.plumen.domain.ChargeGuard
 import app.plumen.domain.DemoData
 import app.plumen.domain.ImportResult
 import app.plumen.domain.Stats
@@ -58,12 +59,21 @@ data class StoredVehicle(val id: String, val vin: String, val label: String, val
 data class Maintenance(val km: Double?, val days: Double?, val fetchedAt: Long)
 
 @Serializable
-data class ChargeWatchState(val startedAt: Long = 0, val stopTries: Int = 0, val lastStopTry: Long = 0, val lastWake: Long = 0, val stoppedAtSoc: Double? = null)
+data class ChargeWatchState(val startedAt: Long = 0, val stopTries: Int = 0, val lastStopTry: Long = 0, val lastWake: Long = 0, val stoppedAtSoc: Double? = null,
+    /** Charging was started by hand at the limit. */
+    val released: Boolean = false)
+
+/** The next check of the charge guard; [alarmAt] is kept even while the phone sleeps. [awaitCar]: a command was just sent. */
+data class WatchNext(val delaySec: Long, val alarmAt: Long?, val awaitCar: Boolean = false)
+
+/** The user's own delayed charging (on or off, start time) while the guard holds the car at the limit. */
+@Serializable
+data class LimitHold(val plugAt: Long, val delayed: Boolean, val hour: Int? = null, val minute: Int? = null, val tries: Int = 0, val lastTry: Long = 0)
 
 /**
  * Single source of truth: talks to the cloud, keeps the database up to date and exposes state.
  * Polling cadence (≈ 1/8 of what the HA integration does): parked every 15 min (Android minimum),
- * charging every 2 min, near the charge limit every minute; trip history hourly and 15 min after parking;
+ * charging every 2 min (see ChargeGuard); trip history hourly and 15 min after parking;
  * maintenance every 6 h, alerts every 30 min.
  */
 class Repository(
@@ -239,6 +249,7 @@ class Repository(
         kv("vehicles")?.let { _vehicles.value = runCatching { AppJson.decodeFromString(ListSerializer(StoredVehicle.serializer()), it) }.getOrDefault(emptyList()) }
         kv("status:$vehicleId")?.let { _status.value = runCatching { AppJson.decodeFromString(VehicleStatus.serializer(), it) }.getOrNull() }
         kv("maintenance:$vehicleId")?.let { _maintenance.value = runCatching { AppJson.decodeFromString(Maintenance.serializer(), it) }.getOrNull() }
+        loadMissing(); loadHold()
         _loginState.value = auth.state
         kv("weather")?.let { _weather.value = runCatching { AppJson.decodeFromString(WeatherNow.serializer(), it) }.getOrNull() }
     }
@@ -273,6 +284,7 @@ class Repository(
     suspend fun selectVehicle(id: String) {
         settings.update { it.copy(selectedVehicleId = id) }
         _status.value = kv("status:$id")?.let { runCatching { AppJson.decodeFromString(VehicleStatus.serializer(), it) }.getOrNull() }
+        loadMissing(); loadHold()
         _maintenance.value = kv("maintenance:$id")?.let { runCatching { AppJson.decodeFromString(Maintenance.serializer(), it) }.getOrNull() }
     }
 
@@ -297,12 +309,15 @@ class Repository(
             _lastError.value = null
             trackCharging(prev, new, now)
             if (prev?.moving == true && !new.moving) putKv("park_at:$vehicleId", now.toString())
+            runCatching { rightsIfStale() }
             Live.after(ctx, this, prev, new, now)
             if (force || now - (kv("maint_at:$vehicleId")?.toLongOrNull() ?: 0) > 6 * 3600) runCatching { refreshMaintenance(now) }
             if (force || now - (kv("alerts_at:$vehicleId")?.toLongOrNull() ?: 0) > 1800) runCatching { refreshAlerts(now) }
             val parkAt = kv("park_at:$vehicleId")?.toLongOrNull() ?: 0
             val lastImport = kv("import_at:$vehicleId")?.toLongOrNull() ?: 0
-            if (now - lastImport > 3600 || (parkAt > lastImport && now - parkAt > 900)) runCatching { importTrips() }
+            val lastEnd = db.trips().since(vehicleId, now - 7 * 86400).mapNotNull { it.endOdo }.maxOrNull()
+            if ((parkAt > lastImport && now - parkAt > 900) || TripImporter.importDue(now, lastImport,
+                    kv("import_recheck:$vehicleId")?.toLongOrNull(), new.moving, new.odometerKm, new.odometerAt, lastEnd)) runCatching { importTrips() }
             runCatching { recordSoc(new, raw, now); estimateTrips(now) }
             new
         } catch (e: AuthExpiredException) {
@@ -379,6 +394,8 @@ class Repository(
         if (r.filled > 0) runCatching { app.plumen.domain.ManualSoc.reshare(db.trips().all(vid), capacityKwh).forEach { db.trips().update(it) } }
         runCatching { estimateTrips(now) }
         putKv("import_at:$vehicleId", now.toString())
+        // A trip left out as "still running" is looked at again as soon as it can be taken.
+        putKv("import_recheck:$vehicleId", r.runningEnd?.let { (it + TripImporter.RUNNING_SEC + 60).toString() }.orEmpty())
         putKv("import_result:$vehicleId", "${r.seen} read, ${r.added} added, ${r.filled} filled, ${r.extended} extended, ${r.timesFixed} times fixed, skipped ${r.skipped}, possible doubles ${r.possibleDoubles}, energy without correction ${r.uncorrected}, factor $factor" + if (r.pageLimitReached) ", page limit reached (older trips not read)" else "")
         return r
     }
@@ -458,10 +475,17 @@ class Repository(
         }
     }
 
+    private val _missing = MutableStateFlow<Set<String>>(emptySet())
+    /** Remote functions that the car's connected services do not include (see [app.plumen.domain.CarRights]). */
+    val missing: StateFlow<Set<String>> = _missing.asStateFlow()
+    private suspend fun loadMissing() { _missing.value = app.plumen.domain.CarRights.missing(kv("raw:rights:$vehicleId")) }
+
     /** Fetches the car's service rights again only when the stored copy is older than a day. */
     suspend fun rightsIfStale() {
-        val at = db.kv().get("raw:rights:at:$vehicleId")?.toLongOrNull() ?: 0L
-        if (System.currentTimeMillis() / 1000 - at < 86400) return
+        val now = System.currentTimeMillis() / 1000
+        if (now - (kv("raw:rights:at:$vehicleId")?.toLongOrNull() ?: 0L) < 86400) return
+        if (now - (kv("raw:rights:try:$vehicleId")?.toLongOrNull() ?: 0L) < 3600) return
+        putKv("raw:rights:try:$vehicleId", now.toString())
         if (rights() != null) putKv("raw:rights:at:$vehicleId", (System.currentTimeMillis() / 1000).toString())
     }
 
@@ -469,6 +493,7 @@ class Repository(
         val vin = vehicle?.vin ?: return null
         val j = api.rights(vin)
         putKv("raw:rights:$vehicleId", j.toString())
+        loadMissing()
         j.toString()
     }.getOrNull()
 
@@ -499,6 +524,8 @@ class Repository(
         val connected = new.plugged || new.charging
         if (!deduped) { dedupeCharges(); deduped = true }
         if (connected && running == null) {
+            // Plugged in: all tries again, also when an older session is continued below.
+            saveWatch(ChargeWatchState(startedAt = now))
             // Still plugged in since the last session ended (no driving in between, e.g. an older
             // app version closed it at the end of charging): continue that session.
             val last = dao.lastFinished(vehicleId, now + 1)
@@ -521,7 +548,6 @@ class Repository(
                     MyPlaces.Source.HOME -> priceNow(now)
                 }, latitude = new.latitude, longitude = new.longitude, dc = dc))
             addChargeSample(now, now, new.soc)
-            putKv("watch:$vehicleId", AppJson.encodeToString(ChargeWatchState.serializer(), ChargeWatchState(startedAt = now)))
         } else if (running != null) {
             val before = dao.lastFinished(vehicleId, running.startTs)
             if (before != null && before.endTs != null && running.startTs - before.endTs!! < 86400 &&
@@ -557,40 +583,129 @@ class Repository(
                 pricePerKwh = settings.value.fuelPrice, latitude = new.latitude, longitude = new.longitude, kind = "refuel"))
     }
 
+    private val tickLock = Mutex()
+
+    private suspend fun watch(): ChargeWatchState? =
+        kv("watch:$vehicleId")?.let { runCatching { AppJson.decodeFromString(ChargeWatchState.serializer(), it) }.getOrNull() }
+
     /**
-     * Charge-limit guard, called every 1–2 minutes while charging.
-     * Within 3 % of the limit: poll every minute and wake the car every 10 minutes.
-     * Limit reached while still charging: send "stop charging" (at most twice, 10 minutes apart) and notify.
-     * Independent of the limit: charging and the car's data older than 60 minutes → wake (at most hourly).
-     * Returns the delay in seconds until the next check, or null when the watch can end.
+     * Charge guard: reads the status and, while the car is plugged in, wakes it and stops charging
+     * at the limit as [ChargeGuard] decides. Returns the next check, or null when the watch can end
+     * (unplugged and parked). A failed request never ends it.
      */
-    suspend fun chargeWatchTick(): Long? {
-        if (demo) return null
-        val s = refresh() ?: return null
-        if (!s.charging && !s.plugged) return null
-        if (!s.charging) return null
+    suspend fun chargeWatchTick(): WatchNext? = tickLock.withLock {
+        if (demo || vehicleId.isEmpty()) return@withLock null
+        val fresh = refresh()
+        if (auth.state != LoginState.OK) return@withLock null
+        val s = fresh ?: _status.value ?: return@withLock null
         val now = System.currentTimeMillis() / 1000
-        val limit = effectiveLimit(now)
-        var w = kv("watch:$vehicleId")?.let { runCatching { AppJson.decodeFromString(ChargeWatchState.serializer(), it) }.getOrNull() } ?: ChargeWatchState(startedAt = now)
-        val soc = s.soc
-        val near = limit > 0 && soc != null && soc >= limit - 3
-        val age = now - (s.updatedAt ?: s.fetchedAt)
-        if (s.moving || remote.block != app.plumen.remote.RemoteBlock.NONE) return if (near) 60 else 120
-        if (age > (if (near) 600 else 3600) && now - w.lastWake > (if (near) 600 else 3600)) {
-            w = w.copy(lastWake = now); saveWatch(w)
-            send(Command.WAKE)
-            return if (near) 60 else 120
+        val connected = s.plugged || s.charging
+        if (fresh == null) return@withLock if (connected) WatchNext(180, now + 900) else null
+        var w = watch() ?: ChargeWatchState(startedAt = now)
+        restoreAfterLimit(s, w, now)
+        if (s.moving) return@withLock WatchNext(60, null)
+        if (!connected) {
+            // Parked: only a trip that was left out as "still running" is worth another look.
+            val recheck = kv("import_recheck:$vehicleId")?.toLongOrNull()?.takeIf { it > now } ?: return@withLock null
+            return@withLock WatchNext((recheck - now).coerceAtLeast(60), recheck + 60)
         }
-        if (limit > 0 && soc != null && soc >= limit && w.stopTries < 2 && now - w.lastStopTry >= 600) {
-            w = w.copy(stopTries = w.stopTries + 1, lastStopTry = now); saveWatch(w)
-            val r = send(Command.CHARGE_STOP)
-            if (r.ok) {
-                saveWatch(w.copy(stoppedAtSoc = soc))
-                if (settings.value.notifyCharging) Notifier.show(ctx, Notifier.CH_CHARGING, 30,
-                    ctx.getString(R.string.notif_limit_title, soc.toInt()), ctx.getString(R.string.notif_limit_text, limit))
+        if (remote.block != app.plumen.remote.RemoteBlock.NONE) return@withLock WatchNext(if (s.charging) 120 else 900, null)
+
+        if (!s.charging && w.lastStopTry > 0) {
+            // The car confirms the stop: a charge that goes on later gets all tries again.
+            if (w.stoppedAtSoc != null && settings.value.notifyCharging && !settings.value.remindLimit) notifyStopped(w.stoppedAtSoc!!, effectiveLimit(now))
+            w = w.copy(stopTries = 0, lastStopTry = 0, stoppedAtSoc = null); saveWatch(w)
+        }
+        val limit = effectiveLimit(now)
+        val log = SocLog.decode(kv("${SocLog.KEY}:$vehicleId"))
+        val reported = s.updatedAt ?: s.fetchedAt
+        val step = ChargeGuard.next(ChargeGuard.Input(
+            now = now, reportedAt = reported, soc = s.soc, limit = limit, charging = s.charging, dc = s.dcCharging,
+            rate = ChargeGuard.rate(s, log), lastWake = w.lastWake, lastStop = w.lastStopTry, stopTries = w.stopTries,
+            released = w.released, wakeIdle = settings.value.autoWake,
+        ))
+        when (step.act) {
+            ChargeGuard.Act.NONE -> Unit
+            ChargeGuard.Act.WAKE -> {
+                saveWatch(w.copy(lastWake = now))
+                logGuard(now, s, "wake", send(Command.WAKE))
+            }
+            ChargeGuard.Act.STOP -> {
+                if (w.stopTries == 2 && settings.value.notifyCharging)
+                    Notifier.show(ctx, Notifier.CH_CHARGING, 30, ctx.getString(R.string.notif_limit_failed_title), ctx.getString(R.string.notif_limit_failed_text, limit))
+                saveWatch(w.copy(stopTries = w.stopTries + 1, lastStopTry = now, stoppedAtSoc = s.soc))
+                logGuard(now, s, "stop", send(Command.CHARGE_STOP, delayedAt = holdForLimit(s, w)))
             }
         }
-        return if (near) 60 else 120
+        WatchNext(step.delaySec, step.alarmAt, awaitCar = step.act != ChargeGuard.Act.NONE)
+    }
+
+    private fun notifyStopped(soc: Double, limit: Int) = Notifier.show(ctx, Notifier.CH_CHARGING, 30,
+        ctx.getString(R.string.notif_limit_title, soc.toInt()), ctx.getString(R.string.notif_limit_text, limit))
+
+    /** The last guard commands for the problem report: when, level, age of the report, answer (no place, no VIN). */
+    private suspend fun logGuard(now: Long, s: VehicleStatus, what: String, r: CommandResult) {
+        val t = java.time.Instant.ofEpochSecond(now).atZone(Stats.zone).toLocalTime().toString().take(5)
+        val line = "$t $what · ${s.soc?.toInt() ?: "–"} % · report ${(now - (s.updatedAt ?: now)) / 60} min old · ${if (r.ok) "ok" else r.error ?: r.code}"
+        putKv("watch:log:$vehicleId", (kv("watch:log:$vehicleId").orEmpty().lines().filter { it.isNotBlank() } + line).takeLast(15).joinToString("\n"))
+    }
+
+    /** The user started charging by hand: if that is at the limit, it is on purpose and this charge goes on. */
+    suspend fun startedByUser() {
+        val s = _status.value ?: return
+        val now = System.currentTimeMillis() / 1000
+        val limit = effectiveLimit(now)
+        if (limit > 0 && (s.soc ?: return) >= limit - 1) saveWatch((watch() ?: ChargeWatchState(startedAt = now)).copy(released = true))
+    }
+
+    // ---------------- the car's own delayed charging while the limit holds ----------------
+
+    private val _limitHold = MutableStateFlow<LimitHold?>(null)
+    /** Set while the guard has changed the car's delayed charging; holds the user's own setting. */
+    val limitHold: StateFlow<LimitHold?> = _limitHold.asStateFlow()
+
+    private suspend fun loadHold() {
+        _limitHold.value = kv("limit:hold:$vehicleId")?.takeIf { it.isNotEmpty() }?.let { runCatching { AppJson.decodeFromString(LimitHold.serializer(), it) }.getOrNull() }
+    }
+
+    suspend fun saveHold(h: LimitHold?) {
+        putKv("limit:hold:$vehicleId", h?.let { AppJson.encodeToString(LimitHold.serializer(), it) }.orEmpty())
+        _limitHold.value = h
+    }
+
+    /**
+     * The start time to send with "stop" (null: the car's own one is far enough away), after
+     * remembering the user's own setting. A departure plan sets the start time itself.
+     */
+    private suspend fun holdForLimit(s: VehicleStatus, w: ChargeWatchState): Pair<Int, Int>? {
+        if (departure()?.delayedSet == true) return null
+        val t = java.time.LocalTime.now(Stats.zone)
+        val minute = t.hour * 60 + t.minute
+        loadHold()
+        if (_limitHold.value != null) return ChargeGuard.holdTime(minute, null)
+        val has = app.plumen.remote.RemoteControl.hasDelayedTime(s)
+        val own = if (has) app.plumen.remote.RemoteControl.delayedTime(s) else null
+        val on = settings.value.delayedStart ?: has
+        val time = ChargeGuard.holdTime(minute, own)
+        if (time != null || !on) saveHold(LimitHold(w.startedAt, on, own?.first, own?.second))
+        return time
+    }
+
+    /** Unplugged (or plugged in anew): gives the car the user's own delayed charging back. */
+    private suspend fun restoreAfterLimit(s: VehicleStatus, w: ChargeWatchState, now: Long) {
+        loadHold()
+        val h = _limitHold.value ?: return
+        val connected = s.plugged || s.charging
+        if (connected && h.plugAt == w.startedAt) return
+        if (remote.block != app.plumen.remote.RemoteBlock.NONE) return
+        // Would start charging a car that is full enough.
+        if (connected && !h.delayed && (s.soc ?: 0.0) >= effectiveLimit(now).takeIf { it > 0 } ?: 101) return
+        if (now - h.lastTry < 600 || (!connected && h.tries >= 5)) return
+        saveHold(h.copy(tries = h.tries + 1, lastTry = now))
+        val time = if (h.hour != null && h.minute != null) h.hour to h.minute else null
+        val r = send(if (h.delayed) Command.CHARGE_STOP else Command.CHARGE_START, delayedAt = time)
+        logGuard(now, s, "restore", r)
+        if (r.ok) saveHold(null)
     }
 
     /** The charge limit, lowered to the battery level of a planned departure until it has passed. */
@@ -693,21 +808,6 @@ class Repository(
         return r
     }
 
-    /**
-     * Plugged in, but the car has not reported for over an hour: wake it so charging data stays
-     * current. At most once an hour, only with remote control set up (setting "autoWake").
-     */
-    suspend fun autoWakeIfStale(): Boolean {
-        val s = _status.value ?: return false
-        if (demo || !settings.value.autoWake || !s.plugged) return false
-        if (remote.block != app.plumen.remote.RemoteBlock.NONE) return false
-        val now = System.currentTimeMillis() / 1000
-        if (now - (s.updatedAt ?: now) < AUTO_WAKE_AFTER_S) return false
-        if (now - (kv("auto_wake:$vehicleId")?.toLongOrNull() ?: 0L) < AUTO_WAKE_AFTER_S) return false
-        putKv("auto_wake:$vehicleId", now.toString())
-        return send(Command.WAKE).ok
-    }
-
     // ---------------- key/value helpers ----------------
 
     /** Battery level at each poll during a charge ("ts:soc;ts:soc…"), for the charge curve. */
@@ -793,6 +893,3 @@ class Repository(
         return CommandResult(true, "0")
     }
 }
-
-/** Silence (no report from the car) after which a plugged-in car is woken, in seconds. */
-private const val AUTO_WAKE_AFTER_S = 3600L
