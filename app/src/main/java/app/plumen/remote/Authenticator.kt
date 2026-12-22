@@ -36,9 +36,9 @@ data class AuthenticatorState(
     internal val localKey: ByteArray get() = Crypto.unhex(kma)
 
     companion object {
-        fun create(pin: String): AuthenticatorState {
-            val deviceId = Crypto.hex(Crypto.randomBytes(8))
-            val alea = Crypto.hex(Crypto.randomBytes(16))
+        fun create(pin: String, random: (Int) -> ByteArray = Crypto::randomBytes): AuthenticatorState {
+            val deviceId = Crypto.hex(random(8))
+            val alea = Crypto.hex(random(16))
             val serial = "$deviceId/_/$alea"
             return AuthenticatorState(deviceId, alea, serial, Crypto.localKeyHex(pin, serial), pin)
         }
@@ -84,11 +84,11 @@ internal class IwAnswer(val root: String, val values: Map<String, String>) {
  * Software authenticator of the inWebo type (spec section 3): activation and one-time codes.
  * All network work runs on [Dispatchers.IO].
  */
-class Authenticator(private val http: OkHttpClient) {
+class Authenticator(private val http: OkHttpClient, private val random: (Int) -> ByteArray = Crypto::randomBytes) {
 
     /** Runs the activation exchange (3.3) and returns the enrolled state. */
     suspend fun activate(sms: String, pin: String): AuthenticatorState = withContext(Dispatchers.IO) {
-        var st = AuthenticatorState.create(pin)
+        var st = AuthenticatorState.create(pin, random)
 
         // 1. setup
         val setup = call(
@@ -123,7 +123,7 @@ class Authenticator(private val http: OkHttpClient) {
         // 3. register a secret
         st = st.copy(challenge = fin["challenge"].orEmpty(), action = SYNCHRO)
         val m = Crypto.modulus(Crypto.openWithPublicKey(fin.nonEmpty("ms_key") ?: throw AuthenticatorRejectedException("ms_key missing"), kfact))
-        val rb = Crypto.randomBytes(16)
+        val rb = random(16)
         st = st.copy(secVal = Crypto.hex(Crypto.aesEncrypt(st.localKey, rb)), sId = fin["s_id"] ?: st.sId)
         val ms = call(
             "ActionFinalize",
@@ -149,6 +149,7 @@ class Authenticator(private val http: OkHttpClient) {
         var st = state
         var defi = ""
         var rounds = 0
+        val got = mutableListOf<String>()
         var again = true
         while (again && rounds < 2) {
             rounds++
@@ -167,13 +168,14 @@ class Authenticator(private val http: OkHttpClient) {
             st = synchronise(st, fin)
             defi = fin["defi"].orEmpty()
             again = fin.has("J")
+            got += KEY_FIELDS.filter { fin.nonEmpty(it) != null }.joinToString("+").ifEmpty { "no new key" }
         }
         val problem = when {
             again -> "not finished after $rounds rounds"
             defi.isEmpty() -> "no challenge from the server"
             else -> null
         }
-        OneTimeCode(if (problem == null) Crypto.otpCode(st.k1, defi, st.secVal) else null, st, problem ?: if (rounds == 1) "1 round" else "$rounds rounds")
+        OneTimeCode(if (problem == null) Crypto.otpCode(st.k1, defi, st.secVal) else null, st, (problem ?: if (rounds == 1) "1 round" else "$rounds rounds") + " (" + got.joinToString(", ") + ")")
     }
 
     // ---------------------------------------------------------------- protocol helpers
@@ -215,6 +217,8 @@ class Authenticator(private val http: OkHttpClient) {
         const val MACID = "bb8e981582b0f31353108fb020bead1c"
         const val DEVICE_NAME = "Android SDK built for x86_64 / UNKNOWN"
         const val SYNCHRO = "synchro"
+        /** Which of these an answer has is worth knowing when a code is refused; their values are secret. */
+        val KEY_FIELDS = listOf("K0", "K1", "dK1", "J")
 
         /** Applies the "synchronising state" rules of 3.2. */
         fun synchronise(st: AuthenticatorState, a: IwAnswer): AuthenticatorState {

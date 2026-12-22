@@ -42,12 +42,12 @@ class RemoteSetupTest {
     }
 
     @Test fun aRefusedCodeSaysHowItWasMade() {
-        val why = codeRefusal(refusal(400, "invalid_grant", "grant is invalid"), "2 rounds", 3, renewed = true)
-        assertEquals("one-time sign-in: HTTP 400 · invalid_grant · grant is invalid · 2 rounds · try 3 of 6 today · account sign-in renewed", why)
+        val why = codeRefusal(refusal(400, "invalid_grant", "grant is invalid"), "2 rounds (dK1+J, dK1)", 3, renewed = true)
+        assertEquals("one-time sign-in: HTTP 400 · invalid_grant · grant is invalid · 2 rounds (dK1+J, dK1) · try 3 of 6 today · account sign-in renewed", why)
         assertEquals(why, app.plumen.domain.Redact.text(why))
         // Text that is not known stays out.
         assertEquals("HTTP 400 · invalid_grant", refusal(400, "invalid_grant", "password sql9it0b is wrong"))
-        val token = codeRefusal(refusal(401, "invalid_token"), "1 round", 1, renewed = false)
+        val token = codeRefusal(refusal(401, "invalid_token"), "1 round (dK1)", 1, renewed = false)
         assertEquals(token, app.plumen.domain.Redact.text(token))
     }
 
@@ -67,11 +67,11 @@ class RemoteSetupTest {
 
     @Test fun aSecondRoundCountsAndAnUnfinishedCodeIsNotUsed() {
         val one = made("<defi>12345678</defi>")
-        assertEquals("sql9it0b", one.code); assertEquals("1 round", one.note)
+        assertEquals("sql9it0b", one.code); assertEquals("1 round (no new key)", one.note)
         // The first answer asks for another round; only the second challenge counts, with the state after both.
         val two = made("<defi>1</defi><J>x</J><dK1>a</dK1>", "<defi>2</defi><dK1>b</dK1>")
         val k1 = Crypto.nextK1(Crypto.nextK1(state.k1, "a"), "b")
-        assertEquals(Crypto.otpCode(k1, "2", state.secVal), two.code); assertEquals(k1, two.state.k1); assertEquals("2 rounds", two.note)
+        assertEquals(Crypto.otpCode(k1, "2", state.secVal), two.code); assertEquals(k1, two.state.k1); assertEquals("2 rounds (dK1+J, dK1)", two.note)
         assertNull(made("<defi>1</defi><J>x</J>", "<defi>2</defi><J>x</J>").code)
         assertNull(made("").code)
     }
