@@ -30,6 +30,12 @@ object CarAlerts {
     /** By the API's documentation this number says: no data in this context. Any other 404 stays an error. */
     fun isNone(e: app.plumen.api.ApiException): Boolean = e.code == 404 && e.reply == "40499"
 
+    /**
+     * Whether an empty list says nothing about the car: the last request failed ([failed]: its reason),
+     * or there was no data ([note]) and the cloud does not offer alerts for this car ([offered] = "no").
+     */
+    fun unread(failed: String?, note: String?, offered: String?): Boolean = !failed.isNullOrEmpty() || !note.isNullOrEmpty() && offered == "no"
+
     /** Compares the answer [j] with the alerts [known] so far. The shape for every model is not known, so this reads it defensively. */
     fun update(j: JsonElement, vehicleId: String, known: List<VehicleAlert>, now: Long): Update {
         val before = known.associateBy { it.key }
