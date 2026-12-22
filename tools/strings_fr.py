@@ -612,7 +612,7 @@ FR = {
 'route_search_failed': "La recherche n'est pas disponible pour le moment. Vérifiez la connexion.",
 'route_stops_loading': 'Recherche des bornes…',
 'route_stops_missing': 'Arrêts recharge manquants',
-'route_stops_missing_note': "La batterie ne suffit pas pour arriver avec votre réserve, et les bornes n'ont pas pu être chargées. Vous pouvez quand même lancer l'itinéraire.",
+'route_stops_missing_note': "La batterie ne suffit pas pour arriver avec votre réserve, et la liste des bornes n'a pas pu être récupérée. Vous pouvez quand même lancer l'itinéraire.",
 'set_map': 'Carte',
 'set_places': 'Mes lieux',
 'place_home': 'Domicile',

@@ -602,7 +602,7 @@
     <string name="route_search_failed">La recherche n\'est pas disponible pour le moment. Vérifiez la connexion.</string>
     <string name="route_stops_loading">Recherche des bornes…</string>
     <string name="route_stops_missing">Arrêts recharge manquants</string>
-    <string name="route_stops_missing_note">La batterie ne suffit pas pour arriver avec votre réserve, et les bornes n\'ont pas pu être chargées. Vous pouvez quand même lancer l\'itinéraire.</string>
+    <string name="route_stops_missing_note">La batterie ne suffit pas pour arriver avec votre réserve, et la liste des bornes n\'a pas pu être récupérée. Vous pouvez quand même lancer l\'itinéraire.</string>
     <string name="route_stop_title">Arrêt recharge %1$d</string>
     <string name="route_alternatives">Alternatives</string>
     <string name="route_on_route">sur l\'itinéraire</string>
