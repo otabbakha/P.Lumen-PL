@@ -1067,8 +1067,8 @@ class Repository(
     }
 
     /** After the set-up: connects to the command server without sending a command. Returns what went wrong, or null when it works. */
-    suspend fun checkRemote(): CommandReport? {
-        val r = remote.check()
+    suspend fun checkRemote(again: Boolean = false): CommandReport? {
+        val r = if (again) remote.checkAgain() else remote.check()
         val f = if (r.ok) null else CommandReport(null, r.steps.first().atMs, CommandProblem.of(r) ?: CommandProblem.CONNECTION, r.steps)
         AppLog.add(if (f == null) LogEvent.REMOTE_CHECKED else LogEvent.REMOTE_CHECK_FAILED, r.detail ?: r.error)
         keepFault(f, worked = true)

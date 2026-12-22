@@ -83,6 +83,14 @@ class StellantisApi(private val auth: StellantisAuth) {
         if (r.code !in listOf(200, 201, 202, 204)) throw ApiException("sms ${r.code}", r.code)
     }
 
-    /** Remote-access (MQTT) token by one-time code or by refresh token. */
-    suspend fun remoteAccessToken(body: String): HttpResult = Http.postJson(withQuery(remoteToken), headers(), body)
+    /**
+     * Remote-access (MQTT) token by one-time code or by refresh token. A 401 is about the sign-in of
+     * the account, not about the code: try once more with a new one before calling it a refusal.
+     */
+    suspend fun remoteAccessToken(body: String): HttpResult {
+        val r = Http.postJson(withQuery(remoteToken), headers(), body)
+        if (r.code != 401) return r
+        val renewed = try { headers(force = true) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { return r }
+        return Http.postJson(withQuery(remoteToken), renewed, body)
+    }
 }

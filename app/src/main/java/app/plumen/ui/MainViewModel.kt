@@ -51,7 +51,7 @@ data class UiMessage(@StringRes val res: Int, val arg: String? = null, val arg2:
 data class Toast(@StringRes val res: Int, val arg: String? = null, val good: Boolean? = null, val error: Boolean = false, val id: Long = System.nanoTime())
 
 /** [checked]: a connection check or a command has worked since the set-up. */
-data class RemoteInfo(val block: RemoteBlock, val codesToday: Int, val checked: Boolean)
+data class RemoteInfo(val block: RemoteBlock, val codesToday: Int, val checked: Boolean, val canCheck: Boolean = false)
 
 /** The SMS request under Settings › Account connection. [okAt]: elapsed time (ms) of the last one that went through. */
 data class SmsUi(val busy: Boolean = false, val okAt: Long? = null, @StringRes val error: Int? = null)
@@ -207,7 +207,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         } finally { _update.value = _update.value.copy(progress = null) }
     }
 
-    private fun remoteInfo() = if (repo.demo) RemoteInfo(RemoteBlock.NONE, 0, true) else RemoteInfo(repo.remote.block, repo.remote.codesToday, repo.remote.checked)
+    private fun remoteInfo() = if (repo.demo) RemoteInfo(RemoteBlock.NONE, 0, true) else RemoteInfo(repo.remote.block, repo.remote.codesToday, repo.remote.checked, repo.remote.canCheck)
     fun updateRemoteInfo() { _remote.value = remoteInfo() }
     fun consumeMessage(m: UiMessage) { if (_message.value?.id == m.id) _message.value = null }
     private fun say(@StringRes res: Int, arg: String? = null, arg2: String? = null) { _message.value = UiMessage(res, arg, arg2) }
@@ -694,6 +694,22 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     app.plumen.remote.AuthenticatorRejectedException.Reason.LOCKED -> R.string.setup_locked
                     app.plumen.remote.AuthenticatorRejectedException.Reason.OTHER -> R.string.setup_other
                 })
+            } catch (e: Exception) {
+                _setup.value = SetupUi(SetupPhase.FAILED, reason(e))
+            } finally { updateRemoteInfo() }
+        }
+    }
+
+    /** The connection check once more, without a new SMS. */
+    fun checkRemoteAgain() {
+        if (_setup.value.busy) return
+        _setup.value = SetupUi(SetupPhase.CHECKING)
+        viewModelScope.launch {
+            try {
+                val fault = withContext(Dispatchers.IO) { repo.checkRemote(again = true) }
+                _setup.value = if (fault == null) SetupUi(SetupPhase.WORKS) else SetupUi(SetupPhase.FAILED, fault.afterSetup, fault)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 _setup.value = SetupUi(SetupPhase.FAILED, reason(e))
             } finally { updateRemoteInfo() }

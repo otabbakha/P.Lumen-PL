@@ -100,6 +100,15 @@ class RemoteControl(
         r.copy(steps = listOfNotNull(start, last))
     }
 
+    /** Set up on this phone, even when Stellantis refused it last time: the check can run again without a new SMS. */
+    val canCheck: Boolean get() = auth.state == LoginState.OK && store.get(SecureStore.OTP_STATE) != null && store.get(SecureStore.CUSTOMER_ID) != null
+
+    /** The check once more with the set-up as it is; at most one one-time code. */
+    suspend fun checkAgain(): CommandResult {
+        store.clear(SecureStore.REMOTE_REJECTED)
+        return check()
+    }
+
     /** Deletes the authenticator state, cached tokens and the rejected marker; closes MQTT. */
     fun reset() {
         store.clear(SecureStore.OTP_STATE, SecureStore.MQTT, SecureStore.REMOTE_REJECTED, SecureStore.REMOTE_CHECKED)
@@ -135,8 +144,8 @@ class RemoteControl(
             throw e
         } catch (_: CodeLimitException) {
             CommandResult(false, error = "limit")
-        } catch (_: RemoteRejectedException) {
-            CommandResult(false, error = "rejected")
+        } catch (e: RemoteRejectedException) {
+            CommandResult(false, error = "rejected", detail = e.message)
         } catch (e: IOException) {
             CommandResult(false, error = "network", detail = RemoteFault.describe(e))
         } catch (e: Exception) {

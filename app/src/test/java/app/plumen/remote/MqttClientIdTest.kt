@@ -72,6 +72,24 @@ class MqttClientIdTest {
         c.disconnectForcibly(0, 100)
     }
 
+    /**
+     * The whole first packet, byte for byte. The expected one was recorded from paho-mqtt for Python 2.1.0
+     * with the settings of psa_car_controller and the Home Assistant integration, on 22 December 2026.
+     */
+    @Test
+    fun sendsTheSameBytesAsOtherClients() {
+        ServerSocket(0, 1, InetAddress.getByName("127.0.0.1")).use { server ->
+            thread(isDaemon = true) { runCatching { openMqtt("tcp://127.0.0.1:${server.localPort}", mqttOptions("secret"), callback) } }
+            val expected = "102c00044d51545404c2007800000016494d415f4f415554485f4143434553535f544f4b454e0006736563726574"
+            server.accept().use { s ->
+                s.soTimeout = 5000
+                val got = ByteArray(expected.length / 2)
+                DataInputStream(s.getInputStream()).readFully(got)
+                assertEquals(expected, Crypto.hex(got))
+            }
+        }
+    }
+
     @Test
     fun namesARandomIdOnlyAfterCode2() = Broker(2, 0).use { b ->
         val c = openMqtt(b.uri, options, callback)
@@ -85,7 +103,8 @@ class MqttClientIdTest {
     @Test
     fun reportsCode2WhenBothAreRefused() = Broker(2, 2).use { b ->
         val e = assertThrows(MqttException::class.java) { openMqtt(b.uri, options, callback) }
-        assertEquals("code 2", RemoteFault.reason(e))
+        assertEquals("code 2 · without id 2", RemoteFault.reason(e))
+        assertTrue(CommandProblem.isSignInRefused("MQTT connect: " + RemoteFault.reason(e)))
         assertEquals(2, b.seen.size)
     }
 
