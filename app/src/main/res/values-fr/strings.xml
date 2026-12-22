@@ -1014,5 +1014,6 @@
     <string name="al_adblue">Faites l\'appoint d\'AdBlue</string>
     <string name="al_tank">Défaut de la trappe à carburant</string>
     <string name="alert_over">terminée</string>
+    <string name="alerts_unread">Les alertes de votre voiture n’ont pas pu être récupérées. Veuillez consulter l’écran de votre voiture.</string>
     <string name="no_alerts_today">Aucune alerte au cours des dernières 24 heures.</string>
 </resources>

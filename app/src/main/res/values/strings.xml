@@ -1015,5 +1015,6 @@
     <string name="al_adblue">Top up AdBlue</string>
     <string name="al_tank">Fuel flap fault</string>
     <string name="alert_over">over</string>
+    <string name="alerts_unread">Your car\'s alerts could not be retrieved. Please check the display in your car.</string>
     <string name="no_alerts_today">No alerts in the last 24 hours.</string>
 </resources>

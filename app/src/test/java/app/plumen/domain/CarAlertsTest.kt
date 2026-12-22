@@ -61,4 +61,11 @@ class CarAlertsTest {
         assertEquals("40499", app.plumen.api.HttpResult(404, """{"code":40499,"message":"x"}""").errorNumber)
         assertEquals(null, app.plumen.api.HttpResult(404, """{"code":"404"}""").errorNumber)
     }
+
+    @Test fun nothingReadIsNoAllClear() {
+        assertTrue(CarAlerts.unread("HTTP 404", "", "yes"))
+        assertTrue(CarAlerts.unread("", "none (HTTP 404 · 40499)", "no"))
+        assertTrue(!CarAlerts.unread("", "none (HTTP 404 · 40499)", "yes"))
+        assertTrue(!CarAlerts.unread(null, null, null))
+    }
 }

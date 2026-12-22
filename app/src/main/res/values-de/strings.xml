@@ -1014,5 +1014,6 @@
     <string name="al_adblue">AdBlue nachfüllen</string>
     <string name="al_tank">Fehler an der Tankklappe</string>
     <string name="alert_over">vorbei</string>
+    <string name="alerts_unread">Die Meldungen deines Autos konnten nicht abgerufen werden. Bitte sieh auf dem Display im Auto nach.</string>
     <string name="no_alerts_today">Keine Meldungen in den letzten 24 Stunden.</string>
 </resources>

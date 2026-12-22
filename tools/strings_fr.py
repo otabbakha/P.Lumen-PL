@@ -1014,5 +1014,6 @@ FR = {
 'al_adblue': "Faites l'appoint d'AdBlue",
 'al_tank': "Défaut de la trappe à carburant",
 'alert_over': 'terminée',
+'alerts_unread': 'Les alertes de votre voiture n’ont pas pu être récupérées. Veuillez consulter l’écran de votre voiture.',
 'no_alerts_today': 'Aucune alerte au cours des dernières 24 heures.',
 }

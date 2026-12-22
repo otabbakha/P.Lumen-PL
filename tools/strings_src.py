@@ -1028,6 +1028,7 @@ S = {
 "al_adblue": ("Top up AdBlue", "AdBlue nachfüllen"),
 "al_tank": ("Fuel flap fault", "Fehler an der Tankklappe"),
 "alert_over": ("over", "vorbei"),
+"alerts_unread": ("Your car's alerts could not be retrieved. Please check the display in your car.", "Die Meldungen deines Autos konnten nicht abgerufen werden. Bitte sieh auf dem Display im Auto nach."),
 "no_alerts_today": ("No alerts in the last 24 hours.", "Keine Meldungen in den letzten 24 Stunden."),
 }
 
