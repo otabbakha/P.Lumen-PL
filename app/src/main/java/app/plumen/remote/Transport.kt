@@ -197,6 +197,11 @@ internal class TokenProvider(
         if (codesToday >= DAILY_CODES) throw CodeLimitException()
         val raw = store.get(SecureStore.OTP_STATE) ?: throw RemoteRejectedException("not set up")
         val state = AppJson.decodeFromString(AuthenticatorState.serializer(), raw)
+        // Codes are made from K1 and the secret; without them they can only be wrong: do not spend one.
+        if (state.k1.isEmpty() || state.secVal.isEmpty()) {
+            markRejected()
+            throw RemoteRejectedException("set-up incomplete: missing ${state.missing.joinToString()}")
+        }
         val made = try {
             authenticator.nextCode(state)
         } catch (e: AuthenticatorRejectedException) {

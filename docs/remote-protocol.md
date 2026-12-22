@@ -61,7 +61,7 @@ Every request carries: `mode` (`activate` or `otp`), `id` (current id), `lastsyn
 
 1. Setup: `mode=activate`, `action=ActionSetup`, `code=<SMS>` (+ common parameters). Root must be `ActionSetup`, `err=OK`. Keep `Kfact` (a modulus). Open `Kiw` with `Kfact` → hex string, which is itself a modulus (call it Kiw). Clear the challenge.
 2. Finalize: `mode=activate`, `action=ActionFinalize`, `lang=fr`, `ack=` (empty), `serial`, `code=<SMS>`, `Kma` = hex(encrypt-for-server(raw bytes of kma, Kiw)), `pin` = hex(encrypt-for-server(UTF-8 PIN, Kiw)), `name` = `Android SDK built for x86_64 / UNKNOWN`, plus R0, R1, R2 (current action empty). Root `ActionFinalize`, `err=OK`, then synchronise state.
-   If `ms_n` is missing, empty or `0`, activation is complete.
+   If `ms_n` is missing, empty or `0`, no secret is registered. P.Lumen always starts with an empty state, so it treats this as a failed activation: codes made without the secret would all be refused.
 3. An `ms_n` above 1 is not supported: treat the activation as failed. Otherwise a secret must be registered: take `challenge` from the answer; set the stored action to `synchro` (it stays so for later code generation); open `ms_key` with `Kfact` → modulus M. Create 16 random bytes RB. Store `secVal` = hex(AES-128-ECB encrypt RB with the local key) and `s_id` from the answer. Send: `action=ActionFinalize`, `mode=ms`, `ms_id0` = answer's `ms_id`, `ms_val0` = hex(encrypt-for-server(RB, M)), `macid`, `id`, `lastsync`, `ms_n=1`, plus R0, R1, R2 computed with action `synchro`. Synchronise state from the answer. Clear the challenge.
 
 ### 3.4 Generating a one-time code
