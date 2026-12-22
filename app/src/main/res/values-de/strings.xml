@@ -832,6 +832,16 @@
     <string name="report_note">Steht auch im App-Log unter Fehler. Beim Kopieren bleiben FIN, Konto und Standort weg.</string>
     <string name="cmd_err_sign_in">Stellantis hat die Verbindung der App abgelehnt.</string>
     <string name="why_sign_in">Dein Handy hat den Stellantis-Dienst erreicht, aber er hat die Verbindung der App abgelehnt. An deinem Internet liegt es nicht. Der Befehl wurde nicht gesendet, an deinem Auto hat sich also nichts geändert.</string>
+    <string name="cmd_err_privacy">Dein Auto ist im Privatmodus.</string>
+    <string name="cmd_err_battery">Der Akku deines Autos ist zu schwach.</string>
+    <string name="cmd_err_quota">Zurzeit zu viele Befehle.</string>
+    <string name="cmd_err_running">Dieser Befehl läuft schon.</string>
+    <string name="cmd_err_too_often">Dieser Befehl wurde zu oft gesendet.</string>
+    <string name="why_privacy">Der Befehl wurde abgelehnt, weil in deinem Auto der Privatmodus an ist. Schalte ihn im Auto aus und versuche es dann erneut. An deinem Auto wurde nichts geändert.</string>
+    <string name="why_battery">Der Befehl wurde abgelehnt, weil der Akku deines Autos zu schwach ist. Lade dein Auto zuerst und sende den Befehl dann noch einmal. An deinem Auto wurde nichts geändert.</string>
+    <string name="why_quota">Stellantis nimmt nur eine begrenzte Zahl von Befehlen an, und die ist vorerst aufgebraucht. Sofort erneut versuchen hilft nicht, warte bitte eine Weile. An deinem Auto wurde nichts geändert.</string>
+    <string name="why_running">Derselbe Befehl ist schon zu deinem Auto unterwegs. Warte, bis er fertig ist, bevor du ihn noch einmal sendest.</string>
+    <string name="why_too_often">Stellantis begrenzt, wie oft dieser Befehl gesendet werden darf. Sofort erneut versuchen hilft nicht, warte bitte eine Weile. An deinem Auto wurde nichts geändert.</string>
     <string name="charge_provisional">Vorläufig</string>
     <string name="charge_from_wallbox">Aus der Wallbox</string>
     <string name="charge_into_battery">Im Akku</string>

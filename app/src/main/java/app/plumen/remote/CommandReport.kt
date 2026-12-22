@@ -29,10 +29,15 @@ enum class CommandProblem(@StringRes val text: Int, @StringRes val explain: Int)
     SETUP(R.string.cmd_err_refused, R.string.why_setup),
     LIMIT(R.string.cmd_err_limit, R.string.why_limit),
     UNCONFIRMED(R.string.cmd_not_confirmed, R.string.why_unconfirmed),
+    PRIVACY(R.string.cmd_err_privacy, R.string.why_privacy),
+    BATTERY(R.string.cmd_err_battery, R.string.why_battery),
+    QUOTA(R.string.cmd_err_quota, R.string.why_quota),
+    RUNNING(R.string.cmd_err_running, R.string.why_running),
+    TOO_OFTEN(R.string.cmd_err_too_often, R.string.why_too_often),
     ;
 
-    /** Trying again cannot help before tomorrow. */
-    val canRetry: Boolean get() = this != LIMIT
+    /** False where trying again right away cannot help. */
+    val canRetry: Boolean get() = this !in setOf(LIMIT, BATTERY, QUOTA, RUNNING, TOO_OFTEN)
 
     companion object {
         /** Null when it worked, or when there was nothing to send with (not set up, no vehicle). */
@@ -43,10 +48,20 @@ enum class CommandProblem(@StringRes val text: Int, @StringRes val explain: Int)
             r.error == "rejected" -> SETUP
             r.error == "no_answer" -> CAR
             r.error == "vehicle_error" -> CAR_ERROR
-            r.code != null -> REFUSED
+            r.code != null -> byCode(r.code)
             r.detail?.contains("UnknownHostException") == true -> OFFLINE
             isSignInRefused(r.detail) -> SIGN_IN
             else -> CONNECTION
+        }
+
+        /** Answers whose meaning is known; not seen from the real server yet. Any other code is a plain refusal. */
+        private fun byCode(code: String): CommandProblem = when (code) {
+            "422" -> PRIVACY
+            "423" -> BATTERY
+            "501" -> QUOTA
+            "502" -> RUNNING
+            "503", "504", "505" -> TOO_OFTEN // horn, lights, wake-up
+            else -> REFUSED
         }
 
         /** The broker answered and refused: 2 = client id, 4 = user name or password, 5 = not authorised. */
@@ -60,7 +75,7 @@ enum class CommandProblem(@StringRes val text: Int, @StringRes val explain: Int)
             OFFLINE, CONNECTION -> ReportStep.NO_CONNECTION
             CAR -> if (r.detail != null) ReportStep.LOST else ReportStep.NO_ANSWER
             CAR_ERROR -> ReportStep.CAR_ERROR
-            REFUSED, SETUP, SIGN_IN -> ReportStep.REFUSED
+            REFUSED, SETUP, SIGN_IN, PRIVACY, BATTERY, QUOTA, RUNNING, TOO_OFTEN -> ReportStep.REFUSED
             LIMIT -> ReportStep.LIMIT
             UNCONFIRMED -> ReportStep.UNCONFIRMED
         }

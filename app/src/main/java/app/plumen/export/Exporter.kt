@@ -2,10 +2,12 @@ package app.plumen.export
 
 import android.content.Context
 import android.content.Intent
+import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.pdf.PdfDocument
 import androidx.core.content.FileProvider
 import app.plumen.R
+import app.plumen.db.TripCategory
 import app.plumen.domain.Stats
 import app.plumen.domain.TripGroup
 import java.io.File
@@ -40,16 +42,14 @@ object Exporter {
             p?.let { doc.finishPage(it) }
             p = doc.startPage(PdfDocument.PageInfo.Builder(595, 842, page++).create())
             p!!.canvas.drawText(ctx.getString(R.string.export_title), 40f, 50f, title)
-            p!!.canvas.drawText(listOf("Start", "End", "km", "kWh", "kWh/100", "Odometer", "Category").joinToString("    "), 40f, 75f, text)
+            row(p!!.canvas, listOf(ctx.getString(R.string.start), ctx.getString(R.string.end), "km", "kWh", "kWh/100", ctx.getString(R.string.row_odometer), ctx.getString(R.string.category)), 75f, text)
             y = 95f
         }
         newPage()
         rows.forEach { g ->
             if (y > 800) newPage()
-            val c = p!!.canvas
-            val cols = listOf(ts(g.startTs), ts(g.endTs).takeLast(5), n(g.distanceKm), est(g, n(g.kwh)), est(g, n(g.kwhPer100)), n(g.trips.first().startOdo), g.category.name.lowercase())
-            var x = 40f
-            listOf(95f, 45f, 45f, 45f, 55f, 70f, 70f).forEachIndexed { i, wdt -> c.drawText(cols[i], x, y, text); x += wdt }
+            val cols = listOf(ts(g.startTs), ts(g.endTs).takeLast(5), n(g.distanceKm), est(g, n(g.kwh)), est(g, n(g.kwhPer100)), n(g.trips.first().startOdo), ctx.getString(label(g.category)))
+            row(p!!.canvas, cols, y, text)
             y += 14f
         }
         if (rows.any { it.kwhEstimated }) {
@@ -61,6 +61,20 @@ object Exporter {
         f.outputStream().use { doc.writeTo(it) }
         doc.close()
         share(ctx, f, "application/pdf")
+    }
+
+    /** One line of the table; the heading uses the same columns as the trips. */
+    private fun row(c: Canvas, cols: List<String>, y: Float, paint: Paint) {
+        var x = 40f
+        COLUMNS.forEachIndexed { i, width -> c.drawText(cols[i], x, y, paint); x += width }
+    }
+
+    private val COLUMNS = listOf(95f, 45f, 45f, 45f, 55f, 80f, 80f)
+
+    private fun label(c: TripCategory) = when (c) {
+        TripCategory.PRIVATE -> R.string.cat_private
+        TripCategory.TAX -> R.string.cat_tax
+        TripCategory.BUSINESS -> R.string.cat_business
     }
 
     /** "≈ " in front of a PDF value that contains an estimate (never for empty cells). */
