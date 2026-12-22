@@ -4,6 +4,7 @@ import app.plumen.domain.ChargeGuard.Act
 import app.plumen.domain.ChargeGuard.Input
 import app.plumen.domain.ChargeGuard.Rate
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -91,5 +92,35 @@ class ChargeGuardTest {
         // Own start at 22:30, full at 02:00: the next start is far away, it stays.
         assertNull(ChargeGuard.holdTime(2 * 60, 22 to 30))
         assertEquals(23 to 50, ChargeGuard.holdTime(12, null))
+    }
+
+    /** If the car takes a time that has just passed as "start at once", the third stop holds. */
+    @Test fun stopWithoutEffectSwitchesToALaterTime() {
+        val now = 20 * 60 + 7
+        assertEquals(19 to 40, ChargeGuard.holdTime(now, null, tries = 1))
+        assertEquals(23 to 50, ChargeGuard.holdTime(now, null, tries = 2))
+        // Also instead of the own time: 06:00 is 15 hours away, but earlier than now.
+        assertNull(ChargeGuard.holdTime(15 * 60, 6 to 0, tries = 1))
+        assertEquals(23 to 50, ChargeGuard.holdTime(15 * 60, 6 to 0, tries = 2))
+        // Shortly before midnight 23:50 would be too soon.
+        assertEquals(12 to 0, ChargeGuard.holdTime(23 * 60 + 40, null, tries = 2))
+    }
+
+    @Test fun ownDelayedChargingComesBack() {
+        val r = ChargeGuard.Restore(now = t0, connected = false, samePlugIn = true, delayed = false, soc = 91.0, limit = 90)
+        // Unplugged.
+        assertTrue(ChargeGuard.restoreNow(r))
+        // Still the same plug-in: the limit holds.
+        assertFalse(ChargeGuard.restoreNow(r.copy(connected = true)))
+        val again = r.copy(connected = true, samePlugIn = false)
+        // Plugged in anew below the limit; at the limit, "charge now" would go past it.
+        assertTrue(ChargeGuard.restoreNow(again.copy(soc = 60.0)))
+        assertFalse(ChargeGuard.restoreNow(again))
+        assertTrue(ChargeGuard.restoreNow(again.copy(delayed = true)))
+        assertTrue(ChargeGuard.restoreNow(again.copy(limit = 0)))
+        // Not too often, and unplugged at most five times.
+        assertFalse(ChargeGuard.restoreNow(r.copy(lastTry = t0 - 60, tries = 1)))
+        assertFalse(ChargeGuard.restoreNow(r.copy(tries = 5)))
+        assertTrue(ChargeGuard.restoreNow(again.copy(soc = 60.0, tries = 5)))
     }
 }

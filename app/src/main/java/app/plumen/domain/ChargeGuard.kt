@@ -43,6 +43,8 @@ object ChargeGuard {
     /** Between two stop commands of one charge. */
     const val STOP_GAP = 600L
     const val MAX_STOPS = 6
+    /** Stops sent with a time that has just passed, before a later one is tried (see [holdTime]). */
+    const val PAST_TRIES = 2
     /** Time a car gets to report after a command. */
     const val ANSWER = 90L
     /** Used only to plan the next wake-up while the real speed is unknown (11 kW and 150 kW into 50 kWh). */
@@ -106,10 +108,38 @@ object ChargeGuard {
      * "Stop" is a delayed start for the car: it goes on charging at the start time. If the own
      * start time [own] comes within the next 12 hours (or there is none), a time that has just
      * passed is used, so that charging does not go on the same night. Null keeps [own].
+     *
+     * A car could also take a time earlier than now as "start at once"; the stop then does nothing.
+     * So after two tries without effect ([tries]), a time late today is used: it holds either way.
      */
-    fun holdTime(nowMinute: Int, own: Pair<Int, Int>?): Pair<Int, Int>? {
+    fun holdTime(nowMinute: Int, own: Pair<Int, Int>?, tries: Int = 0): Pair<Int, Int>? {
+        if (tries >= PAST_TRIES) return if (nowMinute < 23 * 60 + 30) 23 to 50 else 12 to 0
         if (own != null && Math.floorMod(own.first * 60 + own.second - nowMinute, 1440) >= 720) return null
         val m = Math.floorMod(nowMinute - 20, 1440) / 10 * 10
         return m / 60 to m % 60
+    }
+
+    /** What decides whether the car gets the user's own delayed charging back now. */
+    data class Restore(
+        val now: Long,
+        val connected: Boolean,
+        /** Still the plug-in during which the guard changed the setting. */
+        val samePlugIn: Boolean,
+        /** The user's own setting: delayed charging on. Off is sent as "charge now". */
+        val delayed: Boolean,
+        val soc: Double?,
+        /** 0 = no limit. */
+        val limit: Int,
+        val tries: Int = 0,
+        val lastTry: Long = 0,
+    )
+
+    fun restoreNow(r: Restore): Boolean = when {
+        r.connected && r.samePlugIn -> false
+        // Would start charging a car that is full enough.
+        r.connected && !r.delayed && r.limit > 0 && (r.soc ?: 0.0) >= r.limit -> false
+        r.now - r.lastTry < STOP_GAP -> false
+        // Parked without the cable, the car sleeps: not again and again. The next plug-in tries once more.
+        else -> r.connected || r.tries < 5
     }
 }

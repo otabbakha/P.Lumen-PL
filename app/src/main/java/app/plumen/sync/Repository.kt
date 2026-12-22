@@ -61,7 +61,9 @@ data class Maintenance(val km: Double?, val days: Double?, val fetchedAt: Long)
 @Serializable
 data class ChargeWatchState(val startedAt: Long = 0, val stopTries: Int = 0, val lastStopTry: Long = 0, val lastWake: Long = 0, val stoppedAtSoc: Double? = null,
     /** Charging was started by hand at the limit. */
-    val released: Boolean = false)
+    val released: Boolean = false,
+    /** During this plug-in, only a stop with a later time worked (see [ChargeGuard.holdTime]). */
+    val lateStop: Boolean = false)
 
 /** The next check of the charge guard; [alarmAt] is kept even while the phone sleeps. [awaitCar]: a command was just sent. */
 data class WatchNext(val delaySec: Long, val alarmAt: Long?, val awaitCar: Boolean = false)
@@ -619,7 +621,7 @@ class Repository(
         if (!s.charging && w.lastStopTry > 0) {
             // The car confirms the stop: a charge that goes on later gets all tries again.
             if (w.stoppedAtSoc != null && settings.value.notifyCharging && !settings.value.remindLimit) notifyStopped(w.stoppedAtSoc!!, effectiveLimit(now))
-            w = w.copy(stopTries = 0, lastStopTry = 0, stoppedAtSoc = null); saveWatch(w)
+            w = w.copy(stopTries = 0, lastStopTry = 0, stoppedAtSoc = null, lateStop = w.lateStop || w.stopTries > ChargeGuard.PAST_TRIES); saveWatch(w)
         }
         val limit = effectiveLimit(now)
         val log = SocLog.decode(kv("${SocLog.KEY}:$vehicleId"))
@@ -639,7 +641,9 @@ class Repository(
                 if (w.stopTries == 2 && settings.value.notifyCharging)
                     Notifier.show(ctx, Notifier.CH_CHARGING, 30, ctx.getString(R.string.notif_limit_failed_title), ctx.getString(R.string.notif_limit_failed_text, limit))
                 saveWatch(w.copy(stopTries = w.stopTries + 1, lastStopTry = now, stoppedAtSoc = s.soc))
-                logGuard(now, s, "stop", send(Command.CHARGE_STOP, delayedAt = holdForLimit(s, w)))
+                val time = holdForLimit(s, w)
+                val sent = time ?: app.plumen.remote.RemoteControl.delayedTime(s)
+                logGuard(now, s, "stop until %02d:%02d".format(java.util.Locale.ROOT, sent.first, sent.second), send(Command.CHARGE_STOP, delayedAt = time))
             }
         }
         WatchNext(step.delaySec, step.alarmAt, awaitCar = step.act != ChargeGuard.Act.NONE)
@@ -686,12 +690,13 @@ class Repository(
         if (departure()?.delayedSet == true) return null
         val t = java.time.LocalTime.now(Stats.zone)
         val minute = t.hour * 60 + t.minute
+        val tries = if (w.lateStop) ChargeGuard.PAST_TRIES else w.stopTries
         loadHold()
-        if (_limitHold.value != null) return ChargeGuard.holdTime(minute, null)
+        if (_limitHold.value != null) return ChargeGuard.holdTime(minute, null, tries)
         val has = app.plumen.remote.RemoteControl.hasDelayedTime(s)
         val own = if (has) app.plumen.remote.RemoteControl.delayedTime(s) else null
         val on = settings.value.delayedStart ?: has
-        val time = ChargeGuard.holdTime(minute, own)
+        val time = ChargeGuard.holdTime(minute, own, tries)
         if (time != null || !on) saveHold(LimitHold(w.startedAt, on, own?.first, own?.second))
         return time
     }
@@ -700,12 +705,10 @@ class Repository(
     private suspend fun restoreAfterLimit(s: VehicleStatus, w: ChargeWatchState, now: Long) {
         loadHold()
         val h = _limitHold.value ?: return
-        val connected = s.plugged || s.charging
-        if (connected && h.plugAt == w.startedAt) return
         if (remote.block != app.plumen.remote.RemoteBlock.NONE) return
-        // Would start charging a car that is full enough.
-        if (connected && !h.delayed && (s.soc ?: 0.0) >= effectiveLimit(now).takeIf { it > 0 } ?: 101) return
-        if (now - h.lastTry < 600 || (!connected && h.tries >= 5)) return
+        if (!ChargeGuard.restoreNow(ChargeGuard.Restore(
+                now, connected = s.plugged || s.charging, samePlugIn = h.plugAt == w.startedAt, delayed = h.delayed,
+                soc = s.soc, limit = effectiveLimit(now), tries = h.tries, lastTry = h.lastTry))) return
         saveHold(h.copy(tries = h.tries + 1, lastTry = now))
         val time = if (h.hour != null && h.minute != null) h.hour to h.minute else null
         val r = send(if (h.delayed) Command.CHARGE_STOP else Command.CHARGE_START, delayedAt = time)
