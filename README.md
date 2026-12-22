@@ -87,9 +87,6 @@ Mark the charge flap once in the setup assistant with 4 to 8 points. P.Lumen the
 </p>
 
 **Map and route planner**
-
-> **Known issue:** the map features don't work smoothly yet. We know about it and are working on a fix.
-
 - A *Map* tab with your car and nearby chargers on OpenStreetMap, with your preferred networks highlighted
 - My places: save Home, Work and your own places under *Settings → Map → My places*. They appear as chips on the map, and one tap plans the route.
 - Long-press the map to drop a pin, then choose *Route here* or *Save place*. For My places you can also pick a spot on the map or use your car's position.

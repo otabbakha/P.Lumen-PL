@@ -87,9 +87,6 @@ Marquez une seule fois la trappe de recharge dans l'assistant de configuration, 
 </p>
 
 **Carte et planificateur d'itinéraire**
-
-> **Problème connu :** les fonctions de carte ne fonctionnent pas encore parfaitement. Nous le savons et travaillons à une solution.
-
 - Un onglet *Carte* avec votre voiture et les bornes à proximité sur OpenStreetMap, vos réseaux préférés mis en avant
 - Mes lieux : enregistrez Domicile, Travail et vos propres lieux dans *Réglages → Carte → Mes lieux*. Ils apparaissent comme raccourcis sur la carte, et un appui lance le calcul de l'itinéraire.
 - Appui long sur la carte pour poser une épingle, puis choisissez *Itinéraire vers ce point* ou *Enregistrer le lieu*. Pour Mes lieux, vous pouvez aussi choisir un point sur la carte ou utiliser la position de la voiture.
