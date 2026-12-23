@@ -34,6 +34,10 @@ data class AppRelease(
     val publishedAt: Long?,
 )
 
+/** Release notes without HTML tags (colours, sizes), which the app would show as text. Links in angle brackets stay. */
+internal fun plainNotes(body: String): String =
+    body.replace(Regex("</?[a-zA-Z][a-zA-Z0-9]*(\\s[^>]*)?/?>"), "").replace(Regex("\n{3,}"), "\n\n").trim()
+
 class UpdateException(message: String, val code: Int = 0) : Exception(message)
 
 /**
@@ -69,7 +73,7 @@ class Updater(private val http: OkHttpClient) {
             AppRelease(
                 version = version,
                 title = o.str("name") ?: tag,
-                notes = o.str("body").orEmpty().trim(),
+                notes = plainNotes(o.str("body").orEmpty()),
                 prerelease = pre,
                 assetId = asset.num("id")?.toLong() ?: return@mapNotNull null,
                 sizeBytes = asset.num("size")?.toLong() ?: 0,

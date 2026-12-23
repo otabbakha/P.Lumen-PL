@@ -1035,7 +1035,7 @@ S = {
 "size_note_measured": ('kWh are worked out with the measured usable battery size (%1$s).', 'Die kWh sind mit der gemessenen nutzbaren Akkugröße berechnet (%1$s).'),
 "size_note_own": ('kWh are worked out with the battery size you entered (%1$s).', 'Die kWh sind mit der von dir eingetragenen Akkugröße berechnet (%1$s).'),
 "size_note_nominal": ('kWh are worked out with the nominal battery size (%1$s) until the usable size is measured.', 'Die kWh sind mit der Nenngröße des Akkus berechnet (%1$s), bis die nutzbare Größe gemessen ist.'),
-"versus_note": ("Counts the energy used while driving, including heating and air conditioning. Pre-heating before you set off is not included.", "Zählt die Energie während der Fahrt, auch Heizung und Klima. Vorheizen vor der Abfahrt ist nicht enthalten."),
+"versus_note": ("Based on the energy your car reports for each trip.", "Grundlage ist die Energie, die dein Auto für jede Fahrt meldet."),
 "last_7_days": ('Last 7 days', 'Letzte 7 Tage'),
 "total_7_days": ('%1$s in 7 days', '%1$s in 7 Tagen'),
 "one_driving_day": ('1 driving day', '1 Fahrtag'),
