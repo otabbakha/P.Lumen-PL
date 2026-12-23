@@ -44,7 +44,7 @@ Toute l'appli est open source. Tout ce qu'il faut pour lire le code, le vérifie
 - Autonomie, niveau de batterie et de carburant, adaptés à votre motorisation (électrique, hybride rechargeable, hybride léger, thermique)
 - Suivi de la recharge en direct, avec la puissance, le temps restant jusqu'à votre limite de charge et l'heure de fin
 - Contrôle à distance : clim, démarrage et arrêt de la recharge, réveil du véhicule. Le klaxon, les feux et le verrouillage se trouvent dans *Réglages → Connexion au compte → Fonctions masquées*, si votre voiture les prend en charge (ce qui est testé : voir [Contrôle à distance](#contrôle-à-distance))
-- Limite de charge : vous choisissez le niveau où la recharge doit s'arrêter, et P.Lumen la conserve jusqu'au trajet suivant (utilise le contrôle à distance, pas encore confirmé sur une vraie voiture)
+- Limite de charge : vous choisissez le niveau où la recharge doit s'arrêter (utilise le contrôle à distance). L'arrêt à ce niveau a fonctionné une fois sur une vraie voiture. Le fait que P.Lumen ne rende la main au réglage de votre voiture qu'après le trajet suivant n'est pas encore confirmé sur une voiture.
 - Programmes de climatisation et recharge différée, avec un sélecteur d'heure simple
 - Position sur une carte OpenStreetMap, rappel d'entretien, batterie 12 V, alertes et état de la batterie
 - Météo et température extérieure là où se trouve votre voiture

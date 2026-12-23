@@ -44,7 +44,7 @@ The whole app is open source. Everything you need to read, check or build it you
 - Range, battery and fuel level, matched to your powertrain (EV, PHEV, mild hybrid, combustion)
 - Live charging view with power, time to your charge limit and finish time
 - Remote control: climate, start and stop charging and wake up. Horn, lights and locks are under *Settings → Account connection → Hidden functions*, where your car supports them (see [Remote control](#remote-control) for what is tested)
-- Charge limit: you set the level where charging should stop, and P.Lumen keeps it until your next trip (uses remote control, not yet confirmed on a real car)
+- Charge limit: you set the level where charging should stop (uses remote control). Stopping at that level has worked once on a real car. That P.Lumen gives charging back to your car's own setting only after the next trip is not yet confirmed on a car.
 - Climate schedules and delayed charging with a simple time picker
 - Location on an OpenStreetMap map, service reminder, 12 V battery, alerts and battery health
 - Weather and outside temperature at your car's location

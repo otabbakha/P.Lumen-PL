@@ -44,7 +44,7 @@ Die ganze App ist Open Source. Alles, was du zum Lesen, Prüfen oder Selbstbauen
 - Reichweite, Akku- und Tankstand, passend zu deinem Antrieb (Elektro, Plug-in-Hybrid, Mild-Hybrid, Verbrenner)
 - Live-Ladeansicht mit Leistung, Zeit bis zum Ladelimit und voraussichtlichem Ladeende
 - Fernsteuerung: Klima, Laden starten und stoppen und Aufwecken. Hupe, Licht und Schlösser findest du unter *Einstellungen → Kontoverbindung → Ausgeblendete Funktionen*, wenn dein Auto sie unterstützt (was getestet ist, steht unter [Fernsteuerung](#fernsteuerung))
-- Ladelimit: Du stellst ein, bei welchem Stand das Laden enden soll, und P.Lumen hält es bis zur nächsten Fahrt (nutzt die Fernsteuerung, an einem echten Auto noch nicht bestätigt)
+- Ladelimit: Du stellst ein, bei welchem Stand das Laden enden soll (nutzt die Fernsteuerung). Der Stopp bei diesem Stand hat an einem echten Auto einmal geklappt. Dass P.Lumen das Laden erst nach der nächsten Fahrt wieder an die Einstellung deines Autos zurückgibt, ist am Auto noch nicht bestätigt.
 - Klimaprogramme und verzögertes Laden mit einer einfachen Zeitauswahl
 - Standort auf einer OpenStreetMap-Karte, Wartungserinnerung, 12-V-Batterie, Warnungen und Akkugesundheit
 - Wetter und Außentemperatur am Standort deines Autos
