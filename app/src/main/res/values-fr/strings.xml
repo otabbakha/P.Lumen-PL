@@ -126,6 +126,7 @@
     <string name="whole_day">Toute la journée</string>
     <string name="tap_trip_route">Touchez un trajet pour voir son parcours</string>
     <string name="not_now">Pas maintenant</string>
+    <string name="fix_map">Corriger la carte</string>
     <string name="show_roads">Suivre les routes</string>
     <string name="show_roads_sub">Dans le plan de la journée, les trajets suivent les routes. Le départ et l\'arrivée de chaque étape ainsi que votre adresse IP sont transmis à FOSSGIS (OpenStreetMap), une seule fois par étape.</string>
     <string name="roads_ask">Pour tracer les trajets le long des routes, le départ et l\'arrivée de chaque étape ainsi que votre adresse IP sont transmis à FOSSGIS, le service d\'itinéraires d\'OpenStreetMap, une seule fois par étape.</string>
@@ -979,8 +980,7 @@
     <string name="size_note_measured">Les kWh sont calculés avec la capacité utile mesurée de la batterie (%1$s).</string>
     <string name="size_note_own">Les kWh sont calculés avec la capacité de batterie que vous avez saisie (%1$s).</string>
     <string name="size_note_nominal">Les kWh sont calculés avec la capacité nominale de la batterie (%1$s) tant que la capacité utile n\'est pas mesurée.</string>
-    <string name="versus_note">Énergie mesurée de vos trajets. L\'énergie utilisée à l\'arrêt, par exemple pour le préchauffage, n\'est pas comprise.</string>
-    <string name="last_driving_day">Dernier jour de conduite</string>
+    <string name="versus_note">Compte l\'énergie utilisée pendant le trajet, chauffage et climatisation compris. Le préchauffage avant le départ n\'est pas inclus.</string>
     <string name="last_7_days">7 derniers jours</string>
     <string name="total_7_days">%1$s en 7 jours</string>
     <string name="one_driving_day">1 jour de conduite</string>

@@ -114,11 +114,7 @@ internal fun PickOnMapDialog(title: String, startLat: Double, startLon: Double, 
                     Txt(stringResource(R.string.pick_move_map), size = 12, color = p.muted, maxLines = 1)
                 }
             }
-            Txt(
-                "© OpenStreetMap", size = 9, color = Color(0xFF5D636D),
-                modifier = Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(top = 76.dp, end = 12.dp).clip(RoundedCornerShape(4.dp))
-                    .background(Color.White.copy(alpha = 0.75f)).padding(horizontal = 4.dp, vertical = 1.dp),
-            )
+            app.plumen.ui.MapCredit(Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(top = 76.dp, end = 12.dp))
             Card(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(12.dp).fillMaxWidth(), padding = 14.dp) {
                 val coords = Fmt.coords(center.latitude, center.longitude)
                 Txt(place?.let { stringResource(R.string.map_near, it) } ?: coords, size = 16, weight = FontWeight.Medium, maxLines = 2)

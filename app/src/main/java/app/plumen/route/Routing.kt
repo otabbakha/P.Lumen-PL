@@ -3,6 +3,9 @@ package app.plumen.route
 import app.plumen.api.Http
 import app.plumen.core.AppJson
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -23,6 +26,16 @@ data class Road(val points: List<RoutePoint>, val km: Double, val minutes: Doubl
 object Routing {
     private const val BASE = "https://routing.openstreetmap.de/routed-car/route/v1/driving/"
 
+    private val turn = Mutex()
+    private var last = 0L
+
+    /** At most one request per second in the whole app, as the service asks for. */
+    private suspend fun waitTurn() = turn.withLock {
+        val wait = 1100 - (System.currentTimeMillis() - last)
+        if (wait in 1..1100) delay(wait)
+        last = System.currentTimeMillis()
+    }
+
     private fun request(fromLat: Double, fromLon: Double, toLat: Double, toLon: Double, alternatives: Boolean): okhttp3.Request {
         val url = BASE + String.format(Locale.US, "%.6f,%.6f;%.6f,%.6f", fromLon, fromLat, toLon, toLat) +
             "?overview=full&geometries=polyline6&alternatives=$alternatives&steps=false"
@@ -31,6 +44,7 @@ object Routing {
 
     suspend fun road(fromLat: Double, fromLon: Double, toLat: Double, toLon: Double): Road? = withContext(Dispatchers.IO) {
         val req = request(fromLat, fromLon, toLat, toLon, alternatives = false)
+        waitTurn()
         val body = runCatching { Http.client.newCall(req).execute().use { if (it.isSuccessful) it.body?.string() else null } }.getOrNull()
             ?: return@withContext null
         parse(body)
@@ -38,6 +52,7 @@ object Routing {
 
     /** The way from one point to another with its alternatives, best first; null when the service gave no answer. */
     suspend fun ways(from: app.plumen.domain.DayPlan.Point, to: app.plumen.domain.DayPlan.Point): List<DayRoads.Way>? = withContext(Dispatchers.IO) {
+        waitTurn()
         runCatching { Http.client.newCall(request(from.lat, from.lon, to.lat, to.lon, alternatives = true)).execute().use { parseWays(it.body?.string().orEmpty()) } }.getOrNull()
     }
 

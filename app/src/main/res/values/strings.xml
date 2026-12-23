@@ -127,6 +127,7 @@
     <string name="whole_day">Whole day</string>
     <string name="tap_trip_route">Tap a trip to show its route</string>
     <string name="not_now">Not now</string>
+    <string name="fix_map">Fix the map</string>
     <string name="show_roads">Show roads</string>
     <string name="show_roads_sub">Trips in the day plan follow the roads. Start and destination of each leg and your IP address go to FOSSGIS (OpenStreetMap), each leg only once.</string>
     <string name="roads_ask">To draw trips along the roads, start and destination of each leg and your IP address go to the OpenStreetMap routing service FOSSGIS, each leg only once.</string>
@@ -980,8 +981,7 @@
     <string name="size_note_measured">kWh are worked out with the measured usable battery size (%1$s).</string>
     <string name="size_note_own">kWh are worked out with the battery size you entered (%1$s).</string>
     <string name="size_note_nominal">kWh are worked out with the nominal battery size (%1$s) until the usable size is measured.</string>
-    <string name="versus_note">Measured energy of your trips. Energy used while parked, such as pre-heating, is not included.</string>
-    <string name="last_driving_day">Last driving day</string>
+    <string name="versus_note">Counts the energy used while driving, including heating and air conditioning. Pre-heating before you set off is not included.</string>
     <string name="last_7_days">Last 7 days</string>
     <string name="total_7_days">%1$s in 7 days</string>
     <string name="one_driving_day">1 driving day</string>

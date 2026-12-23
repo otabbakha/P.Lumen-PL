@@ -5,7 +5,6 @@ import app.plumen.api.Http
 import app.plumen.domain.DayPlan
 import app.plumen.domain.MyPlaces
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -33,7 +32,9 @@ object DayRoads {
     class Store(private val dir: File, private val ask: suspend (from: DayPlan.Point, to: DayPlan.Point) -> List<Way>?) {
         private class Entry(val from: DayPlan.Point, val to: DayPlan.Point, val file: File)
         private var entries: MutableList<Entry>? = null
+        /** Only around the files, so that kept legs never wait for a slow service. */
         private val lock = Mutex()
+        private val asking = Mutex()
 
         private fun all(): MutableList<Entry> = entries ?: dir.listFiles().orEmpty().mapNotNull { f ->
             val n = f.name.removeSuffix(END).split("_").mapNotNull { it.toDoubleOrNull() }
@@ -53,17 +54,20 @@ object DayRoads {
         suspend fun known(leg: DayPlan.Leg): List<Way>? = withContext(Dispatchers.IO) { lock.withLock { saved(leg) } }
 
         /** As [known], otherwise asked once and kept. Null: no answer now, to be asked again another time. */
-        suspend fun ways(leg: DayPlan.Leg): List<Way>? = withContext(Dispatchers.IO) {
+        suspend fun ways(leg: DayPlan.Leg): List<Way>? = known(leg) ?: asking.withLock {
+            // Another one may have asked for the same leg meanwhile.
+            known(leg) ?: ask(leg.from, leg.to)?.also { keep(leg, it) }
+        }
+
+        private suspend fun keep(leg: DayPlan.Leg, ways: List<Way>) = withContext(Dispatchers.IO) {
             lock.withLock {
-                saved(leg) ?: ask(leg.from, leg.to)?.also { ways ->
-                    runCatching {
-                        dir.mkdirs()
-                        val name = String.format(Locale.US, "%.5f_%.5f_%.5f_%.5f", leg.from.lat, leg.from.lon, leg.to.lat, leg.to.lon) + END
-                        val part = File(dir, "$name.part")
-                        part.writeText(ways.joinToString("\n") { "${it.km} ${it.line}" })
-                        val file = File(dir, name)
-                        if (part.renameTo(file)) all().run { removeAll { it.file == file }; add(Entry(leg.from, leg.to, file)) }
-                    }
+                runCatching {
+                    dir.mkdirs()
+                    val name = String.format(Locale.US, "%.5f_%.5f_%.5f_%.5f", leg.from.lat, leg.from.lon, leg.to.lat, leg.to.lon) + END
+                    val part = File(dir, "$name.part")
+                    part.writeText(ways.joinToString("\n") { "${it.km} ${it.line}" })
+                    val file = File(dir, name)
+                    if (part.renameTo(file)) all().run { removeAll { it.file == file }; add(Entry(leg.from, leg.to, file)) }
                 }
             }
         }
@@ -76,13 +80,6 @@ object DayRoads {
     }
 
     private var store: Store? = null
-    private var last = 0L
 
-    /** At most one request per second, as the service asks for. */
-    fun store(ctx: Context): Store = store ?: Store(File(ctx.applicationContext.filesDir, "roads")) { from, to ->
-        val wait = 1100 - (System.currentTimeMillis() - last)
-        if (wait > 0) delay(wait)
-        last = System.currentTimeMillis()
-        Routing.ways(from, to)
-    }.also { store = it }
+    fun store(ctx: Context): Store = store ?: Store(File(ctx.applicationContext.filesDir, "roads")) { from, to -> Routing.ways(from, to) }.also { store = it }
 }
