@@ -30,7 +30,7 @@
 
 ## Warum P.Lumen
 
-P.Lumen spricht direkt von deinem Handy mit den Connected-Car-Diensten von Stellantis. Dazwischen gibt es keinen P.Lumen-Server: Anmeldung, Tokens und PIN bleiben auf deinem Gerät. Die App braucht keine Google Play Services, und die Karten kommen von OpenStreetMap.
+P.Lumen spricht direkt von deinem Handy mit den Connected-Car-Diensten von Stellantis. Dazwischen gibt es keinen P.Lumen-Server: Anmeldung, Tokens und PIN bleiben auf deinem Gerät. Die App braucht keine Google Play Services, und die Karten kommen von OpenStreetMap. Daten bekommt der Entwickler nur, wenn du selbst einen Fehlerbericht schickst.
 
 Die ganze App ist Open Source. Alles, was du zum Lesen, Prüfen oder Selbstbauen brauchst, liegt in diesem Repository.
 
@@ -43,11 +43,12 @@ Die ganze App ist Open Source. Alles, was du zum Lesen, Prüfen oder Selbstbauen
 **Dein Auto auf einen Blick**
 - Reichweite, Akku- und Tankstand, passend zu deinem Antrieb (Elektro, Plug-in-Hybrid, Mild-Hybrid, Verbrenner)
 - Live-Ladeansicht mit Leistung, Zeit bis zum Ladelimit und voraussichtlichem Ladeende
-- Fernsteuerung: Klima, Laden starten und stoppen, Aufwecken, dazu Hupe, Licht und Schlösser, wenn dein Auto sie unterstützt (was getestet ist, steht unter [Fernsteuerung](#fernsteuerung))
-- Ladelimit: Du stellst ein, bei welchem Stand das Laden enden soll (nutzt die Fernsteuerung, an einem echten Auto noch nicht bestätigt)
+- Fernsteuerung: Klima, Laden starten und stoppen und Aufwecken. Hupe, Licht und Schlösser findest du unter *Einstellungen → Kontoverbindung → Ausgeblendete Funktionen*, wenn dein Auto sie unterstützt (was getestet ist, steht unter [Fernsteuerung](#fernsteuerung))
+- Ladelimit: Du stellst ein, bei welchem Stand das Laden enden soll, und P.Lumen hält es bis zur nächsten Fahrt (nutzt die Fernsteuerung, an einem echten Auto noch nicht bestätigt)
 - Klimaprogramme und verzögertes Laden mit einer einfachen Zeitauswahl
 - Standort auf einer OpenStreetMap-Karte, Wartungserinnerung, 12-V-Batterie, Warnungen und Akkugesundheit
 - Wetter und Außentemperatur am Standort deines Autos
+- Eigene Bilder für Parken, Laden und Fahren (*Einstellungen → Fahrzeug*). Beim Fahren drehen sich die Räder, und weicher Rauch zieht über das Auto.
 
 **Dein Ladekabel, an deinem Auto**
 
@@ -69,9 +70,10 @@ Markiere die Ladeklappe einmal im Einrichtungsassistenten mit 4 bis 8 Punkten. D
 - Ladezyklen nach Woche, Monat und Jahr
 
 **Fahrten**
-- Heute, die letzten 7 Tage, Monatskarten mit kleinem Kalender und alle Fahrten nach Jahr
+- Die letzten 7 Tage als Balken: Tippe auf einen Tag, um seine Fahrten, den Verbrauch und die Kosten zu sehen. Monatskarten mit kleinem Kalender, eine Woche öffnet ihre Tage, und alle Fahrten nach Jahr
 - Kurze Stopps werden zu einer Fahrt zusammengefasst
-- Karte mit Start, Stopps und Ziel einer Fahrt, wenn das Auto sie meldet
+- Tagesplan mit großer Karte der Fahrten eines Tages. Mit deiner Zustimmung folgen die Fahrten den Straßen statt geraden Linien. Dafür gehen Start und Ziel jeder Teilstrecke an den OSRM-Dienst der FOSSGIS, jede Teilstrecke nur einmal.
+- Ziel einer Fahrt ist der Start der nächsten Fahrt oder der Parkplatz des Autos, sonst *Unbekannt*
 - Liefert Stellantis bei einem Elektroauto keinen Verbrauch für eine Fahrt, schätzt P.Lumen ihn aus dem Akkustand vor und nach der Fahrt und markiert ihn mit ≈. Start- und Endstand kannst du auch selbst eintragen. Ein gemessener Wert von Stellantis ersetzt die Schätzung immer.
 - Kategorien Privat, Steuer und Dienst, mit Filtern und Export (CSV oder PDF) in einem Blatt
 
@@ -87,8 +89,9 @@ Markiere die Ladeklappe einmal im Einrichtungsassistenten mit 4 bis 8 Punkten. D
 </p>
 
 **Karte und Routenplaner**
-- Ein Reiter *Karte* mit deinem Auto und Ladestationen in der Nähe auf OpenStreetMap, deine bevorzugten Ladenetze hervorgehoben
-- Meine Orte: Lege Zuhause, Arbeit und eigene Orte unter *Einstellungen → Karte → Meine Orte* an. Sie erscheinen als Chips auf der Karte, und ein Tipp plant die Route.
+- Ein Reiter *Karte* mit einer scharfen Vektorkarte aus OpenStreetMap-Daten in eigenen Farben für hell und dunkel, deinem Auto von oben in seinen eigenen Farben (oder als Pfeil) und Ladestationen in der Nähe, deine bevorzugten Ladenetze hervorgehoben
+- Ein runder Knopf mit der Zahl der Ladestationen in der Nähe öffnet sie als Liste
+- Meine Orte: Lege Zuhause, Arbeit und eigene Orte unter *Einstellungen → Karte → Meine Orte* an. Der runde Knopf *Meine Orte* auf der Karte listet sie auf, und ein Tipp plant die Route.
 - Halte die Karte gedrückt, um eine Stecknadel zu setzen, und wähle dann *Route hierher* oder *Ort speichern*. Für Meine Orte kannst du auch einen Punkt auf der Karte wählen oder die Autoposition nehmen.
 - Teile einen Ort aus einer anderen App (geo-Links oder Links von OpenStreetMap, Apple Maps und Google Maps), um eine Route dorthin zu planen. In die Suche eingefügte Koordinaten funktionieren auch. Bei kurzen Google-Maps-Links fragt P.Lumen jedes Mal nach, bevor es Google kontaktiert, und liest nur aus, wohin der Link führt.
 - Routenplaner mit Schnellladestopps: Ziel suchen, Reserve bei Ankunft und maximales Laden einstellen
@@ -96,7 +99,6 @@ Markiere die Ladeklappe einmal im Einrichtungsassistenten mit 4 bis 8 Punkten. D
 - Du siehst Strecke, Zeit inklusive Laden, Akku bei Ankunft und jeden Stopp mit Leistung, Ladezeit und ungefähren Kosten
 - Wähle bei Bedarf eine andere Station und übergib die Route dann an deine Navi-App
 - Verfügbarkeit und Preise der Ladestationen sind nicht live, und P.Lumen navigiert nicht selbst. Routen kommen von OSRM, Ladestationen von OpenStreetMap, ohne Google.
-- Bekanntes Problem: Manchmal werden die Ladestationen nicht geladen, dann lässt sich keine Route planen. Eine Lösung ist in Arbeit.
 
 <p align="center">
   <img src="images/map.png" width="260" alt="Karte mit Ladestationen in der Nähe">
@@ -129,7 +131,7 @@ Markiere die Ladeklappe einmal im Einrichtungsassistenten mit 4 bis 8 Punkten. D
 - Sicherung und Wiederherstellung (*Einstellungen → Sicherheit und Sicherung*). *Mit diesem Handy zusammenführen* ergänzt Werte, die deinen vorhandenen Fahrten fehlen.
 - Werkzeuge unter *Einstellungen → Erweitert*: alte Heimladungen mit evcc abgleichen, alte geschätzte Fahrten umrechnen, doppelte Fahrten bereinigen. Sie erscheinen nur, wenn es etwas zu tun gibt, und zeigen vorher eine Vorschau.
 - Englisch, Deutsch und Französisch, mit dunklem und hellem Design
-- Eingebaute Update-Suche und ein Knopf *Fehler melden*, der einen fertigen Bericht erstellt, den du selbst verschickst, ohne FIN, Standort oder Kontodaten
+- Eingebaute Update-Suche und ein Knopf *Fehler melden*, der deine eigene Mail-App mit einem fertigen Bericht öffnet (ohne FIN, Standort oder Kontodaten). Es geht nichts raus, bevor du selbst sendest, und du kannst den Bericht auch kopieren.
 
 ## Voraussetzungen
 
@@ -147,7 +149,7 @@ Markiere die Ladeklappe einmal im Einrichtungsassistenten mit 4 bis 8 Punkten. D
   <img src="images/setup-assistant.gif" width="300" alt="Der Einrichtungsassistent Schritt für Schritt">
 </p>
 
-Danach sucht P.Lumen auf dieser Seite selbst nach neuen Versionen und installiert Updates (*Einstellungen → Über → Updates*).
+Danach sucht P.Lumen auf dieser Seite selbst nach neuen Versionen und bietet sie dir an; die Installation bestätigst du selbst (*Einstellungen → Über → Updates*).
 
 Du verwaltest deine Apps lieber an einem Ort? Füge P.Lumen mit [einem Tipp](https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/otabbakha/P.Lumen-PL) zu [Obtainium](https://github.com/ImranR98/Obtainium) hinzu, oder füge dort `https://github.com/otabbakha/P.Lumen-PL` ein.
 
@@ -166,11 +168,11 @@ Erst mal umschauen? Wähle **Demo ansehen**, um die App ohne Konto mit Beispield
 
 Stellantis erlaubt nur etwa 6 Einmalcodes pro Tag. P.Lumen nutzt seine Sitzung weiter, deshalb brauchst du im Alltag nur sehr wenige Codes.
 
-Aufwecken und Klima sind an einem Peugeot e-2008 getestet. Laden starten und stoppen, das Ladelimit, Hupe, Licht und Schlösser sind am Auto noch nicht getestet. Andere Modelle und Marken sind ungetestet.
+Aufwecken und Klima sind an einem Peugeot e-2008 getestet. Das Ladelimit hat an diesem Auto einmal bei 80 % gestoppt; dass es bis zur nächsten Fahrt hält, ist noch nicht bestätigt. Laden starten und stoppen, Hupe, Licht und Schlösser sind am Auto noch nicht getestet. Andere Modelle und Marken sind ungetestet.
 
 ## Gut zu wissen
 
-- **Akku-Optimierung.** Damit P.Lumen im Hintergrund das Laden prüfen und dich benachrichtigen kann, nimm es von der Akku-Optimierung aus (*Einstellungen → Benachrichtigungen*).
+- **Akku-Optimierung.** Damit P.Lumen im Hintergrund das Laden prüfen und dich benachrichtigen kann, nimm es von der Akku-Optimierung aus (*Einstellungen → Benachrichtigungen*). Der Eintrag ist grün, wenn das erlaubt ist, sonst rot.
 - **Fernsteuerung in manchen Netzen.** Manche VPNs und Netzwerke blockieren die Verbindung, die die Fernsteuerung nutzt. Ein Wechsel zwischen WLAN und mobilen Daten hilft meistens.
 - **Autobilder** werden während der Nutzung aus deinem eigenen Konto geladen. Die App enthält keine Markenlogos.
 - **Fahrzeugwarnungen.** An dem getesteten e-2008 hat Stellantis bisher keine Warnungen geliefert. Verlass dich bei Warnungen deshalb nicht auf P.Lumen, sondern achte immer auf die Meldungen in deinem Auto.
@@ -182,7 +184,7 @@ Einen Fehler gefunden? Tippe in der App auf *Einstellungen → Über → Fehler 
 
 ## Das Projekt unterstützen
 
-P.Lumen ist kostenlos. Wenn dir die App gefällt, kannst du mir auf [Ko-fi](https://ko-fi.com/omartabbakha) einen Kaffee spendieren. Jeder Kaffee hilft mir, die App weiterzuentwickeln.
+P.Lumen ist kostenlos. Wenn dir die App gefällt, kannst du mir auf [Ko-fi](https://ko-fi.com/omartabbakha) einen Kaffee spendieren oder in der App unten in den Einstellungen auf *Projekt unterstützen* tippen. Jeder Kaffee hilft mir, die App weiterzuentwickeln.
 
 ## Beta-Versionen
 

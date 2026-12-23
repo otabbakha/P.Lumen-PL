@@ -30,7 +30,7 @@
 
 ## Why P.Lumen
 
-P.Lumen talks directly to the Stellantis Connected Car services from your phone. There is no P.Lumen server in between: your sign-in, tokens and PIN stay on your device. It doesn't need Google Play Services, and maps come from OpenStreetMap.
+P.Lumen talks directly to the Stellantis Connected Car services from your phone. There is no P.Lumen server in between: your sign-in, tokens and PIN stay on your device. It doesn't need Google Play Services, and maps come from OpenStreetMap. You only send data to the developer when you send a problem report yourself.
 
 The whole app is open source. Everything you need to read, check or build it yourself is in this repository.
 
@@ -43,11 +43,12 @@ The whole app is open source. Everything you need to read, check or build it you
 **Your car at a glance**
 - Range, battery and fuel level, matched to your powertrain (EV, PHEV, mild hybrid, combustion)
 - Live charging view with power, time to your charge limit and finish time
-- Remote control: climate, start and stop charging, wake up, and horn, lights and locks where your car supports them (see [Remote control](#remote-control) for what is tested)
-- Charge limit: you set the level where charging should stop (uses remote control, not yet confirmed on a real car)
+- Remote control: climate, start and stop charging and wake up. Horn, lights and locks are under *Settings → Account connection → Hidden functions*, where your car supports them (see [Remote control](#remote-control) for what is tested)
+- Charge limit: you set the level where charging should stop, and P.Lumen keeps it until your next trip (uses remote control, not yet confirmed on a real car)
 - Climate schedules and delayed charging with a simple time picker
 - Location on an OpenStreetMap map, service reminder, 12 V battery, alerts and battery health
 - Weather and outside temperature at your car's location
+- Your own pictures for parked, charging and driving (*Settings → Vehicle*). While driving, the wheels turn and soft smoke flows over the car.
 
 **Your charging cable, on your car**
 
@@ -69,9 +70,10 @@ Mark the charge flap once in the setup assistant with 4 to 8 points. P.Lumen the
 - Charging cycles by week, month and year
 
 **Trips**
-- Today, the last 7 days, month cards with a small calendar, and all trips by year
+- The last 7 days as bars: tap a day to see its trips, consumption and cost. Month cards with a small calendar, a week opens its days, and all trips by year
 - Short stops merged into one trip
-- Map with the start, stops and end of a trip, when the car reports them
+- Day plan with a large map of a day's trips. With your OK, trips follow the roads instead of straight lines. For this, the start and end of each leg go to the OSRM service of FOSSGIS, each leg only once.
+- A trip's destination is where the next trip starts or where the car is parked, otherwise *Unknown*
 - On electric cars, if Stellantis sends no consumption for a trip, P.Lumen estimates it from the battery level before and after and marks it with ≈. You can also enter the start and end level yourself. A measured value from Stellantis always replaces the estimate.
 - Private, tax and business categories, with filters and export (CSV or PDF) in one sheet
 
@@ -87,8 +89,9 @@ Mark the charge flap once in the setup assistant with 4 to 8 points. P.Lumen the
 </p>
 
 **Map and route planner**
-- A *Map* tab with your car and nearby chargers on OpenStreetMap, with your preferred networks highlighted
-- My places: save Home, Work and your own places under *Settings → Map → My places*. They appear as chips on the map, and one tap plans the route.
+- A *Map* tab with a sharp vector map of OpenStreetMap data in its own light and dark colours, your car shown from above in its own colours (or as an arrow), and nearby chargers with your preferred networks highlighted
+- A round button with the number of nearby charging stations opens them as a list
+- My places: save Home, Work and your own places under *Settings → Map → My places*. The round *My places* button on the map lists them, and one tap plans the route.
 - Long-press the map to drop a pin, then choose *Route here* or *Save place*. For My places you can also pick a spot on the map or use your car's position.
 - Share a place from another app (geo links, or OpenStreetMap, Apple Maps and Google Maps links) to plan a route there. Coordinates pasted into the search work too. For short Google Maps links, P.Lumen asks you every time before it contacts Google, and only reads where the link points to.
 - Route planner with fast-charging stops: search a destination, set your arrival reserve and how far to charge at most
@@ -96,7 +99,6 @@ Mark the charge flap once in the setup assistant with 4 to 8 points. P.Lumen the
 - See distance, time including charging, battery on arrival, and every stop with its power, charging time and approximate cost
 - Pick another station if you like, then hand the route over to your navigation app
 - Charger availability and prices are not live, and P.Lumen does not navigate by itself. Routes come from OSRM, chargers from OpenStreetMap, no Google.
-- Known issue: sometimes the charging stations don't load, and then a route can't be planned. A fix is in progress.
 
 <p align="center">
   <img src="images/map.png" width="260" alt="Map with nearby chargers">
@@ -129,7 +131,7 @@ Mark the charge flap once in the setup assistant with 4 to 8 points. P.Lumen the
 - Backup and restore (*Settings → Security and backup*). *Merge with this phone* fills in values that your existing trips lack.
 - Tools under *Settings → Advanced*: match old home charges with evcc, recalculate old estimated trips, clean up double trips. They are shown when they apply, and each shows a preview first.
 - English, German and French, with dark and light themes
-- Built-in update check, plus a *Report a problem* button that opens a ready-made report you send yourself, with no VIN, location or account data
+- Built-in update check, plus a *Report a problem* button that opens your own mail app with a ready-made report (no VIN, location or account data). Nothing is sent until you send it yourself, and you can also copy the report.
 
 ## Requirements
 
@@ -147,7 +149,7 @@ Mark the charge flap once in the setup assistant with 4 to 8 points. P.Lumen the
   <img src="images/setup-assistant.gif" width="300" alt="Setup assistant, step by step">
 </p>
 
-After that, P.Lumen checks this page for new versions and installs updates itself (*Settings → About → Updates*).
+After that, P.Lumen checks this page for new versions and offers them to you; you confirm the install (*Settings → About → Updates*).
 
 Prefer to manage your apps in one place? Add P.Lumen to [Obtainium](https://github.com/ImranR98/Obtainium) with [one tap](https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/otabbakha/P.Lumen-PL), or paste `https://github.com/otabbakha/P.Lumen-PL` into it.
 
@@ -166,11 +168,11 @@ Want to look around first? Choose **Try the demo** to see the app with sample da
 
 Stellantis allows only about 6 one-time codes per day. P.Lumen reuses its session, so normal use needs very few codes.
 
-Waking the car and climate have been tested on a Peugeot e-2008. Starting and stopping charging, the charge limit, horn, lights and locks have not been tested on a car yet. Other models and brands are untested.
+Waking the car and climate have been tested on a Peugeot e-2008. The charge limit stopped charging at 80 % once on that car; keeping it until the next trip is not yet confirmed. Starting and stopping charging, horn, lights and locks have not been tested on a car yet. Other models and brands are untested.
 
 ## Good to know
 
-- **Battery optimisation.** So that P.Lumen can check the charge and notify you in the background, allow it to ignore battery optimisation (*Settings → Notifications*).
+- **Battery optimisation.** So that P.Lumen can check the charge and notify you in the background, allow it to ignore battery optimisation (*Settings → Notifications*). The entry shows green when it's allowed and red when it isn't.
 - **Remote commands on some networks.** Some VPNs and networks block the connection that remote commands use. Switching between Wi-Fi and mobile data usually helps.
 - **Car pictures** are loaded from your own account while the app runs. The app contains no brand logos.
 - **Vehicle alerts.** On the e-2008 we tested, Stellantis has not delivered any alerts yet, so don't rely on P.Lumen for warnings. Always follow the messages in your car.
@@ -182,7 +184,7 @@ Found a bug? Tap *Settings → About → Report a problem* in the app, or open a
 
 ## Support the project
 
-P.Lumen is free. If you like it, you can buy me a coffee on [Ko-fi](https://ko-fi.com/omartabbakha). Every coffee helps me keep the app going.
+P.Lumen is free. If you like it, you can buy me a coffee on [Ko-fi](https://ko-fi.com/omartabbakha), or tap *Support the project* at the bottom of Settings in the app. Every coffee helps me keep the app going.
 
 ## Beta versions
 
