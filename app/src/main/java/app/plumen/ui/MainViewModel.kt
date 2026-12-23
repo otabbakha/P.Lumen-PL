@@ -590,6 +590,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             // What the trip history delivers: distance, energy and field names, no times or places.
             val trips = runCatching { kotlinx.coroutines.runBlocking { repo.kv("raw:trips:${st.selectedVehicleId}") } }.getOrNull()
             app.plumen.domain.TripRawLog.summary(trips).forEachIndexed { i, l -> appendLine("Trip ${i + 1}: $l") }
+            // Whether start and end can be right: distances between them, no places.
+            app.plumen.domain.TripRawLog.placeCheck(trips).forEachIndexed { i, l -> appendLine("Trip ${i + 1} places: $l") }
             // The battery's energy values as reported, to check capacity, health and correction.
             val soc = runCatching { kotlinx.coroutines.runBlocking { repo.kv("${app.plumen.domain.SocLog.KEY}:${st.selectedVehicleId}") } }.getOrNull()
             app.plumen.domain.SocLog.summary(app.plumen.domain.SocLog.decode(soc)).forEachIndexed { i, l -> appendLine("Battery ${i + 1}: $l") }

@@ -52,6 +52,25 @@ object TripRawLog {
             "${t.num("distance") ?: "?"} km · energy: ${energy?.ifEmpty { "empty" } ?: "missing"} · answers: ${answers.size} · fields: ${t?.keys.orEmpty().sorted().joinToString()}"
         }
 
+    /**
+     * Whether the places of the newest [n] trips can be right, for a problem report: only distances
+     * between them, never a place. "moved": how far the place of a later answer is from the first one.
+     */
+    fun placeCheck(saved: String?, n: Int = 5): List<String> {
+        val trips = decode(saved).groupBy { key(it.obj("trip")) }.toSortedMap().values.toList().takeLast(n)
+            .map { l -> l.sortedBy { time(it) }.mapNotNull { TripImporter.parse(it.obj("trip") ?: return@mapNotNull null, "", 1.0) } }.filter { it.isNotEmpty() }
+        fun km(a: Pair<Double, Double>?, b: Pair<Double, Double>?) =
+            if (a == null || b == null) "?" else "%.1f km".format(java.util.Locale.ROOT, MyPlaces.distanceM(a.first, a.second, b.first, b.second) / 1000)
+        fun start(t: app.plumen.db.Trip) = t.startLat?.let { la -> t.startLon?.let { la to it } }
+        fun end(t: app.plumen.db.Trip) = t.endLat?.let { la -> t.endLon?.let { la to it } }
+        return trips.mapIndexed { i, l ->
+            val t = l.last()
+            val next = trips.getOrNull(i + 1)?.last()
+            "driven ${t.distanceKm} km · straight line ${km(start(t), end(t))} · start moved ${km(start(l.first()), start(t))} · end moved ${km(end(l.first()), end(t))}" +
+                (next?.let { " · end to next start ${km(end(t), start(it))}" } ?: "")
+        }.reversed()
+    }
+
     /** One stored answer for a trip. [first]: the first one with an energy value. */
     data class Answer(val at: Long, val kwh: Double?, val fuelL: Double?, val first: Boolean, val raw: JsonObject)
     /** A trip with all its answers (oldest first) and the distance from the newest one. */
