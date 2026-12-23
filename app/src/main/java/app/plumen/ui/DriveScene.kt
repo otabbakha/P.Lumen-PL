@@ -12,7 +12,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.ClipOp
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
@@ -21,10 +21,11 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
-import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import app.plumen.domain.CarSide
+import app.plumen.domain.Spot
 import app.plumen.domain.Wheel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -43,11 +44,11 @@ internal const val MEASURE_PX = 360
 private class Shape(val top: List<Float>, val frontLeft: Boolean)
 
 /**
- * The car on the road, laid over its [picture]: turning [wheels] and thin lines of air from front to
+ * The car on the road, laid over its [picture]: turning wheels ([wheels]: points on the edge of each rim) and thin lines of air from front to
  * back; [turned]: the front is on the other side than it seems. It speeds up when it appears and slows down when no longer [driving]. Not [visible]: it rests.
  */
 @Composable
-internal fun DriveScene(picture: Bitmap, wheels: List<Wheel>, driving: Boolean, turned: Boolean, visible: Boolean, modifier: Modifier) {
+internal fun DriveScene(picture: Bitmap, wheels: List<List<Spot>>, driving: Boolean, turned: Boolean, visible: Boolean, modifier: Modifier) {
     val p = P.c
     val still = rememberAnimationsOff()
     val shape by produceState<Shape?>(null, picture) {
@@ -55,6 +56,7 @@ internal fun DriveScene(picture: Bitmap, wheels: List<Wheel>, driving: Boolean, 
             picture.pixels(MEASURE_PX) { px, w, h -> CarSide.outline(px, w, h).takeIf { it.isNotEmpty() }?.let { Shape(it, CarSide.frontLeft(px, w, h, it)) } }
         }
     }
+    val rims = remember(picture, wheels) { wheels.mapNotNull { Wheel.through(it, picture.width.toFloat() / picture.height) } }
     val image = remember(picture) { picture.asImageBitmap() }
     var speed by remember { mutableFloatStateOf(0f) }
     var way by remember { mutableFloatStateOf(0f) }
@@ -73,13 +75,19 @@ internal fun DriveScene(picture: Bitmap, wheels: List<Wheel>, driving: Boolean, 
     Canvas(modifier) {
         val s = shape?.let { if (turned) Shape(it.top, !it.frontLeft) else it } ?: return@Canvas
         val pull = speed * speed * (3 - 2 * speed)
-        if (!still && speed > 0f) wheels.forEach { wheel ->
-            val c = Offset(wheel.x * size.width, wheel.y * size.height)
-            val rim = Path().apply { addOval(Rect(c, wheel.r * size.width)) }
+        if (!still && speed > 0f) rims.forEach { rim ->
+            val c = Offset(rim.x * size.width, rim.y * size.height)
+            val tilt = Math.toDegrees(rim.tilt.toDouble()).toFloat()
             val turn = way * TURNS * 360f * if (s.frontLeft) -1f else 1f
-            // Several positions in one, so that it looks fast.
-            clipPath(rim) {
-                for (i in 0 until BLUR) rotate(turn - i * 6f * pull * (if (s.frontLeft) -1f else 1f), c) {
+            // Only the rim turns, never the tyre.
+            clipPath(rim.path(size, 1f)) {
+                // Several positions in one, so that it looks fast.
+                for (i in 0 until BLUR) withTransform({
+                    // Seen at an angle: made round, turned, made oval again.
+                    rotate(tilt, c); scale(rim.slim, 1f, c)
+                    rotate(turn - i * 6f * pull * (if (s.frontLeft) -1f else 1f), c)
+                    scale(1f / rim.slim, 1f, c); rotate(-tilt, c)
+                }) {
                     drawImage(image, dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()), alpha = 1f / (i + 1))
                 }
             }
@@ -97,12 +105,18 @@ internal fun DriveScene(picture: Bitmap, wheels: List<Wheel>, driving: Boolean, 
         flow(along(s, 0.02f, 0.86f, 1f), 1f, 0.45f, 0.05f, 0.12f, 0.7f)
         if (still) return@Canvas
         // The road, not across the tyres.
-        val tyres = Path().apply { wheels.forEach { addOval(Rect(Offset(it.x * w, it.y * size.height), it.r * w * 1.6f)) } }
+        val tyres = Path().apply { rims.forEach { addPath(it.path(size, 1.6f)) } }
         clipPath(tyres, ClipOp.Difference) {
             val road = Path().apply { if (s.frontLeft) { moveTo(0f, 0f); lineTo(w, 0f) } else { moveTo(w, 0f); lineTo(0f, 0f) }; translate(Offset(0f, size.height * 0.975f)) }
             flow(road, 1.4f, 0.35f, 0.05f, 0.09f, 1.3f)
         }
     }
+}
+
+/** The outline of a rim on a picture that is shown in [size]; [grow] makes it larger. */
+internal fun Wheel.path(size: Size, grow: Float): Path = Path().apply {
+    edge(48, size.width / size.height, grow).forEachIndexed { i, s -> if (i == 0) moveTo(s.x * size.width, s.y * size.height) else lineTo(s.x * size.width, s.y * size.height) }
+    close()
 }
 
 /** A soft line [gap] above the car, from [from] to [to] counted from its front. */

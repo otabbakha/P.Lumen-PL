@@ -329,8 +329,13 @@
     <string name="pic_wheels_set">roues définies</string>
     <string name="pic_air_only">lignes d\'air seules</string>
     <string name="wheels">Roues</string>
-    <string name="wheels_hint">Touchez le centre des deux roues ou faites glisser les cercles dessus.</string>
-    <string name="wheels_size">Taille des jantes</string>
+    <string name="wheels_hint">Touchez une roue sur l\'image, ou maintenez le cadre et faites-le glisser dessus. La roue apparaît agrandie en dessous.</string>
+    <string name="wheels_left">Roue gauche</string>
+    <string name="wheels_right">Roue droite</string>
+    <string name="wheels_point_n">Touchez le point %1$d sur le bord de la jante, pas du pneu (au moins 4)</string>
+    <string name="wheels_more">%1$d points sur 16. Faites-les glisser exactement sur le bord de la jante, ou ajoutez-en.</string>
+    <string name="wheels_full">16 points sur 16. Faites glisser un point pour le déplacer.</string>
+    <string name="wheels_no_oval">Ces points ne forment pas un ovale. Répartissez-les tout autour de la jante.</string>
     <string name="wheels_turned">Inverser le sens</string>
     <string name="wheels_saved">Roues enregistrées</string>
     <string name="pic_none">Pas encore d\'images</string>

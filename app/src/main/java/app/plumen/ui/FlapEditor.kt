@@ -74,22 +74,7 @@ fun FlapEditor(url: String, saved: String, onSave: (String) -> Unit) {
         // ---- overview with the frame (tap, or hold and drag)
         Box {
             VehicleImage(url, null, plugged = shown, charging = true, rate = 40.0, flap = if (shown) pts else emptyList(), onRatio = { ratio = it })
-            val fw by rememberUpdatedState(frameW); val fh by rememberUpdatedState(frameH)
-            Canvas(
-                Modifier.matchParentSize()
-                    .pointerInput(Unit) { detectTapGestures { o -> centre = clampTo(Offset(o.x / size.width, o.y / size.height), fw, fh) } }
-                    .pointerInput(Unit) {
-                        detectDragGestures(onDragStart = { o -> centre = clampTo(Offset(o.x / size.width, o.y / size.height), fw, fh) }) { ch, _ ->
-                            centre = clampTo(Offset(ch.position.x / size.width, ch.position.y / size.height), fw, fh)
-                        }
-                    },
-            ) {
-                val c = clamp(centre)
-                drawRoundRect(
-                    p.gold, Offset((c.x - frameW / 2) * size.width, (c.y - frameH / 2) * size.height),
-                    Size(frameW * size.width, frameH * size.height), CornerRadius(4.dp.toPx()), style = Stroke(2.dp.toPx()),
-                )
-            }
+            PlaceFrame(clamp(centre), frameW, frameH, Modifier.matchParentSize()) { centre = it }
         }
         Spacer(Modifier.height(12.dp))
         // ---- hint and buttons
@@ -103,62 +88,16 @@ fun FlapEditor(url: String, saved: String, onSave: (String) -> Unit) {
         Txt(hint, size = 14, color = if (mode == FlapMode.EDIT && pts.size < 4) p.gold else p.text)
         Spacer(Modifier.height(8.dp))
         // ---- enlarged area: points are set and moved here
-        val measurer = rememberTextMeasurer()
-        var dragging by remember { mutableIntStateOf(-1) }
-        BoxWithConstraints(
-            Modifier.fillMaxWidth().aspectRatio(1.5f).clip(RoundedCornerShape(16.dp)).background(p.surface)
-                .border(1.dp, p.border, RoundedCornerShape(16.dp)),
-        ) {
-            val bw = constraints.maxWidth.toFloat(); val bh = constraints.maxHeight.toFloat()
-            val c = clamp(centre)
-            val iw = bw / frameW; val ih = iw / ratio
-            val ox = bw / 2 - c.x * iw; val oy = bh / 2 - c.y * ih
-            val toBox = { f: Offset -> Offset(ox + f.x * iw, oy + f.y * ih) }
-            val toPic = { b: Offset -> Offset(((b.x - ox) / iw).coerceIn(0f, 1f), ((b.y - oy) / ih).coerceIn(0f, 1f)) }
-            Box(
-                Modifier.fillMaxSize().layout { m, _ ->
-                    val pl = m.measure(Constraints.fixedWidth(iw.roundToInt()))
-                    layout(bw.roundToInt(), bh.roundToInt()) { pl.place(ox.roundToInt(), oy.roundToInt()) }
-                },
-            ) { VehicleImage(url, null, plugged = shown, charging = true, rate = 40.0, flap = if (shown) pts else emptyList()) }
-            val edit by rememberUpdatedState(mode == FlapMode.EDIT)
-            val map by rememberUpdatedState(toBox); val unmap by rememberUpdatedState(toPic)
-            Canvas(
-                Modifier.matchParentSize()
-                    .pointerInput(Unit) {
-                        detectTapGestures { o ->
-                            if (edit && pts.size < 8 && pts.none { (map(it) - o).getDistance() < 28.dp.toPx() }) pts = pts + unmap(o)
-                        }
-                    }
-                    .pointerInput(Unit) {
-                        detectDragGestures(
-                            onDragStart = { o ->
-                                dragging = if (!edit) -1 else pts.indices.minByOrNull { (map(pts[it]) - o).getDistance() }
-                                    ?.takeIf { (map(pts[it]) - o).getDistance() < 32.dp.toPx() } ?: -1
-                            },
-                            onDragEnd = { dragging = -1 }, onDragCancel = { dragging = -1 },
-                        ) { ch, _ ->
-                            val i = dragging
-                            if (i in pts.indices) pts = pts.toMutableList().also { it[i] = unmap(ch.position) }
-                        }
-                    },
-            ) {
-                if (mode != FlapMode.EDIT || pts.isEmpty()) return@Canvas
+        PointBox(
+            clamp(centre), frameW, ratio, pts, max = 8, edit = mode == FlapMode.EDIT, onPoints = { pts = it },
+            outline = { at ->
                 val order = if (pts.size >= 3) orderedAround(pts) else pts
-                val line = Path().apply {
-                    order.forEachIndexed { i, f -> val b = toBox(f); if (i == 0) moveTo(b.x, b.y) else lineTo(b.x, b.y) }
+                Path().apply {
+                    order.forEachIndexed { i, f -> val b = at(f); if (i == 0) moveTo(b.x, b.y) else lineTo(b.x, b.y) }
                     if (order.size >= 3) close()
                 }
-                drawPath(line, p.gold, style = Stroke(1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 4.dp.toPx()))))
-                pts.forEachIndexed { i, f ->
-                    val b = toBox(f); val r = 13.dp.toPx()
-                    drawCircle(Color.Black.copy(alpha = 0.35f), r, b)
-                    drawCircle(p.gold, r, b, style = Stroke(2.dp.toPx()))
-                    val t = measurer.measure((i + 1).toString(), TextStyle(color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold))
-                    drawText(t, topLeft = Offset(b.x - t.size.width / 2f, b.y - t.size.height / 2f))
-                }
-            }
-        }
+            },
+        ) { VehicleImage(url, null, plugged = shown, charging = true, rate = 40.0, flap = if (shown) pts else emptyList()) }
         Spacer(Modifier.height(10.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             when (mode) {
@@ -176,4 +115,90 @@ fun FlapEditor(url: String, saved: String, onSave: (String) -> Unit) {
     }
 }
 
-private fun clampTo(o: Offset, fw: Float, fh: Float) = Offset(o.x.coerceIn(fw / 2, 1 - fw / 2), o.y.coerceIn(fh / 2, 1 - fh / 2))
+/** The gold frame around the part of a picture that [PointBox] shows enlarged: tap, or hold and drag. */
+@Composable
+internal fun PlaceFrame(centre: Offset, frameW: Float, frameH: Float, modifier: Modifier, onStart: (Offset) -> Unit = {}, onMove: (Offset) -> Unit) {
+    val p = P.c
+    val fw by rememberUpdatedState(frameW); val fh by rememberUpdatedState(frameH)
+    val start by rememberUpdatedState(onStart); val move by rememberUpdatedState(onMove)
+    Canvas(
+        modifier
+            .pointerInput(Unit) { detectTapGestures { o -> val at = Offset(o.x / size.width, o.y / size.height); start(at); move(clampTo(at, fw, fh)) } }
+            .pointerInput(Unit) {
+                detectDragGestures(onDragStart = { o -> val at = Offset(o.x / size.width, o.y / size.height); start(at); move(clampTo(at, fw, fh)) }) { ch, _ ->
+                    move(clampTo(Offset(ch.position.x / size.width, ch.position.y / size.height), fw, fh))
+                }
+            },
+    ) {
+        drawRoundRect(
+            p.gold, Offset((centre.x - frameW / 2) * size.width, (centre.y - frameH / 2) * size.height),
+            Size(frameW * size.width, frameH * size.height), CornerRadius(4.dp.toPx()), style = Stroke(2.dp.toPx()),
+        )
+    }
+}
+
+/**
+ * The part of a [picture] around [centre], [frameW] of its width, enlarged: up to [max] points are
+ * tapped and dragged into place here while [edit]. [outline] is the line they make, dashed.
+ */
+@Composable
+internal fun PointBox(
+    centre: Offset, frameW: Float, ratio: Float, pts: List<Offset>, max: Int, edit: Boolean, onPoints: (List<Offset>) -> Unit,
+    outline: ((Offset) -> Offset) -> Path?, picture: @Composable () -> Unit,
+) {
+    val p = P.c
+    // Many points need room beside each other.
+    val dot = if (max > 8) 9.dp else 13.dp
+    val measurer = rememberTextMeasurer()
+    var dragging by remember { mutableIntStateOf(-1) }
+    BoxWithConstraints(
+        Modifier.fillMaxWidth().aspectRatio(1.5f).clip(RoundedCornerShape(16.dp)).background(p.surface)
+            .border(1.dp, p.border, RoundedCornerShape(16.dp)),
+    ) {
+        val bw = constraints.maxWidth.toFloat(); val bh = constraints.maxHeight.toFloat()
+        val iw = bw / frameW; val ih = iw / ratio
+        val ox = bw / 2 - centre.x * iw; val oy = bh / 2 - centre.y * ih
+        val toBox = { f: Offset -> Offset(ox + f.x * iw, oy + f.y * ih) }
+        val toPic = { b: Offset -> Offset(((b.x - ox) / iw).coerceIn(0f, 1f), ((b.y - oy) / ih).coerceIn(0f, 1f)) }
+        Box(
+            Modifier.fillMaxSize().layout { m, _ ->
+                val pl = m.measure(Constraints.fixedWidth(iw.roundToInt()))
+                layout(bw.roundToInt(), bh.roundToInt()) { pl.place(ox.roundToInt(), oy.roundToInt()) }
+            },
+        ) { picture() }
+        val on by rememberUpdatedState(edit); val now by rememberUpdatedState(pts); val change by rememberUpdatedState(onPoints)
+        val map by rememberUpdatedState(toBox); val unmap by rememberUpdatedState(toPic)
+        Canvas(
+            Modifier.matchParentSize()
+                .pointerInput(max) {
+                    detectTapGestures { o ->
+                        if (on && now.size < max && now.none { (map(it) - o).getDistance() < dot.toPx() * 2.15f }) change(now + unmap(o))
+                    }
+                }
+                .pointerInput(Unit) {
+                    detectDragGestures(
+                        onDragStart = { o ->
+                            dragging = if (!on) -1 else now.indices.minByOrNull { (map(now[it]) - o).getDistance() }
+                                ?.takeIf { (map(now[it]) - o).getDistance() < 32.dp.toPx() } ?: -1
+                        },
+                        onDragEnd = { dragging = -1 }, onDragCancel = { dragging = -1 },
+                    ) { ch, _ ->
+                        val i = dragging
+                        if (i in now.indices) change(now.toMutableList().also { it[i] = unmap(ch.position) })
+                    }
+                },
+        ) {
+            if (!edit || pts.isEmpty()) return@Canvas
+            outline(toBox)?.let { drawPath(it, p.gold, style = Stroke(1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 4.dp.toPx())))) }
+            pts.forEachIndexed { i, f ->
+                val b = toBox(f); val r = dot.toPx()
+                drawCircle(Color.Black.copy(alpha = 0.35f), r, b)
+                drawCircle(p.gold, r, b, style = Stroke(2.dp.toPx()))
+                val t = measurer.measure((i + 1).toString(), TextStyle(color = Color.White, fontSize = if (max > 8) 9.sp else 12.sp, fontWeight = FontWeight.SemiBold))
+                drawText(t, topLeft = Offset(b.x - t.size.width / 2f, b.y - t.size.height / 2f))
+            }
+        }
+    }
+}
+
+internal fun clampTo(o: Offset, fw: Float, fh: Float) = Offset(o.x.coerceIn(fw / 2, 1 - fw / 2), o.y.coerceIn(fh / 2, 1 - fh / 2))

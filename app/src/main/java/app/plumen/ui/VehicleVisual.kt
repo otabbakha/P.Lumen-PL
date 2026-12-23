@@ -250,7 +250,8 @@ fun VehicleImage(
     small: Boolean = false,
     /** On the road, see [DriveScene]; null = no picture for that. */
     driving: Boolean? = null,
-    wheels: List<app.plumen.domain.Wheel> = emptyList(),
+    /** Points on the edge of both rims. */
+    wheels: List<List<app.plumen.domain.Spot>> = emptyList(),
     /** The front is on the other side than it seems. */
     turned: Boolean = false,
     /** Animations rest while the page is not in view. */

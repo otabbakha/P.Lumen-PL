@@ -329,8 +329,13 @@
     <string name="pic_wheels_set">Räder gesetzt</string>
     <string name="pic_air_only">nur Luftlinien</string>
     <string name="wheels">Räder</string>
-    <string name="wheels_hint">Tippe auf die Mitte beider Räder oder ziehe die Kreise darauf.</string>
-    <string name="wheels_size">Größe der Felgen</string>
+    <string name="wheels_hint">Tippe im Bild auf ein Rad oder halte den Rahmen gedrückt und ziehe ihn darauf. Darunter siehst du das Rad vergrößert.</string>
+    <string name="wheels_left">Linkes Rad</string>
+    <string name="wheels_right">Rechtes Rad</string>
+    <string name="wheels_point_n">Tippe Punkt %1$d am Rand der Felge an, nicht am Reifen (mindestens 4)</string>
+    <string name="wheels_more">%1$d von 16 Punkten. Ziehe sie genau auf den Rand der Felge oder setze weitere.</string>
+    <string name="wheels_full">16 von 16 Punkten. Ziehe einen Punkt, um ihn zu verschieben.</string>
+    <string name="wheels_no_oval">Diese Punkte ergeben kein Oval. Verteile sie rund um die Felge.</string>
     <string name="wheels_turned">Richtung umkehren</string>
     <string name="wheels_saved">Räder gespeichert</string>
     <string name="pic_none">Noch keine Bilder</string>

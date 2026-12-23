@@ -330,8 +330,13 @@
     <string name="pic_wheels_set">wheels set</string>
     <string name="pic_air_only">air lines only</string>
     <string name="wheels">Wheels</string>
-    <string name="wheels_hint">Tap the middle of both wheels, or drag the circles onto them.</string>
-    <string name="wheels_size">Size of the rims</string>
+    <string name="wheels_hint">Tap a wheel in the picture, or hold and drag the frame onto it. The wheel appears enlarged below.</string>
+    <string name="wheels_left">Left wheel</string>
+    <string name="wheels_right">Right wheel</string>
+    <string name="wheels_point_n">Tap point %1$d on the edge of the rim, not of the tyre (at least 4)</string>
+    <string name="wheels_more">%1$d of 16 points. Drag them exactly onto the edge of the rim, or add more.</string>
+    <string name="wheels_full">16 of 16 points. Drag a point to move it.</string>
+    <string name="wheels_no_oval">These points don\'t form an oval. Spread them all around the rim.</string>
     <string name="wheels_turned">Reverse direction</string>
     <string name="wheels_saved">Wheels saved</string>
     <string name="pic_none">No pictures yet</string>
