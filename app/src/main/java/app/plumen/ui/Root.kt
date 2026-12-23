@@ -216,7 +216,7 @@ fun PLumenRoot(vm: MainViewModel) {
                     },
                 ) {
                     when (Tab.entries[page]) {
-                        Tab.VEHICLE -> VehicleScreen(vm, again, openSettings)
+                        Tab.VEHICLE -> VehicleScreen(vm, active = tab == Tab.VEHICLE, again, openSettings)
                         Tab.MAP -> Unit
                         Tab.STATS -> StatsScreen(vm, again)
                         Tab.TRIPS -> TripsScreen(vm, active = tab == Tab.TRIPS, again, openSettings)

@@ -2,6 +2,13 @@ package app.plumen.ui.screens
 
 import android.content.Intent
 import android.net.Uri
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -94,10 +101,13 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.intOrNull
 import java.io.File
 
+/** Which picture of the car stands on the page. */
+private enum class Scene { STANDARD, CHARGING, DRIVING }
+
 private enum class VSheet { VEHICLES, LOCATION, CLIMATE, CHARGING, SERVICE, ALERTS, WEATHER }
 
 @Composable
-fun VehicleScreen(vm: MainViewModel, again: kotlinx.coroutines.flow.Flow<*>, openSettings: (SettingsPage) -> Unit) {
+fun VehicleScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.flow.Flow<*>, openSettings: (SettingsPage) -> Unit) {
     val p = P.c
     val ctx = LocalContext.current
     val status by vm.status.collectAsStateWithLifecycle()
@@ -252,13 +262,32 @@ fun VehicleScreen(vm: MainViewModel, again: kotlinx.coroutines.flow.Flow<*>, ope
             },
         ) {
             if (pictures.isNotEmpty()) {
-                val useCharge = plugged && settings.chargeImageIndex in pictures.indices
-                val idx = if (useCharge) settings.chargeImageIndex else settings.imageIndex.coerceIn(0, pictures.size - 1)
-                VehicleImage(
-                    pictures[idx], stringResource(R.string.vehicle_image),
-                    plugged = useCharge, charging = s?.charging == true, dc = s?.dcCharging == true, rate = s?.chargingRate,
-                    portX = settings.chargePortX, portY = settings.chargePortY, flap = remember(settings.chargeFlap) { app.plumen.ui.parseFlap(settings.chargeFlap) },
-                )
+                // A report from the road counts only for a while, also when no new one comes.
+                val driving by androidx.compose.runtime.produceState(s?.state() == CarState.DRIVING, s) {
+                    while (true) { value = s?.state() == CarState.DRIVING; if (!value) break; kotlinx.coroutines.delay(30_000) }
+                }
+                val standard = settings.imageIndex.coerceIn(0, pictures.size - 1)
+                val now = when {
+                    plugged && settings.chargeImageIndex in pictures.indices -> Scene.CHARGING to settings.chargeImageIndex
+                    driving && settings.driveImageIndex in pictures.indices -> Scene.DRIVING to settings.driveImageIndex
+                    else -> Scene.STANDARD to standard
+                }
+                val ms = if (app.plumen.ui.rememberAnimationsOff()) 0 else 600
+                AnimatedContent(
+                    now, contentAlignment = Alignment.BottomCenter, label = "scene",
+                    transitionSpec = { (fadeIn(tween(ms)) + scaleIn(tween(ms), 0.97f)) togetherWith fadeOut(tween(ms)) using SizeTransform(clip = false) { _, _ -> tween(ms) } },
+                ) { (scene, i) ->
+                    val url = pictures.getOrNull(i) ?: return@AnimatedContent
+                    val name = stringResource(R.string.vehicle_image)
+                    when (scene) {
+                        Scene.CHARGING -> VehicleImage(
+                            url, name, plugged = true, charging = s?.charging == true, dc = s?.dcCharging == true, rate = s?.chargingRate,
+                            portX = settings.chargePortX, portY = settings.chargePortY, flap = remember(settings.chargeFlap) { app.plumen.ui.parseFlap(settings.chargeFlap) },
+                        )
+                        Scene.DRIVING -> VehicleImage(url, name, driving = driving, wheels = remember(settings.driveWheels) { app.plumen.domain.Wheel.parse(settings.driveWheels) }, visible = active)
+                        Scene.STANDARD -> VehicleImage(url, name)
+                    }
+                }
             } else {
                 Icon(Ic.car, stringResource(R.string.vehicle_image), tint = p.vehicleLine, modifier = Modifier.size(150.dp).align(Alignment.Center))
             }

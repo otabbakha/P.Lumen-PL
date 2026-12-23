@@ -805,6 +805,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         _toast.value = Toast(R.string.charge_flap_saved, good = true)
     }
 
+    /** The picture while driving; [wheels] are none on a view from an angle. */
+    fun saveDrivePicture(index: Int, wheels: List<app.plumen.domain.Wheel>) {
+        update { it.copy(driveImageIndex = index, driveWheels = app.plumen.domain.Wheel.text(wheels)) }
+        if (wheels.isNotEmpty()) _toast.value = Toast(R.string.wheels_saved, good = true)
+    }
+
     @OptIn(coil.annotation.ExperimentalCoilApi::class)
     private fun isStored(url: String) = coil.Coil.imageLoader(plumen).diskCache?.openSnapshot(url)?.use { true } == true
 

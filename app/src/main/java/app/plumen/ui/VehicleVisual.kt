@@ -248,6 +248,12 @@ fun VehicleImage(
     onTap: ((Float, Float) -> Unit)? = null,
     /** Shown small (tile, choice): a smaller picture does. */
     small: Boolean = false,
+    /** On the road, see [DriveScene]; null = no picture for that. */
+    driving: Boolean? = null,
+    wheels: List<app.plumen.domain.Wheel> = emptyList(),
+    /** Animations rest while the page is not in view. */
+    visible: Boolean = true,
+    onBitmap: ((Bitmap) -> Unit)? = null,
 ) {
     val p = P.c
     val ctx = LocalContext.current
@@ -280,8 +286,11 @@ fun VehicleImage(
                     val s = st.painter.intrinsicSize
                     if (s.width > 0 && s.height > 0) { ratio = (s.width / s.height).coerceIn(1.1f, 4f); onRatio?.invoke(ratio) }
                     bitmap = (st.result.drawable as? android.graphics.drawable.BitmapDrawable)?.bitmap
+                    bitmap?.let { onBitmap?.invoke(it) }
                 },
             )
+            val shown = bitmap
+            if (driving != null && shown != null) DriveScene(shown, wheels, driving, visible, Modifier.matchParentSize())
             if (marker && hasPort && outline == null) {
                 Canvas(Modifier.fillMaxSize()) {
                     val c = Offset(portX * size.width, portY * size.height)
