@@ -18,6 +18,18 @@ class DayPlanTest {
         assertEquals(listOf(a, null), DayPlan.stations(TripGroup(listOf(trip(a, null)))))
     }
 
+    @Test fun legsLeadFromPlaceToPlace() {
+        val c = Point(10.1, 20.0)
+        val stops = listOf(a, b, c)
+        // Moved onto the places of the day.
+        assertEquals(listOf(DayPlan.Leg(a, b, 1.0), DayPlan.Leg(b, c, 1.0)), DayPlan.legs(TripGroup(listOf(trip(Point(10.0002, 20.0), b), trip(b, c))), stops))
+        // Back where it started, or the destination is not known: nothing to draw.
+        assertEquals(emptyList<DayPlan.Leg>(), DayPlan.legs(TripGroup(listOf(trip(a, Point(10.0003, 20.0)))), stops))
+        assertEquals(emptyList<DayPlan.Leg>(), DayPlan.legs(TripGroup(listOf(trip(a, null))), stops))
+        // Past an unknown place nobody knows how far it was.
+        assertEquals(listOf(DayPlan.Leg(a, c, null)), DayPlan.legs(TripGroup(listOf(trip(a, null), trip(null, c))), stops))
+    }
+
     @Test fun nearPositionsAreOnePlace() {
         val nearA = Point(10.001, 20.0)
         val stops = DayPlan.stops(listOf(a, b, nearA, Point(10.002, 20.0)))

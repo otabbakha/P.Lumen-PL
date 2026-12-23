@@ -32,6 +32,7 @@ import app.plumen.ui.PButton
 import app.plumen.ui.Places
 import app.plumen.ui.SectionLabel
 import app.plumen.ui.Sheet
+import app.plumen.ui.ToggleRow
 import app.plumen.ui.Txt
 import kotlinx.coroutines.launch
 import java.util.Locale
@@ -72,6 +73,11 @@ internal fun PlacesPage(vm: MainViewModel) {
         editing = MyPlace(UUID.randomUUID().toString(), PlaceKind.CUSTOM, lat = Double.NaN, lon = Double.NaN)
     }
     Txt(stringResource(R.string.place_note), size = 12, color = p.dim, modifier = Modifier.padding(top = 6.dp, start = 4.dp))
+    Spacer(Modifier.height(16.dp))
+    Card(padding = 8.dp) {
+        val s by vm.settings.collectAsStateWithLifecycle()
+        ToggleRow(stringResource(R.string.show_roads), stringResource(R.string.show_roads_sub), s.dayRoads, icon = Ic.map) { v -> vm.update { it.copy(dayRoads = v, dayRoadsAsked = true) } }
+    }
     editing?.let { e ->
         PlaceSheet(vm, e, isNew = places.none { it.id == e.id }, onDismiss = { editing = null })
     }

@@ -183,14 +183,15 @@ object Stats {
 
     /**
      * Energy used over [km] with the [trips] in between: what the trips measured, as the trip list
-     * shows it, when all of them have a value and together make up nearly all kilometres. Otherwise
-     * the battery percents × [capacityKwh], which is only rough: a percent does not hold the same
+     * shows it, when those with a value make up nearly all kilometres (moving the car once does not
+     * spoil it). Otherwise the battery percents × [capacityKwh], which is only rough: a percent does not hold the same
      * energy at every level.
      */
     fun energyUsed(trips: List<Trip>, km: Double, socUsed: Double?, capacityKwh: Double?): Used? {
-        val own = trips.sumOf { it.distanceKm }
-        if (own > 0 && own >= km * 0.95 && trips.all(::measured)) {
-            val kwh = trips.sumOf { it.kwh!! }
+        val sure = trips.filter(::measured)
+        val own = sure.sumOf { it.distanceKm }
+        if (own > 0 && own >= maxOf(km, trips.sumOf { it.distanceKm }) * 0.95) {
+            val kwh = sure.sumOf { it.kwh!! }
             return Used(kwh, if (km >= JUDGE_KM) kwh / own * 100 else null, rough = false)
         }
         if (socUsed == null || capacityKwh == null) return null
@@ -202,9 +203,10 @@ object Stats {
      * kWh the trips measure for 100 % of battery level, from the last 12 months; null below 30 % in
      * all. Only this fits the consumption of the same trips: the size measured at rest is smaller.
      * Trips without a reading between them share one: the first has the level before, the last the
-     * one after. Small drops say too little in whole percents.
+     * one after. Small drops say too little in whole percents. A stretch that comes out far above
+     * [capacityKwh] had a charge in it that the readings do not show, and is left out.
      */
-    fun tripPackKwh(trips: List<Trip>, before: Long): Double? {
+    fun tripPackKwh(trips: List<Trip>, before: Long, capacityKwh: Double?): Double? {
         var drop = 0.0; var kwh = 0.0
         var start: Double? = null; var sum: Double? = 0.0
         trips.filter { it.startTs in (before - 365 * 86400L) until before }.sortedBy { it.startTs }.forEach { t ->
@@ -212,18 +214,22 @@ object Stats {
             sum = if (measured(t)) sum?.plus(t.kwh!!) else null
             val end = t.endSoc ?: return@forEach
             val from = start; val used = sum
-            if (from != null && used != null && from - end >= 5) { drop += from - end; kwh += used }
+            val fits = from != null && used != null && (capacityKwh == null || used / (from - end) * 100 <= capacityKwh * PACK_LIMIT)
+            if (fits && from != null && used != null && from - end >= 5) { drop += from - end; kwh += used }
             start = null
         }
         return if (drop >= 30) (kwh / drop * 100).takeIf { it > 0 } else null
     }
+
+    /** Trips measure up to about 1.3 times the size worked out at rest; beyond this it is not one stretch any more. */
+    private const val PACK_LIMIT = 1.6
 
     /** Own consumption at a temperature and the battery size that fits it. */
     data class OwnUse(val per100: Double, val packKwh: Double?)
 
     /** From measured trips when there are enough of them, otherwise from all, with [capacityKwh]. */
     fun ownUse(trips: List<Trip>, capacityKwh: Double?, temp: Double?, before: Long): OwnUse? {
-        val pack = tripPackKwh(trips, before)
+        val pack = tripPackKwh(trips, before, capacityKwh)
         val per100 = if (pack == null) null else consumptionAt(trips.filter(::measured), temp, before)
         return if (per100 != null) OwnUse(per100, pack) else consumptionAt(trips, temp, before)?.let { OwnUse(it, capacityKwh) }
     }

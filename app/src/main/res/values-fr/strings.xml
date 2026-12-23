@@ -125,6 +125,16 @@
     <string name="this_week">sur la semaine</string>
     <string name="whole_day">Toute la journée</string>
     <string name="tap_trip_route">Touchez un trajet pour voir son parcours</string>
+    <string name="not_now">Pas maintenant</string>
+    <string name="show_roads">Suivre les routes</string>
+    <string name="show_roads_sub">Dans le plan de la journée, les trajets suivent les routes. Le départ et l\'arrivée de chaque étape ainsi que votre adresse IP sont transmis à FOSSGIS (OpenStreetMap), une seule fois par étape.</string>
+    <string name="roads_ask">Pour tracer les trajets le long des routes, le départ et l\'arrivée de chaque étape ainsi que votre adresse IP sont transmis à FOSSGIS, le service d\'itinéraires d\'OpenStreetMap, une seule fois par étape.</string>
+    <string name="roads_note">Les itinéraires sont calculés le long des routes, du départ à l\'arrivée. Votre trajet réel peut être différent. Vous pouvez désactiver cette option dans Réglages › Carte.</string>
+    <string name="roads_off_note">Lignes droites entre le départ et l\'arrivée.</string>
+    <string name="road_calculated">Itinéraire calculé</string>
+    <string name="road_none">Aucun itinéraire routier trouvé · ligne droite</string>
+    <string name="road_nothing">Aucun itinéraire à afficher pour ce trajet</string>
+    <string name="road_legend">aucun itinéraire trouvé</string>
     <string name="outside">Extérieur</string>
     <string name="data_source">Source</string>
     <string name="source_log">Autre carnet de trajets</string>
