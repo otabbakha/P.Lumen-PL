@@ -200,6 +200,14 @@ internal class MapState(internal val density: Float) {
         if (animate) map?.easeCamera(update, 500) else map?.moveCamera(update)
     }
 
+    /** Moves the map so that [at] lies at [y], a fraction of its height, in the middle from left to right. */
+    fun bring(at: MapPoint, y: Float, animate: Boolean = false) {
+        val m = map ?: return
+        val p = pixel(at) ?: return
+        val target = m.projection.fromScreenLocation(PointF(p.x, p.y + size.height * (0.5f - y)))
+        go(CameraPosition.Builder().target(target).build(), animate)
+    }
+
     /** Where a place is on the map, in pixels. */
     fun pixel(at: MapPoint): PointF? = map?.projection?.toScreenLocation(LatLng(at.lat, at.lon))
 

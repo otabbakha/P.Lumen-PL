@@ -90,6 +90,7 @@ object StatusParser {
             longitude = coord(0),
             altitude = coord(2),
             positionAt = j.obj("lastPosition").let { p -> listOf(p.obj("properties"), p).firstNotNullOfOrNull { isoToEpoch(it.str("updatedAt") ?: it.str("createdAt")) } },
+            heading = j.obj("lastPosition").obj("properties").num("heading")?.takeIf { it in 0.0..360.0 },
             outsideTemp = j.obj("environment").obj("air").num("temp"),
             soh = soh(battery),
             energyNowKwh = kwh("residual"),

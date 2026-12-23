@@ -78,6 +78,8 @@ internal fun PlacesPage(vm: MainViewModel) {
         val s by vm.settings.collectAsStateWithLifecycle()
         ToggleRow(stringResource(R.string.show_roads), stringResource(R.string.show_roads_sub), s.dayRoads, icon = Ic.map) { v -> vm.update { it.copy(dayRoads = v, dayRoadsAsked = true) } }
     }
+    Spacer(Modifier.height(16.dp))
+    MarkSettings(vm)
     editing?.let { e ->
         PlaceSheet(vm, e, isNew = places.none { it.id == e.id }, onDismiss = { editing = null })
     }

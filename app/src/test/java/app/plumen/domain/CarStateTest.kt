@@ -52,6 +52,13 @@ class CarStateTest {
         assertEquals(CarState.DRIVING, read(status(1000.0, kinetic = kinetic(true), plugged = true)).state(now))
     }
 
+    @Test fun directionOfTheLastPosition() {
+        fun heading(v: String) = read(AppJson.parseToJsonElement("""{"lastPosition":{"properties":{"heading":$v}}}""")).heading
+        assertEquals(270.0, heading("270")!!, 0.0)
+        assertEquals(null, heading("-1"))
+        assertEquals(null, heading("null"))
+    }
+
     @Test fun anOldReportSaysNothing() {
         assertEquals(CarState.PARKED, read(status(1000.0), at = now + 1000).state(now + 1000))
         // Read in time, shown much later.
