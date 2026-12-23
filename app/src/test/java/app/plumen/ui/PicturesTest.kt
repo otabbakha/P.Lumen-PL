@@ -2,10 +2,16 @@ package app.plumen.ui
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.os.Looper
+import coil.ImageLoader
 import coil.request.CachePolicy
 import coil.request.ErrorResult
 import coil.request.ImageRequest
+import coil.request.ImageResult
 import coil.request.SuccessResult
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -15,6 +21,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import java.io.ByteArrayOutputStream
 import java.net.InetAddress
@@ -57,20 +64,32 @@ class PicturesTest {
         .memoryCachePolicy(CachePolicy.DISABLED)
         .diskCachePolicy(if (fresh) CachePolicy.WRITE_ONLY else CachePolicy.ENABLED).build()
 
-    @Test fun aStoredPictureStaysWhenTheServerRefuses() = runBlocking {
+    /** Coil hands its result back on the main thread, which is this one: keep it running meanwhile. */
+    private fun ImageLoader.load(r: ImageRequest): ImageResult {
+        val job = CoroutineScope(Dispatchers.IO).async { execute(r) }
+        val end = System.currentTimeMillis() + 20_000
+        while (!job.isCompleted) {
+            check(System.currentTimeMillis() < end) { "no result in 20 s" }
+            shadowOf(Looper.getMainLooper()).idle()
+            Thread.sleep(10)
+        }
+        return runBlocking { job.await() }
+    }
+
+    @Test fun aStoredPictureStaysWhenTheServerRefuses() {
         val loader = Pictures.loader(ctx)
-        val first = loader.execute(request())
+        val first = loader.load(request())
         assertTrue((first as? ErrorResult)?.throwable.toString(), first is SuccessResult)
         refuse = true
         // The download button fails and says why ...
-        assertTrue(loader.execute(request(fresh = true)) is ErrorResult)
+        assertTrue(loader.load(request(fresh = true)) is ErrorResult)
         assertTrue(Pictures.errorLines().toString(), "127.0.0.1: HTTP 404" in Pictures.errorLines())
         // ... and the stored picture is still shown, also when it is older than the server allows.
-        assertTrue(loader.execute(request()) is SuccessResult)
+        assertTrue(loader.load(request()) is SuccessResult)
     }
 
-    @Test fun logosNameTheApp() = runBlocking {
-        assertTrue(Pictures.loader(ctx).execute(Pictures.logoRequest(ctx, url)) is SuccessResult)
+    @Test fun logosNameTheApp() {
+        assertTrue(Pictures.loader(ctx).load(Pictures.logoRequest(ctx, url)) is SuccessResult)
         assertEquals(Pictures.USER_AGENT, agent)
     }
 
