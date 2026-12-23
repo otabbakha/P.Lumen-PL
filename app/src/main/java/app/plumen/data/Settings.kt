@@ -50,6 +50,10 @@ data class AppSettings(
     val notifyAlerts: Boolean = true,
     /** Wake the car when it is plugged in but has not reported for over an hour. */
     val autoWake: Boolean = true,
+    /** Day plan: draw trips along the roads; sends start and destination of each leg to the route service. */
+    val dayRoads: Boolean = false,
+    /** The question about [dayRoads] was answered. */
+    val dayRoadsAsked: Boolean = false,
     /** Charging networks to show first (matched against operator/network names). */
     val preferredNetworks: Set<String> = emptySet(),
     /** Android Auto: offer remote commands (climate, charging) on the car display. */
@@ -189,6 +193,8 @@ class Settings(context: Context) {
             notifyCharging = prefs.getBoolean("notify_charging", d.notifyCharging),
             notifyAlerts = prefs.getBoolean("notify_alerts", d.notifyAlerts),
             autoWake = prefs.getBoolean("auto_wake", d.autoWake),
+            dayRoads = prefs.getBoolean("day_roads", d.dayRoads),
+            dayRoadsAsked = prefs.getBoolean("day_roads_asked", d.dayRoadsAsked),
             preferredNetworks = prefs.getStringSet("pref_networks", d.preferredNetworks)!!.toSet(),
             aaRemote = prefs.getBoolean("aa_remote", d.aaRemote),
             aaConfirm = prefs.getBoolean("aa_confirm", d.aaConfirm),
@@ -261,6 +267,8 @@ class Settings(context: Context) {
             .putBoolean("notify_charging", s.notifyCharging)
             .putBoolean("notify_alerts", s.notifyAlerts)
             .putBoolean("auto_wake", s.autoWake)
+            .putBoolean("day_roads", s.dayRoads)
+            .putBoolean("day_roads_asked", s.dayRoadsAsked)
             .putStringSet("pref_networks", s.preferredNetworks)
             .putBoolean("aa_remote", s.aaRemote)
             .putBoolean("aa_confirm", s.aaConfirm)

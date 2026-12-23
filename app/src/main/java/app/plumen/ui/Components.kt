@@ -542,9 +542,13 @@ fun Unfold(open: Boolean, modifier: Modifier = Modifier, content: @Composable Co
 fun Divider() = Box(Modifier.fillMaxWidth().height(1.dp).background(P.c.border.copy(alpha = 0.6f)))
 
 @Composable
-fun ToggleRow(title: String, sub: String? = null, checked: Boolean, onChange: (Boolean) -> Unit) {
+fun ToggleRow(title: String, sub: String? = null, checked: Boolean, icon: ImageVector? = null, onChange: (Boolean) -> Unit) {
     val p = P.c
     Row(Modifier.fillMaxWidth().clickable { onChange(!checked) }.padding(vertical = 10.dp, horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (icon != null) {
+            Icon(icon, null, tint = p.muted, modifier = Modifier.size(20.dp))
+            Spacer(Modifier.width(14.dp))
+        }
         Column(Modifier.weight(1f)) {
             Txt(title, size = 15)
             if (sub != null) Txt(sub, size = 12, color = p.dim)

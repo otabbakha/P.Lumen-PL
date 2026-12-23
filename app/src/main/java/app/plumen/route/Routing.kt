@@ -23,13 +23,36 @@ data class Road(val points: List<RoutePoint>, val km: Double, val minutes: Doubl
 object Routing {
     private const val BASE = "https://routing.openstreetmap.de/routed-car/route/v1/driving/"
 
-    suspend fun road(fromLat: Double, fromLon: Double, toLat: Double, toLon: Double): Road? = withContext(Dispatchers.IO) {
+    private fun request(fromLat: Double, fromLon: Double, toLat: Double, toLon: Double, alternatives: Boolean): okhttp3.Request {
         val url = BASE + String.format(Locale.US, "%.6f,%.6f;%.6f,%.6f", fromLon, fromLat, toLon, toLat) +
-            "?overview=full&geometries=polyline6&alternatives=false&steps=false"
-        val req = okhttp3.Request.Builder().url(url).header("User-Agent", "P.Lumen/" + app.plumen.BuildConfig.VERSION_NAME + " (Android app)").build()
+            "?overview=full&geometries=polyline6&alternatives=$alternatives&steps=false"
+        return okhttp3.Request.Builder().url(url).header("User-Agent", "P.Lumen/" + app.plumen.BuildConfig.VERSION_NAME + " (Android app)").build()
+    }
+
+    suspend fun road(fromLat: Double, fromLon: Double, toLat: Double, toLon: Double): Road? = withContext(Dispatchers.IO) {
+        val req = request(fromLat, fromLon, toLat, toLon, alternatives = false)
         val body = runCatching { Http.client.newCall(req).execute().use { if (it.isSuccessful) it.body?.string() else null } }.getOrNull()
             ?: return@withContext null
         parse(body)
+    }
+
+    /** The way from one point to another with its alternatives, best first; null when the service gave no answer. */
+    suspend fun ways(from: app.plumen.domain.DayPlan.Point, to: app.plumen.domain.DayPlan.Point): List<DayRoads.Way>? = withContext(Dispatchers.IO) {
+        runCatching { Http.client.newCall(request(from.lat, from.lon, to.lat, to.lon, alternatives = true)).execute().use { parseWays(it.body?.string().orEmpty()) } }.getOrNull()
+    }
+
+    /** Also "there is no road" is an answer (an empty list); anything else without routes is none. */
+    fun parseWays(json: String): List<DayRoads.Way>? {
+        val o = runCatching { AppJson.parseToJsonElement(json) }.getOrNull() as? JsonObject ?: return null
+        return when ((o["code"] as? JsonPrimitive)?.content) {
+            "Ok" -> (o["routes"] as? JsonArray)?.mapNotNull { r ->
+                val km = ((r as? JsonObject)?.get("distance") as? JsonPrimitive)?.doubleOrNull?.div(1000)
+                val line = ((r as? JsonObject)?.get("geometry") as? JsonPrimitive)?.content
+                if (km != null && line != null) DayRoads.Way(km, line) else null
+            }
+            "NoRoute", "NoSegment" -> emptyList()
+            else -> null
+        }
     }
 
     fun parse(json: String): Road? {

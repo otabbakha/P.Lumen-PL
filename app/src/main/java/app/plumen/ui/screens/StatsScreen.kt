@@ -81,7 +81,6 @@ private enum class CycleSpan { WEEKS, MONTHS, YEAR }
 fun StatsScreen(vm: MainViewModel, again: kotlinx.coroutines.flow.Flow<*>) {
     val p = P.c
     val trips by vm.trips.collectAsStateWithLifecycle()
-    val comparable by vm.comparableTrips.collectAsStateWithLifecycle()
     val energy by vm.tripEnergy.collectAsStateWithLifecycle()
     val charges by vm.charges.collectAsStateWithLifecycle()
     val status by vm.status.collectAsStateWithLifecycle()
@@ -166,7 +165,7 @@ fun StatsScreen(vm: MainViewModel, again: kotlinx.coroutines.flow.Flow<*>) {
                     StatLine(Ic.euro, stringResource(R.string.battery_price), Fmt.n((since.charge?.pricePerKwh ?: Pricing.typical(settings)) * 100, 1) + " ct/kWh")
                     // Which battery size the kWh are worked out with.
                     val measured by vm.repo.usable.collectAsStateWithLifecycle()
-                    if (!since.rough) Txt(stringResource(R.string.versus_note), size = 12, color = p.dim, modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp))
+                    if (since.kwhUsed != null && !since.rough) Txt(stringResource(R.string.versus_note), size = 12, color = p.dim, modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp))
                     else cap?.let {
                         val note = if (settings.batteryKwh > 0) R.string.size_note_own else if (measured != null && !settings.demo) R.string.size_note_measured else R.string.size_note_nominal
                         Txt(stringResource(note, Fmt.kwh(it)), size = 12, color = p.dim, modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp))

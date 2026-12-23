@@ -2,9 +2,11 @@ package app.plumen.ui.screens
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,6 +29,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -36,6 +39,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -48,8 +52,11 @@ import app.plumen.domain.MyPlace
 import app.plumen.domain.PeriodStats
 import app.plumen.domain.Stats
 import app.plumen.domain.TripGroup
+import app.plumen.route.DayRoads
+import app.plumen.route.Routing
 import app.plumen.ui.BottomBarSpace
 import app.plumen.ui.Card
+import app.plumen.ui.DayLine
 import app.plumen.ui.DayMap
 import app.plumen.ui.DayMapDialog
 import app.plumen.ui.DayRoute
@@ -65,6 +72,8 @@ import app.plumen.ui.Segmented
 import app.plumen.ui.Sheet
 import app.plumen.ui.Txt
 import app.plumen.ui.Unfold
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
  * All trips of a day with their map. A tap on a trip picks it: its way lights up on the map and
@@ -83,7 +92,7 @@ internal fun DayPlanPage(vm: MainViewModel, opened: OpenDay, groups: List<TripGr
             Spacer(Modifier.width(8.dp))
             Txt(Fmt.dayTitle(opened.day), size = 22, weight = FontWeight.SemiBold, maxLines = 1)
         }
-        PlanMap(groups, places, selected)
+        PlanMap(vm, groups, places, selected)
         DayNumbers(remember(groups, context) { context.stats(groups) }, groups.size)
         Spacer(Modifier.height(10.dp))
         Card(padding = 6.dp) {
@@ -106,34 +115,125 @@ internal fun DayPlanPage(vm: MainViewModel, opened: OpenDay, groups: List<TripGr
     }
 }
 
+/** Calculated ways of [legs] that fit the driven kilometres; [done] once each of them was looked at. */
+private data class LegRoads(val lines: Map<DayPlan.Leg, List<DayPlan.Point>> = emptyMap(), val done: Boolean = false)
+
+/** The ways kept on this phone at once, the others asked one after another. Nothing at all while it is not [on]. */
+@Composable
+private fun rememberRoads(legs: List<DayPlan.Leg>, on: Boolean): LegRoads {
+    val ctx = LocalContext.current
+    val roads by produceState(LegRoads(), legs, on) {
+        value = LegRoads()
+        if (!on) return@produceState
+        val store = DayRoads.store(ctx)
+        // Past an unknown place nobody knows how far it was.
+        val wanted = legs.filter { it.km != null }.distinct()
+        suspend fun line(leg: DayPlan.Leg, ways: List<DayRoads.Way>) = withContext(Dispatchers.Default) {
+            DayRoads.choose(ways, leg.km!!)?.let { w -> runCatching { Routing.decode(w.line, 6) }.getOrNull() }?.map { DayPlan.Point(it.first, it.second) }?.takeIf { it.size > 1 }
+        }
+        val known = wanted.associateWith { store.known(it) }
+        value = LegRoads(known.mapNotNull { (leg, ways) -> ways?.let { line(leg, it) }?.let { leg to it } }.toMap())
+        for (leg in wanted.filter { known[it] == null }) {
+            // Without an answer (no network, or the service is busy) the rest waits until the day is opened again.
+            val ways = store.ways(leg) ?: break
+            line(leg, ways)?.let { value = value.copy(lines = value.lines + (leg to it)) }
+        }
+        value = value.copy(done = true)
+    }
+    return roads
+}
+
 /** The day on a map; a tap on it opens it over the whole screen. Nothing while no position is known. */
 @Composable
-private fun PlanMap(groups: List<TripGroup>, places: List<MyPlace>, selected: Long?) {
+private fun PlanMap(vm: MainViewModel, groups: List<TripGroup>, places: List<MyPlace>, selected: Long?) {
     val p = P.c
-    val (stops, routes) = remember(groups) {
-        val ways = groups.reversed().map { g -> g.first.id to DayPlan.stations(g).filterNotNull() }
-        val stops = DayPlan.stops(ways.flatMap { it.second })
-        stops to ways.map { (id, points) -> DayRoute(id, points.map { DayPlan.stopOf(it, stops) }) }
+    val settings by vm.settings.collectAsStateWithLifecycle()
+    val on = settings.dayRoads
+    val (stops, ways) = remember(groups) {
+        val asc = groups.reversed()
+        val stops = DayPlan.stops(asc.flatMap { DayPlan.stations(it).filterNotNull() })
+        stops to asc.map { g -> g.first.id to DayPlan.legs(g, stops) }
     }
     if (stops.isEmpty()) return
+    val roads = rememberRoads(remember(ways) { ways.flatMap { it.second } }, on)
+    val routes = remember(ways, roads) {
+        ways.map { (id, legs) -> DayRoute(id, legs.map { leg -> roads.lines[leg]?.let { DayLine(it, road = true) } ?: DayLine(listOf(leg.from, leg.to), road = false) }) }
+    }
     val names = rememberNames(stops, places)
     val shown = stops.mapIndexed { i, s -> DayStop(s, names[i]) }
+    val picked = routes.firstOrNull { it.id == selected }
+    val hint = when {
+        !on -> null
+        picked == null -> stringResource(R.string.tap_trip_route)
+        picked.lines.isEmpty() -> stringResource(R.string.road_nothing)
+        picked.lines.all { it.road } -> stringResource(R.string.road_calculated)
+        roads.done -> stringResource(R.string.road_none)
+        else -> null
+    }
     var big by remember { mutableStateOf(false) }
+    // Asked once; afterwards the small button brings the question back.
+    var asking by remember { mutableStateOf(!settings.dayRoadsAsked) }
+    val askable = !on && ways.any { it.second.isNotEmpty() }
     val shape = RoundedCornerShape(18.dp)
-    Box(Modifier.fillMaxWidth().height(290.dp).clip(shape).border(1.dp, p.border, shape)) {
-        DayMap(routes, shown, selected, Modifier.fillMaxSize()) { big = true }
-        if (selected == null) Txt(
-            stringResource(R.string.tap_trip_route), size = 12, color = p.muted,
-            modifier = Modifier.align(Alignment.TopStart).padding(start = 8.dp, top = 8.dp, end = 54.dp).clip(RoundedCornerShape(10.dp)).background(p.card.copy(alpha = 0.88f)).padding(horizontal = 9.dp, vertical = 5.dp),
-        )
+    Box(Modifier.fillMaxWidth().heightIn(min = 290.dp).clip(shape).border(1.dp, p.border, shape)) {
+        DayMap(routes, shown, selected, Modifier.matchParentSize(), hint) { big = true }
         Box(
             Modifier.align(Alignment.TopEnd).padding(8.dp).size(34.dp).clip(CircleShape).background(p.card).border(1.5.dp, p.border, CircleShape)
                 .clickable(role = Role.Button) { big = true },
             contentAlignment = Alignment.Center,
         ) { Icon(Ic.expand, stringResource(R.string.tab_map), tint = p.text, modifier = Modifier.size(18.dp)) }
+        if (askable && !asking) PButton(stringResource(R.string.show_roads), Modifier.align(Alignment.TopStart).padding(8.dp), icon = Ic.map, compact = true) { asking = true }
+        androidx.compose.animation.AnimatedVisibility(
+            askable && asking, Modifier.align(Alignment.BottomCenter),
+            enter = androidx.compose.animation.fadeIn(tween(300)), exit = androidx.compose.animation.fadeOut(tween(300)),
+        ) {
+            RoadsQuestion(
+                no = { asking = false; vm.update { it.copy(dayRoadsAsked = true) } },
+                yes = { asking = false; vm.update { it.copy(dayRoads = true, dayRoadsAsked = true) } },
+            )
+        }
     }
-    if (big) DayMapDialog(routes, shown, selected) { big = false }
+    if (big) DayMapDialog(routes, shown, selected, hint) { big = false }
+    if (ways.any { it.second.isNotEmpty() }) Row(Modifier.padding(start = 4.dp, end = 4.dp, top = 8.dp), verticalAlignment = Alignment.Top) {
+        Icon(Ic.info, null, tint = p.muted, modifier = Modifier.padding(top = 1.dp).size(14.dp))
+        Spacer(Modifier.width(8.dp))
+        Column {
+            Txt(stringResource(if (on) R.string.roads_note else R.string.roads_off_note), size = 12, color = p.muted)
+            if (on && roads.done && routes.any { r -> r.lines.any { !it.road } }) Row(verticalAlignment = Alignment.CenterVertically) {
+                val dots = Color(0xFF8A9099)
+                Canvas(Modifier.width(18.dp).height(3.dp)) {
+                    val r = size.height / 2
+                    for (i in 0..3) drawCircle(dots, r, Offset(r + i * (size.width - 2 * r) / 3, r))
+                }
+                Spacer(Modifier.width(6.dp))
+                Txt(stringResource(R.string.road_legend), size = 12, color = p.muted)
+            }
+        }
+    }
     Spacer(Modifier.height(12.dp))
+}
+
+/** Before the first request: what goes where, and the choice. */
+@Composable
+private fun RoadsQuestion(no: () -> Unit, yes: () -> Unit) {
+    val p = P.c
+    val shape = RoundedCornerShape(14.dp)
+    // Below the round button, above the credit for the map.
+    Column(
+        Modifier.padding(start = 10.dp, end = 10.dp, top = 50.dp, bottom = 24.dp).fillMaxWidth().clip(shape).background(p.card.copy(alpha = 0.95f)).border(1.dp, p.border, shape)
+            .clickable(remember { MutableInteractionSource() }, null) { }.padding(horizontal = 12.dp, vertical = 10.dp),
+    ) {
+        Row(verticalAlignment = Alignment.Top) {
+            Icon(Ic.info, null, tint = p.muted, modifier = Modifier.padding(top = 1.dp).size(14.dp))
+            Spacer(Modifier.width(8.dp))
+            Txt(stringResource(R.string.roads_ask), size = 12, color = p.muted)
+        }
+        Spacer(Modifier.height(9.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            PButton(stringResource(R.string.not_now), Modifier.weight(1f), compact = true, onClick = no)
+            PButton(stringResource(R.string.show_roads), Modifier.weight(1f), icon = Ic.map, accent = p.active, compact = true, onClick = yes)
+        }
+    }
 }
 
 /** Kilometres, trips, energy and cost of the day in one frame. */

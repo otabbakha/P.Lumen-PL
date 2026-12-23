@@ -125,6 +125,16 @@
     <string name="this_week">in dieser Woche</string>
     <string name="whole_day">Ganzer Tag</string>
     <string name="tap_trip_route">Tippe auf eine Fahrt, um ihren Weg zu sehen</string>
+    <string name="not_now">Nicht jetzt</string>
+    <string name="show_roads">Straßen anzeigen</string>
+    <string name="show_roads_sub">Fahrten im Tagesplan folgen den Straßen. Start und Ziel jeder Teilstrecke und deine IP-Adresse gehen an FOSSGIS (OpenStreetMap), jede Teilstrecke nur einmal.</string>
+    <string name="roads_ask">Damit Fahrten den Straßen folgen, gehen Start und Ziel jeder Teilstrecke und deine IP-Adresse an den OpenStreetMap-Routendienst FOSSGIS, jede Teilstrecke nur einmal.</string>
+    <string name="roads_note">Die Routen sind entlang der Straßen von Start bis Ziel berechnet. Dein wirklicher Weg kann abweichen. Ausschalten unter Einstellungen › Karte.</string>
+    <string name="roads_off_note">Gerade Linien zwischen Start und Ziel.</string>
+    <string name="road_calculated">Berechnete Route</string>
+    <string name="road_none">Keine Straßenroute gefunden · gerade Linie</string>
+    <string name="road_nothing">Für diese Fahrt gibt es keine Route</string>
+    <string name="road_legend">keine Route gefunden</string>
     <string name="outside">Außen</string>
     <string name="data_source">Quelle</string>
     <string name="source_log">Anderes Fahrtenbuch</string>

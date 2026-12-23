@@ -11,6 +11,27 @@ object DayPlan {
     fun stations(g: TripGroup): List<Point?> =
         listOf(point(g.first.startLat, g.first.startLon)) + g.trips.map { point(it.endLat, it.endLon) }
 
+    /** One part of a trip between two places; [km] driven, null where a place between them is not known. */
+    data class Leg(val from: Point, val to: Point, val km: Double?)
+
+    /**
+     * The parts of a shown trip between its places, moved onto the [stops] of the day. A part that
+     * ends where it started is none; past an unknown place, one part leads on to the next known one.
+     */
+    fun legs(g: TripGroup, stops: List<Point>): List<Leg> {
+        val at = stations(g).map { p -> p?.let { stopOf(it, stops) } }
+        val out = mutableListOf<Leg>()
+        var from = at.first(); var gap = false
+        g.trips.forEachIndexed { i, t ->
+            val to = at[i + 1]
+            val start = from
+            if (to == null) { gap = true; return@forEachIndexed }
+            if (start != null && start != to) out += Leg(start, to, t.distanceKm.takeIf { !gap })
+            from = to; gap = false
+        }
+        return out
+    }
+
     /** The different places among [points], in their order. */
     fun stops(points: List<Point>): List<Point> {
         val out = mutableListOf<Point>()

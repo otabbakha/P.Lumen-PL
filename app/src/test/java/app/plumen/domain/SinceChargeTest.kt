@@ -58,14 +58,32 @@ class SinceChargeTest {
 
     @Test fun rangeUsesOneKindOfEnergy() {
         // 32 % for 75 km: a full battery lasts 234 km, whatever it seems to hold at rest.
-        assertEquals(45.0, Stats.tripPackKwh(drive, 9000)!!, 1e-9)
+        assertEquals(45.0, Stats.tripPackKwh(drive, 9000, 35.3)!!, 1e-9)
         assertEquals(75.0 / 0.32, Stats.ownRange(drive, 100.0, 35.3, null, 9000)!!.first, 1e-6)
         // Not enough measured trips with levels: as before.
         val few = drive.map { it.copy(startSoc = null, endSoc = null) }
-        assertEquals(null, Stats.tripPackKwh(few, 9000))
+        assertEquals(null, Stats.tripPackKwh(few, 9000, 35.3))
         assertEquals(35.3 / 19.2 * 100, Stats.ownRange(few, 100.0, 35.3, null, 9000)!!.first, 1e-6)
         // A trip without a value spoils the whole stretch between two readings.
-        assertEquals(null, Stats.tripPackKwh(listOf(drive[0].copy(kwh = null), drive[1]), 9000))
+        assertEquals(null, Stats.tripPackKwh(listOf(drive[0].copy(kwh = null), drive[1]), 9000, 35.3))
+    }
+
+    @Test fun movingTheCarDoesNotSpoilTheMeasuredValue() {
+        val moved = drive + Trip(vehicleId = "v", startTs = 7000, endTs = 7060, distanceKm = 0.2)
+        val s = Stats.sinceLastCharge(moved, listOf(full), 48.0, 35.3, 1075.2)
+        assertEquals(19.2, s.kwhPer100!!, 1e-9); assertEquals(false, s.rough)
+        // Too much of the way without a value.
+        assertEquals(true, Stats.sinceLastCharge(drive + moved.last().copy(distanceKm = 8.0), listOf(full), 48.0, 35.3, 1083.0).rough)
+    }
+
+    @Test fun aStretchOverAChargeIsNoBatterySize() {
+        // Short trips without levels hide the charge: 80 % before it, 60 % at the end, 20 kWh used.
+        val over = listOf(
+            Trip(vehicleId = "v", startTs = 100, endTs = 200, distanceKm = 50.0, kwh = 9.0, startSoc = 80.0),
+            Trip(vehicleId = "v", startTs = 300, endTs = 310, distanceKm = 0.5, kwh = 0.1),
+            Trip(vehicleId = "v", startTs = 900, endTs = 990, distanceKm = 60.0, kwh = 10.9, endSoc = 60.0),
+        )
+        assertEquals(45.0, Stats.tripPackKwh(over + drive, 9000, 35.3)!!, 1e-9)
     }
 
     private val day = 86400L
