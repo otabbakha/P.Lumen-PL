@@ -317,6 +317,7 @@
     <string name="pics_loaded">%1$d pictures downloaded</string>
     <string name="pics_loaded_one">1 picture downloaded</string>
     <string name="pics_failed">The pictures couldn\'t be downloaded. You keep the current ones.</string>
+    <string name="pics_refused">The car maker\'s picture server isn\'t delivering any pictures right now. You keep the current ones.</string>
     <string name="logo_fetch">Fetch logo for your brand</string>
     <string name="logo_own">Choose own image</string>
     <string name="est_from_battery">Calculated from the battery level</string>
@@ -633,6 +634,7 @@
     <string name="charge_price_note">Leave empty to let the app set the price.</string>
     <string name="tab_map">Map</string>
     <string name="map_where_to">Where to?</string>
+    <string name="map_to_car">Go to my car</string>
     <string name="map_nearby">Nearby chargers</string>
     <string name="map_nearby_none">No chargers found nearby.</string>
     <string name="map_nearby_failed">Chargers could not be loaded</string>

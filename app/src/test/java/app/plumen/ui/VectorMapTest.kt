@@ -24,6 +24,23 @@ class VectorMapTest {
         themes.values.flatMap { it.jsonObject.values }.forEach { assertTrue(it.jsonPrimitive.content.matches(Regex("#[0-9A-F]{6}"))) }
     }
 
+    @Test fun edgesHaveTheColourOfTheGround() {
+        val themes = Json.parseToJsonElement(colors).jsonObject
+        for (dark in listOf(false, true)) {
+            val land = themes.getValue(if (dark) "dark" else "light").jsonObject.getValue("land").jsonPrimitive.content
+            assertEquals(land, "#%06X".format(mapGround(dark) and 0xFFFFFF))
+        }
+    }
+
+    @Test fun aWayDrawsItselfToItsEnd() {
+        val way = (0..1000).map { MapPoint(it.toDouble(), 0.0) }
+        assertEquals(way, way.first(1f))
+        assertEquals(500.0, way.first(0.5f).last().lat, 0.01)
+        assertEquals(0.0, way.first(0.5f).first().lat, 0.0)
+        assertTrue(way.first(0.99f).size < 402)
+        assertEquals(2, way.take(2).first(0f).size)
+    }
+
     @Test fun theStyleHasThePlacesForLinesAndPins() {
         val s = Json.parseToJsonElement(mapStyle(style, colors, true)).jsonObject
         assertTrue(s.getValue("sources").jsonObject.keys.containsAll(listOf("map", "lines", "pins")))

@@ -65,8 +65,8 @@ data class RemoteInfo(val block: RemoteBlock, val codesToday: Int, val checked: 
 /** The SMS request under Settings › Account connection. [okAt]: elapsed time (ms) of the last one that went through. */
 data class SmsUi(val busy: Boolean = false, val okAt: Long? = null, @StringRes val error: Int? = null)
 
-/** Downloading the car's pictures again. [done]: how many came, 0 = it failed, null = not tried. */
-data class PicturesUi(val busy: Boolean = false, val done: Int? = null)
+/** Downloading the car's pictures again. [done]: how many came, 0 = it failed, null = not tried. [refused]: the server had none of them. */
+data class PicturesUi(val busy: Boolean = false, val done: Int? = null, val refused: Boolean = false)
 
 enum class SetupPhase { IDLE, ACTIVATING, CHECKING, WORKS, FAILED }
 
@@ -760,6 +760,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         _pictures.value = PicturesUi(busy = true)
         val started = System.currentTimeMillis()
         reloadError = null
+        var refused = false
         val done = runCatching {
             withContext(Dispatchers.IO) {
                 val loader = coil.Coil.imageLoader(plumen)
@@ -767,21 +768,31 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 // Past the caches; a failed answer leaves the stored picture as it is.
                 repo.refreshVehicles { list ->
                     val urls = list.firstOrNull { it.id == settings.value.selectedVehicleId }?.pictures.orEmpty()
+                    val failed = mutableListOf<Throwable>()
+                    var lost = false
                     for (u in urls) {
                         val req = coil.request.ImageRequest.Builder(plumen).data(carPictureUrl(u)).size(64)
                             .diskCachePolicy(coil.request.CachePolicy.WRITE_ONLY).memoryCachePolicy(coil.request.CachePolicy.DISABLED).build()
-                        (loader.execute(req) as? coil.request.ErrorResult)?.let { throw it.throwable }
+                        (loader.execute(req) as? coil.request.ErrorResult)?.let {
+                            failed += it.throwable
+                            // Under a new address there is no stored picture to keep.
+                            if (!isStored(carPictureUrl(u))) lost = true
+                        }
                     }
-                    n = urls.size
+                    n = urls.size - failed.size
+                    refused = urls.isNotEmpty() && failed.size == urls.size && failed.all { it is coil.network.HttpException }
+                    if (failed.isNotEmpty()) reloadError = "${failed.size} of ${urls.size} · ${Pictures.reason(failed.first())}"
+                    // Then the cars keep their old addresses, and with them their pictures.
+                    if (lost || n == 0) failed.firstOrNull()?.let { throw it }
                 }
                 if (n > 0) loader.memoryCache?.clear()
                 n
             }
-        }.getOrElse { if (it is kotlinx.coroutines.CancellationException) throw it; reloadError = Pictures.reason(it); 0 }
+        }.getOrElse { if (it is kotlinx.coroutines.CancellationException) throw it; if (reloadError == null) reloadError = Pictures.reason(it); 0 }
         if (done == 0 && reloadError == null) reloadError = "no pictures for this car"
         (700 - (System.currentTimeMillis() - started)).takeIf { it > 0 }?.let { kotlinx.coroutines.delay(it) }
         if (done > 0) CarPictures.version.intValue++
-        _pictures.value = PicturesUi(done = done)
+        _pictures.value = PicturesUi(done = done, refused = done == 0 && refused)
         // Is there a larger picture? Only asked, for the problem report.
         val first = vehicles.value.firstOrNull { it.id == settings.value.selectedVehicleId }?.pictures?.firstOrNull()?.let(::carPictureUrl)
         if (first != null && '?' in first) largePicture = withContext(Dispatchers.IO) { Pictures.tryLarge(first) }
@@ -793,6 +804,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         update { it.copy(chargeImageIndex = index, chargeFlap = flap, chargePortX = c.x, chargePortY = c.y) }
         _toast.value = Toast(R.string.charge_flap_saved, good = true)
     }
+
+    @OptIn(coil.annotation.ExperimentalCoilApi::class)
+    private fun isStored(url: String) = coil.Coil.imageLoader(plumen).diskCache?.openSnapshot(url)?.use { true } == true
 
     /** Width and height of a stored car picture as delivered, for the problem report. */
     @OptIn(coil.annotation.ExperimentalCoilApi::class)

@@ -316,6 +316,7 @@
     <string name="pics_loaded">%1$d Bilder heruntergeladen</string>
     <string name="pics_loaded_one">1 Bild heruntergeladen</string>
     <string name="pics_failed">Die Bilder konnten nicht heruntergeladen werden. Die bisherigen bleiben.</string>
+    <string name="pics_refused">Der Bildserver des Herstellers liefert gerade keine Bilder. Die bisherigen bleiben.</string>
     <string name="logo_fetch">Logo deiner Marke laden</string>
     <string name="logo_own">Eigenes Bild wählen</string>
     <string name="est_from_battery">Aus dem Akkustand berechnet</string>
@@ -632,6 +633,7 @@
     <string name="charge_price_note">Leer lassen, dann setzt die App den Preis.</string>
     <string name="tab_map">Karte</string>
     <string name="map_where_to">Wohin?</string>
+    <string name="map_to_car">Zu meinem Auto</string>
     <string name="map_nearby">Ladestationen in der Nähe</string>
     <string name="map_nearby_none">Keine Ladestationen in der Nähe gefunden.</string>
     <string name="map_nearby_failed">Ladestationen konnten nicht geladen werden</string>

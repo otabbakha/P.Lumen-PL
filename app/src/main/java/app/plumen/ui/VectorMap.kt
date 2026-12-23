@@ -16,7 +16,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.IntSize
@@ -65,9 +64,26 @@ data class MapLine(val points: List<MapPoint>, val color: Int, val width: Float,
 
 /**
  * A picture on the map that keeps its size. [icon] names the [bitmap]: the same name is the same
- * picture. [x] and [y] say which part of it lies on the place, 0.5 being the middle.
+ * picture. [x] and [y] say which part of it lies on the place, 0.5 being the middle; [size] 1 is
+ * its own size.
  */
-class MapPin(val at: MapPoint, val icon: String, val bitmap: Bitmap, val x: Float = 0.5f, val y: Float = 0.5f, val onClick: (() -> Unit)? = null)
+class MapPin(val at: MapPoint, val icon: String, val bitmap: Bitmap, val x: Float = 0.5f, val y: Float = 0.5f, val size: Float = 1f, val onClick: (() -> Unit)? = null)
+
+/** The ground of the map, for edges that set the app's own things apart from it. */
+internal fun mapGround(dark: Boolean) = if (dark) 0xFF15181C.toInt() else 0xFFF3F3F1.toInt()
+
+/** A way in the active colour with an edge, so that it stands out from every road. */
+internal fun wayLines(points: List<MapPoint>, color: Int, edge: Int) = listOf(MapLine(points, edge, 14f), MapLine(points, color, 8f))
+
+/** The first [part] of a way that draws itself. Coarser while it does, so that each step is quick. */
+internal fun List<MapPoint>.first(part: Float): List<MapPoint> {
+    if (part >= 1f || size < 2) return this
+    val end = part.coerceAtLeast(0f) * (size - 1)
+    val whole = end.toInt()
+    val step = size / 400 + 1
+    val a = this[whole]; val b = this[whole + 1]
+    return (0..whole step step).map { this[it] } + MapPoint(a.lat + (b.lat - a.lat) * (end - whole), a.lon + (b.lon - a.lon) * (end - whole))
+}
 
 private var ready = false
 
@@ -127,8 +143,10 @@ private fun offset(p: MapPin, density: Float) = (0.5f - p.x) * p.bitmap.width / 
 private fun pinsJson(pins: List<MapPin>, density: Float) = collection(pins.mapIndexed { i, p ->
     feature("Point", p.at.json()) {
         put("icon", p.icon)
+        // The map multiplies it with the size.
         val (x, y) = offset(p, density)
         putJsonArray("offset") { add(JsonPrimitive(x)); add(JsonPrimitive(y)) }
+        put("size", p.size)
         put("order", i)
     }
 })
@@ -194,19 +212,19 @@ internal fun rememberMapState(): MapState {
 
 /**
  * The map in the app's own colours, drawn from map data and so sharp at any size, with [lines] below
- * and [pins] above its names. Turning and tilting are off. Not [interactive]: it does not move at all.
+ * and [pins] above its names. Turning and tilting are off. [onTap]: a tap beside every pin. Not [interactive]: it does not move at all.
  */
 @Composable
-internal fun VectorMap(state: MapState, lines: List<MapLine>, pins: List<MapPin>, modifier: Modifier = Modifier, interactive: Boolean = true, onLongPress: ((MapPoint) -> Unit)? = null) {
+internal fun VectorMap(state: MapState, lines: List<MapLine>, pins: List<MapPin>, modifier: Modifier = Modifier, interactive: Boolean = true, onLongPress: ((MapPoint) -> Unit)? = null, onTap: (() -> Unit)? = null) {
     val ctx = LocalContext.current
     val dark = P.c.dark
-    val back = P.c.background
     val press = rememberUpdatedState(onLongPress)
+    val miss = rememberUpdatedState(onTap)
     val shown = rememberUpdatedState(pins)
     val view = remember {
         setUp(ctx)
         // As a texture, so that it is clipped and moved with the page around it.
-        MapView(ctx, MapLibreMapOptions.createFromAttributes(ctx).textureMode(true).foregroundLoadColor(back.toArgb())
+        MapView(ctx, MapLibreMapOptions.createFromAttributes(ctx).textureMode(true).foregroundLoadColor(mapGround(dark))
             .logoEnabled(false).attributionEnabled(false).compassEnabled(false)
             .rotateGesturesEnabled(false).tiltGesturesEnabled(false)
             .scrollGesturesEnabled(interactive).zoomGesturesEnabled(interactive).doubleTapGesturesEnabled(interactive).quickZoomGesturesEnabled(interactive)
@@ -223,9 +241,9 @@ internal fun VectorMap(state: MapState, lines: List<MapLine>, pins: List<MapPin>
                 val hit = shown.value.filter { it.onClick != null }.map { pin ->
                     val p = m.projection.toScreenLocation(LatLng(pin.at.lat, pin.at.lon))
                     val (x, y) = offset(pin, state.density)
-                    pin to hypot(p.x + x * state.density - tap.x, p.y + y * state.density - tap.y)
+                    pin to hypot(p.x + x * pin.size * state.density - tap.x, p.y + y * pin.size * state.density - tap.y)
                 }.filter { it.second <= 22 * state.density }.minByOrNull { it.second }
-                hit?.first?.onClick?.invoke()
+                if (hit != null) hit.first.onClick?.invoke() else miss.value?.invoke()
                 hit != null
             }
             state.map = m

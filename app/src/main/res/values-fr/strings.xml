@@ -316,6 +316,7 @@
     <string name="pics_loaded">%1$d images téléchargées</string>
     <string name="pics_loaded_one">1 image téléchargée</string>
     <string name="pics_failed">Les images n\'ont pas pu être téléchargées. Les images actuelles sont conservées.</string>
+    <string name="pics_refused">Le serveur d\'images du constructeur ne fournit aucune image pour le moment. Les images actuelles sont conservées.</string>
     <string name="logo_fetch">Récupérer le logo de votre marque</string>
     <string name="logo_own">Choisir votre propre image</string>
     <string name="est_from_battery">Calculé à partir du niveau de batterie</string>
@@ -632,6 +633,7 @@
     <string name="charge_price_note">Laissez vide pour que l\'application fixe le prix.</string>
     <string name="tab_map">Carte</string>
     <string name="map_where_to">Où allez-vous ?</string>
+    <string name="map_to_car">Aller à ma voiture</string>
     <string name="map_nearby">Bornes à proximité</string>
     <string name="map_nearby_none">Aucune borne trouvée à proximité.</string>
     <string name="map_nearby_failed">Impossible de charger les bornes</string>
