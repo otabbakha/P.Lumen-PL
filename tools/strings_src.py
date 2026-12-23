@@ -4,6 +4,9 @@ S = {
 "tab_vehicle": ("Vehicle", "Auto"),
 "tab_stats": ("Statistics", "Statistik"),
 "tab_trips": ("Trips", "Fahrten"),
+"trip_word": ("Trip", "Fahrt"),
+"one_stop": ("1 stop", "1 Zwischenstopp"),
+"n_stops": ("%1$d stops", "%1$d Zwischenstopps"),
 "tab_settings": ("Settings", "Einstellungen"),
 "unofficial": ('Unofficial app. Not affiliated with, endorsed by or connected to Stellantis or its brands (Peugeot, Citroën, DS, Opel, Vauxhall). All trademarks belong to their respective owners.', 'Inoffizielle App. Nicht mit Stellantis oder seinen Marken (Peugeot, Citroën, DS, Opel, Vauxhall) verbunden und nicht von ihnen unterstützt. Alle Marken gehören ihren jeweiligen Inhabern.'),
 # vehicle

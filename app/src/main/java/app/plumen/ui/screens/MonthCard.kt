@@ -90,7 +90,7 @@ internal fun MonthCard(month: YearMonth, groups: List<TripGroup>, st: PeriodStat
             Spacer(Modifier.height(16.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 val (use, unit) = consumption(st)
-                Tile(Ic.trips, stringResource(R.string.tab_trips), groups.size.toString(), null, Modifier.weight(1f))
+                Tile(Ic.trips, tripsLabel(groups.size), groups.size.toString(), null, Modifier.weight(1f))
                 Tile(Ic.average, unit, use, null, Modifier.weight(1f))
                 Tile(Ic.euro, stringResource(R.string.cost), if (st.hasCost) Fmt.n(st.cost, 2) else "–", "€".takeIf { st.hasCost }, Modifier.weight(1f))
             }

@@ -474,7 +474,7 @@ private fun WeekNumbers(st: app.plumen.domain.PeriodStats, trips: Int) {
         }
         Column(Modifier.weight(1.25f).drawBehind { drawLine(line, androidx.compose.ui.geometry.Offset.Zero, androidx.compose.ui.geometry.Offset(0f, size.height), 1.dp.toPx()) }.padding(start = 10.dp)) {
             val (use, unit) = consumption(st)
-            WeekValue(Ic.trips, trips.toString(), stringResource(R.string.tab_trips))
+            WeekValue(Ic.trips, trips.toString(), tripsLabel(trips))
             Box(Modifier.fillMaxWidth().padding(start = 26.dp).height(1.dp).background(line))
             WeekValue(Ic.average, use, unit)
             Box(Modifier.fillMaxWidth().padding(start = 26.dp).height(1.dp).background(line))

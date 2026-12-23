@@ -4,6 +4,9 @@
     <string name="tab_vehicle">Auto</string>
     <string name="tab_stats">Statistik</string>
     <string name="tab_trips">Fahrten</string>
+    <string name="trip_word">Fahrt</string>
+    <string name="one_stop">1 Zwischenstopp</string>
+    <string name="n_stops">%1$d Zwischenstopps</string>
     <string name="tab_settings">Einstellungen</string>
     <string name="unofficial">Inoffizielle App. Nicht mit Stellantis oder seinen Marken (Peugeot, Citroën, DS, Opel, Vauxhall) verbunden und nicht von ihnen unterstützt. Alle Marken gehören ihren jeweiligen Inhabern.</string>
     <string name="switch_vehicle">Fahrzeug wechseln</string>

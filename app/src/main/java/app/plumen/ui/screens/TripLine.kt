@@ -105,7 +105,7 @@ internal fun TripLine(g: TripGroup, places: List<MyPlace>, history: List<Trip>, 
                     color = p.muted, fontSize = 12.sp, lineHeight = 17.sp, textAlign = TextAlign.End,
                 )
             }
-            if (chain) Txt(tripsText(g.count), size = 12, color = p.muted, maxLines = 1)
+            if (chain) Txt(stopsText(g.count - 1), size = 12, color = p.muted, maxLines = 1)
             if (g.category != TripCategory.PRIVATE) Txt(categoryLabel(g.category), size = 12, color = p.muted, maxLines = 1)
         }
     }

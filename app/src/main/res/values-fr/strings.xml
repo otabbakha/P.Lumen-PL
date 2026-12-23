@@ -4,6 +4,9 @@
     <string name="tab_vehicle">Véhicule</string>
     <string name="tab_stats">Statistiques</string>
     <string name="tab_trips">Trajets</string>
+    <string name="trip_word">Trajet</string>
+    <string name="one_stop">1 arrêt</string>
+    <string name="n_stops">%1$d arrêts</string>
     <string name="tab_settings">Réglages</string>
     <string name="unofficial">Application non officielle. Elle n\'est ni affiliée à Stellantis ou à ses marques (Peugeot, Citroën, DS, Opel, Vauxhall), ni approuvée par eux. Toutes les marques appartiennent à leurs propriétaires respectifs.</string>
     <string name="switch_vehicle">Changer de véhicule</string>
