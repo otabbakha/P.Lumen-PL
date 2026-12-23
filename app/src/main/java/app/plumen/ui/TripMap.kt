@@ -1,11 +1,13 @@
 package app.plumen.ui
 
 import android.content.Context
+import android.content.Intent
 import android.graphics.Canvas
 import android.graphics.DashPathEffect
 import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.drawable.GradientDrawable
+import android.net.Uri
 import android.text.TextPaint
 import android.text.TextUtils
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -17,6 +19,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -36,11 +39,14 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import app.plumen.BuildConfig
+import app.plumen.R
 import app.plumen.domain.DayPlan
 import org.osmdroid.config.Configuration
 import org.osmdroid.tileprovider.tilesource.TileSourceFactory
@@ -240,14 +246,24 @@ fun DayMap(routes: List<DayRoute>, stops: List<DayStop>, selected: Long?, modifi
                 hint, size = 11, color = p.muted,
                 modifier = Modifier.padding(start = 8.dp, end = 8.dp, bottom = 2.dp).clip(RoundedCornerShape(8.dp)).background(p.card.copy(alpha = 0.88f)).padding(horizontal = 8.dp, vertical = 4.dp),
             )
-            // Required credit for the map data.
-            androidx.compose.material3.Text(
-                "© OpenStreetMap contributors", fontSize = androidx.compose.ui.unit.TextUnit(9f, androidx.compose.ui.unit.TextUnitType.Sp),
-                color = Color(0xFF5D636D),
-                modifier = Modifier.align(Alignment.End).padding(4.dp).clip(RoundedCornerShape(4.dp))
-                    .background(Color.White.copy(alpha = 0.75f)).padding(horizontal = 4.dp, vertical = 1.dp),
-            )
+            MapCredit(Modifier.align(Alignment.End).padding(4.dp), links = interactive)
         }
+    }
+}
+
+/**
+ * Required credit for the map data. With [links] it opens the licence page, and "Fix the map" the
+ * page to report a mistake; both are asked for by the OpenStreetMap services. No position is sent.
+ */
+@Composable
+internal fun MapCredit(modifier: Modifier = Modifier, links: Boolean = true) {
+    val ctx = LocalContext.current
+    val ink = Color(0xFF4A505A)
+    fun open(url: String) { runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } }
+    Row(modifier.clip(RoundedCornerShape(4.dp)).background(Color.White.copy(alpha = 0.75f))) {
+        val space = if (links) Modifier.padding(horizontal = 6.dp, vertical = 6.dp) else Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
+        Txt("© OpenStreetMap", size = 9, color = ink, maxLines = 1, modifier = (if (links) Modifier.clickable(role = Role.Button) { open("https://www.openstreetmap.org/copyright") } else Modifier).then(space))
+        if (links) Txt(stringResource(R.string.fix_map), size = 9, color = ink, maxLines = 1, modifier = Modifier.clickable(role = Role.Button) { open("https://www.openstreetmap.org/fixthemap") }.then(space))
     }
 }
 

@@ -127,6 +127,7 @@
     <string name="whole_day">Whole day</string>
     <string name="tap_trip_route">Tap a trip to show its route</string>
     <string name="not_now">Not now</string>
+    <string name="fix_map">Fix the map</string>
     <string name="show_roads">Show roads</string>
     <string name="show_roads_sub">Trips in the day plan follow the roads. Start and destination of each leg and your IP address go to FOSSGIS (OpenStreetMap), each leg only once.</string>
     <string name="roads_ask">To draw trips along the roads, start and destination of each leg and your IP address go to the OpenStreetMap routing service FOSSGIS, each leg only once.</string>

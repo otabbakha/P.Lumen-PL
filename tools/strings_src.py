@@ -129,6 +129,7 @@ S = {
 "whole_day": ("Whole day", "Ganzer Tag"),
 "tap_trip_route": ("Tap a trip to show its route", "Tippe auf eine Fahrt, um ihren Weg zu sehen"),
 "not_now": ("Not now", "Nicht jetzt"),
+"fix_map": ("Fix the map", "Karte verbessern"),
 "show_roads": ("Show roads", "Straßen anzeigen"),
 "show_roads_sub": ("Trips in the day plan follow the roads. Start and destination of each leg and your IP address go to FOSSGIS (OpenStreetMap), each leg only once.", "Fahrten im Tagesplan folgen den Straßen. Start und Ziel jeder Teilstrecke und deine IP-Adresse gehen an FOSSGIS (OpenStreetMap), jede Teilstrecke nur einmal."),
 "roads_ask": ("To draw trips along the roads, start and destination of each leg and your IP address go to the OpenStreetMap routing service FOSSGIS, each leg only once.", "Damit Fahrten den Straßen folgen, gehen Start und Ziel jeder Teilstrecke und deine IP-Adresse an den OpenStreetMap-Routendienst FOSSGIS, jede Teilstrecke nur einmal."),

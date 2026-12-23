@@ -126,6 +126,7 @@
     <string name="whole_day">Toute la journée</string>
     <string name="tap_trip_route">Touchez un trajet pour voir son parcours</string>
     <string name="not_now">Pas maintenant</string>
+    <string name="fix_map">Corriger la carte</string>
     <string name="show_roads">Suivre les routes</string>
     <string name="show_roads_sub">Dans le plan de la journée, les trajets suivent les routes. Le départ et l\'arrivée de chaque étape ainsi que votre adresse IP sont transmis à FOSSGIS (OpenStreetMap), une seule fois par étape.</string>
     <string name="roads_ask">Pour tracer les trajets le long des routes, le départ et l\'arrivée de chaque étape ainsi que votre adresse IP sont transmis à FOSSGIS, le service d\'itinéraires d\'OpenStreetMap, une seule fois par étape.</string>

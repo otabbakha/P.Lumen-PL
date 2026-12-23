@@ -119,6 +119,7 @@ FR = {
 'whole_day': 'Toute la journée',
 'tap_trip_route': 'Touchez un trajet pour voir son parcours',
 'not_now': 'Pas maintenant',
+'fix_map': 'Corriger la carte',
 'show_roads': 'Suivre les routes',
 'show_roads_sub': "Dans le plan de la journée, les trajets suivent les routes. Le départ et l'arrivée de chaque étape ainsi que votre adresse IP sont transmis à FOSSGIS (OpenStreetMap), une seule fois par étape.",
 'roads_ask': "Pour tracer les trajets le long des routes, le départ et l'arrivée de chaque étape ainsi que votre adresse IP sont transmis à FOSSGIS, le service d'itinéraires d'OpenStreetMap, une seule fois par étape.",

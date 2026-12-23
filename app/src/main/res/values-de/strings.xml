@@ -126,6 +126,7 @@
     <string name="whole_day">Ganzer Tag</string>
     <string name="tap_trip_route">Tippe auf eine Fahrt, um ihren Weg zu sehen</string>
     <string name="not_now">Nicht jetzt</string>
+    <string name="fix_map">Karte verbessern</string>
     <string name="show_roads">Straßen anzeigen</string>
     <string name="show_roads_sub">Fahrten im Tagesplan folgen den Straßen. Start und Ziel jeder Teilstrecke und deine IP-Adresse gehen an FOSSGIS (OpenStreetMap), jede Teilstrecke nur einmal.</string>
     <string name="roads_ask">Damit Fahrten den Straßen folgen, gehen Start und Ziel jeder Teilstrecke und deine IP-Adresse an den OpenStreetMap-Routendienst FOSSGIS, jede Teilstrecke nur einmal.</string>

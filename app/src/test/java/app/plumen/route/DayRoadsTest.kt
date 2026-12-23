@@ -3,6 +3,7 @@ package app.plumen.route
 import app.plumen.domain.DayPlan
 import app.plumen.domain.DayPlan.Point
 import app.plumen.route.DayRoads.Way
+import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -56,6 +57,19 @@ class DayRoadsTest {
         answer = emptyList()
         assertEquals(emptyList<Way>(), store.ways(leg)); assertEquals(emptyList<Way>(), store.ways(leg))
         assertEquals(2, asked)
+    }
+
+    @Test fun keptLegsDoNotWaitForASlowService() = runBlocking {
+        val answer = kotlinx.coroutines.CompletableDeferred<List<Way>>()
+        var wait = false
+        val store = DayRoads.Store(folder.root.resolve("roads")) { _, _ -> if (wait) answer.await() else ways }
+        store.ways(leg)
+        wait = true
+        val back = DayPlan.Leg(b, a, 30.0)
+        val slow = async(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) { store.ways(back) }
+        assertEquals(ways, kotlinx.coroutines.withTimeout(5000) { store.ways(leg) })
+        answer.complete(emptyList())
+        assertEquals(emptyList<Way>(), slow.await()); assertEquals(emptyList<Way>(), store.known(back))
     }
 
     @Test fun readsTheAnswerWithItsAlternatives() {

@@ -267,11 +267,7 @@ fun MapScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.flow
         }
 
         // OSM credit, required for the map data.
-        Txt(
-            "© OpenStreetMap", size = 9, color = Color(0xFF5D636D),
-            modifier = Modifier.align(Alignment.TopEnd).padding(top = if (showChips) 118.dp else 72.dp, end = 12.dp).clip(RoundedCornerShape(4.dp))
-                .background(Color.White.copy(alpha = 0.75f)).padding(horizontal = 4.dp, vertical = 1.dp),
-        )
+        app.plumen.ui.MapCredit(Modifier.align(Alignment.TopEnd).padding(top = if (showChips) 118.dp else 72.dp, end = 12.dp))
 
         BoxWithConstraints(Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding().padding(bottom = BottomBarHeight + 10.dp, start = 12.dp, end = 12.dp)) {
             val maxPanel = maxHeight * 0.62f
