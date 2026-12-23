@@ -159,12 +159,21 @@ class ChargeGuardTest {
     }
 
     @Test fun ownDelayedChargingComesBack() {
-        val r = ChargeGuard.Restore(now = t0, connected = false, samePlugIn = true, delayed = false, soc = 91.0, limit = 90)
-        // Unplugged.
+        val r = ChargeGuard.Restore(now = t0, connected = false, driven = true, newPlugIn = false, delayed = false, soc = 91.0, limit = 90)
+        // Driven away.
         assertTrue(ChargeGuard.restoreNow(r))
-        // Still the same plug-in: the limit holds.
-        assertFalse(ChargeGuard.restoreNow(r.copy(connected = true)))
-        val again = r.copy(connected = true, samePlugIn = false)
+        // Not driven since the stop: the limit holds, whatever the car says about the cable.
+        assertFalse(ChargeGuard.restoreNow(r.copy(driven = false)))
+        assertFalse(ChargeGuard.restoreNow(r.copy(driven = false, connected = true, soc = 60.0)))
+        assertFalse(ChargeGuard.restoreNow(r.copy(driven = false, delayed = true)))
+        // Plugged in again without a drive: clearly below the limit it may charge, at the limit it may not.
+        val replug = r.copy(driven = false, connected = true, newPlugIn = true)
+        assertTrue(ChargeGuard.restoreNow(replug.copy(soc = 80.0)))
+        assertTrue(ChargeGuard.restoreNow(replug.copy(limit = 0)))
+        assertFalse(ChargeGuard.restoreNow(replug.copy(soc = 89.0)))
+        assertFalse(ChargeGuard.restoreNow(replug.copy(soc = 89.0, delayed = true)))
+        assertFalse(ChargeGuard.restoreNow(replug.copy(soc = 60.0, connected = false)))
+        val again = r.copy(connected = true)
         // Plugged in anew below the limit; at the limit, "charge now" would go past it.
         assertTrue(ChargeGuard.restoreNow(again.copy(soc = 60.0)))
         assertFalse(ChargeGuard.restoreNow(again))
@@ -175,6 +184,40 @@ class ChargeGuardTest {
         assertFalse(ChargeGuard.restoreNow(r.copy(tries = 5)))
         assertFalse(ChargeGuard.restoreNow(again.copy(soc = 60.0, tries = 5)))
         assertTrue(ChargeGuard.restoreNow(again.copy(soc = 60.0, tries = 4)))
+    }
+
+    @Test fun aHeldCarWithoutTheCableIsAskedOnceAnHour() {
+        val stop = t0 - 2 * 3600
+        assertTrue(ChargeGuard.wakeHeld(t0, reportedAt = t0 - 3300, lastWake = t0 - 3400, heldSince = stop))
+        assertFalse(ChargeGuard.wakeHeld(t0, reportedAt = t0 - 600, lastWake = t0 - 3400, heldSince = stop))
+        // It does not answer: not more often than every hour, and not for longer than six hours.
+        assertFalse(ChargeGuard.wakeHeld(t0, reportedAt = t0 - 7000, lastWake = t0 - 600, heldSince = stop))
+        assertFalse(ChargeGuard.wakeHeld(t0, reportedAt = t0 - 7000, lastWake = t0 - 7000, heldSince = t0 - 6 * 3600))
+    }
+
+    @Test fun anOldLevelIsNotAFreshReport() {
+        val s = VehicleStatus(fetchedAt = t0, updatedAt = t0, energyAt = t0 - 1678, charging = true, soc = 70.0)
+        assertEquals(t0 - 1678, s.levelAt)
+        assertEquals(t0, s.copy(energyAt = t0 - 30).levelAt)
+        assertEquals(t0, s.copy(charging = false).levelAt)
+        assertEquals(t0, s.copy(energyAt = t0 - 5 * 3600).levelAt)
+        assertEquals(t0, s.copy(energyAt = null).levelAt)
+    }
+
+    @Test fun onlyDrivingCountsAsUnplugged() {
+        assertEquals(false, ChargeGuard.driven(12000.0, 12000.0, moving = false))
+        assertEquals(false, ChargeGuard.driven(12000.0, 12000.3, moving = false))
+        assertEquals(true, ChargeGuard.driven(12000.0, 12000.8, moving = false))
+        assertEquals(true, ChargeGuard.driven(12000.0, 12000.0, moving = true))
+        assertEquals(null, ChargeGuard.driven(null, 12000.0, moving = false))
+        assertEquals(null, ChargeGuard.driven(12000.0, null, moving = false))
+    }
+
+    @Test fun heldCarIsLookedAtMoreOftenWithoutTheCable() {
+        // Stopped an hour ago, last driven yesterday: still watched, every ten minutes.
+        assertEquals(t0 + 600, ChargeGuard.parkedCheck(t0, t0 - 20 * 3600, heldSince = t0 - 3600))
+        assertEquals(null, ChargeGuard.parkedCheck(t0, t0 - 20 * 3600, heldSince = t0 - 13 * 3600))
+        assertEquals(t0 + 1800, ChargeGuard.parkedCheck(t0, t0 - 3600))
     }
 
     @Test fun nothingToRestoreWhenTheCarShowsIt() {

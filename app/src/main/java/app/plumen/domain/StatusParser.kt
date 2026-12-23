@@ -93,6 +93,7 @@ object StatusParser {
             soh = soh(battery),
             energyNowKwh = kwh("residual"),
             energyCapacityKwh = kwh("capacity"),
+            energyAt = batteryLoad(j)?.at,
             kwhCorrected = corrected,
             battery12v = j.obj("battery").num("voltage"),
             preconditioning = ac.str("status") in setOf("Enabled", "Running", "On"),
