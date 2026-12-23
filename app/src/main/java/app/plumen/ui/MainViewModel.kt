@@ -1,5 +1,7 @@
 package app.plumen.ui
 
+import app.plumen.domain.TripEnds
+import kotlinx.coroutines.flow.flowOn
 import android.app.Application
 import android.net.Uri
 import androidx.annotation.StringRes
@@ -140,7 +142,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private val vehicleId = settings.map { it.selectedVehicleId }.distinctUntilChanged()
 
-    val trips: StateFlow<List<Trip>> = vehicleId.flatMapLatest { repo.db.trips().observe(it) }
+    /** The trips as they are saved. */
+    private val savedTrips: StateFlow<List<Trip>> = vehicleId.flatMapLatest { repo.db.trips().observe(it) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    private fun parked(s: app.plumen.domain.VehicleStatus?) = s?.latitude?.let { la -> s.longitude?.let { lo -> TripEnds.Parked(la, lo, s.altitude, s.positionAt, s.odometerKm) } }
+    /** The trips to show, with the places where they really ended; never to be saved. */
+    val trips: StateFlow<List<Trip>> = kotlinx.coroutines.flow.combine(savedTrips, status.map { parked(it) }.distinctUntilChanged()) { list, at -> TripEnds.resolve(list, at) }
+        .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
     val tripEnergy: StateFlow<TripEnergy> = repo.tripEnergy.distinctUntilChanged()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), TripEnergy(null, 0))
@@ -514,7 +522,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val _recalculated = MutableStateFlow<Int?>(null)
     val recalculated = _recalculated.asStateFlow()
 
-    private suspend fun recalcPlan() = withContext(Dispatchers.Default) { app.plumen.domain.TripRecalc.plan(trips.value, tripEnergy.value, repo.nominalKwh) }
+    private suspend fun recalcPlan() = withContext(Dispatchers.Default) { app.plumen.domain.TripRecalc.plan(savedTrips.value, tripEnergy.value, repo.nominalKwh) }
 
     /** Shows what would change. Nothing is changed yet. */
     fun startRecalc() {
@@ -595,6 +603,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             app.plumen.domain.TripRawLog.summary(trips).forEachIndexed { i, l -> appendLine("Trip ${i + 1}: $l") }
             // Whether start and end can be right: distances between them, no places.
             app.plumen.domain.TripRawLog.placeCheck(trips).forEachIndexed { i, l -> appendLine("Trip ${i + 1} places: $l") }
+            // What the shown ends come from, and how the car's position relates to the last trip.
+            runCatching {
+                val all = kotlinx.coroutines.runBlocking { repo.db.trips().all(st.selectedVehicleId) }
+                val from = TripEnds.sources(all, parked(s)).values.groupingBy { it.first }.eachCount()
+                val after = all.maxByOrNull { it.startTs }?.let { t -> s?.positionAt?.let { "${(it - t.endTs) / 60} min after the last trip" } } ?: "no time"
+                appendLine("Trip ends: " + TripEnds.Source.entries.joinToString(" · ") { "${it.name.lowercase().replace('_', ' ')} ${from[it] ?: 0}" } + " · position $after")
+            }
             // The battery's energy values as reported, to check capacity, health and correction.
             val soc = runCatching { kotlinx.coroutines.runBlocking { repo.kv("${app.plumen.domain.SocLog.KEY}:${st.selectedVehicleId}") } }.getOrNull()
             app.plumen.domain.SocLog.summary(app.plumen.domain.SocLog.decode(soc)).forEachIndexed { i, l -> appendLine("Battery ${i + 1}: $l") }

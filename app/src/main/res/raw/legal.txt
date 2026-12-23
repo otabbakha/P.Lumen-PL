@@ -43,10 +43,10 @@ Services the app contacts:
 
 Every request also reveals your device's IP address to that service, as with any internet connection. Each service handles data under its own privacy policy.
 
-Backups and problem reports. A backup file is created only when you choose to, and saved where you choose. It never contains your sign-in, PIN or tokens. A problem report opens your own email or messaging app; you decide whether to send it. It contains the app version, phone and car model and the error log, but no VIN, location or account data. If Android backup is turned on in your phone's settings, Android may also back up app data to your Google account.
+Backups and problem reports. A backup file is created only when you choose to, and saved where you choose. It never contains your sign-in, PIN or tokens. A problem report opens your own email app, addressed to the developer; nothing is sent until you tap Send there. It contains what you wrote and, unless you leave it out, the app version, phone and car model, technical values of your car and the app log of the last 7 days, but no VIN, location or account data. The developer then also sees your email address, and uses it and the report only to look into the problem and to answer you. If Android backup is turned on in your phone's settings, Android may also back up app data to your Google account.
 
 App lock. The app lock uses Android's own fingerprint, face or PIN unlock. P.Lumen never sees or stores your biometric data.
 
-Your rights. Because the developer does not receive your data, there is nothing stored with the developer to access or delete. For data held by Stellantis or the services above, contact them directly.
+Your rights. The developer receives no data from the app, except the problem reports you send. Write to the address below to have a report and your email address deleted. For data held by Stellantis or the services above, contact them directly.
 
 Contact. Omar Tabbakha, omar.tabbakha@proton.me.

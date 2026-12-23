@@ -82,7 +82,12 @@ internal fun TripLine(g: TripGroup, places: List<MyPlace>, history: List<Trip>, 
                 val last = i == names.lastIndex
                 Station(
                     time = if (i == 0) Fmt.time(g.startTs) else if (chain) Fmt.time(g.trips[i - 1].endTs) else "",
-                    name = name ?: if (i == 0) stringResource(R.string.start) else if (last) stringResource(R.string.destination) else "–",
+                    name = name ?: when {
+                        i > 0 && stations[i] == null -> stringResource(R.string.place_unknown)
+                        i == 0 -> stringResource(R.string.start)
+                        last -> stringResource(R.string.destination)
+                        else -> "–"
+                    },
                     number = (i + 1).takeIf { chain }, first = i == 0, last = last,
                     leg = if (chain && !last) legText(g.trips[i]) else null,
                     line = if (chain && i == names.lastIndex - 1) p.active else p.muted.copy(alpha = 0.35f),
@@ -105,7 +110,7 @@ internal fun TripLine(g: TripGroup, places: List<MyPlace>, history: List<Trip>, 
                     color = p.muted, fontSize = 12.sp, lineHeight = 17.sp, textAlign = TextAlign.End,
                 )
             }
-            if (chain) Txt(tripsText(g.count), size = 12, color = p.muted, maxLines = 1)
+            if (chain) Txt(stopsText(g.count - 1), size = 12, color = p.muted, maxLines = 1)
             if (g.category != TripCategory.PRIVATE) Txt(categoryLabel(g.category), size = 12, color = p.muted, maxLines = 1)
         }
     }

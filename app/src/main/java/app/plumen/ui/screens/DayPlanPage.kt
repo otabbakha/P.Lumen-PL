@@ -145,7 +145,7 @@ private fun DayNumbers(st: PeriodStats, trips: Int) {
         else -> Fmt.n(st.fuelL, 1) to "L"
     }
     val all = listOf(
-        Fmt.n(st.distanceKm) to "km", trips.toString() to stringResource(R.string.tab_trips), used,
+        Fmt.n(st.distanceKm) to "km", trips.toString() to tripsLabel(trips), used,
         (if (st.hasCost) Fmt.approx(st.kwhEstimated, Fmt.euro(st.cost)) else "–") to stringResource(R.string.cost),
     )
     Row(Modifier.fillMaxWidth().border(1.5.dp, line, RoundedCornerShape(16.dp)).padding(vertical = 10.dp)) {

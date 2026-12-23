@@ -143,3 +143,11 @@ internal fun chargesText(n: Int) = if (n == 1) stringResource(R.string.one_charg
 
 @Composable
 internal fun tripsText(n: Int) = if (n == 1) stringResource(R.string.one_trip) else stringResource(R.string.n_trips, n)
+
+/** The word below or behind a number of trips. */
+@Composable
+internal fun tripsLabel(n: Int) = stringResource(if (n == 1) R.string.trip_word else R.string.tab_trips)
+
+/** Stops on the way of trips that are shown as one. */
+@Composable
+internal fun stopsText(n: Int) = if (n == 1) stringResource(R.string.one_stop) else stringResource(R.string.n_stops, n)

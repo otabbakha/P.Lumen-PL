@@ -693,10 +693,14 @@ fun Field(
     secret: Boolean = false, number: Boolean = false, singleLine: Boolean = true, enabled: Boolean = true,
     /** Shows a search key on the keyboard and a magnifier at the end; both call this. */
     onSearch: (() -> Unit)? = null,
+    minLines: Int = 1,
+    /** [label] stands inside the empty field only, as an example of what to write. */
+    hint: Boolean = false,
 ) {
     val p = P.c
     OutlinedTextField(
-        value, onChange, label = { Text(label) }, singleLine = singleLine, enabled = enabled,
+        value, onChange, label = if (hint) null else ({ Text(label) }), placeholder = if (hint) ({ Text(label, color = p.dim) }) else null,
+        minLines = minLines, singleLine = singleLine, enabled = enabled,
         modifier = modifier.fillMaxWidth().alpha(if (enabled) 1f else 0.55f),
         visualTransformation = if (secret) PasswordVisualTransformation() else VisualTransformation.None,
         keyboardOptions = KeyboardOptions(
