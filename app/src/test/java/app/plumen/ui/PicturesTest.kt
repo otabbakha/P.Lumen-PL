@@ -6,7 +6,6 @@ import coil.request.CachePolicy
 import coil.request.ErrorResult
 import coil.request.ImageRequest
 import coil.request.SuccessResult
-import com.sun.net.httpserver.HttpServer
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -18,7 +17,9 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import java.io.ByteArrayOutputStream
-import java.net.InetSocketAddress
+import java.net.InetAddress
+import java.net.ServerSocket
+import kotlin.concurrent.thread
 
 /** The app's own loader against a small server on this machine. */
 @RunWith(RobolectricTestRunner::class)
@@ -27,27 +28,30 @@ class PicturesTest {
     private val ctx: Context get() = RuntimeEnvironment.getApplication()
     @Volatile private var refuse = false
     @Volatile private var agent: String? = null
-    private lateinit var server: HttpServer
-    private val url get() = "http://127.0.0.1:${server.address.port}/V3DImage.ashx?view=1"
+    private lateinit var server: ServerSocket
+    private val url get() = "http://127.0.0.1:${server.localPort}/V3DImage.ashx?view=1"
 
     @Before fun start() {
         val png = ByteArrayOutputStream().also { Bitmap.createBitmap(60, 36, Bitmap.Config.ARGB_8888).compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
-        server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0).apply {
-            createContext("/") { x ->
-                agent = x.requestHeaders.getFirst("User-Agent")
-                if (refuse) x.sendResponseHeaders(404, -1) else {
-                    x.responseHeaders.add("Content-Type", "image/png")
-                    x.responseHeaders.add("Cache-Control", "max-age=0, must-revalidate")
-                    x.sendResponseHeaders(200, png.size.toLong())
-                    x.responseBody.write(png)
+        server = ServerSocket(0, 10, InetAddress.getByName("127.0.0.1"))
+        thread(isDaemon = true) {
+            while (!server.isClosed) runCatching {
+                server.accept().use { c ->
+                    val head = c.getInputStream().bufferedReader().let { r -> generateSequence { r.readLine()?.takeIf(String::isNotEmpty) }.toList() }
+                    agent = head.firstOrNull { it.startsWith("User-Agent:", ignoreCase = true) }?.substringAfter(':')?.trim()
+                    val out = c.getOutputStream()
+                    if (refuse) out.write("HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".toByteArray())
+                    else {
+                        out.write("HTTP/1.1 200 OK\r\nContent-Type: image/png\r\nCache-Control: max-age=0, must-revalidate\r\nContent-Length: ${png.size}\r\nConnection: close\r\n\r\n".toByteArray())
+                        out.write(png)
+                    }
+                    out.flush()
                 }
-                x.close()
             }
-            start()
         }
     }
 
-    @After fun stop() = server.stop(0)
+    @After fun stop() = server.close()
 
     private fun request(fresh: Boolean = false) = ImageRequest.Builder(ctx).data(carPictureUrl(url)).allowHardware(false).size(64)
         .memoryCachePolicy(CachePolicy.DISABLED)
