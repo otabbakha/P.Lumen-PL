@@ -192,7 +192,8 @@
     <string name="notify_service">Entretien</string>
     <string name="notify_service_sub">Entretien prévu dans moins de 1 000 km ou 30 jours</string>
     <string name="battery_optimisation">Optimisation de la batterie</string>
-    <string name="battery_optimisation_sub">Autorisez P.Lumen à fonctionner en arrière-plan. Sinon, votre téléphone peut retarder les vérifications la nuit et la limite de charge n\'est pas fiable.</string>
+    <string name="battery_opt_off">Désactivée · vérifie aussi la nuit</string>
+    <string name="battery_opt_on">Activée · limite de charge peu fiable</string>
     <string name="language">Langue</string>
     <string name="run_setup_again">Relancer la configuration</string>
     <string name="design">Apparence</string>
@@ -461,7 +462,8 @@
     <string name="widget_small_desc">Batterie, autonomie et jauge</string>
     <string name="widget_large_desc">État, fin de recharge, boutons de climatisation et de recharge</string>
     <string name="support">Soutenir le projet</string>
-    <string name="support_text">P.Lumen est gratuit et sans publicité. Si l\'application vous plaît, un café fait toujours plaisir.</string>
+    <string name="support_sub">Gratuite et sans publicité · offrez-moi un café</string>
+    <string name="support_text">P.Lumen est gratuite et sans publicité. Si l\'application vous plaît, un café fait toujours plaisir.</string>
     <string name="support_button">M\'offrir un café</string>
     <string name="report_problem">Signaler un problème</string>
     <string name="report_problem_sub">Envoie la version de l\'application, le modèle du téléphone et de la voiture, ainsi que le journal d\'erreurs. Ni VIN, ni position, ni données de compte.</string>
@@ -512,7 +514,7 @@
     <string name="setup_charging_sub">Choisissez l\'image affichée lorsque votre voiture est branchée, puis touchez la trappe de recharge.</string>
     <string name="setup_price_note">Sert à calculer le coût des recharges. Les tarifs heures creuses et les prix dynamiques se règlent dans les réglages.</string>
     <string name="setup_done_title">Tout est prêt</string>
-    <string name="setup_done_sub">P.Lumen est prêt. Sur l\'écran Véhicule, tirez vers le bas pour actualiser à tout moment.</string>
+    <string name="setup_done_sub">P.Lumen est prête. Sur l\'écran Véhicule, tirez vers le bas pour actualiser à tout moment.</string>
     <string name="setup_sum_car">Voiture</string>
     <string name="setup_sum_remote">Contrôle à distance</string>
     <string name="setup_later">À configurer plus tard dans les réglages</string>
@@ -721,7 +723,7 @@
     <string name="set_connection_sub">Contrôle à distance : %1$s</string>
     <string name="set_security_backup">Sécurité et sauvegarde</string>
     <string name="set_app_sub">Langue, apparence, Android Auto</string>
-    <string name="set_about_sub">Version, mises à jour, assistance</string>
+    <string name="set_about_sub">Version, mises à jour</string>
     <string name="set_support">Assistance</string>
     <string name="set_advanced">Avancé</string>
     <string name="set_advanced_sub">Énergie, données cloud, démo</string>
