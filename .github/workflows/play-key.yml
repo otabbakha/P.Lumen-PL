@@ -42,11 +42,12 @@ jobs:
             printf '%s' "$GOOGLE_KEY" | sed 's/-----[A-Z ]*-----//g' | tr -d '[:space:]' | fold -w 64; echo
             echo "-----END PUBLIC KEY-----"; } > google.pem
           openssl pkey -pubin -in google.pem -noout || { echo "::error::This is not a public key. Paste the whole text of encryption_public_key.pem."; exit 1; }
+      # Before the step that knows the key, and in a fixed version.
+      - run: pip install --quiet cryptography==50.0.1
       - name: Encrypt the signing key
         env:
           SIGNING_SEED: ${{ secrets.SIGNING_SEED }}
         run: |
-          pip install --quiet cryptography
           mkdir -p out
           PW=$(python3 tools/derive_keystore.py "$RUNNER_TEMP/release.p12")
           echo "::add-mask::$PW"

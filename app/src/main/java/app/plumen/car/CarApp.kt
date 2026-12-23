@@ -7,6 +7,7 @@ import androidx.car.app.CarContext
 import androidx.car.app.CarToast
 import androidx.car.app.Screen
 import androidx.car.app.Session
+import androidx.car.app.constraints.ConstraintManager
 import androidx.car.app.model.Action
 import androidx.car.app.model.ActionStrip
 import androidx.car.app.model.CarColor
@@ -208,9 +209,11 @@ class ChargersScreen(ctx: CarContext) : Screen(ctx) {
             val s = repo.status.value
             val lat = s?.latitude; val lon = s?.longitude
             val st = repo.settings.value
+            // How many places fit differs from car to car; more than that is refused.
+            val most = ctx.getCarService(ConstraintManager::class.java).getContentLimit(ConstraintManager.CONTENT_LIMIT_TYPE_PLACE_LIST)
             list = if (lat == null || lon == null) emptyList()
             else runCatching {
-                Chargers(app.plumen.api.Http.client).near(lat, lon, st.preferredNetworks, st.aaRadiusKm, st.aaCount, st.aaMinKw, st.aaPlug)
+                Chargers(app.plumen.api.Http.client).near(lat, lon, st.preferredNetworks, st.aaRadiusKm, minOf(st.aaCount, most), st.aaMinKw, st.aaPlug)
             }.getOrElse { failed = true; emptyList() }
             invalidate()
         }

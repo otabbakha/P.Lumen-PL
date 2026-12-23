@@ -112,8 +112,17 @@ jobs:
         if: github.event_name != 'pull_request'
         run: python3 tools/check_signature.py out/*.apk
 
+      - uses: actions/upload-artifact@v4
+        with:
+          name: p-lumen-apk
+          path: out/
+          if-no-files-found: error
+
       # The same version for Google Play, without the app's own updates. Uploaded there by hand.
+      # After the APK, and a failure here does not hold up the version for GitHub.
       - name: Play bundle
+        id: play
+        continue-on-error: ${{ github.ref == 'refs/heads/main' || github.ref_type == 'tag' || github.event_name == 'workflow_dispatch' }}
         if: github.event_name != 'pull_request'
         run: |
           ./gradlew --no-daemon bundlePlay -Pplay=true -PappVersion="$APP_VERSION"
@@ -122,16 +131,10 @@ jobs:
           python3 tools/check_play_bundle.py play/*.aab
 
       - uses: actions/upload-artifact@v4
-        if: github.event_name != 'pull_request'
+        if: steps.play.outcome == 'success'
         with:
           name: p-lumen-play
           path: play/
-          if-no-files-found: error
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: p-lumen-apk
-          path: out/
           if-no-files-found: error
 
   # Unit tests run next to the APK build, so they do not hold it up.
