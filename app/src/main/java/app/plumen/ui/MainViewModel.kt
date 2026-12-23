@@ -806,7 +806,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** The picture while driving; [wheels] are none on a view from an angle. */
-    fun saveDrivePicture(index: Int, wheels: List<app.plumen.domain.Wheel>, turned: Boolean = false) {
+    fun saveDrivePicture(index: Int, wheels: List<List<app.plumen.domain.Spot>>, turned: Boolean = false) {
         update { it.copy(driveImageIndex = index, driveWheels = app.plumen.domain.Wheel.text(wheels), driveTurned = turned) }
         if (wheels.isNotEmpty()) _toast.value = Toast(R.string.wheels_saved, good = true)
     }

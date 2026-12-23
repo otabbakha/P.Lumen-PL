@@ -12,9 +12,9 @@ class CarSideTest {
     private val body = 0xFF303030.toInt(); private val tyre = 0xFF101010.toInt(); private val rim = 0xFFB0B0B0.toInt(); private val red = 0xFFD02018.toInt()
 
     /** A box as car with a low bonnet on the left, tyres and rims; [light]: columns of a red lamp. */
-    private fun car(light: IntRange? = null, rims: Boolean = true) = IntArray(w * h) { i ->
+    private fun car(light: IntRange? = null, rims: Boolean = true, slim: Float = 1f) = IntArray(w * h) { i ->
         val x = i % w; val y = i / w
-        val d = minOf(hypot(x - 65f, y - 118f), hypot(x - 290f, y - 118f))
+        val d = minOf(hypot((x - 65f) / slim, y - 112f), hypot((x - 290f) / slim, y - 112f))
         when {
             rims && d <= 22 -> rim
             d <= 31 -> tyre
@@ -27,8 +27,35 @@ class CarSideTest {
 
     @Test fun findsBothRims() {
         val (a, b) = CarSide.wheels(car(), w, h)!!
-        assertEquals(65f, a.x * w, 2f); assertEquals(118f, a.y * h, 2f); assertEquals(22f, a.r * w, 2f)
-        assertEquals(290f, b.x * w, 2f); assertEquals(118f, b.y * h, 2f); assertEquals(a.r, b.r)
+        assertEquals(65f, a.x * w, 2f); assertEquals(112f, a.y * h, 2f); assertEquals(22f, a.r * w, 2f); assertEquals(1f, a.slim, 0.1f)
+        assertEquals(290f, b.x * w, 2f); assertEquals(112f, b.y * h, 2f); assertEquals(22f, b.r * w, 2f)
+    }
+
+    @Test fun findsOvalRims() {
+        CarSide.wheels(car(slim = 0.7f), w, h)!!.forEach {
+            assertEquals(112f, it.y * h, 2f); assertEquals(22f, it.r * w, 2f); assertEquals(0.7f, it.slim, 0.1f)
+        }
+    }
+
+    @Test fun ovalThroughPoints() {
+        val ratio = 2.2f
+        val rim = Wheel(0.57f, 0.75f, 0.07f, 0.75f, -0.12f)
+        for (n in listOf(6, 9, 16)) {
+            val o = Wheel.through(rim.edge(n, ratio), ratio)!!
+            assertEquals(rim.x, o.x, 0.002f); assertEquals(rim.y, o.y, 0.004f); assertEquals(rim.r, o.r, 0.002f)
+            assertEquals(rim.slim, o.slim, 0.03f); assertEquals(rim.tilt, o.tilt, 0.04f)
+        }
+        // Four points at the ends of an upright oval, wider than high, and in any order.
+        val flat = Wheel(0.3f, 0.6f, 0.05f, 1.3f)
+        val ends = listOf(Spot(0.3f, 0.6f - 0.05f * ratio), Spot(0.365f, 0.6f), Spot(0.3f, 0.6f + 0.05f * ratio), Spot(0.235f, 0.6f))
+        val o = Wheel.through(ends.shuffled(java.util.Random(1)), ratio)!!
+        assertEquals(flat.r, o.r, 0.001f); assertEquals(flat.slim, o.slim, 0.01f); assertEquals(0f, o.tilt, 0.01f)
+    }
+
+    @Test fun noOvalThroughPointsInALine() {
+        assertNull(Wheel.through((1..6).map { Spot(it / 10f, 0.5f) }, 2.2f))
+        assertNull(Wheel.through((1..6).map { Spot(0.5f, 0.5f) }, 2.2f))
+        assertNull(Wheel.through(listOf(Spot(0.1f, 0.1f), Spot(0.2f, 0.2f), Spot(0.1f, 0.2f)), 2.2f))
     }
 
     @Test fun noRimsNoWheels() {
@@ -47,10 +74,15 @@ class CarSideTest {
     }
 
     @Test fun wheelsAsText() {
-        val wheels = listOf(Wheel(0.18f, 0.78f, 0.06f), Wheel(0.8f, 0.79f, 0.06f))
-        assertEquals(wheels, Wheel.parse(Wheel.text(wheels)))
+        val rims = listOf(Wheel(0.18f, 0.7f, 0.06f).edge(4, 2f), Wheel(0.8f, 0.7f, 0.06f).edge(16, 2f))
+        val back = Wheel.parse(Wheel.text(rims))
+        assertEquals(listOf(4, 16), back.map { it.size })
+        rims.flatten().zip(back.flatten()).forEach { (a, b) -> assertEquals(a.x, b.x, 0.0001f); assertEquals(a.y, b.y, 0.0001f) }
         assertTrue(Wheel.parse("").isEmpty())
-        assertTrue(Wheel.parse("0.1,0.2,0.05").isEmpty())
-        assertTrue(Wheel.parse("0.1,0.2,0.05;x,0.2,0.05").isEmpty())
+        // The circles of an earlier beta.
+        assertTrue(Wheel.parse("0.18,0.78,0.06;0.8,0.79,0.06").isEmpty())
+        // One rim only, or too few points.
+        assertTrue(Wheel.parse("0.1,0.1;0.2,0.1;0.2,0.2;0.1,0.2").isEmpty())
+        assertTrue(Wheel.parse("0.1,0.1;0.2,0.1;0.2,0.2;0.1,0.2|0.1,0.1").isEmpty())
     }
 }

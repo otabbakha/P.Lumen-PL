@@ -27,6 +27,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.geometry.CornerRadius
@@ -36,6 +37,7 @@ import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.asAndroidPath
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
@@ -248,9 +250,12 @@ fun VehicleImage(
     onTap: ((Float, Float) -> Unit)? = null,
     /** Shown small (tile, choice): a smaller picture does. */
     small: Boolean = false,
-    /** On the road, see [DriveScene]; null = no picture for that. */
+    /** On the road: the [wheels] turn; null = no picture for that. */
     driving: Boolean? = null,
-    wheels: List<app.plumen.domain.Wheel> = emptyList(),
+    /** While [driving], the car gets smaller within its frame and air flows over it. */
+    air: Boolean = true,
+    /** Points on the edge of both rims. */
+    wheels: List<List<app.plumen.domain.Spot>> = emptyList(),
     /** The front is on the other side than it seems. */
     turned: Boolean = false,
     /** Animations rest while the page is not in view. */
@@ -282,17 +287,30 @@ fun VehicleImage(
     // Small ones also keep to the height they get: seen from the front, a car is nearly as high as wide.
     Box(if (small) modifier else modifier.fillMaxWidth()) {
         Box((if (small) Modifier else Modifier.fillMaxWidth()).aspectRatio(ratio)) {
-            AsyncImage(
-                request, contentDescription, Modifier.fillMaxSize(), contentScale = ContentScale.Fit,
-                onSuccess = { st ->
-                    val s = st.painter.intrinsicSize
-                    if (s.width > 0 && s.height > 0) { ratio = (s.width / s.height).coerceIn(1.1f, 4f); onRatio?.invoke(ratio) }
-                    bitmap = (st.result.drawable as? android.graphics.drawable.BitmapDrawable)?.bitmap
-                    bitmap?.let { onBitmap?.invoke(it) }
-                },
-            )
-            val shown = bitmap
-            if (driving != null && shown != null) DriveScene(shown, wheels, driving, turned, visible, Modifier.matchParentSize())
+            val still = rememberAnimationsOff()
+            val shape = if (driving != null) rememberDriveShape(bitmap) else null
+            val motion = if (driving != null) rememberMotion(driving, visible, still) else null
+            val frontLeft = shape != null && shape.frontLeft != turned
+            val windy = air && shape != null && shape.top.isNotEmpty()
+            if (windy && shape != null && motion != null) DriveAir(shape, frontLeft, motion, still, Modifier.matchParentSize())
+            // Where the car stands is known once its front is; until then it is not shown, so it never jumps.
+            val seen by androidx.compose.animation.core.animateFloatAsState(if (driving != null && air && shape == null) 0f else 1f, tween(200), label = "car")
+            Box(Modifier.fillMaxSize().graphicsLayer {
+                alpha = seen
+                if (windy) { scaleX = CAR_SCALE; scaleY = CAR_SCALE; transformOrigin = TransformOrigin(carPivot(frontLeft), 1f) }
+            }) {
+                AsyncImage(
+                    request, contentDescription, Modifier.fillMaxSize(), contentScale = ContentScale.Fit,
+                    onSuccess = { st ->
+                        val s = st.painter.intrinsicSize
+                        if (s.width > 0 && s.height > 0) { ratio = (s.width / s.height).coerceIn(1.1f, 4f); onRatio?.invoke(ratio) }
+                        bitmap = (st.result.drawable as? android.graphics.drawable.BitmapDrawable)?.bitmap
+                        bitmap?.let { onBitmap?.invoke(it) }
+                    },
+                )
+                val shown = bitmap
+                if (shown != null && motion != null && shape != null) DriveWheels(shown, wheels, frontLeft, motion, Modifier.matchParentSize())
+            }
             if (marker && hasPort && outline == null) {
                 Canvas(Modifier.fillMaxSize()) {
                     val c = Offset(portX * size.width, portY * size.height)

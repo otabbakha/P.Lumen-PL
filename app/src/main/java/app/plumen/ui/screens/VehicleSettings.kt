@@ -177,7 +177,7 @@ internal fun VehiclePage(vm: MainViewModel) {
         ) { i -> if (side(i)) { view = i; sheet = CarSheet.WHEELS } else if (i in ratios) { vm.saveDrivePicture(i, emptyList()); sheet = null } }
         CarSheet.WHEELS -> pictures.getOrNull(view)?.let { url ->
             Sheet(stringResource(R.string.wheels), { sheet = null }) {
-                WheelEditor(url, if (view == driving) wheels else emptyList(), view == driving && s.driveTurned, onCancel = { sheet = null }) { w, t -> vm.saveDrivePicture(view, w, t); sheet = null }
+                WheelEditor(url, if (view == driving) wheels else emptyList(), view == driving && s.driveWheels.isEmpty(), view == driving && s.driveTurned, onCancel = { sheet = null }) { w, t -> vm.saveDrivePicture(view, w, t); sheet = null }
             }
         }
         CarSheet.LOGO -> Sheet(stringResource(R.string.logo), { sheet = null }) { LogoChoice(vm, s.logoPath, brand) }
