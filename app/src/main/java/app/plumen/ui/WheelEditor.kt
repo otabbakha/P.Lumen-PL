@@ -38,8 +38,8 @@ import kotlinx.coroutines.withContext
 @Composable
 internal fun WheelEditor(url: String, saved: List<List<Spot>>, savedStill: Boolean, savedTurned: Boolean, onCancel: () -> Unit, onSave: (List<List<Spot>>, Boolean) -> Unit) {
     val p = P.c
-    var rims by remember(url) { mutableStateOf(if (saved.size == 2) saved.map { rim -> rim.map { Offset(it.x, it.y) } } else listOf(emptyList(), emptyList())) }
-    var centres by remember(url) { mutableStateOf(rims.mapIndexed { i, r -> if (r.isEmpty()) CarSide.USUAL[i].let { Offset(it.x, it.y) } else flapCentre(r) }) }
+    var rims by remember(url) { mutableStateOf<List<List<Offset>>>(if (saved.size == 2) saved.map { rim -> rim.map { Offset(it.x, it.y) } } else listOf(emptyList(), emptyList())) }
+    var centres by remember(url) { mutableStateOf<List<Offset>>(rims.mapIndexed { i, r -> if (r.isEmpty()) CarSide.USUAL[i].let { Offset(it.x, it.y) } else flapCentre(r) }) }
     var sel by remember(url) { mutableIntStateOf(1) }
     var check by remember(url) { mutableStateOf(false) }
     var turning by remember(url) { mutableStateOf(!savedStill) }
