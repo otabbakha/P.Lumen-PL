@@ -71,6 +71,36 @@ object TripRawLog {
         }.reversed()
     }
 
+    /**
+     * The battery at the start and at the end of the newest [n] trips beside the energy reported for
+     * them, for a problem report: whether that is all that left the battery, heating included. How
+     * these fields are built is not documented, so every number in them is named by its field.
+     */
+    fun energyCheck(saved: String?, n: Int = 5): List<String> =
+        decode(saved).groupBy { key(it.obj("trip")) }.toSortedMap().values.toList().takeLast(n).reversed().map { answers ->
+            val t = answers.last().obj("trip")
+            val from = numbers(t?.get("startEnergies")); val to = numbers(t?.get("endEnergies"))
+            val both = (from.keys + to.keys).take(12).joinToString(" · ") { k ->
+                val a = from[k]; val b = to[k]
+                "$k ${plain(a)} → ${plain(b)}" + if (a != null && b != null) " (difference ${plain(a - b)})" else ""
+            }
+            val reported = t.arr("energyConsumptions")?.joinToString(" + ") { "${it.str("type") ?: "?"} ${plain(it.num("consumption"))}" }
+            "${both.ifEmpty { "no numbers" }} · reported ${reported?.ifEmpty { null } ?: "nothing"}"
+        }
+
+    private fun plain(v: Double?): String = v?.let { java.math.BigDecimal(it).setScale(2, java.math.RoundingMode.HALF_UP).stripTrailingZeros().toPlainString() } ?: "?"
+
+    /** All numbers below [e] by the names on the way to them; a list entry by its type. No texts, no places. */
+    private fun numbers(e: JsonElement?, path: String = ""): Map<String, Double> = when (e) {
+        is JsonObject -> e.filterKeys { k -> PLACE.none { it in k.lowercase() } }
+            .map { (k, v) -> numbers(v, if (path.isEmpty()) k else "$path.$k") }.fold(emptyMap()) { a, b -> a + b }
+        is JsonArray -> e.mapIndexed { i, v -> numbers(v, listOf(path, v.str("type") ?: "$i").filter { it.isNotEmpty() }.joinToString(".")) }.fold(emptyMap()) { a, b -> a + b }
+        is JsonPrimitive -> if (e.isString) emptyMap() else e.content.toDoubleOrNull()?.takeIf { it.isFinite() }?.let { mapOf(path to it) } ?: emptyMap()
+        null -> emptyMap()
+    }
+
+    private val PLACE = listOf("position", "coord", "geometry", "lat", "lon")
+
     /** One stored answer for a trip. [first]: the first one with an energy value. */
     data class Answer(val at: Long, val kwh: Double?, val fuelL: Double?, val first: Boolean, val raw: JsonObject)
     /** A trip with all its answers (oldest first) and the distance from the newest one. */
