@@ -67,6 +67,9 @@ object ChargeGuard {
     const val STOP_GAP = 600L
     const val MAX_STOPS = 6
     const val MAX_RESTORES = 5
+    const val DRIVEN_KM = 0.5
+    /** Held at the limit, but the car says there is no cable: it may be wrong and charge again, so it is looked at more often. */
+    const val HELD_GAP = 600L
     /** Stops sent with a time that has just passed, before a later one is tried (see [holdTime]). */
     const val PAST_TRIES = 2
     /** Time a car gets to report after a command. */
@@ -121,8 +124,12 @@ object ChargeGuard {
         }
     }
 
-    /** The next look at a car parked without the cable (reading only, no wake-up); null when its last drive is long ago or unknown. */
-    fun parkedCheck(now: Long, lastDrive: Long?): Long? = if (lastDrive != null && now - lastDrive in 0 until PARKED_FOR) now + PARKED_GAP else null
+    /** The next look at a car parked without the cable (reading only, no wake-up); null when its last drive is long ago or unknown. [heldSince]: stopped at the limit then and not driven since. */
+    fun parkedCheck(now: Long, lastDrive: Long?, heldSince: Long? = null): Long? = when {
+        heldSince != null && now - heldSince in 0 until PARKED_FOR -> now + HELD_GAP
+        lastDrive != null && now - lastDrive in 0 until PARKED_FOR -> now + PARKED_GAP
+        else -> null
+    }
 
     /** When the limit is reached at the latest, by the faster speed. */
     private fun reachAt(i: Input): Long {
@@ -164,8 +171,8 @@ object ChargeGuard {
     data class Restore(
         val now: Long,
         val connected: Boolean,
-        /** Still the plug-in during which the guard changed the setting. */
-        val samePlugIn: Boolean,
+        /** The car has left the place where the guard stopped it (see [driven]). */
+        val driven: Boolean,
         /** The user's own setting: delayed charging on. Off is sent as "charge now". */
         val delayed: Boolean,
         val soc: Double?,
@@ -175,8 +182,17 @@ object ChargeGuard {
         val lastTry: Long = 0,
     )
 
+    /**
+     * Whether the car has been driven since the guard stopped it at the mileage [odoAtStop].
+     * Seen on an e-2008: at the limit, an hour after the stop, the car said "not plugged in" with
+     * the cable still in it, and "charge now" started it again. So only driving counts as unplugged.
+     * Null when the mileage is not known.
+     */
+    fun driven(odoAtStop: Double?, odo: Double?, moving: Boolean): Boolean? =
+        if (moving) true else if (odoAtStop == null || odo == null) null else odo - odoAtStop >= DRIVEN_KM
+
     fun restoreNow(r: Restore): Boolean = when {
-        r.connected && r.samePlugIn -> false
+        !r.driven -> false
         // Would start charging a car that is full enough.
         r.connected && !r.delayed && r.limit > 0 && (r.soc ?: 0.0) >= r.limit -> false
         r.now - r.lastTry < STOP_GAP -> false

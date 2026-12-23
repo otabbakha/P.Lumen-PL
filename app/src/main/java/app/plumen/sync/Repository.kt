@@ -83,7 +83,9 @@ data class WatchNext(val delaySec: Long, val alarmAt: Long?, val awaitCar: Boole
 @Serializable
 data class LimitHold(val plugAt: Long, val delayed: Boolean, val hour: Int? = null, val minute: Int? = null, val tries: Int = 0, val lastTry: Long = 0,
     /** Tries to give it back since the car was plugged in. */
-    val cableTries: Int = 0)
+    val cableTries: Int = 0,
+    /** Mileage and time of the last stop at the limit; null and 0 for a hold from an older version. */
+    val odo: Double? = null, val at: Long = 0)
 
 /**
  * Single source of truth: talks to the cloud, keeps the database up to date and exposes state.
@@ -908,7 +910,9 @@ class Repository(
         val connected = s.plugged || s.charging
         // A sleeping phone reads the status only hours later; without this, a cable plugged in at night goes unnoticed.
         val guards = s.powertrain != app.plumen.domain.Powertrain.COMBUSTION && (settings.value.chargeLimit in 1..99 || settings.value.autoWake)
-        val parked = if (guards && !connected) ChargeGuard.parkedCheck(now, listOfNotNull(s.odometerAt, s.movingAt).maxOrNull()) else null
+        loadHold()
+        val held = _limitHold.value?.takeIf { it.at > 0 && ChargeGuard.driven(it.odo, s.odometerKm, s.moving) == false }?.at
+        val parked = if (guards && !connected) ChargeGuard.parkedCheck(now, listOfNotNull(s.odometerAt, s.movingAt).maxOrNull(), held) else null
         if (fresh == null) return@withLock if (connected) WatchNext(180, now + 900) else parked?.let { WatchNext(it - now, it) }
         var w = watch() ?: ChargeWatchState(startedAt = now)
         restoreAfterLimit(s, w, now)
@@ -1016,16 +1020,21 @@ class Repository(
         val minute = t.hour * 60 + t.minute
         val tries = if (w.lateStop) ChargeGuard.PAST_TRIES else w.stopTries
         loadHold()
-        if (_limitHold.value != null) return ChargeGuard.holdTime(minute, null, tries)
+        val now = System.currentTimeMillis() / 1000
+        _limitHold.value?.let { h ->
+            // Still held from before: the own setting stays remembered, but from this stop on the car must be driven anew.
+            saveHold(h.copy(plugAt = w.startedAt, tries = 0, cableTries = 0, odo = s.odometerKm, at = now))
+            return ChargeGuard.holdTime(minute, null, tries)
+        }
         val has = app.plumen.remote.RemoteControl.hasDelayedTime(s)
         val own = if (has) app.plumen.remote.RemoteControl.delayedTime(s) else null
         val on = settings.value.delayedStart ?: has
         val time = ChargeGuard.holdTime(minute, own, tries)
-        if (time != null || !on) saveHold(LimitHold(w.startedAt, on, own?.first, own?.second))
+        if (time != null || !on) saveHold(LimitHold(w.startedAt, on, own?.first, own?.second, odo = s.odometerKm, at = now))
         return time
     }
 
-    /** Unplugged (or plugged in anew): gives the car the user's own delayed charging back. */
+    /** Driven since the stop: gives the car the user's own delayed charging back. Without a mileage, unplugged or plugged in anew has to do. */
     private suspend fun restoreAfterLimit(s: VehicleStatus, w: ChargeWatchState, now: Long) {
         loadHold()
         var h = _limitHold.value ?: return
@@ -1035,7 +1044,7 @@ class Repository(
         if (ChargeGuard.restored(s, h.delayed, time, h.lastTry)) { saveHold(null); return }
         if (remote.block != app.plumen.remote.RemoteBlock.NONE) return
         if (!ChargeGuard.restoreNow(ChargeGuard.Restore(
-                now, connected = connected, samePlugIn = h.plugAt == w.startedAt, delayed = h.delayed,
+                now, connected = connected, driven = ChargeGuard.driven(h.odo, s.odometerKm, s.moving) ?: (!connected || h.plugAt != w.startedAt), delayed = h.delayed,
                 soc = s.soc, limit = settings.value.chargeLimit, tries = if (connected) h.cableTries else h.tries, lastTry = h.lastTry))) return
         saveHold(if (connected) h.copy(cableTries = h.cableTries + 1, lastTry = now) else h.copy(tries = h.tries + 1, lastTry = now))
         val r = send(if (h.delayed) Command.CHARGE_STOP else Command.CHARGE_START, delayedAt = time, background = true)
