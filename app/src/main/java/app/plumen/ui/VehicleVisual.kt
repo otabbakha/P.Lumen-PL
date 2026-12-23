@@ -251,6 +251,8 @@ fun VehicleImage(
     /** On the road, see [DriveScene]; null = no picture for that. */
     driving: Boolean? = null,
     wheels: List<app.plumen.domain.Wheel> = emptyList(),
+    /** The front is on the other side than it seems. */
+    turned: Boolean = false,
     /** Animations rest while the page is not in view. */
     visible: Boolean = true,
     onBitmap: ((Bitmap) -> Unit)? = null,
@@ -290,7 +292,7 @@ fun VehicleImage(
                 },
             )
             val shown = bitmap
-            if (driving != null && shown != null) DriveScene(shown, wheels, driving, visible, Modifier.matchParentSize())
+            if (driving != null && shown != null) DriveScene(shown, wheels, driving, turned, visible, Modifier.matchParentSize())
             if (marker && hasPort && outline == null) {
                 Canvas(Modifier.fillMaxSize()) {
                     val c = Offset(portX * size.width, portY * size.height)

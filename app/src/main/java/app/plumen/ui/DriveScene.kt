@@ -44,10 +44,10 @@ private class Shape(val top: List<Float>, val frontLeft: Boolean)
 
 /**
  * The car on the road, laid over its [picture]: turning [wheels] and thin lines of air from front to
- * back. It speeds up when it appears and slows down when no longer [driving]. Not [visible]: it rests.
+ * back; [turned]: the front is on the other side than it seems. It speeds up when it appears and slows down when no longer [driving]. Not [visible]: it rests.
  */
 @Composable
-internal fun DriveScene(picture: Bitmap, wheels: List<Wheel>, driving: Boolean, visible: Boolean, modifier: Modifier) {
+internal fun DriveScene(picture: Bitmap, wheels: List<Wheel>, driving: Boolean, turned: Boolean, visible: Boolean, modifier: Modifier) {
     val p = P.c
     val still = rememberAnimationsOff()
     val shape by produceState<Shape?>(null, picture) {
@@ -71,7 +71,7 @@ internal fun DriveScene(picture: Bitmap, wheels: List<Wheel>, driving: Boolean, 
         }
     }
     Canvas(modifier) {
-        val s = shape ?: return@Canvas
+        val s = shape?.let { if (turned) Shape(it.top, !it.frontLeft) else it } ?: return@Canvas
         val pull = speed * speed * (3 - 2 * speed)
         if (!still && speed > 0f) wheels.forEach { wheel ->
             val c = Offset(wheel.x * size.width, wheel.y * size.height)

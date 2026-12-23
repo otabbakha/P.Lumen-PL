@@ -330,6 +330,7 @@ FR = {
 'wheels': 'Roues',
 'wheels_hint': 'Touchez le centre des deux roues ou faites glisser les cercles dessus.',
 'wheels_size': 'Taille des jantes',
+'wheels_turned': 'Inverser le sens',
 'wheels_saved': 'Roues enregistrées',
 'pic_none': "Pas encore d'images",
 'pic_view': 'Vue %1$d',

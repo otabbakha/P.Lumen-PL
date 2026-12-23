@@ -268,8 +268,9 @@ fun VehicleScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.
                 }
                 val standard = settings.imageIndex.coerceIn(0, pictures.size - 1)
                 val now = when {
-                    plugged && settings.chargeImageIndex in pictures.indices -> Scene.CHARGING to settings.chargeImageIndex
+                    // First: the cable state can lag behind when the car drives off.
                     driving && settings.driveImageIndex in pictures.indices -> Scene.DRIVING to settings.driveImageIndex
+                    plugged && !driving && settings.chargeImageIndex in pictures.indices -> Scene.CHARGING to settings.chargeImageIndex
                     else -> Scene.STANDARD to standard
                 }
                 val ms = if (app.plumen.ui.rememberAnimationsOff()) 0 else 600
@@ -284,7 +285,7 @@ fun VehicleScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.
                             url, name, plugged = true, charging = s?.charging == true, dc = s?.dcCharging == true, rate = s?.chargingRate,
                             portX = settings.chargePortX, portY = settings.chargePortY, flap = remember(settings.chargeFlap) { app.plumen.ui.parseFlap(settings.chargeFlap) },
                         )
-                        Scene.DRIVING -> VehicleImage(url, name, driving = driving, wheels = remember(settings.driveWheels) { app.plumen.domain.Wheel.parse(settings.driveWheels) }, visible = active)
+                        Scene.DRIVING -> VehicleImage(url, name, driving = driving, wheels = remember(settings.driveWheels) { app.plumen.domain.Wheel.parse(settings.driveWheels) }, visible = active, turned = settings.driveTurned)
                         Scene.STANDARD -> VehicleImage(url, name)
                     }
                 }

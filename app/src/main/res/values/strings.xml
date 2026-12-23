@@ -332,6 +332,7 @@
     <string name="wheels">Wheels</string>
     <string name="wheels_hint">Tap the middle of both wheels, or drag the circles onto them.</string>
     <string name="wheels_size">Size of the rims</string>
+    <string name="wheels_turned">Reverse direction</string>
     <string name="wheels_saved">Wheels saved</string>
     <string name="pic_none">No pictures yet</string>
     <string name="pic_view">View %1$d</string>

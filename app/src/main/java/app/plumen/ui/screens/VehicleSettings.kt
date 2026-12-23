@@ -96,7 +96,7 @@ internal fun VehiclePage(vm: MainViewModel) {
             }
         }
         Tile(stringResource(R.string.pic_driving), Modifier.weight(1f), { open(CarSheet.DRIVING) }) {
-            pictures.getOrNull(if (driving >= 0) driving else standard)?.let { VehicleImage(it, null, small = true, driving = if (driving >= 0) true else null, wheels = wheels) }
+            pictures.getOrNull(if (driving >= 0) driving else standard)?.let { VehicleImage(it, null, small = true, driving = if (driving >= 0) true else null, wheels = wheels, turned = s.driveTurned) }
         }
     }
     Spacer(Modifier.height(18.dp))
@@ -177,7 +177,7 @@ internal fun VehiclePage(vm: MainViewModel) {
         ) { i -> if (side(i)) { view = i; sheet = CarSheet.WHEELS } else if (i in ratios) { vm.saveDrivePicture(i, emptyList()); sheet = null } }
         CarSheet.WHEELS -> pictures.getOrNull(view)?.let { url ->
             Sheet(stringResource(R.string.wheels), { sheet = null }) {
-                WheelEditor(url, if (view == driving) wheels else emptyList(), onCancel = { sheet = null }) { w -> vm.saveDrivePicture(view, w); sheet = null }
+                WheelEditor(url, if (view == driving) wheels else emptyList(), view == driving && s.driveTurned, onCancel = { sheet = null }) { w, t -> vm.saveDrivePicture(view, w, t); sheet = null }
             }
         }
         CarSheet.LOGO -> Sheet(stringResource(R.string.logo), { sheet = null }) { LogoChoice(vm, s.logoPath, brand) }

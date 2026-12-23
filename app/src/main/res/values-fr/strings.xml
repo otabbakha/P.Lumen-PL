@@ -331,6 +331,7 @@
     <string name="wheels">Roues</string>
     <string name="wheels_hint">Touchez le centre des deux roues ou faites glisser les cercles dessus.</string>
     <string name="wheels_size">Taille des jantes</string>
+    <string name="wheels_turned">Inverser le sens</string>
     <string name="wheels_saved">Roues enregistrées</string>
     <string name="pic_none">Pas encore d\'images</string>
     <string name="pic_view">Vue %1$d</string>

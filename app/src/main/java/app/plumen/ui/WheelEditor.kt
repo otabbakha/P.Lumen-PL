@@ -36,9 +36,10 @@ import kotlin.math.roundToInt
  * place and have one size. The wheels already turn, so a circle that does not fit is seen at once.
  */
 @Composable
-internal fun WheelEditor(url: String, saved: List<Wheel>, onCancel: () -> Unit, onSave: (List<Wheel>) -> Unit) {
+internal fun WheelEditor(url: String, saved: List<Wheel>, savedTurned: Boolean, onCancel: () -> Unit, onSave: (List<Wheel>, Boolean) -> Unit) {
     val p = P.c
     var wheels by remember(url) { mutableStateOf(saved) }
+    var turned by remember(url) { mutableStateOf(savedTurned) }
     var picture by remember(url) { mutableStateOf<Bitmap?>(null) }
     LaunchedEffect(picture) {
         val b = picture ?: return@LaunchedEffect
@@ -56,7 +57,7 @@ internal fun WheelEditor(url: String, saved: List<Wheel>, onCancel: () -> Unit, 
         Txt(stringResource(R.string.wheels_hint), size = 13, color = p.muted)
         Spacer(Modifier.height(14.dp))
         Box {
-            VehicleImage(url, null, driving = true, wheels = wheels, onBitmap = { picture = it })
+            VehicleImage(url, null, driving = true, wheels = wheels, turned = turned, onBitmap = { picture = it })
             var held by remember { mutableIntStateOf(-1) }
             Canvas(
                 Modifier.matchParentSize()
@@ -76,10 +77,12 @@ internal fun WheelEditor(url: String, saved: List<Wheel>, onCancel: () -> Unit, 
             Spacer(Modifier.height(12.dp))
             StepSlider(stringResource(R.string.wheels_size), (first.r * 1000).roundToInt(), SIZES, { "" }, onMove = { v -> wheels = wheels.map { it.copy(r = v / 1000f) } }) { v -> wheels = wheels.map { it.copy(r = v / 1000f) } }
         }
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(6.dp))
+        ToggleRow(stringResource(R.string.wheels_turned), checked = turned) { turned = it }
+        Spacer(Modifier.height(10.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             PButton(stringResource(R.string.cancel), Modifier.weight(1f)) { onCancel() }
-            PButton(stringResource(R.string.save), Modifier.weight(1f), selected = true, enabled = wheels.isNotEmpty()) { onSave(wheels) }
+            PButton(stringResource(R.string.save), Modifier.weight(1f), selected = true, enabled = wheels.isNotEmpty()) { onSave(wheels, turned) }
         }
     }
 }

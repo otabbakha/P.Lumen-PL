@@ -102,6 +102,8 @@ data class AppSettings(
     val driveImageIndex: Int = -1,
     /** Both rims on the driving picture, see Wheel.parse (empty = they do not turn). */
     val driveWheels: String = "",
+    /** Wheels and air run the other way than found on the picture. */
+    val driveTurned: Boolean = false,
     /** Weather below the brand logo. */
     val weatherOn: Boolean = true,
     /** true = fixed place below, false = where the vehicle is. */
@@ -230,6 +232,7 @@ class Settings(context: Context) {
             chargeFlap = prefs.getString("charge_flap", d.chargeFlap) ?: "",
             driveImageIndex = prefs.getInt("drive_image", d.driveImageIndex),
             driveWheels = prefs.getString("drive_wheels", d.driveWheels) ?: "",
+            driveTurned = prefs.getBoolean("drive_turned", d.driveTurned),
             weatherOn = prefs.getBoolean("weather_on", d.weatherOn),
             weatherFixed = prefs.getBoolean("weather_fixed", d.weatherFixed),
             weatherPlace = prefs.getString("weather_place", d.weatherPlace)!!,
@@ -309,6 +312,7 @@ class Settings(context: Context) {
             .putString("charge_flap", s.chargeFlap)
             .putInt("drive_image", s.driveImageIndex)
             .putString("drive_wheels", s.driveWheels)
+            .putBoolean("drive_turned", s.driveTurned)
             .putBoolean("weather_on", s.weatherOn)
             .putBoolean("weather_fixed", s.weatherFixed)
             .putString("weather_place", s.weatherPlace)

@@ -339,6 +339,7 @@ S = {
 "wheels": ("Wheels", "Räder"),
 "wheels_hint": ("Tap the middle of both wheels, or drag the circles onto them.", "Tippe auf die Mitte beider Räder oder ziehe die Kreise darauf."),
 "wheels_size": ("Size of the rims", "Größe der Felgen"),
+"wheels_turned": ("Reverse direction", "Richtung umkehren"),
 "wheels_saved": ("Wheels saved", "Räder gespeichert"),
 "pic_none": ('No pictures yet', 'Noch keine Bilder'),
 "pic_view": ('View %1$d', 'Ansicht %1$d'),
