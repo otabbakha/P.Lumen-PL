@@ -401,7 +401,8 @@ private fun WeekBody(
             CategoryBar(st.byCategory)
         }
         Spacer(Modifier.height(10.dp))
-        val days = remember(w) { w.items.groupBy { TripMonths.day(it) }.toList() }
+        // The newest day first, but its trips from morning to evening.
+        val days = remember(w) { w.items.groupBy { TripMonths.day(it) }.map { (d, of) -> d to of.sortedBy { it.startTs } } }
         days.forEachIndexed { i, (day, list) ->
             // Clearly stronger than the lines between the trips.
             if (i > 0) Box(Modifier.fillMaxWidth().height(2.dp).background(p.muted.copy(alpha = 0.35f)))

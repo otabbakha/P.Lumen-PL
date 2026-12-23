@@ -18,7 +18,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -32,12 +31,16 @@ import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -200,6 +203,8 @@ fun DayMap(routes: List<DayRoute>, stops: List<DayStop>, selected: Long?, modifi
         if (drawn == null || drawn.second == 0) return@LaunchedEffect
         animate(0f, 1f, animationSpec = tween(700, easing = FastOutSlowInEasing)) { v, _ -> drawing.part = v; drawing.show(); map.invalidate() }
     }
+    var foot by remember { mutableStateOf(0) }
+    val bottom = foot.toFloat()
     val active = p.active
     val paper = p.card
     val ink = p.text
@@ -232,7 +237,7 @@ fun DayMap(routes: List<DayRoute>, stops: List<DayStop>, selected: Long?, modifi
             drawing.show()
             m.overlays.add(StopsOverlay(stops, Color(0xFF8A919C).toArgb(), ink.toArgb(), paper.toArgb(), d, d * ctx.resources.configuration.fontScale) { w, h ->
                 // The button at the top right and the line at the bottom.
-                if (interactive) emptyList() else listOf(RectF(w - 46f * d, 0f, w, 46f * d), RectF(0f, h - 28f * d, w, h))
+                listOfNotNull(RectF(w - 46f * d, 0f, w, 46f * d).takeIf { !interactive }, RectF(0f, h - bottom, w, h))
             })
             m.invalidate()
         }
@@ -241,12 +246,15 @@ fun DayMap(routes: List<DayRoute>, stops: List<DayStop>, selected: Long?, modifi
             val none = remember { MutableInteractionSource() }
             Box(Modifier.fillMaxSize().clickable(interactionSource = none, indication = null, onClick = onClick))
         }
-        Column(Modifier.align(Alignment.BottomStart).fillMaxWidth()) {
-            if (hint != null) Txt(
-                hint, size = 11, color = p.muted,
-                modifier = Modifier.padding(start = 8.dp, end = 8.dp, bottom = 2.dp).clip(RoundedCornerShape(8.dp)).background(p.card.copy(alpha = 0.88f)).padding(horizontal = 8.dp, vertical = 4.dp),
-            )
-            MapCredit(Modifier.align(Alignment.End).padding(4.dp), links = interactive)
+        // Both in one row, whose place the names keep free.
+        Row(Modifier.align(Alignment.BottomStart).fillMaxWidth().onSizeChanged { foot = it.height }.padding(start = 8.dp, end = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.Bottom) {
+            Box(Modifier.weight(1f)) {
+                if (hint != null) Txt(
+                    hint, size = 11, color = p.muted,
+                    modifier = Modifier.padding(end = 6.dp).clip(RoundedCornerShape(8.dp)).background(p.card.copy(alpha = 0.88f)).padding(horizontal = 8.dp, vertical = 1.dp),
+                )
+            }
+            MapCredit(links = interactive)
         }
     }
 }

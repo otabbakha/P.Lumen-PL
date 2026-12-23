@@ -96,7 +96,8 @@ internal fun DayPlanPage(vm: MainViewModel, opened: OpenDay, groups: List<TripGr
         DayNumbers(remember(groups, context) { context.stats(groups) }, groups.size)
         Spacer(Modifier.height(10.dp))
         Card(padding = 6.dp) {
-            groups.forEachIndexed { i, g ->
+            // From morning to evening.
+            groups.sortedBy { it.startTs }.forEachIndexed { i, g ->
                 val on = g.first.id == selected
                 if (i > 0) Divider()
                 val shape = RoundedCornerShape(14.dp)
