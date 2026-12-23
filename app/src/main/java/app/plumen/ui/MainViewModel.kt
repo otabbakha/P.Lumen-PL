@@ -619,6 +619,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 val link = carPictureUrl(u)
                 appendLine("Picture ${i + 1}: ${pictureSize(link) ?: "–"} · ${link.replace(vin, "<vin>")}")
             }
+            Pictures.errorLines().forEach { appendLine("Picture not loaded: $it") }
+            largePicture?.let { appendLine("Larger picture: $it") }
             app.plumen.core.CrashLog.read(plumen)?.let { appendLine(); appendLine("Last crash:"); appendLine(app.plumen.domain.Redact.text(it).lines().take(25).joinToString("\n")) }
         }
     }
@@ -742,6 +744,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val picturesUi = _pictures.asStateFlow()
     fun clearPicturesUi() { if (!_pictures.value.busy) _pictures.value = PicturesUi() }
 
+    /** What the server said to a larger picture, asked with the download button. */
+    private var largePicture: String? = null
+
     /** Downloads the car's pictures again. The old ones stay until the new ones are here. */
     @OptIn(coil.annotation.ExperimentalCoilApi::class)
     fun reloadPictures() = viewModelScope.launch {
@@ -769,6 +774,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         (700 - (System.currentTimeMillis() - started)).takeIf { it > 0 }?.let { kotlinx.coroutines.delay(it) }
         if (done > 0) CarPictures.version.intValue++
         _pictures.value = PicturesUi(done = done)
+        // Is there a larger picture? Only asked, for the problem report.
+        val first = vehicles.value.firstOrNull { it.id == settings.value.selectedVehicleId }?.pictures?.firstOrNull()?.let(::carPictureUrl)
+        if (first != null && '?' in first) largePicture = withContext(Dispatchers.IO) { Pictures.tryLarge(first) }
     }
 
     /** The picture while charging together with its charging flap. */
@@ -978,8 +986,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     suspend fun searchLogos(brand: String): List<String> = withContext(Dispatchers.IO) {
         val q = java.net.URLEncoder.encode("$brand logo", "UTF-8")
         val url = "https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrsearch=$q" +
-            "&gsrnamespace=6&gsrlimit=12&prop=imageinfo&iiprop=url%7Cmime&iiurlwidth=256&format=json"
-        val req = okhttp3.Request.Builder().url(url).header("User-Agent", "P.Lumen Android app").build()
+            "&gsrnamespace=6&gsrlimit=12&prop=imageinfo&iiprop=url%7Cmime&iiurlwidth=330&format=json"
+        val req = okhttp3.Request.Builder().url(url).header("User-Agent", Pictures.USER_AGENT).build()
         val body = app.plumen.api.Http.client.newCall(req).execute().use { if (it.isSuccessful) it.body?.string() else null } ?: return@withContext emptyList()
         val pages = org.json.JSONObject(body).optJSONObject("query")?.optJSONObject("pages") ?: return@withContext emptyList()
         pages.keys().asSequence().mapNotNull { k -> pages.getJSONObject(k) }
@@ -996,7 +1004,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val ctx = getApplication<Application>()
         val target = File(ctx.filesDir, "logo")
         runCatching {
-            val req = okhttp3.Request.Builder().url(url).header("User-Agent", "P.Lumen Android app").build()
+            val req = okhttp3.Request.Builder().url(url).header("User-Agent", Pictures.USER_AGENT).build()
             app.plumen.api.Http.client.newCall(req).execute().use { r ->
                 check(r.isSuccessful) { "HTTP ${r.code}" }
                 r.body!!.byteStream().use { input -> target.outputStream().use { input.copyTo(it) } }
