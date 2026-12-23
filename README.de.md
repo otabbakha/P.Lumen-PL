@@ -120,7 +120,7 @@ Markiere die Ladeklappe einmal im Einrichtungsassistenten mit 4 bis 8 Punkten. D
 
 **Android Auto**
 
-> **Bekanntes Problem:** Neuere Versionen von Android Auto zeigen P.Lumen eventuell gar nicht an, auch wenn unbekannte Quellen erlaubt sind, weil die App nicht aus Google Play installiert wurde. Wir arbeiten daran.
+> **Bekanntes Problem:** Android Auto zeigt P.Lumen im Auto nur, wenn die App aus Google Play installiert wurde, und dort gibt es sie noch nicht. Die Einstellung *Unbekannte Quellen* ändert das nicht. Wir arbeiten daran.
 
 - Akku, Reichweite, Restzeit bis zum Ladelimit und Außentemperatur auf dem Display deines Autos
 - Klima oder Laden vom Auto aus starten, standardmäßig mit Rückfrage

@@ -40,7 +40,7 @@ class PLumenApp : Application(), coil.ImageLoaderFactory {
         repository = Repository(this, settings, store, AppDatabase.create(this), auth, api, remote)
         Notifier.createChannels(this)
         Scheduler.schedulePolling(this)
-        Scheduler.scheduleUpdates(this, settings.value.autoUpdate)
+        Scheduler.scheduleUpdates(this, settings.value.autoUpdate && !BuildConfig.PLAY)
         Scheduler.scheduleBackup(this, backup.auto)
         appScope.launch { repository.load() }
     }

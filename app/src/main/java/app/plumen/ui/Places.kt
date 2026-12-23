@@ -80,7 +80,7 @@ object PlaceSearch {
         parsePhoton(body)
     }
 
-    /** "Obere Bergstraße 17" with "91788 Pappenheim, Germany" below; coordinates from the point. */
+    /** "Example Street 1" with "12345 Exampletown, Country" below; coordinates from the point. */
     fun parsePhoton(json: String): List<Found> {
         val arr = org.json.JSONObject(json).optJSONArray("features") ?: return emptyList()
         return (0 until arr.length()).mapNotNull { i ->
@@ -96,7 +96,7 @@ object PlaceSearch {
         }.distinctBy { "${it.name}|${it.detail}" }
     }
 
-    /** The typed text has a house number ("Mühlweg 7", "7 rue …"). */
+    /** The typed text has a house number ("Example Street 1", "7 rue …"). */
     fun hasHouseNumber(query: String): Boolean = Regex("""(^|\s)\d{1,4}\s?[a-zA-Z]?(\s|,|$)""").containsMatchIn(query.trim())
 }
 

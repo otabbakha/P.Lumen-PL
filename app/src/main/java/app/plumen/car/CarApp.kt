@@ -7,6 +7,7 @@ import androidx.car.app.CarContext
 import androidx.car.app.CarToast
 import androidx.car.app.Screen
 import androidx.car.app.Session
+import androidx.car.app.constraints.ConstraintManager
 import androidx.car.app.model.Action
 import androidx.car.app.model.ActionStrip
 import androidx.car.app.model.CarColor
@@ -147,12 +148,18 @@ class StatusScreen(ctx: CarContext) : Screen(ctx) {
                     .setOnClickListener { runCommand(if (s.preconditioning) Command.CLIMATE_OFF else Command.CLIMATE_ON, t) }.build())
             }
         }
-        val strip = ActionStrip.Builder()
-        if (repo.settings.value.aaRemote) strip
-            .addAction(Action.Builder().setTitle(c.getString(R.string.aa_remote)).setOnClickListener { screenManager.push(RemoteScreen(c)) }.build())
-        strip.addAction(Action.Builder().setTitle(c.getString(R.string.aa_chargers)).setOnClickListener { screenManager.push(ChargersScreen(c)) }.build())
-        return PaneTemplate.Builder(pane.build()).setTitle(title).setHeaderAction(Action.APP_ICON).setActionStrip(strip.build()).build()
+        val strip = statusActions(
+            c, if (repo.settings.value.aaRemote) ({ screenManager.push(RemoteScreen(c)) }) else null,
+        ) { screenManager.push(ChargersScreen(c)) }
+        return PaneTemplate.Builder(pane.build()).setTitle(title).setHeaderAction(Action.APP_ICON).setActionStrip(strip).build()
     }
+}
+
+/** The buttons above the status. Android Auto allows only one with text here, so [onRemote] is a symbol; null leaves it out. */
+internal fun statusActions(c: CarContext, onRemote: (() -> Unit)?, onChargers: () -> Unit): ActionStrip {
+    val strip = ActionStrip.Builder()
+    if (onRemote != null) strip.addAction(Action.Builder().setIcon(c.icon(R.drawable.ic_q_remote)).setOnClickListener { onRemote() }.build())
+    return strip.addAction(Action.Builder().setTitle(c.getString(R.string.aa_chargers)).setOnClickListener { onChargers() }.build()).build()
 }
 
 /** Large buttons for the remote commands that make sense while driving. */
@@ -202,9 +209,11 @@ class ChargersScreen(ctx: CarContext) : Screen(ctx) {
             val s = repo.status.value
             val lat = s?.latitude; val lon = s?.longitude
             val st = repo.settings.value
+            // How many places fit differs from car to car; more than that is refused.
+            val most = ctx.getCarService(ConstraintManager::class.java).getContentLimit(ConstraintManager.CONTENT_LIMIT_TYPE_PLACE_LIST)
             list = if (lat == null || lon == null) emptyList()
             else runCatching {
-                Chargers(app.plumen.api.Http.client).near(lat, lon, st.preferredNetworks, st.aaRadiusKm, st.aaCount, st.aaMinKw, st.aaPlug)
+                Chargers(app.plumen.api.Http.client).near(lat, lon, st.preferredNetworks, st.aaRadiusKm, minOf(st.aaCount, most), st.aaMinKw, st.aaPlug)
             }.getOrElse { failed = true; emptyList() }
             invalidate()
         }

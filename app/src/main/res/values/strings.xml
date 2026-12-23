@@ -656,7 +656,9 @@
     <string name="nav_app_default">Default</string>
     <string name="nav_app_note">If your car can\'t open the chosen app, Android Auto uses its default navigation app.</string>
     <string name="aa_setup_title">Setting up Android Auto</string>
-    <string name="aa_setup_text">P.Lumen isn\'t installed from the Play Store, so Android Auto hides it at first. To show it: open the Android Auto settings on your phone, tap the version number at the bottom ten times to unlock the developer settings, then turn on \"Unknown sources\" in the menu (⋮ › Developer settings). Reconnect your phone to the car.</string>
+    <string name="aa_setup_text">Android Auto only shows apps like P.Lumen in the car when they were installed from Google Play. This version comes from GitHub, so it doesn\'t appear there. The \"Unknown sources\" setting of Android Auto doesn\'t change that.</string>
+    <string name="aa_setup_play">Connect your phone to the car and open P.Lumen from the app list on the car\'s screen. If it\'s missing, open the Android Auto settings on your phone and check under \"Customise launcher\" that P.Lumen is ticked.</string>
+    <string name="updates_play">Updates come from Google Play</string>
     <string name="country_change_note">Brand and country apply from your next sign-in.</string>
     <string name="choice_differs">You\'re signed in with %1$s (%2$s). Sign in again to use your new choice.</string>
     <string name="msg_login_wrong_brand">This sign-in came from the %1$s app, but another brand is chosen. Check the brand and sign in again.</string>

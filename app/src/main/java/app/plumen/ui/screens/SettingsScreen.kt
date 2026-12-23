@@ -1067,7 +1067,7 @@ private fun AndroidAutoPage(vm: MainViewModel, open: (SettingsPage) -> Unit) {
     Spacer(Modifier.height(16.dp))
     SectionLabel(stringResource(R.string.aa_setup_title))
     Card {
-        Txt(stringResource(R.string.aa_setup_text), size = 13, color = p.muted)
+        Txt(stringResource(if (BuildConfig.PLAY) R.string.aa_setup_play else R.string.aa_setup_text), size = 13, color = p.muted)
     }
 }
 
@@ -1192,6 +1192,10 @@ private fun SupportSheet(onDismiss: () -> Unit) {
 @Composable
 private fun UpdatesPage(vm: MainViewModel) {
     val p = P.c
+    if (BuildConfig.PLAY) {
+        Card(padding = 8.dp) { ListRow(null, stringResource(R.string.version), sub = stringResource(R.string.updates_play), value = BuildConfig.VERSION_NAME, chevron = false) }
+        return
+    }
     val s by vm.settings.collectAsStateWithLifecycle()
     val u by vm.updateUi.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { if (u.release == null && !u.upToDate) vm.checkUpdate() }
