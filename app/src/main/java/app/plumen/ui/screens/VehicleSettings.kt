@@ -294,7 +294,10 @@ internal fun LogoGrid(list: List<String>, chosen: String, onPick: (String) -> Un
                         .border(1.5.dp, if (chosen == url) p.gold else p.border, shape)
                         .clickable { onPick(url) }.padding(10.dp),
                     contentAlignment = Alignment.Center,
-                ) { AsyncImage(url, null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit) }
+                ) { 
+                    val ctx = androidx.compose.ui.platform.LocalContext.current
+                    AsyncImage(androidx.compose.runtime.remember(url) { app.plumen.ui.Pictures.logoRequest(ctx, url) }, null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+                }
             }
             repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
         }

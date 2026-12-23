@@ -26,8 +26,7 @@ class PLumenApp : Application(), coil.ImageLoaderFactory {
     val updater by lazy { Updater(Http.client) }
     val backup by lazy { app.plumen.data.Backup(this, repository.db, repository.settings) }
 
-    override fun newImageLoader() = coil.ImageLoader.Builder(this)
-        .okHttpClient { Http.client.newBuilder().addInterceptor(app.plumen.ui.CarPictureSize).build() }.build()
+    override fun newImageLoader() = app.plumen.ui.Pictures.loader(this)
 
     override fun onCreate() {
         super.onCreate()
