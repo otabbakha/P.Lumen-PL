@@ -517,6 +517,7 @@
     <string name="close">Fermer</string>
     <string name="week_label">Semaine</string>
     <string name="destination">Destination</string>
+    <string name="place_unknown">Inconnu</string>
     <string name="made_by">Créé par Omar Tabbakha</string>
     <string name="setup_loading">Chargement…</string>
     <string name="setup_continue">Continuer</string>

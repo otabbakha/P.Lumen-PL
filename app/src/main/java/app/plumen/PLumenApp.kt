@@ -17,7 +17,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 
-class PLumenApp : Application() {
+class PLumenApp : Application(), coil.ImageLoaderFactory {
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     lateinit var repository: Repository
         private set
@@ -25,6 +25,9 @@ class PLumenApp : Application() {
         private set
     val updater by lazy { Updater(Http.client) }
     val backup by lazy { app.plumen.data.Backup(this, repository.db, repository.settings) }
+
+    override fun newImageLoader() = coil.ImageLoader.Builder(this)
+        .okHttpClient { Http.client.newBuilder().addInterceptor(app.plumen.ui.CarPictureSize).build() }.build()
 
     override fun onCreate() {
         super.onCreate()

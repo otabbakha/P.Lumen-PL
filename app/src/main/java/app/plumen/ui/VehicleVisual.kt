@@ -118,7 +118,36 @@ fun carPictureUrl(url: String): String {
     val base = u.substringBefore('?')
     val params = u.substringAfter('?').replace("&amp;", "&").split('&')
         .filter { it.isNotBlank() && !it.substringBefore('=').equals("format", ignoreCase = true) }
-    return base + "?" + (params + "format=png").joinToString("&")
+    // Without a size the server sends 600 x 360, too few for a phone; "ratio" keeps the shape.
+    val sized = params.any { it.substringBefore('=').lowercase() in listOf("width", "height") }
+    return base + "?" + (params + "format=png").joinToString("&") + if (sized) "" else CarPictureSize.LARGE
+}
+
+/**
+ * Asks the picture server for a large picture; if it refuses, for a smaller one, and at last for the
+ * one without a size, as before. The app keeps the answer under the first address.
+ */
+object CarPictureSize : okhttp3.Interceptor {
+    private val WIDTHS = listOf(1920, 1280)
+    private fun size(width: Int) = "&width=$width&ratio=1"
+    val LARGE = size(WIDTHS.first())
+
+    /** [url] and what to try after it, best first. */
+    fun tries(url: String): List<String> {
+        if (!url.endsWith(LARGE)) return listOf(url)
+        val plain = url.removeSuffix(LARGE)
+        return WIDTHS.map { plain + size(it) } + plain
+    }
+
+    override fun intercept(chain: okhttp3.Interceptor.Chain): okhttp3.Response {
+        val urls = tries(chain.request().url.toString())
+        urls.dropLast(1).forEach { u ->
+            val r = chain.proceed(chain.request().newBuilder().url(u).build())
+            if (r.isSuccessful && r.body?.contentType()?.type == "image") return r
+            r.close()
+        }
+        return chain.proceed(chain.request().newBuilder().url(urls.last()).build())
+    }
 }
 
 /**

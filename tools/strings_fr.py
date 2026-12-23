@@ -517,6 +517,7 @@ FR = {
 'report_copied': 'Rapport copié',
 'close': 'Fermer',
 'week_label': 'Semaine',
+'place_unknown': 'Inconnu',
 'destination': 'Destination',
 'made_by': 'Créé par Omar Tabbakha',
 'setup_loading': 'Chargement…',

@@ -529,6 +529,7 @@ S = {
 
 "week_label": ("Week", "KW"),
 "destination": ("Destination", "Ziel"),
+"place_unknown": ("Unknown", "Unbekannt"),
 "made_by": ('Made by Omar Tabbakha', 'Made by Omar Tabbakha'),
 "setup_loading": ('Loading…', 'Wird geladen…'),
 "setup_continue": ('Continue', 'Weiter'),
