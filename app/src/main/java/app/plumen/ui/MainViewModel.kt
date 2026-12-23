@@ -620,6 +620,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 appendLine("Picture ${i + 1}: ${pictureSize(link) ?: "–"} · ${link.replace(vin, "<vin>")}")
             }
             Pictures.errorLines().forEach { appendLine("Picture not loaded: $it") }
+            reloadError?.let { appendLine("Pictures downloaded again: failed · $it") }
             largePicture?.let { appendLine("Larger picture: $it") }
             app.plumen.core.CrashLog.read(plumen)?.let { appendLine(); appendLine("Last crash:"); appendLine(app.plumen.domain.Redact.text(it).lines().take(25).joinToString("\n")) }
         }
@@ -744,6 +745,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val picturesUi = _pictures.asStateFlow()
     fun clearPicturesUi() { if (!_pictures.value.busy) _pictures.value = PicturesUi() }
 
+    /** Why the download button failed the last time, whichever step it was. */
+    private var reloadError: String? = null
+
     /** What the server said to a larger picture, asked with the download button. */
     private var largePicture: String? = null
 
@@ -753,6 +757,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (_pictures.value.busy) return@launch
         _pictures.value = PicturesUi(busy = true)
         val started = System.currentTimeMillis()
+        reloadError = null
         val done = runCatching {
             withContext(Dispatchers.IO) {
                 val loader = coil.Coil.imageLoader(plumen)
@@ -770,7 +775,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 if (n > 0) loader.memoryCache?.clear()
                 n
             }
-        }.getOrElse { if (it is kotlinx.coroutines.CancellationException) throw it; 0 }
+        }.getOrElse { if (it is kotlinx.coroutines.CancellationException) throw it; reloadError = Pictures.reason(it); 0 }
+        if (done == 0 && reloadError == null) reloadError = "no pictures for this car"
         (700 - (System.currentTimeMillis() - started)).takeIf { it > 0 }?.let { kotlinx.coroutines.delay(it) }
         if (done > 0) CarPictures.version.intValue++
         _pictures.value = PicturesUi(done = done)

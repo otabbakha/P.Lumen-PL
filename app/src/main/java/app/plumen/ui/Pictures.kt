@@ -4,6 +4,7 @@ import android.content.Context
 import coil.ImageLoader
 import coil.request.ErrorResult
 import coil.request.ImageRequest
+import coil.request.SuccessResult
 
 /** Loads the car pictures and the logo suggestions. */
 object Pictures {
@@ -19,16 +20,22 @@ object Pictures {
     fun loader(ctx: Context): ImageLoader = ImageLoader.Builder(ctx)
         .respectCacheHeaders(false)
         .eventListener(object : coil.EventListener {
+            private fun host(r: ImageRequest) = runCatching { android.net.Uri.parse(r.data.toString()).host }.getOrNull()
             override fun onError(request: ImageRequest, result: ErrorResult) {
-                val host = runCatching { android.net.Uri.parse(request.data.toString()).host }.getOrNull() ?: return
-                errors[host] = reason(result.throwable)
+                errors[host(request) ?: return] = reason(result.throwable)
+            }
+            // Only an answer from the server settles its error, not a picture that was stored before.
+            override fun onSuccess(request: ImageRequest, result: SuccessResult) {
+                if (result.dataSource == coil.decode.DataSource.NETWORK) errors.remove(host(request) ?: return)
             }
         })
         .build()
 
     /** Never the message as it is: it can hold the address of the picture. */
     fun reason(e: Throwable): String =
-        if (e is coil.network.HttpException) "HTTP ${e.response.code}" else e.javaClass.simpleName + (e.cause?.let { " / " + it.javaClass.simpleName } ?: "")
+        if (e is coil.network.HttpException) "HTTP ${e.response.code}"
+        else if (e is app.plumen.api.ApiException && e.code > 0) e.short
+        else e.javaClass.simpleName + (e.cause?.let { " / " + it.javaClass.simpleName } ?: "")
 
     /** Wikimedia refuses requests that do not name the app. */
     fun logoRequest(ctx: Context, url: String): ImageRequest =

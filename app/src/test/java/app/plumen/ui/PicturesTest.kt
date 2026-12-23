@@ -86,6 +86,11 @@ class PicturesTest {
         assertTrue(Pictures.errorLines().toString(), "127.0.0.1: HTTP 404" in Pictures.errorLines())
         // ... and the stored picture is still shown, also when it is older than the server allows.
         assertTrue(loader.load(request()) is SuccessResult)
+        // That answers nothing about the server, a good download does.
+        assertTrue("127.0.0.1: HTTP 404" in Pictures.errorLines())
+        refuse = false
+        assertTrue(loader.load(request(fresh = true)) is SuccessResult)
+        assertTrue(Pictures.errorLines().none { it.startsWith("127.0.0.1") })
     }
 
     @Test fun logosNameTheApp() {
