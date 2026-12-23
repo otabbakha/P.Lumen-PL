@@ -47,6 +47,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.plumen.R
 import app.plumen.db.TripCategory
@@ -361,18 +362,52 @@ private fun DayBars(groups: List<TripGroup>, context: TripsContext) {
             }
         }
     }
-    AnimatedContent(sel, Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 8.dp), label = "day", transitionSpec = { fadeIn(tween(250, delayMillis = 200)) togetherWith fadeOut(tween(200)) }) { d ->
+    AnimatedContent(sel, Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 14.dp), label = "day", transitionSpec = { fadeIn(tween(250, delayMillis = 200)) togetherWith fadeOut(tween(200)) }) { d ->
         val of = days[d].orEmpty()
-        Txt(
-            if (of.isEmpty()) stringResource(R.string.no_trips_month) else facts(of, remember(of, context) { context.stats(of) }),
-            size = 13, align = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.fillMaxWidth(),
-        )
+        DayFacts(of.size, remember(of, context) { context.stats(of) })
     }
     Divider()
     Spacer(Modifier.height(10.dp))
     Row(Modifier.fillMaxWidth()) {
         Txt(stringResource(R.string.avg_per_day, Fmt.km(bars.map { it.km }.average())), size = 12, color = p.muted, modifier = Modifier.weight(1f))
         Txt(stringResource(R.string.total_7_days, Fmt.km(bars.sumOf { it.km })), size = 12, color = p.muted)
+    }
+}
+
+/** The numbers of one day in three equally wide fields; all are always there, so nothing moves when another day is picked. */
+@Composable
+private fun DayFacts(count: Int, st: app.plumen.domain.PeriodStats) {
+    val (use, unit) = consumption(st)
+    val cost = if (count > 0 && st.hasCost) Fmt.n(st.cost, 2) else null
+    val trips = if (count == 0) stringResource(R.string.no_trips_month) else tripsText(count)
+    val costLabel = stringResource(R.string.cost)
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        DayFact(Ic.trips, count.toString(), null, tripsLabel(count), trips, Modifier.weight(1f))
+        DayFact(Ic.average, use, null, unit, "$use $unit", Modifier.weight(1f))
+        DayFact(Ic.euro, cost ?: "–", "€".takeIf { cost != null }, costLabel, costLabel + " " + (cost?.let { "$it €" } ?: "–"), Modifier.weight(1f))
+    }
+}
+
+/** A number with its icon to the right and what it is below. A long number gets smaller, the height stays. */
+@Composable
+private fun DayFact(icon: androidx.compose.ui.graphics.vector.ImageVector, value: String, unit: String?, label: String, spoken: String, modifier: Modifier) {
+    val p = P.c
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    Column(modifier.clearAndSetSemantics { contentDescription = spoken }, horizontalAlignment = Alignment.CenterHorizontally) {
+        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth().height(with(density) { 26.sp.toDp() }), contentAlignment = Alignment.Center) {
+            val room = (maxWidth - 24.dp).value / density.fontScale - if (unit != null) 12f else 0f
+            val size = minOf(18f, room / roughWidth(value)).toInt().coerceAtLeast(8)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Row {
+                    Txt(value, size = size, weight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.alignByBaseline())
+                    if (unit != null) Txt(" $unit", size = 12, color = p.muted, maxLines = 1, modifier = Modifier.alignByBaseline())
+                }
+                Spacer(Modifier.width(6.dp))
+                Icon(icon, null, tint = p.active, modifier = Modifier.size(18.dp))
+            }
+        }
+        Spacer(Modifier.height(2.dp))
+        app.plumen.ui.FitTxt(label, 12, p.muted)
     }
 }
 

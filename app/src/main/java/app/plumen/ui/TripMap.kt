@@ -27,6 +27,8 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalTextStyle
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -35,16 +37,20 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import app.plumen.R
@@ -197,18 +203,19 @@ fun DayMap(routes: List<DayRoute>, stops: List<DayStop>, selected: Long?, modifi
 /**
  * Required credit for the map and its data. With [links] it opens their pages, and "Fix the map"
  * the page to report a mistake, as the OpenStreetMap services ask for. No position is sent.
- * [plain]: without a field of its own.
+ * It lies faint on the map, with a soft edge in the colour of the ground. [plain]: on a card instead.
  */
 @Composable
 internal fun MapCredit(modifier: Modifier = Modifier, links: Boolean = true, plain: Boolean = false) {
     val p = P.c
     val ctx = LocalContext.current
     fun open(url: String) { runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } }
+    val edge = if (plain) null else Shadow(Color(mapGround(p.dark)), blurRadius = 6f)
     @Composable fun Part(text: String, url: String) {
         val space = if (links) Modifier.padding(horizontal = 6.dp, vertical = 6.dp) else Modifier.padding(horizontal = 3.dp, vertical = 1.dp)
-        Txt(text, size = 9, color = p.muted, maxLines = 1, modifier = (if (links) Modifier.clickable(role = Role.Button) { open(url) } else Modifier).then(space))
+        Text(text, fontSize = 9.sp, lineHeight = 13.sp, color = if (plain) p.muted else p.text, maxLines = 1, style = LocalTextStyle.current.merge(TextStyle(shadow = edge)), modifier = (if (links) Modifier.clickable(role = Role.Button) { open(url) } else Modifier).then(space))
     }
-    Row(if (plain) modifier else modifier.clip(RoundedCornerShape(6.dp)).background(p.card.copy(alpha = 0.85f))) {
+    Row(if (plain) modifier else modifier.alpha(0.55f)) {
         Part("© OpenMapTiles", "https://openmaptiles.org/")
         Part("© OpenStreetMap", "https://www.openstreetmap.org/copyright")
         if (links) Part(stringResource(R.string.fix_map), "https://www.openstreetmap.org/fixthemap")

@@ -121,6 +121,7 @@ object Ic {
     val batteryOutline = line("batteryOutline", "M7 6h10a6 6 0 0 1 0 12H7a6 6 0 0 1 0-12z")
     val route = line("route", circle(6f, 19f, 2f), circle(18f, 5f, 2f), "M8 19h7.5a3.5 3.5 0 0 0 0-7h-7a3.5 3.5 0 0 1 0-7H16")
     val home = line("home", "M3 11l9-7 9 7", "M5 10v10h14V10", "M10 20v-5h4v5")
+    val building = line("building", "M4 21V5l8-3v19", "M12 8l8 3v10", "M2 21h20", "M7 8h2M7 12h2M7 16h2M15 13h2M15 17h2")
     val work = line("work", "M3 8h18v12H3z", "M9 8V5h6v3", "M3 13h18") // briefcase
     val locate = line("locate", circle(12f, 12f, 3f), "M12 2v3M12 19v3M2 12h3M19 12h3", circle(12f, 12f, 7f))
     val doc = line("doc", "M6 3h9l4 4v14H6z", "M14 3v5h5", "M9 12h7M9 16h7")

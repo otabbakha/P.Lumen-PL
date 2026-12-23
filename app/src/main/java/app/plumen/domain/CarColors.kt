@@ -5,8 +5,6 @@ data class CarColors(val body: Int, val roof: Int) {
     companion object {
         /** From here on a pixel belongs to the car and not to its shadow. */
         private const val SOLID = 230
-        /** A car seen from the side is at least this much longer than high. */
-        private const val SIDE = 2.1f
         /** Light and reflections make the roof look a little different; only more than this is another colour. */
         private const val OTHER = 70
 
@@ -15,7 +13,7 @@ data class CarColors(val body: Int, val roof: Int) {
          * doors, the roof from a strip under its upper edge, above the windows. Null when it is no side view.
          */
         fun measure(px: IntArray, w: Int, h: Int): CarColors? {
-            if (h < 40 || w < h * SIDE) return null
+            if (h < 40 || w < h * CarSide.RATIO) return null
             fun solid(x: Int, y: Int) = (px[y * w + x] ushr 24) >= SOLID
             fun part(size: Int, from: Double, to: Double) = (size * from).toInt() until (size * to).toInt()
             val doors = part(h, 0.54, 0.68).flatMap { y -> part(w, 0.36, 0.64).filter { x -> solid(x, y) }.map { x -> px[y * w + x] } }

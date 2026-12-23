@@ -92,14 +92,16 @@ internal fun PickOnMapDialog(title: String, startLat: Double, startLon: Double, 
                     Txt(stringResource(R.string.pick_move_map), size = 12, color = p.muted, maxLines = 1)
                 }
             }
-            app.plumen.ui.MapCredit(Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(top = 76.dp, end = 12.dp))
-            Card(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(12.dp).fillMaxWidth(), padding = 14.dp) {
-                val coords = Fmt.coords(center.lat, center.lon)
-                Txt(place?.let { stringResource(R.string.map_near, it) } ?: coords, size = 16, weight = FontWeight.Medium, maxLines = 2)
-                Txt(coords, size = 13, color = p.muted)
-                Spacer(Modifier.height(12.dp))
-                PButton(stringResource(R.string.pick_use_point), Modifier.fillMaxWidth(), icon = Ic.check, selected = true) {
-                    onPick(Found(place ?: coords, "", center.lat, center.lon))
+            Column(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(12.dp)) {
+                app.plumen.ui.MapCredit()
+                Card(padding = 14.dp) {
+                    val coords = Fmt.coords(center.lat, center.lon)
+                    Txt(place?.let { stringResource(R.string.map_near, it) } ?: coords, size = 16, weight = FontWeight.Medium, maxLines = 2)
+                    Txt(coords, size = 13, color = p.muted)
+                    Spacer(Modifier.height(12.dp))
+                    PButton(stringResource(R.string.pick_use_point), Modifier.fillMaxWidth(), icon = Ic.check, selected = true) {
+                        onPick(Found(place ?: coords, "", center.lat, center.lon))
+                    }
                 }
             }
         }
