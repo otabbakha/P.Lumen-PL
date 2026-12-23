@@ -186,6 +186,15 @@ class ChargeGuardTest {
         assertTrue(ChargeGuard.restoreNow(again.copy(soc = 60.0, tries = 4)))
     }
 
+    @Test fun aHeldCarWithoutTheCableIsAskedOnceAnHour() {
+        val stop = t0 - 2 * 3600
+        assertTrue(ChargeGuard.wakeHeld(t0, reportedAt = t0 - 3300, lastWake = t0 - 3400, heldSince = stop))
+        assertFalse(ChargeGuard.wakeHeld(t0, reportedAt = t0 - 600, lastWake = t0 - 3400, heldSince = stop))
+        // It does not answer: not more often than every hour, and not for longer than six hours.
+        assertFalse(ChargeGuard.wakeHeld(t0, reportedAt = t0 - 7000, lastWake = t0 - 600, heldSince = stop))
+        assertFalse(ChargeGuard.wakeHeld(t0, reportedAt = t0 - 7000, lastWake = t0 - 7000, heldSince = t0 - 6 * 3600))
+    }
+
     @Test fun anOldLevelIsNotAFreshReport() {
         val s = VehicleStatus(fetchedAt = t0, updatedAt = t0, energyAt = t0 - 1678, charging = true, soc = 70.0)
         assertEquals(t0 - 1678, s.levelAt)

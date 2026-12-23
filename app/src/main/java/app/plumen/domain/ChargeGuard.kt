@@ -71,6 +71,8 @@ object ChargeGuard {
     const val REPLUG_BELOW = 3.0
     /** Held at the limit, but the car says there is no cable: it may be wrong and charge again, so it is looked at more often. */
     const val HELD_GAP = 600L
+    /** For so long after the stop, a held car that says it has no cable is still woken every hour. */
+    const val HELD_WAKE_FOR = 6 * HOUR
     /** Stops sent with a time that has just passed, before a later one is tried (see [holdTime]). */
     const val PAST_TRIES = 2
     /** Time a car gets to report after a command. */
@@ -131,6 +133,14 @@ object ChargeGuard {
         lastDrive != null && now - lastDrive in 0 until PARKED_FOR -> now + PARKED_GAP
         else -> null
     }
+
+    /**
+     * Wake a car that was stopped at the limit [heldSince], was not driven since and says that there
+     * is no cable? A wrong "no cable" stays until the car reports again; seen on an e-2008, which
+     * charged in that time and said nothing for almost two hours.
+     */
+    fun wakeHeld(now: Long, reportedAt: Long, lastWake: Long, heldSince: Long): Boolean =
+        now - heldSince in 0 until HELD_WAKE_FOR && now - reportedAt >= FRESH && now - lastWake >= FRESH
 
     /** When the limit is reached at the latest, by the faster speed. */
     private fun reachAt(i: Input): Long {

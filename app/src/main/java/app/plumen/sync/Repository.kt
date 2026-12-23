@@ -918,6 +918,12 @@ class Repository(
         restoreAfterLimit(s, w, now)
         if (s.inUse) return@withLock WatchNext(60, now + 900)
         if (!connected) {
+            if (held != null && settings.value.autoWake && settings.value.chargeLimit in 1..99 && remote.block == app.plumen.remote.RemoteBlock.NONE &&
+                ChargeGuard.wakeHeld(now, s.updatedAt ?: s.fetchedAt, w.lastWake, held)) {
+                saveWatch(w.copy(lastWake = now))
+                logGuard(now, s, "wake, says no cable", send(Command.WAKE, background = true))
+                return@withLock WatchNext(ChargeGuard.ANSWER, now + ChargeGuard.HELD_GAP, awaitCar = true)
+            }
             // Parked: look again for the cable, and for the last trip until the history has it complete.
             val recheck = kv("import_recheck:$vehicleId")?.toLongOrNull()?.takeIf { it > now }
             val lastEnd = db.trips().since(vehicleId, now - 7 * 86400).mapNotNull { it.endOdo }.maxOrNull()
