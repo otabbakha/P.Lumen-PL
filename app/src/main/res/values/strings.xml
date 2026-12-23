@@ -225,7 +225,7 @@
     <string name="prices_note">Used to calculate costs in statistics and charges.</string>
     <string name="kwh_correction">kWh correction</string>
     <string name="automatic">Automatic</string>
-    <string name="kwh_correction_note">Some models report about 1.343 times too little energy. “Automatic” detects this from the battery size.</string>
+    <string name="kwh_correction_note">Some models report too little energy; the right value is about 1.343 times as high. “Automatic” detects this from the battery size.</string>
     <string name="battery_size">Battery size</string>
     <string name="battery_size_field">Usable capacity (kWh). Leave empty to use the car\'s value.</string>
     <string name="battery_size_note">Vehicle reports: %1$s</string>
@@ -547,8 +547,8 @@
     <string name="widget_small_desc">Battery, range and level bar</string>
     <string name="widget_large_desc">Status, charge end time, climate and charging buttons</string>
     <string name="support">Support the project</string>
-    <string name="support_sub">Free and ad-free · buy me a coffee</string>
-    <string name="support_text">P.Lumen is free and ad-free. If you enjoy it, a coffee is always appreciated.</string>
+    <string name="support_sub">Buy me a coffee</string>
+    <string name="support_text">If you enjoy P.Lumen, a coffee is always appreciated.</string>
     <string name="support_button">Buy me a coffee</string>
     <string name="report_problem">Report a problem</string>
     <string name="report_problem_sub">By e-mail to the developer</string>
@@ -614,7 +614,7 @@
     <string name="setup_charging_sub">Choose the picture shown while your car is plugged in, then tap the charging flap.</string>
     <string name="setup_price_note">Used for charging costs. Night tariffs and dynamic prices can be set in Settings.</string>
     <string name="setup_done_title">You\'re all set</string>
-    <string name="setup_done_sub">P.Lumen is ready. Pull down on the car screen to refresh at any time.</string>
+    <string name="setup_done_sub">P.Lumen is ready. Pull down on the Vehicle page to refresh at any time.</string>
     <string name="setup_sum_car">Car</string>
     <string name="setup_sum_remote">Remote control</string>
     <string name="setup_later">Set up later in Settings</string>
@@ -830,7 +830,7 @@
     <string name="last_crash_sub">Opens the app log. The report stays on this phone.</string>
     <string name="cloud_explain">Every new or changed answer from Stellantis, sorted by kind. Stays 7 days on this phone and is not part of the backup.</string>
     <string name="raw_trips_explain">Every new or changed answer for each trip, newest trip first.</string>
-    <string name="msg_hidden_no_reply">Your car didn\'t respond twice, so the button is now hidden. You can show it again under Settings › Vehicle.</string>
+    <string name="msg_hidden_no_reply">Your car didn\'t respond twice, so the button is now hidden. You can show it again under Settings › Account connection › Hidden functions.</string>
     <string name="dup_backup_note">Your backup brings everything back: Settings › Security and backup › Restore from file › Replace.</string>
     <string name="raw_days_note">Bar height = data of all kinds collected that day. Tap a day to show only its answers, tap it again for all days.</string>
     <string name="cloud_alerts">Alerts</string>

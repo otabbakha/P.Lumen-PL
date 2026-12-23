@@ -224,7 +224,7 @@
     <string name="prices_note">Sert à calculer les coûts dans les statistiques et les recharges.</string>
     <string name="kwh_correction">Correction des kWh</string>
     <string name="automatic">Automatique</string>
-    <string name="kwh_correction_note">Certains modèles indiquent environ 1,343 fois trop peu d\'énergie. « Automatique » le détecte d\'après la taille de la batterie.</string>
+    <string name="kwh_correction_note">Certains modèles indiquent trop peu d\'énergie ; la bonne valeur est environ 1,343 fois plus élevée. « Automatique » le détecte d\'après la taille de la batterie.</string>
     <string name="battery_size">Taille de la batterie</string>
     <string name="battery_size_field">Capacité utile (kWh). Laissez vide pour utiliser la valeur de la voiture.</string>
     <string name="battery_size_note">Valeur indiquée par le véhicule : %1$s</string>
@@ -546,8 +546,8 @@
     <string name="widget_small_desc">Batterie, autonomie et jauge</string>
     <string name="widget_large_desc">État, fin de recharge, boutons de climatisation et de recharge</string>
     <string name="support">Soutenir le projet</string>
-    <string name="support_sub">Gratuite et sans publicité · offrez-moi un café</string>
-    <string name="support_text">P.Lumen est gratuite et sans publicité. Si l\'application vous plaît, un café fait toujours plaisir.</string>
+    <string name="support_sub">Offrez-moi un café</string>
+    <string name="support_text">Si P.Lumen vous plaît, un café fait toujours plaisir.</string>
     <string name="support_button">M\'offrir un café</string>
     <string name="report_problem">Signaler un problème</string>
     <string name="report_problem_sub">Par e-mail au développeur</string>
@@ -829,7 +829,7 @@
     <string name="last_crash_sub">Ouvre le journal de l\'appli. Le rapport reste sur ce téléphone.</string>
     <string name="cloud_explain">Chaque réponse nouvelle ou modifiée de Stellantis, classée par type. Conservée 7 jours sur ce téléphone, sans être incluse dans la sauvegarde.</string>
     <string name="raw_trips_explain">Chaque réponse nouvelle ou modifiée pour chaque trajet, le plus récent en premier.</string>
-    <string name="msg_hidden_no_reply">Votre voiture n\'a pas réagi à deux reprises, le bouton est donc masqué. Vous pouvez le réafficher dans Réglages › Véhicule.</string>
+    <string name="msg_hidden_no_reply">Votre voiture n\'a pas réagi à deux reprises, le bouton est donc masqué. Vous pouvez le réafficher dans Réglages › Connexion au compte › Fonctions masquées.</string>
     <string name="dup_backup_note">Votre sauvegarde permet de tout récupérer : Réglages › Sécurité et sauvegarde › Restaurer depuis un fichier › Remplacer.</string>
     <string name="raw_days_note">Hauteur de la barre = données de tous types reçues ce jour-là. Touchez un jour pour ne voir que ses réponses, touchez-le à nouveau pour voir tous les jours.</string>
     <string name="cloud_alerts">Alertes</string>

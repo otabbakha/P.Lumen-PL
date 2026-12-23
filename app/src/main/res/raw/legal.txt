@@ -1,6 +1,6 @@
 # Terms of Use
 
-1. About P.Lumen. P.Lumen is a free app by Omar Tabbakha for owners of Stellantis vehicles. It is an unofficial app. It is not affiliated with, endorsed by or connected to Stellantis, Peugeot or any other Stellantis brand. All trademarks belong to their respective owners.
+1. About P.Lumen. P.Lumen is an app by Omar Tabbakha for owners of Stellantis vehicles. It is an unofficial app. It is not affiliated with, endorsed by or connected to Stellantis, Peugeot or any other Stellantis brand. All trademarks belong to their respective owners.
 
 2. Your account. To use live data and remote control, you sign in with your own MyPeugeot (or other Stellantis brand) account. You enter your password only on the Stellantis sign-in page. You are responsible for your account and for any vehicle you connect, and you may only connect vehicles you are allowed to use.
 
