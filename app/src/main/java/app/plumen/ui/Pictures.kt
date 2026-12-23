@@ -1,0 +1,47 @@
+package app.plumen.ui
+
+import android.content.Context
+import coil.ImageLoader
+import coil.request.ErrorResult
+import coil.request.ImageRequest
+
+/** Loads the car pictures and the logo suggestions. */
+object Pictures {
+    /** Why pictures could not be loaded, per server, for the problem report. */
+    private val errors = java.util.concurrent.ConcurrentHashMap<String, String>()
+    fun errorLines(): List<String> = errors.map { (host, why) -> "$host: $why" }.sorted()
+
+    /**
+     * A picture that was stored once is shown again without asking its server, so the car does not
+     * vanish when the server refuses or there is no network. Only the button in the picture sheet
+     * asks for new ones, and only an answer that worked replaces the stored one.
+     */
+    fun loader(ctx: Context): ImageLoader = ImageLoader.Builder(ctx)
+        .respectCacheHeaders(false)
+        .eventListener(object : coil.EventListener {
+            override fun onError(request: ImageRequest, result: ErrorResult) {
+                val host = runCatching { android.net.Uri.parse(request.data.toString()).host }.getOrNull() ?: return
+                errors[host] = reason(result.throwable)
+            }
+        })
+        .build()
+
+    /** Never the message as it is: it can hold the address of the picture. */
+    fun reason(e: Throwable): String =
+        if (e is coil.network.HttpException) "HTTP ${e.response.code}" else e.javaClass.simpleName + (e.cause?.let { " / " + it.javaClass.simpleName } ?: "")
+
+    /** Wikimedia refuses requests that do not name the app. */
+    fun logoRequest(ctx: Context, url: String): ImageRequest =
+        ImageRequest.Builder(ctx).data(url).addHeader("User-Agent", USER_AGENT).crossfade(true).build()
+
+    const val USER_AGENT = "P.Lumen Android app"
+
+    /** Asks once for a large picture and says what came back. Nothing of it is stored or shown. */
+    fun tryLarge(url: String): String = runCatching {
+        app.plumen.api.Http.client.newCall(okhttp3.Request.Builder().url("$url&width=1920&ratio=1").build()).execute().use { r ->
+            val o = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            r.body?.byteStream()?.use { android.graphics.BitmapFactory.decodeStream(it, null, o) }
+            "HTTP ${r.code}" + if (o.outWidth > 0) " · ${o.outWidth}×${o.outHeight}" else " · no picture"
+        }
+    }.getOrElse { reason(it) }
+}
