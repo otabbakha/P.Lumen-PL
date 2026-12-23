@@ -62,6 +62,7 @@ internal fun MarkSettings(vm: MainViewModel) {
 }
 
 /** As on the picture (null), or one of the colours. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 private fun Paints(title: String, chosen: CarPaint?, onPick: (CarPaint?) -> Unit) {
     val p = P.c

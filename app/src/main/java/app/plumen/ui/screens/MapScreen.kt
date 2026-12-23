@@ -284,10 +284,11 @@ fun MapScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.flow
 
         BoxWithConstraints(Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding().padding(bottom = BottomBarHeight + 10.dp, start = 12.dp, end = 12.dp)) {
             val maxPanel = maxHeight * 0.62f
+            val maxList = minOf(300.dp, maxHeight * 0.45f)
             val pl = planned
             Column(horizontalAlignment = Alignment.End) {
                 if (pluggable && lat != null && lon != null && pl == null) ChargerButton(
-                    nearby, nearbyFailed, picked, listOpen, minOf(300.dp, maxHeight * 0.45f), onOpen = { listOpen = it }, onRetry = { retry++ },
+                    nearby, nearbyFailed, picked, listOpen, maxList, onOpen = { listOpen = it }, onRetry = { retry++ },
                 ) { c -> if (picked == c) navigate(c.lat, c.lon, c.name) else { picked = c; toPicked++ } }
                 Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.Bottom) {
                     // Required for the map data.
