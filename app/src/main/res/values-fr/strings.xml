@@ -119,10 +119,15 @@
     <string name="all">Tous</string>
     <string name="no_trips">Aucun trajet pour l\'instant.</string>
     <string name="import_history">Importer l\'historique des trajets</string>
-    <string name="vs_usual">%1$s vs habitude</string>
-    <string name="as_usual">comme d’habitude</string>
+    <string name="this_week">sur la semaine</string>
+    <string name="more_whole_day">Plus · toute la journée</string>
+    <string name="tap_trip_route">Touchez un trajet pour voir son parcours</string>
+    <string name="outside">Extérieur</string>
+    <string name="data_source">Source</string>
+    <string name="source_log">Autre carnet de trajets</string>
+    <string name="no_use">Pas encore de consommation.</string>
+    <string name="no_use_enter">Pas encore de consommation. Saisissez le niveau de batterie au départ et à l’arrivée.</string>
     <string name="week_abbr">SEM.</string>
-    <string name="merged_hint">%1$d trajets avec de courtes pauses, affichés comme un seul :</string>
     <string name="refuel">Plein</string>
     <string name="charging_session">Recharge</string>
     <string name="running">en cours</string>
@@ -131,9 +136,7 @@
     <string name="level">Niveau</string>
     <string name="duration">Durée</string>
     <string name="avg_speed">Vitesse moyenne</string>
-    <string name="efficiency">Par rapport à votre moyenne</string>
     <string name="category">Catégorie</string>
-    <string name="open_route">Ouvrir l\'itinéraire dans une carte</string>
     <string name="export_title">Carnet de trajets P.Lumen</string>
     <string name="back">Retour</string>
     <string name="set_connection">Connexion au compte</string>
@@ -365,7 +368,6 @@
     <string name="used_kwh">Consommé (kWh)</string>
     <string name="battery_price">Coût de l\'énergie dans la batterie</string>
     <string name="weather_choose_place">Choisir un lieu</string>
-    <string name="outside">Extérieur</string>
     <string name="status">État</string>
     <string name="charge_limit_short">Limite</string>
     <string name="plugged_in">Branchée</string>
@@ -706,7 +708,6 @@
     <string name="soc_start_more" formatted="false">Augmenter le niveau de départ de 1 %</string>
     <string name="soc_end_less" formatted="false">Baisser le niveau d\'arrivée de 1 %</string>
     <string name="soc_end_more" formatted="false">Augmenter le niveau d\'arrivée de 1 %</string>
-    <string name="est_from_battery">Calculé à partir du niveau de batterie</string>
     <string name="est_unknown">Pas encore connu. Le niveau de batterie a trop peu changé pour le calculer.</string>
     <string name="est_footnote">≈ calculé à partir du niveau de batterie.</string>
     <string name="cmd_climate_on">Allumer la clim</string>
@@ -760,9 +761,6 @@
     <string name="raw_days_left">Jours restants</string>
     <string name="raw_this_trip">Ce trajet</string>
     <string name="show_more">Afficher plus (%1$d)</string>
-    <string name="origin">Origine</string>
-    <string name="origin_old">Plus de 7 jours</string>
-    <string name="origin_none">Aucune réponse enregistrée</string>
     <string name="log_title">Journal de l\'appli</string>
     <string name="log_errors">Erreurs</string>
     <string name="log_warnings">Avertissements</string>

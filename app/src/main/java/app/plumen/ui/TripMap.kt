@@ -1,6 +1,9 @@
 package app.plumen.ui
 
 import android.content.Context
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.RectF
 import android.graphics.drawable.GradientDrawable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -17,6 +20,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -29,23 +33,17 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import app.plumen.BuildConfig
-import app.plumen.domain.TripGroup
+import app.plumen.domain.DayPlan
 import org.osmdroid.config.Configuration
 import org.osmdroid.tileprovider.tilesource.TileSourceFactory
 import org.osmdroid.util.BoundingBox
 import org.osmdroid.util.GeoPoint
 import org.osmdroid.views.CustomZoomButtonsController
 import org.osmdroid.views.MapView
-import org.osmdroid.views.overlay.Marker
+import org.osmdroid.views.Projection
+import org.osmdroid.views.overlay.Overlay
 import org.osmdroid.views.overlay.Polyline
 import java.io.File
-
-/** Start, every stop and the end of a (merged) trip; empty when the car sent no positions. */
-fun tripPoints(g: TripGroup): List<GeoPoint> = buildList {
-    val f = g.first
-    if (f.startLat != null && f.startLon != null) add(GeoPoint(f.startLat, f.startLon))
-    g.trips.forEach { t -> if (t.endLat != null && t.endLon != null) add(GeoPoint(t.endLat, t.endLon)) }
-}
 
 private var osmReady = false
 
@@ -80,13 +78,52 @@ internal fun dot(ctx: Context, sizeDp: Int, fill: Int, stroke: Int, strokeDp: Fl
     setSize((sizeDp * d).toInt(), (sizeDp * d).toInt())
 }
 
+/** The way of one shown trip over its stops; [id] is that of its first part. */
+data class DayRoute(val id: Long, val points: List<DayPlan.Point>)
+
+/** A place of the day with its name, once it is known. */
+data class DayStop(val at: DayPlan.Point, val name: String?)
+
+private fun DayPlan.Point.geo() = GeoPoint(lat, lon)
+
+/** Dots with their names. A name goes to the side with more room, and is left out where it would cover another one. */
+private class StopsOverlay(private val stops: List<DayStop>, private val dot: Int, private val ink: Int, private val paper: Int, private val dp: Float, sp: Float) : Overlay() {
+    private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val text = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 12f * sp }
+    private val halo = Paint(text).apply { style = Paint.Style.STROKE; strokeWidth = 3f * dp; strokeJoin = Paint.Join.ROUND; color = paper }
+
+    override fun draw(c: Canvas, projection: Projection) {
+        val at = stops.map { projection.toPixels(it.at.geo(), null) }
+        val taken = at.mapTo(mutableListOf()) { RectF(it.x - 7f * dp, it.y - 7f * dp, it.x + 7f * dp, it.y + 7f * dp) }
+        at.forEach {
+            fill.color = paper; c.drawCircle(it.x.toFloat(), it.y.toFloat(), 8f * dp, fill)
+            fill.color = dot; c.drawCircle(it.x.toFloat(), it.y.toFloat(), 6f * dp, fill)
+        }
+        text.color = ink
+        val half = (text.descent() - text.ascent()) / 2
+        stops.forEachIndexed { i, s ->
+            val name = s.name?.let { if (it.length > 28) it.take(27) + "…" else it } ?: return@forEachIndexed
+            val (x, y) = at[i].x.toFloat() to at[i].y.toFloat()
+            val w = text.measureText(name)
+            val right = RectF(x + 11f * dp, y - half, x + 11f * dp + w, y + half)
+            val left = RectF(x - 11f * dp - w, y - half, x - 11f * dp, y + half)
+            val sides = if (x > projection.screenRect.width() / 2f) listOf(left, right) else listOf(right, left)
+            val r = sides.firstOrNull { side -> taken.none { RectF.intersects(it, side) } } ?: return@forEachIndexed
+            taken += r
+            val base = y - (text.ascent() + text.descent()) / 2
+            c.drawText(name, r.left, base, halo)
+            c.drawText(name, r.left, base, text)
+        }
+    }
+}
+
 /**
- * OpenStreetMap of a trip: start (open circle), stops (small circles), end (filled dot) and a line
- * between them. The car only reports where a trip starts and ends, so the line connects the
- * points and is not the road. Not [interactive]: the whole map is one tap target.
+ * OpenStreetMap of a day: its places, and a grey line for each trip; the [selected] one in the
+ * active colour and the others paler. The car only reports where a trip starts and ends, so a
+ * line connects the points and is not the road. Not [interactive]: the whole map is one tap target.
  */
 @Composable
-fun TripMap(points: List<GeoPoint>, modifier: Modifier = Modifier, interactive: Boolean = false, onClick: (() -> Unit)? = null) {
+fun DayMap(routes: List<DayRoute>, stops: List<DayStop>, selected: Long?, modifier: Modifier = Modifier, interactive: Boolean = false, onClick: () -> Unit = {}) {
     val p = P.c
     val ctx = LocalContext.current
     val dark = p.dark
@@ -101,47 +138,41 @@ fun TripMap(points: List<GeoPoint>, modifier: Modifier = Modifier, interactive: 
         }
     }
     DisposableEffect(map) { onDispose { map.onDetach() } }
+    val points = remember(stops.map { it.at }) { stops.map { it.at.geo() } }
+    // The whole day in view, also when a further place comes in.
+    LaunchedEffect(points) {
+        fun show() {
+            if (points.size == 1) { map.controller.setZoom(15.0); map.controller.setCenter(points[0]) }
+            else if (points.size > 1) map.zoomToBoundingBox(BoundingBox.fromGeoPointsSafe(points).increaseByScale(1.5f), false)
+        }
+        if (map.isLayoutOccurred) show() else map.addOnFirstLayoutListener { _, _, _, _, _ -> show() }
+    }
+    val active = p.active
+    val paper = p.card
+    val ink = p.text
     Box(modifier) {
         AndroidView({ map }, Modifier.fillMaxSize()) { m ->
+            val metrics = ctx.resources.displayMetrics
             m.overlayManager.tilesOverlay.setColorFilter(if (dark) DARK_TILES else null)
             m.overlays.clear()
-            if (points.size > 1) {
+            routes.filter { it.points.size > 1 }.sortedBy { it.id == selected }.forEach { r ->
+                val on = r.id == selected
                 m.overlays.add(Polyline(m).apply {
-                    setPoints(points)
-                    outlinePaint.color = Color(0xFF3D8FE0).toArgb()
-                    outlinePaint.strokeWidth = 5f * ctx.resources.displayMetrics.density
-                    outlinePaint.strokeCap = android.graphics.Paint.Cap.ROUND
+                    setPoints(r.points.map { it.geo() })
+                    outlinePaint.color = (if (on) active else Color(0xFF8A9099).copy(alpha = if (selected != null) 0.45f else 1f)).toArgb()
+                    outlinePaint.strokeWidth = (if (on) 5f else 3.5f) * metrics.density
+                    outlinePaint.strokeCap = Paint.Cap.ROUND
                     isGeodesic = true
                     setOnClickListener { _, _, _ -> false }
                 })
             }
-            val ink = (if (dark) Color(0xFFE6E8EB) else Color(0xFF1A1D22)).toArgb()
-            val paper = (if (dark) Color(0xFF1A1D22) else Color.White).toArgb()
-            points.forEachIndexed { i, pt ->
-                val icon = when (i) {
-                    0 -> dot(ctx, 16, paper, ink, 3f)
-                    points.lastIndex -> dot(ctx, 16, ink, paper, 3.5f)
-                    else -> dot(ctx, 11, paper, Color(0xFF8A919C).toArgb(), 2.5f)
-                }
-                m.overlays.add(Marker(m).apply {
-                    position = pt; this.icon = icon
-                    setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
-                    setInfoWindow(null)
-                    setOnMarkerClickListener { _, _ -> onClick?.invoke(); true }
-                })
-            }
-            val distinct = points.distinct()
-            m.addOnFirstLayoutListener { v, _, _, _, _ ->
-                val mv = v as MapView
-                if (distinct.size == 1) { mv.controller.setZoom(15.0); mv.controller.setCenter(distinct[0]) }
-                else if (distinct.size > 1) mv.zoomToBoundingBox(BoundingBox.fromGeoPointsSafe(distinct).increaseByScale(1.35f), false)
-            }
+            m.overlays.add(StopsOverlay(stops, Color(0xFF8A919C).toArgb(), ink.toArgb(), paper.toArgb(), metrics.density, metrics.density * ctx.resources.configuration.fontScale))
             m.invalidate()
         }
         if (!interactive) {
-            // Catches every tap so the small map does not move inside the sheet.
+            // Catches every tap so the small map does not move inside the page.
             val none = remember { MutableInteractionSource() }
-            Box(Modifier.fillMaxSize().clickable(interactionSource = none, indication = null) { onClick?.invoke() })
+            Box(Modifier.fillMaxSize().clickable(interactionSource = none, indication = null, onClick = onClick))
         }
         // Required credit for the map data.
         androidx.compose.material3.Text(
@@ -155,11 +186,11 @@ fun TripMap(points: List<GeoPoint>, modifier: Modifier = Modifier, interactive: 
 
 /** The same map over the whole screen, movable and zoomable. */
 @Composable
-fun TripMapDialog(points: List<GeoPoint>, onDismiss: () -> Unit) {
+fun DayMapDialog(routes: List<DayRoute>, stops: List<DayStop>, selected: Long?, onDismiss: () -> Unit) {
     val p = P.c
     Dialog(onDismiss, DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         Box(Modifier.fillMaxSize().background(p.background)) {
-            TripMap(points, Modifier.fillMaxSize().navigationBarsPadding(), interactive = true)
+            DayMap(routes, stops, selected, Modifier.fillMaxSize().navigationBarsPadding(), interactive = true)
             Box(
                 Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(12.dp).size(44.dp).clip(CircleShape)
                     .background(p.card).border(1.5.dp, p.border, CircleShape).clickable(onClick = onDismiss),

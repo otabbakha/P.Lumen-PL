@@ -142,4 +142,4 @@ private fun Tile(icon: ImageVector, label: String, value: String, unit: String?,
 }
 
 /** Rough width of a number in units of its font size. */
-private fun roughWidth(s: String): Float = s.sumOf { c -> (if (c.isLetterOrDigit() || c == '\u2248' || c == '–' || c == '€') 0.6 else 0.29) }.toFloat()
+internal fun roughWidth(s: String): Float = s.sumOf { c -> (if (c.isLetterOrDigit() || c == '\u2248' || c == '–' || c == '€') 0.6 else 0.29) }.toFloat()

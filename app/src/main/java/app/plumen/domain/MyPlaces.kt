@@ -56,6 +56,10 @@ object MyPlaces {
         return distanceM(home.lat, home.lon, lat, lon) <= HOME_RADIUS_M
     }
 
+    /** The saved place a position belongs to: the nearest one within [HOME_RADIUS_M]. */
+    fun near(list: List<MyPlace>, lat: Double, lon: Double): MyPlace? =
+        list.minByOrNull { distanceM(it.lat, it.lon, lat, lon) }?.takeIf { distanceM(it.lat, it.lon, lat, lon) <= HOME_RADIUS_M }
+
     /** Great-circle distance in metres. */
     fun distanceM(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Double {
         val r = 6_371_000.0

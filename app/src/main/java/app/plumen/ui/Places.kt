@@ -23,8 +23,13 @@ object Places {
     private val lock = Mutex()
     private var last = 0L
 
+    private fun key(lat: Double, lon: Double) = String.format(Locale.US, "%.4f,%.4f", lat, lon)
+
+    /** The name when it was already used since the app was opened. */
+    fun known(lat: Double, lon: Double): String? = mem[key(lat, lon)]
+
     suspend fun name(ctx: Context, lat: Double, lon: Double): String? = withContext(Dispatchers.IO) {
-        val key = String.format(Locale.US, "%.4f,%.4f", lat, lon)
+        val key = key(lat, lon)
         mem[key]?.let { return@withContext it }
         val prefs = ctx.getSharedPreferences("places", Context.MODE_PRIVATE)
         prefs.getString(key, null)?.let { mem[key] = it; return@withContext it }

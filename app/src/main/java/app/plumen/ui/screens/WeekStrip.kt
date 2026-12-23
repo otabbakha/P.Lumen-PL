@@ -53,12 +53,3 @@ internal fun WeekStrip(weeks: List<WeekGroup<TripGroup>>, picked: WeekGroup<Trip
         }
     }
 }
-
-/** A number of the week with its unit below; the columns stay where they are whatever the number is. */
-@Composable
-internal fun WeekFigure(value: String, unit: String, modifier: Modifier) {
-    Column(modifier) {
-        FitTxt(value, 15, weight = FontWeight.SemiBold, at = Alignment.CenterStart)
-        FitTxt(unit, 11, P.c.muted, at = Alignment.CenterStart)
-    }
-}

@@ -120,10 +120,15 @@
     <string name="all">All</string>
     <string name="no_trips">No trips yet.</string>
     <string name="import_history">Import trip history</string>
-    <string name="vs_usual">%1$s vs usual</string>
-    <string name="as_usual">as usual</string>
+    <string name="this_week">this week</string>
+    <string name="more_whole_day">More · whole day</string>
+    <string name="tap_trip_route">Tap a trip to show its route</string>
+    <string name="outside">Outside</string>
+    <string name="data_source">Source</string>
+    <string name="source_log">Another trip log</string>
+    <string name="no_use">No consumption yet.</string>
+    <string name="no_use_enter">No consumption yet. Enter the battery level at start and end.</string>
     <string name="week_abbr">WK</string>
-    <string name="merged_hint">%1$d trips with short pauses, shown as one:</string>
     <string name="refuel">Refuel</string>
     <string name="charging_session">Charging</string>
     <string name="running">running</string>
@@ -131,10 +136,8 @@
     <string name="end">End</string>
     <string name="level">Level</string>
     <string name="duration">Duration</string>
-    <string name="avg_speed">Average speed</string>
-    <string name="efficiency">Compared with your average</string>
+    <string name="avg_speed">Ø speed</string>
     <string name="category">Category</string>
-    <string name="open_route">Open route in maps</string>
     <string name="export_title">P.Lumen trip log</string>
     <string name="back">Back</string>
     <string name="set_connection">Account connection</string>
@@ -366,7 +369,6 @@
     <string name="used_kwh">Used (kWh)</string>
     <string name="battery_price">Cost of energy in battery</string>
     <string name="weather_choose_place">Choose place</string>
-    <string name="outside">Outside</string>
     <string name="status">Status</string>
     <string name="charge_limit_short">Limit</string>
     <string name="plugged_in">Plugged in</string>
@@ -707,7 +709,6 @@
     <string name="soc_start_more" formatted="false">Increase start level by 1 %</string>
     <string name="soc_end_less" formatted="false">Decrease end level by 1 %</string>
     <string name="soc_end_more" formatted="false">Increase end level by 1 %</string>
-    <string name="est_from_battery">Calculated from the battery level</string>
     <string name="est_unknown">Not known yet. The battery level changed too little to calculate it.</string>
     <string name="est_footnote">≈ calculated from the battery level.</string>
     <string name="cmd_climate_on">Turn climate on</string>
@@ -761,9 +762,6 @@
     <string name="raw_days_left">Days left</string>
     <string name="raw_this_trip">This trip</string>
     <string name="show_more">Show more (%1$d)</string>
-    <string name="origin">Origin</string>
-    <string name="origin_old">Older than 7 days</string>
-    <string name="origin_none">No stored answer</string>
     <string name="log_title">App log</string>
     <string name="log_errors">Errors</string>
     <string name="log_warnings">Warnings</string>

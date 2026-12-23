@@ -119,10 +119,15 @@
     <string name="all">Alle</string>
     <string name="no_trips">Noch keine Fahrten.</string>
     <string name="import_history">Fahrtenverlauf importieren</string>
-    <string name="vs_usual">%1$s ggü. üblich</string>
-    <string name="as_usual">wie üblich</string>
+    <string name="this_week">in dieser Woche</string>
+    <string name="more_whole_day">Mehr · ganzer Tag</string>
+    <string name="tap_trip_route">Tippe auf eine Fahrt, um ihren Weg zu sehen</string>
+    <string name="outside">Außen</string>
+    <string name="data_source">Quelle</string>
+    <string name="source_log">Anderes Fahrtenbuch</string>
+    <string name="no_use">Noch kein Verbrauch.</string>
+    <string name="no_use_enter">Noch kein Verbrauch. Gib den Akkustand bei Start und Ende ein.</string>
     <string name="week_abbr">KW</string>
-    <string name="merged_hint">%1$d Fahrten mit kurzen Pausen, als eine angezeigt:</string>
     <string name="refuel">Tankung</string>
     <string name="charging_session">Ladung</string>
     <string name="running">läuft</string>
@@ -131,9 +136,7 @@
     <string name="level">Stand</string>
     <string name="duration">Dauer</string>
     <string name="avg_speed">Ø Geschwindigkeit</string>
-    <string name="efficiency">Im Vergleich zu deinem Schnitt</string>
     <string name="category">Kategorie</string>
-    <string name="open_route">Route in Karten öffnen</string>
     <string name="export_title">P.Lumen Fahrtenbuch</string>
     <string name="back">Zurück</string>
     <string name="set_connection">Kontoverbindung</string>
@@ -365,7 +368,6 @@
     <string name="used_kwh">Verbraucht (kWh)</string>
     <string name="battery_price">Kosten der Energie im Akku</string>
     <string name="weather_choose_place">Ort wählen</string>
-    <string name="outside">Außen</string>
     <string name="status">Status</string>
     <string name="charge_limit_short">Limit</string>
     <string name="plugged_in">Angesteckt</string>
@@ -706,7 +708,6 @@
     <string name="soc_start_more" formatted="false">Akkustand Start um 1 % erhöhen</string>
     <string name="soc_end_less" formatted="false">Akkustand Ende um 1 % senken</string>
     <string name="soc_end_more" formatted="false">Akkustand Ende um 1 % erhöhen</string>
-    <string name="est_from_battery">Aus dem Akkustand berechnet</string>
     <string name="est_unknown">Noch unbekannt. Der Akkustand hat sich zu wenig geändert, um ihn zu berechnen.</string>
     <string name="est_footnote">≈ aus dem Akkustand berechnet.</string>
     <string name="cmd_climate_on">Klima einschalten</string>
@@ -760,9 +761,6 @@
     <string name="raw_days_left">Verbleibende Tage</string>
     <string name="raw_this_trip">Diese Fahrt</string>
     <string name="show_more">Mehr anzeigen (%1$d)</string>
-    <string name="origin">Herkunft</string>
-    <string name="origin_old">Älter als 7 Tage</string>
-    <string name="origin_none">Keine Antwort gespeichert</string>
     <string name="log_title">App-Log</string>
     <string name="log_errors">Fehler</string>
     <string name="log_warnings">Warnungen</string>

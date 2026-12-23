@@ -39,6 +39,9 @@ object Fmt {
         val end = to.format(DateTimeFormatter.ofPattern(if (de) "d.M." else "d MMM", loc))
         return if (from == to) end else "" + from.dayOfMonth + (if (de) "." else "") + "–" + end
     }
+    /** A day as a title: "Thursday 17 Dec", "Donnerstag, 17. Dez.". */
+    fun dayTitle(d: LocalDate): String =
+        d.format(DateTimeFormatter.ofPattern(if (loc.language == "de") "EEEE, d. MMM" else "EEEE d MMM", loc)).replaceFirstChar { it.titlecase(loc) }
     fun dateTime(ts: Long?): String = ts?.let {
         Instant.ofEpochSecond(it).atZone(Stats.zone).format(DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT).withLocale(loc))
     } ?: "–"
