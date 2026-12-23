@@ -90,20 +90,19 @@ class Chargers(private val http: OkHttpClient) {
             "nwr$around[~\"output\"~\"^([5-9][0-9]|[1-9][0-9][0-9])([.,][0-9]+)? ?kW\",i];" +
             ");out center 3000;"
         val first = points.first()
-        parse(query(q), first.first, first.second).filter { it.ccs || (it.maxKw ?: 0.0) >= 50 }
+        parse(query(q, 30), first.first, first.second).filter { it.ccs || (it.maxKw ?: 0.0) >= 50 }
     }
 
     /**
-     * Runs an Overpass query on the main server, and on public mirrors when it is busy. A busy
+     * Runs an Overpass query on the first server, and on the other one when it is busy. A busy
      * server answers 429/504, or 200 with a "remark" about a timeout and no results: both count
      * as errors, never as "no chargers".
      */
-    /** At most 15 s per server, so a dead server does not hold up the next one. */
-    private val perServer = http.newBuilder().callTimeout(15, java.util.concurrent.TimeUnit.SECONDS).build()
-
-    private fun query(q: String): String {
+    private fun query(q: String, seconds: Long = 15): String {
+        // A limit per server, so a dead one does not hold up the next. A long route takes longer to search than a circle.
+        val perServer = http.newBuilder().callTimeout(seconds, java.util.concurrent.TimeUnit.SECONDS).readTimeout(seconds, java.util.concurrent.TimeUnit.SECONDS).build()
         var last: Exception? = null
-        for (url in SERVERS.sortedBy { it != lastGood }) {
+        for (url in order(System.currentTimeMillis())) {
             try {
                 val req = Request.Builder().url(url).post(okhttp3.FormBody.Builder().add("data", q).build()).header("User-Agent", UA).build()
                 val body = perServer.newCall(req).execute().use { r ->
@@ -113,25 +112,27 @@ class Chargers(private val http: OkHttpClient) {
                 val o = AppJson.parseToJsonElement(body) as? JsonObject ?: throw java.io.IOException("Overpass: no JSON")
                 val remark = (o["remark"] as? JsonPrimitive)?.contentOrNull
                 if (remark != null && (o["elements"] as? JsonArray).isNullOrEmpty()) throw java.io.IOException("Overpass: $remark")
-                lastGood = url
+                failedAt.remove(url)
                 return body
             } catch (e: Exception) {
                 last = e
+                failedAt[url] = System.currentTimeMillis()
             }
         }
         throw last ?: java.io.IOException("Overpass failed")
     }
 
     companion object {
-        /** Main Overpass server first, then a public mirror listed on the OpenStreetMap wiki. */
-        private val SERVERS = listOf(
-            "https://overpass-api.de/api/interpreter",
+        /** The public server that is open to apps first; the main server is meant for the mapping community, so only as a way out. */
+        internal val SERVERS = listOf(
             "https://overpass.private.coffee/api/interpreter",
+            "https://overpass-api.de/api/interpreter",
         )
         /** The servers refuse apps that do not say who they are, so with the project page as contact. */
         private val UA get() = "P.Lumen/" + app.plumen.BuildConfig.VERSION_NAME + " (+https://github.com/otabbakha/P.Lumen-PL)"
-        /** The server that answered last is asked first. */
-        @Volatile private var lastGood: String? = null
+        /** When a server last failed: for ten minutes the other one is asked first. */
+        internal val failedAt = java.util.concurrent.ConcurrentHashMap<String, Long>()
+        internal fun order(now: Long): List<String> = SERVERS.sortedBy { url -> failedAt[url]?.let { now - it < 600_000 } == true }
 
         /** Common networks in Germany and Europe, offered as "preferred" choices. */
         val NETWORKS = listOf(

@@ -65,7 +65,6 @@ import app.plumen.route.Candidate
 import app.plumen.route.PlanInput
 import app.plumen.route.RoutePlanner
 import app.plumen.route.Routing
-import app.plumen.route.TripPlan
 import app.plumen.ui.BottomBarHeight
 import app.plumen.ui.Card
 import app.plumen.ui.Chip
@@ -100,9 +99,6 @@ import org.osmdroid.views.CustomZoomButtonsController
 import org.osmdroid.views.MapView
 import org.osmdroid.views.overlay.Marker
 import org.osmdroid.views.overlay.Polyline
-
-/** Everything one planning run produced: the plan, all stations near the route (for other choices) and the destination. */
-private data class Planned(val plan: TripPlan, val candidates: List<Candidate>, val input: PlanInput, val dest: Found, val chosen: Map<Int, Candidate> = emptyMap())
 
 /**
  * Map tab: OpenStreetMap over the whole screen with the car, fast chargers nearby and a route
@@ -162,6 +158,12 @@ fun MapScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.flow
     val consumption = remember(trips, s?.outsideTemp) { Stats.consumptionAt(trips, s?.outsideTemp, System.currentTimeMillis() / 1000 + 1) } ?: DEFAULT_CONSUMPTION
     var stopOpen by remember { mutableStateOf<Int?>(null) }
     BackHandler(enabled = active && planned != null) { planned = null }
+    // The route is shown at once; the stations along it follow. Closing the route or planning another one ends this.
+    LaunchedEffect(planned?.run, planned?.stations == Stations.LOADING) {
+        val route = planned?.takeIf { it.stations == Stations.LOADING } ?: return@LaunchedEffect
+        val next = try { route.withStations(stationsAlong(route)) } catch (e: CancellationException) { throw e } catch (e: Exception) { route.copy(stations = Stations.FAILED) }
+        planned = planned.replacedBy(next)
+    }
 
     /** Plans the route to [d] at once (chips, dropped pin); on failure the planner opens with it and the error. */
     fun quickPlan(id: String, d: Found) {
@@ -171,9 +173,9 @@ fun MapScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.flow
         scope.launch {
             val result = planTrip(lat, lon, d, planInput(vm, settings, s, 15, 80, consumption), electric)
             quickBusy = null
-            result.onSuccess { planned = it }.onFailure { e ->
+            result.onSuccess { planned = it }.onFailure {
                 quickDest = d
-                quickFailed = if (e is ChargersUnavailable) R.string.route_chargers_failed else R.string.route_failed
+                quickFailed = R.string.route_failed
                 planOpen = true
             }
         }
@@ -283,7 +285,7 @@ fun MapScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.flow
                     }
                 }
             } else if (pl != null) {
-                ResultPanel(pl, electric, Modifier.heightIn(max = maxPanel), onStop = { stopOpen = it }) {
+                ResultPanel(pl, electric, Modifier.heightIn(max = maxPanel), onStop = { stopOpen = it }, onRetry = { planned = pl.copy(stations = Stations.LOADING) }) {
                     val first = pl.plan.stops.firstOrNull()?.at?.charger
                     if (first != null) navigate(first.lat, first.lon, first.name) else navigate(pl.dest.lat, pl.dest.lon, pl.dest.name)
                 }
@@ -435,17 +437,20 @@ private fun NearbyCard(list: List<Charger>?, failed: Boolean, onRetry: () -> Uni
 
 /** Route summary: three tiles, the charging stops, button to the navigation app, note. */
 @Composable
-private fun ResultPanel(pl: Planned, electric: Boolean, modifier: Modifier, onStop: (Int) -> Unit, onNavigate: () -> Unit) {
+private fun ResultPanel(pl: Planned, electric: Boolean, modifier: Modifier, onStop: (Int) -> Unit, onRetry: () -> Unit, onNavigate: () -> Unit) {
     val p = P.c
     val plan = pl.plan
+    // Without stations the plan is the way alone: no charging time in it, and the level at the destination without a stop.
+    val alone = pl.stations == Stations.LOADING || pl.stations == Stations.FAILED
+    val arrives = if (alone) plan.arriveSoc >= 0 else plan.reachable
     Card(modifier, padding = 12.dp) {
         Column(Modifier.verticalScroll(rememberScrollState())) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 StatTile(stringResource(R.string.route_distance), Fmt.km(plan.distanceKm), modifier = Modifier.weight(1f))
                 if (electric) {
-                    StatTile(stringResource(R.string.route_incl_charging), Fmt.duration((plan.totalMin * 60).toLong()), modifier = Modifier.weight(1f))
+                    StatTile(stringResource(if (alone) R.string.route_drive_time else R.string.route_incl_charging), Fmt.duration((plan.totalMin * 60).toLong()), modifier = Modifier.weight(1f))
                     StatTile(
-                        stringResource(R.string.route_on_arrival), if (plan.reachable) Fmt.pct(plan.arriveSoc) else "–",
+                        stringResource(R.string.route_on_arrival), if (arrives) Fmt.pct(plan.arriveSoc) else "–",
                         modifier = Modifier.weight(1f), valueColor = if (plan.reachable && plan.arriveSoc >= pl.input.minArriveSoc) p.text else p.yellow,
                     )
                 } else {
@@ -460,7 +465,16 @@ private fun ResultPanel(pl: Planned, electric: Boolean, modifier: Modifier, onSt
                     if (i > 0) Divider()
                     StopRow(i, st.at.charger, st.arriveSoc, st.departSoc, st.chargeMin, st.cost) { onStop(i) }
                 }
-                if (!plan.reachable) Txt(stringResource(R.string.route_unreachable), size = 12, color = p.yellow, modifier = Modifier.padding(top = 6.dp, start = 4.dp))
+                if (pl.stations == Stations.LOADING) Row(Modifier.padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    DotSpinner(20.dp, p.gold)
+                    Spacer(Modifier.width(12.dp))
+                    Txt(stringResource(R.string.route_stops_loading), size = 14, color = p.muted)
+                }
+                if (pl.stations == Stations.FAILED) {
+                    ListRow(Ic.refresh, stringResource(R.string.route_stops_missing), sub = stringResource(R.string.map_nearby_retry), chevron = false, onClick = onRetry)
+                    Txt(stringResource(R.string.route_stops_missing_note), size = 12, color = p.yellow, modifier = Modifier.padding(start = 4.dp))
+                }
+                if (!alone && !plan.reachable) Txt(stringResource(R.string.route_unreachable), size = 12, color = p.yellow, modifier = Modifier.padding(top = 6.dp, start = 4.dp))
             }
             Spacer(Modifier.height(12.dp))
             PButton(stringResource(R.string.route_open_nav), Modifier.fillMaxWidth(), icon = Ic.route, onClick = onNavigate)
@@ -554,7 +568,7 @@ private fun PlanSheet(
             scope.launch {
                 val result = planTrip(la, lo, d, planInput(vm, settings, s, minArrive, maxCharge, consumption), electric)
                 busy = false
-                result.onSuccess(onPlanned).onFailure { e -> failed = if (e is ChargersUnavailable) R.string.route_chargers_failed else R.string.route_failed }
+                result.onSuccess(onPlanned).onFailure { failed = R.string.route_failed }
             }
         }
     }
@@ -579,23 +593,26 @@ internal fun placeIcon(k: PlaceKind) = when (k) { PlaceKind.HOME -> Ic.home; Pla
 /** kWh/100 km when there are not enough own trips yet. */
 private const val DEFAULT_CONSUMPTION = 18.0
 
-/** The route was found, but the chargers along it could not be loaded (map server busy). */
-private class ChargersUnavailable(cause: Throwable) : Exception(cause)
-
+/** The route to [dest], ready to use. The stations along it are loaded afterwards, see [stationsAlong]. */
 private suspend fun planTrip(lat: Double, lon: Double, dest: Found, input: PlanInput, electric: Boolean): Result<Planned> = runCatching {
     val road = Routing.road(lat, lon, dest.lat, dest.lon) ?: throw java.io.IOException("no route")
-    if (!electric) return@runCatching Planned(TripPlan(road, emptyList(), road.km, road.minutes, road.minutes, input.startSoc, true), emptyList(), input, dest)
-    // Corridor search: points every 3 km with a 2.5 km radius leave no gaps along the road.
-    val coarse = Routing.sample(road.points, 3.0)
-    val fine = Routing.sample(road.points, 0.5)
-    val chargers = try { Chargers(Http.client).alongRoute(coarse.map { it.lat to it.lon }) } catch (e: CancellationException) { throw e } catch (e: Exception) { throw ChargersUnavailable(e) }
-    val candidates = chargers.map { c ->
-        val (along, off) = Routing.project(fine, c.lat, c.lon)
-        // Way there and back, roads are about a third longer than the straight line.
-        Candidate(c.copy(preferred = Chargers.matches(c.operator, input.preferred)), along, off * 2 * 1.3)
-    }
-    Planned(RoutePlanner.plan(road, candidates, input), candidates, input, dest)
+    Planned.start(road, input, dest, electric)
 }.onFailure { if (it is CancellationException) throw it }
+
+/** The fast chargers along the route; throws when no server answered, so that is never "none found". */
+private suspend fun stationsAlong(pl: Planned): List<Candidate> {
+    // Corridor search: points every 3 km with a 2.5 km radius leave no gaps along the road.
+    val road = pl.plan.road
+    val found = Chargers(Http.client).alongRoute(Routing.sample(road.points, 3.0).map { it.lat to it.lon })
+    return kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+        val fine = Routing.sample(road.points, 0.5)
+        found.map { c ->
+            val (along, off) = Routing.project(fine, c.lat, c.lon)
+            // Way there and back, roads are about a third longer than the straight line.
+            Candidate(c.copy(preferred = Chargers.matches(c.operator, pl.input.preferred)), along, off * 2 * 1.3)
+        }
+    }
+}
 
 /** One stop: the chosen station and the alternatives; another choice plans the rest again. */
 @Composable
@@ -660,7 +677,7 @@ private fun OsmMap(
         }
     }
     DisposableEffect(map) { onDispose { map.onDetach() } }
-    // Centre on the car once it is known; fit the whole route each time a new plan arrives.
+    // Centre on the car once it is known; fit the whole route once for each planning run, not again when the stops arrive.
     var centred by remember { mutableStateOf(false) }
     LaunchedEffect(car, centred) { if (car != null && !centred) { map.controller.setCenter(car); map.controller.setZoom(13.0); centred = true } }
     // Map tab tapped again: back to the car, a planned route stays.
@@ -669,7 +686,7 @@ private fun OsmMap(
     LaunchedEffect(again, still) {
         again.collect { carNow.value?.let { c -> if (still) map.controller.setCenter(c) else map.controller.animateTo(c) } }
     }
-    LaunchedEffect(planned?.plan) {
+    LaunchedEffect(planned?.run) {
         val pts = planned?.plan?.road?.points ?: return@LaunchedEffect
         val box = BoundingBox.fromGeoPointsSafe(pts.map { GeoPoint(it.lat, it.lon) }).increaseByScale(1.25f)
         map.post { map.zoomToBoundingBox(box, true, (90 * ctx.resources.displayMetrics.density).toInt()) }

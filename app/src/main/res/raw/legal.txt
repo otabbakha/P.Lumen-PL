@@ -32,7 +32,7 @@ Services the app contacts:
 - OpenStreetMap (trip map and place names): the map area shown, and the start and end positions of your trips to look up place names, and your car's position when you save it as one of your places. Each position is looked up only once and then kept on your phone.
 + Photon by komoot, OpenStreetMap search (only when you search a destination on the map): the text you type and the rough area around your car, to show nearby places first.
 + OSRM route service of FOSSGIS on routing.openstreetmap.de (only when you plan a route): the start and destination positions.
-+ Overpass API, OpenStreetMap data, on overpass-api.de or, when it is busy, the public mirror overpass.private.coffee (charging stations on the map, in Android Auto and in the route planner): your car's position for chargers nearby, or the planned route as points about every 3 km for chargers along it.
++ Overpass API, OpenStreetMap data, on overpass.private.coffee or, when it is busy, overpass-api.de (charging stations on the map, in Android Auto and in the route planner): your car's position for chargers nearby, or the planned route as points about every 3 km for chargers along it.
 + Google: only when you confirm opening a shared short link (maps.app.goo.gl): the link and your IP address.
 - Peugeot image server: the picture request for your car's model and colour.
 - Open-Meteo (weather, only when turned on): your car's position rounded to about 1 km, or the fixed place you chose.
