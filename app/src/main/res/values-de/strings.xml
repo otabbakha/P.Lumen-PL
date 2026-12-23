@@ -119,10 +119,15 @@
     <string name="all">Alle</string>
     <string name="no_trips">Noch keine Fahrten.</string>
     <string name="import_history">Fahrtenverlauf importieren</string>
-    <string name="vs_usual">%1$s ggü. üblich</string>
-    <string name="as_usual">wie üblich</string>
+    <string name="this_week">in dieser Woche</string>
+    <string name="more_whole_day">Mehr · ganzer Tag</string>
+    <string name="tap_trip_route">Tippe auf eine Fahrt, um ihren Weg zu sehen</string>
+    <string name="outside">Außen</string>
+    <string name="data_source">Quelle</string>
+    <string name="source_log">Anderes Fahrtenbuch</string>
+    <string name="no_use">Noch kein Verbrauch.</string>
+    <string name="no_use_enter">Noch kein Verbrauch. Gib den Akkustand bei Start und Ende ein.</string>
     <string name="week_abbr">KW</string>
-    <string name="merged_hint">%1$d Fahrten mit kurzen Pausen, als eine angezeigt:</string>
     <string name="refuel">Tankung</string>
     <string name="charging_session">Ladung</string>
     <string name="running">läuft</string>
@@ -131,9 +136,7 @@
     <string name="level">Stand</string>
     <string name="duration">Dauer</string>
     <string name="avg_speed">Ø Geschwindigkeit</string>
-    <string name="efficiency">Im Vergleich zu deinem Schnitt</string>
     <string name="category">Kategorie</string>
-    <string name="open_route">Route in Karten öffnen</string>
     <string name="export_title">P.Lumen Fahrtenbuch</string>
     <string name="back">Zurück</string>
     <string name="set_connection">Kontoverbindung</string>
@@ -279,7 +282,28 @@
     <string name="action_horn">Hupe</string>
     <string name="action_lights">Licht</string>
     <string name="msg_not_supported">Dein Auto unterstützt das nicht. Der Knopf ist jetzt ausgeblendet.</string>
-    <string name="hidden_functions">Dein Auto unterstützt sie nicht, deshalb sind sie ausgeblendet.</string>
+    <string name="hidden_missing">Nicht in den vernetzten Diensten deines Autos enthalten</string>
+    <string name="hidden_refused">Dein Auto hat nicht reagiert oder den Befehl abgelehnt</string>
+    <string name="door_locks">Türverriegelung</string>
+    <string name="pictures">Bilder</string>
+    <string name="pic_standard">Standard</string>
+    <string name="pic_charging">Beim Laden</string>
+    <string name="pic_none">Noch keine Bilder</string>
+    <string name="pic_view">Ansicht %1$d</string>
+    <string name="pic_view_of">Ansicht %1$d von %2$d</string>
+    <string name="pic_same">Wie das Fahrzeugbild</string>
+    <string name="pic_flap_set">Klappe gesetzt</string>
+    <string name="pic_choose_flap">Wähle eine Ansicht, auf der die Ladeklappe zu sehen ist.</string>
+    <string name="charge_flap">Ladeklappe</string>
+    <string name="charge_flap_saved">Ladeklappe gespeichert</string>
+    <string name="change">Ändern</string>
+    <string name="pics_again">Bilder neu herunterladen</string>
+    <string name="pics_loaded">%1$d Bilder heruntergeladen</string>
+    <string name="pics_loaded_one">1 Bild heruntergeladen</string>
+    <string name="pics_failed">Die Bilder konnten nicht heruntergeladen werden. Die bisherigen bleiben.</string>
+    <string name="logo_fetch">Logo deiner Marke laden</string>
+    <string name="logo_own">Eigenes Bild wählen</string>
+    <string name="est_from_battery">Aus dem Akkustand berechnet</string>
     <string name="show_hidden_functions">Ausgeblendete Funktionen wieder zeigen</string>
     <string name="delete_program">Programm löschen</string>
     <string name="add_program">Programm hinzufügen</string>
@@ -313,7 +337,6 @@
     <string name="low_to_title">Hochtarif (HT) ab</string>
     <string name="save_to_vehicle">Im Auto speichern</string>
     <string name="charge_image">Bild beim Laden</string>
-    <string name="charge_image_hint">Wird angezeigt, solange das Auto angesteckt ist. Wähle eine Ansicht, auf der die Ladeklappe zu sehen ist.</string>
     <string name="flap_step1">Tippe im Bild auf die Ladeklappe oder halte den Rahmen gedrückt und ziehe ihn darauf. Darunter siehst du die Stelle vergrößert.</string>
     <string name="flap_point_n">Tippe Punkt %1$d am Rand der Klappe an (mindestens 4)</string>
     <string name="flap_more">%1$d von 8 Punkten. Setze weitere für runde Ecken oder tippe auf Übernehmen.</string>
@@ -365,7 +388,6 @@
     <string name="used_kwh">Verbraucht (kWh)</string>
     <string name="battery_price">Kosten der Energie im Akku</string>
     <string name="weather_choose_place">Ort wählen</string>
-    <string name="outside">Außen</string>
     <string name="status">Status</string>
     <string name="charge_limit_short">Limit</string>
     <string name="plugged_in">Angesteckt</string>
@@ -620,10 +642,6 @@
     <string name="route_detour">+%1$d min Umweg</string>
     <string name="route_replan_note">Wählst du eine andere Station, wird der Rest der Route neu geplant.</string>
     <string name="horn_lights">Hupe und Licht</string>
-    <string name="hidden">Ausgeblendet</string>
-    <string name="horn_lights_sub">Dein Auto hat zweimal nicht reagiert</string>
-    <string name="horn_lights_missing">Nicht in den vernetzten Diensten deines Autos enthalten</string>
-    <string name="show_again">Wieder einblenden</string>
     <string name="set_map">Karte</string>
     <string name="set_places">Meine Orte</string>
     <string name="place_home">Zuhause</string>
@@ -706,7 +724,6 @@
     <string name="soc_start_more" formatted="false">Akkustand Start um 1 % erhöhen</string>
     <string name="soc_end_less" formatted="false">Akkustand Ende um 1 % senken</string>
     <string name="soc_end_more" formatted="false">Akkustand Ende um 1 % erhöhen</string>
-    <string name="est_from_battery">Aus dem Akkustand berechnet</string>
     <string name="est_unknown">Noch unbekannt. Der Akkustand hat sich zu wenig geändert, um ihn zu berechnen.</string>
     <string name="est_footnote">≈ aus dem Akkustand berechnet.</string>
     <string name="cmd_climate_on">Klima einschalten</string>
@@ -760,9 +777,6 @@
     <string name="raw_days_left">Verbleibende Tage</string>
     <string name="raw_this_trip">Diese Fahrt</string>
     <string name="show_more">Mehr anzeigen (%1$d)</string>
-    <string name="origin">Herkunft</string>
-    <string name="origin_old">Älter als 7 Tage</string>
-    <string name="origin_none">Keine Antwort gespeichert</string>
     <string name="log_title">App-Log</string>
     <string name="log_errors">Fehler</string>
     <string name="log_warnings">Warnungen</string>

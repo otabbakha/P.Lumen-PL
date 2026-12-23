@@ -689,7 +689,7 @@ private fun ProgramsEditor(saved: List<ClimateProgram>, ready: Boolean, busy: Bo
     Txt(stringResource(R.string.programs_hint), size = 12, color = p.dim)
 }
 
-/** Weather place (vehicle or a fixed town) and unit; opened by tapping the weather or from Settings. */
+/** Weather place (vehicle or a fixed town) and unit; in the sheet under Settings › Vehicle. */
 @Composable
 fun WeatherSettings(vm: MainViewModel, settings: app.plumen.data.AppSettings) {
     val p = P.c
@@ -702,13 +702,9 @@ fun WeatherSettings(vm: MainViewModel, settings: app.plumen.data.AppSettings) {
     }
     if (!settings.weatherOn) return
     Spacer(Modifier.height(14.dp))
-    Txt(stringResource(R.string.weather_place), size = 13, color = p.muted)
+    Txt(listOf(stringResource(R.string.weather_place), settings.weatherPlace).filter { it.isNotEmpty() }.joinToString(" · "), size = 13, color = p.muted)
     run {
-        Spacer(Modifier.height(10.dp))
-        if (settings.weatherPlace.isNotEmpty()) {
-            Txt(settings.weatherPlace, size = 15)
-            Spacer(Modifier.height(8.dp))
-        }
+        Spacer(Modifier.height(4.dp))
         app.plumen.ui.Field(query, { query = it }, stringResource(R.string.weather_search))
         Spacer(Modifier.height(8.dp))
         PButton(stringResource(R.string.search), Modifier.fillMaxWidth(), busy = searching, enabled = query.isNotBlank()) {

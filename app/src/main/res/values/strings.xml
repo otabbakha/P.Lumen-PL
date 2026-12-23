@@ -120,10 +120,15 @@
     <string name="all">All</string>
     <string name="no_trips">No trips yet.</string>
     <string name="import_history">Import trip history</string>
-    <string name="vs_usual">%1$s vs usual</string>
-    <string name="as_usual">as usual</string>
+    <string name="this_week">this week</string>
+    <string name="more_whole_day">More · whole day</string>
+    <string name="tap_trip_route">Tap a trip to show its route</string>
+    <string name="outside">Outside</string>
+    <string name="data_source">Source</string>
+    <string name="source_log">Another trip log</string>
+    <string name="no_use">No consumption yet.</string>
+    <string name="no_use_enter">No consumption yet. Enter the battery level at start and end.</string>
     <string name="week_abbr">WK</string>
-    <string name="merged_hint">%1$d trips with short pauses, shown as one:</string>
     <string name="refuel">Refuel</string>
     <string name="charging_session">Charging</string>
     <string name="running">running</string>
@@ -131,10 +136,8 @@
     <string name="end">End</string>
     <string name="level">Level</string>
     <string name="duration">Duration</string>
-    <string name="avg_speed">Average speed</string>
-    <string name="efficiency">Compared with your average</string>
+    <string name="avg_speed">Ø speed</string>
     <string name="category">Category</string>
-    <string name="open_route">Open route in maps</string>
     <string name="export_title">P.Lumen trip log</string>
     <string name="back">Back</string>
     <string name="set_connection">Account connection</string>
@@ -280,7 +283,28 @@
     <string name="action_horn">Horn</string>
     <string name="action_lights">Lights</string>
     <string name="msg_not_supported">Your car doesn\'t support this. The button is now hidden.</string>
-    <string name="hidden_functions">Your car doesn\'t support these, so they are hidden.</string>
+    <string name="hidden_missing">Not part of your car\'s connected services</string>
+    <string name="hidden_refused">Your car didn\'t respond or rejected the command</string>
+    <string name="door_locks">Door locks</string>
+    <string name="pictures">Pictures</string>
+    <string name="pic_standard">Standard</string>
+    <string name="pic_charging">While charging</string>
+    <string name="pic_none">No pictures yet</string>
+    <string name="pic_view">View %1$d</string>
+    <string name="pic_view_of">View %1$d of %2$d</string>
+    <string name="pic_same">Same as vehicle image</string>
+    <string name="pic_flap_set">flap set</string>
+    <string name="pic_choose_flap">Choose a view where the charging flap is visible.</string>
+    <string name="charge_flap">Charging flap</string>
+    <string name="charge_flap_saved">Charging flap saved</string>
+    <string name="change">Change</string>
+    <string name="pics_again">Download pictures again</string>
+    <string name="pics_loaded">%1$d pictures downloaded</string>
+    <string name="pics_loaded_one">1 picture downloaded</string>
+    <string name="pics_failed">The pictures couldn\'t be downloaded. You keep the current ones.</string>
+    <string name="logo_fetch">Fetch logo for your brand</string>
+    <string name="logo_own">Choose own image</string>
+    <string name="est_from_battery">Calculated from the battery level</string>
     <string name="show_hidden_functions">Show hidden functions again</string>
     <string name="delete_program">Delete program</string>
     <string name="add_program">Add program</string>
@@ -314,7 +338,6 @@
     <string name="low_to_title">Peak rate (HT) from</string>
     <string name="save_to_vehicle">Save to vehicle</string>
     <string name="charge_image">Image while charging</string>
-    <string name="charge_image_hint">Shown while plugged in. Choose a view where the charging flap is visible.</string>
     <string name="flap_step1">Tap the charging flap in the picture, or hold and drag the frame onto it. The area appears enlarged below.</string>
     <string name="flap_point_n">Tap point %1$d on the edge of the flap (at least 4)</string>
     <string name="flap_more">%1$d of 8 points. Add more for round corners, or tap Apply.</string>
@@ -366,7 +389,6 @@
     <string name="used_kwh">Used (kWh)</string>
     <string name="battery_price">Cost of energy in battery</string>
     <string name="weather_choose_place">Choose place</string>
-    <string name="outside">Outside</string>
     <string name="status">Status</string>
     <string name="charge_limit_short">Limit</string>
     <string name="plugged_in">Plugged in</string>
@@ -621,10 +643,6 @@
     <string name="route_detour">+%1$d min detour</string>
     <string name="route_replan_note">Choosing another station plans the rest of the route again.</string>
     <string name="horn_lights">Horn and lights</string>
-    <string name="hidden">Hidden</string>
-    <string name="horn_lights_sub">Your car didn\'t respond twice</string>
-    <string name="horn_lights_missing">Not part of your car\'s connected services</string>
-    <string name="show_again">Show again</string>
     <string name="set_map">Map</string>
     <string name="set_places">My places</string>
     <string name="place_home">Home</string>
@@ -707,7 +725,6 @@
     <string name="soc_start_more" formatted="false">Increase start level by 1 %</string>
     <string name="soc_end_less" formatted="false">Decrease end level by 1 %</string>
     <string name="soc_end_more" formatted="false">Increase end level by 1 %</string>
-    <string name="est_from_battery">Calculated from the battery level</string>
     <string name="est_unknown">Not known yet. The battery level changed too little to calculate it.</string>
     <string name="est_footnote">≈ calculated from the battery level.</string>
     <string name="cmd_climate_on">Turn climate on</string>
@@ -761,9 +778,6 @@
     <string name="raw_days_left">Days left</string>
     <string name="raw_this_trip">This trip</string>
     <string name="show_more">Show more (%1$d)</string>
-    <string name="origin">Origin</string>
-    <string name="origin_old">Older than 7 days</string>
-    <string name="origin_none">No stored answer</string>
     <string name="log_title">App log</string>
     <string name="log_errors">Errors</string>
     <string name="log_warnings">Warnings</string>

@@ -119,10 +119,15 @@
     <string name="all">Tous</string>
     <string name="no_trips">Aucun trajet pour l\'instant.</string>
     <string name="import_history">Importer l\'historique des trajets</string>
-    <string name="vs_usual">%1$s vs habitude</string>
-    <string name="as_usual">comme d’habitude</string>
+    <string name="this_week">sur la semaine</string>
+    <string name="more_whole_day">Plus · toute la journée</string>
+    <string name="tap_trip_route">Touchez un trajet pour voir son parcours</string>
+    <string name="outside">Extérieur</string>
+    <string name="data_source">Source</string>
+    <string name="source_log">Autre carnet de trajets</string>
+    <string name="no_use">Pas encore de consommation.</string>
+    <string name="no_use_enter">Pas encore de consommation. Saisissez le niveau de batterie au départ et à l’arrivée.</string>
     <string name="week_abbr">SEM.</string>
-    <string name="merged_hint">%1$d trajets avec de courtes pauses, affichés comme un seul :</string>
     <string name="refuel">Plein</string>
     <string name="charging_session">Recharge</string>
     <string name="running">en cours</string>
@@ -131,9 +136,7 @@
     <string name="level">Niveau</string>
     <string name="duration">Durée</string>
     <string name="avg_speed">Vitesse moyenne</string>
-    <string name="efficiency">Par rapport à votre moyenne</string>
     <string name="category">Catégorie</string>
-    <string name="open_route">Ouvrir l\'itinéraire dans une carte</string>
     <string name="export_title">Carnet de trajets P.Lumen</string>
     <string name="back">Retour</string>
     <string name="set_connection">Connexion au compte</string>
@@ -279,7 +282,28 @@
     <string name="action_horn">Klaxon</string>
     <string name="action_lights">Feux</string>
     <string name="msg_not_supported">Votre voiture ne prend pas en charge cette fonction. Le bouton est désormais masqué.</string>
-    <string name="hidden_functions">Votre voiture ne les prend pas en charge, elles sont donc masquées.</string>
+    <string name="hidden_missing">Non inclus dans les services connectés de votre voiture</string>
+    <string name="hidden_refused">Votre voiture n\'a pas réagi ou a refusé la commande</string>
+    <string name="door_locks">Verrouillage des portes</string>
+    <string name="pictures">Images</string>
+    <string name="pic_standard">Standard</string>
+    <string name="pic_charging">Pendant la recharge</string>
+    <string name="pic_none">Pas encore d\'images</string>
+    <string name="pic_view">Vue %1$d</string>
+    <string name="pic_view_of">Vue %1$d sur %2$d</string>
+    <string name="pic_same">Identique à l\'image du véhicule</string>
+    <string name="pic_flap_set">trappe définie</string>
+    <string name="pic_choose_flap">Choisissez une vue où la trappe de recharge est visible.</string>
+    <string name="charge_flap">Trappe de recharge</string>
+    <string name="charge_flap_saved">Trappe de recharge enregistrée</string>
+    <string name="change">Modifier</string>
+    <string name="pics_again">Télécharger à nouveau les images</string>
+    <string name="pics_loaded">%1$d images téléchargées</string>
+    <string name="pics_loaded_one">1 image téléchargée</string>
+    <string name="pics_failed">Les images n\'ont pas pu être téléchargées. Les images actuelles sont conservées.</string>
+    <string name="logo_fetch">Récupérer le logo de votre marque</string>
+    <string name="logo_own">Choisir votre propre image</string>
+    <string name="est_from_battery">Calculé à partir du niveau de batterie</string>
     <string name="show_hidden_functions">Réafficher les fonctions masquées</string>
     <string name="delete_program">Supprimer le programme</string>
     <string name="add_program">Ajouter un programme</string>
@@ -313,7 +337,6 @@
     <string name="low_to_title">Heures pleines (HP) à partir de</string>
     <string name="save_to_vehicle">Enregistrer dans le véhicule</string>
     <string name="charge_image">Image pendant la recharge</string>
-    <string name="charge_image_hint">Affichée lorsque la voiture est branchée. Choisissez une vue où la trappe de recharge est visible.</string>
     <string name="flap_step1">Touchez la trappe de recharge sur l\'image, ou maintenez le cadre et faites-le glisser dessus. La zone apparaît agrandie en dessous.</string>
     <string name="flap_point_n">Touchez le point %1$d sur le bord de la trappe (au moins 4)</string>
     <string name="flap_more">%1$d points sur 8. Ajoutez-en pour arrondir les coins, ou touchez Appliquer.</string>
@@ -365,7 +388,6 @@
     <string name="used_kwh">Consommé (kWh)</string>
     <string name="battery_price">Coût de l\'énergie dans la batterie</string>
     <string name="weather_choose_place">Choisir un lieu</string>
-    <string name="outside">Extérieur</string>
     <string name="status">État</string>
     <string name="charge_limit_short">Limite</string>
     <string name="plugged_in">Branchée</string>
@@ -620,10 +642,6 @@
     <string name="route_detour">+%1$d min de détour</string>
     <string name="route_replan_note">Si vous choisissez une autre borne, la suite de l\'itinéraire est recalculée.</string>
     <string name="horn_lights">Klaxon et feux</string>
-    <string name="hidden">Masqués</string>
-    <string name="horn_lights_sub">Votre voiture n\'a pas réagi à deux reprises</string>
-    <string name="horn_lights_missing">Non inclus dans les services connectés de votre voiture</string>
-    <string name="show_again">Réafficher</string>
     <string name="set_map">Carte</string>
     <string name="set_places">Mes lieux</string>
     <string name="place_home">Domicile</string>
@@ -706,7 +724,6 @@
     <string name="soc_start_more" formatted="false">Augmenter le niveau de départ de 1 %</string>
     <string name="soc_end_less" formatted="false">Baisser le niveau d\'arrivée de 1 %</string>
     <string name="soc_end_more" formatted="false">Augmenter le niveau d\'arrivée de 1 %</string>
-    <string name="est_from_battery">Calculé à partir du niveau de batterie</string>
     <string name="est_unknown">Pas encore connu. Le niveau de batterie a trop peu changé pour le calculer.</string>
     <string name="est_footnote">≈ calculé à partir du niveau de batterie.</string>
     <string name="cmd_climate_on">Allumer la clim</string>
@@ -760,9 +777,6 @@
     <string name="raw_days_left">Jours restants</string>
     <string name="raw_this_trip">Ce trajet</string>
     <string name="show_more">Afficher plus (%1$d)</string>
-    <string name="origin">Origine</string>
-    <string name="origin_old">Plus de 7 jours</string>
-    <string name="origin_none">Aucune réponse enregistrée</string>
     <string name="log_title">Journal de l\'appli</string>
     <string name="log_errors">Erreurs</string>
     <string name="log_warnings">Avertissements</string>

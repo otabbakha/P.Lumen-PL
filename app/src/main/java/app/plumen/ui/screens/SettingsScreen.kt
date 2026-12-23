@@ -48,7 +48,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -102,8 +101,6 @@ import app.plumen.ui.SheetLine
 import app.plumen.ui.StepSlider
 import app.plumen.data.LockMode
 import app.plumen.data.PlugFilter
-import coil.compose.AsyncImage
-import java.io.File
 
 /** [parent]: the page that going back leads to (null = the menu). */
 enum class SettingsPage(val title: Int, val parent: SettingsPage? = null) {
@@ -541,9 +538,8 @@ private fun RemoteSection(vm: MainViewModel, account: @Composable () -> Unit) {
     // Without a code left today nothing can be set up; the last one may be the one that just worked.
     val locked = used && !setup.busy && setup.phase != SetupPhase.WORKS
     val st by vm.settings.collectAsStateWithLifecycle()
-    // Horn and lights have their own row under Settings › Vehicle.
     val missing by vm.repo.missing.collectAsStateWithLifecycle()
-    val hidden = MainViewModel.hidden(st, missing) - MainViewModel.HORN_LIGHTS
+    val hidden = MainViewModel.hidden(st, missing)
     var hiddenOpen by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     Spacer(Modifier.height(16.dp))
     SectionLabel(stringResource(R.string.more))
@@ -592,14 +588,20 @@ private fun RemoteSection(vm: MainViewModel, account: @Composable () -> Unit) {
                 Spacer(Modifier.height(4.dp))
             }
         }
-        if (login == LoginState.OK && hidden.isNotEmpty()) {
+        val rows = listOf(
+            Triple(Ic.horn, R.string.horn_lights, hidden intersect MainViewModel.HORN_LIGHTS),
+            Triple(Ic.lock, R.string.door_locks, hidden - MainViewModel.HORN_LIGHTS),
+        ).filter { it.third.isNotEmpty() }
+        if (login == LoginState.OK && rows.isNotEmpty()) {
             Spacer(Modifier.height(10.dp))
-            FoldButton(stringResource(R.string.conn_hidden), hiddenOpen, list = true, value = hidden.size.toString()) { hiddenOpen = !hiddenOpen }
+            FoldButton(stringResource(R.string.conn_hidden), hiddenOpen, list = true, value = rows.size.toString()) { hiddenOpen = !hiddenOpen }
             Unfold(hiddenOpen) {
                 Spacer(Modifier.height(10.dp))
-                Txt(stringResource(R.string.hidden_functions), size = 12, color = p.dim)
+                rows.forEach { (icon, title, keys) ->
+                    ListRow(icon, stringResource(title), sub = stringResource(if (st.unsupported.none { it in keys }) R.string.hidden_missing else R.string.hidden_refused), chevron = false)
+                }
                 Spacer(Modifier.height(8.dp))
-                PButton(stringResource(R.string.show_hidden_functions), Modifier.fillMaxWidth()) { vm.update { it.copy(unsupported = it.unsupported - hidden, keepShown = it.keepShown + (hidden intersect missing)) } }
+                PButton(stringResource(R.string.show_hidden_functions), Modifier.fillMaxWidth()) { vm.showHidden() }
             }
         }
     }
@@ -655,7 +657,7 @@ private fun SetupStep(label: String, done: Boolean, active: Boolean) {
 
 /** Green with a check or red with a warning; [onDetails] adds the red button that opens what happened. */
 @Composable
-private fun ResultLine(ok: Boolean, text: String, onDetails: (() -> Unit)? = null) {
+internal fun ResultLine(ok: Boolean, text: String, onDetails: (() -> Unit)? = null) {
     val p = P.c
     val color = if (ok) p.green else p.red
     Row(Modifier.fillMaxWidth().padding(top = 10.dp, start = 4.dp, end = 4.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -692,99 +694,6 @@ internal fun pretty(raw: String): String = runCatching {
     val el = app.plumen.core.AppJson.parseToJsonElement(raw)
     kotlinx.serialization.json.Json { prettyPrint = true }.encodeToString(kotlinx.serialization.json.JsonElement.serializer(), el)
 }.getOrDefault(raw).take(20000)
-
-// ---------------- vehicle image & logo ----------------
-
-@Composable
-private fun VehiclePage(vm: MainViewModel) {
-    val p = P.c
-    val s by vm.settings.collectAsStateWithLifecycle()
-    val vehicles by vm.vehicles.collectAsStateWithLifecycle()
-    val pictures = vehicles.firstOrNull { it.id == s.selectedVehicleId }?.pictures.orEmpty()
-    val pick = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri -> if (uri != null) vm.saveLogo(uri) }
-
-    SectionLabel(stringResource(R.string.vehicle_image))
-    if (pictures.isEmpty()) Txt(stringResource(R.string.no_pictures), color = p.muted)
-    pictures.chunked(2).forEachIndexed { row, pair ->
-        Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            pair.forEachIndexed { col, url ->
-                val idx = row * 2 + col
-                val on = idx == s.imageIndex
-                AsyncImage(
-                    app.plumen.ui.carPictureUrl(url), null,
-                    Modifier.weight(1f).height(90.dp).clip(RoundedCornerShape(12.dp))
-                        .border(1.5.dp, if (on) p.gold else p.border, RoundedCornerShape(12.dp))
-                        .clickable { vm.update { it.copy(imageIndex = idx) } },
-                    contentScale = ContentScale.Fit,
-                )
-            }
-            if (pair.size == 1) Spacer(Modifier.weight(1f))
-        }
-    }
-    Txt(stringResource(R.string.pictures_note), size = 12, color = p.dim)
-    Spacer(Modifier.height(16.dp))
-    // Picture while plugged in: chosen separately, then the charging flap is marked once by a tap.
-    SectionLabel(stringResource(R.string.charge_image))
-    if (pictures.isNotEmpty()) {
-        Txt(stringResource(R.string.charge_image_hint), size = 12, color = p.dim)
-        Spacer(Modifier.height(8.dp))
-        pictures.chunked(2).forEachIndexed { row, pair ->
-            Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                pair.forEachIndexed { col, url ->
-                    val idx = row * 2 + col
-                    val on = idx == s.chargeImageIndex
-                    AsyncImage(
-                        app.plumen.ui.carPictureUrl(url), null,
-                        Modifier.weight(1f).height(90.dp).clip(RoundedCornerShape(12.dp))
-                            .border(1.5.dp, if (on) p.gold else p.border, RoundedCornerShape(12.dp))
-                            .clickable { vm.update { it.copy(chargeImageIndex = if (on) -1 else idx, chargePortX = -1f, chargePortY = -1f, chargeFlap = "") } },
-                        contentScale = ContentScale.Fit,
-                    )
-                }
-                if (pair.size == 1) Spacer(Modifier.weight(1f))
-            }
-        }
-        if (s.chargeImageIndex in pictures.indices) {
-            Spacer(Modifier.height(8.dp))
-            Card(padding = 12.dp) {
-                app.plumen.ui.FlapEditor(pictures[s.chargeImageIndex], s.chargeFlap) { f ->
-                    val c = app.plumen.ui.flapCentre(app.plumen.ui.parseFlap(f))
-                    vm.update { it.copy(chargeFlap = f, chargePortX = c.x, chargePortY = c.y) }
-                }
-            }
-        }
-    }
-    Spacer(Modifier.height(16.dp))
-    SectionLabel(stringResource(R.string.logo))
-    Card {
-        if (s.logoPath.isNotEmpty()) {
-            AsyncImage(File(s.logoPath.substringBefore("?")), null, Modifier.height(48.dp).fillMaxWidth(), contentScale = ContentScale.Fit)
-            Spacer(Modifier.height(10.dp))
-        } else {
-            Txt(stringResource(R.string.logo_text_default, vm.repo.auth.brand.label), size = 13, color = p.muted)
-            Spacer(Modifier.height(10.dp))
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            PButton(stringResource(R.string.logo_upload), Modifier.weight(1f), icon = Ic.image) { pick.launch("image/*") }
-            if (s.logoPath.isNotEmpty()) PButton(stringResource(R.string.remove), Modifier.weight(1f)) { vm.saveLogo(null) }
-        }
-        Spacer(Modifier.height(8.dp))
-        Txt(stringResource(R.string.logo_note), size = 12, color = p.dim)
-    }
-    // Horn and lights hidden because the car did not respond (or refused them): show them again.
-    val missing by vm.repo.missing.collectAsStateWithLifecycle()
-    val hiddenHl = MainViewModel.hidden(s, missing).intersect(MainViewModel.HORN_LIGHTS)
-    if (hiddenHl.isNotEmpty()) {
-        Spacer(Modifier.height(16.dp))
-        Card(padding = 8.dp) {
-            ListRow(Ic.horn, stringResource(R.string.horn_lights), value = stringResource(R.string.hidden), sub = stringResource(if (s.unsupported.none { it in hiddenHl }) R.string.horn_lights_missing else R.string.horn_lights_sub), chevron = false)
-            PButton(stringResource(R.string.show_again), Modifier.fillMaxWidth().padding(bottom = 6.dp), icon = Ic.refresh) { vm.showHornAndLights() }
-        }
-    }
-    Spacer(Modifier.height(20.dp))
-    SectionLabel(stringResource(R.string.weather))
-    WeatherSettings(vm, s)
-}
 
 // ---------------- prices ----------------
 
@@ -1052,7 +961,7 @@ private fun AdvancedPage(vm: MainViewModel, open: (SettingsPage) -> Unit) {
 }
 
 @Composable
-private fun SheetNote(text: String) = Txt(text, size = 12, color = P.c.dim, modifier = Modifier.padding(start = 4.dp, top = 10.dp, end = 4.dp))
+internal fun SheetNote(text: String) = Txt(text, size = 12, color = P.c.dim, modifier = Modifier.padding(start = 4.dp, top = 10.dp, end = 4.dp))
 
 // ---------------- notifications ----------------
 

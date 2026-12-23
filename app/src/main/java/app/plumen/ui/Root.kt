@@ -218,7 +218,7 @@ fun PLumenRoot(vm: MainViewModel) {
                         Tab.VEHICLE -> VehicleScreen(vm, again, openSettings)
                         Tab.MAP -> Unit
                         Tab.STATS -> StatsScreen(vm, again)
-                        Tab.TRIPS -> TripsScreen(vm, again, openSettings)
+                        Tab.TRIPS -> TripsScreen(vm, active = tab == Tab.TRIPS, again, openSettings)
                         Tab.SETTINGS -> SettingsScreen(vm, settingsPage?.current, active = tab == Tab.SETTINGS, again) { settingsPage = it }
                     }
                 }

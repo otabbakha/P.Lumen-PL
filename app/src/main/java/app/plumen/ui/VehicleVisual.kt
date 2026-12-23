@@ -122,29 +122,71 @@ fun carPictureUrl(url: String): String {
 }
 
 /**
+ * Asks for the picture as large as it comes, up to [px]. Without that it is made as small as the view
+ * first, then loses its wide empty border, and what is left of the car is stretched and looks blurred.
+ */
+fun carRequest(ctx: android.content.Context, url: String, px: Int = CAR_PX): ImageRequest.Builder =
+    ImageRequest.Builder(ctx).data(carPictureUrl(url)).allowHardware(false).size(px).precision(coil.size.Precision.INEXACT)
+        .transformations(CutOutBackground(), NeutralShadow(), TrimTransparent())
+
+/** Enough for the widest phone after the border is gone, yet no danger for the memory. */
+private const val CAR_PX = 2400
+/** For small pictures (tiles, choices). */
+const val CAR_PX_SMALL = 1000
+
+/** Counts up when the pictures were downloaded again, so the shown ones are replaced. */
+object CarPictures { val version = androidx.compose.runtime.mutableIntStateOf(0) }
+
+/**
  * Makes the soft floor shadow of the official pictures neutral (it has a slight blue tint), so it
- * blends with the light and the dark background. Only semi-transparent pixels change.
+ * blends with the light and the dark background. Only see-through pixels around the car change:
+ * its windows keep their colour, and its outline blends in without a step.
  */
 class NeutralShadow : Transformation {
-    override val cacheKey: String = "neutral-shadow-1"
+    override val cacheKey: String = "neutral-shadow-2"
 
     override suspend fun transform(input: Bitmap, size: coil.size.Size): Bitmap {
         val w = input.width; val h = input.height
         val px = IntArray(w * h)
         input.getPixels(px, 0, w, 0, 0, w, h)
-        var changed = false
-        for (i in px.indices) {
-            val c = px[i]
-            val a = c ushr 24
-            if (a in 1 until 230) {
-                val l = (((c shr 16) and 255) + ((c shr 8) and 255) + (c and 255)) / 3
-                val g = (l * 0.35).toInt()
-                px[i] = (a shl 24) or (g shl 16) or (g shl 8) or g
+        if (!apply(px, w, h)) return input
+        return Bitmap.createBitmap(px, w, h, Bitmap.Config.ARGB_8888)
+    }
+
+    companion object {
+        /** From here on a pixel belongs to the car. */
+        private const val SOLID = 230
+        /** Up to here a pixel is shadow only; in between it fades into the car's own colour. */
+        private const val SHADOW = 120
+
+        /** Changes [px] in place; false when there was nothing to change. */
+        internal fun apply(px: IntArray, w: Int, h: Int): Boolean {
+            val seen = BooleanArray(px.size)
+            val queue = IntArray(px.size)
+            var head = 0; var tail = 0
+            fun push(i: Int) { if (!seen[i] && (px[i] ushr 24) < SOLID) { seen[i] = true; queue[tail++] = i } }
+            for (x in 0 until w) { push(x); push((h - 1) * w + x) }
+            for (y in 0 until h) { push(y * w); push(y * w + w - 1) }
+            var changed = false
+            while (head < tail) {
+                val i = queue[head++]
+                val x = i % w; val y = i / w
+                if (x > 0) push(i - 1)
+                if (x < w - 1) push(i + 1)
+                if (y > 0) push(i - w)
+                if (y < h - 1) push(i + w)
+                val c = px[i]
+                val a = c ushr 24
+                if (a == 0) continue
+                val r = (c shr 16) and 255; val g = (c shr 8) and 255; val b = c and 255
+                val dark = (r + g + b) / 3 * 0.35f
+                val own = ((a - SHADOW) / (SOLID - SHADOW).toFloat()).coerceIn(0f, 1f)
+                fun mix(v: Int) = (dark + (v - dark) * own).toInt().coerceIn(0, 255)
+                px[i] = (a shl 24) or (mix(r) shl 16) or (mix(g) shl 8) or mix(b)
                 changed = true
             }
+            return changed
         }
-        if (!changed) return input
-        return Bitmap.createBitmap(px, w, h, Bitmap.Config.ARGB_8888)
     }
 }
 
@@ -203,12 +245,16 @@ fun VehicleImage(
     flap: List<Offset> = emptyList(),
     onRatio: ((Float) -> Unit)? = null,
     onTap: ((Float, Float) -> Unit)? = null,
+    /** Shown small (tile, choice): a smaller picture does. */
+    small: Boolean = false,
 ) {
     val p = P.c
     val ctx = LocalContext.current
     var ratio by remember(url) { mutableFloatStateOf(2.2f) }
-    val request = remember(url) {
-        ImageRequest.Builder(ctx).data(carPictureUrl(url)).allowHardware(false).transformations(CutOutBackground(), NeutralShadow(), TrimTransparent()).crossfade(true).build()
+    val version = CarPictures.version.intValue
+    val request = remember(url, version, small) {
+        // The version is no part of the cache key; it only makes this a new request.
+        carRequest(ctx, url, if (small) CAR_PX_SMALL else CAR_PX).crossfade(true).setParameter("version", version, memoryCacheKey = null).build()
     }
     val outline = flap.takeIf { it.size >= 4 }
     val centre = outline?.let { flapCentre(it) }
@@ -224,8 +270,9 @@ fun VehicleImage(
             runCatching { measureCar(b, portX, portY, outline) }.getOrNull()
         } else null
     }
-    Box(modifier.fillMaxWidth()) {
-        Box(Modifier.fillMaxWidth().aspectRatio(ratio)) {
+    // Small ones also keep to the height they get: seen from the front, a car is nearly as high as wide.
+    Box(if (small) modifier else modifier.fillMaxWidth()) {
+        Box((if (small) Modifier else Modifier.fillMaxWidth()).aspectRatio(ratio)) {
             AsyncImage(
                 request, contentDescription, Modifier.fillMaxSize(), contentScale = ContentScale.Fit,
                 onSuccess = { st ->
