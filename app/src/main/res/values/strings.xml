@@ -57,12 +57,23 @@
     <string name="charge_limit">Charge limit</string>
     <string name="charge_limit_hint">Close to the limit, the app checks every minute and stops charging once it is reached. Requires remote control.</string>
     <string name="state">State</string>
-    <string name="rate">Charging speed</string>
     <string name="full_at">Full at</string>
     <string name="limit_at">%1$d %% at</string>
     <string name="delayed_start">Delayed start</string>
-    <string name="service_km">Kilometres until service</string>
-    <string name="service_days">Days until service</string>
+    <string name="signed_in_today">signed in today</string>
+    <string name="signed_in_yesterday">signed in yesterday</string>
+    <string name="signed_in_days">signed in %1$d days ago</string>
+    <string name="remote_works">Remote control ready</string>
+    <string name="remote_broken">Remote control not working</string>
+    <string name="conn_account">Account and sign-in</string>
+    <string name="conn_hidden">Hidden functions</string>
+    <string name="price_tariff_sub">Tariff · night %1$s / day %2$s</string>
+    <string name="pref_networks_sub">Shown first in Android Auto and routes</string>
+    <string name="service_next">Next service in</string>
+    <string name="service_overdue">Service overdue by</string>
+    <string name="service_or">or %1$s, whichever comes first</string>
+    <string name="service_also">Also</string>
+    <string name="days_in">%1$d days</string>
     <string name="battery_12v">12 V battery</string>
     <string name="adblue">AdBlue range</string>
     <string name="soh">Battery health (SOH)</string>
@@ -140,7 +151,6 @@
     <string name="account">Account</string>
     <string name="brand">Brand</string>
     <string name="country">Country</string>
-    <string name="login_steps">Sign in</string>
     <string name="login_step1">1. Open the Stellantis sign-in page and sign in with your %1$s account.</string>
     <string name="login_step2">2. The app usually connects by itself. If the browser shows an error page instead, copy its address (it contains code=…) and paste it here.</string>
     <string name="open_login">Open sign-in page</string>
@@ -148,11 +158,11 @@
     <string name="connecting">Connecting…</string>
     <string name="login_note">If the official %1$s app is installed, it may intercept the sign-in. Disable it briefly or use the address field.</string>
     <string name="disconnect">Disconnect</string>
-    <string name="codes_today">One-time codes today</string>
+    <string name="codes_today">One-time codes today: %1$d / %2$d</string>
     <string name="remote_explain">Commands reach your car through the Stellantis remote service. Each new session needs a one-time code, and Stellantis allows about six a day.</string>
     <string name="remote_need_login">Connect your account first.</string>
-    <string name="remote_setup">Set up</string>
-    <string name="remote_redo">Set up again</string>
+    <string name="remote_setup">Set up remote control</string>
+    <string name="remote_redo">Set up remote control again</string>
     <string name="remote_step1">1. Request an SMS code. It is sent to the phone number of your %1$s account.</string>
     <string name="remote_step2">2. Enter the SMS code and the 4-digit PIN of your %1$s app.</string>
     <string name="request_sms">Request SMS code</string>
@@ -269,7 +279,7 @@
     <string name="action_horn">Horn</string>
     <string name="action_lights">Lights</string>
     <string name="msg_not_supported">Your car doesn\'t support this. The button is now hidden.</string>
-    <string name="hidden_functions">Functions hidden because your car doesn\'t support them: %1$d</string>
+    <string name="hidden_functions">Your car doesn\'t support these, so they are hidden.</string>
     <string name="show_hidden_functions">Show hidden functions again</string>
     <string name="delete_program">Delete program</string>
     <string name="add_program">Add program</string>
@@ -296,7 +306,7 @@
     <string name="evcc_import">Import home charges</string>
     <string name="evcc_import_sub">Energy and cost of each charge from evcc</string>
     <string name="evcc_test">Test connection</string>
-    <string name="evcc_hint">evcc is only reachable in your home Wi-Fi. On the road, P.Lumen uses the last price it fetched. Until evcc has been reached once, your manual prices apply.</string>
+    <string name="evcc_hint">evcc only answers in your home Wi-Fi. Elsewhere, the last price applies.</string>
     <string name="cancel">Cancel</string>
     <string name="program_time">Climate program</string>
     <string name="low_from_title">Off-peak rate (NT) from</string>
@@ -334,9 +344,8 @@
     <string name="price_low">Low tariff NT (€/kWh)</string>
     <string name="low_from">NT from %1$s</string>
     <string name="low_to">HT from %1$s</string>
-    <string name="price_tariff_note">The low tariff applies between these times, the high tariff for the rest of the day.</string>
     <string name="price_markup">Markup (€/kWh)</string>
-    <string name="price_dynamic_note">Hourly exchange price (aWATTar, Germany/Austria) incl. VAT, plus your markup for grid fees, levies and supplier. Each charge is priced by the hours in which it ran.</string>
+    <string name="price_dynamic_note">Hourly exchange price (aWATTar) incl. VAT, plus your markup.</string>
     <string name="price_now">Price now</string>
     <string name="kilometres">Kilometres</string>
     <string name="trips_count">Trips</string>
@@ -531,7 +540,6 @@
     <string name="aa_remote">Remote</string>
     <string name="aa_chargers">Chargers</string>
     <string name="pref_networks">Preferred charging networks</string>
-    <string name="pref_networks_note">Charging stations of these networks are shown first, in Android Auto and in the route planner.</string>
     <string name="pref_network_short">Preferred</string>
     <string name="aa_chargers_none">No charging stations found within %1$d km</string>
     <string name="aa_chargers_failed">Couldn\'t load charging stations. Try again later.</string>
@@ -635,7 +643,7 @@
     <string name="ok">OK</string>
     <string name="price_at_home">At home</string>
     <string name="on_the_road">On the road</string>
-    <string name="price_home_note">Applies only when your car charges at Home (within about 200 m). Same for evcc.</string>
+    <string name="price_home_note">Only for charges at Home (about 200 m).</string>
     <string name="price_set_home">Set Home so the home price only applies there</string>
     <string name="price_ac_road">Default AC price (€/kWh)</string>
     <string name="price_road_note">Used for every charge away from Home. You can change both per charge.</string>
@@ -803,10 +811,6 @@
     <string name="log_too_short">shorter than 100 m</string>
     <string name="expired">Sign-in expired</string>
     <string name="not_working">Not working</string>
-    <string name="active">Active</string>
-    <string name="not_active">Not active</string>
-    <string name="charging_type">Charging type</string>
-    <string name="charge_state">State</string>
     <string name="range_own">Real</string>
     <string name="range_display">Display</string>
     <string name="edit">Edit</string>

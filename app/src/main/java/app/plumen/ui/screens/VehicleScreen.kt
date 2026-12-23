@@ -74,7 +74,11 @@ import app.plumen.ui.SheetLine
 import app.plumen.ui.ToggleRow
 import app.plumen.ui.Fmt
 import app.plumen.ui.Ic
+import app.plumen.ui.FitTxt
 import app.plumen.ui.LevelBar
+import app.plumen.ui.SectionLabel
+import app.plumen.ui.Unfold
+import app.plumen.ui.rememberFill
 import app.plumen.ui.ListRow
 import app.plumen.ui.MainViewModel
 import app.plumen.ui.P
@@ -106,7 +110,6 @@ fun VehicleScreen(vm: MainViewModel, again: kotlinx.coroutines.flow.Flow<*>, ope
     val busy by vm.busy.collectAsStateWithLifecycle()
     val command by vm.command.collectAsStateWithLifecycle()
     val fault by vm.commandFault.collectAsStateWithLifecycle(null)
-    val usable by vm.repo.usable.collectAsStateWithLifecycle()
     val refreshing by vm.refreshing.collectAsStateWithLifecycle()
     val remote by vm.remote.collectAsStateWithLifecycle()
     val maint by vm.maintenance.collectAsStateWithLifecycle()
@@ -379,70 +382,113 @@ fun VehicleScreen(vm: MainViewModel, again: kotlinx.coroutines.flow.Flow<*>, ope
             WeatherSettings(vm, settings)
         }
         VSheet.CHARGING -> Sheet(stringResource(R.string.row_charging), { sheet = null }) {
-            app.plumen.ui.LimitSlider(stringResource(R.string.charge_limit), settings.chargeLimit) { v -> vm.update { it.copy(chargeLimit = v) } }
-            Spacer(Modifier.height(6.dp))
-            Txt(stringResource(R.string.charge_limit_hint), size = 12, color = p.dim)
-            Spacer(Modifier.height(14.dp))
             // The car reports "PT0S" (00:00) even when nothing is set, so only a real time counts as on.
             // While the charge limit holds, the car has another start time: show the user's own setting.
             val delayed = hold?.delayed ?: settings.delayedStart ?: app.plumen.remote.RemoteControl.hasDelayedTime(s)
-            if (electric) {
-                val (dh, dm) = hold?.let { h -> (h.hour ?: 23) to (h.minute ?: 0) } ?: app.plumen.remote.RemoteControl.delayedTime(s)
-                var pickDelayed by remember { mutableStateOf(false) }
-                if (pickDelayed) {
-                    app.plumen.ui.TimeWheelDialog(stringResource(R.string.start_time), dh, dm, onDismiss = { pickDelayed = false }) { h, m, _ ->
-                        pickDelayed = false; vm.setDelayedTime(h, m)
+            val limit = settings.chargeLimit
+            val limitAt = s?.takeIf { it.charging && limit > 0 }?.reachAt(limit)
+            val fullAt = s?.takeIf { it.charging }?.chargeDoneAt
+            if (limitAt != null || fullAt != null) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    if (limitAt != null) BigTime(stringResource(R.string.limit_at, limit), Fmt.time(limitAt), p.active, false, Modifier.weight(1f))
+                    if (fullAt != null) BigTime(stringResource(R.string.full_at), Fmt.time(fullAt), p.text, limitAt != null, Modifier.weight(1f))
+                }
+                Spacer(Modifier.height(8.dp))
+            }
+            s?.soc?.let { soc ->
+                LevelBar(rememberFill((soc / 100).toFloat()), p.green, marker = if (limit > 0) limit / 100f else null)
+                Spacer(Modifier.height(4.dp))
+                Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
+                    Txt(Fmt.pct(soc), size = 12, color = p.muted, modifier = Modifier.weight(1f))
+                    if (limit > 0) Txt(stringResource(R.string.limit_value, limit), size = 12, color = p.active)
+                }
+                Spacer(Modifier.height(14.dp))
+            }
+            val (dh, dm) = hold?.let { h -> (h.hour ?: 23) to (h.minute ?: 0) } ?: app.plumen.remote.RemoteControl.delayedTime(s)
+            var pickDelayed by remember { mutableStateOf(false) }
+            if (pickDelayed) {
+                app.plumen.ui.TimeWheelDialog(stringResource(R.string.start_time), dh, dm, onDismiss = { pickDelayed = false }) { h, m, _ ->
+                    pickDelayed = false; vm.setDelayedTime(h, m)
+                }
+            }
+            var limitOpen by remember { mutableStateOf(false) }
+            val sending = busy == Command.CHARGE_START || busy == Command.CHARGE_STOP
+            SheetCard {
+                row {
+                    // State, type and speed in one line. The car reports the speed as range per hour, not as power.
+                    val on = s?.charging == true
+                    val state = stringResource(if (on) R.string.state_charging else if (s?.plugged == true) R.string.state_plugged else R.string.not_plugged)
+                    ListRow(
+                        Ic.plug, listOfNotNull(state, s?.chargingType.takeIf { on }).joinToString(" · "),
+                        value = s?.chargingRate?.takeIf { on }?.let { Fmt.n(it) + " km/h" }, valueColor = p.green,
+                        chevron = false, dimmed = !on && s?.plugged != true,
+                    )
+                }
+                row {
+                    Column {
+                        ListRow(Ic.flag, stringResource(R.string.charge_limit), value = if (limit > 0) "$limit %" else stringResource(R.string.off)) { limitOpen = !limitOpen }
+                        Unfold(limitOpen) {
+                            app.plumen.ui.LimitSlider(stringResource(R.string.charge_limit), limit) { v -> vm.update { it.copy(chargeLimit = v) } }
+                            Spacer(Modifier.height(6.dp))
+                            Txt(stringResource(R.string.charge_limit_hint), size = 12, color = p.dim)
+                            Spacer(Modifier.height(12.dp))
+                        }
                     }
                 }
-                val sending = busy == Command.CHARGE_START || busy == Command.CHARGE_STOP
-                SheetCard {
-                    row {
-                        Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Ic.clock, null, tint = p.muted, modifier = Modifier.size(20.dp))
-                            Spacer(Modifier.width(12.dp))
-                            Txt(stringResource(R.string.delayed_start), size = 15, modifier = Modifier.weight(1f))
-                            if (sending) { DotSpinner(18.dp, p.gold); Spacer(Modifier.width(10.dp)) }
-                            // Grey with the switch off, in the active colour with it on.
+                row {
+                    Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Ic.clock, null, tint = p.muted, modifier = Modifier.size(20.dp))
+                        Spacer(Modifier.width(14.dp))
+                        Txt(stringResource(R.string.delayed_start), size = 15, modifier = Modifier.weight(1f))
+                        if (sending) { DotSpinner(18.dp, p.gold); Spacer(Modifier.width(10.dp)) }
+                        if (delayed) {
                             val shape = RoundedCornerShape(12.dp)
                             Box(
-                                Modifier.heightIn(min = 40.dp).clip(shape).background(p.surface).border(1.5.dp, if (delayed) p.active else p.border, shape)
+                                Modifier.heightIn(min = 40.dp).clip(shape).background(p.surface).border(1.5.dp, p.active, shape)
                                     .clickable(onClickLabel = stringResource(R.string.start_time), role = androidx.compose.ui.semantics.Role.Button) { if (ready) pickDelayed = true else needSetup() }
                                     .padding(horizontal = 12.dp),
                                 contentAlignment = Alignment.Center,
-                            ) { Txt("%02d:%02d".format(java.util.Locale.ROOT, dh, dm), size = 14, weight = FontWeight.SemiBold, color = if (delayed) p.active else p.dim) }
+                            ) { Txt("%02d:%02d".format(java.util.Locale.ROOT, dh, dm), size = 14, weight = FontWeight.SemiBold, color = p.active) }
                             Spacer(Modifier.width(10.dp))
-                            app.plumen.ui.PSwitch(delayed) { on -> if (ready) vm.setDelayedStart(on) else needSetup() }
                         }
+                        app.plumen.ui.PSwitch(delayed) { on -> if (ready) vm.setDelayedStart(on) else needSetup() }
                     }
-                }
-                Spacer(Modifier.height(12.dp))
-            }
-            SheetCard {
-                row { SheetLine(stringResource(R.string.charge_state), stringResource(if (s?.charging == true) R.string.state_charging else if (s?.plugged == true) R.string.state_plugged else R.string.not_plugged), icon = Ic.plug) }
-                if (s != null) {
-                    if (electric) row {
-                        SheetLine(stringResource(R.string.status), stringResource(if (delayed) R.string.active else R.string.not_active), if (delayed) p.green else p.dim, Ic.bolt)
-                    }
-                    if (s.charging) s.chargingType?.let { t -> row { SheetLine(stringResource(R.string.charging_type), t, icon = Ic.plug) } }
-                    if (s.charging) {
-                        s.chargingRate?.let { r -> row { SheetLine(stringResource(R.string.rate), Fmt.n(r) + " km/h", icon = Ic.gauge) } }
-                        s.chargeDoneAt?.let { t -> row { SheetLine(stringResource(R.string.full_at), Fmt.time(t), icon = Ic.clock) } }
-                        if (settings.chargeLimit > 0) s.reachAt(settings.chargeLimit)?.let { t ->
-                            row { SheetLine(stringResource(R.string.limit_at, settings.chargeLimit), Fmt.time(t), icon = Ic.flag) }
-                        }
-                    }
-                    s.energyCapacityKwh?.let { c -> row { SheetLine(stringResource(R.string.battery_nominal), Fmt.kwh(c) + if (s.kwhCorrected) " *" else "", icon = Ic.battery) } }
-                    usable?.takeIf { !settings.demo }?.let { u -> row { SheetLine(stringResource(R.string.battery_usable), Fmt.kwh(u.kwh), icon = Ic.battery) } }
                 }
             }
         }
         VSheet.SERVICE -> Sheet(stringResource(R.string.row_service), { sheet = null }) {
-            SheetCard {
-                row { SheetLine(stringResource(R.string.service_km), Fmt.km(maint?.km), serviceColor(maint?.km, P.c.text), Ic.wrench) }
-                row { SheetLine(stringResource(R.string.service_days), maint?.days?.let { stringResource(R.string.days_n, it.toInt()) } ?: "–", icon = Ic.calendar) }
-                s?.battery12v?.let { v -> row { SheetLine(stringResource(R.string.battery_12v), Fmt.pct(v), icon = Ic.battery12v) } }
-                s?.adBlueKm?.let { v -> row { SheetLine(stringResource(R.string.adblue), Fmt.km(v), icon = Ic.fuel) } }
-                s?.soh?.let { v -> row { SheetLine(stringResource(R.string.soh), Fmt.pct(v), icon = Ic.heart) } }
+            val due = remember(maint, trips) {
+                app.plumen.domain.ServiceDue.of(maint?.km, maint?.days, app.plumen.domain.ServiceDue.kmPerDay(trips, System.currentTimeMillis() / 1000))
+            }
+            Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
+                Txt(stringResource(if (due?.overdue == true) R.string.service_overdue else R.string.service_next), size = 13, color = p.muted)
+                val days = due?.days?.toInt()
+                FitTxt(
+                    when {
+                        due == null -> "–"
+                        due.kmFirst -> Fmt.km(due.km?.let { kotlin.math.abs(it) })
+                        due.overdue -> stringResource(R.string.days_n, kotlin.math.abs(days ?: 0))
+                        else -> stringResource(R.string.days_in, days ?: 0)
+                    },
+                    size = 34, weight = FontWeight.SemiBold, at = Alignment.CenterStart, modifier = Modifier.fillMaxWidth(),
+                )
+                if (due != null && !due.overdue && due.km != null && days != null) Txt(
+                    stringResource(R.string.service_or, if (due.kmFirst) stringResource(R.string.days_in, days) else Fmt.km(due.km)), size = 13, color = p.dim,
+                )
+            }
+            if (due != null) {
+                Spacer(Modifier.height(12.dp))
+                LevelBar(rememberFill((due.left / SERVICE_BAR_KM).toFloat().coerceIn(0f, 1f)), serviceColor(due.left, p.silver))
+            }
+            val soh = s?.soh; val b12 = s?.battery12v; val adBlue = s?.adBlueKm
+            if (soh != null || b12 != null || adBlue != null) {
+                Spacer(Modifier.height(16.dp))
+                SectionLabel(stringResource(R.string.service_also))
+                SheetCard {
+                    if (soh != null) row { SheetLine(stringResource(R.string.soh), Fmt.pct(soh), icon = Ic.battery) }
+                    if (b12 != null) row { SheetLine(stringResource(R.string.battery_12v), Fmt.pct(b12), icon = Ic.battery12v) }
+                    if (adBlue != null) row { SheetLine(stringResource(R.string.adblue), Fmt.km(adBlue), icon = Ic.fuel) }
+                }
             }
         }
         VSheet.ALERTS -> Sheet(stringResource(R.string.row_alerts), { sheet = null }) {
@@ -459,6 +505,18 @@ fun VehicleScreen(vm: MainViewModel, again: kotlinx.coroutines.flow.Flow<*>, ope
             }
         }
         null -> Unit
+    }
+}
+
+/** Distance to the service from which its bar is full. */
+private const val SERVICE_BAR_KM = 10_000.0
+
+/** A time to read at a glance, with its name above. */
+@Composable
+private fun BigTime(label: String, time: String, color: Color, end: Boolean, modifier: Modifier) {
+    Column(modifier, horizontalAlignment = if (end) Alignment.End else Alignment.Start) {
+        Txt(label, size = 13, color = P.c.muted, maxLines = 1)
+        FitTxt(time, size = 34, color = color, weight = FontWeight.SemiBold, at = if (end) Alignment.CenterEnd else Alignment.CenterStart, modifier = Modifier.fillMaxWidth())
     }
 }
 

@@ -56,6 +56,9 @@ class StellantisAuth(private val settings: Settings, private val store: SecureSt
 
     val account: String get() = store.get(SecureStore.ACCOUNT).orEmpty()
 
+    /** Epoch seconds of the sign-in; null when it was not stored yet. */
+    val signedInAt: Long? get() = store.getLong(SecureStore.LOGIN_AT).takeIf { it > 0 }
+
     fun authorizeUrl(): String {
         val b = chosenBrand
         val l = b.login(chosenCountry)
@@ -97,6 +100,7 @@ class StellantisAuth(private val settings: Settings, private val store: SecureSt
         store.put(SecureStore.LOGIN_BRAND, b.id)
         store.put(SecureStore.LOGIN_COUNTRY, c)
         store.put(SecureStore.ACCOUNT, maskedEmail(r.obj.str("id_token")))
+        store.putLong(SecureStore.LOGIN_AT, System.currentTimeMillis() / 1000)
         store.put(SecureStore.LOGIN_STATE, LoginState.OK.name)
     }
 
@@ -119,7 +123,7 @@ class StellantisAuth(private val settings: Settings, private val store: SecureSt
     }
 
     fun signOut() {
-        store.clear(SecureStore.ACCESS_TOKEN, SecureStore.REFRESH_TOKEN, SecureStore.TOKEN_EXPIRY, SecureStore.ACCOUNT, SecureStore.LOGIN_BRAND, SecureStore.LOGIN_COUNTRY)
+        store.clear(SecureStore.ACCESS_TOKEN, SecureStore.REFRESH_TOKEN, SecureStore.TOKEN_EXPIRY, SecureStore.ACCOUNT, SecureStore.LOGIN_BRAND, SecureStore.LOGIN_COUNTRY, SecureStore.LOGIN_AT)
         store.put(SecureStore.LOGIN_STATE, LoginState.NONE.name)
     }
 

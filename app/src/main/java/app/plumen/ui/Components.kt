@@ -379,19 +379,24 @@ fun PButton(text: String, modifier: Modifier = Modifier, icon: ImageVector? = nu
     }
 }
 
-/** Wide button that folds a part of a card out and in (with [Unfold]). */
+/**
+ * Wide button that folds a part of a card out and in (with [Unfold]). In a list of several
+ * ([list]) the text stands on the left, with a small [value] in front of the arrow.
+ */
 @Composable
-fun FoldButton(text: String, open: Boolean, enabled: Boolean = true, onClick: () -> Unit) {
+fun FoldButton(text: String, open: Boolean, enabled: Boolean = true, list: Boolean = false, value: String? = null, onClick: () -> Unit) {
     val p = P.c
     val turn by androidx.compose.animation.core.animateFloatAsState(if (open) 180f else 0f, androidx.compose.animation.core.tween(300), label = "chevron")
     val shape = RoundedCornerShape(12.dp)
     val interaction = remember { MutableInteractionSource() }
     Row(
-        Modifier.fillMaxWidth().height(48.dp).plumenBorder(interaction, open, shape).clip(shape).background(p.surface)
-            .clickable(interaction, null, enabled = enabled, role = Role.Button, onClick = onClick),
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).plumenBorder(interaction, open, shape).clip(shape).background(p.surface)
+            .clickable(interaction, null, enabled = enabled, role = Role.Button, onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 6.dp),
         horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
     ) {
-        Txt(text, size = 15, weight = FontWeight.Medium)
+        Txt(text, size = 15, weight = FontWeight.Medium, modifier = if (list) Modifier.weight(1f) else Modifier)
+        if (value != null) { Spacer(Modifier.width(8.dp)); Txt(value, size = 13, color = p.dim, maxLines = 1) }
         Spacer(Modifier.width(8.dp))
         Icon(Ic.down, null, tint = p.muted, modifier = Modifier.size(16.dp).rotate(turn))
     }
@@ -549,6 +554,18 @@ fun PSwitch(checked: Boolean, onChange: (Boolean) -> Unit) {
             uncheckedThumbColor = p.muted, uncheckedTrackColor = p.surface, uncheckedBorderColor = p.border,
         ),
     )
+}
+
+/** Fills a bar from empty once when it appears and glides to new values; at once with animations switched off. */
+@Composable
+fun rememberFill(target: Float): Float {
+    val still = rememberAnimationsOff()
+    val fill = remember { androidx.compose.animation.core.Animatable(if (still) target else 0f) }
+    androidx.compose.runtime.LaunchedEffect(target, still) {
+        if (still) fill.snapTo(target)
+        else fill.animateTo(target, androidx.compose.animation.core.tween(700, easing = androidx.compose.animation.core.FastOutSlowInEasing))
+    }
+    return fill.value
 }
 
 /** Thin level bar (battery / fuel). */
