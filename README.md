@@ -7,7 +7,7 @@
 <p align="center"><b>English</b> · <a href="README.de.md">Deutsch</a> · <a href="README.fr.md">Français</a></p>
 
 <p align="center">
-  <b>A free, open-source and unofficial companion app for Peugeot cars on Android</b><br>
+  <b>An open-source, unofficial companion app for Peugeot cars on Android</b><br>
   Electric, plug-in hybrid, mild hybrid and combustion.<br>
   Citroën, DS, Opel and Vauxhall: looking for testers.
 </p>
@@ -197,7 +197,7 @@ Found a bug? Tap *Settings → About → Report a problem* in the app, or open a
 
 ## Support the project
 
-P.Lumen is free. If you like it, you can buy me a coffee on [Ko-fi](https://ko-fi.com/omartabbakha), or tap *Support the project* at the bottom of Settings in the app. Every coffee helps me keep the app going.
+If you like P.Lumen, you can buy me a coffee on [Ko-fi](https://ko-fi.com/omartabbakha), or tap *Support the project* at the bottom of Settings in the app. Every coffee helps me keep the app going.
 
 ## Beta versions
 
