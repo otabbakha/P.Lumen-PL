@@ -270,8 +270,9 @@ fun VehicleImage(
             runCatching { measureCar(b, portX, portY, outline) }.getOrNull()
         } else null
     }
-    Box(modifier.fillMaxWidth()) {
-        Box(Modifier.fillMaxWidth().aspectRatio(ratio)) {
+    // Small ones also keep to the height they get: seen from the front, a car is nearly as high as wide.
+    Box(if (small) modifier else modifier.fillMaxWidth()) {
+        Box((if (small) Modifier else Modifier.fillMaxWidth()).aspectRatio(ratio)) {
             AsyncImage(
                 request, contentDescription, Modifier.fillMaxSize(), contentScale = ContentScale.Fit,
                 onSuccess = { st ->
