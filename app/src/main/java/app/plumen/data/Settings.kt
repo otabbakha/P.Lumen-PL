@@ -54,6 +54,11 @@ data class AppSettings(
     val dayRoads: Boolean = false,
     /** The question about [dayRoads] was answered. */
     val dayRoadsAsked: Boolean = false,
+    /** Map: an arrow instead of the car. */
+    val mapArrow: Boolean = false,
+    /** Colours of the car on the map, a name of CarPaint; empty = as on its picture. */
+    val carBody: String = "",
+    val carRoof: String = "",
     /** Charging networks to show first (matched against operator/network names). */
     val preferredNetworks: Set<String> = emptySet(),
     /** Android Auto: offer remote commands (climate, charging) on the car display. */
@@ -195,6 +200,9 @@ class Settings(context: Context) {
             autoWake = prefs.getBoolean("auto_wake", d.autoWake),
             dayRoads = prefs.getBoolean("day_roads", d.dayRoads),
             dayRoadsAsked = prefs.getBoolean("day_roads_asked", d.dayRoadsAsked),
+            mapArrow = prefs.getBoolean("map_arrow", d.mapArrow),
+            carBody = prefs.getString("car_body", d.carBody) ?: "",
+            carRoof = prefs.getString("car_roof", d.carRoof) ?: "",
             preferredNetworks = prefs.getStringSet("pref_networks", d.preferredNetworks)!!.toSet(),
             aaRemote = prefs.getBoolean("aa_remote", d.aaRemote),
             aaConfirm = prefs.getBoolean("aa_confirm", d.aaConfirm),
@@ -269,6 +277,9 @@ class Settings(context: Context) {
             .putBoolean("auto_wake", s.autoWake)
             .putBoolean("day_roads", s.dayRoads)
             .putBoolean("day_roads_asked", s.dayRoadsAsked)
+            .putBoolean("map_arrow", s.mapArrow)
+            .putString("car_body", s.carBody)
+            .putString("car_roof", s.carRoof)
             .putStringSet("pref_networks", s.preferredNetworks)
             .putBoolean("aa_remote", s.aaRemote)
             .putBoolean("aa_confirm", s.aaConfirm)

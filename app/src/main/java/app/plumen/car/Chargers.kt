@@ -56,11 +56,11 @@ class Chargers(private val http: OkHttpClient) {
     /**
      * Nearest stations; those of a [preferred] network come first (still nearest first among them).
      * [minKw] > 0 keeps only stations known to deliver at least that power; [plug] keeps only
-     * stations with that socket.
+     * stations with that socket. The circle grows until it holds [enough].
      */
     suspend fun near(
         lat: Double, lon: Double, preferred: Set<String> = emptySet(), radiusKm: Int = 25, limit: Int = 6,
-        minKw: Int = 0, plug: PlugFilter = PlugFilter.ANY,
+        minKw: Int = 0, plug: PlugFilter = PlugFilter.ANY, enough: Int = limit,
     ): List<Charger> = withContext(Dispatchers.IO) {
         // Small circle first, wider only if it holds too few: no output limit is needed, so the
         // nearest station is never cut off in a city. nwr + center: also parks mapped as areas.
@@ -69,7 +69,7 @@ class Chargers(private val http: OkHttpClient) {
         for (r in listOf(2, 8, radiusKm).filter { it <= radiusKm }.distinct()) {
             val q = "[out:json][timeout:25];nwr(around:${r * 1000},$lat,$lon)[\"amenity\"=\"charging_station\"];out center;"
             found = filter(parse(query(q), lat, lon), minKw, plug)
-            if (found.size >= limit) break
+            if (found.size >= enough) break
         }
         found.map { it.copy(preferred = matches(it.operator, preferred)) }
             .sortedWith(compareBy({ !it.preferred }, { it.distanceKm })).take(limit)

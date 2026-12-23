@@ -44,6 +44,7 @@ object DemoData {
         latitude = HOME_LAT,
         longitude = HOME_LON,
         altitude = 97.0,
+        heading = 340.0,
         outsideTemp = 6.0,
         soh = 96.0,
         energyNowKwh = soc / 100 * CAPACITY,

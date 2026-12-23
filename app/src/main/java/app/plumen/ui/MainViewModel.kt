@@ -610,7 +610,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 val all = kotlinx.coroutines.runBlocking { repo.db.trips().all(st.selectedVehicleId) }
                 val from = TripEnds.sources(all, parked(s)).values.groupingBy { it.first }.eachCount()
                 val after = all.maxByOrNull { it.startTs }?.let { t -> s?.positionAt?.let { "${(it - t.endTs) / 60} min after the last trip" } } ?: "no time"
-                appendLine("Trip ends: " + TripEnds.Source.entries.joinToString(" · ") { "${it.name.lowercase().replace('_', ' ')} ${from[it] ?: 0}" } + " · position $after")
+                appendLine("Trip ends: " + TripEnds.Source.entries.joinToString(" · ") { "${it.name.lowercase().replace('_', ' ')} ${from[it] ?: 0}" } + " · position $after · direction ${if (s?.heading != null) "yes" else "no"}")
             }
             // The battery's energy values as reported, to check capacity, health and correction.
             val soc = runCatching { kotlinx.coroutines.runBlocking { repo.kv("${app.plumen.domain.SocLog.KEY}:${st.selectedVehicleId}") } }.getOrNull()

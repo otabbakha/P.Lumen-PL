@@ -42,6 +42,8 @@ data class VehicleStatus(
     val altitude: Double? = null,
     /** When the car reported its position; null when it did not say. */
     val positionAt: Long? = null,
+    /** Direction the car faced at its last position, in degrees clockwise from north. */
+    val heading: Double? = null,
     val outsideTemp: Double? = null,
     val soh: Double? = null,
     val energyNowKwh: Double? = null,
