@@ -3,7 +3,6 @@ package app.plumen.domain
 import app.plumen.db.Trip
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -31,7 +30,8 @@ class TripEnergyTest {
         val trips = (1..4).map { trip(-it, 4.5, from = null) } + (5..8).map { trip(-it, 3.6, estimated = false) }
         assertEquals(18.0, Stats.versusOwn(energy.comparable(trips), since, 18.0, 5.0, fuel = false)!!.average, 1e-9)
         assertNull(Stats.versusOwn(energy.comparable(trips.take(4)), since, 18.0, 5.0, fuel = false))
-        assertNotNull(Stats.versusOwn(trips.take(4), since, 18.0, 5.0, fuel = false))
+        // Estimates never judge a measured value, also not the ones saved as they were.
+        assertNull(Stats.versusOwn(trips.take(4), since, 18.0, 5.0, fuel = false))
     }
 
     @Test fun measuredAndNewValuesStay() {

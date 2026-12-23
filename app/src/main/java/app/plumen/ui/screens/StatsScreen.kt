@@ -147,13 +147,12 @@ fun StatsScreen(vm: MainViewModel, again: kotlinx.coroutines.flow.Flow<*>) {
                 val from = since.charge?.let { it.endTs ?: it.startTs } ?: 0
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     SinceFigure(Ic.route, stringResource(R.string.driven), distance(since.drivenKm), "km", Modifier.weight(1f))
-                    SinceFigure(Ic.battery, stringResource(R.string.battery_used), Fmt.n(since.socUsed), "%", Modifier.weight(1f), sub = since.kwhUsed?.let { "≈ " + Fmt.kwh(it) })
-                    SinceFigure(Ic.gauge, stringResource(R.string.consumption), Fmt.n(since.kwhPer100, 1), "kWh/100", Modifier.weight(1.25f))
+                    SinceFigure(Ic.battery, stringResource(R.string.battery_used), Fmt.n(since.socUsed), "%", Modifier.weight(1f), sub = since.kwhUsed?.let { Fmt.approx(since.rough, Fmt.kwh(it)) })
+                    SinceFigure(Ic.gauge, stringResource(R.string.consumption), since.kwhPer100?.let { Fmt.approx(since.rough, Fmt.n(it, 1)) } ?: "–", "kWh/100", Modifier.weight(1.25f))
                 }
-                VersusLine(
-                    since.drivenKm, since.socUsed, since.kwhPer100,
-                    remember(comparable, from, since.kwhPer100) { since.kwhPer100?.let { Stats.versusOwn(comparable, from, it, status?.outsideTemp, fuel = false) } },
-                )
+                // Compared only when both sides are measured, otherwise there is no line.
+                val versus = remember(trips, from, since) { since.kwhPer100?.takeIf { !since.rough }?.let { Stats.versusOwn(trips, from, it, status?.outsideTemp, fuel = false) } }
+                if (versus != null || since.kwhPer100 == null) VersusLine(since.drivenKm, since.socUsed, since.kwhPer100, versus)
                 Spacer(Modifier.height(12.dp))
                 FoldButton(stringResource(if (moreSince) R.string.less else R.string.more), moreSince) { moreSince = !moreSince }
                 Unfold(moreSince) {
@@ -162,16 +161,16 @@ fun StatsScreen(vm: MainViewModel, again: kotlinx.coroutines.flow.Flow<*>) {
                     Divider()
                     StatLine(Ic.battery, stringResource(R.string.charged_to), Fmt.pct(since.charge?.socEnd))
                     Divider()
-                    StatLine(Ic.bolt, stringResource(R.string.used_kwh), since.kwhUsed?.let { "≈ " + Fmt.kwh(it) } ?: "–")
+                    StatLine(Ic.bolt, stringResource(R.string.used_kwh), since.kwhUsed?.let { Fmt.approx(since.rough, Fmt.kwh(it)) } ?: "–")
                     Divider()
                     StatLine(Ic.euro, stringResource(R.string.battery_price), Fmt.n((since.charge?.pricePerKwh ?: Pricing.typical(settings)) * 100, 1) + " ct/kWh")
                     // Which battery size the kWh are worked out with.
                     val measured by vm.repo.usable.collectAsStateWithLifecycle()
-                    cap?.let {
+                    if (!since.rough) Txt(stringResource(R.string.versus_note), size = 12, color = p.dim, modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp))
+                    else cap?.let {
                         val note = if (settings.batteryKwh > 0) R.string.size_note_own else if (measured != null && !settings.demo) R.string.size_note_measured else R.string.size_note_nominal
                         Txt(stringResource(note, Fmt.kwh(it)), size = 12, color = p.dim, modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp))
                     }
-                    Txt(stringResource(R.string.versus_note), size = 12, color = p.dim, modifier = Modifier.padding(horizontal = 4.dp))
                 }
             }
             Spacer(Modifier.height(8.dp))
@@ -246,8 +245,8 @@ fun StatsScreen(vm: MainViewModel, again: kotlinx.coroutines.flow.Flow<*>) {
     }
 
     if (chargesOpen) ChargesSheet(charges, vm) { chargesOpen = false }
-    if (cyclesOpen) CyclesSheet(Stats.cycles(comparable, charges, status?.soc, cap, now, status?.odometerKm), trips, groups, today, energy, vm) { cyclesOpen = false }
-    if (estimateOpen) EstimateSheet(Stats.cycles(comparable, charges, status?.soc, cap, now, status?.odometerKm), trips, groups, today, energy) { estimateOpen = false }
+    if (cyclesOpen) CyclesSheet(Stats.cycles(trips, charges, status?.soc, cap, now, status?.odometerKm), trips, groups, today, energy, vm) { cyclesOpen = false }
+    if (estimateOpen) EstimateSheet(Stats.cycles(trips, charges, status?.soc, cap, now, status?.odometerKm), trips, groups, today, energy) { estimateOpen = false }
 }
 
 /** What was really driven against the estimate: the months, or one year against another. */
@@ -281,6 +280,10 @@ private fun CyclesSheet(cycles: List<Cycle>, trips: List<app.plumen.db.Trip>, gr
     open?.let { c -> ChargeSheet(c, vm) { open = null } }
 }
 
+/** Average over cycles, by kilometres. */
+private fun cyclesPer100(cycles: List<Cycle>): Double? =
+    cycles.sumOf { it.drivenKm }.takeIf { it > 0 }?.let { km -> cycles.sumOf { it.kwhPer100!! * it.drivenKm } / km }
+
 private fun kwh100(v: Double?) = v?.let { Fmt.n(it, 1) } ?: "–"
 
 /** Weeks: every charge until the next one, grouped by calendar week. */
@@ -296,11 +299,11 @@ private fun CyclesWeeks(cycles: List<Cycle>, onOpen: (app.plumen.db.Charge) -> U
     }
     Spacer(Modifier.height(12.dp))
     val withCons = sel.filter { it.kwhPer100 != null && it.drivenKm > 0 }
-    val cons = withCons.sumOf { it.kwhUsed ?: 0.0 }.let { k -> withCons.sumOf { it.drivenKm }.takeIf { it > 0 }?.let { k / it * 100 } }
+    val cons = cyclesPer100(withCons)
     val done = sel.filter { it.next != null }
     val (real, _) = Stats.rangeAt100(sel)
     TileGrid(
-        { m -> StatTile(stringResource(R.string.avg_consumption), kwh100(cons), sub = "kWh/100 km", modifier = m) },
+        { m -> StatTile(stringResource(R.string.avg_consumption), Fmt.approx(withCons.any { it.rough }, kwh100(cons)), sub = "kWh/100 km", modifier = m) },
         { m -> StatTile(stringResource(R.string.avg_km_charge), Fmt.n(done.map { it.drivenKm }.average().takeIf { !it.isNaN() }), sub = "km", modifier = m) },
         { m -> StatTile(stringResource(R.string.range_at_100), Fmt.n(real), sub = "km", modifier = m) },
         { m -> StatTile(stringResource(R.string.charges_count), sel.size.toString(), sub = yearSel?.toString() ?: stringResource(R.string.all), modifier = m) },
@@ -311,15 +314,15 @@ private fun CyclesWeeks(cycles: List<Cycle>, onOpen: (app.plumen.db.Charge) -> U
     Stats.byWeek(sel.sortedByDescending { it.charge.startTs }) { it.charge.startTs }.forEachIndexed { index, w ->
         val key = w.year * 100 + w.week
         val isOpen = expanded[key] ?: (index == 0)
-        val wc = w.items.filter { it.kwhUsed != null && it.drivenKm > 0 }
-        val wCons = wc.sumOf { it.drivenKm }.takeIf { it > 0 }?.let { wc.sumOf { c -> c.kwhUsed!! } / it * 100 }
+        val wc = w.items.filter { it.kwhPer100 != null && it.drivenKm > 0 }
+        val wCons = cyclesPer100(wc)
         val perDay = remember(w) { (0L..6L).map { d -> val day = w.from.plusDays(d); w.items.filter { Stats.date(it.charge.startTs) == day }.sumOf { it.drivenKm } } }
         WeekCardShell(
             w.week, w.from, w.to, isOpen, { expanded[key] = !isOpen },
             total = Fmt.km(w.items.sumOf { it.drivenKm }), perDay = perDay,
             chips = {
                 WeekChip(chargesText(w.items.size))
-                if (wCons != null) WeekChip(kwh100(wCons) + " kWh/100")
+                if (wCons != null) WeekChip(Fmt.approx(wc.any { it.rough }, kwh100(wCons) + " kWh/100"))
             },
         ) {
             w.items.groupBy { Stats.date(it.charge.startTs) }.forEach { (day, list) ->
@@ -380,7 +383,7 @@ private fun CycleEntry(c: Cycle, onClick: () -> Unit) {
             UsedBar(top, now)
             Spacer(Modifier.height(3.dp))
             if (top != null && now != null) Txt(
-                "${Fmt.n(top)} → ${Fmt.n(now)} %" + (c.kwhUsed?.let { " · " + stringResource(R.string.cycle_used, Fmt.kwh(it)) } ?: ""),
+                "${Fmt.n(top)} → ${Fmt.n(now)} %" + (c.kwhUsed?.let { " · " + stringResource(R.string.cycle_used, Fmt.approx(c.rough, Fmt.kwh(it))) } ?: ""),
                 size = 11, color = p.muted, maxLines = 1,
             )
             c.charge.socStart?.let { a ->
@@ -392,7 +395,7 @@ private fun CycleEntry(c: Cycle, onClick: () -> Unit) {
             c.kwhPer100?.let { k ->
                 Spacer(Modifier.height(4.dp))
                 Box(Modifier.clip(RoundedCornerShape(8.dp)).background(if (score == null) p.surface else col.copy(alpha = 0.14f)).padding(horizontal = 7.dp, vertical = 2.dp)) {
-                    Txt(kwh100(k) + " kWh/100" + (score?.let { " · " + Fmt.signedPct(it) } ?: ""), size = 11, color = if (score == null) p.muted else col, weight = FontWeight.SemiBold, maxLines = 1)
+                    Txt(Fmt.approx(c.rough, kwh100(k)) + " kWh/100" + (score?.let { " · " + Fmt.signedPct(it) } ?: ""), size = 11, color = if (score == null) p.muted else col, weight = FontWeight.SemiBold, maxLines = 1)
                 }
             }
         }

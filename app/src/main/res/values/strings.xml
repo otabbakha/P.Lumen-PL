@@ -970,7 +970,7 @@
     <string name="size_note_measured">kWh are worked out with the measured usable battery size (%1$s).</string>
     <string name="size_note_own">kWh are worked out with the battery size you entered (%1$s).</string>
     <string name="size_note_nominal">kWh are worked out with the nominal battery size (%1$s) until the usable size is measured.</string>
-    <string name="versus_note">Since the charge, energy used while parked counts too, such as pre-heating. Your average only counts trips.</string>
+    <string name="versus_note">Measured energy of your trips. Energy used while parked, such as pre-heating, is not included.</string>
     <string name="last_driving_day">Last driving day</string>
     <string name="last_7_days">Last 7 days</string>
     <string name="total_7_days">%1$s in 7 days</string>
