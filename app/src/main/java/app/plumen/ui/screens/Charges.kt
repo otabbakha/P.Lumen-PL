@@ -95,8 +95,12 @@ fun ChargeSheet(shown: Charge, vm: app.plumen.ui.MainViewModel, onDismiss: () ->
         }
         if (note != null) Txt(stringResource(note), size = 12, color = p.dim, modifier = Modifier.padding(top = 10.dp, start = 4.dp))
         Spacer(Modifier.height(12.dp))
-        if (samples.size >= 2) {
-            ChargeCurve(samples, vm.repo.capacityKwh, vm.settings.value.chargeLimit)
+        // The energy under the curve adds up to that of this charge.
+        val gain = (c.socEnd ?: 0.0) - (c.socStart ?: 0.0)
+        val capacity = c.batteryKwh?.takeIf { gain >= 5 }?.let { it / gain * 100 } ?: vm.repo.capacityKwh
+        val curve = remember(samples, capacity, c.dc) { ChargeCalc.curve(samples, capacity, c.dc) }
+        if (curve.size >= 2) {
+            ChargeCurve(curve, capacity, vm.settings.value.chargeLimit)
             Spacer(Modifier.height(12.dp))
         }
         app.plumen.ui.Segmented(listOf(false to stringResource(R.string.charge_ac), true to stringResource(R.string.charge_dc)), c.dc == true) { v ->
@@ -163,7 +167,8 @@ private fun ChargeValues(c: Charge) {
     SheetCard {
         ChargeCalc.seconds(c, now)?.let { sec -> row { SheetLine(stringResource(R.string.duration), Fmt.duration(sec), icon = Ic.clock) } }
         ChargeCalc.averageKw(c, now)?.let { kw -> row { SheetLine(stringResource(R.string.avg_power), Fmt.n(kw, 1) + " kW", icon = Ic.gauge) } }
-        c.meterKwh?.let { v -> row { SheetLine(stringResource(R.string.charge_from_wallbox), Fmt.kwh(v), icon = Ic.plug) } }
+        // Without its session, the meter may only know a part of the charge.
+        c.meterKwh?.takeIf { c.source == ChargeCalc.EVCC }?.let { v -> row { SheetLine(stringResource(R.string.charge_from_wallbox), Fmt.kwh(v), icon = Ic.plug) } }
         if (c.source == null) row { SheetLine(stringResource(R.string.energy), Fmt.kwh(c.kwh), icon = Ic.bolt) }
         c.batteryKwh?.let { v -> row { SheetLine(stringResource(R.string.charge_into_battery), Fmt.approx(true, Fmt.kwh(v)), valueColor = p.muted, icon = Ic.battery) } }
         row { SheetLine(stringResource(R.string.charge_level), "${Fmt.n(c.socStart)} → ${Fmt.n(c.socEnd)} %", icon = Ic.battery) }

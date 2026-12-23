@@ -32,13 +32,22 @@ object ChargeCalc {
      * When energy went into the battery, from the readings [points] of one time on the cable: from
      * the first one that says "charging" or shows a higher level, to the first one after the last of
      * them. A level that had already risen when the car reported again is traced back with the speed
-     * of the next readings. The end is null while the car still charges.
+     * of the next readings. The end is null while the car still charges. A short "charging" that
+     * brought nothing (when the cable goes in, or after a stop) does not count.
      */
     fun window(points: List<SocPoint>): Window {
         val p = points.sortedBy { it.ts }
-        fun active(i: Int) = p[i].charging || i > 0 && p[i].soc > p[i - 1].soc
-        val first = p.indices.firstOrNull(::active) ?: return Window(null, null)
-        val last = p.indices.last(::active)
+        fun rises(i: Int) = i > 0 && p[i].soc > p[i - 1].soc
+        /** The level goes up before the car stops charging, or it has not stopped yet. */
+        fun brings(i: Int): Boolean {
+            val end = (i..p.lastIndex).firstOrNull { !p[it].charging } ?: return true
+            var from = i
+            while (from > 0 && p[from - 1].charging) from--
+            return p[end].soc > p[from].soc
+        }
+        val real = p.indices.filter { rises(it) || p[it].charging && brings(it) }.ifEmpty { p.indices.filter { p[it].charging } }
+        val first = real.firstOrNull() ?: return Window(null, null)
+        val last = real.last()
         val gain = if (first > 0) p[first].soc - p[first - 1].soc else 0.0
         val start = if (gain <= 0) p[first].ts else {
             val next = p.drop(first + 1).firstOrNull { it.soc > p[first].soc }
@@ -47,6 +56,25 @@ object ChargeCalc {
         }
         val end = if (last < p.lastIndex && p[last].charging) p[last + 1].ts else if (p[last].charging) null else p[last].ts
         return Window(start, end)
+    }
+
+    /** More than an AC charge can bring (kW), with some room; and the same for fast charging. */
+    private const val MAX_AC = 25.0
+    private const val MAX_DC = 350.0
+
+    /**
+     * The readings (time, level) for the charge curve, without those that cannot be right: when a
+     * level would have risen faster than the charger can, the one before was an old one sent again.
+     */
+    fun curve(samples: List<Pair<Long, Double>>, capacityKwh: Double?, dc: Boolean?): List<Pair<Long, Double>> {
+        val out = mutableListOf<Pair<Long, Double>>()
+        val max = if (dc == false) MAX_AC else MAX_DC
+        for (s in samples.sortedBy { it.first }) {
+            while (out.size > 1 && s.second > out.last().second &&
+                (s.second - out.last().second) / 100 * (capacityKwh ?: 50.0) * 3600 / (s.first - out.last().first).coerceAtLeast(1) > max) out.removeAt(out.lastIndex)
+            out += s
+        }
+        return out
     }
 
     /** Seconds in which energy went in; null when unknown. Charges of older app versions only know the time on the cable. */

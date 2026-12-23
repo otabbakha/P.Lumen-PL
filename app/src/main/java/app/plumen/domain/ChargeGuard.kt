@@ -68,6 +68,7 @@ object ChargeGuard {
     const val MAX_STOPS = 6
     const val MAX_RESTORES = 5
     const val DRIVEN_KM = 0.5
+    const val REPLUG_BELOW = 3.0
     /** Held at the limit, but the car says there is no cable: it may be wrong and charge again, so it is looked at more often. */
     const val HELD_GAP = 600L
     /** Stops sent with a time that has just passed, before a later one is tried (see [holdTime]). */
@@ -173,6 +174,8 @@ object ChargeGuard {
         val connected: Boolean,
         /** The car has left the place where the guard stopped it (see [driven]). */
         val driven: Boolean,
+        /** The car says it was plugged in again since the stop. */
+        val newPlugIn: Boolean,
         /** The user's own setting: delayed charging on. Off is sent as "charge now". */
         val delayed: Boolean,
         val soc: Double?,
@@ -192,7 +195,8 @@ object ChargeGuard {
         if (moving) true else if (odoAtStop == null || odo == null) null else odo - odoAtStop >= DRIVEN_KM
 
     fun restoreNow(r: Restore): Boolean = when {
-        !r.driven -> false
+        // Plugged in again without a drive: only clearly below the limit, for example after it was raised.
+        !r.driven && !(r.connected && r.newPlugIn && (r.limit !in 1..99 || (r.soc ?: 100.0) <= r.limit - REPLUG_BELOW)) -> false
         // Would start charging a car that is full enough.
         r.connected && !r.delayed && r.limit > 0 && (r.soc ?: 0.0) >= r.limit -> false
         r.now - r.lastTry < STOP_GAP -> false

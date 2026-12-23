@@ -127,6 +127,28 @@ class ChargeCalcTest {
         assertEquals(t(22, 3, 32), w.start); assertEquals(t(22, 7, 7), w.end)
     }
 
+    /** The night of the limit test: "charging" for a moment when the cable went in, and once more after the stop. */
+    @Test fun aMomentOfChargingThatBroughtNothingIsNoCharging() {
+        val night = listOf(
+            p(t(22, 21, 19), 49.0, true), p(t(22, 21, 20), 49.0), p(t(23, 3, 1), 49.0), p(t(23, 3, 59), 49.0, true), p(t(23, 4, 58), 70.0, true),
+            p(t(23, 5, 27), 80.0, true), p(t(23, 5, 28), 80.0), p(t(23, 6, 24), 80.0), p(t(23, 6, 25), 80.0, true), p(t(23, 8, 12), 80.0),
+        )
+        assertEquals(ChargeCalc.Window(t(23, 3, 59), t(23, 5, 28)), ChargeCalc.window(night))
+        // As long as the car charges, nobody knows what it will bring.
+        assertEquals(ChargeCalc.Window(t(22, 21, 19), null), ChargeCalc.window(night.take(1)))
+        // Nothing but such moments: better those than nothing.
+        assertEquals(ChargeCalc.Window(t(22, 21, 19), t(22, 21, 20)), ChargeCalc.window(night.take(3)))
+    }
+
+    @Test fun theCurveLeavesOutAnOldLevelSentAgain() {
+        val s = listOf(t(23, 3, 59) to 49.0, t(23, 4, 58) to 70.0, t(23, 5, 26) to 70.0, t(23, 5, 27) to 80.0, t(23, 5, 28) to 80.0)
+        assertEquals(s.filterIndexed { i, _ -> i != 2 }, ChargeCalc.curve(s, 40.0, dc = false))
+        // 100 kW: right for fast charging.
+        val fast = listOf(t(23, 5, 0) to 20.0, t(23, 5, 6) to 40.0, t(23, 5, 12) to 60.0)
+        assertEquals(fast, ChargeCalc.curve(fast, 50.0, dc = true))
+        assertEquals(emptyList<Pair<Long, Double>>(), ChargeCalc.curve(emptyList(), 40.0, null))
+    }
+
     @Test fun aSleepingCarIsTracedBack() {
         // First report at 04:00 with 10 % more already; 10 % an hour from then on, so it began at 03:00.
         val w = ChargeCalc.window(listOf(p(t(22, 1, 0), 40.0), p(t(22, 4, 0), 50.0, true), p(t(22, 5, 0), 60.0, true)))

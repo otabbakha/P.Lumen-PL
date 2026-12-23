@@ -856,7 +856,7 @@ class Repository(
             // AC/DC is only known while charging; once known (or set by the user) it stays.
             val dc = running.dc ?: chargeKind(new)
             val source = MyPlaces.priceSource(dc, chargeAtHome(running))
-            if (connected) addChargeSample(running.startTs, at, new.soc)
+            if (connected && new.levelAt == new.updatedAt) addChargeSample(running.startTs, at, new.soc)
             val end = if (connected) null else maxOf(at, running.startTs)
             val points = readings(running.copy(endTs = end))
             val window = ChargeCalc.window(points)
@@ -934,7 +934,7 @@ class Repository(
         }
         val limit = settings.value.chargeLimit
         val log = SocLog.decode(kv("${SocLog.KEY}:$vehicleId"))
-        val reported = s.updatedAt ?: s.fetchedAt
+        val reported = s.levelAt ?: s.fetchedAt
         val step = ChargeGuard.next(ChargeGuard.Input(
             now = now, reportedAt = reported, soc = s.soc, limit = limit, charging = s.charging, dc = s.dcCharging,
             rate = ChargeGuard.rate(s, log), lastWake = w.lastWake, lastStop = w.lastStopTry, stopTries = w.stopTries,
@@ -972,7 +972,7 @@ class Repository(
     /** The last guard commands for the problem report: when, level, age of the report, answer (no place, no VIN). */
     private suspend fun logGuard(now: Long, s: VehicleStatus, what: String, r: CommandResult) {
         val t = java.time.Instant.ofEpochSecond(now).atZone(Stats.zone).toLocalTime().toString().take(5)
-        val line = "$t $what · ${s.soc?.toInt() ?: "–"} % · report ${(now - (s.updatedAt ?: now)) / 60} min old · ${if (r.ok) "ok" else r.detail ?: r.error ?: r.code}"
+        val line = "$t $what · ${s.soc?.toInt() ?: "–"} % · report ${(now - (s.levelAt ?: now)) / 60} min old · ${if (r.ok) "ok" else r.detail ?: r.error ?: r.code}"
         addGuardLine(line)
     }
 
@@ -1044,7 +1044,7 @@ class Repository(
         if (ChargeGuard.restored(s, h.delayed, time, h.lastTry)) { saveHold(null); return }
         if (remote.block != app.plumen.remote.RemoteBlock.NONE) return
         if (!ChargeGuard.restoreNow(ChargeGuard.Restore(
-                now, connected = connected, driven = ChargeGuard.driven(h.odo, s.odometerKm, s.moving) ?: (!connected || h.plugAt != w.startedAt), delayed = h.delayed,
+                now, connected = connected, driven = ChargeGuard.driven(h.odo, s.odometerKm, s.moving) ?: (!connected || h.plugAt != w.startedAt), newPlugIn = h.plugAt != w.startedAt, delayed = h.delayed,
                 soc = s.soc, limit = settings.value.chargeLimit, tries = if (connected) h.cableTries else h.tries, lastTry = h.lastTry))) return
         saveHold(if (connected) h.copy(cableTries = h.cableTries + 1, lastTry = now) else h.copy(tries = h.tries + 1, lastTry = now))
         val r = send(if (h.delayed) Command.CHARGE_STOP else Command.CHARGE_START, delayedAt = time, background = true)

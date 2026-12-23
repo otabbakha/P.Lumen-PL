@@ -44,6 +44,8 @@ data class VehicleStatus(
     val soh: Double? = null,
     val energyNowKwh: Double? = null,
     val energyCapacityKwh: Double? = null,
+    /** When the energy and level of the battery were measured; may be older than [updatedAt]. */
+    val energyAt: Long? = null,
     val kwhCorrected: Boolean = false,
     /** State of charge of the 12 V battery in % (the API calls it "voltage"). */
     val battery12v: Double? = null,
@@ -55,6 +57,12 @@ data class VehicleStatus(
     val doorsLocked: Boolean? = null,
 ) {
     /** On the road: drives, or stands with the ignition on, e.g. at a light. */
+    /**
+     * How old the battery level really is. While it charges, a car may send a new report with the
+     * level of the one before. A much older time is not trusted: some cars never renew it.
+     */
+    val levelAt: Long? get() = energyAt?.takeIf { e -> charging && updatedAt != null && updatedAt - e in 600..3600 } ?: updatedAt
+
     val inUse: Boolean get() = moving || ignitionOn
 
     /** What the car does, the same everywhere in the app. A report from the road that is no longer fresh says nothing. */

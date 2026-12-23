@@ -159,13 +159,20 @@ class ChargeGuardTest {
     }
 
     @Test fun ownDelayedChargingComesBack() {
-        val r = ChargeGuard.Restore(now = t0, connected = false, driven = true, delayed = false, soc = 91.0, limit = 90)
+        val r = ChargeGuard.Restore(now = t0, connected = false, driven = true, newPlugIn = false, delayed = false, soc = 91.0, limit = 90)
         // Driven away.
         assertTrue(ChargeGuard.restoreNow(r))
         // Not driven since the stop: the limit holds, whatever the car says about the cable.
         assertFalse(ChargeGuard.restoreNow(r.copy(driven = false)))
         assertFalse(ChargeGuard.restoreNow(r.copy(driven = false, connected = true, soc = 60.0)))
         assertFalse(ChargeGuard.restoreNow(r.copy(driven = false, delayed = true)))
+        // Plugged in again without a drive: clearly below the limit it may charge, at the limit it may not.
+        val replug = r.copy(driven = false, connected = true, newPlugIn = true)
+        assertTrue(ChargeGuard.restoreNow(replug.copy(soc = 80.0)))
+        assertTrue(ChargeGuard.restoreNow(replug.copy(limit = 0)))
+        assertFalse(ChargeGuard.restoreNow(replug.copy(soc = 89.0)))
+        assertFalse(ChargeGuard.restoreNow(replug.copy(soc = 89.0, delayed = true)))
+        assertFalse(ChargeGuard.restoreNow(replug.copy(soc = 60.0, connected = false)))
         val again = r.copy(connected = true)
         // Plugged in anew below the limit; at the limit, "charge now" would go past it.
         assertTrue(ChargeGuard.restoreNow(again.copy(soc = 60.0)))
@@ -177,6 +184,15 @@ class ChargeGuardTest {
         assertFalse(ChargeGuard.restoreNow(r.copy(tries = 5)))
         assertFalse(ChargeGuard.restoreNow(again.copy(soc = 60.0, tries = 5)))
         assertTrue(ChargeGuard.restoreNow(again.copy(soc = 60.0, tries = 4)))
+    }
+
+    @Test fun anOldLevelIsNotAFreshReport() {
+        val s = VehicleStatus(fetchedAt = t0, updatedAt = t0, energyAt = t0 - 1678, charging = true, soc = 70.0)
+        assertEquals(t0 - 1678, s.levelAt)
+        assertEquals(t0, s.copy(energyAt = t0 - 30).levelAt)
+        assertEquals(t0, s.copy(charging = false).levelAt)
+        assertEquals(t0, s.copy(energyAt = t0 - 5 * 3600).levelAt)
+        assertEquals(t0, s.copy(energyAt = null).levelAt)
     }
 
     @Test fun onlyDrivingCountsAsUnplugged() {
