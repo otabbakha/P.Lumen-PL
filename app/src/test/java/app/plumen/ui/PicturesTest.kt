@@ -15,6 +15,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -24,6 +25,7 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import java.io.ByteArrayOutputStream
+import java.io.File
 import java.net.InetAddress
 import java.net.ServerSocket
 import kotlin.concurrent.thread
@@ -91,6 +93,18 @@ class PicturesTest {
         refuse = false
         assertTrue(loader.load(request(fresh = true)) is SuccessResult)
         assertTrue(Pictures.errorLines().none { it.startsWith("127.0.0.1") })
+    }
+
+    @Test fun picturesOfOlderVersionsMoveOutOfTheCache() {
+        // As versions before this one did it: Coil's own folder in the cache.
+        val before = ImageLoader.Builder(ctx).build()
+        assertTrue(before.load(request()) is SuccessResult)
+        before.diskCache!!.directory.let { assertEquals(File(ctx.cacheDir, "image_cache").path, it.toString()) }
+        before.shutdown()
+        refuse = true
+        assertTrue(Pictures.loader(ctx).load(request()) is SuccessResult)
+        assertTrue(File(ctx.filesDir, "pictures").isDirectory)
+        assertFalse(File(ctx.cacheDir, "image_cache").exists())
     }
 
     @Test fun logosNameTheApp() {

@@ -5,6 +5,7 @@ import coil.ImageLoader
 import coil.request.ErrorResult
 import coil.request.ImageRequest
 import coil.request.SuccessResult
+import java.io.File
 
 /** Loads the car pictures and the logo suggestions. */
 object Pictures {
@@ -19,6 +20,7 @@ object Pictures {
      */
     fun loader(ctx: Context): ImageLoader = ImageLoader.Builder(ctx)
         .respectCacheHeaders(false)
+        .diskCache { coil.disk.DiskCache.Builder().directory(folder(ctx)).maxSizeBytes(MAX_BYTES).build() }
         .eventListener(object : coil.EventListener {
             private fun host(r: ImageRequest) = runCatching { android.net.Uri.parse(r.data.toString()).host }.getOrNull()
             override fun onError(request: ImageRequest, result: ErrorResult) {
@@ -30,6 +32,19 @@ object Pictures {
             }
         })
         .build()
+
+    private const val MAX_BYTES = 64L * 1024 * 1024
+
+    /**
+     * Where the pictures are kept: with the app's own files, as Android may empty the cache folder at
+     * any time and the picture server may not deliver them again. Moves the ones of older versions over.
+     */
+    internal fun folder(ctx: Context): File {
+        val kept = File(ctx.filesDir, "pictures")
+        val old = File(ctx.cacheDir, "image_cache")
+        // If moving fails, the old folder stays in use rather than starting empty.
+        return if (kept.exists() || !old.exists() || old.renameTo(kept)) kept else old
+    }
 
     /** Never the message as it is: it can hold the address of the picture. */
     fun reason(e: Throwable): String =

@@ -675,7 +675,7 @@ FR = {
 'place_delete': 'Supprimer',
 'terms_update_title': 'Politique de confidentialité mise à jour',
 'terms_update_body': "Pour la carte et le planificateur d'itinéraire, P.Lumen utilise désormais d'autres services OpenStreetMap. Les liens courts Google Maps partagés ne sont ouverts chez Google qu'après votre confirmation.",
-'terms_update_reports': "Les rapports de problème sont désormais envoyés au développeur par e-mail. Si vous en envoyez un, le développeur voit votre adresse e-mail. Rien n'est envoyé tant que vous ne touchez pas Envoyer dans votre application de messagerie.",
+'terms_update_reports': "Les rapports de problème sont désormais envoyés au développeur par e-mail. Si vous en envoyez un, le développeur voit votre adresse e-mail. Rien n'est envoyé tant que vous n'appuyez pas sur Envoyer dans votre application de messagerie.",
 'terms_update_read': 'Lire',
 'ok': 'OK',
 'price_at_home': 'Au domicile',
