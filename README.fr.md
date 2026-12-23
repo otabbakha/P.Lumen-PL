@@ -50,6 +50,11 @@ Toute l'appli est open source. Tout ce qu'il faut pour lire le code, le vérifie
 - Météo et température extérieure là où se trouve votre voiture
 - Vos propres images pour le stationnement, la recharge et la conduite (*Réglages → Véhicule*). En conduite, les roues tournent et une fumée légère glisse sur la voiture.
 
+<p align="center">
+  <img src="images/vehicle.jpg" width="260" alt="Page Véhicule">
+  <img src="images/vehicle-pictures.jpg" width="260" alt="Vos propres images pour le stationnement, la recharge et la conduite">
+</p>
+
 **Votre câble de recharge, sur votre voiture**
 
 Marquez une seule fois la trappe de recharge dans l'assistant de configuration, avec 4 à 8 points. P.Lumen dessine ensuite le câble de recharge directement sur la photo de votre voiture, avec un voyant qui pulse en vert pendant la recharge. Le câble montre aussi comment vous rechargez : calme et vert en AC, rapide et rouge avec un câble plus épais et une prise CCS sur une borne rapide DC.
@@ -69,6 +74,10 @@ Marquez une seule fois la trappe de recharge dans l'assistant de configuration, 
 - Avec [evcc](https://evcc.io), pour les recharges à domicile : l'énergie fournie par la borne et l'énergie entrée dans la batterie affichées séparément, avec le prix des plages tarifaires où vous avez rechargé
 - Cycles de charge par semaine, mois et année
 
+<p align="center">
+  <img src="images/statistics.jpg" width="260" alt="Statistiques">
+</p>
+
 **Trajets**
 - Les 7 derniers jours en barres : touchez un jour pour voir ses trajets, sa consommation et son coût. Des cartes par mois avec un petit calendrier, une semaine s'ouvre sur ses jours, et tous les trajets par année
 - Les arrêts courts sont fusionnés en un seul trajet
@@ -76,6 +85,10 @@ Marquez une seule fois la trappe de recharge dans l'assistant de configuration, 
 - L'arrivée d'un trajet est le départ du trajet suivant ou l'endroit où la voiture est garée, sinon *Inconnu*
 - Sur une voiture électrique, si Stellantis n'envoie pas de consommation pour un trajet, P.Lumen l'estime à partir du niveau de batterie avant et après le trajet et la marque d'un ≈. Vous pouvez aussi saisir vous-même le niveau de départ et d'arrivée. Une valeur mesurée par Stellantis remplace toujours l'estimation.
 - Catégories Privé, Fiscal et Professionnel, avec filtres et export (CSV ou PDF) dans une seule feuille
+
+<p align="center">
+  <img src="images/trips.jpg" width="260" alt="Trajets">
+</p>
 
 **Prix de l'électricité et du carburant**
 - Prix fixe, tarif heures pleines/heures creuses ou prix dynamique

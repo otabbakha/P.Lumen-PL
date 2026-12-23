@@ -50,6 +50,11 @@ The whole app is open source. Everything you need to read, check or build it you
 - Weather and outside temperature at your car's location
 - Your own pictures for parked, charging and driving (*Settings → Vehicle*). While driving, the wheels turn and soft smoke flows over the car.
 
+<p align="center">
+  <img src="images/vehicle.jpg" width="260" alt="Vehicle page">
+  <img src="images/vehicle-pictures.jpg" width="260" alt="Your own pictures for parked, charging and driving">
+</p>
+
 **Your charging cable, on your car**
 
 Mark the charge flap once in the setup assistant with 4 to 8 points. P.Lumen then draws the charging cable right in your car's picture, with a light that pulses green while charging. The cable also shows how you charge: calm and green on AC, fast and red with a thicker cable and a CCS plug at a DC fast charger.
@@ -69,6 +74,10 @@ Mark the charge flap once in the setup assistant with 4 to 8 points. P.Lumen the
 - With [evcc](https://evcc.io), for charges at home: energy from the wallbox and energy in the battery shown separately, with the price for the tariff times you charged in
 - Charging cycles by week, month and year
 
+<p align="center">
+  <img src="images/statistics.jpg" width="260" alt="Statistics">
+</p>
+
 **Trips**
 - The last 7 days as bars: tap a day to see its trips, consumption and cost. Month cards with a small calendar, a week opens its days, and all trips by year
 - Short stops merged into one trip
@@ -76,6 +85,10 @@ Mark the charge flap once in the setup assistant with 4 to 8 points. P.Lumen the
 - A trip's destination is where the next trip starts or where the car is parked, otherwise *Unknown*
 - On electric cars, if Stellantis sends no consumption for a trip, P.Lumen estimates it from the battery level before and after and marks it with ≈. You can also enter the start and end level yourself. A measured value from Stellantis always replaces the estimate.
 - Private, tax and business categories, with filters and export (CSV or PDF) in one sheet
+
+<p align="center">
+  <img src="images/trips.jpg" width="260" alt="Trips">
+</p>
 
 **Electricity and fuel prices**
 - Fixed price, peak and off-peak tariff, or dynamic price

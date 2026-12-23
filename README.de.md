@@ -50,6 +50,11 @@ Die ganze App ist Open Source. Alles, was du zum Lesen, Prüfen oder Selbstbauen
 - Wetter und Außentemperatur am Standort deines Autos
 - Eigene Bilder für Parken, Laden und Fahren (*Einstellungen → Fahrzeug*). Beim Fahren drehen sich die Räder, und weicher Rauch zieht über das Auto.
 
+<p align="center">
+  <img src="images/vehicle.jpg" width="260" alt="Fahrzeugseite">
+  <img src="images/vehicle-pictures.jpg" width="260" alt="Eigene Bilder für Parken, Laden und Fahren">
+</p>
+
 **Dein Ladekabel, an deinem Auto**
 
 Markiere die Ladeklappe einmal im Einrichtungsassistenten mit 4 bis 8 Punkten. Danach zeichnet P.Lumen das Ladekabel direkt in das Bild deines Autos, mit einem Licht, das beim Laden grün pulsiert. Das Kabel zeigt auch, wie du lädst: ruhig und grün an AC, schnell und rot mit dickerem Kabel und CCS-Stecker an einem DC-Schnelllader.
@@ -69,6 +74,10 @@ Markiere die Ladeklappe einmal im Einrichtungsassistenten mit 4 bis 8 Punkten. D
 - Mit [evcc](https://evcc.io), für Ladungen zu Hause: Energie aus der Wallbox und Energie im Akku getrennt, mit dem Preis für die Tarifzeiten, in denen du geladen hast
 - Ladezyklen nach Woche, Monat und Jahr
 
+<p align="center">
+  <img src="images/statistics.jpg" width="260" alt="Statistik">
+</p>
+
 **Fahrten**
 - Die letzten 7 Tage als Balken: Tippe auf einen Tag, um seine Fahrten, den Verbrauch und die Kosten zu sehen. Monatskarten mit kleinem Kalender, eine Woche öffnet ihre Tage, und alle Fahrten nach Jahr
 - Kurze Stopps werden zu einer Fahrt zusammengefasst
@@ -76,6 +85,10 @@ Markiere die Ladeklappe einmal im Einrichtungsassistenten mit 4 bis 8 Punkten. D
 - Ziel einer Fahrt ist der Start der nächsten Fahrt oder der Parkplatz des Autos, sonst *Unbekannt*
 - Liefert Stellantis bei einem Elektroauto keinen Verbrauch für eine Fahrt, schätzt P.Lumen ihn aus dem Akkustand vor und nach der Fahrt und markiert ihn mit ≈. Start- und Endstand kannst du auch selbst eintragen. Ein gemessener Wert von Stellantis ersetzt die Schätzung immer.
 - Kategorien Privat, Steuer und Dienst, mit Filtern und Export (CSV oder PDF) in einem Blatt
+
+<p align="center">
+  <img src="images/trips.jpg" width="260" alt="Fahrten">
+</p>
 
 **Strom- und Kraftstoffpreise**
 - Festpreis, HT/NT-Tarif oder dynamischer Preis
