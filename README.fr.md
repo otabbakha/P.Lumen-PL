@@ -43,7 +43,7 @@ Toute l'appli est open source. Tout ce qu'il faut pour lire le code, le vérifie
 **Votre voiture en un coup d'œil**
 - Autonomie, niveau de batterie et de carburant, adaptés à votre motorisation (électrique, hybride rechargeable, hybride léger, thermique)
 - Suivi de la recharge en direct, avec la puissance, le temps restant jusqu'à votre limite de charge et l'heure de fin
-- Contrôle à distance : clim, démarrage et arrêt de la recharge, réveil du véhicule. Le klaxon, les feux et le verrouillage se trouvent dans *Réglages → Connexion au compte → Fonctions masquées*, si votre voiture les prend en charge (ce qui est testé : voir [Contrôle à distance](#contrôle-à-distance))
+- Contrôle à distance : clim, démarrage et arrêt de la recharge, réveil du véhicule, ainsi que klaxon, feux et verrouillage si votre voiture les prend en charge. Les fonctions que votre voiture ne propose pas sont masquées ; vous pouvez les réafficher dans *Réglages → Connexion au compte → Fonctions masquées* (ce qui est testé : voir [Contrôle à distance](#contrôle-à-distance))
 - Limite de charge : vous choisissez le niveau où la recharge doit s'arrêter (utilise le contrôle à distance). L'arrêt à ce niveau a fonctionné une fois sur une vraie voiture. Le fait que P.Lumen ne rende la main au réglage de votre voiture qu'après le trajet suivant n'est pas encore confirmé sur une voiture.
 - Programmes de climatisation et recharge différée, avec un sélecteur d'heure simple
 - Position sur une carte OpenStreetMap, rappel d'entretien, batterie 12 V, alertes et état de la batterie
@@ -168,7 +168,7 @@ Envie de jeter un œil d'abord ? Choisissez **Essayer la démo** pour découvri
 
 Stellantis n'autorise qu'environ 6 codes à usage unique par jour. P.Lumen réutilise sa session, donc un usage normal ne demande que très peu de codes.
 
-Le réveil et la clim ont été testés sur une Peugeot e-2008. La limite de charge a arrêté la recharge à 80 % une fois sur cette voiture ; son maintien jusqu'au trajet suivant n'est pas encore confirmé. Le démarrage et l'arrêt de la recharge, le klaxon, les feux et le verrouillage n'ont pas encore été testés sur une voiture. Les autres modèles et marques ne sont pas testés.
+Le réveil et la clim ont été testés sur une Peugeot e-2008. La limite de charge a arrêté la recharge à 80 % une fois sur cette voiture ; son maintien jusqu'au trajet suivant n'est pas encore confirmé. Les boutons de démarrage et d'arrêt de la recharge, le klaxon, les feux et le verrouillage n'ont pas encore été testés sur une voiture. Les autres modèles et marques ne sont pas testés.
 
 ## Bon à savoir
 

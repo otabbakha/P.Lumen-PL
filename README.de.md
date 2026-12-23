@@ -43,7 +43,7 @@ Die ganze App ist Open Source. Alles, was du zum Lesen, Prüfen oder Selbstbauen
 **Dein Auto auf einen Blick**
 - Reichweite, Akku- und Tankstand, passend zu deinem Antrieb (Elektro, Plug-in-Hybrid, Mild-Hybrid, Verbrenner)
 - Live-Ladeansicht mit Leistung, Zeit bis zum Ladelimit und voraussichtlichem Ladeende
-- Fernsteuerung: Klima, Laden starten und stoppen und Aufwecken. Hupe, Licht und Schlösser findest du unter *Einstellungen → Kontoverbindung → Ausgeblendete Funktionen*, wenn dein Auto sie unterstützt (was getestet ist, steht unter [Fernsteuerung](#fernsteuerung))
+- Fernsteuerung: Klima, Laden starten und stoppen, Aufwecken, dazu Hupe, Licht und Schlösser, wenn dein Auto sie unterstützt. Funktionen, die dein Auto nicht bietet, werden ausgeblendet; unter *Einstellungen → Kontoverbindung → Ausgeblendete Funktionen* kannst du sie wieder anzeigen (was getestet ist, steht unter [Fernsteuerung](#fernsteuerung))
 - Ladelimit: Du stellst ein, bei welchem Stand das Laden enden soll (nutzt die Fernsteuerung). Der Stopp bei diesem Stand hat an einem echten Auto einmal geklappt. Dass P.Lumen das Laden erst nach der nächsten Fahrt wieder an die Einstellung deines Autos zurückgibt, ist am Auto noch nicht bestätigt.
 - Klimaprogramme und verzögertes Laden mit einer einfachen Zeitauswahl
 - Standort auf einer OpenStreetMap-Karte, Wartungserinnerung, 12-V-Batterie, Warnungen und Akkugesundheit
@@ -168,7 +168,7 @@ Erst mal umschauen? Wähle **Demo ansehen**, um die App ohne Konto mit Beispield
 
 Stellantis erlaubt nur etwa 6 Einmalcodes pro Tag. P.Lumen nutzt seine Sitzung weiter, deshalb brauchst du im Alltag nur sehr wenige Codes.
 
-Aufwecken und Klima sind an einem Peugeot e-2008 getestet. Das Ladelimit hat an diesem Auto einmal bei 80 % gestoppt; dass es bis zur nächsten Fahrt hält, ist noch nicht bestätigt. Laden starten und stoppen, Hupe, Licht und Schlösser sind am Auto noch nicht getestet. Andere Modelle und Marken sind ungetestet.
+Aufwecken und Klima sind an einem Peugeot e-2008 getestet. Das Ladelimit hat an diesem Auto einmal bei 80 % gestoppt; dass es bis zur nächsten Fahrt hält, ist noch nicht bestätigt. Die Knöpfe zum Starten und Stoppen des Ladens sowie Hupe, Licht und Schlösser sind am Auto noch nicht getestet. Andere Modelle und Marken sind ungetestet.
 
 ## Gut zu wissen
 
