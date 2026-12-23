@@ -980,8 +980,7 @@
     <string name="size_note_measured">Die kWh sind mit der gemessenen nutzbaren Akkugröße berechnet (%1$s).</string>
     <string name="size_note_own">Die kWh sind mit der von dir eingetragenen Akkugröße berechnet (%1$s).</string>
     <string name="size_note_nominal">Die kWh sind mit der Nenngröße des Akkus berechnet (%1$s), bis die nutzbare Größe gemessen ist.</string>
-    <string name="versus_note">Gemessene Energie deiner Fahrten. Verbrauch im Stand, zum Beispiel beim Vorheizen, ist nicht enthalten.</string>
-    <string name="last_driving_day">Letzter Fahrtag</string>
+    <string name="versus_note">Zählt die Energie während der Fahrt, auch Heizung und Klima. Vorheizen vor der Abfahrt ist nicht enthalten.</string>
     <string name="last_7_days">Letzte 7 Tage</string>
     <string name="total_7_days">%1$s in 7 Tagen</string>
     <string name="one_driving_day">1 Fahrtag</string>
