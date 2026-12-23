@@ -56,12 +56,24 @@
     <string name="charge_limit">Limite de charge</string>
     <string name="charge_limit_hint">À l\'approche de la limite, l\'application vérifie chaque minute et arrête la charge dès qu\'elle est atteinte. Nécessite le contrôle à distance.</string>
     <string name="state">État</string>
-    <string name="rate">Vitesse de charge</string>
     <string name="full_at">Pleine à</string>
     <string name="limit_at">%1$d %% à</string>
     <string name="delayed_start">Charge différée</string>
-    <string name="service_km">Kilomètres avant l\'entretien</string>
-    <string name="service_days">Jours avant l\'entretien</string>
+    <string name="signed_in_today">connecté aujourd\'hui</string>
+    <string name="signed_in_yesterday">connecté hier</string>
+    <string name="signed_in_days">connecté il y a %1$d jours</string>
+    <string name="remote_works">Contrôle à distance prêt</string>
+    <string name="remote_broken">Le contrôle à distance ne fonctionne pas</string>
+    <string name="conn_account">Compte et connexion</string>
+    <string name="conn_hidden">Fonctions masquées</string>
+    <string name="price_tariff_sub">HP/HC · nuit %1$s / jour %2$s</string>
+    <string name="pref_networks_sub">En premier dans Android Auto et les itinéraires</string>
+    <string name="service_next">Prochain entretien dans</string>
+    <string name="service_overdue">Entretien dépassé de</string>
+    <string name="service_or">ou dans %1$s, selon la première échéance</string>
+    <string name="service_also">Également</string>
+    <string name="day_one">1 jour</string>
+    <string name="days_in">%1$d jours</string>
     <string name="battery_12v">Batterie 12 V</string>
     <string name="adblue">Autonomie AdBlue</string>
     <string name="soh">État de la batterie (SOH)</string>
@@ -139,7 +151,6 @@
     <string name="account">Compte</string>
     <string name="brand">Marque</string>
     <string name="country">Pays</string>
-    <string name="login_steps">Connexion</string>
     <string name="login_step1">1. Ouvrez la page de connexion de Stellantis et connectez-vous avec votre compte %1$s.</string>
     <string name="login_step2">2. En général, l\'application se connecte d\'elle-même. Si le navigateur affiche une page d\'erreur à la place, copiez son adresse (elle contient code=…) et collez-la ici.</string>
     <string name="open_login">Ouvrir la page de connexion</string>
@@ -147,11 +158,11 @@
     <string name="connecting">Connexion…</string>
     <string name="login_note">Si l\'application officielle %1$s est installée, elle peut intercepter la connexion. Désactivez-la un instant ou utilisez le champ d\'adresse.</string>
     <string name="disconnect">Se déconnecter</string>
-    <string name="codes_today">Codes à usage unique aujourd\'hui</string>
+    <string name="codes_today">Codes à usage unique aujourd\'hui : %1$d / %2$d</string>
     <string name="remote_explain">Les commandes parviennent à votre voiture via le service à distance de Stellantis. Chaque nouvelle session nécessite un code à usage unique, et Stellantis en autorise environ six par jour.</string>
     <string name="remote_need_login">Connectez d\'abord votre compte.</string>
-    <string name="remote_setup">Configurer</string>
-    <string name="remote_redo">Configurer à nouveau</string>
+    <string name="remote_setup">Configurer le contrôle à distance</string>
+    <string name="remote_redo">Reconfigurer le contrôle à distance</string>
     <string name="remote_step1">1. Demandez un code SMS. Il est envoyé au numéro de téléphone de votre compte %1$s.</string>
     <string name="remote_step2">2. Saisissez le code SMS et le code PIN à 4 chiffres de votre application %1$s.</string>
     <string name="request_sms">Demander un code SMS</string>
@@ -268,7 +279,7 @@
     <string name="action_horn">Klaxon</string>
     <string name="action_lights">Feux</string>
     <string name="msg_not_supported">Votre voiture ne prend pas en charge cette fonction. Le bouton est désormais masqué.</string>
-    <string name="hidden_functions">Fonctions masquées car votre voiture ne les prend pas en charge : %1$d</string>
+    <string name="hidden_functions">Votre voiture ne les prend pas en charge, elles sont donc masquées.</string>
     <string name="show_hidden_functions">Réafficher les fonctions masquées</string>
     <string name="delete_program">Supprimer le programme</string>
     <string name="add_program">Ajouter un programme</string>
@@ -295,7 +306,7 @@
     <string name="evcc_import">Importer les recharges à domicile</string>
     <string name="evcc_import_sub">Énergie et coût de chaque recharge depuis evcc</string>
     <string name="evcc_test">Tester la connexion</string>
-    <string name="evcc_hint">evcc n\'est joignable que depuis votre Wi-Fi domestique. En déplacement, P.Lumen utilise le dernier prix récupéré. Tant qu\'evcc n\'a pas été joint au moins une fois, vos prix manuels s\'appliquent.</string>
+    <string name="evcc_hint">evcc ne répond que sur votre Wi-Fi domestique. Ailleurs, le dernier prix s\'applique.</string>
     <string name="cancel">Annuler</string>
     <string name="program_time">Programme de climatisation</string>
     <string name="low_from_title">Heures creuses (HC) à partir de</string>
@@ -333,9 +344,8 @@
     <string name="price_low">Heures creuses HC (€/kWh)</string>
     <string name="low_from">HC à partir de %1$s</string>
     <string name="low_to">HP à partir de %1$s</string>
-    <string name="price_tariff_note">Le tarif heures creuses s\'applique entre ces horaires, le tarif heures pleines le reste de la journée.</string>
     <string name="price_markup">Supplément (€/kWh)</string>
-    <string name="price_dynamic_note">Prix horaire de la bourse (aWATTar, Allemagne/Autriche) TVA comprise, plus votre supplément pour l\'acheminement, les taxes et le fournisseur. Chaque recharge est calculée selon les heures pendant lesquelles elle a eu lieu.</string>
+    <string name="price_dynamic_note">Prix horaire de la bourse (aWATTar) TVA comprise, plus votre supplément.</string>
     <string name="price_now">Prix actuel</string>
     <string name="kilometres">Kilomètres</string>
     <string name="trips_count">Trajets</string>
@@ -530,7 +540,6 @@
     <string name="aa_remote">À distance</string>
     <string name="aa_chargers">Bornes</string>
     <string name="pref_networks">Réseaux de recharge préférés</string>
-    <string name="pref_networks_note">Les bornes de ces réseaux s\'affichent en premier, dans Android Auto et dans le planificateur d\'itinéraire.</string>
     <string name="pref_network_short">Préféré</string>
     <string name="aa_chargers_none">Aucune borne trouvée dans un rayon de %1$d km</string>
     <string name="aa_chargers_failed">Impossible de charger les bornes. Réessayez plus tard.</string>
@@ -634,7 +643,7 @@
     <string name="ok">OK</string>
     <string name="price_at_home">Au domicile</string>
     <string name="on_the_road">En déplacement</string>
-    <string name="price_home_note">S\'applique uniquement lorsque votre voiture se recharge au domicile (dans un rayon d\'environ 200 m). Il en va de même pour evcc.</string>
+    <string name="price_home_note">Uniquement pour les recharges au domicile (environ 200 m).</string>
     <string name="price_set_home">Définissez votre domicile pour que le prix domicile ne s\'applique que là</string>
     <string name="price_ac_road">Prix AC par défaut (€/kWh)</string>
     <string name="price_road_note">Utilisés pour chaque recharge hors du domicile. Vous pouvez modifier les deux à chaque recharge.</string>
@@ -802,10 +811,6 @@
     <string name="log_too_short">moins de 100 m</string>
     <string name="expired">Connexion expirée</string>
     <string name="not_working">Ne fonctionne pas</string>
-    <string name="active">Active</string>
-    <string name="not_active">Inactive</string>
-    <string name="charging_type">Type de charge</string>
-    <string name="charge_state">Situation</string>
     <string name="range_own">Réelle</string>
     <string name="range_display">Affichée</string>
     <string name="edit">Modifier</string>

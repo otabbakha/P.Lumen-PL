@@ -3,6 +3,9 @@ package app.plumen.ui.screens
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -31,7 +34,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -114,6 +121,10 @@ internal fun RawDays(vm: MainViewModel) {
     val sel = chosen?.takeIf { it in days } ?: days.lastOrNull { it in data } ?: today
     val max = days.maxOf { data[it]?.chars ?: 0 }.coerceAtLeast(1)
 
+    // Bars grow once from the base line, as on the trips page.
+    var shown by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { shown = true }
+
     // Tapping the chosen day again shows all days.
     fun open(d: LocalDate) { vm.rawDayOnly.value = !(only && d == chosen); vm.rawDay.value = d }
 
@@ -133,19 +144,28 @@ internal fun RawDays(vm: MainViewModel) {
             )
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            days.forEach { d ->
+            days.forEachIndexed { i, d ->
                 val amount = data[d]
                 val on = d == sel
                 val fail = amount == null && d in failed
+                // Never lower than the end mark needs.
+                val h by animateFloatAsState(
+                    if (shown && amount != null) (70f * amount.chars / max).coerceAtLeast(14f) else 0f,
+                    tween(durationMillis = 520, delayMillis = 30 * i, easing = FastOutSlowInEasing), label = "bar",
+                )
+                val fill by animateFloatAsState(if (on) 1f else 0f, tween(if (on) 450 else 200, easing = FastOutSlowInEasing), label = "fill")
                 Column(Modifier.weight(1f).clip(RoundedCornerShape(8.dp)).clickable { open(d) }, horizontalAlignment = Alignment.CenterHorizontally) {
                     Box(Modifier.fillMaxWidth(0.7f).height(70.dp), contentAlignment = Alignment.BottomCenter) {
                         if (amount != null) Box(
-                            // Never lower than the end mark needs.
-                            Modifier.fillMaxWidth().height((70f * amount.chars / max).coerceAtLeast(14f).dp)
+                            Modifier.fillMaxWidth().height(h.dp)
                                 .clip(RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp, bottomStart = 2.dp, bottomEnd = 2.dp))
-                                .background(if (on) p.active else p.border),
+                                .drawBehind {
+                                    drawRect(p.border)
+                                    val top = size.height * (1 - fill)
+                                    drawRect(p.active, Offset(0f, top), Size(size.width, size.height - top))
+                                },
                             contentAlignment = Alignment.TopCenter,
-                        ) { Box(Modifier.padding(top = 3.dp).size(5.dp).clip(CircleShape).background(if (on) p.background else p.muted)) }
+                        ) { Box(Modifier.padding(top = 3.dp).size(5.dp).clip(CircleShape).background(lerp(p.muted, p.background, fill))) }
                         else if (fail) Icon(Ic.alert, stringResource(R.string.raw_sync_failed), tint = p.red, modifier = Modifier.padding(bottom = 4.dp).size(22.dp))
                     }
                     Spacer(Modifier.height(6.dp))

@@ -226,6 +226,15 @@ object Stats {
         return (expected - per) / expected * 100
     }
 
+    /** A trip against the own average, seen as consumption: [pct] above zero used more. Below 5 % either way it is as usual. */
+    data class VsUsual(val pct: Double) {
+        val usual: Boolean get() = kotlin.math.abs(pct) < 5
+        val less: Boolean get() = pct < 0
+    }
+
+    /** [ecoPct] the way the app shows it, everywhere with the same sign. */
+    fun vsUsual(group: TripGroup, history: List<Trip>): VsUsual? = ecoPct(group, history)?.let { VsUsual(-it) }
+
     /** Temperature bands for "consumption by temperature" (°C, lower bound inclusive). */
     val tempBands: List<Pair<String, ClosedFloatingPointRange<Double>>> = listOf(
         "< 0" to -100.0..-0.000001, "0–10" to 0.0..9.999999, "10–20" to 10.0..19.999999,

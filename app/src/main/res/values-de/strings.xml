@@ -56,12 +56,24 @@
     <string name="charge_limit">Ladelimit</string>
     <string name="charge_limit_hint">Kurz vor dem Limit prüft die App jede Minute und stoppt das Laden, sobald es erreicht ist. Braucht die Fernsteuerung.</string>
     <string name="state">Status</string>
-    <string name="rate">Ladegeschwindigkeit</string>
     <string name="full_at">Voll um</string>
     <string name="limit_at">%1$d %% um</string>
     <string name="delayed_start">Verzögerter Start</string>
-    <string name="service_km">Kilometer bis Wartung</string>
-    <string name="service_days">Tage bis Wartung</string>
+    <string name="signed_in_today">heute angemeldet</string>
+    <string name="signed_in_yesterday">gestern angemeldet</string>
+    <string name="signed_in_days">angemeldet vor %1$d Tagen</string>
+    <string name="remote_works">Fernsteuerung bereit</string>
+    <string name="remote_broken">Fernsteuerung funktioniert nicht</string>
+    <string name="conn_account">Konto und Anmeldung</string>
+    <string name="conn_hidden">Ausgeblendete Funktionen</string>
+    <string name="price_tariff_sub">Tarif · Nacht %1$s / Tag %2$s</string>
+    <string name="pref_networks_sub">Zuerst in Android Auto und bei Routen</string>
+    <string name="service_next">Nächste Wartung in</string>
+    <string name="service_overdue">Wartung überfällig um</string>
+    <string name="service_or">oder in %1$s, je nachdem, was zuerst kommt</string>
+    <string name="service_also">Außerdem</string>
+    <string name="day_one">1 Tag</string>
+    <string name="days_in">%1$d Tagen</string>
     <string name="battery_12v">12-V-Batterie</string>
     <string name="adblue">AdBlue-Reichweite</string>
     <string name="soh">Akkugesundheit (SOH)</string>
@@ -139,7 +151,6 @@
     <string name="account">Konto</string>
     <string name="brand">Marke</string>
     <string name="country">Land</string>
-    <string name="login_steps">Anmelden</string>
     <string name="login_step1">1. Öffne die Stellantis-Anmeldung und melde dich mit deinem %1$s-Konto an.</string>
     <string name="login_step2">2. Meist verbindet sich die App von selbst. Zeigt der Browser stattdessen eine Fehlerseite, kopiere ihre Adresse (sie enthält code=…) und füge sie hier ein.</string>
     <string name="open_login">Anmeldung öffnen</string>
@@ -147,11 +158,11 @@
     <string name="connecting">Wird verbunden…</string>
     <string name="login_note">Ist die offizielle %1$s-App installiert, kann sie die Anmeldung abfangen. Deaktiviere sie kurz oder nutze das Adressfeld.</string>
     <string name="disconnect">Trennen</string>
-    <string name="codes_today">Einmal-Codes heute</string>
+    <string name="codes_today">Einmal-Codes heute: %1$d / %2$d</string>
     <string name="remote_explain">Befehle gehen über den Fernsteuerungsdienst von Stellantis ans Auto. Jede neue Sitzung braucht einen Einmal-Code, Stellantis erlaubt etwa sechs pro Tag.</string>
     <string name="remote_need_login">Bitte zuerst das Konto verbinden.</string>
-    <string name="remote_setup">Einrichten</string>
-    <string name="remote_redo">Neu einrichten</string>
+    <string name="remote_setup">Fernsteuerung einrichten</string>
+    <string name="remote_redo">Fernsteuerung neu einrichten</string>
     <string name="remote_step1">1. Fordere einen SMS-Code an. Er geht an die Handynummer deines %1$s-Kontos.</string>
     <string name="remote_step2">2. Gib den SMS-Code und die 4-stellige PIN deiner %1$s-App ein.</string>
     <string name="request_sms">SMS-Code anfordern</string>
@@ -268,7 +279,7 @@
     <string name="action_horn">Hupe</string>
     <string name="action_lights">Licht</string>
     <string name="msg_not_supported">Dein Auto unterstützt das nicht. Der Knopf ist jetzt ausgeblendet.</string>
-    <string name="hidden_functions">Ausgeblendete Funktionen, die dein Auto nicht unterstützt: %1$d</string>
+    <string name="hidden_functions">Dein Auto unterstützt sie nicht, deshalb sind sie ausgeblendet.</string>
     <string name="show_hidden_functions">Ausgeblendete Funktionen wieder zeigen</string>
     <string name="delete_program">Programm löschen</string>
     <string name="add_program">Programm hinzufügen</string>
@@ -295,7 +306,7 @@
     <string name="evcc_import">Ladungen zu Hause übernehmen</string>
     <string name="evcc_import_sub">Energie und Kosten jeder Ladung aus evcc</string>
     <string name="evcc_test">Verbindung testen</string>
-    <string name="evcc_hint">evcc ist nur in deinem WLAN erreichbar. Unterwegs nutzt P.Lumen den zuletzt geholten Preis. Bis evcc einmal erreicht wurde, gelten deine manuellen Preise.</string>
+    <string name="evcc_hint">evcc antwortet nur in deinem WLAN. Unterwegs gilt der letzte Preis.</string>
     <string name="cancel">Abbrechen</string>
     <string name="program_time">Klimaprogramm</string>
     <string name="low_from_title">Niedertarif (NT) ab</string>
@@ -333,9 +344,8 @@
     <string name="price_low">Niedertarif NT (€/kWh)</string>
     <string name="low_from">NT ab %1$s</string>
     <string name="low_to">HT ab %1$s</string>
-    <string name="price_tariff_note">Zwischen diesen Uhrzeiten gilt der Niedertarif, sonst der Hochtarif.</string>
     <string name="price_markup">Aufschlag (€/kWh)</string>
-    <string name="price_dynamic_note">Stündlicher Börsenpreis (aWATTar, Deutschland/Österreich) inkl. MwSt., plus dein Aufschlag für Netzentgelte, Abgaben und Anbieter. Jede Ladung wird nach ihren Ladestunden berechnet.</string>
+    <string name="price_dynamic_note">Stündlicher Börsenpreis (aWATTar) inkl. MwSt., plus dein Aufschlag.</string>
     <string name="price_now">Preis jetzt</string>
     <string name="kilometres">Kilometer</string>
     <string name="trips_count">Fahrten</string>
@@ -530,7 +540,6 @@
     <string name="aa_remote">Fernsteuerung</string>
     <string name="aa_chargers">Ladestationen</string>
     <string name="pref_networks">Bevorzugte Ladenetze</string>
-    <string name="pref_networks_note">Ladestationen dieser Netze werden zuerst angezeigt, in Android Auto und im Routenplaner.</string>
     <string name="pref_network_short">Bevorzugt</string>
     <string name="aa_chargers_none">Keine Ladestationen im Umkreis von %1$d km gefunden</string>
     <string name="aa_chargers_failed">Ladestationen konnten nicht geladen werden. Versuch es später noch einmal.</string>
@@ -634,7 +643,7 @@
     <string name="ok">OK</string>
     <string name="price_at_home">Zuhause</string>
     <string name="on_the_road">Unterwegs</string>
-    <string name="price_home_note">Gilt nur, wenn dein Auto zu Hause lädt (im Umkreis von etwa 200 m). Das gilt auch für evcc.</string>
+    <string name="price_home_note">Nur für Ladungen zu Hause (etwa 200 m Umkreis).</string>
     <string name="price_set_home">Lege Zuhause fest, damit der Heimpreis nur dort gilt</string>
     <string name="price_ac_road">Standardpreis AC unterwegs (€/kWh)</string>
     <string name="price_road_note">Gilt für jede Ladung außerhalb von Zuhause. Du kannst beide bei jeder Ladung ändern.</string>
@@ -802,10 +811,6 @@
     <string name="log_too_short">kürzer als 100 m</string>
     <string name="expired">Anmeldung abgelaufen</string>
     <string name="not_working">Funktioniert nicht</string>
-    <string name="active">Aktiv</string>
-    <string name="not_active">Nicht aktiv</string>
-    <string name="charging_type">Ladeart</string>
-    <string name="charge_state">Zustand</string>
     <string name="range_own">Real</string>
     <string name="range_display">Anzeige</string>
     <string name="edit">Bearbeiten</string>

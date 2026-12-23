@@ -272,7 +272,7 @@ private fun SettingsMenu(vm: MainViewModel, navigate: (SettingsPage) -> Unit) {
         ListRow(
             Ic.link, stringResource(R.string.set_connection),
             value = loginText(login).first, valueColor = loginText(login).second,
-            sub = stringResource(R.string.set_connection_sub, "").trimEnd(), subValue = remoteState(remote, fault != null),
+            sub = stringResource(R.string.set_connection_sub, "").trimEnd(), subValue = remoteState(remote, fault?.remoteDown == true),
         ) { navigate(SettingsPage.CONNECTION) }
         Divider()
         ListRow(Ic.image, stringResource(R.string.set_vehicle), sub = stringResource(R.string.set_vehicle_sub)) { navigate(SettingsPage.VEHICLE) }
@@ -345,7 +345,7 @@ private fun loginText(l: LoginState): Pair<String, androidx.compose.ui.graphics.
     LoginState.NONE -> stringResource(R.string.not_connected) to P.c.muted
 }
 
-/** Green only after a connection check or a command has worked; after a failed command ([failed]) not until one gets through. */
+/** Green only after a connection check or a command has worked. [failed]: remote control itself is down (see [app.plumen.remote.CommandReport.remoteDown]). */
 @Composable
 private fun remoteState(r: RemoteInfo, failed: Boolean): Pair<String, androidx.compose.ui.graphics.Color> = when (r.block) {
     RemoteBlock.NONE -> when {
@@ -381,36 +381,87 @@ internal fun CountryPicker(vm: MainViewModel) {
     }
 }
 
+/** The state of one connection at a glance; [onClick] opens what went wrong. */
+@Composable
+private fun StateCard(icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, sub: String, color: androidx.compose.ui.graphics.Color, subColor: androidx.compose.ui.graphics.Color = P.c.muted, onClick: (() -> Unit)? = null) {
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    Card(
+        if (onClick != null) Modifier.clickable(interaction, indication = null, role = Role.Button, onClick = onClick) else Modifier,
+        padding = 14.dp, borderColor = if (pressed) P.c.silver else P.c.border.copy(alpha = 0.6f),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(44.dp).border(1.5.dp, color, RoundedCornerShape(14.dp)), contentAlignment = Alignment.Center) {
+                Icon(icon, null, tint = color, modifier = Modifier.size(22.dp))
+            }
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f)) {
+                Txt(title, size = 19, weight = FontWeight.SemiBold, color = color)
+                Spacer(Modifier.height(2.dp))
+                Txt(sub, size = 13, color = subColor)
+            }
+            if (onClick != null) {
+                Spacer(Modifier.width(6.dp))
+                Icon(Ic.chevron, null, tint = P.c.dim, modifier = Modifier.size(18.dp))
+            }
+        }
+    }
+}
+
+/** "signed in 3 days ago"; null when the time of the sign-in is not known. */
+@Composable
+private fun signedInText(at: Long?): String? {
+    val zone = java.time.ZoneId.systemDefault()
+    val day = at?.let { java.time.Instant.ofEpochSecond(it).atZone(zone).toLocalDate() } ?: return null
+    return when (val days = java.time.temporal.ChronoUnit.DAYS.between(day, java.time.LocalDate.now(zone)).toInt()) {
+        in Int.MIN_VALUE..0 -> stringResource(R.string.signed_in_today)
+        1 -> stringResource(R.string.signed_in_yesterday)
+        else -> stringResource(R.string.signed_in_days, days)
+    }
+}
+
+/** Two states at the top; everything rarely needed is folded and opens by itself when something is missing. */
 @Composable
 private fun ConnectionPage(vm: MainViewModel) {
-    val p = P.c
     val login by vm.loginState.collectAsStateWithLifecycle()
-    // The country shown below follows the settings.
-    val s by vm.settings.collectAsStateWithLifecycle()
-
-    Card {
-        loginText(login).let { (t, c) -> KeyValueLine(stringResource(R.string.state), t, c) }
-        if (vm.repo.auth.account.isNotEmpty()) KeyValueLine(stringResource(R.string.account), vm.repo.auth.account)
-        KeyValueLine(stringResource(R.string.brand), vm.repo.auth.brand.label)
-    }
-    Spacer(Modifier.height(12.dp))
-    Card(padding = 8.dp) { CountryPicker(vm) }
     val auth = vm.repo.auth
-    if (auth.choiceDiffers) {
-        Txt(
-            stringResource(R.string.choice_differs, auth.brand.label, Countries.name(auth.country)),
-            size = 12, color = p.yellow, modifier = Modifier.padding(top = 6.dp, start = 4.dp),
-        )
-    } else {
-        Txt(stringResource(R.string.country_change_note), size = 12, color = p.dim, modifier = Modifier.padding(top = 6.dp, start = 4.dp))
-    }
-    // Signed in, remote control matters more than signing in again.
-    if (login == LoginState.OK) RemoteSection(vm)
-    LoginSteps(vm)
-    if (login != LoginState.OK) RemoteSection(vm)
-    if (login != LoginState.NONE) {
-        Spacer(Modifier.height(14.dp))
-        PButton(stringResource(R.string.disconnect), Modifier.fillMaxWidth()) { vm.disconnect() }
+    val locale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
+    val (title, color) = loginText(login)
+    StateCard(
+        Ic.link, title,
+        listOfNotNull(auth.brand.label, Countries.name(auth.country, locale), signedInText(auth.signedInAt).takeIf { login == LoginState.OK }).joinToString(" · "),
+        color,
+    )
+    Spacer(Modifier.height(12.dp))
+    RemoteSection(vm) { AccountFold(vm, login) }
+}
+
+/** Brand, country, sign-in and sign-out. */
+@Composable
+private fun AccountFold(vm: MainViewModel, login: LoginState) {
+    val p = P.c
+    // The brand and country shown below follow the settings.
+    val s by vm.settings.collectAsStateWithLifecycle()
+    val auth = vm.repo.auth
+    /** The user's own tap; null: open as long as the sign-in is missing. A changed sign-in decides anew. */
+    var choice by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<Boolean?>(null) }
+    var seen by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(login) }
+    LaunchedEffect(login) { if (seen != login) { seen = login; choice = null } }
+    val open = choice ?: (login != LoginState.OK)
+    FoldButton(stringResource(R.string.conn_account), open, list = true, value = app.plumen.api.Brands.byId(s.brandId).label) { choice = !open }
+    Unfold(open) {
+        Spacer(Modifier.height(8.dp))
+        if (auth.account.isNotEmpty()) KeyValueLine(stringResource(R.string.account), auth.account)
+        CountryPicker(vm)
+        if (auth.choiceDiffers) Txt(stringResource(R.string.choice_differs, auth.brand.label, Countries.name(auth.country)), size = 12, color = p.yellow)
+        else Txt(stringResource(R.string.country_change_note), size = 12, color = p.dim)
+        Spacer(Modifier.height(16.dp))
+        LoginSteps(vm)
+        if (login != LoginState.NONE) {
+            Spacer(Modifier.height(14.dp))
+            PButton(stringResource(R.string.disconnect), Modifier.fillMaxWidth()) { vm.disconnect() }
+        }
+        Spacer(Modifier.height(4.dp))
     }
 }
 
@@ -420,31 +471,28 @@ private fun LoginSteps(vm: MainViewModel) {
     val ctx = LocalContext.current
     val refreshing by vm.refreshing.collectAsStateWithLifecycle()
     var code by remember { mutableStateOf("") }
-    Spacer(Modifier.height(20.dp))
-    SectionLabel(stringResource(R.string.login_steps))
-    Card {
-        Txt(stringResource(R.string.login_step1, vm.repo.auth.chosenBrand.appName), size = 14, color = p.muted)
-        Spacer(Modifier.height(10.dp))
-        PButton(stringResource(R.string.open_login), Modifier.fillMaxWidth(), icon = Ic.link) {
-            runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(vm.repo.auth.authorizeUrl()))) }
-        }
-        Spacer(Modifier.height(14.dp))
-        Txt(stringResource(R.string.login_step2), size = 14, color = p.muted)
-        Spacer(Modifier.height(10.dp))
-        Field(code, { code = it }, stringResource(R.string.code_or_url), singleLine = false)
-        Spacer(Modifier.height(10.dp))
-        PButton(stringResource(if (refreshing) R.string.connecting else R.string.connect_button), Modifier.fillMaxWidth(), enabled = code.isNotBlank() && !refreshing) {
-            vm.connect(code); code = ""
-        }
-        Spacer(Modifier.height(8.dp))
-        Txt(stringResource(R.string.login_note, vm.repo.auth.chosenBrand.appName), size = 12, color = p.dim)
+    Txt(stringResource(R.string.login_step1, vm.repo.auth.chosenBrand.appName), size = 14, color = p.muted)
+    Spacer(Modifier.height(10.dp))
+    PButton(stringResource(R.string.open_login), Modifier.fillMaxWidth(), icon = Ic.link) {
+        runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(vm.repo.auth.authorizeUrl()))) }
     }
+    Spacer(Modifier.height(14.dp))
+    Txt(stringResource(R.string.login_step2), size = 14, color = p.muted)
+    Spacer(Modifier.height(10.dp))
+    Field(code, { code = it }, stringResource(R.string.code_or_url), singleLine = false)
+    Spacer(Modifier.height(10.dp))
+    PButton(stringResource(if (refreshing) R.string.connecting else R.string.connect_button), Modifier.fillMaxWidth(), enabled = code.isNotBlank() && !refreshing) {
+        vm.connect(code); code = ""
+    }
+    Spacer(Modifier.height(8.dp))
+    Txt(stringResource(R.string.login_note, vm.repo.auth.chosenBrand.appName), size = 12, color = p.dim)
 }
 
 // ---------------- remote control (SMS + PIN) ----------------
 
+/** The state of remote control and, below, what can be changed; [account] is the first of the folded parts. */
 @Composable
-private fun RemoteSection(vm: MainViewModel) {
+private fun RemoteSection(vm: MainViewModel, account: @Composable () -> Unit) {
     val p = P.c
     val remote by vm.remote.collectAsStateWithLifecycle()
     val login by vm.loginState.collectAsStateWithLifecycle()
@@ -462,25 +510,24 @@ private fun RemoteSection(vm: MainViewModel) {
     val again = if (remote.canCheck) ({ choice = true; vm.checkRemoteAgain() }) else null
     fault?.let { f -> if (details) app.plumen.ui.CommandReportSheet(f, canRetry = !setup.busy, onRetry = again.takeIf { f.command == null }) { details = false } }
 
-    Spacer(Modifier.height(20.dp))
-    SectionLabel(stringResource(R.string.set_remote))
-    Card {
-        remoteState(remote, fault != null).let { (t, c) ->
-            val f = fault
-            if (f != null && (remote.block == RemoteBlock.NONE || remote.block == RemoteBlock.REJECTED)) Box(Modifier.clickable { details = true }) { KeyValueLine(stringResource(R.string.state), t, c) }
-            else KeyValueLine(stringResource(R.string.state), t, c)
-        }
-        KeyValueLine(stringResource(R.string.codes_today), "${remote.codesToday} / $CODES_PER_DAY", if (remote.codesToday >= CODES_PER_DAY) p.red else p.text)
-        Txt(stringResource(R.string.remote_explain), size = 12, color = p.dim, modifier = Modifier.padding(top = 6.dp))
+    val used = remote.codesToday >= CODES_PER_DAY
+    val codes = stringResource(R.string.codes_today, remote.codesToday, CODES_PER_DAY)
+    val broken = remote.block == RemoteBlock.REJECTED || remote.block == RemoteBlock.NONE && fault?.remoteDown == true
+    // Set up and connected, only one command did not go through.
+    val lastFailed = remote.block == RemoteBlock.NONE && fault != null && !broken
+    val showFault = fault?.let { { details = true } }
+    val sub = if (lastFailed) stringResource(R.string.cmd_last_failed) else codes
+    when {
+        broken -> StateCard(Ic.remote, stringResource(R.string.remote_broken), codes, p.red, if (used) p.red else p.muted, onClick = showFault)
+        remote.block == RemoteBlock.NONE && remote.checked -> StateCard(Ic.remote, stringResource(R.string.remote_works), sub, p.green, if (used && !lastFailed) p.red else p.muted, onClick = showFault)
+        else -> StateCard(
+            Ic.remote, stringResource(R.string.set_remote),
+            if (login != LoginState.OK) stringResource(R.string.remote_need_login) else remoteState(remote, false).first + " · " + sub, p.muted,
+            onClick = showFault.takeIf { lastFailed },
+        )
     }
-    if (login != LoginState.OK) {
-        Spacer(Modifier.height(12.dp))
-        Txt(stringResource(R.string.remote_need_login), color = p.muted)
-        return
-    }
-    Spacer(Modifier.height(14.dp))
-    // Folded once it is set up, also when the last command failed. What is under way, asked for or went wrong stays in view.
-    val needed = remote.block == RemoteBlock.NOT_SET_UP || remote.block == RemoteBlock.REJECTED
+    // Open only while setting up helps, not after any failed command. What is under way or asked for stays in view.
+    val needed = remote.block == RemoteBlock.NOT_SET_UP || remote.block == RemoteBlock.REJECTED || remote.block == RemoteBlock.NONE && fault?.setupAtFault == true
     val open = setup.busy || (choice ?: (needed || setup.phase == SetupPhase.FAILED || request.busy || request.okAt != null || request.error != null))
     LaunchedEffect(needed) { if (needed) choice = null }
     LaunchedEffect(setup.phase) {
@@ -492,57 +539,69 @@ private fun RemoteSection(vm: MainViewModel) {
         }
     }
     // Without a code left today nothing can be set up; the last one may be the one that just worked.
-    val used = remote.codesToday >= CODES_PER_DAY && !setup.busy && setup.phase != SetupPhase.WORKS
-    Card {
-        FoldButton(stringResource(if (remote.block == RemoteBlock.NOT_SET_UP) R.string.remote_setup else R.string.remote_redo), open, enabled = !setup.busy) { choice = !open }
-        Unfold(open) {
-            Spacer(Modifier.height(12.dp))
-            Txt(stringResource(R.string.remote_step1, vm.repo.auth.brand.appName), size = 14, color = p.muted)
-            Spacer(Modifier.height(10.dp))
-            SmsButton(request, locked = setup.busy || used) { choice = true; vm.requestSms() }
-            Spacer(Modifier.height(14.dp))
-            Txt(stringResource(R.string.remote_step2, vm.repo.auth.brand.appName), size = 14, color = p.muted)
-            Spacer(Modifier.height(10.dp))
-            Field(sms, { sms = it.trim() }, stringResource(R.string.sms_code), secret = true, enabled = !setup.busy && !used)
-            Spacer(Modifier.height(8.dp))
-            Field(pin, { v -> pin = v.filter { it.isDigit() }.take(4) }, stringResource(R.string.app_pin), secret = true, number = true, enabled = !setup.busy && !used)
-            Spacer(Modifier.height(10.dp))
-            PButton(
-                stringResource(when (setup.phase) { SetupPhase.ACTIVATING -> R.string.setup_activating; SetupPhase.CHECKING -> R.string.setup_checking; else -> R.string.activate }),
-                Modifier.fillMaxWidth(), enabled = setup.busy || !used && sms.length >= 4 && pin.length == 4, busy = setup.busy,
-            ) { choice = true; vm.activateRemote(sms, pin) { sms = ""; pin = "" } }
-            SetupResult(setup, again)
-            if (used) Row(Modifier.fillMaxWidth().padding(top = 10.dp, start = 4.dp, end = 4.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(Ic.info, null, tint = p.muted, modifier = Modifier.size(16.dp))
-                Spacer(Modifier.width(8.dp))
-                Txt(stringResource(R.string.setup_no_codes), size = 13, color = p.muted, modifier = Modifier.weight(1f))
-            }
-            Spacer(Modifier.height(8.dp))
-            Txt(stringResource(R.string.secrets_note), size = 12, color = p.dim)
-            if (remote.block != RemoteBlock.NOT_SET_UP) {
-                Spacer(Modifier.height(14.dp))
-                var remove by remember { mutableStateOf(false) }
-                RemoveButton(stringResource(R.string.remote_reset), Modifier.fillMaxWidth(), enabled = !setup.busy) { remove = true }
-                if (remove) Sheet(stringResource(R.string.remote_reset_ask), { remove = false }) {
-                    Txt(stringResource(R.string.remote_reset_text), size = 14, color = p.muted, modifier = Modifier.padding(horizontal = 4.dp))
-                    if (used) Txt(stringResource(R.string.remote_reset_limit), size = 14, weight = FontWeight.SemiBold, modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = 10.dp))
-                    Spacer(Modifier.height(16.dp))
-                    RemoveButton(stringResource(R.string.remote_reset), Modifier.fillMaxWidth()) { remove = false; vm.resetRemote() }
-                    Spacer(Modifier.height(8.dp))
-                    PButton(stringResource(R.string.cancel), Modifier.fillMaxWidth()) { remove = false }
-                }
-            }
-        }
-    }
+    val locked = used && !setup.busy && setup.phase != SetupPhase.WORKS
     val st by vm.settings.collectAsStateWithLifecycle()
     // Horn and lights have their own row under Settings › Vehicle.
     val missing by vm.repo.missing.collectAsStateWithLifecycle()
     val hidden = MainViewModel.hidden(st, missing) - MainViewModel.HORN_LIGHTS
-    if (hidden.isNotEmpty()) {
-        Spacer(Modifier.height(14.dp))
-        Txt(stringResource(R.string.hidden_functions, hidden.size), size = 12, color = p.dim)
-        Spacer(Modifier.height(8.dp))
-        PButton(stringResource(R.string.show_hidden_functions), Modifier.fillMaxWidth()) { vm.update { it.copy(unsupported = it.unsupported - hidden, keepShown = it.keepShown + (hidden intersect missing)) } }
+    var hiddenOpen by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    Spacer(Modifier.height(16.dp))
+    SectionLabel(stringResource(R.string.more))
+    Card(padding = 12.dp) {
+        account()
+        if (login == LoginState.OK) {
+            Spacer(Modifier.height(10.dp))
+            FoldButton(stringResource(if (remote.block == RemoteBlock.NOT_SET_UP) R.string.remote_setup else R.string.remote_redo), open, enabled = !setup.busy, list = true) { choice = !open }
+            Unfold(open) {
+                Spacer(Modifier.height(12.dp))
+                Txt(stringResource(R.string.remote_step1, vm.repo.auth.brand.appName), size = 14, color = p.muted)
+                Spacer(Modifier.height(10.dp))
+                SmsButton(request, locked = setup.busy || locked) { choice = true; vm.requestSms() }
+                Spacer(Modifier.height(14.dp))
+                Txt(stringResource(R.string.remote_step2, vm.repo.auth.brand.appName), size = 14, color = p.muted)
+                Spacer(Modifier.height(10.dp))
+                Field(sms, { sms = it.trim() }, stringResource(R.string.sms_code), secret = true, enabled = !setup.busy && !locked)
+                Spacer(Modifier.height(8.dp))
+                Field(pin, { v -> pin = v.filter { it.isDigit() }.take(4) }, stringResource(R.string.app_pin), secret = true, number = true, enabled = !setup.busy && !locked)
+                Spacer(Modifier.height(10.dp))
+                PButton(
+                    stringResource(when (setup.phase) { SetupPhase.ACTIVATING -> R.string.setup_activating; SetupPhase.CHECKING -> R.string.setup_checking; else -> R.string.activate }),
+                    Modifier.fillMaxWidth(), enabled = setup.busy || !locked && sms.length >= 4 && pin.length == 4, busy = setup.busy,
+                ) { choice = true; vm.activateRemote(sms, pin) { sms = ""; pin = "" } }
+                SetupResult(setup, again)
+                if (locked) Row(Modifier.fillMaxWidth().padding(top = 10.dp, start = 4.dp, end = 4.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Ic.info, null, tint = p.muted, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Txt(stringResource(R.string.setup_no_codes), size = 13, color = p.muted, modifier = Modifier.weight(1f))
+                }
+                Spacer(Modifier.height(8.dp))
+                Txt(stringResource(R.string.remote_explain) + " " + stringResource(R.string.secrets_note), size = 12, color = p.dim)
+                if (remote.block != RemoteBlock.NOT_SET_UP) {
+                    Spacer(Modifier.height(14.dp))
+                    var remove by remember { mutableStateOf(false) }
+                    RemoveButton(stringResource(R.string.remote_reset), Modifier.fillMaxWidth(), enabled = !setup.busy) { remove = true }
+                    if (remove) Sheet(stringResource(R.string.remote_reset_ask), { remove = false }) {
+                        Txt(stringResource(R.string.remote_reset_text), size = 14, color = p.muted, modifier = Modifier.padding(horizontal = 4.dp))
+                        if (locked) Txt(stringResource(R.string.remote_reset_limit), size = 14, weight = FontWeight.SemiBold, modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = 10.dp))
+                        Spacer(Modifier.height(16.dp))
+                        RemoveButton(stringResource(R.string.remote_reset), Modifier.fillMaxWidth()) { remove = false; vm.resetRemote() }
+                        Spacer(Modifier.height(8.dp))
+                        PButton(stringResource(R.string.cancel), Modifier.fillMaxWidth()) { remove = false }
+                    }
+                }
+                Spacer(Modifier.height(4.dp))
+            }
+        }
+        if (login == LoginState.OK && hidden.isNotEmpty()) {
+            Spacer(Modifier.height(10.dp))
+            FoldButton(stringResource(R.string.conn_hidden), hiddenOpen, list = true, value = hidden.size.toString()) { hiddenOpen = !hiddenOpen }
+            Unfold(hiddenOpen) {
+                Spacer(Modifier.height(10.dp))
+                Txt(stringResource(R.string.hidden_functions), size = 12, color = p.dim)
+                Spacer(Modifier.height(8.dp))
+                PButton(stringResource(R.string.show_hidden_functions), Modifier.fillMaxWidth()) { vm.update { it.copy(unsupported = it.unsupported - hidden, keepShown = it.keepShown + (hidden intersect missing)) } }
+            }
+        }
     }
 }
 
@@ -729,28 +788,18 @@ private fun VehiclePage(vm: MainViewModel) {
 
 // ---------------- prices ----------------
 
+private enum class PriceSheet { HOME, ROAD, FUEL, NETWORKS, DRIVE }
+
+/** The prices that count right now; each line opens its own sheet with the details. */
 @Composable
 private fun PricesPage(vm: MainViewModel, open: (SettingsPage) -> Unit) {
     val p = P.c
     val s by vm.settings.collectAsStateWithLifecycle()
-    val ctx = LocalContext.current
-    var el by remember { mutableStateOf(Fmt.n(s.electricityPrice, 2)) }
-    var low by remember { mutableStateOf(Fmt.n(s.lowPrice, 2)) }
-    var markup by remember { mutableStateOf(Fmt.n(s.dynamicMarkup, 2)) }
-    var fuel by remember { mutableStateOf(Fmt.n(s.fuelPrice, 2)) }
+    val ev by vm.repo.evcc.collectAsStateWithLifecycle()
     var now by remember { mutableStateOf<Double?>(null) }
-    LaunchedEffect(s.priceMode, s.electricityPrice, s.lowPrice, s.lowFrom, s.lowTo, s.dynamicMarkup) {
+    LaunchedEffect(s.priceMode, s.electricityPrice, s.lowPrice, s.lowFrom, s.lowTo, s.dynamicMarkup, s.country, s.evccOn, ev.price) {
         now = runCatching { vm.repo.priceNow() }.getOrNull()
     }
-    fun hm(m: Int) = "%02d:%02d".format(m / 60, m % 60)
-    var picking by remember { mutableStateOf<Triple<String, Int, (Int) -> Unit>?>(null) }
-    picking?.let { (title, start, set) ->
-        app.plumen.ui.TimeWheelDialog(title, start / 60, start % 60, onDismiss = { picking = null }) { h, m, _ -> picking = null; set(h * 60 + m) }
-    }
-    val fromTitle = stringResource(R.string.low_from_title)
-    val toTitle = stringResource(R.string.low_to_title)
-    var dc by remember { mutableStateOf(Fmt.n(s.dcPrice, 2)) }
-    var ac by remember { mutableStateOf(Fmt.n(s.acPrice, 2)) }
     val places by vm.places.collectAsStateWithLifecycle()
     val homeSet = app.plumen.domain.MyPlaces.home(places) != null
     // Which prices matter depends on the powertrain: preset from the car, changeable here.
@@ -759,25 +808,117 @@ private fun PricesPage(vm: MainViewModel, open: (SettingsPage) -> Unit) {
     val drive = s.priceDrive ?: reported
     val electric = drive != Powertrain.COMBUSTION
     val fuelled = drive != Powertrain.ELECTRIC
+    val drives = listOf(Powertrain.ELECTRIC to stringResource(R.string.drive_ev), Powertrain.PLUGIN_HYBRID to stringResource(R.string.drive_phev), Powertrain.COMBUSTION to stringResource(R.string.drive_ice))
+    var sheet by remember { mutableStateOf<PriceSheet?>(null) }
 
-    SectionLabel(stringResource(R.string.your_car))
-    Segmented(
-        listOf(Powertrain.ELECTRIC to stringResource(R.string.drive_ev), Powertrain.PLUGIN_HYBRID to stringResource(R.string.drive_phev), Powertrain.COMBUSTION to stringResource(R.string.drive_ice)),
-        drive,
-    ) { v -> vm.update { it.copy(priceDrive = v.takeIf { d -> d != reported }) } }
-    Spacer(Modifier.height(16.dp))
-    if (electric) {
-    SectionLabel(stringResource(R.string.price_at_home))
+    Card(padding = 8.dp) {
+        if (electric) {
+            PriceRow(
+                Ic.home, stringResource(R.string.price_at_home),
+                if (s.evccOn) "evcc" else when (s.priceMode) {
+                    PriceMode.FIXED -> stringResource(R.string.price_fixed)
+                    PriceMode.TARIFF -> stringResource(R.string.price_tariff_sub, Fmt.n(s.lowPrice, 2), Fmt.n(s.electricityPrice, 2))
+                    PriceMode.DYNAMIC -> stringResource(R.string.price_dynamic)
+                }, now,
+            ) { sheet = PriceSheet.HOME }
+            Divider()
+            PriceRow(Ic.bolt, stringResource(R.string.on_the_road), "AC " + Fmt.n(s.acPrice, 2) + " · DC " + Fmt.n(s.dcPrice, 2), s.acPrice) { sheet = PriceSheet.ROAD }
+        }
+        if (electric && fuelled) Divider()
+        if (fuelled) PriceRow(Ic.fuel, stringResource(R.string.fuel_kind), null, s.fuelPrice) { sheet = PriceSheet.FUEL }
+    }
+    Txt(
+        listOfNotNull("€/kWh".takeIf { electric }, "€/L".takeIf { fuelled }).joinToString(" · "), size = 12, color = p.dim,
+        align = androidx.compose.ui.text.style.TextAlign.End, modifier = Modifier.fillMaxWidth().padding(top = 6.dp, end = 6.dp),
+    )
+    Spacer(Modifier.height(12.dp))
+    Card(padding = 8.dp) {
+        if (electric) {
+            ListRow(
+                Ic.pin, stringResource(R.string.pref_networks), sub = stringResource(R.string.pref_networks_sub),
+                value = if (s.preferredNetworks.isEmpty()) stringResource(R.string.off) else s.preferredNetworks.size.toString(),
+            ) { sheet = PriceSheet.NETWORKS }
+            Divider()
+        }
+        ListRow(Ic.car, stringResource(R.string.your_car), value = drives.first { it.first == drive }.second) { sheet = PriceSheet.DRIVE }
+    }
+
+    when (sheet) {
+        PriceSheet.HOME -> Sheet(stringResource(R.string.price_at_home), { sheet = null }) { HomePrice(vm, s, now, homeSet) { sheet = null; open(SettingsPage.MAP) } }
+        PriceSheet.ROAD -> Sheet(stringResource(R.string.on_the_road), { sheet = null }) {
+            var ac by remember { mutableStateOf(Fmt.n(s.acPrice, 2)) }
+            var dc by remember { mutableStateOf(Fmt.n(s.dcPrice, 2)) }
+            Field(ac, { v -> ac = v; num(v)?.let { d -> vm.update { it.copy(acPrice = d) } } }, stringResource(R.string.price_ac_road), number = true)
+            Spacer(Modifier.height(10.dp))
+            Field(dc, { v -> dc = v; num(v)?.let { d -> vm.update { it.copy(dcPrice = d) } } }, stringResource(R.string.price_dc), number = true)
+            SheetNote(stringResource(if (homeSet) R.string.price_road_note else R.string.price_road_no_home))
+        }
+        PriceSheet.FUEL -> Sheet(stringResource(R.string.fuel_kind), { sheet = null }) {
+            var fuel by remember { mutableStateOf(Fmt.n(s.fuelPrice, 2)) }
+            Field(fuel, { v -> fuel = v; num(v)?.let { d -> vm.update { it.copy(fuelPrice = d) } } }, stringResource(R.string.price_fuel), number = true)
+            SheetNote(stringResource(R.string.prices_note))
+        }
+        PriceSheet.NETWORKS -> Sheet(stringResource(R.string.pref_networks), { sheet = null }) {
+            @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                app.plumen.car.Chargers.NETWORKS.forEach { n ->
+                    val on = n in s.preferredNetworks
+                    Chip(n, on) { vm.update { it.copy(preferredNetworks = if (on) it.preferredNetworks - n else it.preferredNetworks + n) } }
+                }
+            }
+        }
+        PriceSheet.DRIVE -> Sheet(stringResource(R.string.your_car), { sheet = null }) {
+            Segmented(drives, drive) { v -> vm.update { it.copy(priceDrive = v.takeIf { d -> d != reported }) } }
+        }
+        null -> Unit
+    }
+}
+
+/** One price to read at a glance; its unit stands once below the card. */
+@Composable
+private fun PriceRow(icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, sub: String?, price: Double?, onClick: () -> Unit) {
+    val p = P.c
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button, onClick = onClick).padding(vertical = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(icon, null, tint = p.muted, modifier = Modifier.size(22.dp))
+        Spacer(Modifier.width(14.dp))
+        Column(Modifier.weight(1f)) {
+            Txt(title, size = 16)
+            if (sub != null) Txt(sub, size = 13, color = p.dim)
+        }
+        Spacer(Modifier.width(8.dp))
+        Txt(Fmt.n(price, 2), size = 20, weight = FontWeight.SemiBold, maxLines = 1)
+        Spacer(Modifier.width(6.dp))
+        Icon(Ic.chevron, null, tint = p.dim, modifier = Modifier.size(18.dp))
+    }
+}
+
+/** The electricity price at home: typed in, by time of day, from the exchange or from evcc. */
+@Composable
+private fun HomePrice(vm: MainViewModel, s: app.plumen.data.AppSettings, now: Double?, homeSet: Boolean, setHome: () -> Unit) {
+    val p = P.c
+    var el by remember { mutableStateOf(Fmt.n(s.electricityPrice, 2)) }
+    var low by remember { mutableStateOf(Fmt.n(s.lowPrice, 2)) }
+    var markup by remember { mutableStateOf(Fmt.n(s.dynamicMarkup, 2)) }
+    fun hm(m: Int) = "%02d:%02d".format(m / 60, m % 60)
+    var picking by remember { mutableStateOf<Triple<String, Int, (Int) -> Unit>?>(null) }
+    picking?.let { (title, start, set) ->
+        app.plumen.ui.TimeWheelDialog(title, start / 60, start % 60, onDismiss = { picking = null }) { h, m, _ -> picking = null; set(h * 60 + m) }
+    }
+    val fromTitle = stringResource(R.string.low_from_title)
+    val toTitle = stringResource(R.string.low_to_title)
+
     // Source: manual prices or evcc (home Wi-Fi only; manual prices stay as the fallback)
     Segmented(listOf(false to stringResource(R.string.source_manual), true to "evcc"), s.evccOn) { v -> vm.update { it.copy(evccOn = v) } }
     Spacer(Modifier.height(10.dp))
     if (s.evccOn) EvccCard(vm, s) else {
-    Segmented(
-        listOf(PriceMode.FIXED to stringResource(R.string.price_fixed), PriceMode.TARIFF to stringResource(R.string.price_tariff), PriceMode.DYNAMIC to stringResource(R.string.price_dynamic)),
-        s.priceMode,
-    ) { v -> vm.update { it.copy(priceMode = v) } }
-    Spacer(Modifier.height(10.dp))
-    Card {
+        Segmented(
+            listOf(PriceMode.FIXED to stringResource(R.string.price_fixed), PriceMode.TARIFF to stringResource(R.string.price_tariff), PriceMode.DYNAMIC to stringResource(R.string.price_dynamic)),
+            s.priceMode,
+        ) { v -> vm.update { it.copy(priceMode = v) } }
+        Spacer(Modifier.height(14.dp))
         when (s.priceMode) {
             PriceMode.FIXED ->
                 Field(el, { v -> el = v; num(v)?.let { d -> vm.update { it.copy(electricityPrice = d) } } }, stringResource(R.string.price_electricity), number = true)
@@ -790,72 +931,28 @@ private fun PricesPage(vm: MainViewModel, open: (SettingsPage) -> Unit) {
                     PButton(stringResource(R.string.low_from, hm(s.lowFrom)), Modifier.weight(1f), icon = Ic.clock) { picking = Triple(fromTitle, s.lowFrom) { m: Int -> vm.update { it.copy(lowFrom = m) } } }
                     PButton(stringResource(R.string.low_to, hm(s.lowTo)), Modifier.weight(1f), icon = Ic.clock) { picking = Triple(toTitle, s.lowTo) { m: Int -> vm.update { it.copy(lowTo = m) } } }
                 }
-                Spacer(Modifier.height(8.dp))
-                Txt(stringResource(R.string.price_tariff_note), size = 12, color = p.dim)
             }
             PriceMode.DYNAMIC -> {
                 Field(markup, { v -> markup = v; num(v)?.let { d -> vm.update { it.copy(dynamicMarkup = d) } } }, stringResource(R.string.price_markup), number = true)
-                Spacer(Modifier.height(8.dp))
-                Txt(stringResource(R.string.price_dynamic_note), size = 12, color = p.dim)
                 if (s.country !in setOf("de", "at")) {
                     Txt(stringResource(R.string.price_dynamic_country), size = 12, color = p.yellow, modifier = Modifier.padding(top = 4.dp))
                 }
             }
         }
-        Spacer(Modifier.height(10.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Spacer(Modifier.height(12.dp))
+        Row(Modifier.padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Txt(stringResource(R.string.price_now), size = 14, color = p.muted, modifier = Modifier.weight(1f))
             Txt(now?.let { Fmt.n(it * 100, 1) + " ct/kWh" } ?: "–", size = 14, weight = FontWeight.Medium)
         }
     }
-    }
-    // Home price and evcc count only at Home; without Home everything stays as before.
-    if (homeSet) HintLine(Ic.home, stringResource(R.string.price_home_note))
-    else {
-        Spacer(Modifier.height(10.dp))
-        Card(padding = 8.dp) { ListRow(Ic.home, stringResource(R.string.price_set_home)) { open(SettingsPage.MAP) } }
-    }
-    Spacer(Modifier.height(16.dp))
-    SectionLabel(stringResource(R.string.on_the_road))
-    Card {
-        Field(ac, { v -> ac = v; num(v)?.let { d -> vm.update { it.copy(acPrice = d) } } }, stringResource(R.string.price_ac_road), number = true)
-        Spacer(Modifier.height(10.dp))
-        Field(dc, { v -> dc = v; num(v)?.let { d -> vm.update { it.copy(dcPrice = d) } } }, stringResource(R.string.price_dc), number = true)
-    }
-    HintLine(Ic.pin, stringResource(if (homeSet) R.string.price_road_note else R.string.price_road_no_home))
-    Spacer(Modifier.height(16.dp))
-    }
-    if (fuelled) {
-        SectionLabel(stringResource(R.string.fuel_kind))
-        Card {
-            Field(fuel, { v -> fuel = v; num(v)?.let { d -> vm.update { it.copy(fuelPrice = d) } } }, stringResource(R.string.price_fuel), number = true)
-        }
-        Spacer(Modifier.height(16.dp))
-    }
-    Txt(stringResource(R.string.prices_note), size = 12, color = p.dim, modifier = Modifier.padding(start = 4.dp))
-    if (!electric) return
-    Spacer(Modifier.height(16.dp))
-    SectionLabel(stringResource(R.string.pref_networks))
-    Card {
-        @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
-        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            app.plumen.car.Chargers.NETWORKS.forEach { n ->
-                val on = n in s.preferredNetworks
-                Chip(n, on) { vm.update { it.copy(preferredNetworks = if (on) it.preferredNetworks - n else it.preferredNetworks + n) } }
-            }
-        }
-    }
-    Txt(stringResource(R.string.pref_networks_note), size = 12, color = p.dim, modifier = Modifier.padding(top = 8.dp, start = 4.dp))
-}
-
-/** Small note under a card, with a line icon in front. */
-@Composable
-private fun HintLine(icon: androidx.compose.ui.graphics.vector.ImageVector, text: String) {
-    val p = P.c
-    Row(Modifier.padding(top = 8.dp, start = 4.dp), verticalAlignment = Alignment.Top) {
-        Icon(icon, null, tint = p.dim, modifier = Modifier.size(16.dp).padding(top = 1.dp))
-        Spacer(Modifier.width(8.dp))
-        Txt(text, size = 12, color = p.dim, modifier = Modifier.weight(1f))
+    // One note: what is special about the source, otherwise where the price counts.
+    if (s.evccOn) SheetNote(stringResource(R.string.evcc_hint))
+    else if (s.priceMode == PriceMode.DYNAMIC) SheetNote(stringResource(R.string.price_dynamic_note))
+    else if (homeSet) SheetNote(stringResource(R.string.price_home_note))
+    // Home price and evcc count only at Home; without Home they count everywhere.
+    if (!homeSet) {
+        Spacer(Modifier.height(12.dp))
+        SheetCard { row { ListRow(Ic.home, stringResource(R.string.price_set_home)) { setHome() } } }
     }
 }
 
@@ -1321,7 +1418,5 @@ private fun EvccCard(vm: MainViewModel, s: app.plumen.data.AppSettings) {
         }
         Spacer(Modifier.height(10.dp))
         PButton(stringResource(R.string.evcc_test), Modifier.fillMaxWidth(), busy = testing) { test() }
-        Spacer(Modifier.height(8.dp))
-        Txt(stringResource(R.string.evcc_hint), size = 12, color = p.dim)
     }
 }

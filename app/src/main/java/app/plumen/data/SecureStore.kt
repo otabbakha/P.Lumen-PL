@@ -32,6 +32,8 @@ class SecureStore internal constructor(private val prefs: SharedPreferences) {
         const val TOKEN_EXPIRY = "token_expiry"
         const val ACCOUNT = "account"
         const val LOGIN_STATE = "login_state"
+        /** When the account was signed in (epoch seconds); missing for sign-ins from before this was stored. */
+        const val LOGIN_AT = "login_at"
         /** Brand and country the current tokens were issued for (their client id). */
         const val LOGIN_BRAND = "login_brand"
         const val LOGIN_COUNTRY = "login_country"

@@ -426,7 +426,7 @@ private fun TripRow(g: TripGroup, history: List<app.plumen.db.Trip>, onClick: ()
     val last = g.trips.last()
     val from by rememberPlace(g.first.startLat, g.first.startLon)
     val to by rememberPlace(last.endLat, last.endLon)
-    val eco = remember(g, history) { Stats.ecoPct(g, history) }
+    val vs = remember(g, history) { Stats.vsUsual(g, history) }
     val cons = g.kwhPer100?.let { Fmt.approx(g.kwhEstimated, Fmt.n(it, 1) + " kWh/100") } ?: g.lPer100?.let { Fmt.n(it, 1) + " L/100" }
     val none = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
     val time = Fmt.time(g.startTs)
@@ -452,15 +452,11 @@ private fun TripRow(g: TripGroup, history: List<app.plumen.db.Trip>, onClick: ()
                 Txt(cons, size = 12, color = p.muted, maxLines = 1)
                 Spacer(Modifier.width(10.dp))
             }
-            // [eco] counts savings as plus; here plus is what was used on top.
-            if (cons != null && eco != null) {
-                val usual = kotlin.math.abs(eco) < 5
-                Txt(
-                    if (usual) stringResource(R.string.as_usual) else stringResource(R.string.vs_usual, Fmt.signedPct(-eco)), size = 12,
-                    color = if (usual) p.muted else if (eco > 0) p.green else p.red, maxLines = 1, modifier = Modifier.weight(1f, fill = false),
-                )
-            }
-            if (category != null) Txt((if (cons != null && eco != null) " · " else "") + category, size = 12, color = p.muted, maxLines = 1)
+            if (cons != null && vs != null) Txt(
+                if (vs.usual) stringResource(R.string.as_usual) else stringResource(R.string.vs_usual, Fmt.signedPct(vs.pct)), size = 12,
+                color = vsColor(vs), maxLines = 1, modifier = Modifier.weight(1f, fill = false),
+            )
+            if (category != null) Txt((if (cons != null && vs != null) " · " else "") + category, size = 12, color = p.muted, maxLines = 1)
         }
     }
 }
@@ -504,7 +500,7 @@ private fun TripSheet(opened: TripGroup, history: List<app.plumen.db.Trip>, comp
             Spacer(Modifier.height(12.dp))
         }
         val speed = if (g.drivingSec > 0) g.distanceKm / (g.drivingSec / 3600.0) else null
-        val eco = Stats.ecoPct(g, comparable)
+        val vs = Stats.vsUsual(g, comparable)
         SheetCard {
             row { SheetLine(stringResource(R.string.distance), Fmt.km(g.distanceKm, 1), icon = Ic.route) }
             row { SheetLine(stringResource(R.string.duration), Fmt.duration(g.drivingSec), icon = Ic.clock) }
@@ -543,7 +539,7 @@ private fun TripSheet(opened: TripGroup, history: List<app.plumen.db.Trip>, comp
             } else if (level != null) row { SheetLine(stringResource(R.string.soc_title), level, icon = Ic.battery) }
             g.altDiff?.let { v -> row { SheetLine(stringResource(R.string.elevation), (if (v >= 0) "+" else "") + Fmt.n(v) + " m", icon = Ic.mountain) } }
             g.temp?.let { v -> row { SheetLine(stringResource(R.string.row_outside), Fmt.n(v) + " °C", icon = Ic.thermo) } }
-            eco?.let { e -> row { SheetLine(stringResource(R.string.efficiency), Fmt.signedPct(e), valueColor = if (e >= 0) p.green else p.red, icon = Ic.leaf) } }
+            vs?.let { v -> row { SheetLine(stringResource(R.string.efficiency), if (v.usual) stringResource(R.string.as_usual) else Fmt.signedPct(v.pct), valueColor = vsColor(v), icon = Ic.leaf) } }
             // Where the values come from: the stored answers for this trip.
             row {
                 val old = g.endTs < System.currentTimeMillis() / 1000 - app.plumen.domain.TripRawLog.KEEP_SEC
@@ -589,6 +585,10 @@ private fun TripSheet(opened: TripGroup, history: List<app.plumen.db.Trip>, comp
         }
     }
 }
+
+/** Less than usual green, more red, as usual grey. */
+@Composable
+private fun vsColor(v: Stats.VsUsual) = if (v.usual) P.c.muted else if (v.less) P.c.green else P.c.red
 
 /**
  * Google Maps route for a trip. Merged trips pass the end of every part but the last as a stop,
