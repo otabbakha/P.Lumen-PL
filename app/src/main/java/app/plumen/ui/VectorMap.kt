@@ -1,6 +1,8 @@
 package app.plumen.ui
 
+import android.content.ComponentCallbacks
 import android.content.Context
+import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.PointF
@@ -248,7 +250,13 @@ internal fun VectorMap(state: MapState, lines: List<MapLine>, pins: List<MapPin>
             }
             state.map = m
         }
-        onDispose { gone = true; state.map = null; state.style = null; view.onDestroy() }
+        // A map holds much memory: it gives some back when the phone runs short.
+        val memory = object : ComponentCallbacks {
+            override fun onConfigurationChanged(newConfig: Configuration) = Unit
+            @Deprecated("Deprecated in Java") override fun onLowMemory() = view.onLowMemory()
+        }
+        ctx.registerComponentCallbacks(memory)
+        onDispose { ctx.unregisterComponentCallbacks(memory); gone = true; state.map = null; state.style = null; view.onDestroy() }
     }
     // Leaving ends this one first: the map is stopped, then destroyed.
     val lifecycle = LocalLifecycleOwner.current.lifecycle

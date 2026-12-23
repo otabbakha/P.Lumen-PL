@@ -1,10 +1,10 @@
 package app.plumen.ui
 
-import app.plumen.ui.screens.REPORTS
+import app.plumen.R
 import app.plumen.ui.screens.SERVICES
-import app.plumen.ui.screens.missedMapNotice
+import app.plumen.ui.screens.TERMS_VERSION
+import app.plumen.ui.screens.termsNews
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -14,12 +14,14 @@ class TermsNoticeTest {
     @Test fun noticeBlocksExistInTheTerms() {
         val blocks = File("src/main/res/raw/legal.txt").readText().split("\n\n").map { it.trim() }
         assertEquals(1, blocks.count { it.startsWith(SERVICES) })
-        assertEquals(1, blocks.count { it.startsWith(REPORTS) })
     }
 
-    @Test fun mapNoticeOnlyForPeopleWhoHaveNotSeenIt() {
-        assertTrue(missedMapNotice(4))
-        assertTrue(missedMapNotice(5))
-        assertFalse(missedMapNotice(6))
+    /** Whoever is asked also reads why, and only what they have not seen. */
+    @Test fun noticeTellsOnlyWhatIsNew() {
+        assertEquals(listOf(R.string.terms_update_map, R.string.terms_update_body, R.string.terms_update_reports), termsNews(5))
+        assertEquals(listOf(R.string.terms_update_map, R.string.terms_update_reports), termsNews(6))
+        assertEquals(listOf(R.string.terms_update_map), termsNews(7))
+        assertTrue(termsNews(TERMS_VERSION - 1).isNotEmpty())
+        assertTrue(termsNews(TERMS_VERSION).isEmpty())
     }
 }

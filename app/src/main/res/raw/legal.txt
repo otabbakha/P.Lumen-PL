@@ -29,12 +29,12 @@ What stays on your phone: sign-in tokens, remote control PIN and one-time codes 
 
 Services the app contacts:
 - Stellantis (sign-in, vehicle data, remote control): your sign-in and the vehicle requests needed for these functions.
-- OpenFreeMap on tiles.openfreemap.org (all maps in the app): the map area shown and your IP address. The service runs on servers in Germany and Finland and is delivered through Cloudflare; by its own account it keeps no IP addresses, except in error logs for up to 7 days. Map parts already loaded are kept on your phone, up to 50 MB.
-- Nominatim, OpenStreetMap (place names): the start and end positions of your trips to look up place names, and your car's position when you save it as one of your places. Each position is looked up only once and then kept on your phone.
-+ Photon by komoot, OpenStreetMap search (only when you search a destination on the map): the text you type and the rough area around your car, to show nearby places first.
-+ OSRM route service of FOSSGIS on routing.openstreetmap.de (when you plan a route, and in the day plan of your trips only after you turned on "Show roads"): the start and destination positions, and your IP address. In the day plan each leg is asked only once and its route is then kept on your phone. FOSSGIS records requests in its server log.
-+ Overpass API, OpenStreetMap data, on overpass.private.coffee or, when it is busy, overpass-api.de (charging stations on the map, in Android Auto and in the route planner): your car's position for chargers nearby, or the planned route as points about every 3 km for chargers along it.
-+ Google: only when you confirm opening a shared short link (maps.app.goo.gl): the link and your IP address.
++ OpenFreeMap on tiles.openfreemap.org (all maps in the app): the map area shown and your IP address. The service runs on servers in Germany and Finland and is delivered through Cloudflare; by its own account it keeps no IP addresses, except in error logs for up to 7 days and, after a security incident, for up to 30 days. Map parts already loaded are kept on your phone, up to 50 MB.
+- Nominatim, OpenStreetMap (place names): the start and end positions of your trips, your car's position when you save it as one of your places, and the points you choose on a map. Each position is looked up only once and then kept on your phone.
+- Photon by komoot, OpenStreetMap search (only when you search a destination on the map): the text you type and the rough area around your car, to show nearby places first.
+- OSRM route service of FOSSGIS on routing.openstreetmap.de (when you plan a route, and in the day plan of your trips only after you turned on "Show roads"): the start and destination positions, and your IP address. In the day plan each leg is asked only once and its route is then kept on your phone. FOSSGIS records requests in its server log.
+- Overpass API, OpenStreetMap data, on overpass.private.coffee or, when it is busy, overpass-api.de (charging stations on the map, in Android Auto and in the route planner): your car's position for chargers nearby, or the planned route as points about every 3 km for chargers along it.
+- Google: only when you confirm opening a shared short link (maps.app.goo.gl): the link and your IP address.
 - Peugeot image server: the picture request for your car's model and colour.
 - Open-Meteo (weather, only when turned on): your car's position rounded to about 1 km, or the fixed place you chose.
 - aWATTar (only with dynamic pricing): no personal data, only the price request.

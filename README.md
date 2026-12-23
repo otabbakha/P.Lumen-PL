@@ -238,7 +238,7 @@ P.Lumen is built on these open-source libraries. Each keeps its own licence.
 | [Kotlin](https://kotlinlang.org), [kotlinx.coroutines](https://github.com/Kotlin/kotlinx.coroutines), [kotlinx.serialization](https://github.com/Kotlin/kotlinx.serialization) | Apache 2.0 |
 | [OkHttp](https://github.com/square/okhttp) | Apache 2.0 |
 | [Coil](https://github.com/coil-kt/coil) | Apache 2.0 |
-| [MapLibre Native](https://github.com/maplibre/maplibre-native) | BSD 2-Clause |
+| [MapLibre Native](https://github.com/maplibre/maplibre-native) | BSD 2-Clause ([NOTICE](app/src/main/assets/NOTICE.txt)) |
 | [Haze](https://github.com/chrisbanes/haze) | Apache 2.0 |
 | [Eclipse Paho MQTT client](https://github.com/eclipse/paho.mqtt.java) | EPL 2.0 / EDL 1.0 |
 
