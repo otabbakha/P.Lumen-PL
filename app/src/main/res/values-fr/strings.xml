@@ -323,11 +323,11 @@
     <string name="pic_charging">Recharge</string>
     <string name="pic_driving">Conduite</string>
     <string name="drive_image">Image en roulant</string>
-    <string name="drive_choose">De profil, les roues peuvent tourner. Sur les vues de biais, elles ne sont pas rondes : seules les lignes d\'air bougent.</string>
+    <string name="drive_choose">L\'air circule au-dessus de la voiture dans toutes les vues. De profil ou légèrement de face, les roues peuvent aussi tourner.</string>
     <string name="drive_wheels_turn">Les roues tournent</string>
-    <string name="drive_air_only">Lignes d\'air seules</string>
+    <string name="drive_air_only">Flux d\'air seul</string>
     <string name="pic_wheels_set">roues définies</string>
-    <string name="pic_air_only">lignes d\'air seules</string>
+    <string name="pic_air_only">flux d\'air seul</string>
     <string name="wheels">Roues</string>
     <string name="wheels_hint">Touchez une roue sur l\'image, ou maintenez le cadre et faites-le glisser dessus. La roue apparaît agrandie en dessous.</string>
     <string name="wheels_left">Roue gauche</string>

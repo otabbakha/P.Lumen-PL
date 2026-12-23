@@ -69,7 +69,7 @@ internal fun WheelEditor(url: String, saved: List<List<Spot>>, savedStill: Boole
         Spacer(Modifier.height(14.dp))
         // ---- overview; the wheels already turn, so an oval that does not fit is seen at once
         Box {
-            VehicleImage(url, null, driving = true, wheels = shown, turned = turned, onRatio = { ratio = it }, onBitmap = { picture = it })
+            VehicleImage(url, null, driving = true, air = false, wheels = shown, turned = turned, onRatio = { ratio = it }, onBitmap = { picture = it })
             if (turning) {
                 Canvas(Modifier.matchParentSize()) {
                     ovals.forEach { o -> if (o != null) drawPath(o.path(size, 1f), p.gold, style = Stroke(1.dp.toPx())) }
@@ -107,7 +107,7 @@ internal fun WheelEditor(url: String, saved: List<List<Spot>>, savedStill: Boole
                         }
                     }
                 },
-            ) { VehicleImage(url, null, driving = if (check) true else null, wheels = shown, turned = turned) }
+            ) { VehicleImage(url, null, driving = if (check) true else null, air = false, wheels = shown, turned = turned) }
         }
         Spacer(Modifier.height(6.dp))
         ToggleRow(stringResource(R.string.wheels_turned), checked = turned) { turned = it }

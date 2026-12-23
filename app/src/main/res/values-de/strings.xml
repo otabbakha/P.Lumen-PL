@@ -323,11 +323,11 @@
     <string name="pic_charging">Laden</string>
     <string name="pic_driving">Fahren</string>
     <string name="drive_image">Bild beim Fahren</string>
-    <string name="drive_choose">In der Seitenansicht können sich die Räder drehen. In schrägen Ansichten sind sie nicht rund, dort bewegen sich nur die Luftlinien.</string>
+    <string name="drive_choose">In jeder Ansicht strömt Luft über das Auto. Von der Seite oder leicht von vorn gesehen können sich auch die Räder drehen.</string>
     <string name="drive_wheels_turn">Räder drehen sich</string>
-    <string name="drive_air_only">Nur Luftlinien</string>
+    <string name="drive_air_only">Nur Luftströmung</string>
     <string name="pic_wheels_set">Räder gesetzt</string>
-    <string name="pic_air_only">nur Luftlinien</string>
+    <string name="pic_air_only">nur Luftströmung</string>
     <string name="wheels">Räder</string>
     <string name="wheels_hint">Tippe im Bild auf ein Rad oder halte den Rahmen gedrückt und ziehe ihn darauf. Darunter siehst du das Rad vergrößert.</string>
     <string name="wheels_left">Linkes Rad</string>

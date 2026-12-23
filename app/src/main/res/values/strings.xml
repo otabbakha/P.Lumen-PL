@@ -324,11 +324,11 @@
     <string name="pic_charging">Charging</string>
     <string name="pic_driving">Driving</string>
     <string name="drive_image">Image while driving</string>
-    <string name="drive_choose">Side views can turn the wheels. On angled views the wheels are not round, so only the air lines move.</string>
+    <string name="drive_choose">Air flows over the car in every view. Seen from the side or slightly from the front, the wheels can turn as well.</string>
     <string name="drive_wheels_turn">Wheels turn</string>
-    <string name="drive_air_only">Air lines only</string>
+    <string name="drive_air_only">Air flow only</string>
     <string name="pic_wheels_set">wheels set</string>
-    <string name="pic_air_only">air lines only</string>
+    <string name="pic_air_only">air flow only</string>
     <string name="wheels">Wheels</string>
     <string name="wheels_hint">Tap a wheel in the picture, or hold and drag the frame onto it. The wheel appears enlarged below.</string>
     <string name="wheels_left">Left wheel</string>
