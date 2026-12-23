@@ -120,7 +120,7 @@ Mark the charge flap once in the setup assistant with 4 to 8 points. P.Lumen the
 
 **Android Auto**
 
-> **Known issue:** newer versions of Android Auto may not show P.Lumen at all, even with unknown sources allowed, because it isn't installed from Google Play. We're looking into it.
+> **Known issue:** Android Auto shows P.Lumen in the car only when the app was installed from Google Play, and it isn't there yet. The *Unknown sources* setting doesn't change that. We're working on it.
 
 - Battery, range, time to your charge limit and outside temperature on your car's screen
 - Start climate or charging from the car, with a confirmation first (on by default)

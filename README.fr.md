@@ -120,7 +120,7 @@ Marquez une seule fois la trappe de recharge dans l'assistant de configuration, 
 
 **Android Auto**
 
-> **Problème connu :** les versions récentes d'Android Auto peuvent ne pas afficher P.Lumen du tout, même avec les sources inconnues autorisées, car l'appli n'est pas installée depuis Google Play. Nous y travaillons.
+> **Problème connu :** Android Auto n'affiche P.Lumen dans la voiture que si l'appli a été installée depuis Google Play, et elle n'y est pas encore. Le réglage *Sources inconnues* n'y change rien. Nous y travaillons.
 
 - Batterie, autonomie, temps restant jusqu'à la limite de charge et température extérieure sur l'écran de votre voiture
 - Lancer la clim ou la recharge depuis la voiture, avec confirmation (activée par défaut)

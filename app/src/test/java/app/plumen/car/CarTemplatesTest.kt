@@ -1,12 +1,11 @@
 package app.plumen.car
 
 import android.app.Application
+import androidx.car.app.CarAppPermission
 import androidx.car.app.model.Action
 import androidx.car.app.model.ActionStrip
-import androidx.car.app.model.ItemList
 import androidx.car.app.model.Pane
 import androidx.car.app.model.PaneTemplate
-import androidx.car.app.model.PlaceListMapTemplate
 import androidx.car.app.model.Row
 import androidx.car.app.testing.TestCarContext
 import org.junit.Assert.assertEquals
@@ -41,8 +40,6 @@ class CarTemplatesTest {
 
     /** Throws a SecurityException without the permission in the manifest. */
     @Test fun theMapListIsAllowed() {
-        PlaceListMapTemplate.Builder().setTitle("Chargers").setHeaderAction(Action.BACK)
-            .setItemList(ItemList.Builder().setNoItemsMessage("None").build()).build()
-            .checkPermissions(ctx)
+        CarAppPermission.checkHasLibraryPermission(ctx, CarAppPermission.MAP_TEMPLATES)
     }
 }
