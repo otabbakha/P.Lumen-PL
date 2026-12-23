@@ -7,7 +7,7 @@
 <p align="center"><a href="README.md">English</a> · <a href="README.de.md">Deutsch</a> · <b>Français</b></p>
 
 <p align="center">
-  <b>Une appli Android gratuite, open source et non officielle pour les voitures Peugeot</b><br>
+  <b>Une appli Android open source et non officielle pour les voitures Peugeot</b><br>
   Électrique, hybride rechargeable, hybride léger et thermique.<br>
   Citroën, DS, Opel et Vauxhall : testeurs recherchés.
 </p>
@@ -197,7 +197,7 @@ Vous avez trouvé un bug ? Appuyez sur *Réglages → À propos → Signaler un
 
 ## Soutenir le projet
 
-P.Lumen est gratuite. Si elle vous plaît, vous pouvez m'offrir un café sur [Ko-fi](https://ko-fi.com/omartabbakha), ou appuyer sur *Soutenir le projet* en bas des Réglages dans l'appli. Chaque café m'aide à faire vivre l'appli.
+Si P.Lumen vous plaît, vous pouvez m'offrir un café sur [Ko-fi](https://ko-fi.com/omartabbakha), ou appuyer sur *Soutenir le projet* en bas des Réglages dans l'appli. Chaque café m'aide à faire vivre l'appli.
 
 ## Versions bêta
 

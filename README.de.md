@@ -7,7 +7,7 @@
 <p align="center"><a href="README.md">English</a> · <b>Deutsch</b> · <a href="README.fr.md">Français</a></p>
 
 <p align="center">
-  <b>Eine kostenlose, quelloffene und inoffizielle App für Peugeot-Fahrzeuge auf Android</b><br>
+  <b>Eine quelloffene, inoffizielle App für Peugeot-Fahrzeuge auf Android</b><br>
   Elektro, Plug-in-Hybrid, Mild-Hybrid und Verbrenner.<br>
   Citroën, DS, Opel und Vauxhall: Tester gesucht.
 </p>
@@ -197,7 +197,7 @@ Einen Fehler gefunden? Tippe in der App auf *Einstellungen → Über → Fehler 
 
 ## Das Projekt unterstützen
 
-P.Lumen ist kostenlos. Wenn dir die App gefällt, kannst du mir auf [Ko-fi](https://ko-fi.com/omartabbakha) einen Kaffee spendieren oder in der App unten in den Einstellungen auf *Projekt unterstützen* tippen. Jeder Kaffee hilft mir, die App weiterzuentwickeln.
+Wenn dir P.Lumen gefällt, kannst du mir auf [Ko-fi](https://ko-fi.com/omartabbakha) einen Kaffee spendieren oder in der App unten in den Einstellungen auf *Projekt unterstützen* tippen. Jeder Kaffee hilft mir, die App weiterzuentwickeln.
 
 ## Beta-Versionen
 
