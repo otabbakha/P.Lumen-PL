@@ -115,4 +115,11 @@ class PicturesTest {
     @Test fun theAddressOfStoredPicturesDoesNotChange() {
         assertEquals("https://visuel3d.example/V3DImage.ashx?client=x&view=1&format=png", carPictureUrl("https://visuel3d.example/V3DImage.ashx?client=x&amp;format=jpg&view=1"))
     }
+
+    /** The map library asks for the phone's position; the app must not. */
+    @Test fun theAppNeverAsksForTheLocation() {
+        val asked = ctx.packageManager.getPackageInfo(ctx.packageName, android.content.pm.PackageManager.GET_PERMISSIONS).requestedPermissions.orEmpty()
+        assertTrue(android.Manifest.permission.INTERNET in asked)
+        assertTrue(asked.none { "LOCATION" in it || "WIFI" in it })
+    }
 }
