@@ -107,6 +107,9 @@ private fun export(lines: List<LogLine>, location: Boolean): String = buildStrin
     }
 }.let { Redact.text(it, location) }
 
+/** The whole log for a problem report: always without VIN, account and location. */
+internal fun logReport(ctx: Context): String = export(AppLog.read().map { line(ctx, it) }, location = false)
+
 /** The hidden app log over the whole screen, above the bottom bar (see MainViewModel.appLog). */
 @Composable
 fun AppLogPage(vm: MainViewModel, modifier: Modifier) {

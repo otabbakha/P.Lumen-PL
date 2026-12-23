@@ -1266,22 +1266,19 @@ private fun AboutPage(vm: MainViewModel) {
     UpdatesPage(vm)
     Spacer(Modifier.height(20.dp))
     SectionLabel(stringResource(R.string.set_support))
-    val ctxR = LocalContext.current
     var legal by remember { mutableStateOf(false) }
+    var report by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     // The report lists the car's contract services (which remote functions it has); read them once here.
     LaunchedEffect(Unit) { if (!vm.repo.demo) vm.repo.rightsIfStale() }
     Card(padding = 8.dp) {
         ListRow(Ic.bug, stringResource(R.string.report_problem), sub = stringResource(R.string.report_problem_sub)) {
-            val text = vm.problemReport()
-            val send = Intent(Intent.ACTION_SEND).setType("text/plain")
-                .putExtra(Intent.EXTRA_SUBJECT, "P.Lumen " + BuildConfig.VERSION_NAME + " – problem report")
-                .putExtra(Intent.EXTRA_TEXT, text)
-            runCatching { ctxR.startActivity(Intent.createChooser(send, ctxR.getString(R.string.report_problem))) }
+            report = true
         }
         Divider()
         ListRow(Ic.doc, stringResource(R.string.terms_title)) { legal = true }
     }
     if (legal) LegalSheet { legal = false }
+    if (report) ReportSheet(vm) { report = false }
 }
 
 private fun num(v: String): Double? = v.trim().replace(',', '.').toDoubleOrNull()?.takeIf { it >= 0 }
