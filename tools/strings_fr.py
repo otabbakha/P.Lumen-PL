@@ -329,6 +329,7 @@ FR = {
 'pic_air_only': "flux d'air seul",
 'wheels': 'Roues',
 'wheels_hint': "Touchez une roue sur l'image, ou maintenez le cadre et faites-le glisser dessus. La roue apparaît agrandie en dessous.",
+'wheels_search': 'Recherche des roues…',
 'wheels_left': 'Roue gauche',
 'wheels_right': 'Roue droite',
 'wheels_point_n': 'Touchez le point %1$d sur le bord de la jante, pas du pneu (au moins 4)',

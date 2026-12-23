@@ -46,10 +46,12 @@ internal fun WheelEditor(url: String, saved: List<List<Spot>>, savedStill: Boole
     var turned by remember(url) { mutableStateOf(savedTurned) }
     var ratio by remember(url) { mutableFloatStateOf(2.2f) }
     var picture by remember(url) { mutableStateOf<Bitmap?>(null) }
+    var searching by remember(url) { mutableStateOf(false) }
     LaunchedEffect(picture) {
         val b = picture ?: return@LaunchedEffect
         if (rims.any { it.isNotEmpty() }) return@LaunchedEffect
-        val found = withContext(Dispatchers.Default) { b.pixels(MEASURE_PX) { px, w, h -> CarSide.wheels(px, w, h) } }
+        searching = true
+        val found = try { withContext(Dispatchers.Default) { b.pixels(MEASURE_PX) { px, w, h -> CarSide.wheels(px, w, h) } } } finally { searching = false }
         if (rims.any { it.isNotEmpty() }) return@LaunchedEffect
         // Rather no turning wheels than wrong ones; they can still be marked by hand.
         if (found == null) { turning = false; return@LaunchedEffect }
@@ -89,6 +91,7 @@ internal fun WheelEditor(url: String, saved: List<List<Spot>>, savedStill: Boole
             Spacer(Modifier.height(10.dp))
             val hint = when {
                 check -> stringResource(R.string.flap_check)
+                searching && pts.isEmpty() -> stringResource(R.string.wheels_search)
                 pts.size < Wheel.MIN_SPOTS -> stringResource(R.string.wheels_point_n, pts.size + 1)
                 ovals[sel] == null -> stringResource(R.string.wheels_no_oval)
                 pts.size < Wheel.MAX_SPOTS -> stringResource(R.string.wheels_more, pts.size)

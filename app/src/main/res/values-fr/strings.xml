@@ -330,6 +330,7 @@
     <string name="pic_air_only">flux d\'air seul</string>
     <string name="wheels">Roues</string>
     <string name="wheels_hint">Touchez une roue sur l\'image, ou maintenez le cadre et faites-le glisser dessus. La roue apparaît agrandie en dessous.</string>
+    <string name="wheels_search">Recherche des roues…</string>
     <string name="wheels_left">Roue gauche</string>
     <string name="wheels_right">Roue droite</string>
     <string name="wheels_point_n">Touchez le point %1$d sur le bord de la jante, pas du pneu (au moins 4)</string>

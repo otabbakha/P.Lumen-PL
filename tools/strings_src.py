@@ -338,6 +338,7 @@ S = {
 "pic_air_only": ("air flow only", "nur Luftströmung"),
 "wheels": ("Wheels", "Räder"),
 "wheels_hint": ("Tap a wheel in the picture, or hold and drag the frame onto it. The wheel appears enlarged below.", "Tippe im Bild auf ein Rad oder halte den Rahmen gedrückt und ziehe ihn darauf. Darunter siehst du das Rad vergrößert."),
+"wheels_search": ("Looking for the wheels…", "Räder werden gesucht…"),
 "wheels_left": ("Left wheel", "Linkes Rad"),
 "wheels_right": ("Right wheel", "Rechtes Rad"),
 "wheels_point_n": ("Tap point %1$d on the edge of the rim, not of the tyre (at least 4)", "Tippe Punkt %1$d am Rand der Felge an, nicht am Reifen (mindestens 4)"),

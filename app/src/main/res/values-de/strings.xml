@@ -330,6 +330,7 @@
     <string name="pic_air_only">nur Luftströmung</string>
     <string name="wheels">Räder</string>
     <string name="wheels_hint">Tippe im Bild auf ein Rad oder halte den Rahmen gedrückt und ziehe ihn darauf. Darunter siehst du das Rad vergrößert.</string>
+    <string name="wheels_search">Räder werden gesucht…</string>
     <string name="wheels_left">Linkes Rad</string>
     <string name="wheels_right">Rechtes Rad</string>
     <string name="wheels_point_n">Tippe Punkt %1$d am Rand der Felge an, nicht am Reifen (mindestens 4)</string>

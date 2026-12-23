@@ -331,6 +331,7 @@
     <string name="pic_air_only">air flow only</string>
     <string name="wheels">Wheels</string>
     <string name="wheels_hint">Tap a wheel in the picture, or hold and drag the frame onto it. The wheel appears enlarged below.</string>
+    <string name="wheels_search">Looking for the wheels…</string>
     <string name="wheels_left">Left wheel</string>
     <string name="wheels_right">Right wheel</string>
     <string name="wheels_point_n">Tap point %1$d on the edge of the rim, not of the tyre (at least 4)</string>
