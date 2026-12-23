@@ -461,6 +461,7 @@
     <string name="widget_small_desc">Akku, Reichweite und Balken</string>
     <string name="widget_large_desc">Status, Ladeende, Knöpfe für Klima und Laden</string>
     <string name="support">Projekt unterstützen</string>
+    <string name="support_sub">Kostenlos und werbefrei · Kaffee spendieren</string>
     <string name="support_text">P.Lumen ist kostenlos und werbefrei. Wenn dir die App gefällt, freue ich mich über einen Kaffee.</string>
     <string name="support_button">Kaffee spendieren</string>
     <string name="report_problem">Fehler melden</string>
@@ -721,7 +722,7 @@
     <string name="set_connection_sub">Fernsteuerung: %1$s</string>
     <string name="set_security_backup">Sicherheit und Sicherung</string>
     <string name="set_app_sub">Sprache, Design, Android Auto</string>
-    <string name="set_about_sub">Version, Updates, Support</string>
+    <string name="set_about_sub">Version, Updates</string>
     <string name="set_support">Support</string>
     <string name="set_advanced">Erweitert</string>
     <string name="set_advanced_sub">Energie, Cloud-Daten, Demo</string>

@@ -20,6 +20,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -49,6 +51,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -299,6 +302,37 @@ private fun SettingsMenu(vm: MainViewModel, navigate: (SettingsPage) -> Unit) {
     Card(padding = 8.dp) {
         ListRow(Ic.wrench, stringResource(R.string.set_advanced), sub = stringResource(R.string.set_advanced_sub)) { navigate(SettingsPage.ADVANCED) }
     }
+    if (BuildConfig.DONATE_URL.isNotEmpty()) {
+        Spacer(Modifier.height(12.dp))
+        SupportCard()
+    }
+}
+
+/** The last card of the settings. It only opens the sheet; the donation page opens from the button in there. */
+@Composable
+private fun SupportCard() {
+    val p = P.c
+    var open by remember { mutableStateOf(false) }
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    Card(
+        Modifier.clickable(interaction, indication = null, role = Role.Button) { open = true },
+        padding = 14.dp, borderColor = if (pressed) p.silver else p.border.copy(alpha = 0.6f),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(40.dp).border(1.5.dp, p.active, RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
+                Icon(Ic.heart, null, tint = p.active, modifier = Modifier.size(20.dp))
+            }
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f)) {
+                Txt(stringResource(R.string.support), size = 15, weight = FontWeight.SemiBold)
+                Txt(stringResource(R.string.support_sub), size = 12, color = p.muted)
+            }
+            Spacer(Modifier.width(6.dp))
+            Icon(Ic.chevron, null, tint = p.dim, modifier = Modifier.size(18.dp))
+        }
+    }
+    if (open) SupportSheet { open = false }
 }
 
 @Composable
@@ -1216,7 +1250,6 @@ private fun AboutPage(vm: MainViewModel) {
     Spacer(Modifier.height(20.dp))
     SectionLabel(stringResource(R.string.set_support))
     val ctxR = LocalContext.current
-    var support by remember { mutableStateOf(false) }
     var legal by remember { mutableStateOf(false) }
     // The report lists the car's contract services (which remote functions it has); read them once here.
     LaunchedEffect(Unit) { if (!vm.repo.demo) vm.repo.rightsIfStale() }
@@ -1228,14 +1261,9 @@ private fun AboutPage(vm: MainViewModel) {
                 .putExtra(Intent.EXTRA_TEXT, text)
             runCatching { ctxR.startActivity(Intent.createChooser(send, ctxR.getString(R.string.report_problem))) }
         }
-        if (BuildConfig.DONATE_URL.isNotEmpty()) {
-            Divider()
-            ListRow(Ic.heart, stringResource(R.string.support)) { support = true }
-        }
         Divider()
         ListRow(Ic.doc, stringResource(R.string.terms_title)) { legal = true }
     }
-    if (support) SupportSheet { support = false }
     if (legal) LegalSheet { legal = false }
 }
 

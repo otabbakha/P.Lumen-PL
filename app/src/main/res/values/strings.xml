@@ -462,6 +462,7 @@
     <string name="widget_small_desc">Battery, range and level bar</string>
     <string name="widget_large_desc">Status, charge end time, climate and charging buttons</string>
     <string name="support">Support the project</string>
+    <string name="support_sub">Free and ad-free · buy me a coffee</string>
     <string name="support_text">P.Lumen is free and ad-free. If you enjoy it, a coffee is always appreciated.</string>
     <string name="support_button">Buy me a coffee</string>
     <string name="report_problem">Report a problem</string>
@@ -722,7 +723,7 @@
     <string name="set_connection_sub">Remote control: %1$s</string>
     <string name="set_security_backup">Security and backup</string>
     <string name="set_app_sub">Language, design, Android Auto</string>
-    <string name="set_about_sub">Version, updates, support</string>
+    <string name="set_about_sub">Version, updates</string>
     <string name="set_support">Support</string>
     <string name="set_advanced">Advanced</string>
     <string name="set_advanced_sub">Energy, cloud data, demo</string>
