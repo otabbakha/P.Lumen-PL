@@ -4,8 +4,6 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Paint
-import android.graphics.drawable.BitmapDrawable
-import android.graphics.drawable.Drawable
 import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -32,7 +30,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -49,7 +46,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.plumen.R
 import app.plumen.api.Http
@@ -68,7 +64,6 @@ import app.plumen.route.Routing
 import app.plumen.ui.BottomBarHeight
 import app.plumen.ui.Card
 import app.plumen.ui.Chip
-import app.plumen.ui.DARK_TILES
 import app.plumen.ui.Divider
 import app.plumen.ui.DotSpinner
 import app.plumen.ui.Field
@@ -77,6 +72,9 @@ import app.plumen.ui.Found
 import app.plumen.ui.Ic
 import app.plumen.ui.ListRow
 import app.plumen.ui.MainViewModel
+import app.plumen.ui.MapLine
+import app.plumen.ui.MapPin
+import app.plumen.ui.MapPoint
 import app.plumen.ui.P
 import app.plumen.ui.PButton
 import app.plumen.ui.PlaceSearch
@@ -88,17 +86,12 @@ import app.plumen.ui.SheetLine
 import app.plumen.ui.StatTile
 import app.plumen.ui.StepSlider
 import app.plumen.ui.Txt
-import app.plumen.ui.setUpOsm
+import app.plumen.ui.VectorMap
+import app.plumen.ui.mapBitmap
+import app.plumen.ui.rememberMapState
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import org.osmdroid.tileprovider.tilesource.TileSourceFactory
-import org.osmdroid.util.BoundingBox
-import org.osmdroid.util.GeoPoint
-import org.osmdroid.views.CustomZoomButtonsController
-import org.osmdroid.views.MapView
-import org.osmdroid.views.overlay.Marker
-import org.osmdroid.views.overlay.Polyline
 
 /**
  * Map tab: OpenStreetMap over the whole screen with the car, fast chargers nearby and a route
@@ -206,16 +199,16 @@ fun MapScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.flow
     val navigate: (Double, Double, String) -> Unit = { la, lo, name -> openNav(ctx, la, lo, name, settings.navApp) }
 
     Box(Modifier.fillMaxSize().background(p.background)) {
-        OsmMap(
+        CarMap(
             again = again,
-            car = if (lat != null && lon != null) GeoPoint(lat, lon) else null,
+            car = if (lat != null && lon != null) MapPoint(lat, lon) else null,
             chargers = if (planned == null) nearby.orEmpty() else emptyList(),
             planned = planned,
             onCharger = { c -> navigate(c.lat, c.lon, c.name) },
             onStop = { i -> stopOpen = i },
-            dropped = dropped?.let { GeoPoint(it.lat, it.lon) },
+            dropped = dropped?.let { MapPoint(it.lat, it.lon) },
             onLongPress = { g ->
-                dropped = DroppedPin(g.latitude, g.longitude, null, shared = false); shareFailed = false
+                dropped = DroppedPin(g.lat, g.lon, null, shared = false); shareFailed = false
                 if (showTip) { showTip = false; tipPrefs.edit().putBoolean("tip_drop_pin", true).apply() }
             },
             modifier = Modifier.fillMaxSize(),
@@ -652,86 +645,59 @@ private fun StopSheet(pl: Planned, index: Int, onDismiss: () -> Unit, onPick: (C
     }
 }
 
-/** The osmdroid map with car, chargers, route, numbered stops and destination. */
+/** The map with car, chargers, route, numbered stops and destination. */
 @Composable
-private fun OsmMap(
-    again: kotlinx.coroutines.flow.Flow<*>, car: GeoPoint?, chargers: List<Charger>, planned: Planned?,
+private fun CarMap(
+    again: kotlinx.coroutines.flow.Flow<*>, car: MapPoint?, chargers: List<Charger>, planned: Planned?,
     onCharger: (Charger) -> Unit, onStop: (Int) -> Unit,
-    dropped: GeoPoint?, onLongPress: (GeoPoint) -> Unit, modifier: Modifier,
+    dropped: MapPoint?, onLongPress: (MapPoint) -> Unit, modifier: Modifier,
 ) {
     val p = P.c
     val ctx = LocalContext.current
-    val map = remember {
-        setUpOsm(ctx)
-        MapView(ctx).apply {
-            setTileSource(TileSourceFactory.MAPNIK)
-            setMultiTouchControls(true)
-            zoomController.setVisibility(CustomZoomButtonsController.Visibility.NEVER)
-            isTilesScaledToDpi = true
-            minZoomLevel = 3.0; maxZoomLevel = 19.0
-            controller.setZoom(12.0)
-        }
-    }
-    DisposableEffect(map) { onDispose { map.onDetach() } }
+    val map = rememberMapState()
     // Centre on the car once it is known; fit the whole route once for each planning run, not again when the stops arrive.
     var centred by remember { mutableStateOf(false) }
-    LaunchedEffect(car, centred) { if (car != null && !centred) { map.controller.setCenter(car); map.controller.setZoom(13.0); centred = true } }
+    LaunchedEffect(car, centred, map.ready) { if (map.ready && car != null && !centred) { map.show(car, 12.0); centred = true } }
     // Map tab tapped again: back to the car, a planned route stays.
     val carNow = androidx.compose.runtime.rememberUpdatedState(car)
     val still = app.plumen.ui.rememberAnimationsOff()
     LaunchedEffect(again, still) {
-        again.collect { carNow.value?.let { c -> if (still) map.controller.setCenter(c) else map.controller.animateTo(c) } }
+        again.collect { carNow.value?.let { map.show(it, animate = !still) } }
     }
-    LaunchedEffect(planned?.run) {
-        val pts = planned?.plan?.road?.points ?: return@LaunchedEffect
-        val box = BoundingBox.fromGeoPointsSafe(pts.map { GeoPoint(it.lat, it.lon) }).increaseByScale(1.25f)
-        map.post { map.zoomToBoundingBox(box, true, (90 * ctx.resources.displayMetrics.density).toInt()) }
+    LaunchedEffect(planned?.run, map.ready) {
+        val road = planned?.plan?.road?.points?.takeIf { map.ready } ?: return@LaunchedEffect
+        val edge = (map.density * 90).toInt()
+        map.fit(road.map { MapPoint(it.lat, it.lon) }, minOf(edge, map.size.width / 4), minOf(edge * 2, map.size.height / 4), animate = !still)
     }
-    val d = ctx.resources.displayMetrics.density
+    // A long press anywhere drops a pin; the map moves so that it is in view.
+    LaunchedEffect(dropped, map.ready) { if (map.ready) dropped?.let { map.show(it, animate = !still) } }
     val ring = p.active.toArgb(); val silver = p.silver.toArgb(); val gold = p.gold.toArgb()
     val paper = p.card.toArgb(); val ink = p.text.toArgb()
-    // A long press anywhere drops a pin; the map is shown so the pin is in view.
-    val press = androidx.compose.runtime.rememberUpdatedState(onLongPress)
-    val events = remember {
-        org.osmdroid.views.overlay.MapEventsOverlay(object : org.osmdroid.events.MapEventsReceiver {
-            override fun singleTapConfirmedHelper(p: GeoPoint?) = false
-            override fun longPressHelper(p: GeoPoint?): Boolean { p?.let { press.value(it) }; return p != null }
-        })
-    }
-    LaunchedEffect(dropped) { dropped?.let { map.controller.animateTo(it) } }
     val pinDark = Color(0xFF121418).toArgb()
-    AndroidView({ map }, modifier) { m ->
-        m.overlayManager.tilesOverlay.setColorFilter(if (p.dark) DARK_TILES else null)
-        m.overlays.clear()
-        m.overlays.add(events)
-        val plan = planned?.plan
-        if (plan != null) {
-            m.overlays.add(Polyline(m).apply {
-                setPoints(plan.road.points.map { GeoPoint(it.lat, it.lon) })
-                outlinePaint.color = ring
-                outlinePaint.strokeWidth = 5f * d
-                outlinePaint.strokeCap = Paint.Cap.ROUND
-                setOnClickListener { _, _, _ -> false }
-            })
-            plan.stops.forEachIndexed { i, st ->
-                m.overlays.add(marker(m, GeoPoint(st.at.charger.lat, st.at.charger.lon), pin(ctx, paper, ring, ring, null, "${i + 1}")) { onStop(i) })
+    val plan = planned?.plan
+    val lines = remember(plan, ring) { listOfNotNull(plan?.let { MapLine(it.road.points.map { at -> MapPoint(at.lat, at.lon) }, ring, 5f) }) }
+    // Later ones lie on top. The colours are part of the names: another theme needs new pictures.
+    val stop = androidx.compose.runtime.rememberUpdatedState(onStop)
+    val charger = androidx.compose.runtime.rememberUpdatedState(onCharger)
+    val pins = remember(plan, chargers, car, dropped, ring, silver, gold, paper, ink) {
+        val look = "$ring.$silver.$gold.$paper.$ink"
+        val pictures = mutableMapOf<String, Bitmap>()
+        fun pin(at: MapPoint, name: String, y: Float = 0.5f, onClick: (() -> Unit)? = null, draw: () -> Bitmap) =
+            MapPin(at, "$name.$look", pictures.getOrPut(name, draw), y = y, onClick = onClick)
+        buildList {
+            plan?.stops?.forEachIndexed { i, st ->
+                add(pin(MapPoint(st.at.charger.lat, st.at.charger.lon), "stop${i + 1}", onClick = { stop.value(i) }) { pin(ctx, paper, ring, ring, null, "${i + 1}") })
             }
-            val end = plan.road.points.last()
-            m.overlays.add(marker(m, GeoPoint(end.lat, end.lon), pin(ctx, ink, paper, paper, FLAG, null)) { })
+            plan?.road?.points?.lastOrNull()?.let { add(pin(MapPoint(it.lat, it.lon), "end") { pin(ctx, ink, paper, paper, FLAG, null) }) }
+            chargers.forEach { c ->
+                val col = if (c.preferred) ring else silver
+                add(pin(MapPoint(c.lat, c.lon), if (c.preferred) "preferred" else "charger", onClick = { charger.value(c) }) { pin(ctx, paper, col, col, BOLT, null) })
+            }
+            if (car != null) add(pin(car, "car") { carDot(ctx, gold, paper) })
+            if (dropped != null) add(pin(dropped, "dropped", y = DROP_TIP) { dropPin(ctx, gold, pinDark) })
         }
-        chargers.forEach { c ->
-            val col = if (c.preferred) ring else silver
-            m.overlays.add(marker(m, GeoPoint(c.lat, c.lon), pin(ctx, paper, col, col, BOLT, null)) { onCharger(c) })
-        }
-        if (car != null) m.overlays.add(marker(m, car, carDot(ctx, gold, paper)) { })
-        if (dropped != null) m.overlays.add(Marker(m).apply {
-            position = dropped; icon = dropPin(ctx, gold, pinDark)
-            setAnchor(Marker.ANCHOR_CENTER, DROP_TIP)
-            setInfoWindow(null)
-            setOnMarkerClickListener { _, _ -> true }
-        })
-        m.invalidate()
     }
+    VectorMap(map, lines, pins, modifier, onLongPress = onLongPress)
 }
 
 private const val BOLT = "M13 2L4 14h7l-1 8 9-12h-7z"
@@ -740,13 +706,9 @@ private const val BOLT = "M13 2L4 14h7l-1 8 9-12h-7z"
 internal const val DROP_TIP = 12f / 13f
 
 /** Gold teardrop pin with a dark dot, as in the map tab icon. */
-internal fun dropPin(ctx: Context, gold: Int, dot: Int): Drawable {
-    val d = ctx.resources.displayMetrics.density
-    val w = (30 * d).toInt(); val h = (w * 13f / 9f).toInt()
-    val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-    val c = android.graphics.Canvas(bmp)
+internal fun dropPin(ctx: Context, gold: Int, dot: Int): Bitmap = mapBitmap(ctx, 30f, 30f * 13f / 9f) { c ->
     // Path box: x 7.8..16.2, y 3.5..14.5; drawn into x 7.5..16.5, y 2.5..15.5 (with stroke room).
-    val sc = w / 9f
+    val sc = c.width / 9f
     c.scale(sc, sc); c.translate(-7.5f, -2.5f)
     val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     val pth = androidx.core.graphics.PathParser.createPathFromPathData(Ic.DROP_PIN)
@@ -754,24 +716,13 @@ internal fun dropPin(ctx: Context, gold: Int, dot: Int): Drawable {
     paint.style = Paint.Style.STROKE; paint.strokeWidth = 0.6f; paint.color = dot; paint.strokeJoin = Paint.Join.ROUND
     c.drawPath(pth, paint)
     paint.style = Paint.Style.FILL; c.drawCircle(12f, 7.6f, 1.6f, paint)
-    return BitmapDrawable(ctx.resources, bmp)
 }
 private const val FLAG = "M5 21V4M5 4h11l-2 4 2 4H5"
 
-private fun marker(m: MapView, at: GeoPoint, icon: Drawable, onClick: () -> Unit) = Marker(m).apply {
-    position = at; this.icon = icon
-    setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
-    setInfoWindow(null)
-    setOnMarkerClickListener { _, _ -> onClick(); true }
-}
-
 /** Round pin: [fill] inside, [ringColor] border, and either a line icon ([path], 24-unit) or a number in [glyph] colour. */
-private fun pin(ctx: Context, fill: Int, ringColor: Int, glyph: Int, path: String?, text: String?): Drawable {
+private fun pin(ctx: Context, fill: Int, ringColor: Int, glyph: Int, path: String?, text: String?): Bitmap = mapBitmap(ctx, 30f, 30f) { c ->
     val d = ctx.resources.displayMetrics.density
-    val size = (30 * d).toInt()
-    val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
-    val c = android.graphics.Canvas(bmp)
-    val r = size / 2f
+    val r = c.width / 2f
     val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     paint.color = fill; c.drawCircle(r, r, r - d, paint)
     paint.style = Paint.Style.STROKE; paint.strokeWidth = 2 * d; paint.color = ringColor
@@ -790,21 +741,16 @@ private fun pin(ctx: Context, fill: Int, ringColor: Int, glyph: Int, path: Strin
         }
         c.drawText(text, r, r - (tp.descent() + tp.ascent()) / 2, tp)
     }
-    return BitmapDrawable(ctx.resources, bmp)
 }
 
 /** The car: a gold dot with a soft halo. */
-private fun carDot(ctx: Context, gold: Int, paper: Int): Drawable {
+private fun carDot(ctx: Context, gold: Int, paper: Int): Bitmap = mapBitmap(ctx, 34f, 34f) { c ->
     val d = ctx.resources.displayMetrics.density
-    val size = (34 * d).toInt()
-    val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
-    val c = android.graphics.Canvas(bmp)
-    val r = size / 2f
+    val r = c.width / 2f
     val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     paint.color = gold; paint.alpha = 60; c.drawCircle(r, r, r, paint)
     paint.alpha = 255; paint.color = paper; c.drawCircle(r, r, 9 * d, paint)
     paint.color = gold; c.drawCircle(r, r, 7 * d, paint)
-    return BitmapDrawable(ctx.resources, bmp)
 }
 
 /** Hands a place to the navigation app chosen in the settings, else to any app that opens "geo:" links. */

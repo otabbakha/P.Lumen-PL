@@ -72,14 +72,4 @@ class PlannedTest {
         assertEquals(900.0, r.plan.distanceKm, 0.01)
         assertEquals(80.0, r.plan.arriveSoc, 0.01)
     }
-
-    @Test fun darkMapKeepsWoodsGreenAndWaterBlue() {
-        fun dark(r: Int, g: Int, b: Int) = List(3) { i -> DARK_MATRIX.let { m -> m[i * 5] * r + m[i * 5 + 1] * g + m[i * 5 + 2] * b + m[i * 5 + 4] } }
-        val (wr, wg, wb) = dark(173, 209, 158)
-        assertTrue(wg > wr && wg > wb)
-        val (sr, sg, sb) = dark(170, 211, 223)
-        assertTrue(sb > sg && sg > sr)
-        // Names stay light, the ground stays dark.
-        assertTrue(dark(0, 0, 0).all { it > 200 }); assertTrue(dark(242, 239, 233).all { it < 60 })
-    }
 }

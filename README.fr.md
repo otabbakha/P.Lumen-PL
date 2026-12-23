@@ -240,13 +240,13 @@ P.Lumen s'appuie sur ces bibliothèques open source. Chacune conserve sa propre 
 | [Kotlin](https://kotlinlang.org), [kotlinx.coroutines](https://github.com/Kotlin/kotlinx.coroutines), [kotlinx.serialization](https://github.com/Kotlin/kotlinx.serialization) | Apache 2.0 |
 | [OkHttp](https://github.com/square/okhttp) | Apache 2.0 |
 | [Coil](https://github.com/coil-kt/coil) | Apache 2.0 |
-| [osmdroid](https://github.com/osmdroid/osmdroid) | Apache 2.0 |
+| [MapLibre Native](https://github.com/maplibre/maplibre-native) | BSD 2-Clause |
 | [Haze](https://github.com/chrisbanes/haze) | Apache 2.0 |
 | [Eclipse Paho MQTT client](https://github.com/eclipse/paho.mqtt.java) | EPL 2.0 / EDL 1.0 |
 
 L'appli utilise aussi des données de ces services :
 
-- **Données cartographiques** © les contributeurs d'[OpenStreetMap](https://www.openstreetmap.org/copyright), disponibles sous licence Open Database License (ODbL). Les noms de lieux viennent de [Nominatim](https://nominatim.org), la recherche de destination de [Photon](https://photon.komoot.io) de komoot, les bornes de recharge de l'[API Overpass](https://overpass-api.de) et les itinéraires du service [OSRM](https://project-osrm.org) de [FOSSGIS](https://www.fossgis.de) sur routing.openstreetmap.de.
+- **Données cartographiques** © les contributeurs d'[OpenStreetMap](https://www.openstreetmap.org/copyright), disponibles sous licence Open Database License (ODbL). La carte est fournie par [OpenFreeMap](https://openfreemap.org) au format [OpenMapTiles](https://openmaptiles.org). Les noms de lieux viennent de [Nominatim](https://nominatim.org), la recherche de destination de [Photon](https://photon.komoot.io) de komoot, les bornes de recharge de l'[API Overpass](https://overpass-api.de) et les itinéraires du service [OSRM](https://project-osrm.org) de [FOSSGIS](https://www.fossgis.de) sur routing.openstreetmap.de.
 - **Données météo** fournies par [Open-Meteo](https://open-meteo.com), sous licence CC BY 4.0.
 - **Prix de l'électricité** fournis par [aWATTar](https://www.awattar.de), quand le prix dynamique est activé.
 - **Les logos de marque** que vous choisissez dans l'assistant de configuration viennent de [Wikimedia Commons](https://commons.wikimedia.org) et restent sous leur propre licence. Ils ne font pas partie de l'appli.
