@@ -155,7 +155,7 @@ fun MapScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.flow
     var quickFailed by remember { mutableStateOf<Int?>(null) }
     val scope = rememberCoroutineScope()
     val trips by vm.comparableTrips.collectAsStateWithLifecycle()
-    val consumption = remember(trips, s?.outsideTemp) { Stats.consumptionAt(trips, s?.outsideTemp, System.currentTimeMillis() / 1000 + 1) } ?: DEFAULT_CONSUMPTION
+    val own = remember(trips, s?.outsideTemp, vm.repo.capacityKwh) { Stats.ownUse(trips, vm.repo.capacityKwh, s?.outsideTemp, System.currentTimeMillis() / 1000 + 1) }
     var stopOpen by remember { mutableStateOf<Int?>(null) }
     BackHandler(enabled = active && planned != null) { planned = null }
     // The route is shown at once; the stations along it follow. Closing the route or planning another one ends this.
@@ -171,7 +171,7 @@ fun MapScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.flow
         if (lat == null || lon == null) { quickDest = d; quickFailed = null; planOpen = true; return }
         quickBusy = id
         scope.launch {
-            val result = planTrip(lat, lon, d, planInput(vm, settings, s, 15, 80, consumption), electric)
+            val result = planTrip(lat, lon, d, planInput(vm, settings, s, 15, 80, own), electric)
             quickBusy = null
             result.onSuccess { planned = it }.onFailure {
                 quickDest = d
@@ -527,8 +527,8 @@ private fun PlanSheet(
     var busy by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(initialFailed) }
     val now = System.currentTimeMillis() / 1000
-    val own = remember(trips, s?.outsideTemp) { Stats.consumptionAt(trips, s?.outsideTemp, now + 1) }
-    val consumption = own ?: DEFAULT_CONSUMPTION
+    val own = remember(trips, s?.outsideTemp) { Stats.ownUse(trips, vm.repo.capacityKwh, s?.outsideTemp, now + 1) }
+    val consumption = own?.per100 ?: DEFAULT_CONSUMPTION
 
     Sheet(stringResource(R.string.route_plan_title), onDismiss) {
         SectionLabel(stringResource(R.string.route_destination))
@@ -566,7 +566,7 @@ private fun PlanSheet(
             val (la, lo) = from ?: return@PButton
             busy = true; failed = null
             scope.launch {
-                val result = planTrip(la, lo, d, planInput(vm, settings, s, minArrive, maxCharge, consumption), electric)
+                val result = planTrip(la, lo, d, planInput(vm, settings, s, minArrive, maxCharge, own), electric)
                 busy = false
                 result.onSuccess(onPlanned).onFailure { failed = R.string.route_failed }
             }
@@ -574,9 +574,9 @@ private fun PlanSheet(
     }
 }
 
-private fun planInput(vm: MainViewModel, settings: app.plumen.data.AppSettings, s: app.plumen.domain.VehicleStatus?, minArrive: Int, maxCharge: Int, consumption: Double) = PlanInput(
+private fun planInput(vm: MainViewModel, settings: app.plumen.data.AppSettings, s: app.plumen.domain.VehicleStatus?, minArrive: Int, maxCharge: Int, own: Stats.OwnUse?) = PlanInput(
     startSoc = s?.soc ?: 50.0, minArriveSoc = minArrive, maxChargeSoc = maxCharge,
-    capacityKwh = vm.repo.capacityKwh ?: 50.0, consumption = consumption,
+    capacityKwh = own?.packKwh ?: vm.repo.capacityKwh ?: 50.0, consumption = own?.per100 ?: DEFAULT_CONSUMPTION,
     dcPrice = settings.dcPrice, preferred = settings.preferredNetworks,
 )
 

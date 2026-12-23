@@ -95,12 +95,13 @@ import kotlin.math.roundToInt
  * Pressed/hovered = glowing silver, selected (or focused) = gold.
  */
 @Composable
-fun Modifier.plumenBorder(interaction: MutableInteractionSource, selected: Boolean, shape: Shape): Modifier {
+fun Modifier.plumenBorder(interaction: MutableInteractionSource, selected: Boolean, shape: Shape, accent: Color? = null): Modifier {
     val p = P.c
     val pressed by interaction.collectIsPressedAsState()
     val hovered by interaction.collectIsHoveredAsState()
     val focused by interaction.collectIsFocusedAsState()
     val color = when {
+        accent != null -> accent
         selected || focused -> p.gold
         pressed || hovered -> p.silver
         else -> p.border
@@ -353,18 +354,26 @@ private fun WavePart(icon: ImageVector, tint: Color, phase: Float, delay: Float,
 
 /** Rectangular button with the same border behaviour. */
 @Composable
-fun PButton(text: String, modifier: Modifier = Modifier, icon: ImageVector? = null, selected: Boolean = false, enabled: Boolean = true, busy: Boolean = false, onClick: () -> Unit) {
+fun PButton(
+    text: String, modifier: Modifier = Modifier, icon: ImageVector? = null, selected: Boolean = false, enabled: Boolean = true, busy: Boolean = false,
+    /** Border, icon and text in this colour, for a moment after it worked. */
+    accent: Color? = null,
+    /** Tighter, for two side by side with longer words. */
+    compact: Boolean = false,
+    onClick: () -> Unit,
+) {
     val p = P.c
     val interaction = remember { MutableInteractionSource() }
     val shape = RoundedCornerShape(12.dp)
+    val color = accent ?: if (enabled) p.text else p.dim
     Row(
         modifier
             .heightIn(min = 48.dp)
-            .plumenBorder(interaction, selected || busy, shape)
+            .plumenBorder(interaction, selected || busy, shape, accent)
             .clip(shape)
             .background(p.surface)
             .clickable(interaction, null, enabled = enabled && !busy, role = Role.Button, onClick = onClick)
-            .padding(horizontal = 14.dp),
+            .padding(horizontal = if (compact) 8.dp else 14.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center,
     ) {
@@ -372,10 +381,10 @@ fun PButton(text: String, modifier: Modifier = Modifier, icon: ImageVector? = nu
             DotSpinner(20.dp, p.gold)
             Spacer(Modifier.width(8.dp))
         } else if (icon != null) {
-            Icon(icon, null, tint = if (enabled) p.text else p.dim, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(8.dp))
+            Icon(icon, null, tint = color, modifier = Modifier.size(if (compact) 16.dp else 18.dp))
+            Spacer(Modifier.width(if (compact) 6.dp else 8.dp))
         }
-        Txt(text, size = 14, weight = FontWeight.SemiBold, color = if (enabled) p.text else p.dim, maxLines = 1)
+        Txt(text, size = if (compact) 13 else 14, weight = FontWeight.SemiBold, color = color, maxLines = 1)
     }
 }
 

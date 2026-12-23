@@ -29,6 +29,45 @@ class SinceChargeTest {
         assertEquals(2, Stats.cycles(trips, listOf(charge, done.copy(socEnd = 61.0)), 61.0, 46.0, 9000, 58_992.4).size)
     }
 
+    /** 75 km with 14.4 kWh by the trips, 32 % off the battery; at rest it seems to hold only 35.3 kWh. */
+    private val full = charge.copy(socEnd = 80.0, odometerKm = 1000.0)
+    private val drive = listOf(
+        Trip(vehicleId = "v", startTs = 3000, endTs = 4000, distanceKm = 36.0, kwh = 6.5, startSoc = 80.0),
+        Trip(vehicleId = "v", startTs = 5000, endTs = 6000, distanceKm = 39.0, kwh = 7.9, endSoc = 48.0),
+    )
+
+    @Test fun sinceTheChargeSaysTheSameAsTheTrips() {
+        val s = Stats.sinceLastCharge(drive, listOf(full), 48.0, 35.3, 1075.0)
+        assertEquals(19.2, s.kwhPer100!!, 1e-9); assertEquals(14.4, s.kwhUsed!!, 1e-9); assertEquals(false, s.rough)
+        assertEquals(19.2, TripGroup(drive).kwhPer100!!, 1e-9)
+        val c = Stats.cycles(drive, listOf(full), 48.0, 35.3, 9000, 1075.0).single()
+        assertEquals(19.2, c.kwhPer100!!, 1e-9); assertEquals(false, c.rough)
+    }
+
+    @Test fun roughWhenATripIsNotMeasuredOrMissing() {
+        val byLevel = 32 * 0.353 / 75 * 100
+        for (t in listOf(drive.map { if (it.endSoc != null) it.copy(kwh = null) else it }, drive.map { it.copy(kwhEstimated = true) }, drive.map { it.copy(source = "live") }, drive.take(1))) {
+            val s = Stats.sinceLastCharge(t, listOf(full), 48.0, 35.3, 1075.0)
+            assertEquals(byLevel, s.kwhPer100!!, 1e-9); assertEquals(true, s.rough)
+            val c = Stats.cycles(t, listOf(full), 48.0, 35.3, 9000, 1075.0).single()
+            assertEquals(true, c.rough); assertEquals(null, c.estimateKm)
+        }
+        // A few kilometres missing in the history do not matter.
+        assertEquals(19.2, Stats.sinceLastCharge(drive, listOf(full), 48.0, 35.3, 1078.0).kwhPer100!!, 1e-9)
+    }
+
+    @Test fun rangeUsesOneKindOfEnergy() {
+        // 32 % for 75 km: a full battery lasts 234 km, whatever it seems to hold at rest.
+        assertEquals(45.0, Stats.tripPackKwh(drive, 9000)!!, 1e-9)
+        assertEquals(75.0 / 0.32, Stats.ownRange(drive, 100.0, 35.3, null, 9000)!!.first, 1e-6)
+        // Not enough measured trips with levels: as before.
+        val few = drive.map { it.copy(startSoc = null, endSoc = null) }
+        assertEquals(null, Stats.tripPackKwh(few, 9000))
+        assertEquals(35.3 / 19.2 * 100, Stats.ownRange(few, 100.0, 35.3, null, 9000)!!.first, 1e-6)
+        // A trip without a value spoils the whole stretch between two readings.
+        assertEquals(null, Stats.tripPackKwh(listOf(drive[0].copy(kwh = null), drive[1]), 9000))
+    }
+
     private val day = 86400L
     private val since = 400 * day
     /** [n] earlier trips of 20 km at [temp] with [per100], the last one [daysAgo] days before the charge. */

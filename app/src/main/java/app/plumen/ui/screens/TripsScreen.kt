@@ -445,7 +445,7 @@ private fun WeekBody(
                             Modifier.clickable(role = androidx.compose.ui.semantics.Role.Button) { actions.open(OpenDay(day, g.first.id)) },
                         )
                     }
-                    PButton(stringResource(R.string.more_whole_day), Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 6.dp)) { actions.open(OpenDay(day, null)) }
+                    PButton(stringResource(R.string.whole_day), Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 6.dp)) { actions.open(OpenDay(day, null)) }
                 }
             }
         }

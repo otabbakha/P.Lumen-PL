@@ -123,7 +123,7 @@
     <string name="no_trips">Noch keine Fahrten.</string>
     <string name="import_history">Fahrtenverlauf importieren</string>
     <string name="this_week">in dieser Woche</string>
-    <string name="more_whole_day">Mehr · ganzer Tag</string>
+    <string name="whole_day">Ganzer Tag</string>
     <string name="tap_trip_route">Tippe auf eine Fahrt, um ihren Weg zu sehen</string>
     <string name="outside">Außen</string>
     <string name="data_source">Quelle</string>
@@ -181,6 +181,7 @@
     <string name="cloud_maintenance">Wartung</string>
     <string name="cloud_vehicles">Fahrzeuge</string>
     <string name="copy">Kopieren</string>
+    <string name="copied">Kopiert</string>
     <string name="no_data">Noch keine Daten.</string>
     <string name="no_pictures">Noch keine Bilder aus deinem Konto verfügbar.</string>
     <string name="pictures_note">Bilder werden zur Laufzeit aus deinem Konto geladen und sind nicht Teil der App.</string>
@@ -505,7 +506,8 @@
     <string name="report_ask">Was ist passiert? Was hast du erwartet?</string>
     <string name="report_example">Zum Beispiel: Ich habe auf Aufwecken getippt, aber das Auto hat nicht reagiert.</string>
     <string name="report_attach">App-Daten und Log anhängen</string>
-    <string name="report_hide">Ausblenden</string>
+    <string name="report_show">Bericht zeigen</string>
+    <string name="report_hide">Bericht ausblenden</string>
     <string name="report_without">FIN, Standort und Konto bleiben immer weg.</string>
     <string name="report_send">Per E-Mail senden</string>
     <string name="report_failed">Der Bericht konnte nicht erstellt werden. Bitte versuche es erneut.</string>
@@ -674,6 +676,7 @@
     <string name="place_delete">Löschen</string>
     <string name="terms_update_title">Datenschutz aktualisiert</string>
     <string name="terms_update_body">Für Karte und Routenplaner nutzt P.Lumen jetzt weitere OpenStreetMap-Dienste. Geteilte Google-Maps-Kurzlinks werden nur nach deiner Bestätigung bei Google geöffnet.</string>
+    <string name="terms_update_reports">Fehlerberichte gehen jetzt per E-Mail an den Entwickler. Wenn du einen sendest, sieht der Entwickler deine E-Mail-Adresse. Gesendet wird erst, wenn du in deiner Mail-App auf Senden tippst.</string>
     <string name="terms_update_read">Lesen</string>
     <string name="ok">OK</string>
     <string name="price_at_home">Zuhause</string>
@@ -966,7 +969,7 @@
     <string name="size_note_measured">Die kWh sind mit der gemessenen nutzbaren Akkugröße berechnet (%1$s).</string>
     <string name="size_note_own">Die kWh sind mit der von dir eingetragenen Akkugröße berechnet (%1$s).</string>
     <string name="size_note_nominal">Die kWh sind mit der Nenngröße des Akkus berechnet (%1$s), bis die nutzbare Größe gemessen ist.</string>
-    <string name="versus_note">Seit der Ladung zählt auch Verbrauch im Stand mit, zum Beispiel beim Vorheizen. Dein Schnitt zählt nur Fahrten.</string>
+    <string name="versus_note">Gemessene Energie deiner Fahrten. Verbrauch im Stand, zum Beispiel beim Vorheizen, ist nicht enthalten.</string>
     <string name="last_driving_day">Letzter Fahrtag</string>
     <string name="last_7_days">Letzte 7 Tage</string>
     <string name="total_7_days">%1$s in 7 Tagen</string>

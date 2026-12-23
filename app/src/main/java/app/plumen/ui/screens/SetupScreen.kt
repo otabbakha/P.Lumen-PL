@@ -85,8 +85,8 @@ import kotlinx.coroutines.launch
 import java.io.File
 
 /** Version of the terms the user accepts in the setup; raise it when the terms change. */
-// 5 was already used by 0.3.2-beta.36, so the next change is 6.
-const val TERMS_VERSION = 6
+// 5 was already used by 0.3.2-beta.36, so the next change was 6 (map services). 7: problem reports by email.
+const val TERMS_VERSION = 7
 
 private enum class Step { SPLASH, WELCOME, CAR, LOGO, TERMS, ACCOUNT, PICTURE, CHARGING, DONE }
 
@@ -390,34 +390,36 @@ private fun TermLine(icon: ImageVector, text: String) {
 }
 
 /**
- * Full terms of use and privacy policy (English, bundled with the app). [atServices]: opened from the
- * update notice; starts at "Services the app contacts", and lines starting with "+ " (new in this
- * version) get a gold dot.
+ * Full terms of use and privacy policy (English, bundled with the app). [startAt]: opened from the
+ * update notice; starts at the block with these first words. From [SERVICES], lines starting with
+ * "+ " (new with terms 6) get a gold dot.
  */
 @Composable
-fun LegalSheet(atServices: Boolean = false, onDismiss: () -> Unit) {
+fun LegalSheet(startAt: String? = null, onDismiss: () -> Unit) {
     val p = P.c
     val ctx = LocalContext.current
     val text = remember { runCatching { ctx.resources.openRawResource(R.raw.legal).bufferedReader().use { it.readText() } }.getOrDefault("") }
     val scroll = rememberScrollState()
-    var servicesY by remember { mutableStateOf<Int?>(null) }
-    LaunchedEffect(servicesY) { if (atServices) servicesY?.let { scroll.animateScrollTo(it) } }
+    var startY by remember { mutableStateOf<Int?>(null) }
+    LaunchedEffect(startY) { startY?.let { scroll.animateScrollTo(it) } }
     Sheet(stringResource(R.string.terms_title), onDismiss, scroll) {
         text.split("\n\n").forEach { block ->
             val b = block.trim()
+            val start = if (startAt != null && b.startsWith(startAt))
+                Modifier.onGloballyPositioned { startY = it.positionInParent().y.toInt() } else Modifier
             when {
                 b.startsWith("# ") -> {
                     Spacer(Modifier.height(6.dp))
                     Txt(b.removePrefix("# "), size = 17, weight = FontWeight.SemiBold)
                 }
                 b.lines().any { it.startsWith("- ") || it.startsWith("+ ") } -> Column(
-                    Modifier.onGloballyPositioned { if (b.startsWith(SERVICES)) servicesY = it.positionInParent().y.toInt() },
+                    start,
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     b.lines().forEach { line ->
                         // New services get a gold dot only when opened from the update notice.
                         val bullet = line.startsWith("- ") || line.startsWith("+ ")
-                        val new = atServices && line.startsWith("+ ")
+                        val new = startAt == SERVICES && line.startsWith("+ ")
                         if (bullet) Row(verticalAlignment = Alignment.Top) {
                             Box(Modifier.width(14.dp).padding(top = 6.dp)) {
                                 if (new) Box(Modifier.size(8.dp).clip(CircleShape).background(p.gold))
@@ -427,7 +429,7 @@ fun LegalSheet(atServices: Boolean = false, onDismiss: () -> Unit) {
                         } else Txt(line, size = 13, color = p.muted)
                     }
                 }
-                else -> Txt(b, size = 13, color = p.muted)
+                else -> Txt(b, size = 13, color = p.muted, modifier = start)
             }
             Spacer(Modifier.height(10.dp))
         }
@@ -435,7 +437,13 @@ fun LegalSheet(atServices: Boolean = false, onDismiss: () -> Unit) {
 }
 
 /** First words of the services block in legal.txt. */
-private const val SERVICES = "Services the app contacts"
+internal const val SERVICES = "Services the app contacts"
+
+/** First words of the block about problem reports in legal.txt. */
+internal const val REPORTS = "Backups and problem reports"
+
+/** People who accepted terms older than 6 have not seen the notice about the map services yet. */
+internal fun missedMapNotice(accepted: Int) = accepted < 6
 
 /**
  * Shown once to existing users when the terms changed (accepted version older than [TERMS_VERSION]).
@@ -447,7 +455,9 @@ fun TermsUpdateDialog(vm: MainViewModel) {
     val p = P.c
     var read by remember { mutableStateOf(false) }
     val accept = { vm.update { it.copy(termsAccepted = TERMS_VERSION) } }
-    if (read) { LegalSheet(atServices = true) { read = false; accept() }; return }
+    val accepted = remember { vm.settings.value.termsAccepted }
+    val withMap = missedMapNotice(accepted)
+    if (read) { LegalSheet(startAt = if (withMap) SERVICES else REPORTS) { read = false; accept() }; return }
     androidx.compose.ui.window.Dialog(
         onDismissRequest = {},
         properties = androidx.compose.ui.window.DialogProperties(dismissOnBackPress = false, dismissOnClickOutside = false),
@@ -460,7 +470,11 @@ fun TermsUpdateDialog(vm: MainViewModel) {
             Spacer(Modifier.height(12.dp))
             Txt(stringResource(R.string.terms_update_title), size = 20, weight = FontWeight.SemiBold)
             Spacer(Modifier.height(6.dp))
-            Txt(stringResource(R.string.terms_update_body), size = 14, color = p.muted)
+            if (withMap) {
+                Txt(stringResource(R.string.terms_update_body), size = 14, color = p.muted)
+                Spacer(Modifier.height(10.dp))
+            }
+            Txt(stringResource(R.string.terms_update_reports), size = 14, color = p.muted)
             Spacer(Modifier.height(18.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 PButton(stringResource(R.string.terms_update_read), Modifier.weight(1f)) { read = true }

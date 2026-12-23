@@ -35,6 +35,13 @@ class ReportMailTest {
         assertEquals(0, i.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }
 
+    @Test fun theCopyStartsWithTheDescriptionIfThereIsOne() {
+        assertEquals("No map\n\nreport", ReportMail.copy(" No map ", "report"))
+        assertEquals("report", ReportMail.copy("  ", "report"))
+        assertEquals("No map", ReportMail.copy("No map", null))
+        assertEquals(300_000, ReportMail.copy("", "x".repeat(400_000)).length)
+    }
+
     @Test fun aDescriptionIsNeeded() {
         assertFalse(ReportMail.ready("   ab  "))
         assertTrue(ReportMail.ready("No map"))

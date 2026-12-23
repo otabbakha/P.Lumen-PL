@@ -123,7 +123,7 @@
     <string name="no_trips">Aucun trajet pour l\'instant.</string>
     <string name="import_history">Importer l\'historique des trajets</string>
     <string name="this_week">sur la semaine</string>
-    <string name="more_whole_day">Plus · toute la journée</string>
+    <string name="whole_day">Toute la journée</string>
     <string name="tap_trip_route">Touchez un trajet pour voir son parcours</string>
     <string name="outside">Extérieur</string>
     <string name="data_source">Source</string>
@@ -181,6 +181,7 @@
     <string name="cloud_maintenance">Entretien</string>
     <string name="cloud_vehicles">Véhicules</string>
     <string name="copy">Copier</string>
+    <string name="copied">Copié</string>
     <string name="no_data">Pas encore de données.</string>
     <string name="no_pictures">Aucune image disponible dans votre compte pour l\'instant.</string>
     <string name="pictures_note">Les images sont chargées depuis votre compte pendant l\'utilisation et ne font pas partie de cette application.</string>
@@ -505,7 +506,8 @@
     <string name="report_ask">Que s\'est-il passé ? À quoi vous attendiez-vous ?</string>
     <string name="report_example">Par exemple : j\'ai touché Réveiller, mais la voiture n\'a pas réagi.</string>
     <string name="report_attach">Joindre les détails et le journal de l\'application</string>
-    <string name="report_hide">Masquer</string>
+    <string name="report_show">Voir le rapport</string>
+    <string name="report_hide">Masquer le rapport</string>
     <string name="report_without">Le VIN, la position et le compte ne sont jamais inclus.</string>
     <string name="report_send">Envoyer par e-mail</string>
     <string name="report_failed">Le rapport n\'a pas pu être créé. Veuillez réessayer.</string>
@@ -674,6 +676,7 @@
     <string name="place_delete">Supprimer</string>
     <string name="terms_update_title">Politique de confidentialité mise à jour</string>
     <string name="terms_update_body">Pour la carte et le planificateur d\'itinéraire, P.Lumen utilise désormais d\'autres services OpenStreetMap. Les liens courts Google Maps partagés ne sont ouverts chez Google qu\'après votre confirmation.</string>
+    <string name="terms_update_reports">Les rapports de problème sont désormais envoyés au développeur par e-mail. Si vous en envoyez un, le développeur voit votre adresse e-mail. Rien n\'est envoyé tant que vous n\'appuyez pas sur Envoyer dans votre application de messagerie.</string>
     <string name="terms_update_read">Lire</string>
     <string name="ok">OK</string>
     <string name="price_at_home">Au domicile</string>
@@ -966,7 +969,7 @@
     <string name="size_note_measured">Les kWh sont calculés avec la capacité utile mesurée de la batterie (%1$s).</string>
     <string name="size_note_own">Les kWh sont calculés avec la capacité de batterie que vous avez saisie (%1$s).</string>
     <string name="size_note_nominal">Les kWh sont calculés avec la capacité nominale de la batterie (%1$s) tant que la capacité utile n\'est pas mesurée.</string>
-    <string name="versus_note">Depuis la recharge, l\'énergie utilisée à l\'arrêt compte aussi, par exemple pour le préchauffage. Votre moyenne ne compte que les trajets.</string>
+    <string name="versus_note">Énergie mesurée de vos trajets. L\'énergie utilisée à l\'arrêt, par exemple pour le préchauffage, n\'est pas comprise.</string>
     <string name="last_driving_day">Dernier jour de conduite</string>
     <string name="last_7_days">7 derniers jours</string>
     <string name="total_7_days">%1$s en 7 jours</string>
