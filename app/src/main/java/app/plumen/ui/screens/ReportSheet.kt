@@ -1,9 +1,9 @@
 package app.plumen.ui.screens
 
 import android.content.ActivityNotFoundException
+import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -25,6 +25,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -50,6 +51,9 @@ import app.plumen.ui.Txt
 import app.plumen.ui.Unfold
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -65,6 +69,7 @@ internal fun ReportSheet(vm: MainViewModel, onDismiss: () -> Unit) {
     var noApp by rememberSaveable { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
+    var copied by remember { mutableStateOf(false) }
     // What is shown is exactly what goes along.
     val report by produceState<String?>(null) {
         value = withContext(Dispatchers.IO) { (vm.problemReport().trimEnd() + "\n\n--- App log, last 7 days ---\n" + logReport(ctx)).take(ReportMail.MAX_CHARS) }
@@ -78,17 +83,28 @@ internal fun ReportSheet(vm: MainViewModel, onDismiss: () -> Unit) {
         Spacer(Modifier.height(6.dp))
         Field(words, { words = it }, stringResource(R.string.report_example), singleLine = false, minLines = 4, hint = true)
         Spacer(Modifier.height(8.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Row(
-                Modifier.weight(1f).heightIn(min = 48.dp).toggleable(attach, role = Role.Checkbox) { attach = it; if (!it) show = false }.padding(horizontal = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(attach, role = Role.Checkbox) { attach = it }.padding(horizontal = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Tick(attach)
+            Spacer(Modifier.width(12.dp))
+            Txt(stringResource(R.string.report_attach), size = 14)
+        }
+        Spacer(Modifier.height(4.dp))
+        Row(Modifier.padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            PButton(stringResource(if (show) R.string.report_hide else R.string.report_show), Modifier.weight(1f), icon = Ic.info, compact = true) { show = !show }
+            // Also without a description, and also when the report does not go along with the mail.
+            PButton(
+                stringResource(if (copied) R.string.copied else R.string.report_copy), Modifier.weight(1f), icon = if (copied) Ic.check else Ic.copy,
+                accent = if (copied) p.green else null, compact = true,
             ) {
-                Tick(attach)
-                Spacer(Modifier.width(12.dp))
-                Txt(stringResource(R.string.report_attach), size = 14)
-            }
-            if (attach) Row(Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button) { show = !show }.padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                Txt(stringResource(if (show) R.string.report_hide else R.string.show), size = 13, weight = FontWeight.SemiBold, color = p.active)
+                scope.launch {
+                    copyReport(ctx, words, snapshotFlow { report }.filterNotNull().first())
+                    copied = true
+                    delay(1500)
+                    copied = false
+                }
             }
         }
         Unfold(show) {
@@ -128,6 +144,9 @@ internal fun ReportSheet(vm: MainViewModel, onDismiss: () -> Unit) {
     }
 }
 
+/** The user's words, if any, and the report below, to the clipboard. */
+private fun copyReport(ctx: Context, words: String, report: String?) = copyText(ctx, "report", ReportMail.copy(words, report))
+
 /** No mail app on this phone: the address and the text to send in another way. */
 @Composable
 private fun NoMailApp(words: String, report: String?, onDismiss: () -> Unit) {
@@ -143,8 +162,7 @@ private fun NoMailApp(words: String, report: String?, onDismiss: () -> Unit) {
         }
         Spacer(Modifier.height(14.dp))
         PButton(stringResource(R.string.report_copy), Modifier.fillMaxWidth(), icon = Ic.copy, selected = true) {
-            // The clipboard takes only about 1 MB.
-            copyText(ctx, "report", listOfNotNull(words.trim(), report).joinToString("\n\n").take(300_000))
+            copyReport(ctx, words, report)
             copied = true
         }
         if (copied) ResultLine(true, stringResource(R.string.report_copied))

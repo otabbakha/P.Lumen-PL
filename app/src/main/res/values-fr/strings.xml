@@ -123,7 +123,7 @@
     <string name="no_trips">Aucun trajet pour l\'instant.</string>
     <string name="import_history">Importer l\'historique des trajets</string>
     <string name="this_week">sur la semaine</string>
-    <string name="more_whole_day">Plus · toute la journée</string>
+    <string name="whole_day">Toute la journée</string>
     <string name="tap_trip_route">Touchez un trajet pour voir son parcours</string>
     <string name="outside">Extérieur</string>
     <string name="data_source">Source</string>
@@ -181,6 +181,7 @@
     <string name="cloud_maintenance">Entretien</string>
     <string name="cloud_vehicles">Véhicules</string>
     <string name="copy">Copier</string>
+    <string name="copied">Copié</string>
     <string name="no_data">Pas encore de données.</string>
     <string name="no_pictures">Aucune image disponible dans votre compte pour l\'instant.</string>
     <string name="pictures_note">Les images sont chargées depuis votre compte pendant l\'utilisation et ne font pas partie de cette application.</string>
@@ -505,7 +506,8 @@
     <string name="report_ask">Que s\'est-il passé ? À quoi vous attendiez-vous ?</string>
     <string name="report_example">Par exemple : j\'ai touché Réveiller, mais la voiture n\'a pas réagi.</string>
     <string name="report_attach">Joindre les détails et le journal de l\'application</string>
-    <string name="report_hide">Masquer</string>
+    <string name="report_show">Voir le rapport</string>
+    <string name="report_hide">Masquer le rapport</string>
     <string name="report_without">Le VIN, la position et le compte ne sont jamais inclus.</string>
     <string name="report_send">Envoyer par e-mail</string>
     <string name="report_failed">Le rapport n\'a pas pu être créé. Veuillez réessayer.</string>

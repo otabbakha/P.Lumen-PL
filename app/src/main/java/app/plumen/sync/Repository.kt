@@ -482,6 +482,7 @@ class Repository(
             val changed = keepRaw(RawKind.STATUS, vehicleId, raw, now)
             putKv("status:$vehicleId", AppJson.encodeToString(VehicleStatus.serializer(), new))
             _status.value = new
+            lastRead = vehicleId to now
             logStatus(new, raw, changed)
             if (new.energyCapacityKwh != null) putKv("kwh_corrected:$vehicleId", new.kwhCorrected.toString())
             _lastError.value = null
@@ -898,6 +899,9 @@ class Repository(
 
     private val tickLock = Mutex()
 
+    /** Vehicle and time (seconds) of the last status read, only kept while the app runs. */
+    @Volatile private var lastRead: Pair<String, Long>? = null
+
     private suspend fun watch(): ChargeWatchState? =
         kv("watch:$vehicleId")?.let { runCatching { AppJson.decodeFromString(ChargeWatchState.serializer(), it) }.getOrNull() }
 
@@ -908,7 +912,9 @@ class Repository(
      */
     suspend fun chargeWatchTick(): WatchNext? = tickLock.withLock {
         if (demo || vehicleId.isEmpty()) return@withLock null
-        val fresh = refresh()
+        // The alarm, the planned check and the 15 minute run can come at the same moment: one read is enough.
+        val justRead = lastRead?.let { (id, at) -> id == vehicleId && System.currentTimeMillis() / 1000 - at in 0..JUST_READ } == true
+        val fresh = if (justRead) _status.value else refresh()
         if (auth.state != LoginState.OK) return@withLock null
         val s = fresh ?: _status.value ?: return@withLock null
         val now = System.currentTimeMillis() / 1000
@@ -1253,3 +1259,6 @@ class Repository(
         return CommandResult(true, "0")
     }
 }
+
+/** Seconds in which a check uses the status that was just read. */
+private const val JUST_READ = 20L

@@ -16,6 +16,13 @@ object ReportMail {
 
     fun ready(description: String) = description.trim().length >= MIN_CHARS
 
+    /** The clipboard takes about 1 MB, and every character counts twice there. */
+    private const val COPY_CHARS = 300_000
+
+    /** For the clipboard: the description, if there is one, and the report below. */
+    fun copy(description: String, report: String?): String =
+        listOfNotNull(description.trim().ifEmpty { null }, report).joinToString("\n\n").take(COPY_CHARS)
+
     /** The [report] goes along as a file. Only mail apps can open this, no general sharing. */
     fun intent(description: String, report: Uri?): Intent {
         val i = Intent(Intent.ACTION_SEND).setType("text/plain")

@@ -123,7 +123,7 @@
     <string name="no_trips">Noch keine Fahrten.</string>
     <string name="import_history">Fahrtenverlauf importieren</string>
     <string name="this_week">in dieser Woche</string>
-    <string name="more_whole_day">Mehr · ganzer Tag</string>
+    <string name="whole_day">Ganzer Tag</string>
     <string name="tap_trip_route">Tippe auf eine Fahrt, um ihren Weg zu sehen</string>
     <string name="outside">Außen</string>
     <string name="data_source">Quelle</string>
@@ -181,6 +181,7 @@
     <string name="cloud_maintenance">Wartung</string>
     <string name="cloud_vehicles">Fahrzeuge</string>
     <string name="copy">Kopieren</string>
+    <string name="copied">Kopiert</string>
     <string name="no_data">Noch keine Daten.</string>
     <string name="no_pictures">Noch keine Bilder aus deinem Konto verfügbar.</string>
     <string name="pictures_note">Bilder werden zur Laufzeit aus deinem Konto geladen und sind nicht Teil der App.</string>
@@ -505,7 +506,8 @@
     <string name="report_ask">Was ist passiert? Was hast du erwartet?</string>
     <string name="report_example">Zum Beispiel: Ich habe auf Aufwecken getippt, aber das Auto hat nicht reagiert.</string>
     <string name="report_attach">App-Daten und Log anhängen</string>
-    <string name="report_hide">Ausblenden</string>
+    <string name="report_show">Bericht zeigen</string>
+    <string name="report_hide">Bericht ausblenden</string>
     <string name="report_without">FIN, Standort und Konto bleiben immer weg.</string>
     <string name="report_send">Per E-Mail senden</string>
     <string name="report_failed">Der Bericht konnte nicht erstellt werden. Bitte versuche es erneut.</string>

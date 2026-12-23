@@ -124,7 +124,7 @@
     <string name="no_trips">No trips yet.</string>
     <string name="import_history">Import trip history</string>
     <string name="this_week">this week</string>
-    <string name="more_whole_day">More · whole day</string>
+    <string name="whole_day">Whole day</string>
     <string name="tap_trip_route">Tap a trip to show its route</string>
     <string name="outside">Outside</string>
     <string name="data_source">Source</string>
@@ -182,6 +182,7 @@
     <string name="cloud_maintenance">Maintenance</string>
     <string name="cloud_vehicles">Vehicles</string>
     <string name="copy">Copy</string>
+    <string name="copied">Copied</string>
     <string name="no_data">No data yet.</string>
     <string name="no_pictures">No pictures available from your account yet.</string>
     <string name="pictures_note">Pictures are loaded from your account at runtime and are not part of this app.</string>
@@ -506,7 +507,8 @@
     <string name="report_ask">What happened? What did you expect?</string>
     <string name="report_example">For example: I tapped Wake up, but the car didn\'t respond.</string>
     <string name="report_attach">Attach app details and log</string>
-    <string name="report_hide">Hide</string>
+    <string name="report_show">Show report</string>
+    <string name="report_hide">Hide report</string>
     <string name="report_without">VIN, location and account are always left out.</string>
     <string name="report_send">Send by e-mail</string>
     <string name="report_failed">The report couldn\'t be created. Please try again.</string>
