@@ -116,7 +116,7 @@ jobs:
       - name: Play bundle
         if: github.event_name != 'pull_request'
         run: |
-          ./gradlew --no-daemon bundlePlay -PappVersion="$APP_VERSION"
+          ./gradlew --no-daemon bundlePlay -Pplay=true -PappVersion="$APP_VERSION"
           mkdir -p play
           cp app/build/outputs/bundle/play/*.aab "play/p-lumen-$APP_VERSION.aab"
           python3 tools/check_play_bundle.py play/*.aab

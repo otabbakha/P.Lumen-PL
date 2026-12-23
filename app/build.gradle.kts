@@ -13,7 +13,8 @@ android {
     defaultConfig {
         applicationId = "app.plumen"
         minSdk = 26
-        targetSdk = 36
+        // Google Play takes new apps only from Android 16 (36) on; the version from GitHub follows later.
+        targetSdk = if (findProperty("play") == "true") 36 else 35
         // The version comes from CI (.github/workflows): releases "1.2.3", betas "1.2.4-beta.N".
         // versionCode: (major·10000 + minor·100 + patch)·100 + 99 for a release, + N (1–98) for a
         // beta, so every beta installs over the last release and the next release over its betas.
@@ -54,12 +55,13 @@ android {
             isMinifyEnabled = false
             isShrinkResources = false
         }
-        // For Google Play (./gradlew bundlePlay): the same app without its own updates. Android Auto only
+        // For Google Play (./gradlew bundlePlay -Pplay=true): the same app without its own updates. Android Auto only
         // shows apps of this kind when Google Play installed them, and an update from elsewhere would undo that.
         create("play") {
             initWith(getByName("release"))
             matchingFallbacks += "release"
             buildConfigField("boolean", "PLAY", "true")
+            buildConfigField("String", "DONATE_URL", "\"\"")
         }
     }
     compileOptions {
