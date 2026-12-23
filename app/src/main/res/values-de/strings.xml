@@ -192,7 +192,8 @@
     <string name="notify_service">Wartung</string>
     <string name="notify_service_sub">Wartung in weniger als 1.000 km oder 30 Tagen</string>
     <string name="battery_optimisation">Akku-Optimierung</string>
-    <string name="battery_optimisation_sub">Erlaube P.Lumen, im Hintergrund zu laufen. Sonst kann dein Handy Prüfungen nachts verzögern, und das Ladelimit ist nicht zuverlässig.</string>
+    <string name="battery_opt_off">Aus · prüft auch nachts</string>
+    <string name="battery_opt_on">An · Ladelimit nicht zuverlässig</string>
     <string name="language">Sprache</string>
     <string name="run_setup_again">Einrichtung erneut starten</string>
     <string name="design">Design</string>

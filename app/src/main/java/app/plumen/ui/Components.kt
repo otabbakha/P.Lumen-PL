@@ -481,7 +481,7 @@ fun ListRow(
     icon: ImageVector?, title: String, value: String? = null, sub: String? = null,
     valueColor: Color = P.c.muted, chevron: Boolean = true, dimmed: Boolean = false,
     /** Stands behind [sub] in its own colour. */
-    subValue: Pair<String, Color>? = null, onClick: (() -> Unit)? = null,
+    subValue: Pair<String, Color>? = null, subColor: Color = P.c.dim, onClick: (() -> Unit)? = null,
 ) {
     val p = P.c
     Row(
@@ -501,7 +501,7 @@ fun ListRow(
             if (sub != null && subValue != null) Row {
                 Txt("$sub ", size = 12, color = p.dim, maxLines = 1)
                 Txt(subValue.first, size = 12, color = subValue.second, maxLines = 1)
-            } else if (sub != null) Txt(sub, size = 12, color = p.dim, maxLines = 2)
+            } else if (sub != null) Txt(sub, size = 12, color = subColor, maxLines = 3)
         }
         if (value != null) Txt(value, size = 14, color = valueColor, maxLines = 1)
         if (chevron && onClick != null) {

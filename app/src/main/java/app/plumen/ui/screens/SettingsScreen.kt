@@ -13,6 +13,7 @@ import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.launch
 import android.content.Intent
 import android.net.Uri
+import android.os.PowerManager
 import android.provider.Settings as AndroidSettings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -56,6 +57,8 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.plumen.BuildConfig
 import app.plumen.MainActivity
@@ -992,8 +995,16 @@ private fun NotificationsPage(vm: MainViewModel) {
         ToggleRow(stringResource(R.string.rem_frost), stringResource(R.string.rem_frost_sub), s.remindFrost) { v -> vm.update { it.copy(remindFrost = v) } }
     }
     Spacer(Modifier.height(14.dp))
+    fun readExempt() = ctx.getSystemService(PowerManager::class.java)?.isIgnoringBatteryOptimizations(ctx.packageName) == true
+    var exempt by remember { mutableStateOf(readExempt()) }
+    // Changed in the Android settings: right again as soon as the app is back in front.
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { exempt = readExempt() }
     Card(padding = 8.dp) {
-        ListRow(Ic.battery, stringResource(R.string.battery_optimisation), sub = stringResource(R.string.battery_optimisation_sub)) {
+        ListRow(
+            Ic.battery, stringResource(R.string.battery_optimisation),
+            sub = stringResource(if (exempt) R.string.battery_opt_off else R.string.battery_opt_on),
+            subColor = if (exempt) P.c.green else P.c.red,
+        ) {
             runCatching { ctx.startActivity(Intent(AndroidSettings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) }
         }
     }
