@@ -316,6 +316,7 @@
     <string name="pics_loaded">%1$d images téléchargées</string>
     <string name="pics_loaded_one">1 image téléchargée</string>
     <string name="pics_failed">Les images n\'ont pas pu être téléchargées. Les images actuelles sont conservées.</string>
+    <string name="pics_refused">Le serveur d\'images du constructeur ne fournit aucune image pour le moment. Les images actuelles sont conservées.</string>
     <string name="logo_fetch">Récupérer le logo de votre marque</string>
     <string name="logo_own">Choisir votre propre image</string>
     <string name="est_from_battery">Calculé à partir du niveau de batterie</string>
@@ -632,6 +633,7 @@
     <string name="charge_price_note">Laissez vide pour que l\'application fixe le prix.</string>
     <string name="tab_map">Carte</string>
     <string name="map_where_to">Où allez-vous ?</string>
+    <string name="map_to_car">Aller à ma voiture</string>
     <string name="map_nearby">Bornes à proximité</string>
     <string name="map_nearby_none">Aucune borne trouvée à proximité.</string>
     <string name="map_nearby_failed">Impossible de charger les bornes</string>
@@ -686,7 +688,8 @@
     <string name="place_address">Adresse</string>
     <string name="place_delete">Supprimer</string>
     <string name="terms_update_title">Politique de confidentialité mise à jour</string>
-    <string name="terms_update_body">Pour la carte et le planificateur d\'itinéraire, P.Lumen utilise désormais d\'autres services OpenStreetMap. Les liens courts Google Maps partagés ne sont ouverts chez Google qu\'après votre confirmation.</string>
+    <string name="terms_update_map">La carte vient désormais d\'OpenFreeMap : la zone affichée et votre adresse IP lui sont transmises.</string>
+    <string name="terms_update_body">Pour les bornes et le planificateur d\'itinéraire, P.Lumen utilise désormais d\'autres services OpenStreetMap. Les liens courts Google Maps partagés ne sont ouverts chez Google qu\'après votre confirmation.</string>
     <string name="terms_update_reports">Les rapports de problème sont désormais envoyés au développeur par e-mail. Si vous en envoyez un, le développeur voit votre adresse e-mail. Rien n\'est envoyé tant que vous n\'appuyez pas sur Envoyer dans votre application de messagerie.</string>
     <string name="terms_update_read">Lire</string>
     <string name="ok">OK</string>

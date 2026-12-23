@@ -214,7 +214,7 @@ private fun PictureSheet(
         if (pictures.isEmpty()) Txt(stringResource(R.string.no_pictures), size = 14, color = p.muted)
         PictureGrid(pictures, selected, onPick)
         load.done?.let { n ->
-            ResultLine(n > 0, when (n) { 0 -> stringResource(R.string.pics_failed); 1 -> stringResource(R.string.pics_loaded_one); else -> stringResource(R.string.pics_loaded, n) })
+            ResultLine(n > 0, when (n) { 0 -> stringResource(if (load.refused) R.string.pics_refused else R.string.pics_failed); 1 -> stringResource(R.string.pics_loaded_one); else -> stringResource(R.string.pics_loaded, n) })
         }
         if (below != null) { Spacer(Modifier.height(8.dp)); below() }
     }

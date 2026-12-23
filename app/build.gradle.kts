@@ -24,6 +24,8 @@ android {
         val step = when { pre.isEmpty() -> 99; betaN != null -> betaN.coerceIn(1, 98); else -> 1 }
         versionName = ver
         versionCode = (parts[0] * 10000 + parts[1] * 100 + parts[2]) * 100 + step
+        // The map library is native code; phones need these two, the others are for emulators.
+        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
         buildConfigField("String", "UPDATE_REPO", "\"otabbakha/P.Lumen-PL\"")
         // Donation page (Ko-fi); empty = the "Support the project" row is hidden.
         buildConfigField("String", "DONATE_URL", "\"https://ko-fi.com/omartabbakha\"")
@@ -66,6 +68,8 @@ android {
     testOptions { unitTests.isIncludeAndroidResources = true } // for Robolectric
     packaging {
         resources.excludes += "/META-INF/{AL2.0,LGPL2.1}"
+        // Compressed native code: the download is about 20 MB smaller.
+        jniLibs.useLegacyPackaging = true
     }
 }
 
@@ -99,7 +103,7 @@ dependencies {
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.coil.compose)
-    implementation(libs.osmdroid)
+    implementation(libs.maplibre)
     implementation(libs.paho.mqtt)
     implementation(libs.haze)
     debugImplementation(libs.androidx.compose.ui.tooling)

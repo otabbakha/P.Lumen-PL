@@ -158,7 +158,7 @@ private fun PlanMap(vm: MainViewModel, groups: List<TripGroup>, places: List<MyP
     if (stops.isEmpty()) return
     val roads = rememberRoads(remember(ways) { ways.flatMap { it.second } }, on)
     val routes = remember(ways, roads) {
-        ways.map { (id, legs) -> DayRoute(id, legs.map { leg -> roads.lines[leg]?.let { DayLine(it, road = true) } ?: DayLine(listOf(leg.from, leg.to), road = false) }) }
+        ways.map { (id, legs) -> DayRoute(id, legs.map { leg -> roads.lines[leg]?.let { DayLine(it, road = true) } ?: DayLine(listOf(leg.from, leg.to), road = false) }, listOfNotNull(legs.firstOrNull()?.from, legs.lastOrNull()?.to)) }
     }
     val names = rememberNames(stops, places)
     val shown = stops.mapIndexed { i, s -> DayStop(s, names[i]) }
@@ -194,7 +194,13 @@ private fun PlanMap(vm: MainViewModel, groups: List<TripGroup>, places: List<MyP
             )
         }
     }
-    if (big) DayMapDialog(routes, shown, selected, hint) { big = false }
+    val trip = groups.firstOrNull { it.first.id == selected }
+    val caption = trip?.let { g ->
+        val way = picked?.ends.orEmpty().mapNotNull { e -> shown.firstOrNull { it.at == e }?.name }.takeIf { it.size == 2 }
+        val used = g.kwh?.let { Fmt.approx(g.kwhEstimated, Fmt.kwh(it)) } ?: g.fuelL?.let { Fmt.litres(it) }
+        listOfNotNull(Fmt.time(g.startTs), way?.joinToString(" → ")).joinToString(" · ") to listOfNotNull(Fmt.km(g.distanceKm, 1), Fmt.duration(g.drivingSec), used).joinToString(" · ")
+    }
+    if (big) DayMapDialog(routes, shown, selected, hint, caption) { big = false }
     if (ways.any { it.second.isNotEmpty() }) Row(Modifier.padding(start = 4.dp, end = 4.dp, top = 8.dp), verticalAlignment = Alignment.Top) {
         Icon(Ic.info, null, tint = p.muted, modifier = Modifier.padding(top = 1.dp).size(14.dp))
         Spacer(Modifier.width(8.dp))

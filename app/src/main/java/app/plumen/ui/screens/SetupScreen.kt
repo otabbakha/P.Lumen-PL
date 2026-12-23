@@ -85,8 +85,8 @@ import kotlinx.coroutines.launch
 import java.io.File
 
 /** Version of the terms the user accepts in the setup; raise it when the terms change. */
-// 5 was already used by 0.3.2-beta.36, so the next change was 6 (map services). 7: problem reports by email.
-const val TERMS_VERSION = 7
+// 5 was already used by 0.3.2-beta.36, so the next change was 6 (map services). 7: problem reports by email. 8: map by OpenFreeMap.
+const val TERMS_VERSION = 8
 
 private enum class Step { SPLASH, WELCOME, CAR, LOGO, TERMS, ACCOUNT, PICTURE, CHARGING, DONE }
 
@@ -392,7 +392,7 @@ private fun TermLine(icon: ImageVector, text: String) {
 /**
  * Full terms of use and privacy policy (English, bundled with the app). [startAt]: opened from the
  * update notice; starts at the block with these first words. From [SERVICES], lines starting with
- * "+ " (new with terms 6) get a gold dot.
+ * "+ " (new with terms 8) get a gold dot.
  */
 @Composable
 fun LegalSheet(startAt: String? = null, onDismiss: () -> Unit) {
@@ -439,11 +439,12 @@ fun LegalSheet(startAt: String? = null, onDismiss: () -> Unit) {
 /** First words of the services block in legal.txt. */
 internal const val SERVICES = "Services the app contacts"
 
-/** First words of the block about problem reports in legal.txt. */
-internal const val REPORTS = "Backups and problem reports"
-
-/** People who accepted terms older than 6 have not seen the notice about the map services yet. */
-internal fun missedMapNotice(accepted: Int) = accepted < 6
+/** What is new since the version somebody [accepted], one text each. */
+internal fun termsNews(accepted: Int): List<Int> = listOfNotNull(
+    R.string.terms_update_map.takeIf { accepted < 8 },
+    R.string.terms_update_body.takeIf { accepted < 6 },
+    R.string.terms_update_reports.takeIf { accepted < 7 },
+)
 
 /**
  * Shown once to existing users when the terms changed (accepted version older than [TERMS_VERSION]).
@@ -456,8 +457,7 @@ fun TermsUpdateDialog(vm: MainViewModel) {
     var read by remember { mutableStateOf(false) }
     val accept = { vm.update { it.copy(termsAccepted = TERMS_VERSION) } }
     val accepted = remember { vm.settings.value.termsAccepted }
-    val withMap = missedMapNotice(accepted)
-    if (read) { LegalSheet(startAt = if (withMap) SERVICES else REPORTS) { read = false; accept() }; return }
+    if (read) { LegalSheet(startAt = SERVICES) { read = false; accept() }; return }
     androidx.compose.ui.window.Dialog(
         onDismissRequest = {},
         properties = androidx.compose.ui.window.DialogProperties(dismissOnBackPress = false, dismissOnClickOutside = false),
@@ -470,11 +470,10 @@ fun TermsUpdateDialog(vm: MainViewModel) {
             Spacer(Modifier.height(12.dp))
             Txt(stringResource(R.string.terms_update_title), size = 20, weight = FontWeight.SemiBold)
             Spacer(Modifier.height(6.dp))
-            if (withMap) {
-                Txt(stringResource(R.string.terms_update_body), size = 14, color = p.muted)
-                Spacer(Modifier.height(10.dp))
+            termsNews(accepted).forEachIndexed { i, text ->
+                if (i > 0) Spacer(Modifier.height(10.dp))
+                Txt(stringResource(text), size = 14, color = p.muted)
             }
-            Txt(stringResource(R.string.terms_update_reports), size = 14, color = p.muted)
             Spacer(Modifier.height(18.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 PButton(stringResource(R.string.terms_update_read), Modifier.weight(1f)) { read = true }

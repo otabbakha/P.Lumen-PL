@@ -316,6 +316,7 @@
     <string name="pics_loaded">%1$d Bilder heruntergeladen</string>
     <string name="pics_loaded_one">1 Bild heruntergeladen</string>
     <string name="pics_failed">Die Bilder konnten nicht heruntergeladen werden. Die bisherigen bleiben.</string>
+    <string name="pics_refused">Der Bildserver des Herstellers liefert gerade keine Bilder. Die bisherigen bleiben.</string>
     <string name="logo_fetch">Logo deiner Marke laden</string>
     <string name="logo_own">Eigenes Bild wählen</string>
     <string name="est_from_battery">Aus dem Akkustand berechnet</string>
@@ -632,6 +633,7 @@
     <string name="charge_price_note">Leer lassen, dann setzt die App den Preis.</string>
     <string name="tab_map">Karte</string>
     <string name="map_where_to">Wohin?</string>
+    <string name="map_to_car">Zu meinem Auto</string>
     <string name="map_nearby">Ladestationen in der Nähe</string>
     <string name="map_nearby_none">Keine Ladestationen in der Nähe gefunden.</string>
     <string name="map_nearby_failed">Ladestationen konnten nicht geladen werden</string>
@@ -686,7 +688,8 @@
     <string name="place_address">Adresse</string>
     <string name="place_delete">Löschen</string>
     <string name="terms_update_title">Datenschutz aktualisiert</string>
-    <string name="terms_update_body">Für Karte und Routenplaner nutzt P.Lumen jetzt weitere OpenStreetMap-Dienste. Geteilte Google-Maps-Kurzlinks werden nur nach deiner Bestätigung bei Google geöffnet.</string>
+    <string name="terms_update_map">Die Karte kommt jetzt von OpenFreeMap: Der gezeigte Kartenausschnitt und deine IP-Adresse gehen dorthin.</string>
+    <string name="terms_update_body">Für Ladestationen und Routenplaner nutzt P.Lumen jetzt weitere OpenStreetMap-Dienste. Geteilte Google-Maps-Kurzlinks werden nur nach deiner Bestätigung bei Google geöffnet.</string>
     <string name="terms_update_reports">Fehlerberichte gehen jetzt per E-Mail an den Entwickler. Wenn du einen sendest, sieht der Entwickler deine E-Mail-Adresse. Gesendet wird erst, wenn du in deiner Mail-App auf Senden tippst.</string>
     <string name="terms_update_read">Lesen</string>
     <string name="ok">OK</string>

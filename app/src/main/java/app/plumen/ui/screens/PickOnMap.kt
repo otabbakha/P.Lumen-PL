@@ -21,7 +21,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -38,66 +37,45 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import app.plumen.R
 import app.plumen.ui.Card
-import app.plumen.ui.DARK_TILES
 import app.plumen.ui.Fmt
 import app.plumen.ui.Found
 import app.plumen.ui.Ic
+import app.plumen.ui.MapPoint
 import app.plumen.ui.P
 import app.plumen.ui.PButton
 import app.plumen.ui.Places
 import app.plumen.ui.Txt
-import app.plumen.ui.setUpOsm
+import app.plumen.ui.VectorMap
+import app.plumen.ui.rememberMapState
 import kotlinx.coroutines.delay
-import org.osmdroid.events.DelayedMapListener
-import org.osmdroid.events.MapListener
-import org.osmdroid.events.ScrollEvent
-import org.osmdroid.events.ZoomEvent
-import org.osmdroid.tileprovider.tilesource.TileSourceFactory
-import org.osmdroid.util.GeoPoint
-import org.osmdroid.views.CustomZoomButtonsController
-import org.osmdroid.views.MapView
 
 /**
  * Full-screen map to choose a point: the pin stays in the middle and the map moves under it.
  * Shows the place name (street and town) and the coordinates; "Use this point" hands it back.
  */
 @Composable
-internal fun PickOnMapDialog(title: String, startLat: Double, startLon: Double, startZoom: Double = 17.0, onDismiss: () -> Unit, onPick: (Found) -> Unit) {
+internal fun PickOnMapDialog(title: String, startLat: Double, startLon: Double, startZoom: Double = 16.0, onDismiss: () -> Unit, onPick: (Found) -> Unit) {
     val p = P.c
     val ctx = LocalContext.current
-    var center by remember { mutableStateOf(GeoPoint(startLat, startLon)) }
+    var center by remember { mutableStateOf(MapPoint(startLat, startLon)) }
     var place by remember { mutableStateOf<String?>(null) }
-    val map = remember {
-        setUpOsm(ctx)
-        MapView(ctx).apply {
-            setTileSource(TileSourceFactory.MAPNIK)
-            setMultiTouchControls(true)
-            zoomController.setVisibility(CustomZoomButtonsController.Visibility.NEVER)
-            isTilesScaledToDpi = true
-            minZoomLevel = 3.0; maxZoomLevel = 19.0
-            controller.setZoom(startZoom)
-            controller.setCenter(GeoPoint(startLat, startLon))
-            addMapListener(DelayedMapListener(object : MapListener {
-                override fun onScroll(event: ScrollEvent?): Boolean { center = GeoPoint(mapCenter.latitude, mapCenter.longitude); return false }
-                override fun onZoom(event: ZoomEvent?): Boolean { center = GeoPoint(mapCenter.latitude, mapCenter.longitude); return false }
-            }, 300))
-        }
-    }
-    DisposableEffect(map) { onDispose { map.onDetach() } }
+    val map = rememberMapState()
+    var placed by remember { mutableStateOf(false) }
+    LaunchedEffect(map.ready) { if (map.ready && !placed) { map.show(center, startZoom); placed = true } }
+    LaunchedEffect(map.rests) { if (placed) map.center?.let { center = it } }
     // Street and town under the pin, once the map rests (OpenStreetMap allows one lookup per second).
     LaunchedEffect(center) {
         place = null
         delay(700)
-        place = Places.name(ctx, center.latitude, center.longitude)
+        place = Places.name(ctx, center.lat, center.lon)
     }
     Dialog(onDismiss, DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         Box(Modifier.fillMaxSize().background(p.background)) {
-            AndroidView({ map }, Modifier.fillMaxSize()) { m -> m.overlayManager.tilesOverlay.setColorFilter(if (p.dark) DARK_TILES else null) }
+            VectorMap(map, emptyList(), emptyList(), Modifier.fillMaxSize())
             CenterPin(Modifier.align(Alignment.Center))
             Row(
                 Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(12.dp).fillMaxWidth()
@@ -116,12 +94,12 @@ internal fun PickOnMapDialog(title: String, startLat: Double, startLon: Double, 
             }
             app.plumen.ui.MapCredit(Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(top = 76.dp, end = 12.dp))
             Card(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(12.dp).fillMaxWidth(), padding = 14.dp) {
-                val coords = Fmt.coords(center.latitude, center.longitude)
+                val coords = Fmt.coords(center.lat, center.lon)
                 Txt(place?.let { stringResource(R.string.map_near, it) } ?: coords, size = 16, weight = FontWeight.Medium, maxLines = 2)
                 Txt(coords, size = 13, color = p.muted)
                 Spacer(Modifier.height(12.dp))
                 PButton(stringResource(R.string.pick_use_point), Modifier.fillMaxWidth(), icon = Ic.check, selected = true) {
-                    onPick(Found(place ?: coords, "", center.latitude, center.longitude))
+                    onPick(Found(place ?: coords, "", center.lat, center.lon))
                 }
             }
         }

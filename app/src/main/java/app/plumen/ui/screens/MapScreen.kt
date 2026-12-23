@@ -4,10 +4,13 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Paint
-import android.graphics.drawable.BitmapDrawable
-import android.graphics.drawable.Drawable
 import android.net.Uri
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -32,7 +35,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -47,9 +49,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.plumen.R
 import app.plumen.api.Http
@@ -68,7 +70,6 @@ import app.plumen.route.Routing
 import app.plumen.ui.BottomBarHeight
 import app.plumen.ui.Card
 import app.plumen.ui.Chip
-import app.plumen.ui.DARK_TILES
 import app.plumen.ui.Divider
 import app.plumen.ui.DotSpinner
 import app.plumen.ui.Field
@@ -77,6 +78,8 @@ import app.plumen.ui.Found
 import app.plumen.ui.Ic
 import app.plumen.ui.ListRow
 import app.plumen.ui.MainViewModel
+import app.plumen.ui.MapPin
+import app.plumen.ui.MapPoint
 import app.plumen.ui.P
 import app.plumen.ui.PButton
 import app.plumen.ui.PlaceSearch
@@ -88,17 +91,15 @@ import app.plumen.ui.SheetLine
 import app.plumen.ui.StatTile
 import app.plumen.ui.StepSlider
 import app.plumen.ui.Txt
-import app.plumen.ui.setUpOsm
+import app.plumen.ui.VectorMap
+import app.plumen.ui.first
+import app.plumen.ui.mapBitmap
+import app.plumen.ui.mapGround
+import app.plumen.ui.rememberMapState
+import app.plumen.ui.wayLines
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import org.osmdroid.tileprovider.tilesource.TileSourceFactory
-import org.osmdroid.util.BoundingBox
-import org.osmdroid.util.GeoPoint
-import org.osmdroid.views.CustomZoomButtonsController
-import org.osmdroid.views.MapView
-import org.osmdroid.views.overlay.Marker
-import org.osmdroid.views.overlay.Polyline
 
 /**
  * Map tab: OpenStreetMap over the whole screen with the car, fast chargers nearby and a route
@@ -205,17 +206,25 @@ fun MapScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.flow
 
     val navigate: (Double, Double, String) -> Unit = { la, lo, name -> openNav(ctx, la, lo, name, settings.navApp) }
 
+    // A tap on a charger picks it, on the map and in the list; a second tap hands it to the navigation app.
+    var picked by remember { mutableStateOf<Charger?>(null) }
+    LaunchedEffect(nearby, planned != null) { if (planned != null || nearby.orEmpty().none { it == picked }) picked = null }
+    var toCar by remember { mutableStateOf(0) }
+
     Box(Modifier.fillMaxSize().background(p.background)) {
-        OsmMap(
+        CarMap(
             again = again,
-            car = if (lat != null && lon != null) GeoPoint(lat, lon) else null,
+            car = if (lat != null && lon != null) MapPoint(lat, lon) else null,
             chargers = if (planned == null) nearby.orEmpty() else emptyList(),
             planned = planned,
-            onCharger = { c -> navigate(c.lat, c.lon, c.name) },
+            picked = picked,
+            onCharger = { c -> if (picked == c) navigate(c.lat, c.lon, c.name) else picked = c },
+            onTap = { picked = null },
+            toCar = toCar,
             onStop = { i -> stopOpen = i },
-            dropped = dropped?.let { GeoPoint(it.lat, it.lon) },
+            dropped = dropped?.let { MapPoint(it.lat, it.lon) },
             onLongPress = { g ->
-                dropped = DroppedPin(g.latitude, g.longitude, null, shared = false); shareFailed = false
+                dropped = DroppedPin(g.lat, g.lon, null, shared = false); shareFailed = false
                 if (showTip) { showTip = false; tipPrefs.edit().putBoolean("tip_drop_pin", true).apply() }
             },
             modifier = Modifier.fillMaxSize(),
@@ -272,23 +281,29 @@ fun MapScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.flow
         BoxWithConstraints(Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding().padding(bottom = BottomBarHeight + 10.dp, start = 12.dp, end = 12.dp)) {
             val maxPanel = maxHeight * 0.62f
             val pl = planned
-            if (shareFailed) {
-                Card(padding = 14.dp, modifier = Modifier.clickable { shareFailed = false }) {
-                    Row(verticalAlignment = Alignment.Top) {
-                        Icon(Ic.info, null, tint = p.muted, modifier = Modifier.size(20.dp))
-                        Spacer(Modifier.width(12.dp))
-                        Txt(stringResource(R.string.share_no_location), size = 14, color = p.muted, modifier = Modifier.weight(1f))
+            Column(horizontalAlignment = Alignment.End) {
+                if (lat != null && lon != null) Box(
+                    Modifier.padding(bottom = 10.dp).size(48.dp).clip(CircleShape).background(p.card).border(1.5.dp, p.border, CircleShape).clickable(role = Role.Button) { toCar++ },
+                    contentAlignment = Alignment.Center,
+                ) { Icon(Ic.car, stringResource(R.string.map_to_car), tint = p.text, modifier = Modifier.size(22.dp)) }
+                if (shareFailed) {
+                    Card(padding = 14.dp, modifier = Modifier.clickable { shareFailed = false }) {
+                        Row(verticalAlignment = Alignment.Top) {
+                            Icon(Ic.info, null, tint = p.muted, modifier = Modifier.size(20.dp))
+                            Spacer(Modifier.width(12.dp))
+                            Txt(stringResource(R.string.share_no_location), size = 14, color = p.muted, modifier = Modifier.weight(1f))
+                        }
                     }
+                } else if (pl != null) {
+                    ResultPanel(pl, electric, Modifier.heightIn(max = maxPanel), onStop = { stopOpen = it }, onRetry = { planned = pl.copy(stations = Stations.LOADING) }) {
+                        val first = pl.plan.stops.firstOrNull()?.at?.charger
+                        if (first != null) navigate(first.lat, first.lon, first.name) else navigate(pl.dest.lat, pl.dest.lon, pl.dest.name)
+                    }
+                } else if (lat == null || lon == null) {
+                    Card(padding = 14.dp) { Txt(stringResource(R.string.map_no_position), size = 14, color = p.muted) }
+                } else if (pluggable) {
+                    NearbyCard(nearby, nearbyFailed, picked, onRetry = { retry++ }) { c -> navigate(c.lat, c.lon, c.name) }
                 }
-            } else if (pl != null) {
-                ResultPanel(pl, electric, Modifier.heightIn(max = maxPanel), onStop = { stopOpen = it }, onRetry = { planned = pl.copy(stations = Stations.LOADING) }) {
-                    val first = pl.plan.stops.firstOrNull()?.at?.charger
-                    if (first != null) navigate(first.lat, first.lon, first.name) else navigate(pl.dest.lat, pl.dest.lon, pl.dest.name)
-                }
-            } else if (lat == null || lon == null) {
-                Card(padding = 14.dp) { Txt(stringResource(R.string.map_no_position), size = 14, color = p.muted) }
-            } else if (pluggable) {
-                NearbyCard(nearby, nearbyFailed, onRetry = { retry++ }) { c -> navigate(c.lat, c.lon, c.name) }
             }
         }
     }
@@ -412,7 +427,7 @@ private fun GoogleAskSheet(ask: SharedIn.Ask, busy: Boolean, onDismiss: () -> Un
 
 /** Two nearest chargers (preferred networks first), floating above the bar. */
 @Composable
-private fun NearbyCard(list: List<Charger>?, failed: Boolean, onRetry: () -> Unit, onPick: (Charger) -> Unit) {
+private fun NearbyCard(list: List<Charger>?, failed: Boolean, picked: Charger?, onRetry: () -> Unit, onPick: (Charger) -> Unit) {
     val p = P.c
     Card(padding = 12.dp) {
         SectionLabel(stringResource(R.string.map_nearby))
@@ -420,12 +435,19 @@ private fun NearbyCard(list: List<Charger>?, failed: Boolean, onRetry: () -> Uni
             failed -> ListRow(Ic.refresh, stringResource(R.string.map_nearby_failed), sub = stringResource(R.string.map_nearby_retry), chevron = false, onClick = onRetry)
             list == null -> Box(Modifier.fillMaxWidth().padding(8.dp), contentAlignment = Alignment.Center) { DotSpinner(22.dp, p.gold) }
             list.isEmpty() -> Txt(stringResource(R.string.map_nearby_none), size = 13, color = p.muted, modifier = Modifier.padding(4.dp))
-            else -> list.take(2).forEachIndexed { i, c ->
+            // The one picked on the map is always among them.
+            else -> (if (picked == null || picked in list.take(2)) list.take(2) else listOf(picked, list.first())).forEachIndexed { i, c ->
                 if (i > 0) Divider()
-                ListRow(
-                    if (c.preferred) Ic.star else Ic.bolt, c.name,
-                    sub = listOfNotNull(c.maxKw?.let { Fmt.n(it) + " kW" }, Fmt.km(c.distanceKm, 1)).joinToString(" · "),
-                ) { onPick(c) }
+                val on = c == picked
+                val shape = RoundedCornerShape(12.dp)
+                val frame by animateColorAsState(p.active.copy(alpha = if (on) 1f else 0f), tween(250), label = "frame")
+                val fill by animateColorAsState(p.active.copy(alpha = if (on) 0.1f else 0f), tween(250), label = "fill")
+                Box(Modifier.padding(vertical = 2.dp).clip(shape).background(fill).border(1.5.dp, frame, shape).padding(horizontal = 6.dp)) {
+                    ListRow(
+                        if (c.preferred) Ic.star else Ic.bolt, c.name,
+                        sub = listOfNotNull(c.maxKw?.let { Fmt.n(it) + " kW" }, Fmt.km(c.distanceKm, 1)).joinToString(" · "),
+                    ) { onPick(c) }
+                }
             }
         }
     }
@@ -652,86 +674,75 @@ private fun StopSheet(pl: Planned, index: Int, onDismiss: () -> Unit, onPick: (C
     }
 }
 
-/** The osmdroid map with car, chargers, route, numbered stops and destination. */
+/** The map with car, chargers, route, numbered stops and destination. */
 @Composable
-private fun OsmMap(
-    again: kotlinx.coroutines.flow.Flow<*>, car: GeoPoint?, chargers: List<Charger>, planned: Planned?,
-    onCharger: (Charger) -> Unit, onStop: (Int) -> Unit,
-    dropped: GeoPoint?, onLongPress: (GeoPoint) -> Unit, modifier: Modifier,
+private fun CarMap(
+    again: kotlinx.coroutines.flow.Flow<*>, car: MapPoint?, chargers: List<Charger>, planned: Planned?,
+    picked: Charger?, onCharger: (Charger) -> Unit, onTap: () -> Unit, toCar: Int, onStop: (Int) -> Unit,
+    dropped: MapPoint?, onLongPress: (MapPoint) -> Unit, modifier: Modifier,
 ) {
     val p = P.c
     val ctx = LocalContext.current
-    val map = remember {
-        setUpOsm(ctx)
-        MapView(ctx).apply {
-            setTileSource(TileSourceFactory.MAPNIK)
-            setMultiTouchControls(true)
-            zoomController.setVisibility(CustomZoomButtonsController.Visibility.NEVER)
-            isTilesScaledToDpi = true
-            minZoomLevel = 3.0; maxZoomLevel = 19.0
-            controller.setZoom(12.0)
-        }
-    }
-    DisposableEffect(map) { onDispose { map.onDetach() } }
+    val map = rememberMapState()
     // Centre on the car once it is known; fit the whole route once for each planning run, not again when the stops arrive.
     var centred by remember { mutableStateOf(false) }
-    LaunchedEffect(car, centred) { if (car != null && !centred) { map.controller.setCenter(car); map.controller.setZoom(13.0); centred = true } }
+    LaunchedEffect(car, centred, map.ready) { if (map.ready && car != null && !centred) { map.show(car, 12.0); centred = true } }
     // Map tab tapped again: back to the car, a planned route stays.
     val carNow = androidx.compose.runtime.rememberUpdatedState(car)
     val still = app.plumen.ui.rememberAnimationsOff()
     LaunchedEffect(again, still) {
-        again.collect { carNow.value?.let { c -> if (still) map.controller.setCenter(c) else map.controller.animateTo(c) } }
+        again.collect { carNow.value?.let { map.show(it, animate = !still) } }
     }
-    LaunchedEffect(planned?.run) {
-        val pts = planned?.plan?.road?.points ?: return@LaunchedEffect
-        val box = BoundingBox.fromGeoPointsSafe(pts.map { GeoPoint(it.lat, it.lon) }).increaseByScale(1.25f)
-        map.post { map.zoomToBoundingBox(box, true, (90 * ctx.resources.displayMetrics.density).toInt()) }
+    // Its round button also comes close again.
+    LaunchedEffect(toCar) { if (toCar > 0) carNow.value?.let { map.show(it, 14.0, animate = !still) } }
+    LaunchedEffect(planned?.run, map.ready) {
+        val road = planned?.plan?.road?.points?.takeIf { map.ready } ?: return@LaunchedEffect
+        val edge = (map.density * 90).toInt()
+        map.fit(road.map { MapPoint(it.lat, it.lon) }, minOf(edge, map.size.width / 4), minOf(edge * 2, map.size.height / 4), animate = !still)
     }
-    val d = ctx.resources.displayMetrics.density
-    val ring = p.active.toArgb(); val silver = p.silver.toArgb(); val gold = p.gold.toArgb()
+    // A long press anywhere drops a pin; the map moves so that it is in view.
+    LaunchedEffect(dropped, map.ready) { if (map.ready) dropped?.let { map.show(it, animate = !still) } }
+    val ring = p.active.toArgb(); val gold = p.gold.toArgb()
     val paper = p.card.toArgb(); val ink = p.text.toArgb()
-    // A long press anywhere drops a pin; the map is shown so the pin is in view.
-    val press = androidx.compose.runtime.rememberUpdatedState(onLongPress)
-    val events = remember {
-        org.osmdroid.views.overlay.MapEventsOverlay(object : org.osmdroid.events.MapEventsReceiver {
-            override fun singleTapConfirmedHelper(p: GeoPoint?) = false
-            override fun longPressHelper(p: GeoPoint?): Boolean { p?.let { press.value(it) }; return p != null }
-        })
-    }
-    LaunchedEffect(dropped) { dropped?.let { map.controller.animateTo(it) } }
     val pinDark = Color(0xFF121418).toArgb()
-    AndroidView({ map }, modifier) { m ->
-        m.overlayManager.tilesOverlay.setColorFilter(if (p.dark) DARK_TILES else null)
-        m.overlays.clear()
-        m.overlays.add(events)
-        val plan = planned?.plan
-        if (plan != null) {
-            m.overlays.add(Polyline(m).apply {
-                setPoints(plan.road.points.map { GeoPoint(it.lat, it.lon) })
-                outlinePaint.color = ring
-                outlinePaint.strokeWidth = 5f * d
-                outlinePaint.strokeCap = Paint.Cap.ROUND
-                setOnClickListener { _, _, _ -> false }
-            })
-            plan.stops.forEachIndexed { i, st ->
-                m.overlays.add(marker(m, GeoPoint(st.at.charger.lat, st.at.charger.lon), pin(ctx, paper, ring, ring, null, "${i + 1}")) { onStop(i) })
+    val plan = planned?.plan
+    val ground = mapGround(p.dark)
+    val green = if (p.dark) 0xFF4ADE80.toInt() else 0xFF3FBF6F.toInt()
+    // A new route draws itself once.
+    var part by remember(planned?.run) { mutableStateOf(if (planned == null || still) 1f else 0f) }
+    LaunchedEffect(planned?.run) { if (part < 1f) animate(0f, 1f, animationSpec = tween(1000, delayMillis = 200)) { v, _ -> part = v } }
+    val way = remember(plan) { plan?.road?.points.orEmpty().map { MapPoint(it.lat, it.lon) } }
+    val lines = remember(way, part, ring, ground) { if (way.size < 2) emptyList() else wayLines(way.first(part), ring, ground) }
+    // The picked station springs up to twice its size, the last one goes back at once.
+    val grown = remember(picked) { Animatable(if (still || picked == null) 1f else 0.5f) }
+    LaunchedEffect(picked) { grown.animateTo(1f, spring(dampingRatio = 0.55f, stiffness = 400f)) }
+    // Later ones lie on top. The colours are part of the names: another theme needs new pictures.
+    val stop = androidx.compose.runtime.rememberUpdatedState(onStop)
+    val charger = androidx.compose.runtime.rememberUpdatedState(onCharger)
+    val pins = remember(plan, chargers, picked, grown.value, car, dropped, ring, gold, paper, ink, ground) {
+        val look = "$ring.$gold.$paper.$ink.$ground"
+        val pictures = mutableMapOf<String, Bitmap>()
+        fun pin(at: MapPoint, name: String, y: Float = 0.5f, size: Float = 1f, onClick: (() -> Unit)? = null, draw: () -> Bitmap) =
+            MapPin(at, "$name.$look", pictures.getOrPut(name, draw), y = y, size = size, onClick = onClick)
+        buildList {
+            plan?.stops?.forEachIndexed { i, st ->
+                add(pin(MapPoint(st.at.charger.lat, st.at.charger.lon), "stop${i + 1}", onClick = { stop.value(i) }) { pin(ctx, paper, ring, ring, null, "${i + 1}") })
             }
-            val end = plan.road.points.last()
-            m.overlays.add(marker(m, GeoPoint(end.lat, end.lon), pin(ctx, ink, paper, paper, FLAG, null)) { })
+            plan?.road?.points?.lastOrNull()?.let { add(pin(MapPoint(it.lat, it.lon), "end") { spot(ctx, 13f, ring, ground, ground, FLAG) }) }
+            // Preferred networks have an edge in the active colour.
+            chargers.filter { it != picked }.sortedBy { it.preferred }.forEach { c ->
+                add(pin(MapPoint(c.lat, c.lon), if (c.preferred) "preferred" else "charger", onClick = { charger.value(c) }) { spot(ctx, 10f, green, if (c.preferred) ring else ground, ground, BOLT) })
+            }
+            picked?.takeIf { it in chargers }?.let { c ->
+                val at = MapPoint(c.lat, c.lon)
+                add(pin(at, "picked", size = grown.value, onClick = { charger.value(c) }) { spot(ctx, 20f, ring, ground, ground, BOLT) })
+                c.maxKw?.let { kw -> Fmt.n(kw) + " kW" }?.let { text -> add(pin(at, "kw.$text", y = 2.3f) { label(ctx, text, ring, ground) }) }
+            }
+            if (car != null) add(pin(car, "car") { carDot(ctx, gold, paper) })
+            if (dropped != null) add(pin(dropped, "dropped", y = DROP_TIP) { dropPin(ctx, gold, pinDark) })
         }
-        chargers.forEach { c ->
-            val col = if (c.preferred) ring else silver
-            m.overlays.add(marker(m, GeoPoint(c.lat, c.lon), pin(ctx, paper, col, col, BOLT, null)) { onCharger(c) })
-        }
-        if (car != null) m.overlays.add(marker(m, car, carDot(ctx, gold, paper)) { })
-        if (dropped != null) m.overlays.add(Marker(m).apply {
-            position = dropped; icon = dropPin(ctx, gold, pinDark)
-            setAnchor(Marker.ANCHOR_CENTER, DROP_TIP)
-            setInfoWindow(null)
-            setOnMarkerClickListener { _, _ -> true }
-        })
-        m.invalidate()
     }
+    VectorMap(map, lines, pins, modifier, onLongPress = onLongPress, onTap = onTap)
 }
 
 private const val BOLT = "M13 2L4 14h7l-1 8 9-12h-7z"
@@ -740,13 +751,9 @@ private const val BOLT = "M13 2L4 14h7l-1 8 9-12h-7z"
 internal const val DROP_TIP = 12f / 13f
 
 /** Gold teardrop pin with a dark dot, as in the map tab icon. */
-internal fun dropPin(ctx: Context, gold: Int, dot: Int): Drawable {
-    val d = ctx.resources.displayMetrics.density
-    val w = (30 * d).toInt(); val h = (w * 13f / 9f).toInt()
-    val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-    val c = android.graphics.Canvas(bmp)
+internal fun dropPin(ctx: Context, gold: Int, dot: Int): Bitmap = mapBitmap(ctx, 30f, 30f * 13f / 9f) { c ->
     // Path box: x 7.8..16.2, y 3.5..14.5; drawn into x 7.5..16.5, y 2.5..15.5 (with stroke room).
-    val sc = w / 9f
+    val sc = c.width / 9f
     c.scale(sc, sc); c.translate(-7.5f, -2.5f)
     val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     val pth = androidx.core.graphics.PathParser.createPathFromPathData(Ic.DROP_PIN)
@@ -754,24 +761,13 @@ internal fun dropPin(ctx: Context, gold: Int, dot: Int): Drawable {
     paint.style = Paint.Style.STROKE; paint.strokeWidth = 0.6f; paint.color = dot; paint.strokeJoin = Paint.Join.ROUND
     c.drawPath(pth, paint)
     paint.style = Paint.Style.FILL; c.drawCircle(12f, 7.6f, 1.6f, paint)
-    return BitmapDrawable(ctx.resources, bmp)
 }
 private const val FLAG = "M5 21V4M5 4h11l-2 4 2 4H5"
 
-private fun marker(m: MapView, at: GeoPoint, icon: Drawable, onClick: () -> Unit) = Marker(m).apply {
-    position = at; this.icon = icon
-    setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
-    setInfoWindow(null)
-    setOnMarkerClickListener { _, _ -> onClick(); true }
-}
-
 /** Round pin: [fill] inside, [ringColor] border, and either a line icon ([path], 24-unit) or a number in [glyph] colour. */
-private fun pin(ctx: Context, fill: Int, ringColor: Int, glyph: Int, path: String?, text: String?): Drawable {
+private fun pin(ctx: Context, fill: Int, ringColor: Int, glyph: Int, path: String?, text: String?): Bitmap = mapBitmap(ctx, 30f, 30f) { c ->
     val d = ctx.resources.displayMetrics.density
-    val size = (30 * d).toInt()
-    val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
-    val c = android.graphics.Canvas(bmp)
-    val r = size / 2f
+    val r = c.width / 2f
     val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     paint.color = fill; c.drawCircle(r, r, r - d, paint)
     paint.style = Paint.Style.STROKE; paint.strokeWidth = 2 * d; paint.color = ringColor
@@ -790,21 +786,40 @@ private fun pin(ctx: Context, fill: Int, ringColor: Int, glyph: Int, path: Strin
         }
         c.drawText(text, r, r - (tp.descent() + tp.ascent()) / 2, tp)
     }
-    return BitmapDrawable(ctx.resources, bmp)
+}
+
+/** A filled circle with a line icon ([path], 24-unit); [radius] in dp without its edge. */
+private fun spot(ctx: Context, radius: Float, fill: Int, edge: Int, glyph: Int, path: String): Bitmap = mapBitmap(ctx, 2 * radius + 5f, 2 * radius + 5f) { c ->
+    val d = ctx.resources.displayMetrics.density
+    val r = c.width / 2f
+    val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    paint.color = edge; c.drawCircle(r, r, r, paint)
+    paint.color = fill; c.drawCircle(r, r, radius * d, paint)
+    val scale = radius * 1.15f * d / 24f
+    c.translate(r - 12 * scale, r - 12 * scale); c.scale(scale, scale)
+    paint.color = glyph; paint.style = Paint.Style.FILL_AND_STROKE; paint.strokeWidth = 2f; paint.strokeJoin = Paint.Join.ROUND; paint.strokeCap = Paint.Cap.ROUND
+    c.drawPath(androidx.core.graphics.PathParser.createPathFromPathData(path), paint)
+}
+
+/** Short text with an edge around its letters. */
+private fun label(ctx: Context, text: String, ink: Int, edge: Int): Bitmap {
+    val d = ctx.resources.displayMetrics.density
+    val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 13 * d * ctx.resources.configuration.fontScale; textAlign = Paint.Align.CENTER; isFakeBoldText = true; strokeJoin = Paint.Join.ROUND; strokeWidth = 4 * d }
+    return mapBitmap(ctx, paint.measureText(text) / d + 6f, (paint.descent() - paint.ascent()) / d + 2f) { c ->
+        val y = c.height / 2f - (paint.descent() + paint.ascent()) / 2
+        paint.style = Paint.Style.STROKE; paint.color = edge; c.drawText(text, c.width / 2f, y, paint)
+        paint.style = Paint.Style.FILL; paint.color = ink; c.drawText(text, c.width / 2f, y, paint)
+    }
 }
 
 /** The car: a gold dot with a soft halo. */
-private fun carDot(ctx: Context, gold: Int, paper: Int): Drawable {
+private fun carDot(ctx: Context, gold: Int, paper: Int): Bitmap = mapBitmap(ctx, 34f, 34f) { c ->
     val d = ctx.resources.displayMetrics.density
-    val size = (34 * d).toInt()
-    val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
-    val c = android.graphics.Canvas(bmp)
-    val r = size / 2f
+    val r = c.width / 2f
     val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     paint.color = gold; paint.alpha = 60; c.drawCircle(r, r, r, paint)
     paint.alpha = 255; paint.color = paper; c.drawCircle(r, r, 9 * d, paint)
     paint.color = gold; c.drawCircle(r, r, 7 * d, paint)
-    return BitmapDrawable(ctx.resources, bmp)
 }
 
 /** Hands a place to the navigation app chosen in the settings, else to any app that opens "geo:" links. */

@@ -238,13 +238,13 @@ P.Lumen is built on these open-source libraries. Each keeps its own licence.
 | [Kotlin](https://kotlinlang.org), [kotlinx.coroutines](https://github.com/Kotlin/kotlinx.coroutines), [kotlinx.serialization](https://github.com/Kotlin/kotlinx.serialization) | Apache 2.0 |
 | [OkHttp](https://github.com/square/okhttp) | Apache 2.0 |
 | [Coil](https://github.com/coil-kt/coil) | Apache 2.0 |
-| [osmdroid](https://github.com/osmdroid/osmdroid) | Apache 2.0 |
+| [MapLibre Native](https://github.com/maplibre/maplibre-native) | BSD 2-Clause ([NOTICE](app/src/main/assets/NOTICE.txt)) |
 | [Haze](https://github.com/chrisbanes/haze) | Apache 2.0 |
 | [Eclipse Paho MQTT client](https://github.com/eclipse/paho.mqtt.java) | EPL 2.0 / EDL 1.0 |
 
 The app also uses data from these services:
 
-- **Map data** © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, available under the Open Database License (ODbL). Place names come from [Nominatim](https://nominatim.org), the destination search from [Photon](https://photon.komoot.io) by komoot, charging stations from the [Overpass API](https://overpass-api.de), and routes from the [OSRM](https://project-osrm.org) service of [FOSSGIS](https://www.fossgis.de) on routing.openstreetmap.de.
+- **Map data** © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, available under the Open Database License (ODbL). The map is delivered by [OpenFreeMap](https://openfreemap.org) in the [OpenMapTiles](https://openmaptiles.org) format. Place names come from [Nominatim](https://nominatim.org), the destination search from [Photon](https://photon.komoot.io) by komoot, charging stations from the [Overpass API](https://overpass-api.de), and routes from the [OSRM](https://project-osrm.org) service of [FOSSGIS](https://www.fossgis.de) on routing.openstreetmap.de.
 - **Weather data** by [Open-Meteo](https://open-meteo.com), licensed under CC BY 4.0.
 - **Electricity prices** from [aWATTar](https://www.awattar.de), when dynamic pricing is turned on.
 - **Brand logos** you choose in the setup assistant come from [Wikimedia Commons](https://commons.wikimedia.org) and stay under their own licence. They are not part of the app.
