@@ -1021,7 +1021,7 @@ FR = {
 'size_note_measured': 'Les kWh sont calculés avec la capacité utile mesurée de la batterie (%1$s).',
 'size_note_own': 'Les kWh sont calculés avec la capacité de batterie que vous avez saisie (%1$s).',
 'size_note_nominal': "Les kWh sont calculés avec la capacité nominale de la batterie (%1$s) tant que la capacité utile n'est pas mesurée.",
-'versus_note': "Compte l'énergie utilisée pendant le trajet, chauffage et climatisation compris. Le préchauffage avant le départ n'est pas inclus.",
+'versus_note': "Calculé à partir de l'énergie que votre voiture indique pour chaque trajet.",
 'last_7_days': '7 derniers jours',
 'total_7_days': '%1$s en 7 jours',
 'one_driving_day': '1 jour de conduite',
