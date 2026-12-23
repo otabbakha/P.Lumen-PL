@@ -49,6 +49,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -281,28 +282,28 @@ fun MapScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.flow
             val maxPanel = maxHeight * 0.62f
             val pl = planned
             Column(horizontalAlignment = Alignment.End) {
-            if (lat != null && lon != null) Box(
-                Modifier.padding(bottom = 10.dp).size(48.dp).clip(CircleShape).background(p.card).border(1.5.dp, p.border, CircleShape).clickable(role = Role.Button) { toCar++ },
-                contentAlignment = Alignment.Center,
-            ) { Icon(Ic.car, stringResource(R.string.map_to_car), tint = p.text, modifier = Modifier.size(22.dp)) }
-            if (shareFailed) {
-                Card(padding = 14.dp, modifier = Modifier.clickable { shareFailed = false }) {
-                    Row(verticalAlignment = Alignment.Top) {
-                        Icon(Ic.info, null, tint = p.muted, modifier = Modifier.size(20.dp))
-                        Spacer(Modifier.width(12.dp))
-                        Txt(stringResource(R.string.share_no_location), size = 14, color = p.muted, modifier = Modifier.weight(1f))
+                if (lat != null && lon != null) Box(
+                    Modifier.padding(bottom = 10.dp).size(48.dp).clip(CircleShape).background(p.card).border(1.5.dp, p.border, CircleShape).clickable(role = Role.Button) { toCar++ },
+                    contentAlignment = Alignment.Center,
+                ) { Icon(Ic.car, stringResource(R.string.map_to_car), tint = p.text, modifier = Modifier.size(22.dp)) }
+                if (shareFailed) {
+                    Card(padding = 14.dp, modifier = Modifier.clickable { shareFailed = false }) {
+                        Row(verticalAlignment = Alignment.Top) {
+                            Icon(Ic.info, null, tint = p.muted, modifier = Modifier.size(20.dp))
+                            Spacer(Modifier.width(12.dp))
+                            Txt(stringResource(R.string.share_no_location), size = 14, color = p.muted, modifier = Modifier.weight(1f))
+                        }
                     }
+                } else if (pl != null) {
+                    ResultPanel(pl, electric, Modifier.heightIn(max = maxPanel), onStop = { stopOpen = it }, onRetry = { planned = pl.copy(stations = Stations.LOADING) }) {
+                        val first = pl.plan.stops.firstOrNull()?.at?.charger
+                        if (first != null) navigate(first.lat, first.lon, first.name) else navigate(pl.dest.lat, pl.dest.lon, pl.dest.name)
+                    }
+                } else if (lat == null || lon == null) {
+                    Card(padding = 14.dp) { Txt(stringResource(R.string.map_no_position), size = 14, color = p.muted) }
+                } else if (pluggable) {
+                    NearbyCard(nearby, nearbyFailed, picked, onRetry = { retry++ }) { c -> navigate(c.lat, c.lon, c.name) }
                 }
-            } else if (pl != null) {
-                ResultPanel(pl, electric, Modifier.heightIn(max = maxPanel), onStop = { stopOpen = it }, onRetry = { planned = pl.copy(stations = Stations.LOADING) }) {
-                    val first = pl.plan.stops.firstOrNull()?.at?.charger
-                    if (first != null) navigate(first.lat, first.lon, first.name) else navigate(pl.dest.lat, pl.dest.lon, pl.dest.name)
-                }
-            } else if (lat == null || lon == null) {
-                Card(padding = 14.dp) { Txt(stringResource(R.string.map_no_position), size = 14, color = p.muted) }
-            } else if (pluggable) {
-                NearbyCard(nearby, nearbyFailed, picked, onRetry = { retry++ }) { c -> navigate(c.lat, c.lon, c.name) }
-            }
             }
         }
     }
