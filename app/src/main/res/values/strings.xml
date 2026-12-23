@@ -675,6 +675,7 @@
     <string name="place_delete">Delete</string>
     <string name="terms_update_title">Privacy policy updated</string>
     <string name="terms_update_body">For the map and route planner, P.Lumen now uses more OpenStreetMap services. Shared Google Maps short links are opened at Google only after you confirm.</string>
+    <string name="terms_update_reports">Problem reports now go to the developer by e-mail. If you send one, the developer sees your e-mail address. Nothing is sent until you tap Send in your mail app.</string>
     <string name="terms_update_read">Read</string>
     <string name="ok">OK</string>
     <string name="price_at_home">At home</string>

@@ -674,6 +674,7 @@
     <string name="place_delete">Löschen</string>
     <string name="terms_update_title">Datenschutz aktualisiert</string>
     <string name="terms_update_body">Für Karte und Routenplaner nutzt P.Lumen jetzt weitere OpenStreetMap-Dienste. Geteilte Google-Maps-Kurzlinks werden nur nach deiner Bestätigung bei Google geöffnet.</string>
+    <string name="terms_update_reports">Fehlerberichte gehen jetzt per E-Mail an den Entwickler. Wenn du einen sendest, sieht der Entwickler deine E-Mail-Adresse. Gesendet wird erst, wenn du in deiner Mail-App auf Senden tippst.</string>
     <string name="terms_update_read">Lesen</string>
     <string name="ok">OK</string>
     <string name="price_at_home">Zuhause</string>
