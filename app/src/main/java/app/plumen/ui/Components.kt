@@ -639,7 +639,7 @@ fun TileGrid(vararg tiles: @Composable (Modifier) -> Unit) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun Sheet(title: String, onDismiss: () -> Unit, scroll: androidx.compose.foundation.ScrollState = rememberScrollState(), content: @Composable ColumnScope.() -> Unit) {
+fun Sheet(title: String, onDismiss: () -> Unit, scroll: androidx.compose.foundation.ScrollState = rememberScrollState(), action: (@Composable () -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
     val p = P.c
     val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     ModalBottomSheet(
@@ -655,7 +655,11 @@ fun Sheet(title: String, onDismiss: () -> Unit, scroll: androidx.compose.foundat
                 .padding(bottom = 24.dp)
                 .navigationBarsPadding(),
         ) {
-            Txt(title, size = 20, weight = FontWeight.SemiBold)
+            if (action == null) Txt(title, size = 20, weight = FontWeight.SemiBold)
+            else Row(verticalAlignment = Alignment.CenterVertically) {
+                Txt(title, size = 20, weight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                action()
+            }
             Spacer(Modifier.height(14.dp))
             content()
         }

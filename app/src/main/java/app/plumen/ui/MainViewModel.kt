@@ -63,6 +63,9 @@ data class RemoteInfo(val block: RemoteBlock, val codesToday: Int, val checked: 
 /** The SMS request under Settings › Account connection. [okAt]: elapsed time (ms) of the last one that went through. */
 data class SmsUi(val busy: Boolean = false, val okAt: Long? = null, @StringRes val error: Int? = null)
 
+/** Downloading the car's pictures again. [done]: how many came, 0 = it failed, null = not tried. */
+data class PicturesUi(val busy: Boolean = false, val done: Int? = null)
+
 enum class SetupPhase { IDLE, ACTIVATING, CHECKING, WORKS, FAILED }
 
 /** Activation and connection check. [report]: details of a failed check. */
@@ -598,7 +601,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             // Picture links help with picture problems (background, shadow); anything that looks like a VIN is masked.
             val vin = Regex("\\b[A-HJ-NPR-Z0-9]{17}\\b", RegexOption.IGNORE_CASE)
             vehicles.value.firstOrNull { it.id == st.selectedVehicleId }?.pictures.orEmpty().take(4).forEachIndexed { i, u ->
-                appendLine("Picture ${i + 1}: ${app.plumen.ui.carPictureUrl(u).replace(vin, "<vin>")}")
+                val link = carPictureUrl(u)
+                appendLine("Picture ${i + 1}: ${pictureSize(link) ?: "–"} · ${link.replace(vin, "<vin>")}")
             }
             app.plumen.core.CrashLog.read(plumen)?.let { appendLine(); appendLine("Last crash:"); appendLine(app.plumen.domain.Redact.text(it).lines().take(25).joinToString("\n")) }
         }
@@ -712,11 +716,62 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         return true
     }
 
-    /** Shows horn and lights again (Settings › Vehicle) and starts counting from zero. */
-    fun showHornAndLights() = viewModelScope.launch {
+    /** Shows the hidden functions again (Settings › Account connection) and starts counting from zero. */
+    fun showHidden() = viewModelScope.launch {
         HORN_LIGHTS.forEach { repo.putKv("noreply:$it", "0") }
-        update { it.copy(unsupported = it.unsupported - HORN_LIGHTS, keepShown = it.keepShown + (HORN_LIGHTS intersect repo.missing.value)) }
+        update { it.copy(unsupported = emptySet(), keepShown = it.keepShown + repo.missing.value) }
     }
+
+    private val _pictures = MutableStateFlow(PicturesUi())
+    /** The download started with the button in the picture sheets. */
+    val picturesUi = _pictures.asStateFlow()
+    fun clearPicturesUi() { if (!_pictures.value.busy) _pictures.value = PicturesUi() }
+
+    /** Downloads the car's pictures again. The old ones stay until the new ones are here. */
+    @OptIn(coil.annotation.ExperimentalCoilApi::class)
+    fun reloadPictures() = viewModelScope.launch {
+        if (_pictures.value.busy) return@launch
+        _pictures.value = PicturesUi(busy = true)
+        val started = System.currentTimeMillis()
+        val done = runCatching {
+            withContext(Dispatchers.IO) {
+                val loader = coil.Coil.imageLoader(plumen)
+                var n = 0
+                // Past the caches; a failed answer leaves the stored picture as it is.
+                repo.refreshVehicles { list ->
+                    val urls = list.firstOrNull { it.id == settings.value.selectedVehicleId }?.pictures.orEmpty()
+                    for (u in urls) {
+                        val req = coil.request.ImageRequest.Builder(plumen).data(carPictureUrl(u)).size(64)
+                            .diskCachePolicy(coil.request.CachePolicy.WRITE_ONLY).memoryCachePolicy(coil.request.CachePolicy.DISABLED).build()
+                        (loader.execute(req) as? coil.request.ErrorResult)?.let { throw it.throwable }
+                    }
+                    n = urls.size
+                }
+                if (n > 0) loader.memoryCache?.clear()
+                n
+            }
+        }.getOrElse { if (it is kotlinx.coroutines.CancellationException) throw it; 0 }
+        (700 - (System.currentTimeMillis() - started)).takeIf { it > 0 }?.let { kotlinx.coroutines.delay(it) }
+        if (done > 0) CarPictures.version.intValue++
+        _pictures.value = PicturesUi(done = done)
+    }
+
+    /** The picture while charging together with its charging flap. */
+    fun saveChargePicture(index: Int, flap: String) {
+        val c = flapCentre(parseFlap(flap))
+        update { it.copy(chargeImageIndex = index, chargeFlap = flap, chargePortX = c.x, chargePortY = c.y) }
+        _toast.value = Toast(R.string.charge_flap_saved, good = true)
+    }
+
+    /** Width and height of a stored car picture as delivered, for the problem report. */
+    @OptIn(coil.annotation.ExperimentalCoilApi::class)
+    private fun pictureSize(url: String): String? = runCatching {
+        coil.Coil.imageLoader(plumen).diskCache?.openSnapshot(url)?.use { snap ->
+            val o = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            android.graphics.BitmapFactory.decodeFile(snap.data.toString(), o)
+            "${o.outWidth}×${o.outHeight}".takeIf { o.outWidth > 0 }
+        }
+    }.getOrNull()
 
     /** The command shown under the buttons: running, just finished, or failed. */
     private val _command = MutableStateFlow<CommandProgress?>(null)

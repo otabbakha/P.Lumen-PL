@@ -146,7 +146,7 @@ private fun DayNumbers(st: PeriodStats, trips: Int) {
     }
     val all = listOf(
         Fmt.n(st.distanceKm) to "km", trips.toString() to stringResource(R.string.tab_trips), used,
-        (if (st.hasCost) Fmt.euro(st.cost) else "–") to stringResource(R.string.cost),
+        (if (st.hasCost) Fmt.approx(st.kwhEstimated, Fmt.euro(st.cost)) else "–") to stringResource(R.string.cost),
     )
     Row(Modifier.fillMaxWidth().border(1.5.dp, line, RoundedCornerShape(16.dp)).padding(vertical = 10.dp)) {
         all.forEachIndexed { i, (value, unit) ->
@@ -222,6 +222,7 @@ private fun TripDetails(g: TripGroup, vm: MainViewModel, context: TripsContext, 
             when (n) { 0 -> source; 1 -> source + " · " + stringResource(R.string.raw_answer_one); else -> source + " · " + stringResource(R.string.raw_answers_n, n) },
             action = Ic.chevron.takeIf { n > 0 }, onClick = if (n > 0) ({ vm.openTripRaw(span); openRaw() }) else null,
         )
+        if (kwh != null && g.kwhEstimated) Txt(stringResource(R.string.est_from_battery), size = 12, color = p.dim, modifier = Modifier.padding(start = 24.dp, bottom = 6.dp))
     }
     if (levels) SocSheet(g, vm) { levels = false }
 }

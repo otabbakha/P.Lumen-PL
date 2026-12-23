@@ -78,7 +78,6 @@ import app.plumen.ui.SectionLabel
 import app.plumen.ui.Sheet
 import app.plumen.ui.Txt
 import app.plumen.ui.VehicleImage
-import app.plumen.ui.carPictureUrl
 import app.plumen.ui.plumenBorder
 import coil.compose.AsyncImage
 import kotlinx.coroutines.delay
@@ -332,22 +331,7 @@ private fun LogoStep(vm: MainViewModel) {
     }
     val list = results.orEmpty()
     if (!searching && results != null && list.isEmpty()) Txt(stringResource(R.string.setup_logo_none), size = 13, color = p.muted)
-    list.chunked(3).forEach { row ->
-        Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            row.forEach { url ->
-                val on = chosen == url
-                Box(
-                    Modifier.weight(1f).height(76.dp).clip(RoundedCornerShape(12.dp))
-                        .background(androidx.compose.ui.graphics.Color.White)
-                        .border(1.5.dp, if (on) p.gold else p.border, RoundedCornerShape(12.dp))
-                        .clickable { chosen = url; vm.saveLogoUrl(url) }
-                        .padding(10.dp),
-                    contentAlignment = Alignment.Center,
-                ) { AsyncImage(url, null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit) }
-            }
-            repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
-        }
-    }
+    LogoGrid(list, chosen) { chosen = it; vm.saveLogoUrl(it) }
     Spacer(Modifier.height(8.dp))
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         PButton(stringResource(R.string.setup_logo_again), Modifier.fillMaxWidth(), icon = Ic.refresh, enabled = !searching) { search() }
@@ -530,26 +514,6 @@ private fun AccountPage(vm: MainViewModel, index: Int, count: Int, onBack: () ->
 }
 
 // ---------------- pictures ----------------
-
-@Composable
-private fun PictureGrid(pictures: List<String>, selected: Int, onPick: (Int) -> Unit) {
-    val p = P.c
-    pictures.chunked(2).forEachIndexed { row, pair ->
-        Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            pair.forEachIndexed { col, url ->
-                val i = row * 2 + col
-                AsyncImage(
-                    carPictureUrl(url), null,
-                    Modifier.weight(1f).height(96.dp).clip(RoundedCornerShape(12.dp)).background(p.card)
-                        .border(1.5.dp, if (i == selected) p.gold else p.border, RoundedCornerShape(12.dp))
-                        .clickable { onPick(i) },
-                    contentScale = ContentScale.Fit,
-                )
-            }
-            if (pair.size == 1) Spacer(Modifier.weight(1f))
-        }
-    }
-}
 
 @Composable
 private fun PictureStep(vm: MainViewModel) {

@@ -88,11 +88,14 @@ private suspend fun load(ctx: Context): WidgetData {
 
 /** The vehicle picture as in the app (transparent PNG, neutral shadow, trimmed), small enough for a widget. */
 private suspend fun carBitmap(ctx: Context, url: String): android.graphics.Bitmap? = runCatching {
-    val req = coil.request.ImageRequest.Builder(ctx).data(app.plumen.ui.carPictureUrl(url)).allowHardware(false).size(560)
-        .transformations(app.plumen.ui.CutOutBackground(), app.plumen.ui.NeutralShadow(), app.plumen.ui.TrimTransparent()).build()
+    val req = app.plumen.ui.carRequest(ctx, url, app.plumen.ui.CAR_PX_SMALL).build()
     val d = (coil.Coil.imageLoader(ctx).execute(req) as? coil.request.SuccessResult)?.drawable ?: return@runCatching null
-    (d as? android.graphics.drawable.BitmapDrawable)?.bitmap ?: d.toBitmap()
+    val b = (d as? android.graphics.drawable.BitmapDrawable)?.bitmap ?: d.toBitmap()
+    // Made smaller only now, without its empty border, so the car stays sharp.
+    if (b.width <= CAR_WIDTH) b else android.graphics.Bitmap.createScaledBitmap(b, CAR_WIDTH, (b.height * CAR_WIDTH / b.width).coerceAtLeast(1), true)
 }.getOrNull()
+
+private const val CAR_WIDTH = 560
 
 // Same colours as the app (light / dark).
 private val Bg = ColorProvider(Color(0xF2FFFFFF), Color(0xF21A1D22))

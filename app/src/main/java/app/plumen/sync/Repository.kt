@@ -436,9 +436,14 @@ class Repository(
         _loginState.value = auth.state
     }
 
-    suspend fun refreshVehicles(): List<StoredVehicle> {
+    /** [before] sees the new list first; when it throws, the known vehicles stay as they are. */
+    suspend fun refreshVehicles(before: suspend (List<StoredVehicle>) -> Unit = {}): List<StoredVehicle> {
         var raw: JsonElement? = null
-        val list = api.vehicles { raw = it }.map { StoredVehicle(it.id, it.vin, it.label, it.pictures) }
+        val list = api.vehicles { raw = it }.map { v ->
+            // An answer without pictures does not take away the known ones.
+            StoredVehicle(v.id, v.vin, v.label, v.pictures.ifEmpty { _vehicles.value.firstOrNull { it.id == v.id }?.pictures.orEmpty() })
+        }
+        before(list)
         if (list.isNotEmpty()) {
             _vehicles.value = list
             putKv("vehicles", AppJson.encodeToString(ListSerializer(StoredVehicle.serializer()), list))
