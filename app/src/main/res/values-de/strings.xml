@@ -698,6 +698,7 @@
     <string name="place_work">Arbeit</string>
     <string name="place_not_set">Nicht festgelegt</string>
     <string name="place_yours">Deine Orte</string>
+    <string name="places_none">Noch keine Orte. Speichere Zuhause, Arbeit oder eine andere Adresse, dann bist du mit einem Tipp unterwegs.</string>
     <string name="place_add">Ort hinzufügen</string>
     <string name="place_note">Bleibt nur auf deinem Handy und ist Teil der Sicherung.</string>
     <string name="place_new">Neuer Ort</string>

@@ -713,6 +713,7 @@ S = {
 "place_work": ('Work', 'Arbeit'),
 "place_not_set": ('Not set', 'Nicht festgelegt'),
 "place_yours": ('Your places', 'Deine Orte'),
+"places_none": ("No places yet. Save home, work or any address to reach it with one tap.", "Noch keine Orte. Speichere Zuhause, Arbeit oder eine andere Adresse, dann bist du mit einem Tipp unterwegs."),
 "place_add": ('Add place', 'Ort hinzufügen'),
 "place_note": ('Stays only on your phone and is part of the backup.', 'Bleibt nur auf deinem Handy und ist Teil der Sicherung.'),
 "place_new": ('New place', 'Neuer Ort'),

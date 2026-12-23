@@ -13,8 +13,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -69,15 +71,14 @@ import app.plumen.ui.mapGround
 import app.plumen.ui.rememberAnimationsOff
 import kotlin.math.roundToInt
 
-private val BUTTON = 48.dp
+internal val BUTTON = 48.dp
 private val INK = Color(0xFF15181C)
 
 /** The number on the button. */
 internal fun chargerCount(n: Int) = if (n > 99) "99+" else "$n"
 
 /**
- * Round button with the number of chargers nearby. It grows into their list and back; its lower
- * right corner stays where it is. [list] null: still searching. A tap in the list calls [onPick].
+ * Round button with the number of chargers nearby, which grows into their list. [list] null: still searching. A tap in the list calls [onPick].
  */
 @Composable
 internal fun ChargerButton(
@@ -85,32 +86,65 @@ internal fun ChargerButton(
     onOpen: (Boolean) -> Unit, onRetry: () -> Unit, onPick: (Charger) -> Unit,
 ) {
     val p = P.c
-    val grown by animateFloatAsState(if (open) 1f else 0f, tween(if (rememberAnimationsOff()) 0 else 450, easing = FastOutSlowInEasing), label = "chargers")
+    Grows(
+        open, p.active, stringResource(R.string.map_nearby), onClose = { onOpen(false) },
+        // Half outside the ring, so it is not part of what is clipped.
+        over = { grown -> Bolt(Modifier.offset(3.dp, -(BUTTON - 19.dp)).size(22.dp).graphicsLayer { alpha = 1 - grown; scaleX = 1 - 0.4f * grown; scaleY = scaleX }) },
+        button = { Count(list, failed) { onOpen(true) } },
+    ) { ChargerList(list, failed, picked, maxList, onRetry, onPick) }
+}
+
+/**
+ * Round button that grows into a card with [title] and back; its lower right corner stays where it
+ * is. [edge]: colour of the ring while it is a button. [over] lies on the button and is not clipped.
+ */
+@Composable
+internal fun Grows(
+    open: Boolean, edge: Color, title: String, onClose: () -> Unit, over: @Composable BoxScope.(Float) -> Unit = {},
+    button: @Composable () -> Unit, content: @Composable () -> Unit,
+) {
+    val p = P.c
+    val grown by animateFloatAsState(if (open) 1f else 0f, tween(if (rememberAnimationsOff()) 0 else 450, easing = FastOutSlowInEasing), label = "grows")
     Box(contentAlignment = Alignment.BottomEnd) {
         val shape = RoundedCornerShape(24.dp - 4.dp * grown)
         Layout(
             content = {
                 Box(Modifier.graphicsLayer { alpha = ((grown - 0.3f) / 0.7f).coerceIn(0f, 1f) }) {
-                    if (open || grown > 0f) ChargerList(list, failed, picked, maxList, { onOpen(false) }, onRetry, onPick)
+                    if (open || grown > 0f) Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.weight(1f)) { SectionLabel(title) }
+                            Box(
+                                Modifier.size(32.dp).clip(CircleShape).border(1.5.dp, p.border, CircleShape).clickable(role = Role.Button, onClick = onClose),
+                                contentAlignment = Alignment.Center,
+                            ) { Icon(Ic.close, stringResource(R.string.close), tint = p.muted, modifier = Modifier.size(16.dp)) }
+                        }
+                        content()
+                    }
                 }
-                Box(Modifier.graphicsLayer { alpha = (1 - grown * 3).coerceAtLeast(0f) }) { if (grown < 0.4f) Count(list, failed) { onOpen(true) } }
+                Box(Modifier.graphicsLayer { alpha = (1 - grown * 3).coerceAtLeast(0f) }) { if (grown < 0.4f) button() }
             },
-            modifier = Modifier.clip(shape).background(p.card).border(1.5.dp, lerp(p.active, p.border, grown), shape),
+            modifier = Modifier.clip(shape).background(p.card).border(1.5.dp, lerp(edge, p.border, grown), shape),
         ) { parts, limits ->
             val small = BUTTON.roundToPx()
             val wide = minOf(362.dp.roundToPx(), limits.maxWidth)
             val panel = parts[0].measure(Constraints(minWidth = wide, maxWidth = wide))
-            val count = parts[1].measure(Constraints.fixed(small, small))
+            val round = parts[1].measure(Constraints.fixed(small, small))
             val w = small + ((wide - small) * grown).roundToInt()
             val h = small + ((panel.height - small) * grown).roundToInt().coerceAtLeast(0)
             layout(w, h) {
                 panel.place(w - panel.width, h - panel.height)
-                count.place(w - small, h - small)
+                round.place(w - small, h - small)
             }
         }
-        // Half outside the ring, so it is not part of what is clipped.
-        if (grown < 1f) Bolt(Modifier.offset(3.dp, -(BUTTON - 19.dp)).size(22.dp).graphicsLayer { alpha = 1 - grown; scaleX = 1 - 0.4f * grown; scaleY = scaleX })
+        if (grown < 1f) over(grown)
     }
+}
+
+/** Fades [content] out while something else needs the room; its place stays free. */
+@Composable
+internal fun StepsBack(away: Boolean, content: @Composable () -> Unit) {
+    val there by animateFloatAsState(if (away) 0f else 1f, tween(if (rememberAnimationsOff()) 0 else 250), label = "steps back")
+    if (there > 0f) Box(Modifier.graphicsLayer { alpha = there; clip = false }) { content() } else Spacer(Modifier.size(BUTTON))
 }
 
 /** Grey while searching and for none, red with "!" when the search failed, else green. */
@@ -160,41 +194,32 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawBolt(bolt: Path
 }
 
 @Composable
-private fun ChargerList(list: List<Charger>?, failed: Boolean, picked: Charger?, maxList: Dp, onClose: () -> Unit, onRetry: () -> Unit, onPick: (Charger) -> Unit) {
+private fun ChargerList(list: List<Charger>?, failed: Boolean, picked: Charger?, maxList: Dp, onRetry: () -> Unit, onPick: (Charger) -> Unit) {
     val p = P.c
-    Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.weight(1f)) { SectionLabel(stringResource(R.string.map_nearby)) }
-            Box(
-                Modifier.size(32.dp).clip(CircleShape).border(1.5.dp, p.border, CircleShape).clickable(role = Role.Button, onClick = onClose),
-                contentAlignment = Alignment.Center,
-            ) { Icon(Ic.close, stringResource(R.string.close), tint = p.muted, modifier = Modifier.size(16.dp)) }
-        }
-        when {
-            failed -> ListRow(Ic.refresh, stringResource(R.string.map_nearby_failed), sub = stringResource(R.string.map_nearby_retry), chevron = false, onClick = onRetry)
-            list == null -> Box(Modifier.fillMaxWidth().padding(12.dp), contentAlignment = Alignment.Center) { app.plumen.ui.DotSpinner(22.dp, p.gold) }
-            list.isEmpty() -> Txt(stringResource(R.string.map_nearby_none), size = 14, color = p.muted, modifier = Modifier.padding(vertical = 12.dp))
-            else -> {
-                val at = rememberLazyListState()
-                // One picked on the map is in view.
-                LaunchedEffect(picked) {
-                    val i = list.indexOf(picked)
-                    val seen = at.layoutInfo.visibleItemsInfo
-                    if (i >= 0 && (seen.isEmpty() || i !in seen.first().index..seen.last().index)) at.scrollToItem(i)
-                }
-                LazyColumn(Modifier.heightIn(max = maxList), at) {
-                    itemsIndexed(list) { i, c ->
-                        if (i > 0) Divider()
-                        val on = c == picked
-                        val shape = RoundedCornerShape(12.dp)
-                        val frame by animateColorAsState(p.active.copy(alpha = if (on) 1f else 0f), tween(250), label = "frame")
-                        val fill by animateColorAsState(p.active.copy(alpha = if (on) 0.1f else 0f), tween(250), label = "fill")
-                        Box(Modifier.padding(vertical = 2.dp).clip(shape).background(fill).border(1.5.dp, frame, shape).padding(horizontal = 6.dp)) {
-                            ListRow(
-                                if (c.preferred) Ic.star else Ic.bolt, c.name, sub = Fmt.km(c.distanceKm, 1),
-                                value = c.maxKw?.let { Fmt.n(it) + " kW" },
-                            ) { onPick(c) }
-                        }
+    when {
+        failed -> ListRow(Ic.refresh, stringResource(R.string.map_nearby_failed), sub = stringResource(R.string.map_nearby_retry), chevron = false, onClick = onRetry)
+        list == null -> Box(Modifier.fillMaxWidth().padding(12.dp), contentAlignment = Alignment.Center) { app.plumen.ui.DotSpinner(22.dp, p.gold) }
+        list.isEmpty() -> Txt(stringResource(R.string.map_nearby_none), size = 14, color = p.muted, modifier = Modifier.padding(vertical = 12.dp))
+        else -> {
+            val at = rememberLazyListState()
+            // One picked on the map is in view.
+            LaunchedEffect(picked) {
+                val i = list.indexOf(picked)
+                val seen = at.layoutInfo.visibleItemsInfo
+                if (i >= 0 && (seen.isEmpty() || i !in seen.first().index..seen.last().index)) at.scrollToItem(i)
+            }
+            LazyColumn(Modifier.heightIn(max = maxList), at) {
+                itemsIndexed(list) { i, c ->
+                    if (i > 0) Divider()
+                    val on = c == picked
+                    val shape = RoundedCornerShape(12.dp)
+                    val frame by animateColorAsState(p.active.copy(alpha = if (on) 1f else 0f), tween(250), label = "frame")
+                    val fill by animateColorAsState(p.active.copy(alpha = if (on) 0.1f else 0f), tween(250), label = "fill")
+                    Box(Modifier.padding(vertical = 2.dp).clip(shape).background(fill).border(1.5.dp, frame, shape).padding(horizontal = 6.dp)) {
+                        ListRow(
+                            if (c.preferred) Ic.star else Ic.bolt, c.name, sub = Fmt.km(c.distanceKm, 1),
+                            value = c.maxKw?.let { Fmt.n(it) + " kW" },
+                        ) { onPick(c) }
                     }
                 }
             }

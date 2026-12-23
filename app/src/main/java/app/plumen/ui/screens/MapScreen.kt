@@ -13,7 +13,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -68,7 +67,6 @@ import app.plumen.route.RoutePlanner
 import app.plumen.route.Routing
 import app.plumen.ui.BottomBarHeight
 import app.plumen.ui.Card
-import app.plumen.ui.Chip
 import app.plumen.ui.Divider
 import app.plumen.ui.DotSpinner
 import app.plumen.ui.Field
@@ -210,10 +208,11 @@ fun MapScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.flow
     var picked by remember { mutableStateOf<Charger?>(null) }
     LaunchedEffect(nearby, planned != null) { if (planned != null || nearby.orEmpty().none { it == picked }) picked = null }
     var toCar by remember { mutableStateOf(0) }
-    var listOpen by rememberSaveable { mutableStateOf(false) }
+    // Only one list is open at a time.
+    var open by rememberSaveable { mutableStateOf<MapList?>(null) }
     // The station picked in the list comes into view above it.
     var toPicked by remember { mutableStateOf(0) }
-    BackHandler(enabled = active && listOpen && planned == null) { listOpen = false }
+    BackHandler(enabled = active && open != null && planned == null) { open = null }
     val mark = carMark(vm, s?.heading)
 
     Box(Modifier.fillMaxSize().background(p.background)) {
@@ -238,7 +237,7 @@ fun MapScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.flow
         )
 
         val places by vm.places.collectAsStateWithLifecycle()
-        val showChips = planned == null && places.isNotEmpty()
+        val names = places.associate { it.id to placeName(it) }
         Column(Modifier.align(Alignment.TopCenter).fillMaxWidth()) {
             // Search field floating at the top: opens the route planner.
             Row(
@@ -252,18 +251,6 @@ fun MapScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.flow
                 Txt(planned?.dest?.name ?: stringResource(R.string.map_where_to), size = 15, color = if (planned != null) p.text else p.muted, maxLines = 1, modifier = Modifier.weight(1f))
                 if (planned != null) {
                     Icon(Ic.close, null, tint = p.muted, modifier = Modifier.size(20.dp).clip(CircleShape).clickable { planned = null })
-                }
-            }
-            // My places: one tap plans the route there (with the planner's usual values).
-            if (showChips) {
-                Row(
-                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(start = 12.dp, end = 12.dp, bottom = 6.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    places.forEach { pl ->
-                        val name = placeName(pl)
-                        Chip(name, selected = quickBusy == pl.id, icon = placeIcon(pl.kind)) { quickPlan(pl.id, Found(name, pl.address, pl.lat, pl.lon)) }
-                    }
                 }
             }
             // Shown until the first pin is dropped or the tip is tapped away.
@@ -287,9 +274,24 @@ fun MapScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.flow
             val maxList = minOf(300.dp, maxHeight * 0.45f)
             val pl = planned
             Column(horizontalAlignment = Alignment.End) {
-                if (pluggable && lat != null && lon != null && pl == null) ChargerButton(
-                    nearby, nearbyFailed, picked, listOpen, maxList, onOpen = { listOpen = it }, onRetry = { retry++ },
-                ) { c -> if (picked == c) navigate(c.lat, c.lon, c.name) else { picked = c; toPicked++ } }
+                if (pl == null) {
+                    StepsBack(open == MapList.CHARGERS) {
+                        PlacesButton(
+                            places, open == MapList.PLACES, places.any { it.id == quickBusy }, maxList,
+                            onOpen = { open = if (it) MapList.PLACES else null }, onAdd = { open = null; vm.requestOpen("places") },
+                        ) { place -> open = null; quickPlan(place.id, Found(names.getValue(place.id), place.address, place.lat, place.lon)) }
+                    }
+                    if (pluggable && lat != null && lon != null) {
+                        // Room for the bolt.
+                        Spacer(Modifier.height(14.dp))
+                        StepsBack(open == MapList.PLACES) {
+                            ChargerButton(
+                                nearby, nearbyFailed, picked, open == MapList.CHARGERS, maxList,
+                                onOpen = { open = if (it) MapList.CHARGERS else null }, onRetry = { retry++ },
+                            ) { c -> if (picked == c) navigate(c.lat, c.lon, c.name) else { picked = c; toPicked++ } }
+                        }
+                    }
+                }
                 Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.Bottom) {
                     // Required for the map data.
                     Box(Modifier.weight(1f).padding(end = 12.dp)) { app.plumen.ui.MapCredit() }
@@ -435,6 +437,9 @@ private fun GoogleAskSheet(ask: SharedIn.Ask, busy: Boolean, onDismiss: () -> Un
         else PButton(stringResource(R.string.cancel), Modifier.fillMaxWidth(), onClick = onDismiss)
     }
 }
+
+/** The lists that open on the map. */
+private enum class MapList { CHARGERS, PLACES }
 
 /** Route summary: three tiles, the charging stops, button to the navigation app, note. */
 @Composable

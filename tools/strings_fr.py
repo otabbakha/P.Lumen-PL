@@ -699,6 +699,7 @@ FR = {
 'place_work': 'Travail',
 'place_not_set': 'Non défini',
 'place_yours': 'Vos lieux',
+'places_none': "Aucun lieu pour l'instant. Enregistrez votre domicile, votre travail ou une autre adresse pour vous y rendre d'un seul geste.",
 'place_add': 'Ajouter un lieu',
 'place_note': 'Reste uniquement sur votre téléphone et fait partie de la sauvegarde.',
 'place_new': 'Nouveau lieu',

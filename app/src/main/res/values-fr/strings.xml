@@ -698,6 +698,7 @@
     <string name="place_work">Travail</string>
     <string name="place_not_set">Non défini</string>
     <string name="place_yours">Vos lieux</string>
+    <string name="places_none">Aucun lieu pour l\'instant. Enregistrez votre domicile, votre travail ou une autre adresse pour vous y rendre d\'un seul geste.</string>
     <string name="place_add">Ajouter un lieu</string>
     <string name="place_note">Reste uniquement sur votre téléphone et fait partie de la sauvegarde.</string>
     <string name="place_new">Nouveau lieu</string>
