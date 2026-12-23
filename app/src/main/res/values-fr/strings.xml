@@ -655,7 +655,9 @@
     <string name="nav_app_default">Par défaut</string>
     <string name="nav_app_note">Si votre voiture ne peut pas ouvrir l\'application choisie, Android Auto utilise son application de navigation par défaut.</string>
     <string name="aa_setup_title">Configurer Android Auto</string>
-    <string name="aa_setup_text">P.Lumen n\'est pas installé depuis le Play Store, Android Auto le masque donc au départ. Pour l\'afficher : ouvrez les paramètres d\'Android Auto sur votre téléphone, touchez dix fois le numéro de version en bas pour débloquer les paramètres pour les développeurs, puis activez « Sources inconnues » dans le menu (⋮ › Paramètres pour les développeurs). Reconnectez ensuite votre téléphone à la voiture.</string>
+    <string name="aa_setup_text">Android Auto n\'affiche dans la voiture les applis comme P.Lumen que si elles ont été installées depuis Google Play. Cette version vient de GitHub ; elle n\'y apparaît donc pas. Le réglage « Sources inconnues » d\'Android Auto n\'y change rien.</string>
+    <string name="aa_setup_play">Connectez votre téléphone à la voiture et ouvrez P.Lumen depuis la liste des applis sur l\'écran de la voiture. Si elle n\'y est pas, ouvrez les paramètres d\'Android Auto sur votre téléphone et vérifiez sous « Personnaliser le lanceur » que P.Lumen est cochée.</string>
+    <string name="updates_play">Les mises à jour viennent de Google Play</string>
     <string name="country_change_note">La marque et le pays s\'appliquent à partir de votre prochaine connexion.</string>
     <string name="choice_differs">Vous êtes connecté avec %1$s (%2$s). Reconnectez-vous pour appliquer votre nouveau choix.</string>
     <string name="msg_login_wrong_brand">Cette connexion provient de l\'application %1$s, mais une autre marque est choisie. Vérifiez la marque et reconnectez-vous.</string>

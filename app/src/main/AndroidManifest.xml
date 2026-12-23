@@ -11,6 +11,9 @@
     <!-- Android 16: lets the charging notification appear as a Live Update. -->
     <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS" />
 
+    <!-- Android Auto: the list of charging stations next to a map. -->
+    <uses-permission android:name="androidx.car.app.MAP_TEMPLATES" />
+
     <!-- Asked for by the map library; P.Lumen never uses the phone's own position. -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" tools:node="remove" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" tools:node="remove" />
@@ -112,7 +115,7 @@
             <intent-filter>
                 <action android:name="androidx.car.app.CarAppService" />
                 <category android:name="androidx.car.app.category.IOT" />
-                <category android:name="androidx.car.app.category.CHARGING" />
+                <category android:name="androidx.car.app.category.POI" />
             </intent-filter>
         </service>
         <meta-data android:name="com.google.android.gms.car.application" android:resource="@xml/automotive_app_desc" />

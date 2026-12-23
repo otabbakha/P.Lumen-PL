@@ -55,7 +55,7 @@ class UpdateWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx
     override suspend fun doWork(): Result {
         val app = applicationContext as PLumenApp
         val s = app.repository.settings.value
-        if (!s.autoUpdate) return Result.success()
+        if (!s.autoUpdate || app.plumen.BuildConfig.PLAY) return Result.success()
         val rel = runCatching { app.updater.check(s.betaUpdates) }.getOrElse { return Result.retry() } ?: return Result.success()
         app.repository.putKv("update_checked", (System.currentTimeMillis() / 1000).toString())
         if (app.repository.kv("update_notified") != rel.version) {

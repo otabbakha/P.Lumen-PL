@@ -53,6 +53,7 @@ junit = { module = "junit:junit", version.ref = "junit" }
 robolectric = { module = "org.robolectric:robolectric", version.ref = "robolectric" }
 haze = { module = "dev.chrisbanes.haze:haze", version.ref = "haze" }
 androidx-biometric = { module = "androidx.biometric:biometric", version.ref = "biometric" }
+androidx-car-app-testing = { module = "androidx.car.app:app-testing", version.ref = "carApp" }
 androidx-car-app = { module = "androidx.car.app:app", version.ref = "carApp" }
 maplibre = { module = "org.maplibre.gl:android-sdk-opengl", version.ref = "maplibre" }
 androidx-glance-appwidget = { module = "androidx.glance:glance-appwidget", version.ref = "glance" }

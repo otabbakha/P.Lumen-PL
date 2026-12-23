@@ -147,12 +147,18 @@ class StatusScreen(ctx: CarContext) : Screen(ctx) {
                     .setOnClickListener { runCommand(if (s.preconditioning) Command.CLIMATE_OFF else Command.CLIMATE_ON, t) }.build())
             }
         }
-        val strip = ActionStrip.Builder()
-        if (repo.settings.value.aaRemote) strip
-            .addAction(Action.Builder().setTitle(c.getString(R.string.aa_remote)).setOnClickListener { screenManager.push(RemoteScreen(c)) }.build())
-        strip.addAction(Action.Builder().setTitle(c.getString(R.string.aa_chargers)).setOnClickListener { screenManager.push(ChargersScreen(c)) }.build())
-        return PaneTemplate.Builder(pane.build()).setTitle(title).setHeaderAction(Action.APP_ICON).setActionStrip(strip.build()).build()
+        val strip = statusActions(
+            c, if (repo.settings.value.aaRemote) ({ screenManager.push(RemoteScreen(c)) }) else null,
+        ) { screenManager.push(ChargersScreen(c)) }
+        return PaneTemplate.Builder(pane.build()).setTitle(title).setHeaderAction(Action.APP_ICON).setActionStrip(strip).build()
     }
+}
+
+/** The buttons above the status. Android Auto allows only one with text here, so [onRemote] is a symbol; null leaves it out. */
+internal fun statusActions(c: CarContext, onRemote: (() -> Unit)?, onChargers: () -> Unit): ActionStrip {
+    val strip = ActionStrip.Builder()
+    if (onRemote != null) strip.addAction(Action.Builder().setIcon(c.icon(R.drawable.ic_q_remote)).setOnClickListener { onRemote() }.build())
+    return strip.addAction(Action.Builder().setTitle(c.getString(R.string.aa_chargers)).setOnClickListener { onChargers() }.build()).build()
 }
 
 /** Large buttons for the remote commands that make sense while driving. */

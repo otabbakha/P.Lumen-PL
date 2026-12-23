@@ -8,12 +8,12 @@ plugins {
 
 android {
     namespace = "app.plumen"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "app.plumen"
         minSdk = 26
-        targetSdk = 35
+        targetSdk = 36
         // The version comes from CI (.github/workflows): releases "1.2.3", betas "1.2.4-beta.N".
         // versionCode: (major·10000 + minor·100 + patch)·100 + 99 for a release, + N (1–98) for a
         // beta, so every beta installs over the last release and the next release over its betas.
@@ -27,6 +27,8 @@ android {
         // The map library is native code; phones need these two, the others are for emulators.
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
         buildConfigField("String", "UPDATE_REPO", "\"otabbakha/P.Lumen-PL\"")
+        // Installed from Google Play: updates come from there (see the "play" build type).
+        buildConfigField("boolean", "PLAY", "false")
         // Donation page (Ko-fi); empty = the "Support the project" row is hidden.
         buildConfigField("String", "DONATE_URL", "\"https://ko-fi.com/omartabbakha\"")
     }
@@ -52,6 +54,13 @@ android {
             isMinifyEnabled = false
             isShrinkResources = false
         }
+        // For Google Play (./gradlew bundlePlay): the same app without its own updates. Android Auto only
+        // shows apps of this kind when Google Play installed them, and an update from elsewhere would undo that.
+        create("play") {
+            initWith(getByName("release"))
+            matchingFallbacks += "release"
+            buildConfigField("boolean", "PLAY", "true")
+        }
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -62,6 +71,8 @@ android {
         compose = true
         buildConfig = true
     }
+    // The language is chosen in the app, so every phone needs all of them.
+    bundle { language { enableSplit = false } }
     androidResources {
         generateLocaleConfig = true
     }
@@ -109,4 +120,5 @@ dependencies {
     debugImplementation(libs.androidx.compose.ui.tooling)
     testImplementation(libs.junit)
     testImplementation(libs.robolectric)
+    testImplementation(libs.androidx.car.app.testing)
 }

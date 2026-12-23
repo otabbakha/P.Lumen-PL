@@ -1,0 +1,67 @@
+name: Play signing key
+
+# Once, when the app is created in the Play Console: hands Google the key the app is already signed with,
+# so the version from Google Play installs over the one from GitHub and keeps its data.
+# The key leaves this run only encrypted with Google's public key; nobody else can open the file.
+on:
+  workflow_dispatch:
+    inputs:
+      google_key:
+        description: "Text of encryption_public_key.pem from the Play Console"
+        required: true
+  # A trial with throwaway keys whenever this file changes.
+  push:
+    branches: ["feature/**"]
+    paths: [".github/workflows/play-key.yml", "tools/derive_keystore.py"]
+
+permissions:
+  contents: read
+
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Google's tool
+        run: |
+          curl -sSfL -o "$RUNNER_TEMP/pepk.jar" https://www.gstatic.com/play-apps-publisher-rapid/signing-tool/prod/pepk.jar
+          sha256sum "$RUNNER_TEMP/pepk.jar"
+      - name: Google's public key
+        env:
+          GOOGLE_KEY: ${{ inputs.google_key }}
+        run: |
+          cd "$RUNNER_TEMP"
+          if [ "$GITHUB_EVENT_NAME" = push ]; then
+            openssl genrsa 4096 2>/dev/null | openssl rsa -pubout -out google.pem 2>/dev/null
+          else
+            # The form turns the line breaks into spaces.
+            { echo "-----BEGIN PUBLIC KEY-----"
+              printf '%s' "$GOOGLE_KEY" | sed 's/-----[A-Z ]*-----//g' | tr -d '[:space:]' | fold -w 64; echo
+              echo "-----END PUBLIC KEY-----"; } > google.pem
+          fi
+          openssl pkey -pubin -in google.pem -noout || { echo "::error::This is not a public key. Paste the whole text of encryption_public_key.pem."; exit 1; }
+      - name: Encrypt the signing key
+        env:
+          SIGNING_SEED: ${{ github.event_name == 'workflow_dispatch' && secrets.SIGNING_SEED || 'only-a-trial-not-a-real-key' }}
+        run: |
+          pip install --quiet cryptography
+          mkdir -p out
+          PW=$(python3 tools/derive_keystore.py "$RUNNER_TEMP/release.p12")
+          echo "::add-mask::$PW"
+          java -jar "$RUNNER_TEMP/pepk.jar" --keystore="$RUNNER_TEMP/release.p12" --alias=plumen \
+            --keystore-pass="$PW" --key-pass="$PW" --output=out/p-lumen-play-key.zip \
+            --include-cert --rsa-aes-encryption --encryption-key-path="$RUNNER_TEMP/google.pem"
+          rm -f "$RUNNER_TEMP/release.p12"
+          unzip -l out/p-lumen-play-key.zip
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'workflow_dispatch'
+        with:
+          name: p-lumen-play-key
+          path: out/
+          if-no-files-found: error
+          retention-days: 1

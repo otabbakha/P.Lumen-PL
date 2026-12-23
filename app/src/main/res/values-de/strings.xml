@@ -655,7 +655,9 @@
     <string name="nav_app_default">Standard</string>
     <string name="nav_app_note">Kann dein Auto die gewählte App nicht öffnen, nimmt Android Auto seine Standard-Navi-App.</string>
     <string name="aa_setup_title">Android Auto einrichten</string>
-    <string name="aa_setup_text">P.Lumen kommt nicht aus dem Play Store, deshalb blendet Android Auto die App erst einmal aus. So wird sie sichtbar: Öffne auf dem Handy die Android-Auto-Einstellungen, tippe unten zehnmal auf die Versionsnummer, um die Entwicklereinstellungen freizuschalten, und schalte dann im Menü (⋮ › Entwicklereinstellungen) „Unbekannte Quellen“ ein. Verbinde das Handy danach neu mit dem Auto.</string>
+    <string name="aa_setup_text">Android Auto zeigt Apps wie P.Lumen nur dann im Auto, wenn sie aus Google Play installiert wurden. Diese Fassung kommt von GitHub und erscheint dort deshalb nicht. Auch die Einstellung „Unbekannte Quellen“ in Android Auto ändert das nicht.</string>
+    <string name="aa_setup_play">Verbinde dein Handy mit dem Auto und öffne P.Lumen in der App-Liste auf dem Auto-Display. Fehlt die App, prüfe in den Android-Auto-Einstellungen auf dem Handy unter „Launcher anpassen“, ob P.Lumen angehakt ist.</string>
+    <string name="updates_play">Updates kommen aus Google Play</string>
     <string name="country_change_note">Marke und Land gelten ab der nächsten Anmeldung.</string>
     <string name="choice_differs">Du bist mit %1$s (%2$s) angemeldet. Melde dich neu an, damit deine neue Auswahl gilt.</string>
     <string name="msg_login_wrong_brand">Diese Anmeldung kam aus der %1$s-App, gewählt ist aber eine andere Marke. Prüfe die Marke und melde dich neu an.</string>

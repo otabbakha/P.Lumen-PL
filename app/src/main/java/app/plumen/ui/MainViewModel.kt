@@ -182,7 +182,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     init {
         viewModelScope.launch { _update.value = _update.value.copy(lastCheck = repo.kv("update_checked")?.toLongOrNull()) }
         // Betas come often: look for a new one every time the app starts.
-        if (settings.value.betaUpdates) checkUpdate(announce = true)
+        if (settings.value.betaUpdates && !app.plumen.BuildConfig.PLAY) checkUpdate(announce = true)
         // Updates come from the public download repository now; an old access token is not needed any more.
         plumen.store.put(SecureStore.GITHUB_TOKEN, null)
     }

@@ -112,6 +112,22 @@ jobs:
         if: github.event_name != 'pull_request'
         run: python3 tools/check_signature.py out/*.apk
 
+      # The same version for Google Play, without the app's own updates. Uploaded there by hand.
+      - name: Play bundle
+        if: github.event_name != 'pull_request'
+        run: |
+          ./gradlew --no-daemon bundlePlay -PappVersion="$APP_VERSION"
+          mkdir -p play
+          cp app/build/outputs/bundle/play/*.aab "play/p-lumen-$APP_VERSION.aab"
+          python3 tools/check_play_bundle.py play/*.aab
+
+      - uses: actions/upload-artifact@v4
+        if: github.event_name != 'pull_request'
+        with:
+          name: p-lumen-play
+          path: play/
+          if-no-files-found: error
+
       - uses: actions/upload-artifact@v4
         with:
           name: p-lumen-apk
