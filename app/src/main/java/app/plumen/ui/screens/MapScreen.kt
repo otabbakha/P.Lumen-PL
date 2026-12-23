@@ -223,7 +223,7 @@ fun MapScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.flow
             planned = planned,
             picked = picked,
             onCharger = { c -> if (picked == c) navigate(c.lat, c.lon, c.name) else picked = c },
-            onTap = { picked = null },
+            onTap = { picked = null; open = null },
             toCar = toCar,
             toPicked = toPicked,
             mark = mark,
