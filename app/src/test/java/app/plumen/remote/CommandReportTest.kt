@@ -27,6 +27,19 @@ class CommandReportTest {
         assertNull(CommandProblem.of(of(error = "not_ready")))
     }
 
+    @Test fun setUpAgainOnlyWhereItHelps() {
+        val setup = setOf(CommandProblem.SIGN_IN, CommandProblem.SETUP)
+        for (p in CommandProblem.entries) {
+            val command = CommandReport(Command.WAKE, 0, p, emptyList())
+            assertEquals(p.name, p in setup, command.setupAtFault)
+            assertEquals(p.name, p in setup || p == CommandProblem.CONNECTION, command.remoteDown)
+            // The connection check after the set-up.
+            val check = CommandReport(null, 0, p, emptyList())
+            assertEquals(p.name, true, check.setupAtFault)
+            assertEquals(p.name, true, check.remoteDown)
+        }
+    }
+
     @Test fun knownAnswersSayWhy() {
         val known = mapOf(
             "422" to CommandProblem.PRIVACY, "423" to CommandProblem.BATTERY, "501" to CommandProblem.QUOTA, "502" to CommandProblem.RUNNING,

@@ -72,6 +72,7 @@
     <string name="service_overdue">Entretien dépassé de</string>
     <string name="service_or">ou dans %1$s, selon la première échéance</string>
     <string name="service_also">Également</string>
+    <string name="day_one">1 jour</string>
     <string name="days_in">%1$d jours</string>
     <string name="battery_12v">Batterie 12 V</string>
     <string name="adblue">Autonomie AdBlue</string>

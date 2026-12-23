@@ -72,6 +72,7 @@ FR = {
 'service_overdue': "Entretien dépassé de",
 'service_or': "ou dans %1$s, selon la première échéance",
 'service_also': "Également",
+'day_one': "1 jour",
 'days_in': "%1$d jours",
 'battery_12v': 'Batterie 12 V',
 'adblue': 'Autonomie AdBlue',

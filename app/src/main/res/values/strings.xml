@@ -73,6 +73,7 @@
     <string name="service_overdue">Service overdue by</string>
     <string name="service_or">or %1$s, whichever comes first</string>
     <string name="service_also">Also</string>
+    <string name="day_one">1 day</string>
     <string name="days_in">%1$d days</string>
     <string name="battery_12v">12 V battery</string>
     <string name="adblue">AdBlue range</string>

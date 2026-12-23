@@ -124,6 +124,9 @@ fun VehicleScreen(vm: MainViewModel, again: kotlinx.coroutines.flow.Flow<*>, ope
         if (openReq == "location") { sheet = VSheet.LOCATION; vm.consumeOpen() }
     }
 
+    val due = remember(maint, trips) {
+        app.plumen.domain.ServiceDue.of(maint?.km, maint?.days, app.plumen.domain.ServiceDue.kmPerDay(trips, System.currentTimeMillis() / 1000))
+    }
     val vehicle = vehicles.firstOrNull { it.id == settings.selectedVehicleId } ?: vehicles.firstOrNull()
     val s = status
     val electric = s?.powertrain != Powertrain.COMBUSTION
@@ -332,8 +335,8 @@ fun VehicleScreen(vm: MainViewModel, again: kotlinx.coroutines.flow.Flow<*>, ope
             }
             ListRow(
                 Ic.wrench, stringResource(R.string.row_service),
-                value = maint?.let { m -> listOfNotNull(m.km?.let { Fmt.km(it) }, m.days?.let { stringResource(R.string.days_n, it.toInt()) }).joinToString(" · ") } ?: "–",
-                valueColor = serviceColor(maint?.km),
+                value = maint?.let { m -> listOfNotNull(m.km?.let { Fmt.km(it) }, m.days?.let { daysText(it.toInt()) }).joinToString(" · ") } ?: "–",
+                valueColor = serviceColor(due?.left),
             ) { sheet = VSheet.SERVICE }
             Divider()
             ListRow(Ic.alert, stringResource(R.string.row_alerts), value = activeAlerts.let { if (it == 0 && alertsUnread) "–" else if (it == 0) stringResource(R.string.none) else it.toString() }, valueColor = if (activeAlerts == 0) p.muted else p.red) { sheet = VSheet.ALERTS }
@@ -457,9 +460,6 @@ fun VehicleScreen(vm: MainViewModel, again: kotlinx.coroutines.flow.Flow<*>, ope
             }
         }
         VSheet.SERVICE -> Sheet(stringResource(R.string.row_service), { sheet = null }) {
-            val due = remember(maint, trips) {
-                app.plumen.domain.ServiceDue.of(maint?.km, maint?.days, app.plumen.domain.ServiceDue.kmPerDay(trips, System.currentTimeMillis() / 1000))
-            }
             Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
                 Txt(stringResource(if (due?.overdue == true) R.string.service_overdue else R.string.service_next), size = 13, color = p.muted)
                 val days = due?.days?.toInt()
@@ -467,13 +467,13 @@ fun VehicleScreen(vm: MainViewModel, again: kotlinx.coroutines.flow.Flow<*>, ope
                     when {
                         due == null -> "–"
                         due.kmFirst -> Fmt.km(due.km?.let { kotlin.math.abs(it) })
-                        due.overdue -> stringResource(R.string.days_n, kotlin.math.abs(days ?: 0))
-                        else -> stringResource(R.string.days_in, days ?: 0)
+                        due.overdue -> daysText(kotlin.math.abs(days ?: 0))
+                        else -> daysText(days ?: 0, after = true)
                     },
                     size = 34, weight = FontWeight.SemiBold, at = Alignment.CenterStart, modifier = Modifier.fillMaxWidth(),
                 )
                 if (due != null && !due.overdue && due.km != null && days != null) Txt(
-                    stringResource(R.string.service_or, if (due.kmFirst) stringResource(R.string.days_in, days) else Fmt.km(due.km)), size = 13, color = p.dim,
+                    stringResource(R.string.service_or, if (due.kmFirst) daysText(days, after = true) else Fmt.km(due.km)), size = 13, color = p.dim,
                 )
             }
             if (due != null) {
@@ -735,6 +735,11 @@ fun WeatherSettings(vm: MainViewModel, settings: app.plumen.data.AppSettings) {
     Spacer(Modifier.height(12.dp))
     Txt(stringResource(R.string.weather_hint), size = 12, color = p.dim)
 }
+
+/** "12 days"; [after] the word "in", where German needs another ending. */
+@Composable
+private fun daysText(n: Int, after: Boolean = false): String =
+    if (n == 1) stringResource(R.string.day_one) else stringResource(if (after) R.string.days_in else R.string.days_n, n)
 
 /** Distance to the next service: grey above 2,500 km, yellow below, red below 500 km. */
 @Composable

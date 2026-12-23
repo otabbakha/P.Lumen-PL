@@ -73,6 +73,7 @@ S = {
 "service_overdue": ("Service overdue by", "Wartung überfällig um"),
 "service_or": ("or %1$s, whichever comes first", "oder in %1$s, je nachdem, was zuerst kommt"),
 "service_also": ("Also", "Außerdem"),
+"day_one": ("1 day", "1 Tag"),
 "days_in": ("%1$d days", "%1$d Tagen"),
 "battery_12v": ("12 V battery", "12-V-Batterie"),
 "adblue": ("AdBlue range", "AdBlue-Reichweite"),

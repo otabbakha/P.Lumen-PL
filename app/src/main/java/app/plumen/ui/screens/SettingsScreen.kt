@@ -272,7 +272,7 @@ private fun SettingsMenu(vm: MainViewModel, navigate: (SettingsPage) -> Unit) {
         ListRow(
             Ic.link, stringResource(R.string.set_connection),
             value = loginText(login).first, valueColor = loginText(login).second,
-            sub = stringResource(R.string.set_connection_sub, "").trimEnd(), subValue = remoteState(remote, fault != null),
+            sub = stringResource(R.string.set_connection_sub, "").trimEnd(), subValue = remoteState(remote, fault?.remoteDown == true),
         ) { navigate(SettingsPage.CONNECTION) }
         Divider()
         ListRow(Ic.image, stringResource(R.string.set_vehicle), sub = stringResource(R.string.set_vehicle_sub)) { navigate(SettingsPage.VEHICLE) }
@@ -345,7 +345,7 @@ private fun loginText(l: LoginState): Pair<String, androidx.compose.ui.graphics.
     LoginState.NONE -> stringResource(R.string.not_connected) to P.c.muted
 }
 
-/** Green only after a connection check or a command has worked; after a failed command ([failed]) not until one gets through. */
+/** Green only after a connection check or a command has worked. [failed]: remote control itself is down (see [app.plumen.remote.CommandReport.remoteDown]). */
 @Composable
 private fun remoteState(r: RemoteInfo, failed: Boolean): Pair<String, androidx.compose.ui.graphics.Color> = when (r.block) {
     RemoteBlock.NONE -> when {
@@ -512,17 +512,22 @@ private fun RemoteSection(vm: MainViewModel, account: @Composable () -> Unit) {
 
     val used = remote.codesToday >= CODES_PER_DAY
     val codes = stringResource(R.string.codes_today, remote.codesToday, CODES_PER_DAY)
-    val broken = remote.block == RemoteBlock.REJECTED || remote.block == RemoteBlock.NONE && fault != null
+    val broken = remote.block == RemoteBlock.REJECTED || remote.block == RemoteBlock.NONE && fault?.remoteDown == true
+    // Set up and connected, only one command did not go through.
+    val lastFailed = remote.block == RemoteBlock.NONE && fault != null && !broken
+    val showFault = fault?.let { { details = true } }
+    val sub = if (lastFailed) stringResource(R.string.cmd_last_failed) else codes
     when {
-        broken -> StateCard(Ic.remote, stringResource(R.string.remote_broken), codes, p.red, if (used) p.red else p.muted, onClick = fault?.let { { details = true } })
-        remote.block == RemoteBlock.NONE && remote.checked -> StateCard(Ic.remote, stringResource(R.string.remote_works), codes, p.green, if (used) p.red else p.muted)
+        broken -> StateCard(Ic.remote, stringResource(R.string.remote_broken), codes, p.red, if (used) p.red else p.muted, onClick = showFault)
+        remote.block == RemoteBlock.NONE && remote.checked -> StateCard(Ic.remote, stringResource(R.string.remote_works), sub, p.green, if (used && !lastFailed) p.red else p.muted, onClick = showFault)
         else -> StateCard(
             Ic.remote, stringResource(R.string.set_remote),
-            if (login != LoginState.OK) stringResource(R.string.remote_need_login) else remoteState(remote, false).first + " · " + codes, p.muted,
+            if (login != LoginState.OK) stringResource(R.string.remote_need_login) else remoteState(remote, false).first + " · " + sub, p.muted,
+            onClick = showFault.takeIf { lastFailed },
         )
     }
-    // Open while it is missing or something went wrong. What is under way or asked for stays in view.
-    val needed = remote.block == RemoteBlock.NOT_SET_UP || broken
+    // Open only while setting up helps, not after any failed command. What is under way or asked for stays in view.
+    val needed = remote.block == RemoteBlock.NOT_SET_UP || remote.block == RemoteBlock.REJECTED || remote.block == RemoteBlock.NONE && fault?.setupAtFault == true
     val open = setup.busy || (choice ?: (needed || setup.phase == SetupPhase.FAILED || request.busy || request.okAt != null || request.error != null))
     LaunchedEffect(needed) { if (needed) choice = null }
     LaunchedEffect(setup.phase) {

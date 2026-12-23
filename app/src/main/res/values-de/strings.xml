@@ -72,6 +72,7 @@
     <string name="service_overdue">Wartung überfällig um</string>
     <string name="service_or">oder in %1$s, je nachdem, was zuerst kommt</string>
     <string name="service_also">Außerdem</string>
+    <string name="day_one">1 Tag</string>
     <string name="days_in">%1$d Tagen</string>
     <string name="battery_12v">12-V-Batterie</string>
     <string name="adblue">AdBlue-Reichweite</string>
