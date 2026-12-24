@@ -47,6 +47,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
@@ -220,6 +221,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val updateUi = _update.asStateFlow()
 
     init {
+        // Loading can take back an old refusal of remote control; without internet nothing else would show it.
+        viewModelScope.launch { repo.loaded.first { it }; updateRemoteInfo() }
         viewModelScope.launch { _update.value = _update.value.copy(lastCheck = repo.kv("update_checked")?.toLongOrNull()) }
         // Betas come often: look for a new one every time the app starts.
         if (settings.value.betaUpdates && !BuildConfig.PLAY) checkUpdate(announce = true)

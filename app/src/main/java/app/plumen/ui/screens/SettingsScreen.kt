@@ -759,9 +759,11 @@ private fun CloudPage(vm: MainViewModel, open: (SettingsPage) -> Unit) {
     }
 }
 
+private val PrettyJson = kotlinx.serialization.json.Json { prettyPrint = true }
+
 internal fun pretty(raw: String): String = runCatching {
     val el = app.plumen.core.AppJson.parseToJsonElement(raw)
-    kotlinx.serialization.json.Json { prettyPrint = true }.encodeToString(kotlinx.serialization.json.JsonElement.serializer(), el)
+    PrettyJson.encodeToString(kotlinx.serialization.json.JsonElement.serializer(), el)
 }.getOrDefault(raw).take(20000)
 
 // ---------------- prices ----------------

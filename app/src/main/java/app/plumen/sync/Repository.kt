@@ -436,6 +436,10 @@ class Repository(
 
     suspend fun searchPlaces(query: String, language: String) = weatherClient.search(query, language)
 
+    private val _loaded = MutableStateFlow(false)
+    /** What is stored on the phone has been read. */
+    val loaded: StateFlow<Boolean> = _loaded.asStateFlow()
+
     suspend fun load() {
         if (demo) { applyDemo(); loadClimateQuiet(); _loginState.value = auth.state; return }
         _carLookup.value = CarLookup.decode(kv(CarLookup.KEY))
@@ -448,6 +452,7 @@ class Repository(
         loadMissing(); loadAlertsUnread(); loadHold(); loadFault(); loadUsable(); loadHealth(); loadClimateQuiet(); chargesSince()
         _loginState.value = auth.state
         kv("weather")?.let { _weather.value = decode(WeatherNow.serializer(), it) }
+        _loaded.value = true
     }
 
     // ---------------- login ----------------

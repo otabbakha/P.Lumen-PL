@@ -304,7 +304,7 @@ fun VehicleImage(
             val motion = if (driving != null) rememberMotion(driving, visible, still) else null
             val frontLeft = shape != null && shape.frontLeft != turned
             val windy = air && shape != null && shape.top.isNotEmpty()
-            if (windy && shape != null && motion != null) DriveAir(shape, frontLeft, motion, still, Modifier.matchParentSize())
+            if (windy && motion != null) DriveAir(shape, frontLeft, motion, still, Modifier.matchParentSize())
             // Where the car stands is known once its front is; until then it is not shown, so it never jumps.
             val seen by androidx.compose.animation.core.animateFloatAsState(if (driving != null && air && shape == null) 0f else 1f, tween(200), label = "car")
             Box(Modifier.fillMaxSize().graphicsLayer {
