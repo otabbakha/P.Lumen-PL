@@ -11,6 +11,11 @@ import java.io.File
 object Pictures {
     /** Why pictures could not be loaded, per server, for the problem report. */
     private val errors = java.util.concurrent.ConcurrentHashMap<String, String>()
+    internal val retry = PictureRetry()
+    private val client by lazy { app.plumen.api.Http.client.newBuilder().readTimeout(20, java.util.concurrent.TimeUnit.SECONDS).addInterceptor(retry).build() }
+
+    /** How often the picture server was asked since the app started, for the problem report. */
+    fun asked(): String? = retry.summary()
     fun errorLines(): List<String> = errors.map { (host, why) -> "$host: $why" }.sorted()
 
     /**
@@ -19,6 +24,7 @@ object Pictures {
      * asks for new ones, and only an answer that worked replaces the stored one.
      */
     fun loader(ctx: Context): ImageLoader = ImageLoader.Builder(ctx)
+        .okHttpClient { client }
         .respectCacheHeaders(false)
         .diskCache { coil.disk.DiskCache.Builder().directory(folder(ctx)).maxSizeBytes(MAX_BYTES).build() }
         .eventListener(object : coil.EventListener {
@@ -60,7 +66,7 @@ object Pictures {
 
     /** Asks once for a large picture and says what came back. Nothing of it is stored or shown. */
     fun tryLarge(url: String): String = runCatching {
-        app.plumen.api.Http.client.newCall(okhttp3.Request.Builder().url("$url&width=1920&ratio=1").build()).execute().use { r ->
+        client.newCall(okhttp3.Request.Builder().url("$url&width=1920&ratio=1").build()).execute().use { r ->
             val o = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
             r.body?.byteStream()?.use { android.graphics.BitmapFactory.decodeStream(it, null, o) }
             "HTTP ${r.code}" + if (o.outWidth > 0) " · ${o.outWidth}×${o.outHeight}" else " · no picture"

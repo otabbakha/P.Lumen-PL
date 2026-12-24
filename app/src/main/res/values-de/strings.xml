@@ -348,6 +348,7 @@
     <string name="charge_flap">Ladeklappe</string>
     <string name="charge_flap_saved">Ladeklappe gespeichert</string>
     <string name="change">Ändern</string>
+    <string name="pics_slow">Der Bildserver des Herstellers ist gerade langsam. Die fehlenden Bilder erscheinen nach und nach.</string>
     <string name="pics_again">Bilder neu herunterladen</string>
     <string name="pics_loaded">%1$d Bilder heruntergeladen</string>
     <string name="pics_loaded_one">1 Bild heruntergeladen</string>

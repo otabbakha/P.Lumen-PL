@@ -348,6 +348,7 @@
     <string name="charge_flap">Trappe de recharge</string>
     <string name="charge_flap_saved">Trappe de recharge enregistrée</string>
     <string name="change">Modifier</string>
+    <string name="pics_slow">Le serveur d\'images du constructeur est lent en ce moment. Les images manquantes apparaissent l\'une après l\'autre.</string>
     <string name="pics_again">Télécharger à nouveau les images</string>
     <string name="pics_loaded">%1$d images téléchargées</string>
     <string name="pics_loaded_one">1 image téléchargée</string>

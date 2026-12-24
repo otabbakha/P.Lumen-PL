@@ -37,10 +37,15 @@ class PicturesTest {
     private val ctx: Context get() = RuntimeEnvironment.getApplication()
     @Volatile private var refuse = false
     @Volatile private var agent: String? = null
+    /** Refuses this many addresses, and like the real server gives each address the same answer for good. */
+    @Volatile private var moody = 0
+    private val remembered = mutableMapOf<String, Boolean>()
+    private val asked = java.util.Collections.synchronizedList(mutableListOf<String>())
     private lateinit var server: ServerSocket
     private val url get() = "http://127.0.0.1:${server.localPort}/V3DImage.ashx?view=1"
 
     @Before fun start() {
+        Pictures.retry.reset(); Pictures.retry.pauseMs = 0
         val png = ByteArrayOutputStream().also { Bitmap.createBitmap(60, 36, Bitmap.Config.ARGB_8888).compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
         server = ServerSocket(0, 10, InetAddress.getByName("127.0.0.1"))
         thread(isDaemon = true) {
@@ -49,7 +54,9 @@ class PicturesTest {
                     val head = c.getInputStream().bufferedReader().let { r -> generateSequence { r.readLine()?.takeIf(String::isNotEmpty) }.toList() }
                     agent = head.firstOrNull { it.startsWith("User-Agent:", ignoreCase = true) }?.substringAfter(':')?.trim()
                     val out = c.getOutputStream()
-                    if (refuse) out.write("HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".toByteArray())
+                    val path = head.first().split(' ')[1].also { asked += it }
+                    val no = remembered.getOrPut(path) { moody > 0 && moody-- > 0 }
+                    if (refuse || no) out.write("HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".toByteArray())
                     else {
                         out.write("HTTP/1.1 200 OK\r\nContent-Type: image/png\r\nCache-Control: max-age=0, must-revalidate\r\nContent-Length: ${png.size}\r\nConnection: close\r\n\r\n".toByteArray())
                         out.write(png)
@@ -93,6 +100,32 @@ class PicturesTest {
         refuse = false
         assertTrue(loader.load(request(fresh = true)) is SuccessResult)
         assertTrue(Pictures.errorLines().none { it.startsWith("127.0.0.1") })
+    }
+
+    @Test fun asksUnderNewAddressesUntilThePictureComes() {
+        moody = 6
+        val loader = Pictures.loader(ctx)
+        assertTrue(loader.load(request()) is SuccessResult)
+        assertEquals(7, asked.size)
+        assertEquals(7, asked.toSet().size)
+        assertEquals("/V3DImage.ashx?view=1&format=png", asked.first())
+        assertTrue(asked.drop(1).all { it.startsWith(asked.first() + "&Inc=") })
+        assertEquals("7 asked · 6 refused", Pictures.asked())
+        // Stored under the address without the number, so nothing is asked the next time ...
+        assertTrue(loader.load(request()) is SuccessResult)
+        assertEquals(7, asked.size)
+        // ... and a new download starts with the address that worked.
+        assertTrue(loader.load(request(fresh = true)) is SuccessResult)
+        assertEquals(asked[6], asked[7])
+    }
+
+    @Test fun stopsAskingAServerThatIsDown() {
+        refuse = true
+        val loader = Pictures.loader(ctx)
+        repeat(4) { assertTrue(loader.load(request()) is ErrorResult) }
+        assertEquals(PictureRetry.DOWN_AFTER, asked.size)
+        loader.load(request())
+        assertEquals(PictureRetry.DOWN_AFTER + 1, asked.size)
     }
 
     @Test fun picturesOfOlderVersionsMoveOutOfTheCache() {
