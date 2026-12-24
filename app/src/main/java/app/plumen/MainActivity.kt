@@ -1,12 +1,9 @@
 package app.plumen
 
-import android.Manifest
 import android.content.Intent
-import android.os.Build
 import android.os.Bundle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
@@ -28,8 +25,6 @@ import app.plumen.ui.PLumenTheme
 class MainActivity : AppCompatActivity() {
     private val vm: MainViewModel by viewModels()
 
-    private val notifPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
-
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
@@ -44,7 +39,6 @@ class MainActivity : AppCompatActivity() {
         }
         // Refresh once when the app is really started; switching apps does not refresh (pull down for that).
         if (savedInstanceState == null) vm.refresh(app.plumen.core.LogText.OPENED)
-        if (Build.VERSION.SDK_INT >= 33) notifPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
         setContent {
             val s by vm.settings.collectAsStateWithLifecycle()
             PLumenTheme(s.theme) { PLumenRoot(vm) }

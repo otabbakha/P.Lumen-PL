@@ -119,6 +119,8 @@ data class AppSettings(
     val unitsChosen: Boolean = false,
     /** The setup assistant has been completed (or skipped by an existing installation). */
     val setupDone: Boolean = false,
+    /** P.Lumen has asked whether it may send notifications; before 0.3.8 Android asked at the first start. */
+    val notesAsked: Boolean = false,
     /** Drive chosen in the setup assistant: "ev", "phev", "mhev" or "ice"; corrected from the car once connected. */
     val driveType: String = "ev",
     /** Version of the terms of use and privacy policy the user accepted; 0 = none. */
@@ -266,6 +268,7 @@ class Settings(context: Context) {
             unsupported = prefs.getStringSet("unsupported", d.unsupported)!!.toSet(),
             // Installations from before the assistant (a vehicle is already chosen) skip it.
             setupDone = prefs.getBoolean("setup_done", prefs.getString("vehicle", "").orEmpty().isNotEmpty()),
+            notesAsked = prefs.getBoolean("notes_asked", prefs.getBoolean("setup_done", prefs.getString("vehicle", "").orEmpty().isNotEmpty())),
             driveType = prefs.getString("drive_type", d.driveType)!!,
             termsAccepted = prefs.getInt("terms_accepted", d.termsAccepted),
         )
@@ -348,6 +351,7 @@ class Settings(context: Context) {
             .putString("lock_mode", s.lockMode.name)
             .putInt("lock_grace", s.lockGraceMin)
             .putBoolean("setup_done", s.setupDone)
+            .putBoolean("notes_asked", s.notesAsked)
             .putString("drive_type", s.driveType)
             .putInt("terms_accepted", s.termsAccepted)
             .apply()
@@ -355,7 +359,7 @@ class Settings(context: Context) {
 
     private companion object {
         /** Only valid on this phone (file paths, demo mode). */
-        val LOCAL_ONLY = setOf("logo_path", "demo", "setup_done", "terms_accepted")
+        val LOCAL_ONLY = setOf("logo_path", "demo", "setup_done", "terms_accepted", "notes_asked")
     }
 
     private inline fun <reified E : Enum<E>> enumOr(name: String?, fallback: E): E =

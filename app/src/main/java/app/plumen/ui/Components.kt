@@ -849,7 +849,7 @@ fun StepSlider(label: String, value: Int, stops: List<Int>, format: (Int) -> Str
 
 /** Small round button for one step; held down it repeats after a moment, with a light tick for each step. */
 @Composable
-private fun StepButton(icon: ImageVector, description: String, enabled: Boolean, onStep: () -> Unit) {
+internal fun StepButton(icon: ImageVector, description: String, enabled: Boolean, size: Dp = 36.dp, onStep: () -> Unit) {
     val p = P.c
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
@@ -869,7 +869,7 @@ private fun StepButton(icon: ImageVector, description: String, enabled: Boolean,
         while (can.value) { held = true; step.value(); kotlinx.coroutines.delay(80) }
     }
     Box(
-        Modifier.size(36.dp).plumenBorder(interaction, false, CircleShape).clip(CircleShape).background(p.surface)
+        Modifier.size(size).plumenBorder(interaction, false, CircleShape).clip(CircleShape).background(p.surface)
             .clickable(interaction, null, enabled = enabled || held, role = Role.Button) { if (held) held = false else if (enabled) step.value() },
         contentAlignment = Alignment.Center,
     ) { Icon(icon, description, tint = if (enabled) p.text else p.dim, modifier = Modifier.size(16.dp)) }

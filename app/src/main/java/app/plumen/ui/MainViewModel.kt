@@ -70,6 +70,13 @@ data class SmsUi(val busy: Boolean = false, val okAt: Long? = null, @StringRes v
 /** Downloading the car's pictures again. [done]: how many came, 0 = it failed, null = not tried. [refused]: the server had none of them. */
 data class PicturesUi(val busy: Boolean = false, val done: Int? = null, val refused: Boolean = false)
 
+enum class SignInPhase { IDLE, BROWSER, LOADING }
+
+enum class SignInError { OFFLINE, EXPIRED, NOT_LOADED, NO_CAR, BRAND, ADDRESS }
+
+/** Signing in during the setup. [brand]: the app the sign-in came from, when that is another brand's. */
+data class SignInUi(val phase: SignInPhase = SignInPhase.IDLE, val error: SignInError? = null, val brand: String? = null)
+
 enum class SetupPhase { IDLE, ACTIVATING, CHECKING, WORKS, FAILED }
 
 /** Activation and connection check. [report]: details of a failed check. */
@@ -129,6 +136,14 @@ data class UpdateUi(
     val progress: Float? = null,
     val lastCheck: Long? = null,
 )
+
+/** Why a sign-in did not work. */
+internal fun signInError(e: Exception): SignInUi = when {
+    e is app.plumen.api.WrongBrandException -> SignInUi(error = SignInError.BRAND, brand = e.brand)
+    e is java.io.IOException || e is app.plumen.api.ApiException && e.code == 0 && e.message != "code" -> SignInUi(error = SignInError.OFFLINE)
+    e.message == "code" -> SignInUi(error = SignInError.ADDRESS)
+    else -> SignInUi(error = SignInError.EXPIRED)
+}
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class MainViewModel(app: Application) : AndroidViewModel(app) {
@@ -284,20 +299,80 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         } finally { _refreshing.value = false; updateRemoteInfo() }
     }
 
-    fun connect(input: String) = viewModelScope.launch {
-        _refreshing.value = true
-        try {
-            withContext(Dispatchers.IO) { repo.connect(input) }
-            say(R.string.msg_connected)
-        } catch (e: app.plumen.api.WrongBrandException) {
-            say(R.string.msg_login_wrong_brand, e.brand)
-        } catch (e: Exception) {
-            say(R.string.msg_login_failed, e.message)
-        } finally { _refreshing.value = false; updateRemoteInfo() }
+    private val _signIn = MutableStateFlow(SignInUi())
+    val signIn = _signIn.asStateFlow()
+
+    /** A sign-in that came back while the phone was offline; used again with "Try again". */
+    private var waitingSignIn: String? = null
+
+    /** The browser opens for the sign-in; false when there is no internet for it. */
+    fun startSignIn(): Boolean {
+        waitingSignIn = null
+        _signIn.value = if (_online.value) SignInUi(SignInPhase.BROWSER) else SignInUi(error = SignInError.OFFLINE)
+        return _online.value
+    }
+
+    /** Back in the app without a sign-in: the button can be used again. */
+    fun signInLeft() { if (_signIn.value.phase == SignInPhase.BROWSER) _signIn.value = SignInUi() }
+
+    /** What "Try again" does after [error]; false when only a new sign-in helps. */
+    fun signInAgain(error: SignInError): Boolean {
+        val code = waitingSignIn
+        when {
+            error == SignInError.OFFLINE && code != null -> setupSignIn(code)
+            error == SignInError.NOT_LOADED -> setupSignIn(null)
+            else -> return false
+        }
+        return true
+    }
+
+    fun connect(input: String) {
+        if (!settings.value.setupDone) { setupSignIn(input); return }
+        viewModelScope.launch {
+            _refreshing.value = true
+            try {
+                withContext(Dispatchers.IO) { repo.connect(input) }
+                say(R.string.msg_connected)
+            } catch (e: app.plumen.api.WrongBrandException) {
+                say(R.string.msg_login_wrong_brand, e.brand)
+            } catch (e: Exception) {
+                say(R.string.msg_login_failed, e.message)
+            } finally { _refreshing.value = false; updateRemoteInfo() }
+        }
+    }
+
+    /** Signs in with [code] (null: that is done already) and loads the car; each thing that can go wrong gets its own words. */
+    private fun setupSignIn(code: String?) {
+        if (_signIn.value.phase == SignInPhase.LOADING) return
+        _signIn.value = SignInUi(SignInPhase.LOADING)
+        viewModelScope.launch {
+            _signIn.value = try {
+                if (code != null) {
+                    waitingSignIn = code
+                    withContext(Dispatchers.IO) { repo.signIn(code) }
+                    waitingSignIn = null
+                }
+                try {
+                    withContext(Dispatchers.IO) { repo.loadCar() }
+                    if (vehicles.value.isEmpty()) SignInUi(error = SignInError.NO_CAR) else {
+                        viewModelScope.launch(Dispatchers.IO) { runCatching { repo.importTrips(days = 40) } }
+                        SignInUi()
+                    }
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (e: app.plumen.api.AuthExpiredException) {
+                    SignInUi(error = SignInError.EXPIRED)
+                } catch (e: Exception) { SignInUi(error = SignInError.NOT_LOADED) }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) { signInError(e) } finally { updateRemoteInfo() }
+        }
     }
 
     fun setDemo(on: Boolean) = viewModelScope.launch {
         withContext(Dispatchers.IO) { if (on) repo.enterDemo() else repo.exitDemo() }
+        // Came straight into the demo: what the setup asks for is still to come.
+        if (!on && settings.value.termsAccepted == 0 && loginState.value == app.plumen.api.LoginState.NONE) update { it.copy(setupDone = false) }
         updateRemoteInfo()
         if (!on) refresh()
     }

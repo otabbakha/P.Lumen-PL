@@ -165,6 +165,52 @@ object CarSide {
     /** How clear a rim has to stand out from its tyre. */
     private const val CLEAR = 25f
 
+    /**
+     * The charging flap around the tapped place, as 8 points on its edge. The gap around it is looked for in
+     * all directions, then again from the middle of what was found, as a finger is never quite in the middle.
+     * Without a clear edge (black cars) it is a flap of the usual size where the tap was.
+     */
+    fun flap(px: IntArray, w: Int, h: Int, x: Float, y: Float): List<Spot> {
+        val usual = 0.021f * w
+        fun light(fx: Float, fy: Float): Float {
+            val xi = fx.toInt(); val yi = fy.toInt()
+            return if (xi in 0 until w && yi in 0 until h && (px[yi * w + xi] ushr 24) > 200) lum(px[yi * w + xi]) else 0f
+        }
+        val n = 48
+        var cx = x * w; var cy = y * h; var hw = usual; var hh = usual
+        var clear = true
+        for (round in 0 until 4) {
+            val away = FloatArray(n) { i ->
+                val c = cos(i * 2 * PI / n).toFloat(); val s = sin(i * 2 * PI / n).toFloat()
+                var best = 6f; var at = -1f; var r = 0.008f * w
+                while (r < 0.055f * w) {
+                    val step = abs(light(cx + c * (r + 1.5f), cy + s * (r + 1.5f)) - light(cx + c * (r - 1.5f), cy + s * (r - 1.5f)))
+                    // Further out only for something much clearer: behind the gap comes the end of the panel.
+                    if (step > best * 1.15f + 2f) { best = step; at = r }
+                    r += 0.5f
+                }
+                at
+            }
+            // How far it is to each of the four sides, from the directions that meet it nearly straight.
+            fun side(middle: Int): Float? {
+                val hits = (-n / 12..n / 12).mapNotNull { d -> away[(middle + d + n) % n].takeIf { it > 0 }?.let { it * cos(d * 2 * PI / n).toFloat() } }.sorted()
+                return if (hits.size > n / 12) hits[hits.size / 2] else null
+            }
+            val right = side(0); val down = side(n / 4); val left = side(n / 2); val up = side(3 * n / 4)
+            if (right == null || down == null || left == null || up == null) { clear = false; break }
+            cx += (right - left) / 2; cy += (down - up) / 2
+            hw = (right + left) / 2; hh = (down + up) / 2
+        }
+        val fits = clear && hw in 0.011f * w..0.045f * w && hh in 0.011f * w..0.045f * w && hw / hh in 0.55f..1.8f &&
+            hypot(cx - x * w, cy - y * h) < 0.04f * w
+        if (!fits) { cx = x * w; cy = y * h; hw = usual; hh = usual }
+        return listOf(-1f to -CORNER, -CORNER to -1f, CORNER to -1f, 1f to -CORNER, 1f to CORNER, CORNER to 1f, -CORNER to 1f, -1f to CORNER)
+            .map { (u, v) -> Spot(((cx + u * hw) / w).coerceIn(0f, 1f), ((cy + v * hh) / h).coerceIn(0f, 1f)) }
+    }
+
+    /** Where the straight part of a flap's side ends, as a part of its half length. */
+    private const val CORNER = 0.6f
+
     /** The upper edge of the car at [n] places from left to right, as fractions of the height; empty when there is no car. */
     fun outline(px: IntArray, w: Int, h: Int, n: Int = 41): List<Float> {
         val edge = (0 until n).map { i ->

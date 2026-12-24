@@ -3,9 +3,9 @@ package app.plumen.ui.screens
 import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.BackHandler
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -14,100 +14,124 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathMeasure
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLinkStyles
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.plumen.R
 import app.plumen.api.Brands
+import app.plumen.api.Countries
 import app.plumen.api.LoginState
+import app.plumen.data.Units
 import app.plumen.domain.Powertrain
+import app.plumen.remote.RemoteBlock
 import app.plumen.ui.Card
-import app.plumen.ui.Chip
-import app.plumen.ui.ChipFlow
+import app.plumen.ui.Divider
 import app.plumen.ui.DotSpinner
 import app.plumen.ui.Field
-import app.plumen.ui.Fmt
 import app.plumen.ui.Ic
 import app.plumen.ui.KeyValueLine
-import app.plumen.ui.LimitSlider
 import app.plumen.ui.MainViewModel
 import app.plumen.ui.P
 import app.plumen.ui.PButton
+import app.plumen.ui.Picker
+import app.plumen.ui.PictureLooks
 import app.plumen.ui.SectionLabel
-import app.plumen.ui.Sheet
+import app.plumen.ui.SignInError
+import app.plumen.ui.SignInPhase
+import app.plumen.ui.SignInUi
+import app.plumen.ui.SmallButton
 import app.plumen.ui.Txt
 import app.plumen.ui.VehicleImage
-import app.plumen.ui.plumenBorder
-import coil.compose.AsyncImage
+import app.plumen.ui.rememberAnimationsOff
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
-import java.io.File
 
-/** Version of the terms the user accepts in the setup; raise it when the terms change. */
-// 5 was already used by 0.3.2-beta.36, so the next change was 6 (map services). 7: problem reports by email. 8: map by OpenFreeMap.
-const val TERMS_VERSION = 10
+internal enum class SetupStep { SPLASH, HELLO, SIGN_IN, PICTURE, CABLE, WHEELS, PRICE, REMOTE, DONE }
 
-private enum class Step { SPLASH, WELCOME, CAR, LOGO, TERMS, ACCOUNT, PICTURE, CHARGING, DONE }
+/** The pages for a car that charges by cable or not, with or without pictures. */
+internal fun setupSteps(cable: Boolean, combustion: Boolean, pictures: Boolean): List<SetupStep> = SetupStep.entries.filter {
+    when (it) {
+        SetupStep.CABLE -> cable && pictures
+        SetupStep.WHEELS -> pictures
+        SetupStep.PRICE -> cable
+        // Preconditioning and waking are for cars with a big battery.
+        SetupStep.REMOTE -> !combustion
+        else -> true
+    }
+}
 
 /**
- * First-run setup: splash (2 s), welcome, car type, logo, terms, account, picture, charging
- * (electric and plug-in hybrid only) and a summary. Every choice can be changed later in Settings.
+ * First-run setup in six steps: hello with the consent, signing in, the car (picture and logo, charging cable,
+ * turning wheels), the price at home, remote control and a summary. Every page says what happens and why; all
+ * but the first two can be skipped. Drive and units come from the account, everything can be changed in Settings.
  */
 @Composable
 fun SetupScreen(vm: MainViewModel) {
     val p = P.c
     val s by vm.settings.collectAsStateWithLifecycle()
-    var step by rememberSaveable { mutableStateOf(Step.SPLASH) }
-    val electric = s.driveType == "ev" || s.driveType == "phev"
-    val flow = remember(electric) { Step.entries.filter { it != Step.CHARGING || electric } }
-    val idx = flow.indexOf(step).coerceAtLeast(0)
-    val next: () -> Unit = { step = flow.getOrElse(idx + 1) { Step.DONE } }
-    val back: () -> Unit = { step = flow.getOrElse(idx - 1) { Step.WELCOME }.let { if (it == Step.SPLASH) Step.WELCOME else it } }
-    BackHandler(enabled = step.ordinal > Step.WELCOME.ordinal) { back() }
-
-    // Once the car is connected, its real drive type wins over the user's guess.
     val status by vm.status.collectAsStateWithLifecycle()
+    var step by rememberSaveable { mutableStateOf(SetupStep.SPLASH) }
+    val steps = setupSteps(s.driveType == "ev" || s.driveType == "phev", s.driveType == "ice" || s.driveType == "mhev", carPictures(vm).isNotEmpty())
+    val next: () -> Unit = { step = steps.firstOrNull { it > step } ?: SetupStep.DONE }
+    BackHandler(enabled = step > SetupStep.HELLO) { step = steps.last { it < step } }
+    UnitsFollowCountry(vm)
     LaunchedEffect(status?.powertrain) {
         val real = when (status?.powertrain) {
             Powertrain.ELECTRIC -> "ev"
@@ -117,80 +141,40 @@ fun SetupScreen(vm: MainViewModel) {
         }
         if (real != null && real != s.driveType) vm.update { it.copy(driveType = real) }
     }
+    val carSteps = steps.filter { it in SetupStep.PICTURE..SetupStep.WHEELS }
+    fun page(at: SetupStep) = CarPage(carSteps.indexOf(at) + 1, carSteps.size, next)
 
     Box(Modifier.fillMaxSize().background(p.background)) {
         AnimatedContent(
             targetState = step,
             transitionSpec = {
-                val fwd = targetState.ordinal > initialState.ordinal
+                val fwd = targetState > initialState
                 (slideInHorizontally(tween(260)) { if (fwd) it / 5 else -it / 5 } + fadeIn(tween(260))) togetherWith
                     (slideOutHorizontally(tween(200)) { if (fwd) -it / 5 else it / 5 } + fadeOut(tween(200)))
             },
             label = "setup",
         ) { st ->
             when (st) {
-                Step.SPLASH -> Splash { step = Step.WELCOME }
-                Step.WELCOME -> Welcome(vm, next)
-                Step.CAR -> Page(idx, flow.size, R.string.setup_car_title, R.string.setup_car_sub, back, next) { CarStep(vm) }
-                Step.LOGO -> Page(idx, flow.size, R.string.setup_logo_title, R.string.setup_logo_sub, back, next) { LogoStep(vm) }
-                Step.TERMS -> Page(idx, flow.size, R.string.setup_terms_title, null, back, next, canGo = s.termsAccepted >= TERMS_VERSION) { TermsStep(vm) }
-                Step.ACCOUNT -> AccountPage(vm, idx, flow.size, back, next)
-                Step.PICTURE -> Page(idx, flow.size, R.string.setup_picture_title, R.string.setup_picture_sub, back, next) { PictureStep(vm) }
-                Step.CHARGING -> Page(idx, flow.size, R.string.setup_charging_title, R.string.setup_charging_sub, back, next) { ChargingStep(vm) }
-                Step.DONE -> Done(vm)
-            }
-        }
-    }
-}
-
-// ---------------- frame ----------------
-
-@Composable
-private fun Page(
-    index: Int, count: Int, title: Int, sub: Int?, onBack: () -> Unit, onNext: () -> Unit,
-    canGo: Boolean = true, nextLabel: Int = R.string.setup_continue, skip: (() -> Unit)? = null,
-    content: @Composable ColumnScope.() -> Unit,
-) {
-    val p = P.c
-    Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                Modifier.size(40.dp).clip(CircleShape).clickable(onClick = onBack),
-                contentAlignment = Alignment.Center,
-            ) { Icon(Ic.back, stringResource(R.string.back), tint = p.text, modifier = Modifier.size(22.dp)) }
-            Spacer(Modifier.weight(1f))
-            // Progress: one dash per step after the welcome screen, gold up to the current one.
-            Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                for (i in 2 until count) {
-                    Box(Modifier.width(if (i == index) 18.dp else 8.dp).height(4.dp).clip(RoundedCornerShape(2.dp))
-                        .background(if (i <= index) p.gold else p.border))
+                SetupStep.SPLASH -> Splash { step = SetupStep.HELLO }
+                SetupStep.HELLO -> Hello(s.termsAccepted >= TERMS_VERSION, { on -> vm.update { it.copy(termsAccepted = if (on) TERMS_VERSION else 0) } }, {
+                    vm.setDemo(true)
+                    vm.update { it.copy(setupDone = true, unitsChosen = true) }
+                }, next)
+                SetupStep.SIGN_IN -> SignInStep(vm, next)
+                SetupStep.PICTURE -> PictureStep(vm, page(st))
+                SetupStep.CABLE -> CableStep(vm, page(st))
+                SetupStep.WHEELS -> WheelsStep(vm, page(st))
+                SetupStep.PRICE -> SetupPage(4, stringResource(R.string.st_price), onSkip = next, footer = { PButton(stringResource(R.string.st_next), Modifier.fillMaxWidth(), main = true, onClick = next) }) {
+                    PriceStep(s) { change -> vm.update(change) }
                 }
-            }
-            Spacer(Modifier.weight(1f))
-            Spacer(Modifier.size(40.dp))
-        }
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
-            Spacer(Modifier.height(8.dp))
-            Txt(stringResource(title), size = 26, weight = FontWeight.SemiBold)
-            if (sub != null) {
-                Spacer(Modifier.height(8.dp))
-                Txt(stringResource(sub), size = 14, color = p.muted)
-            }
-            Spacer(Modifier.height(20.dp))
-            content()
-            Spacer(Modifier.height(16.dp))
-        }
-        Column(Modifier.padding(horizontal = 20.dp, vertical = 12.dp)) {
-            PButton(stringResource(nextLabel), Modifier.fillMaxWidth(), selected = canGo, enabled = canGo, onClick = onNext)
-            if (skip != null) {
-                Spacer(Modifier.height(8.dp))
-                PButton(stringResource(R.string.setup_skip), Modifier.fillMaxWidth(), onClick = skip)
+                SetupStep.REMOTE -> RemoteStep(vm, next)
+                SetupStep.DONE -> DoneStep(vm)
             }
         }
     }
 }
 
-// ---------------- splash & welcome ----------------
+// ---------------- splash ----------------
 
 @Composable
 fun Splash(onDone: () -> Unit) {
@@ -217,401 +201,288 @@ fun Splash(onDone: () -> Unit) {
     }
 }
 
+// ---------------- hello ----------------
+
 @Composable
-private fun Welcome(vm: MainViewModel, onStart: () -> Unit) {
+internal fun Hello(agreed: Boolean, onAgree: (Boolean) -> Unit, onDemo: () -> Unit, onStart: () -> Unit) {
     val p = P.c
-    Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(20.dp)) {
-        Spacer(Modifier.weight(1f))
-        Icon(painterResource(R.drawable.logo_mark), null, tint = p.gold, modifier = Modifier.size(64.dp))
-        Spacer(Modifier.height(24.dp))
-        Txt(stringResource(R.string.setup_welcome_title), size = 30, weight = FontWeight.SemiBold)
-        Spacer(Modifier.height(10.dp))
-        Txt(stringResource(R.string.setup_welcome_sub), size = 15, color = p.muted)
-        Spacer(Modifier.height(12.dp))
-        Txt(stringResource(R.string.unofficial), size = 12, color = p.dim)
-        Spacer(Modifier.weight(1.4f))
-        PButton(stringResource(R.string.setup_start), Modifier.fillMaxWidth(), selected = true, onClick = onStart)
-        Spacer(Modifier.height(8.dp))
-        PButton(stringResource(R.string.setup_demo), Modifier.fillMaxWidth()) {
-            vm.setDemo(true)
-            vm.update { it.copy(setupDone = true, unitsChosen = true) }
-        }
+    var legal by remember { mutableStateOf<String?>(null) }
+    SetupPage(
+        1, stringResource(R.string.st_hello), stringResource(R.string.st_hello_lead),
+        footer = {
+            Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).toggleable(agreed, role = Role.Checkbox, onValueChange = onAgree).heightIn(min = 48.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(Modifier.size(22.dp).border(1.5.dp, if (agreed) p.active else p.muted, RoundedCornerShape(6.dp)), contentAlignment = Alignment.Center) {
+                    if (agreed) Icon(Ic.check, null, tint = p.active, modifier = Modifier.size(16.dp))
+                }
+                Spacer(Modifier.width(12.dp))
+                val ctx = LocalContext.current
+                Text(
+                    agreement(ctx.getString(R.string.st_agree), stringResource(R.string.st_agree_terms) to { legal = "# Terms" }, stringResource(R.string.st_agree_privacy) to { legal = "# Privacy" }),
+                    color = p.text, fontSize = 14.sp, lineHeight = 20.sp, modifier = Modifier.weight(1f),
+                )
+            }
+            Spacer(Modifier.height(8.dp))
+            PButton(stringResource(R.string.st_start), Modifier.fillMaxWidth(), main = true, enabled = agreed, onClick = onStart)
+            LinkText(stringResource(R.string.st_demo), onClick = onDemo)
+        },
+    ) {
+        Explain(stringResource(R.string.st_hello_what), stringResource(R.string.st_hello_why))
+        Spacer(Modifier.height(14.dp))
+        Txt(stringResource(R.string.unofficial), size = 12, color = p.muted)
     }
+    legal?.let { LegalSheet(startAt = it) { legal = null } }
 }
 
-// ---------------- car ----------------
+/** [template] with its two places filled by underlined words that open the text they name. */
+internal fun agreement(template: String, vararg links: Pair<String, () -> Unit>): AnnotatedString = buildAnnotatedString {
+    var rest = template
+    links.forEachIndexed { i, (word, open) ->
+        val place = "%${i + 1}\$s"
+        append(rest.substringBefore(place))
+        withLink(LinkAnnotation.Clickable(place, TextLinkStyles(SpanStyle(textDecoration = TextDecoration.Underline))) { open() }) { append(word) }
+        rest = rest.substringAfter(place)
+    }
+    append(rest)
+}
+
+// ---------------- sign in ----------------
 
 @Composable
-private fun CarStep(vm: MainViewModel) {
-    val p = P.c
+private fun SignInStep(vm: MainViewModel, onNext: () -> Unit) {
+    val ctx = LocalContext.current
     val s by vm.settings.collectAsStateWithLifecycle()
+    val login by vm.loginState.collectAsStateWithLifecycle()
+    val vehicles by vm.vehicles.collectAsStateWithLifecycle()
+    val state by vm.signIn.collectAsStateWithLifecycle()
+    var popup by remember { mutableStateOf(false) }
+    var explained by rememberSaveable { mutableStateOf(false) }
     // Not signed in yet: start with the phone's country when the brand serves it.
     LaunchedEffect(Unit) {
-        if (vm.repo.auth.state != app.plumen.api.LoginState.NONE) return@LaunchedEffect
-        val phone = app.plumen.api.Countries.phone()
+        if (login != LoginState.NONE) return@LaunchedEffect
+        val phone = Countries.phone()
         if (phone != s.country && phone in Brands.byId(s.brandId).countries) vm.update { it.copy(country = phone) }
     }
-    SectionLabel(stringResource(R.string.brand))
-    ChipFlow {
-        Brands.all.forEach { b -> Chip(b.label, s.brandId == b.id) { vm.update { it.copy(brandId = b.id, country = b.countryOrDefault(it.country)) } } }
+    val ok = login == LoginState.OK && vehicles.isNotEmpty() && state.phase == SignInPhase.IDLE && state.error == null
+    /** Signed in before this page: it stays until the user goes on. */
+    var again by remember { mutableStateOf(!ok) }
+    LaunchedEffect(ok) { if (ok && again) onNext() }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { vm.signInLeft() }
+    fun open() {
+        if (vm.startSignIn()) runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(vm.repo.auth.authorizeUrl()))) }.onFailure { vm.signInLeft() }
     }
-    Spacer(Modifier.height(12.dp))
-    Card(padding = 8.dp) { CountryPicker(vm) }
-    UnitsCard(vm)
-    Spacer(Modifier.height(20.dp))
-    SectionLabel(stringResource(R.string.setup_drive))
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        listOf(
-            Triple("ev", R.string.drive_ev, R.string.drive_ev_sub) to Ic.bolt,
-            Triple("phev", R.string.drive_phev, R.string.drive_phev_sub) to Ic.plug,
-            Triple("mhev", R.string.drive_mhev, R.string.drive_mhev_sub) to Ic.leaf,
-            Triple("ice", R.string.drive_ice, R.string.drive_ice_sub) to Ic.fuel,
-        ).forEach { (t, icon) ->
-            ChoiceRow(icon, stringResource(t.second), stringResource(t.third), s.driveType == t.first) {
-                vm.update { it.copy(driveType = t.first) }
-            }
-        }
-    }
+    SignInPage(
+        state, connected = if (ok && !again) vm.repo.auth.account else null, app = vm.repo.auth.chosenBrand.appName,
+        brand = {
+            Picker(s.brandId, Brands.all.map { it.id to it.label }) { id -> Brands.byId(id).let { b -> vm.update { it.copy(brandId = b.id, country = b.countryOrDefault(it.country)) } } }
+        },
+        country = {
+            var list by remember { mutableStateOf(false) }
+            SelectBox(Countries.name(Brands.byId(s.brandId).countryOrDefault(s.country), LocalConfiguration.current.locales[0])) { list = true }
+            if (list) CountrySheet(vm) { list = false }
+        },
+        onSignIn = { if (state.error?.let { vm.signInAgain(it) } != true) { if (explained) open() else popup = true } },
+        onCode = { vm.connect(it) }, onNext = onNext, onOther = { again = true; open() },
+    )
+    if (popup) SetupPopup(stringResource(R.string.st_pop_browser), stringResource(R.string.st_pop_browser_text), stringResource(R.string.st_pop_browser_ok), { popup = false; explained = true; open() }, onDismiss = { popup = false }) { OpenWithPicture() }
 }
 
-/** Selectable row: icon, title and line below; only the border changes (silver on touch, gold when chosen). */
+/** [connected]: the account when there is nothing to do here any more. [app]: name of the brand's app. */
 @Composable
-private fun ChoiceRow(icon: ImageVector, title: String, sub: String, selected: Boolean, onClick: () -> Unit) {
+internal fun SignInPage(
+    state: SignInUi, connected: String?, app: String, brand: @Composable () -> Unit, country: @Composable () -> Unit,
+    onSignIn: () -> Unit, onCode: (String) -> Unit, onNext: () -> Unit, onOther: () -> Unit,
+) {
     val p = P.c
-    val shape = RoundedCornerShape(16.dp)
-    val interaction = remember { MutableInteractionSource() }
-    Row(
-        Modifier.fillMaxWidth().clip(shape).background(p.card).plumenBorder(interaction, selected, shape)
-            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(icon, null, tint = if (selected) p.gold else p.muted, modifier = Modifier.size(22.dp))
-        Spacer(Modifier.width(14.dp))
-        Column(Modifier.weight(1f)) {
-            Txt(title, size = 15, weight = FontWeight.Medium)
-            Txt(sub, size = 12, color = p.muted)
-        }
-        if (selected) Icon(Ic.check, null, tint = p.gold, modifier = Modifier.size(20.dp))
-    }
-}
-
-// ---------------- logo ----------------
-
-@Composable
-private fun LogoStep(vm: MainViewModel) {
-    val p = P.c
-    val s by vm.settings.collectAsStateWithLifecycle()
-    val scope = rememberCoroutineScope()
-    val brand = Brands.all.firstOrNull { it.id == s.brandId }?.label ?: "Peugeot"
-    var results by remember { mutableStateOf<List<String>?>(null) }
-    var searching by remember { mutableStateOf(false) }
-    var chosen by rememberSaveable { mutableStateOf("") }
-    val pick = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri -> if (uri != null) { chosen = "own"; vm.saveLogo(uri) } }
-    fun search() = scope.launch {
-        searching = true
-        results = runCatching { vm.searchLogos(brand) }.getOrDefault(emptyList())
-        searching = false
-    }
-    LaunchedEffect(brand) { if (results == null) search() }
-
-    // Current choice
-    Card(padding = 16.dp) {
-        Box(Modifier.fillMaxWidth().height(64.dp), contentAlignment = Alignment.Center) {
-            if (s.logoPath.isNotEmpty()) {
-                AsyncImage(File(s.logoPath.substringBefore("?")), null, Modifier.height(56.dp).fillMaxWidth(), contentScale = ContentScale.Fit)
-            } else {
-                Txt(brand.uppercase(), size = 22, weight = FontWeight.SemiBold, letter = 3f)
-            }
-        }
-    }
-    Spacer(Modifier.height(18.dp))
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        SectionLabel(stringResource(R.string.setup_logo_found), Modifier.weight(1f))
-        if (searching) DotSpinner(18.dp, p.gold)
-    }
-    val list = results.orEmpty()
-    if (!searching && results != null && list.isEmpty()) Txt(stringResource(R.string.setup_logo_none), size = 13, color = p.muted)
-    LogoGrid(list, chosen) { chosen = it; vm.saveLogoUrl(it) }
-    Spacer(Modifier.height(8.dp))
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        PButton(stringResource(R.string.setup_logo_again), Modifier.fillMaxWidth(), icon = Ic.refresh, enabled = !searching) { search() }
-        PButton(stringResource(R.string.logo_upload), Modifier.fillMaxWidth(), icon = Ic.upload, selected = chosen == "own") { pick.launch("image/*") }
-        PButton(stringResource(R.string.setup_logo_text), Modifier.fillMaxWidth(), selected = s.logoPath.isEmpty()) { chosen = ""; vm.saveLogo(null) }
-    }
-    Spacer(Modifier.height(12.dp))
-    Txt(stringResource(R.string.setup_logo_note), size = 12, color = p.dim)
-}
-
-// ---------------- terms ----------------
-
-@Composable
-private fun TermsStep(vm: MainViewModel) {
-    val p = P.c
-    val s by vm.settings.collectAsStateWithLifecycle()
-    var show by remember { mutableStateOf(false) }
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        TermLine(Ic.shield, stringResource(R.string.setup_terms_1))
-        TermLine(Ic.fingerprint, stringResource(R.string.setup_terms_2))
-        TermLine(Ic.remote, stringResource(R.string.setup_terms_3))
-    }
-    Spacer(Modifier.height(16.dp))
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        PButton(stringResource(R.string.terms_of_use), Modifier.weight(1f)) { show = true }
-        PButton(stringResource(R.string.privacy_policy), Modifier.weight(1f)) { show = true }
-    }
-    Spacer(Modifier.height(16.dp))
-    val accepted = s.termsAccepted >= TERMS_VERSION
-    val shape = RoundedCornerShape(16.dp)
-    val interaction = remember { MutableInteractionSource() }
-    Row(
-        Modifier.fillMaxWidth().clip(shape).background(p.card).plumenBorder(interaction, accepted, shape)
-            .clickable(interactionSource = interaction, indication = null) { vm.update { it.copy(termsAccepted = if (accepted) 0 else TERMS_VERSION) } }
-            .padding(14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(
-            Modifier.size(22.dp).clip(RoundedCornerShape(6.dp)).border(1.5.dp, if (accepted) p.gold else p.muted, RoundedCornerShape(6.dp)),
-            contentAlignment = Alignment.Center,
-        ) { if (accepted) Icon(Ic.check, null, tint = p.gold, modifier = Modifier.size(16.dp)) }
-        Spacer(Modifier.width(12.dp))
-        Txt(stringResource(R.string.setup_terms_agree), size = 14, modifier = Modifier.weight(1f))
-    }
-    if (show) LegalSheet { show = false }
-}
-
-@Composable
-private fun TermLine(icon: ImageVector, text: String) {
-    val p = P.c
-    Row(verticalAlignment = Alignment.Top) {
-        Icon(icon, null, tint = p.muted, modifier = Modifier.size(20.dp).padding(top = 1.dp))
-        Spacer(Modifier.width(12.dp))
-        Txt(text, size = 14, color = p.text, modifier = Modifier.weight(1f))
-    }
-}
-
-/**
- * Full terms of use and privacy policy (English, bundled with the app). [startAt]: opened from the
- * update notice; starts at the block with these first words. From [SERVICES], lines starting with
- * "+ " (new with terms 8 or 9) get a gold dot.
- */
-@Composable
-fun LegalSheet(startAt: String? = null, onDismiss: () -> Unit) {
-    val p = P.c
-    val ctx = LocalContext.current
-    val text = remember { runCatching { ctx.resources.openRawResource(R.raw.legal).bufferedReader().use { it.readText() } }.getOrDefault("") }
-    val scroll = rememberScrollState()
-    var startY by remember { mutableStateOf<Int?>(null) }
-    LaunchedEffect(startY) { startY?.let { scroll.animateScrollTo(it) } }
-    Sheet(stringResource(R.string.terms_title), onDismiss, scroll) {
-        text.split("\n\n").forEach { block ->
-            val b = block.trim()
-            val start = if (startAt != null && b.startsWith(startAt))
-                Modifier.onGloballyPositioned { startY = it.positionInParent().y.toInt() } else Modifier
-            when {
-                b.startsWith("# ") -> {
-                    Spacer(Modifier.height(6.dp))
-                    Txt(b.removePrefix("# "), size = 17, weight = FontWeight.SemiBold)
-                }
-                b.lines().any { it.startsWith("- ") || it.startsWith("+ ") } -> Column(
-                    start,
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    b.lines().forEach { line ->
-                        // New services get a gold dot only when opened from the update notice.
-                        val bullet = line.startsWith("- ") || line.startsWith("+ ")
-                        val new = startAt == SERVICES && line.startsWith("+ ")
-                        if (bullet) Row(verticalAlignment = Alignment.Top) {
-                            Box(Modifier.width(14.dp).padding(top = 6.dp)) {
-                                if (new) Box(Modifier.size(8.dp).clip(CircleShape).background(p.gold))
-                                else Box(Modifier.padding(start = 2.dp).size(4.dp).clip(CircleShape).background(p.muted))
-                            }
-                            Txt(line.substring(2), size = 13, color = p.muted, modifier = Modifier.weight(1f))
-                        } else Txt(line, size = 13, color = p.muted)
-                    }
-                }
-                else -> Txt(b, size = 13, color = p.muted, modifier = start)
-            }
-            Spacer(Modifier.height(10.dp))
-        }
-    }
-}
-
-/** First words of the services block in legal.txt. */
-internal const val SERVICES = "Services the app contacts"
-
-/** What is new since the version somebody [accepted], one text each. */
-internal fun termsNews(accepted: Int): List<Int> = listOfNotNull(
-    R.string.terms_update_report_days.takeIf { accepted < 10 },
-    R.string.terms_update_chargers.takeIf { accepted < 9 },
-    R.string.terms_update_map.takeIf { accepted < 8 },
-    R.string.terms_update_body.takeIf { accepted < 6 },
-    R.string.terms_update_reports.takeIf { accepted < 7 },
-)
-
-/**
- * Shown once to existing users when the terms changed (accepted version older than [TERMS_VERSION]).
- * New users accept the current version in the setup assistant. Read and OK both count as read;
- * a tap beside the card does not close it.
- */
-@Composable
-fun TermsUpdateDialog(vm: MainViewModel) {
-    val p = P.c
-    var read by remember { mutableStateOf(false) }
-    val accept = { vm.update { it.copy(termsAccepted = TERMS_VERSION) } }
-    val accepted = remember { vm.settings.value.termsAccepted }
-    if (read) { LegalSheet(startAt = SERVICES) { read = false; accept() }; return }
-    androidx.compose.ui.window.Dialog(
-        onDismissRequest = {},
-        properties = androidx.compose.ui.window.DialogProperties(dismissOnBackPress = false, dismissOnClickOutside = false),
-    ) {
-        val shape = RoundedCornerShape(28.dp)
-        Column(
-            Modifier.fillMaxWidth().clip(shape).background(p.card).border(1.dp, p.border.copy(alpha = 0.6f), shape).padding(22.dp),
-        ) {
-            Icon(Ic.shield, null, tint = p.gold, modifier = Modifier.size(28.dp))
-            Spacer(Modifier.height(12.dp))
-            Txt(stringResource(R.string.terms_update_title), size = 20, weight = FontWeight.SemiBold)
-            Spacer(Modifier.height(6.dp))
-            termsNews(accepted).forEachIndexed { i, text ->
-                if (i > 0) Spacer(Modifier.height(10.dp))
-                Txt(stringResource(text), size = 14, color = p.muted)
-            }
-            Spacer(Modifier.height(18.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                PButton(stringResource(R.string.terms_update_read), Modifier.weight(1f)) { read = true }
-                PButton(stringResource(R.string.ok), Modifier.weight(1f), selected = true) { accept() }
-            }
-        }
-    }
-}
-
-// ---------------- account ----------------
-
-@Composable
-private fun AccountPage(vm: MainViewModel, index: Int, count: Int, onBack: () -> Unit, onNext: () -> Unit) {
-    val p = P.c
-    val ctx = LocalContext.current
-    val login by vm.loginState.collectAsStateWithLifecycle()
-    val refreshing by vm.refreshing.collectAsStateWithLifecycle()
+    var paste by rememberSaveable { mutableStateOf(false) }
+    // Not kept in the saved state: the address holds the key to the account.
     var code by remember { mutableStateOf("") }
-    val ok = login == LoginState.OK
-    Page(index, count, R.string.setup_account_title, R.string.setup_account_sub, onBack, onNext, canGo = ok, skip = if (ok) null else onNext) {
-        if (ok) {
+    val busy = state.phase != SignInPhase.IDLE
+    SetupPage(
+        2, stringResource(R.string.st_signin), stringResource(R.string.st_signin_lead),
+        footer = {
+            if (connected != null) {
+                PButton(stringResource(R.string.st_next), Modifier.fillMaxWidth(), main = true, onClick = onNext)
+                LinkText(stringResource(R.string.st_signin_again), onClick = onOther)
+                return@SetupPage
+            }
+            if (busy) Row(Modifier.padding(bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                DotSpinner(20.dp, p.gold)
+                Spacer(Modifier.width(10.dp))
+                Txt(stringResource(if (state.phase == SignInPhase.BROWSER) R.string.st_browser_open else R.string.st_loading_car), size = 14, color = p.muted)
+            }
+            state.error?.let { SignInProblem(it, state.brand) }
+            PButton(stringResource(when (state.error) {
+                SignInError.OFFLINE, SignInError.NOT_LOADED -> R.string.try_again
+                SignInError.EXPIRED, SignInError.BRAND -> R.string.st_signin_again
+                SignInError.NO_CAR -> R.string.st_signin_other
+                SignInError.ADDRESS, null -> R.string.st_signin_do
+            }), Modifier.fillMaxWidth(), main = true, enabled = !busy, onClick = onSignIn)
+            LinkText(stringResource(R.string.st_not_back)) { paste = !paste }
+        },
+    ) {
+        if (connected != null) {
             Card(padding = 14.dp) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(Ic.check, null, tint = p.green, modifier = Modifier.size(22.dp))
                     Spacer(Modifier.width(10.dp))
-                    Txt(stringResource(R.string.connected), size = 16, weight = FontWeight.Medium)
+                    Txt(stringResource(R.string.st_connected), size = 16, weight = FontWeight.Medium)
                 }
-                if (vm.repo.auth.account.isNotEmpty()) KeyValueLine(stringResource(R.string.account), vm.repo.auth.account)
+                if (connected.isNotEmpty()) KeyValueLine(stringResource(R.string.account), connected)
             }
-            return@Page
+            return@SetupPage
         }
-        Card(padding = 14.dp) {
-            Txt(stringResource(R.string.login_step1, vm.repo.auth.chosenBrand.appName), size = 14, color = p.muted)
-            Spacer(Modifier.height(10.dp))
-            PButton(stringResource(R.string.open_login), Modifier.fillMaxWidth(), icon = Ic.link, selected = true) {
-                runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(vm.repo.auth.authorizeUrl()))) }
+        if (paste) {
+            Card(padding = 14.dp) {
+                Txt(stringResource(R.string.st_paste), size = 14)
+                Spacer(Modifier.height(8.dp))
+                Field(code, { code = it }, stringResource(R.string.code_or_url), singleLine = false)
+                Spacer(Modifier.height(8.dp))
+                PButton(stringResource(R.string.connect_button), Modifier.fillMaxWidth(), enabled = code.isNotBlank() && state.phase != SignInPhase.LOADING) { onCode(code); code = "" }
+                Spacer(Modifier.height(8.dp))
+                Txt(stringResource(R.string.login_note, app), size = 12, color = p.muted)
             }
             Spacer(Modifier.height(14.dp))
-            Txt(stringResource(R.string.login_step2), size = 14, color = p.muted)
-            Spacer(Modifier.height(10.dp))
-            Field(code, { code = it }, stringResource(R.string.code_or_url), singleLine = false)
-            Spacer(Modifier.height(10.dp))
-            PButton(
-                stringResource(if (refreshing) R.string.connecting else R.string.connect_button), Modifier.fillMaxWidth(),
-                enabled = code.isNotBlank() && !refreshing, busy = refreshing,
-            ) { vm.connect(code); code = "" }
         }
-        Spacer(Modifier.height(10.dp))
-        Txt(stringResource(R.string.login_note, vm.repo.auth.chosenBrand.appName), size = 12, color = p.dim)
-    }
-}
-
-// ---------------- pictures ----------------
-
-@Composable
-private fun PictureStep(vm: MainViewModel) {
-    val p = P.c
-    val s by vm.settings.collectAsStateWithLifecycle()
-    val vehicles by vm.vehicles.collectAsStateWithLifecycle()
-    val pictures = vehicles.firstOrNull { it.id == s.selectedVehicleId }?.pictures.orEmpty()
-    if (pictures.isEmpty()) {
-        Txt(stringResource(R.string.setup_no_pictures), size = 14, color = p.muted)
-        return
-    }
-    if (s.imageIndex in pictures.indices) {
-        Card(padding = 12.dp) { VehicleImage(pictures[s.imageIndex], null) }
+        SectionLabel(stringResource(R.string.brand))
+        brand()
+        Spacer(Modifier.height(12.dp))
+        SectionLabel(stringResource(R.string.country))
+        country()
         Spacer(Modifier.height(14.dp))
+        ThereAndBack()
+        Spacer(Modifier.height(14.dp))
+        Explain(stringResource(R.string.st_signin_what), stringResource(R.string.st_signin_why))
     }
-    PictureGrid(pictures, s.imageIndex) { i -> vm.update { it.copy(imageIndex = i) } }
 }
 
-// ---------------- charging ----------------
+@Composable
+private fun SelectBox(text: String, onClick: () -> Unit) {
+    val p = P.c
+    val shape = RoundedCornerShape(12.dp)
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(shape).background(p.surface).border(1.5.dp, p.border, shape).clickable(role = Role.DropdownList, onClick = onClick).padding(horizontal = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Txt(text, size = 14, weight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.weight(1f))
+        Spacer(Modifier.width(8.dp))
+        Icon(Ic.down, null, tint = p.text, modifier = Modifier.size(16.dp))
+    }
+}
+
+/** P.Lumen, the browser, and back: one after the other lights up. */
+@Composable
+private fun ThereAndBack() {
+    val t = rememberLoop(4.5f, 2f)
+    val at by remember(t) { derivedStateOf { (t() / 1.5f).toInt() } }
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        FlowBox("P.Lumen", null, at == 0, Modifier.weight(1f))
+        Icon(Ic.chevron, null, tint = P.c.muted, modifier = Modifier.size(16.dp))
+        FlowBox(stringResource(R.string.st_flow_browser), Ic.globe, at == 1, Modifier.weight(1f))
+        Icon(Ic.chevron, null, tint = P.c.muted, modifier = Modifier.size(16.dp))
+        FlowBox(stringResource(R.string.st_flow_back), Ic.check, at == 2, Modifier.weight(1f))
+    }
+}
 
 @Composable
-private fun ChargingStep(vm: MainViewModel) {
+private fun FlowBox(text: String, icon: ImageVector?, on: Boolean, modifier: Modifier) {
     val p = P.c
-    val s by vm.settings.collectAsStateWithLifecycle()
-    val vehicles by vm.vehicles.collectAsStateWithLifecycle()
-    val pictures = vehicles.firstOrNull { it.id == s.selectedVehicleId }?.pictures.orEmpty()
-    if (pictures.isNotEmpty()) {
-        SectionLabel(stringResource(R.string.charge_image))
-        PictureGrid(pictures, s.chargeImageIndex) { i -> vm.update { it.copy(chargeImageIndex = i, chargePortX = -1f, chargePortY = -1f, chargeFlap = "") } }
-        if (s.chargeImageIndex in pictures.indices) {
-            Spacer(Modifier.height(6.dp))
-            Card(padding = 12.dp) {
-                app.plumen.ui.FlapEditor(pictures[s.chargeImageIndex], s.chargeFlap) { f ->
-                    val c = app.plumen.ui.flapCentre(app.plumen.ui.parseFlap(f))
-                    vm.update { it.copy(chargeFlap = f, chargePortX = c.x, chargePortY = c.y) }
-                }
-            }
+    val shape = RoundedCornerShape(14.dp)
+    val a by animateFloatAsState(if (on) 1f else 0f, tween(250), label = "flow")
+    val line = androidx.compose.ui.graphics.lerp(p.border, p.active, a)
+    val ink = androidx.compose.ui.graphics.lerp(p.muted, p.text, a)
+    Column(modifier.height(80.dp).clip(shape).border(1.5.dp, line, shape).padding(6.dp), Arrangement.Center, Alignment.CenterHorizontally) {
+        if (icon == null) Icon(painterResource(R.drawable.logo_mark), null, tint = ink, modifier = Modifier.size(18.dp)) else Icon(icon, null, tint = ink, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.height(5.dp))
+        Txt(text, size = 12, color = ink, align = TextAlign.Center, maxLines = 2)
+    }
+}
+
+@Composable
+private fun SignInProblem(error: SignInError, brand: String?) {
+    val p = P.c
+    val shape = RoundedCornerShape(14.dp)
+    val (title, text) = when (error) {
+        SignInError.OFFLINE -> R.string.st_e_offline to R.string.st_e_offline_text
+        SignInError.EXPIRED -> R.string.st_e_expired to R.string.st_e_expired_text
+        SignInError.NOT_LOADED -> R.string.st_e_car to R.string.st_e_car_text
+        SignInError.NO_CAR -> R.string.st_e_none to R.string.st_e_none_text
+        SignInError.BRAND -> R.string.st_e_brand to R.string.msg_login_wrong_brand
+        SignInError.ADDRESS -> R.string.st_e_address to R.string.st_e_address_text
+    }
+    Row(Modifier.padding(bottom = 10.dp).fillMaxWidth().clip(shape).background(p.card).border(1.5.dp, p.red, shape).padding(12.dp)) {
+        Icon(if (error == SignInError.OFFLINE) Ic.wifi else Ic.alert, null, tint = p.red, modifier = Modifier.size(20.dp))
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Txt(stringResource(title), size = 14, weight = FontWeight.SemiBold)
+            Txt(if (error == SignInError.BRAND) stringResource(text, brand.orEmpty()) else stringResource(text), size = 13, color = p.muted)
         }
-        Spacer(Modifier.height(18.dp))
     }
-    Card(padding = 14.dp) {
-        LimitSlider(stringResource(R.string.charge_limit), s.chargeLimit) { v -> vm.update { it.copy(chargeLimit = v) } }
-    }
-    Spacer(Modifier.height(14.dp))
-    var price by remember { mutableStateOf(Fmt.n(s.electricityPrice, 2)) }
-    Field(price, { v ->
-        price = v
-        v.trim().replace(',', '.').toDoubleOrNull()?.takeIf { it >= 0 }?.let { d -> vm.update { it.copy(electricityPrice = d) } }
-    }, stringResource(R.string.price_electricity, Fmt.priceUnit()), number = true)
-    Spacer(Modifier.height(6.dp))
-    Txt(stringResource(R.string.setup_price_note), size = 12, color = p.dim)
 }
 
 // ---------------- done ----------------
 
 @Composable
-private fun Done(vm: MainViewModel) {
-    val p = P.c
+private fun DoneStep(vm: MainViewModel) {
     val s by vm.settings.collectAsStateWithLifecycle()
-    val login by vm.loginState.collectAsStateWithLifecycle()
-    val brand = Brands.all.firstOrNull { it.id == s.brandId }?.label ?: "Peugeot"
-    val drive = stringResource(when (s.driveType) { "phev" -> R.string.drive_phev; "mhev" -> R.string.drive_mhev; "ice" -> R.string.drive_ice; else -> R.string.drive_ev })
-    Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(20.dp)) {
-        Spacer(Modifier.weight(1f))
-        Box(Modifier.size(64.dp).clip(CircleShape).border(1.5.dp, p.gold, CircleShape), contentAlignment = Alignment.Center) {
-            Icon(Ic.check, null, tint = p.gold, modifier = Modifier.size(32.dp))
+    val status by vm.status.collectAsStateWithLifecycle()
+    val remote by vm.remote.collectAsStateWithLifecycle()
+    val pictures = carPictures(vm)
+    LaunchedEffect(Unit) { vm.updateRemoteInfo() }
+    var units by remember { mutableStateOf(false) }
+    DonePage(
+        picture = if (pictures.isEmpty()) null else pictures[s.imageIndex.coerceIn(pictures.indices)],
+        drive = status?.let { stringResource(when (it.powertrain) { Powertrain.ELECTRIC -> R.string.drive_ev; Powertrain.PLUGIN_HYBRID -> R.string.drive_phev; else -> R.string.drive_ice }) },
+        units = Units.distance.short + " · " + Units.currency.symbol, remoteReady = remote.block == RemoteBlock.NONE, onUnits = { units = true },
+    ) { vm.update { it.copy(setupDone = true, unitsChosen = true) } }
+    if (units) UnitsSheet(vm) { units = false }
+}
+
+@Composable
+internal fun DonePage(picture: String?, drive: String?, units: String, remoteReady: Boolean, onUnits: () -> Unit, onOpen: () -> Unit) {
+    val p = P.c
+    val still = rememberAnimationsOff()
+    val tick = remember { Animatable(if (still) 1f else 0f) }
+    val way = remember { Animatable(if (still) 0f else 1f) }
+    LaunchedEffect(Unit) { tick.animateTo(1f, tween(900, easing = FastOutSlowInEasing)) }
+    val here = picture == null || PictureLooks.of(picture) != null
+    LaunchedEffect(here) { if (here) { delay(300); way.animateTo(0f, tween(1100, easing = FastOutSlowInEasing)) } }
+    SetupPage(SETUP_STEPS, null, footer = { PButton(stringResource(R.string.st_open), Modifier.fillMaxWidth(), main = true, onClick = onOpen) }) {
+        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+            Canvas(Modifier.size(64.dp)) {
+                val r = size.minDimension / 2 - 2.dp.toPx()
+                val stroke = Stroke(3.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+                drawArc(p.green, -90f, 360f * (tick.value / 0.6f).coerceAtMost(1f), false, Offset(center.x - r, center.y - r), androidx.compose.ui.geometry.Size(2 * r, 2 * r), style = stroke)
+                val hook = Path().apply { moveTo(size.width * 0.32f, size.height * 0.52f); lineTo(size.width * 0.45f, size.height * 0.65f); lineTo(size.width * 0.69f, size.height * 0.38f) }
+                val part = Path(); val m = PathMeasure().apply { setPath(hook, false) }
+                m.getSegment(0f, m.length * ((tick.value - 0.6f) / 0.4f).coerceIn(0f, 1f), part)
+                drawPath(part, p.green, style = stroke)
+            }
+            Spacer(Modifier.height(12.dp))
+            Txt(stringResource(R.string.st_done), size = 26, weight = FontWeight.SemiBold)
+            Spacer(Modifier.height(4.dp))
+            Txt(stringResource(R.string.st_done_sub), size = 15, color = p.muted, align = TextAlign.Center)
         }
-        Spacer(Modifier.height(20.dp))
-        Txt(stringResource(R.string.setup_done_title), size = 28, weight = FontWeight.SemiBold)
-        Spacer(Modifier.height(8.dp))
-        Txt(stringResource(R.string.setup_done_sub), size = 14, color = p.muted)
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(14.dp))
+        if (picture != null) Box(Modifier.fillMaxWidth().clipToBounds(), contentAlignment = Alignment.Center) {
+            // Forwards, whichever way it looks on the picture.
+            val from = if (PictureLooks.of(picture)?.frontLeft == false) -1f else 1f
+            VehicleImage(picture, null, Modifier.fillMaxWidth(0.8f).graphicsLayer { translationX = from * way.value * size.width * 1.2f }, spinner = false)
+        }
+        Spacer(Modifier.height(14.dp))
         Card(padding = 14.dp) {
-            KeyValueLine(stringResource(R.string.setup_sum_car), "$brand · $drive")
-            KeyValueLine(stringResource(R.string.logo), stringResource(if (s.logoPath.isEmpty()) R.string.setup_logo_as_text else R.string.setup_logo_as_image))
-            KeyValueLine(stringResource(R.string.account), stringResource(if (login == LoginState.OK) R.string.connected else R.string.not_connected))
-            KeyValueLine(stringResource(R.string.setup_sum_remote), stringResource(R.string.setup_later))
-        }
-        Spacer(Modifier.weight(1.4f))
-        PButton(stringResource(R.string.setup_open), Modifier.fillMaxWidth(), selected = true) {
-            vm.update { it.copy(setupDone = true, unitsChosen = true) }
-            if (login == LoginState.OK) vm.refresh(app.plumen.core.LogText.OPENED)
+            if (drive != null) { DoneRow(stringResource(R.string.setup_drive)) { Txt(drive, size = 14); Txt(" · " + stringResource(R.string.st_drive_found), size = 14, color = p.green) }; Divider() }
+            DoneRow(stringResource(R.string.units)) { Txt(units, size = 14); Spacer(Modifier.width(10.dp)); SmallButton(stringResource(R.string.change), null, onClick = onUnits) }
+            Divider()
+            DoneRow(stringResource(R.string.setup_sum_remote)) { Txt(stringResource(if (remoteReady) R.string.st_ready else R.string.st_later), size = 14, color = if (remoteReady) p.green else p.text) }
         }
     }
+}
+
+@Composable
+private fun DoneRow(label: String, value: @Composable () -> Unit) = Row(Modifier.fillMaxWidth().heightIn(min = 46.dp), verticalAlignment = Alignment.CenterVertically) {
+    Txt(label, size = 14, color = P.c.muted, modifier = Modifier.weight(1f))
+    value()
 }

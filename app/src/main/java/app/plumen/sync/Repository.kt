@@ -431,11 +431,20 @@ class Repository(
     // ---------------- login ----------------
 
     suspend fun connect(codeOrUrl: String) {
+        signIn(codeOrUrl)
+        loadCar()
+        importTrips(days = 40)
+    }
+
+    suspend fun signIn(codeOrUrl: String) {
         auth.exchangeCode(codeOrUrl)
         _loginState.value = auth.state
+    }
+
+    /** After the sign-in: the cars of the account, then the first look at the chosen one. */
+    suspend fun loadCar() {
         refreshVehicles()
         refresh(force = true, why = LogText.CONNECTED)
-        importTrips(days = 40)
     }
 
     fun disconnect() {
