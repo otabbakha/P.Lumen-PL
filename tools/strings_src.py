@@ -1109,6 +1109,8 @@ S = {
 "pdf_time": ('Time', 'Uhrzeit'),
 "pdf_temp": ('Temp.', 'Temp.'),
 "pdf_from_to": ('From → to', 'Von → nach'),
+"export_failed": ("The file could not be made. Is there enough free space on your phone?", "Die Datei konnte nicht erstellt werden. Ist auf dem Handy genug Speicher frei?"),
+"pdf_continued": ("continued", "Fortsetzung"),
 "export_shown": ('Export what is shown', 'Angezeigtes exportieren'),
 "this_month": ('This month', 'Dieser Monat'),
 "this_year": ('This year', 'Dieses Jahr'),

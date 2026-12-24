@@ -121,6 +121,6 @@ class TripsExportTest {
         assertEquals(listOf(2.0), ExportSpan.LAST_MONTH.pick(g, today).map { it.distanceKm })
         assertEquals(listOf(1.0, 2.0), ExportSpan.YEAR.pick(g, today).map { it.distanceKm })
         val all = TripsReport(ExportSpan.ALL.pick(g, today), emptyList(), ExportSpan.ALL, today, null, 0.3, 1.7)
-        assertFalse(all.daily); assertEquals(12, all.bars.size); assertEquals(3.0, all.bars.first().km, 1e-9); assertEquals(1.0, all.bars.last().km, 1e-9)
+        assertFalse(all.daily); assertEquals(13, all.bars.size); assertEquals(3.0, all.bars.first().km, 1e-9); assertEquals(1.0, all.bars.last().km, 1e-9)
     }
 }

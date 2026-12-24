@@ -1094,6 +1094,8 @@
     <string name="pdf_time">Heure</string>
     <string name="pdf_temp">Temp.</string>
     <string name="pdf_from_to">De → à</string>
+    <string name="export_failed">Impossible de créer le fichier. Reste-t-il assez d\'espace sur votre téléphone ?</string>
+    <string name="pdf_continued">suite</string>
     <string name="export_shown">Exporter les trajets affichés</string>
     <string name="this_month">Ce mois-ci</string>
     <string name="this_year">Cette année</string>
