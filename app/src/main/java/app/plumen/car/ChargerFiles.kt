@@ -24,7 +24,9 @@ data class StoredCountry(val code: String, val date: String, val stations: Int, 
 @Serializable
 internal data class ChargerIndex(val version: Int, val countries: Map<String, Entry>) {
     @Serializable
-    data class Entry(val date: String, val stations: Int, val cells: List<String>)
+    data class Entry(val date: String, val stations: Int, val cells: List<String>) {
+        val squares by lazy { cells.toHashSet() }
+    }
 }
 
 /**
@@ -63,7 +65,10 @@ class ChargerFiles(
      * Null when this is no country with a file, or its file cannot be had: then a server has to be asked.
      */
     internal suspend fun within(points: List<Pair<Double, Double>>, radiusKm: Double, fast: Boolean = false): List<Charger>? = withContext(Dispatchers.IO) {
-        val countries = countries(points, radiusKm)?.ifEmpty { null } ?: return@withContext null
+        val list = list() ?: return@withContext null
+        // A stretch without any country with a file: "none" would be wrong there.
+        if (points.size > 1 && points.any { (la, lo) -> countries(list, listOf(la to lo), 0.0, 1).isEmpty() }) return@withContext null
+        val countries = countries(list, points, radiusKm).ifEmpty { return@withContext null }
         for (cc in countries) if (!file(cc).exists()) try { load(cc) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) {
             // Around the car, what is on the phone is better than nothing; a route needs every country.
             if (fast || countries.none { file(it).exists() }) return@withContext null
@@ -80,21 +85,17 @@ class ChargerFiles(
 
     /** Has the country around the car ready before anybody looks at the map; one that was deleted stays away. */
     suspend fun keep(lat: Double, lon: Double) = withContext(Dispatchers.IO) {
-        val countries = countries(listOf(lat to lon), NEAR_KM).orEmpty()
+        val list = list() ?: return@withContext
+        // Where nobody has put up a station for miles, the country follows from the squares further out.
+        val countries = (0..2).firstNotNullOfOrNull { wider -> countries(list, listOf(lat to lon), NEAR_KM, wider).ifEmpty { null } }.orEmpty()
         for (cc in countries) if (!file(cc).exists() && !deleted(cc).exists()) runCatching { load(cc) }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }
         refresh(countries)
     }
 
-    /** Countries with stations around the points; null without the list. */
-    private suspend fun countries(points: List<Pair<Double, Double>>, radiusKm: Double): List<String>? {
-        val list = list() ?: return null
-        // Where nobody has put up a station for miles, the country follows from the squares further out.
-        for (wider in 0..2) {
-            val squares = points.flatMapTo(HashSet()) { (la, lo) -> squares(la, lo, radiusKm, wider) }
-            val hit = list.countries.filter { (_, e) -> e.cells.any { it in squares } }.keys.sorted()
-            if (hit.isNotEmpty()) return hit
-        }
-        return emptyList()
+    /** Countries with stations in the squares around the points, and [wider] squares further out. */
+    private fun countries(list: ChargerIndex, points: List<Pair<Double, Double>>, radiusKm: Double, wider: Int = 0): List<String> {
+        val squares = points.flatMapTo(HashSet()) { (la, lo) -> squares(la, lo, radiusKm, wider) }
+        return list.countries.filter { (_, e) -> squares.any { it in e.squares } }.keys.sorted()
     }
 
     private suspend fun list(): ChargerIndex? = index ?: lock.withLock {
@@ -112,16 +113,22 @@ class ChargerFiles(
         val entry = index?.countries?.get(cc) ?: throw IOException("no file for $cc")
         val was = runCatching { AppJson.decodeFromString(StoredCountry.serializer(), about(cc).readText()) }.getOrNull()
         if (file(cc).exists() && was != null && was.date >= entry.date) return@withLock
+        if (now() - (incomplete[cc] ?: 0) < HOUR_MS) throw IOException("$cc was incomplete")
         val b = fetch("$cc.tsv.gz")
         // Complete and readable before it takes the place of the old one.
         var n = 0
         lines(b) { if (parse(it) != null) n++ }
-        if (n == 0 || n < entry.stations * 0.8) throw IOException("$cc: $n of ${entry.stations} stations")
+        if (n == 0 || n < entry.stations * 0.8) {
+            incomplete[cc] = now()
+            throw IOException("$cc: $n of ${entry.stations} stations")
+        }
         put(file(cc), b)
         put(about(cc), AppJson.encodeToString(StoredCountry.serializer(), StoredCountry(cc, entry.date, n, b.size.toLong())).toByteArray())
         deleted(cc).delete()
     }
 
+    /** When a country's file was incomplete: it is not loaded again and again. */
+    private val incomplete = java.util.concurrent.ConcurrentHashMap<String, Long>()
     private var triedAt = 0L
 
     /** At most once a week, and only for [countries] on the phone; without an answer the old file stays. */

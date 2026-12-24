@@ -17,7 +17,7 @@ A country that no server answers for, or whose answer is suspiciously small, kee
 import gzip, json, math, os, re, shutil, sys, time, urllib.parse, urllib.request
 
 COUNTRIES = ("AD AL AT BA BE BG CH CY CZ DE DK EE ES FI FR GB GR HR HU IE IS IT LI LT LU LV MC MD ME MK MT "
-             "NL NO PL PT RO RS SE SI SK SM TR UA").split()
+             "NL NO PL PT RO RS SE SI SK SM TR UA XK").split()
 SERVERS = ["https://overpass-api.de/api/interpreter", "https://overpass.private.coffee/api/interpreter"]
 AGENT = "P.Lumen charger files (+https://github.com/otabbakha/P.Lumen-PL)"
 CELL = 2  # squares per degree
@@ -115,7 +115,8 @@ def main(args):
     with open(f"{out}/index.json", "w") as f:
         json.dump({"version": VERSION, "licence": "ODbL 1.0, © OpenStreetMap contributors", "countries": index}, f, separators=(",", ":"), ensure_ascii=False)
     print(f"index.json: {os.path.getsize(out + '/index.json') // 1024} KB, {len(index)} countries, without a new answer: {' '.join(failed) or 'none'}")
-    return 0 if len(failed) <= len(wanted) // 2 else 1
+    # A country that was never there would look like one without stations: then nothing is published.
+    return 1 if set(wanted) - set(index) else 0
 
 
 if __name__ == "__main__":

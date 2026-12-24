@@ -61,11 +61,21 @@ class ChargerFilesTest {
         assertEquals(listOf("AA", "BB"), f.stored().map { it.code })
     }
 
-    @Test fun whereNobodyChargesTheCountryIsStillKnown() {
-        // No station in this square: an empty list, not "ask a server".
-        assertEquals(emptyList<Charger>(), near(start(), 49.7, 11.7))
-        // Far away from any country with a file: a server has to be asked.
-        assertNull(near(start(), 31.0, -8.0))
+    @Test fun aCountryWithoutAFileIsLeftToTheServers() {
+        val f = start()
+        // Beside a country with one, on the spot and as a stretch of a route.
+        assertNull(near(f, 49.7, 11.7))
+        assertNull(near(f, 49.2, 12.2))
+        assertNull(runBlocking { f.within(listOf(49.2 to 11.7, 49.2 to 12.2, 49.2 to 12.7), 2.5, fast = true) })
+        // The background check still finds the country of an empty area, and nothing far away.
+        runBlocking { f.keep(49.7, 11.7) }
+        assertEquals(listOf("BB"), f.stored().map { it.code })
+        runBlocking { files().keep(31.0, -8.0) }
+        assertEquals(listOf("BB"), f.stored().map { it.code })
+    }
+
+    @Test fun noStationInTheCircleButInTheSquare() {
+        assertEquals(emptyList<Charger>(), near(start(), 49.3, 11.4))
     }
 
     @Test fun aRouteNeedsAllItsCountries() {
@@ -94,8 +104,11 @@ class ChargerFilesTest {
         assertEquals("North", near(f, 49.2, 10.6)!!.single().name)
         assertEquals(listOf("index.json", "AA.tsv.gz"), asked)
         assertEquals("2026-01-01", f.stored().first { it.code == "AA" }.date)
-        // The next search brings it.
+        // Not asked for again at once, but after an hour.
         source["AA.tsv.gz"] = whole
+        near(f, 49.2, 10.6)
+        assertEquals(2, asked.size)
+        time += ChargerFiles.HOUR_MS
         near(f, 49.2, 10.6)
         assertEquals(listOf("2026-01-08", "2026-01-01"), f.stored().map { it.date })
     }
