@@ -2,6 +2,8 @@ package app.plumen.route
 
 import app.plumen.car.Chargers
 import app.plumen.core.AppJson
+import app.plumen.db.Trip
+import app.plumen.domain.Stats
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -80,9 +82,13 @@ object RouteWeather {
     private const val DRAG = 0.5 * 1.2 * 0.72
     private const val DRIVE = 0.85
 
-    /** Limits for temperature and wind together, and for everything together downwards, as a share of the base. */
+    /** Limits as a share of the base: downwards for everything together, upwards for temperature and wind. */
     private const val LESS = -0.15
     private const val MORE = 0.40
+
+    /** [check]: how long a trip must be, and how many go into a report. */
+    private const val CHECK_KM = 30.0
+    private const val CHECK_TRIPS = 60
 
     // ---------- calculation ----------
 
@@ -95,13 +101,16 @@ object RouteWeather {
         val temp = c.air.map { a -> ((useAt(a.tempC) ?: per100) - per100) / 100 * part }
         val wind = c.air.mapIndexed { i, a -> windKwhPerKm(road, i * part, (i + 1) * part, speed, a) * part }
         val weather = temp.sum() + wind.sum()
-        val fit = if (weather == 0.0) 1.0 else weather.coerceIn(base * LESS, base * MORE) / weather
+        val fit = if (weather > base * MORE) base * MORE / weather else 1.0
         val hills = hills(c.heights, km)
-        val height = hills.sumOf { it.second }
-        // Downhill all the way is worth something, but never so much that the reserve depends on it.
-        val low = base * LESS
-        val sum = weather * fit + height
-        val ease = if (sum < low) low / sum else 1.0
+        // Downhill all the way is worth something, but never so much that the reserve depends on it. Only what is
+        // saved shrinks: a climb before it still costs all it costs.
+        val parts = (temp + wind).map { it * fit } + hills.map { it.second }
+        val more = parts.filter { it > 0 }.sum(); val less = parts.filter { it < 0 }.sum()
+        val ease = if (more + less < base * LESS) (base * LESS - more) / less else 1.0
+        fun eased(v: Double) = if (v < 0) v * ease else v
+        val warm = temp.map { eased(it * fit) }; val blown = wind.map { eased(it * fit) }
+        val steps = hills.map { (at, v) -> at to eased(v) }
         val cuts = (hills.map { it.first } + c.air.indices.map { (it + 1) * part } + km).filter { it in 0.0..km }.toSortedSet().toList()
         val marks = listOf(0.0) + cuts.filter { it > 0 }
         var done = 0.0
@@ -109,12 +118,11 @@ object RouteWeather {
             if (i > 0) {
                 val from = marks[i - 1]
                 val a = ((from + x) / 2 / part).toInt().coerceIn(c.air.indices)
-                val even = (temp[a] + wind[a]) * fit / part * (x - from)
-                done += (x - from) * per100 / 100 + (even + hills.filter { it.first > from && it.first <= x }.sumOf { it.second }) * ease
+                done += (x - from) * (per100 / 100 + (warm[a] + blown[a]) / part) + steps.filter { it.first > from && it.first <= x }.sumOf { it.second }
             }
             done
         }
-        val influence = Influence(base, temp.sum() * fit * ease, height * ease, wind.sum() * fit * ease, c.air.map { it.tempC }.average())
+        val influence = Influence(base, warm.sum(), steps.sumOf { it.second }, blown.sum(), c.air.map { it.tempC }.average())
         return RouteEnergy(marks.toDoubleArray(), kwh.toDoubleArray()) to influence
     }
 
@@ -154,6 +162,20 @@ object RouteWeather {
 
     /** The router's own length and the one measured along its points differ a little. */
     private fun scale(road: Road): Double = road.points.last().km.let { if (it > 0) road.km / it else 1.0 }
+
+    /**
+     * For problem reports: what [Stats.consumptionAt] knew before each longer trip at its temperature, without and with
+     * the height between its two ends, beside what the car measured. No times and no places; newest first.
+     */
+    fun check(trips: List<Trip>): List<String> {
+        val measured = trips.filter(Stats::measured)
+        return measured.filter { it.distanceKm >= CHECK_KM }.sortedByDescending { it.startTs }.take(CHECK_TRIPS).map { t ->
+            val flat = Stats.consumptionAt(measured, t.temp, t.startTs)?.let { it * t.distanceKm / 100 }
+            val hill = t.altDiff?.let { it * if (it > 0) UP else DOWN }
+            fun n(v: Double?, digits: Int) = v?.let { String.format(Locale.ROOT, "%.${digits}f", it) } ?: "–"
+            "${n(t.distanceKm, 1)} km · ${n(t.temp, 0)} °C · ${n(t.altDiff, 0)} m · measured ${n(t.kwh, 2)} kWh · expected ${n(flat, 2)} kWh, with height ${n(if (flat != null && hill != null) flat + hill else null, 2)} kWh"
+        }
+    }
 
     // ---------- points that are sent ----------
 

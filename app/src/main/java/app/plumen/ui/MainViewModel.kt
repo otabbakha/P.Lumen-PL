@@ -673,13 +673,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         _toast.value = if (ok) Toast(R.string.data_deleted, plumen.getString(R.string.data_map), good = false) else Toast(R.string.data_not_deleted, error = true)
     }
 
-    /** What a problem report file holds: [problemReport], all battery readings and the app log of the last 14 days. */
+    /** What a problem report file holds: [problemReport], the consumption of longer trips, all battery readings and the app log of the last 14 days. */
     fun fullReport(ctx: android.content.Context): String {
         val now = System.currentTimeMillis() / 1000
         val soc = runCatching { kotlinx.coroutines.runBlocking { repo.kv("${app.plumen.domain.SocLog.KEY}:${settings.value.selectedVehicleId}") } }.getOrNull()
         val time = java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss", java.util.Locale.ROOT)
         val readings = app.plumen.domain.SocLog.all(app.plumen.domain.SocLog.decode(soc), now) { java.time.Instant.ofEpochSecond(it).atZone(app.plumen.domain.Stats.zone).format(time) }
-        return app.plumen.export.ReportMail.full(problemReport(), readings, app.plumen.ui.screens.logReport(ctx))
+        val long = runCatching { app.plumen.route.RouteWeather.check(kotlinx.coroutines.runBlocking { repo.db.trips().all(settings.value.selectedVehicleId) }) }.getOrDefault(emptyList())
+        val details = problemReport().trimEnd() + if (long.isEmpty()) "" else long.joinToString("\n", "\n\n--- Longer trips, measured and expected ---\n")
+        return app.plumen.export.ReportMail.full(details, readings, app.plumen.ui.screens.logReport(ctx))
     }
 
     fun setCarYears(years: Int) { viewModelScope.launch { repo.setCarYears(years) } }
