@@ -602,6 +602,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         return app.plumen.export.ReportMail.full(problemReport(), readings, app.plumen.ui.screens.logReport(ctx))
     }
 
+    fun setCarYears(years: Int) { viewModelScope.launch { repo.setCarYears(years) } }
+
     /** Problem report for testers: app, phone and vehicle model, no personal data (no VIN, place, account). */
     fun problemReport(): String {
         val s = status.value

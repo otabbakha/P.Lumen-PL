@@ -92,7 +92,6 @@ import app.plumen.ui.ListRow
 import app.plumen.ui.MainViewModel
 import app.plumen.ui.P
 import app.plumen.ui.PButton
-import app.plumen.ui.glow
 import app.plumen.ui.RoundAction
 import app.plumen.ui.Segmented
 import app.plumen.ui.Sheet
@@ -155,40 +154,47 @@ fun VehicleScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.
     val scroll = rememberScrollState()
     app.plumen.ui.ScrollUpOn(again, scroll)
     Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(horizontal = 8.dp)) {
-        // ---- header: name (+ arrow when several vehicles), state line, SOH / logo
-        Row(Modifier.fillMaxWidth().padding(top = 22.dp), verticalAlignment = Alignment.Top) {
-            Column(
-                Modifier.weight(1f).then(if (vehicles.size > 1) Modifier.clickable { sheet = VSheet.VEHICLES } else Modifier),
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Txt(vehicle?.label ?: stringResource(R.string.app_name), size = 26, weight = FontWeight.SemiBold, maxLines = 1)
-                    if (vehicles.size > 1) {
-                        Spacer(Modifier.width(6.dp))
-                        Icon(Ic.down, stringResource(R.string.switch_vehicle), tint = p.muted, modifier = Modifier.size(18.dp))
-                    }
-                }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    val (dot, state) = when {
-                        s == null -> p.dim to stringResource(R.string.state_unknown)
-                        else -> s.state().let { st ->
-                            val c = when (st) { CarState.CHARGING -> p.blue; CarState.DRIVING, CarState.IGNITION_ON -> p.gold; else -> p.green }
-                            c to stringResource(st.text)
-                        }
-                    }
-                    if (!online && !settings.demo) {
-                        Icon(Ic.cloudOff, null, tint = p.muted, modifier = Modifier.size(15.dp))
-                    } else {
-                        Box(Modifier.size(7.dp).clip(CircleShape).background(dot))
-                    }
+        // ---- header: logo, name (+ arrow when several vehicles) and state line; right the battery health, below it the weather.
+        val badge = health?.takeIf { s != null && electric }
+        val weatherLine: @Composable () -> Unit = {
+            if (settings.weatherOn) {
+                // Weather of the chosen town (not the car).
+                val w = weather?.takeIf { settings.weatherPlace.isNotEmpty() }
+                Row(
+                    Modifier.clip(RoundedCornerShape(10.dp)).clickable { sheet = VSheet.WEATHER }.padding(horizontal = 4.dp, vertical = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (w != null) WeatherGlyph(w.code, w.day, size = 28.dp, description = stringResource(R.string.weather))
+                    else Icon(Ic.cloud, stringResource(R.string.weather), tint = p.muted, modifier = Modifier.size(20.dp))
                     Spacer(Modifier.width(6.dp))
-                    Txt(
-                        if (!online && !settings.demo) stringResource(R.string.offline_since, (s?.fetchedAt ?: s?.updatedAt)?.let { Fmt.time(it) } ?: "–")
-                        else if (refreshing) stringResource(R.string.updating)
-                        else (if (settings.demo) stringResource(R.string.demo) + " · " else "") + state + " · " + stringResource(R.string.updated_ago, Fmt.ago(s?.updatedAt ?: s?.fetchedAt)),
-                        size = 13, color = p.muted, maxLines = 1,
-                    )
+                    val place = settings.weatherPlace.ifEmpty { stringResource(R.string.weather_choose_place) }
+                    Txt(listOfNotNull(w?.let { WeatherClient.format(it.tempC, settings.fahrenheit) }, place).joinToString(" · "), size = 13, color = p.muted, maxLines = 1, modifier = Modifier.widthIn(max = 150.dp))
                 }
-                // ---- range directly under the state line (no empty space above the car)
+            }
+        }
+        val (dot, state) = when {
+            s == null -> p.dim to stringResource(R.string.state_unknown)
+            else -> s.state().let { st ->
+                val c = when (st) { CarState.CHARGING -> p.blue; CarState.DRIVING, CarState.IGNITION_ON -> p.gold; else -> p.green }
+                c to stringResource(st.text)
+            }
+        }
+        val offline = !online && !settings.demo
+        VehicleHeader(
+            logo = settings.logoPath.takeIf { it.isNotEmpty() }?.let { File(it.substringBefore("?")) },
+            brand = vm.repo.auth.brand.label,
+            name = vehicle?.label ?: stringResource(R.string.app_name),
+            state = if (offline) stringResource(R.string.offline_since, (s?.fetchedAt ?: s?.updatedAt)?.let { Fmt.time(it) } ?: "–")
+                else if (refreshing) stringResource(R.string.updating)
+                else (if (settings.demo) stringResource(R.string.demo) + " · " else "") + state + " · " + Fmt.ago(s?.updatedAt ?: s?.fetchedAt),
+            dot = dot.takeIf { !offline },
+            health = badge,
+            onVehicles = if (vehicles.size > 1) ({ sheet = VSheet.VEHICLES }) else null,
+            onHealth = { sheet = VSheet.HEALTH },
+        )
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+            // ---- range directly under the state line (no empty space above the car)
+            Column(Modifier.weight(1f)) {
                 if (s != null) {
                     val own = if (electric) Stats.ownRange(trips, s.soc, vm.repo.capacityKwh, s.outsideTemp, System.currentTimeMillis() / 1000)?.first else null
                     Spacer(Modifier.height(10.dp))
@@ -209,35 +215,7 @@ fun VehicleScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.
                     }
                 }
             }
-            // Top right: brand logo, weather below it, then the range (own calculation large, the brand's value small).
-            Column(horizontalAlignment = Alignment.End) {
-                if (settings.logoPath.isNotEmpty()) {
-                    AsyncImage(File(settings.logoPath.substringBefore("?")), null, Modifier.size(width = 64.dp, height = 28.dp), contentScale = ContentScale.Fit)
-                } else {
-                    Txt(vm.repo.auth.brand.label.uppercase(), size = 11, color = p.dim, weight = FontWeight.SemiBold, letter = 2f)
-                }
-                if (settings.weatherOn) {
-                    // Weather of the chosen town (not the car); the town's name below.
-                    Spacer(Modifier.height(6.dp))
-                    Column(
-                        Modifier.clip(RoundedCornerShape(10.dp)).clickable { sheet = VSheet.WEATHER }.padding(horizontal = 4.dp, vertical = 2.dp),
-                        horizontalAlignment = Alignment.End,
-                    ) {
-                        val w = weather?.takeIf { settings.weatherPlace.isNotEmpty() }
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            if (w != null) WeatherGlyph(w.code, w.day, size = 28.dp, description = stringResource(R.string.weather))
-                            else Icon(Ic.cloud, stringResource(R.string.weather), tint = p.muted, modifier = Modifier.size(20.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Txt(w?.let { WeatherClient.format(it.tempC, settings.fahrenheit) } ?: "–", size = 13, color = p.muted)
-                        }
-                        Txt(settings.weatherPlace.ifEmpty { stringResource(R.string.weather_choose_place) }, size = 11, color = p.dim, maxLines = 1, modifier = Modifier.widthIn(max = 130.dp))
-                    }
-                }
-                if (s != null && electric && health != null) {
-                    Spacer(Modifier.height(8.dp))
-                    HealthPill(health) { sheet = VSheet.HEALTH }
-                }
-            }
+            Column(Modifier.padding(top = 6.dp), horizontalAlignment = Alignment.End) { weatherLine() }
         }
 
         if (login != LoginState.OK && s == null) {
@@ -532,7 +510,14 @@ fun VehicleScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.
                 }
             }
         }
-        VSheet.HEALTH -> HealthSheet(health) { sheet = null }
+        VSheet.HEALTH -> {
+            val shown = health
+            if (shown == null) HealthMissingSheet { sheet = null }
+            else {
+                val years by vm.repo.carYears.collectAsStateWithLifecycle()
+                HealthDialog(shown, years, onYears = { vm.setCarYears(it) }) { sheet = null }
+            }
+        }
         VSheet.ALERTS -> Sheet(stringResource(R.string.row_alerts), { sheet = null }) {
             if (alertsUnread) Txt(stringResource(R.string.alerts_unread), color = p.muted, modifier = Modifier.padding(bottom = if (alerts.isEmpty()) 0.dp else 12.dp))
             else if (alerts.isEmpty()) Txt(stringResource(R.string.no_alerts_today), color = p.muted)
@@ -550,43 +535,38 @@ fun VehicleScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.
     }
 }
 
-/** The battery health at the top of the page; a tap says what it means. */
+/** Logo, name and state line, the battery health on the right. [dot] is null while offline, [onVehicles] with only one vehicle. */
 @Composable
-private fun HealthPill(h: BatteryHealth, onClick: () -> Unit) {
+internal fun VehicleHeader(
+    logo: File?, brand: String, name: String, state: String, dot: Color?, health: BatteryHealth?,
+    onVehicles: (() -> Unit)?, onHealth: () -> Unit,
+) {
     val p = P.c
-    val shape = RoundedCornerShape(14.dp)
-    val name = stringResource(R.string.soh)
-    Row(
-        Modifier.glow(p.active, shape, radius = 5.dp).clip(shape).background(p.background).border(1.5.dp, p.active, shape)
-            .clickable(role = androidx.compose.ui.semantics.Role.Button, onClickLabel = name, onClick = onClick)
-            .padding(start = 8.dp, end = 10.dp, top = 4.dp, bottom = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(Ic.batteryHeart, name, tint = p.active, modifier = Modifier.size(17.dp))
-        Spacer(Modifier.width(6.dp))
-        Txt(Fmt.pct(h.pct), size = 13, weight = FontWeight.Bold, maxLines = 1)
-        Spacer(Modifier.width(5.dp))
-        Txt(stringResource(R.string.soh_short), size = 11, color = p.muted, letter = 0.5f, maxLines = 1)
-    }
-}
-
-@Composable
-private fun HealthSheet(h: BatteryHealth?, onDismiss: () -> Unit) {
-    val p = P.c
-    Sheet(stringResource(R.string.soh), onDismiss, icon = Ic.batteryHeart) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
-            if (h != null) {
-                Row(verticalAlignment = Alignment.Bottom) {
-                    Txt(Fmt.n(h.pct), size = 38, weight = FontWeight.SemiBold, letter = -1f)
-                    Txt(" %", size = 14, color = p.muted, modifier = Modifier.padding(bottom = 7.dp))
-                }
-                Txt(stringResource(R.string.soh_reported, Fmt.day(Stats.date(h.at))), size = 13, color = p.muted)
-                Spacer(Modifier.height(12.dp))
-            }
-            Txt(stringResource(when { h == null -> R.string.soh_missing; h.byResistance -> R.string.soh_explain_resistance; else -> R.string.soh_explain }), size = 14)
+    Row(Modifier.fillMaxWidth().padding(top = 22.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (logo != null) {
+            AsyncImage(logo, null, Modifier.size(40.dp), contentScale = ContentScale.Fit)
+            Spacer(Modifier.width(10.dp))
         }
-        Spacer(Modifier.height(18.dp))
-        PButton(stringResource(R.string.ok), Modifier.fillMaxWidth(), onClick = onDismiss)
+        Column(Modifier.weight(1f).then(if (onVehicles != null) Modifier.clickable(onClick = onVehicles) else Modifier)) {
+            if (logo == null) Txt(brand.uppercase(), size = 11, color = p.dim, weight = FontWeight.SemiBold, letter = 2f, maxLines = 1)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Txt(name, size = 26, weight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.weight(1f, fill = false))
+                if (onVehicles != null) {
+                    Spacer(Modifier.width(6.dp))
+                    Icon(Ic.down, stringResource(R.string.switch_vehicle), tint = p.muted, modifier = Modifier.size(18.dp))
+                }
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (dot == null) Icon(Ic.cloudOff, null, tint = p.muted, modifier = Modifier.size(15.dp))
+                else Box(Modifier.size(7.dp).clip(CircleShape).background(dot))
+                Spacer(Modifier.width(6.dp))
+                FitTxt(state, size = 13, color = p.muted, at = Alignment.CenterStart)
+            }
+        }
+        if (health != null) {
+            Spacer(Modifier.width(10.dp))
+            HealthBadge(health, onHealth)
+        }
     }
 }
 
