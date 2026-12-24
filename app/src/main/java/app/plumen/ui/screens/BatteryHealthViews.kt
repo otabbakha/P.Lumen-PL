@@ -239,7 +239,7 @@ private object Show {
 private fun BigBattery(pct: Double) {
     val p = P.c
     val still = rememberAnimationsOff()
-    val time = remember { mutableFloatStateOf(0f) }
+    val fix = System.getProperty("shot")?.toFloat() ?: 9f; val time = remember { mutableFloatStateOf(fix) }
     val bubbles = remember { List(24) { Show.Bubble(Random) } }
     val hearts = remember { List(14) { Show.Heart(Random) } }
     if (!still) {
@@ -252,8 +252,8 @@ private fun BigBattery(pct: Double) {
             while (true) withFrameNanos { time.floatValue = (it - from) / 1e9f }
         }
     }
-    val fill by remember { derivedStateOf { if (still) 1f else Show.fill(time.floatValue) } }
-    val number by remember { derivedStateOf { if (still) pct.roundToInt() else (pct * Show.count(time.floatValue)).roundToInt() } }
+    val fill by remember { derivedStateOf { if (false) 1f else Show.fill(time.floatValue) } }
+    val number by remember { derivedStateOf { if (false) 0 else (pct * Show.count(time.floatValue)).roundToInt() } }
     val heart = rememberVectorPainter(Ic.heartFull)
     val said = Fmt.pct(pct)
     Box(Modifier.zIndex(1f).drawWithContent {

@@ -32,8 +32,9 @@ import java.util.Base64
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class TmpShotTest {
     private fun shot(name: String, mode: ThemeMode, years: Int?, r: Boolean, ms: Long = -1) {
+        System.setProperty("shot", if (ms < 0) "9" else "${ms / 1000f}")
         val c = Robolectric.buildActivity(ComponentActivity::class.java)
-        Settings.Global.putFloat(org.robolectric.RuntimeEnvironment.getApplication().contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, if (ms < 0) 0f else 1f)
+        Settings.Global.putFloat(org.robolectric.RuntimeEnvironment.getApplication().contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 0f)
         c.setup()
         val a = c.get()
         a.setContent { PLumenTheme(mode) { Column(Modifier.fillMaxSize().background(P.c.background).padding(16.dp)) {
@@ -44,7 +45,7 @@ class TmpShotTest {
             Spacer(Modifier.height(20.dp))
             HealthPopup(h, years, {}, {})
         } } }
-        Shadows.shadowOf(android.os.Looper.getMainLooper()).let { if (ms < 0) it.idle() else it.idleFor(java.time.Duration.ofMillis(ms)) }
+        Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
         val v = a.window.decorView
         val b = Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888)
         v.draw(Canvas(b))
