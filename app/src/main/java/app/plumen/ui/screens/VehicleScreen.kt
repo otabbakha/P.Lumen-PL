@@ -40,7 +40,6 @@ import app.plumen.ui.Chip
 import app.plumen.ui.CommandCard
 import app.plumen.ui.LastCommandFailed
 import app.plumen.ui.ChipFlow
-import app.plumen.ui.LevelIcon
 import app.plumen.ui.VehicleImage
 import app.plumen.ui.WeatherGlyph
 import androidx.compose.foundation.verticalScroll
@@ -68,7 +67,6 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.plumen.R
 import app.plumen.api.LoginState
-import app.plumen.core.AppJson
 import app.plumen.domain.Powertrain
 import app.plumen.domain.Stats
 import app.plumen.domain.VehicleStatus
@@ -97,10 +95,6 @@ import app.plumen.ui.Segmented
 import app.plumen.ui.Sheet
 import app.plumen.ui.Txt
 import coil.compose.AsyncImage
-import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.intOrNull
 import java.io.File
 
 /** Which picture of the car stands on the page. */
@@ -200,7 +194,11 @@ fun VehicleScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.
             // ---- range directly under the state line (no empty space above the car)
             Column(Modifier.weight(1f)) {
                 if (s != null) {
-                    val own = if (electric) Stats.ownRange(trips, s.soc, vm.repo.capacityKwh, s.outsideTemp, System.currentTimeMillis() / 1000)?.first else null
+                    val cap = vm.repo.capacityKwh
+                    // The time only decides which trips are recent enough: by the day is enough.
+                    val own = if (electric) remember(trips, s.soc, cap, s.outsideTemp, java.time.LocalDate.now(Stats.zone)) {
+                        Stats.ownRange(trips, s.soc, cap, s.outsideTemp, System.currentTimeMillis() / 1000)?.first
+                    } else null
                     Spacer(Modifier.height(10.dp))
                     // The own calculation is the large number, what the car shows stands below. Without one, only the car's.
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -731,7 +729,7 @@ private fun ProgramsEditor(saved: List<ClimateProgram>, ready: Boolean, busy: Bo
     val p = P.c
     val ctx = LocalContext.current
     var edit by remember(saved) { mutableStateOf(saved) }
-    val dayNames = remember { java.time.DayOfWeek.entries.map { it.getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.getDefault()).take(2) } }
+    val dayNames = remember { java.time.DayOfWeek.entries.map { it.getDisplayName(java.time.format.TextStyle.SHORT, app.plumen.core.wordLocale()).take(2) } }
     fun set(i: Int, f: (ClimateProgram) -> ClimateProgram) { edit = edit.map { if (it.slot == i) f(it) else it } }
     var picking by remember { mutableStateOf<ClimateProgram?>(null) }
     fun pickTime(pr: ClimateProgram) { picking = pr }

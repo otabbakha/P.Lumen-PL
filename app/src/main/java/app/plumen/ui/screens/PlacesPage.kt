@@ -3,7 +3,6 @@ package app.plumen.ui.screens
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
@@ -32,7 +31,6 @@ import app.plumen.ui.PButton
 import app.plumen.ui.Places
 import app.plumen.ui.SectionLabel
 import app.plumen.ui.Sheet
-import app.plumen.ui.ToggleRow
 import app.plumen.ui.Txt
 import kotlinx.coroutines.launch
 import java.util.Locale

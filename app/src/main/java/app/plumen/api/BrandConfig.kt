@@ -51,7 +51,7 @@ object Brands {
 
 object Countries {
     /** Country name in the app language ("Deutschland", "France"). */
-    fun name(code: String, locale: Locale = Locale.getDefault()): String =
+    fun name(code: String, locale: Locale = app.plumen.core.wordLocale()): String =
         Locale("", code.uppercase()).getDisplayCountry(locale).ifEmpty { code.uppercase() }
 
     /** The phone's country, used as the first choice in the setup. */

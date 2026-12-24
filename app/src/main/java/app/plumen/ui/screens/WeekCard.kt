@@ -116,7 +116,7 @@ internal fun WeekBadge(week: Int, isOpen: Boolean) {
 @Composable
 internal fun DayLabel(day: LocalDate) {
     Txt(
-        day.format(java.time.format.DateTimeFormatter.ofPattern("EEEE, d MMM", java.util.Locale.getDefault())).uppercase(),
+        day.format(java.time.format.DateTimeFormatter.ofPattern("EEEE, d MMM", app.plumen.core.wordLocale())).uppercase(),
         size = 11, color = P.c.dim, weight = FontWeight.SemiBold, letter = 0.8f,
         modifier = Modifier.padding(top = 10.dp, bottom = 2.dp, start = 2.dp),
     )

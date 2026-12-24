@@ -218,7 +218,7 @@ object Stats {
             val end = t.endSoc ?: return@forEach
             val from = start; val used = sum
             val fits = from != null && used != null && (capacityKwh == null || used / (from - end) * 100 <= capacityKwh * PACK_LIMIT)
-            if (fits && from != null && used != null && from - end >= 5) { drop += from - end; kwh += used }
+            if (fits && from - end >= 5) { drop += from - end; kwh += used }
             start = null
         }
         return if (drop >= 30) (kwh / drop * 100).takeIf { it > 0 } else null

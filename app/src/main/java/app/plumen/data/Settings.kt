@@ -163,6 +163,8 @@ class Settings(context: Context) {
 
     init { Units.follow(value) }
 
+    /** One at a time: it is called from the screens and from background work, and a change must not undo another one. */
+    @Synchronized
     fun update(block: (AppSettings) -> AppSettings) {
         val next = block(_state.value)
         write(next)
@@ -174,6 +176,7 @@ class Settings(context: Context) {
     fun exportAll(): Map<String, Any?> = prefs.all.filterKeys { it !in LOCAL_ONLY }
 
     /** Writes the settings of a backup and reloads them. */
+    @Synchronized
     fun importAll(values: Map<String, Any?>) {
         val e = prefs.edit()
         values.forEach { (k, v) ->

@@ -45,10 +45,12 @@ fun flatten(e: JsonElement?, prefix: String = "", out: MutableList<Pair<String, 
     return out
 }
 
+private val ISO_DURATION = Regex("""P(?:(\d+)D)?T?(?:(\d+)H)?(?:(\d+)M)?(?:(\d+(?:\.\d+)?)S)?""")
+
 /** ISO-8601 duration like "PT2H10M" → seconds. */
 fun isoDurationSeconds(s: String?): Long? {
     if (s.isNullOrBlank()) return null
-    val m = Regex("""P(?:(\d+)D)?T?(?:(\d+)H)?(?:(\d+)M)?(?:(\d+(?:\.\d+)?)S)?""").matchEntire(s.trim()) ?: return null
+    val m = ISO_DURATION.matchEntire(s.trim()) ?: return null
     val (d, h, mi, se) = m.destructured
     if (d.isEmpty() && h.isEmpty() && mi.isEmpty() && se.isEmpty()) return null
     return (d.toLongOrNull() ?: 0) * 86400 + (h.toLongOrNull() ?: 0) * 3600 + (mi.toLongOrNull() ?: 0) * 60 + (se.toDoubleOrNull()?.toLong() ?: 0)

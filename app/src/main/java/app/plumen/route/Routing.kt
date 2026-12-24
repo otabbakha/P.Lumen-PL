@@ -41,7 +41,7 @@ object Routing {
     private fun request(fromLat: Double, fromLon: Double, toLat: Double, toLon: Double, alternatives: Boolean): okhttp3.Request {
         val url = BASE + String.format(Locale.US, "%.6f,%.6f;%.6f,%.6f", fromLon, fromLat, toLon, toLat) +
             "?overview=full&geometries=polyline6&alternatives=$alternatives&steps=false"
-        return okhttp3.Request.Builder().url(url).header("User-Agent", "P.Lumen/" + app.plumen.BuildConfig.VERSION_NAME + " (Android app)").build()
+        return okhttp3.Request.Builder().url(url).header("User-Agent", app.plumen.api.Http.USER_AGENT).build()
     }
 
     suspend fun road(fromLat: Double, fromLon: Double, toLat: Double, toLon: Double): Road? = withContext(Dispatchers.IO) {

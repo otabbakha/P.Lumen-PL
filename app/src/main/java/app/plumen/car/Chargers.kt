@@ -11,11 +11,6 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.doubleOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
-import kotlin.math.asin
-import kotlin.math.cos
-import kotlin.math.pow
-import kotlin.math.sin
-import kotlin.math.sqrt
 
 /** A public charging station from OpenStreetMap. */
 @kotlinx.serialization.Serializable
@@ -180,7 +175,7 @@ class Chargers(private val http: OkHttpClient, private val files: ChargerFiles) 
                 val name = listOfNotNull(t["operator"] ?: t["network"] ?: t["brand"], t["name"]?.takeIf { n -> n != t["operator"] })
                     .joinToString(" · ")
                 val kw = t.filterKeys { it.endsWith(":output") || it == "charging_station:output" }.values
-                    .mapNotNull { Regex("""([\d.]+)\s*kW""", RegexOption.IGNORE_CASE).find(it)?.groupValues?.get(1)?.toDoubleOrNull() }
+                    .mapNotNull { KW.find(it)?.groupValues?.get(1)?.toDoubleOrNull() }
                     .maxOrNull()
                 val ccs = (t["socket:type2_combo"]?.toIntOrNull() ?: 0) > 0 || t["socket:type2_combo"] == "yes"
                 val type2 = (t["socket:type2"]?.toIntOrNull() ?: 0) > 0 || t["socket:type2"] == "yes"
@@ -189,11 +184,8 @@ class Chargers(private val http: OkHttpClient, private val files: ChargerFiles) 
             }
         }
 
-        fun distanceKm(a1: Double, o1: Double, a2: Double, o2: Double): Double {
-            val r = 6371.0
-            val dLat = Math.toRadians(a2 - a1); val dLon = Math.toRadians(o2 - o1)
-            val h = sin(dLat / 2).pow(2) + cos(Math.toRadians(a1)) * cos(Math.toRadians(a2)) * sin(dLon / 2).pow(2)
-            return 2 * r * asin(sqrt(h))
-        }
+        private val KW = Regex("""([\d.]+)\s*kW""", RegexOption.IGNORE_CASE)
+
+        fun distanceKm(a1: Double, o1: Double, a2: Double, o2: Double): Double = app.plumen.domain.MyPlaces.distanceM(a1, o1, a2, o2) / 1000
     }
 }
