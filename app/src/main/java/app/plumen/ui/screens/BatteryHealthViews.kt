@@ -238,9 +238,9 @@ private object Show {
 private fun BigBattery(pct: Double) {
     val p = P.c
     val still = rememberAnimationsOff()
-    val time = remember { mutableFloatStateOf(0f) }
+    val time = remember { mutableFloatStateOf(2.4f) }
     val bubbles = remember { List(24) { Show.Bubble(Random) } }
-    val hearts = remember { List(14) { Show.Heart(Random) } }
+    val hearts = remember { val r = Random(5); List(14) { Show.Heart(r) } }
     if (!still) {
         val context = LocalContext.current
         val sound = remember { HealthSound(context.applicationContext) }
@@ -254,6 +254,7 @@ private fun BigBattery(pct: Double) {
     val fill by remember { derivedStateOf { if (still) 1f else Show.fill(time.floatValue) } }
     val number by remember { derivedStateOf { if (still) pct.roundToInt() else (pct * Show.count(time.floatValue)).roundToInt() } }
     // As a path: a painter keeps one picture of its icon, so hearts of several sizes in one frame would spoil each other.
+    val old = androidx.compose.ui.graphics.vector.rememberVectorPainter(Ic.heartFull)
     val heart = remember { PathParser().parsePathString(Ic.HEART).toPath() }
     val said = Fmt.pct(pct)
     Box(Modifier.zIndex(1f).drawWithContent {
@@ -266,7 +267,8 @@ private fun BigBattery(pct: Double) {
             val side = 10.dp.toPx() * (0.3f + (h.scale - 0.3f) * way)
             val left = center.x + h.dx.dp.toPx() * way - side / 2
             val top = center.y + h.dy.dp.toPx() * way - side / 2
-            withTransform({
+            if (TMP_OLD) withTransform({ translate(left, top) }) { with(old) { draw(Size(side, side), alpha = if (at < 0.25f) at / 0.25f else (1 - at) / 0.75f, colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(p.active)) } }
+            else withTransform({
                 translate(left, top)
                 scale(side / Ic.HEART_BOX, side / Ic.HEART_BOX, pivot = Offset.Zero)
             }) { drawPath(heart, p.active, alpha = if (at < 0.25f) at / 0.25f else (1 - at) / 0.75f) }
@@ -371,3 +373,5 @@ private fun AgeQuestion(pct: Double, onYears: (Int) -> Unit) {
 @Composable
 private fun yearsText(years: Int): String =
     if (years == 1) stringResource(R.string.soh_year) else stringResource(R.string.soh_years, if (years >= HealthForAge.OLDEST) "$years+" else "$years")
+
+internal var TMP_OLD = false
