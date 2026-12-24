@@ -85,24 +85,25 @@ class TmpShotTest {
     }
     @Composable private fun with(s: AppSettings, c: @Composable (AppSettings, ((AppSettings) -> AppSettings) -> Unit) -> Unit) { var now by remember { mutableStateOf(s) }; c(now) { now = it(now) } }
     private fun words(l: String, m: ThemeMode) {
-        val road = app.plumen.route.Road(listOf(app.plumen.route.RoutePoint(0.0, 0.0, 0.0), app.plumen.route.RoutePoint(1.0, 0.0, 142.0)), 142.0, 108.0)
-        val input = app.plumen.route.PlanInput(85.0, 15, 80, 46.0, 17.0, 0.5)
-        val inf = app.plumen.route.Influence(24.1, 1.2, 0.1, 1.6, 2.0)
-        fun pl(c: Conditions?, stops: Int = 0): Planned {
-            val p0 = Planned.start(road, input, Found("Lindenau", "", 0.0, 0.0), true, c)
-            val st = app.plumen.route.Stop(app.plumen.route.Candidate(app.plumen.car.Charger("Lindenau Nord", 0.0, 0.0, 0.0, null, 150.0, true, false, "Lindenau Nord"), 80.0, 1.0), 20.0, 70.0, 28, 23.0, 11.5, emptyList())
-            return p0.copy(plan = p0.plan.copy(stops = List(stops) { st }, arriveSoc = if (stops > 0) 20.0 else 27.0, reachable = true), stations = Stations.NOT_NEEDED)
-        }
-        shot("${l}_ask", m) { Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) { ConditionsCard {} } }
-        shot("${l}_line", m) { androidx.compose.foundation.layout.Column(Modifier.padding(16.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(14.dp)) {
-            ConditionsSwitch(true) {}
-            ResultPanel(pl(Conditions.Counted(inf)), true, false, Modifier, {}, {}, {})
-            ResultPanel(pl(Conditions.Counted(inf), 1), true, false, Modifier, {}, {}, {})
+        val zone = app.plumen.domain.Stats.zone
+        fun ts(y: Int, mo: Int, d: Int) = java.time.LocalDate.of(y, mo, d).atTime(12, 0).atZone(zone).toEpochSecond()
+        fun trip(i: Long, km: Double = 12.0) = app.plumen.db.Trip(id = i, vehicleId = "v", startTs = ts(2026, 3, 2) + i * 86400, endTs = ts(2026, 3, 2) + i * 86400 + 1500, distanceKm = km, source = "file", fileId = 1,
+            startAddress = "Musterweg 1 00001 Musterstadt", endAddress = "Beispielallee 22 00002 Lindenau")
+        val rows = app.plumen.domain.TripFile.Rows(emptyList(), 5)
+        fun plan(n: Int) = app.plumen.domain.TripFile.Plan(List(n) { trip(it.toLong()) }, 26, 5, ts(2026, 3, 2), ts(2026, 7, 14))
+        val col = androidx.compose.foundation.layout.Arrangement.spacedBy(16.dp)
+        shot("${l}_card", m) { androidx.compose.foundation.layout.Column(Modifier.padding(12.dp), verticalArrangement = col) {
+            TripSourcesCard(emptyList(), {}, {}, {})
+            TripSourcesCard(listOf(AddedFile(ts(2026, 12, 24), 60), AddedFile(ts(2026, 11, 2), 1)), {}, {}, {})
+            Card { androidx.compose.foundation.layout.Column { RemoveFile(AddedFile(0, 60), {}, {}) } }
         } }
-        shot("${l}_missing", m) { androidx.compose.foundation.layout.Column(Modifier.padding(16.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(14.dp)) {
-            ConditionsSwitch(false) {}
-            ResultPanel(pl(Conditions.Missing), true, false, Modifier, {}, {}, {})
-            ResultPanel(pl(Conditions.Counted(app.plumen.route.Influence(24.1, 0.0, -1.0, -0.8, 18.0))), true, false, Modifier, {}, {}, {})
+        shot("${l}_read", m) { androidx.compose.foundation.layout.Column(Modifier.padding(12.dp), verticalArrangement = col) {
+            listOf(FileUi.Server, FileUi.Ready(rows, plan(60), 1, "v"), FileUi.Ready(rows, plan(0), 1, "v")).forEach { s -> Card { androidx.compose.foundation.layout.Column { TripFileContent(s, app.plumen.domain.Powertrain.ELECTRIC, {}, {}, {}) } } }
+        } }
+        shot("${l}_bad", m) { androidx.compose.foundation.layout.Column(Modifier.padding(12.dp), verticalArrangement = col) {
+            listOf(R.string.file_bad, R.string.file_other_car).forEach { s -> Card { androidx.compose.foundation.layout.Column { TripFileContent(FileUi.Bad(s), null, {}, {}, {}) } } }
+            Card { androidx.compose.foundation.layout.Column { WithoutUse(30); WithoutUse(1) } }
+            Card { TripLine(app.plumen.domain.TripGroup(listOf(trip(1))), emptyList(), emptyList()) }
         } }
     }
     @Test @Config(application = android.app.Application::class, sdk = [34], qualifiers = "en-w390dp-h844dp-xhdpi") fun all() {
