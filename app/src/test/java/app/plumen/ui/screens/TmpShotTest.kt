@@ -72,7 +72,7 @@ class TmpShotTest {
             coil.request.SuccessResult(android.graphics.drawable.BitmapDrawable(a.resources, bm), ch.request, coil.decode.DataSource.NETWORK)
         }) }.build())
         a.setContent { PLumenTheme(mode) { Box(Modifier.fillMaxSize().background(P.c.background)) { content() } } }
-        fun run(ms: Long) { val end = System.nanoTime() + 20_000_000_000L; var t = 0L; while (t < ms && System.nanoTime() < end) { Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(Duration.ofMillis(50)); Thread.sleep(12); t += 50 } }
+        fun run(ms: Long) { val end = System.nanoTime() + 20_000_000_000L; var t = 0L; while (t < ms && System.nanoTime() < end) { Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(Duration.ofMillis(50)); androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications(); Thread.sleep(12); t += 50 } }
         val v = a.window.decorView
         fun warm() { val w = Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888); v.draw(Canvas(w)) }
         run(1500); warm(); run(600); act(a); run(wait); warm(); run(600)
@@ -123,5 +123,5 @@ class TmpShotTest {
     @Test @Config(application = android.app.Application::class, sdk = [34], qualifiers = "de-w390dp-h844dp-xhdpi") fun de() { words("de", ThemeMode.LIGHT); done("de") }
     @Test @Config(application = android.app.Application::class, sdk = [34], qualifiers = "fr-w360dp-h780dp-xhdpi") fun fr() { words("fr", ThemeMode.DARK); done("fr") }
     private fun done(n: String) { File("build/reports/shots").mkdirs(); File("build/reports/shots/$n.txt").writeText(all.joinToString("\n")); fail("pictures ready") }
-    private companion object { const val TX = 310f; const val TY = 325f }
+    private companion object { const val TX = 314f; const val TY = 357f }
 }
