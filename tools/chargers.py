@@ -14,8 +14,9 @@ OUT/index.json   per country the date, the number of stations and the squares of
                  stations in them: that is how the app finds the country of a place, also near a border
 A country that no server answers for, or whose answer is suspiciously small, keeps its file from the
 --old directory. What is finished is kept in the --part directory: when the servers are busy and the
-time (--minutes) runs out, the next run goes on there and asks only for the rest.
-So does one that cannot reach the server at all: GitHub gives the next one another address.
+time (--minutes) runs out, the next run goes on there. A run that cannot reach the server at all
+stops at once: GitHub gives the next one another address. Countries published in the last days are not
+asked for again, so every run only asks for what is missing or old.
 """
 import gzip, json, math, os, re, shutil, socket, sys, time, urllib.error, urllib.parse, urllib.request
 
@@ -27,6 +28,8 @@ AGENT = "P.Lumen charger files (+https://github.com/otabbakha/P.Lumen-PL)"
 CELL = 2  # squares per degree
 VERSION = 1
 CONNECT = 15  # seconds until the next address of a server is tried; an answer may take longer
+FRESH_DAYS = 6  # so long a published country is not asked for again
+STALE_DAYS = 21  # published files older than this make the run fail, so that somebody looks
 PART_DAYS = 3  # so long a finished country of a broken-off run counts
 
 _connect = socket.create_connection
@@ -109,6 +112,10 @@ def load(path):
         return json.load(f).get("countries", {})
 
 
+def day(ago=0):
+    return time.strftime("%Y-%m-%d", time.gmtime(time.time() - ago * 86400))
+
+
 def fetch(cc, was, part, done):
     """One country into the directory [part], and its entry into [done]."""
     rows = sorted(filter(None, map(station, ask(cc))))
@@ -118,7 +125,7 @@ def fetch(cc, was, part, done):
     path = f"{part}/{cc}.tsv.gz"
     with open(path, "wb") as f:
         f.write(gzip.compress(data, 9, mtime=0))
-    done[cc] = {"date": time.strftime("%Y-%m-%d", time.gmtime()), "stations": len(rows), "bytes": os.path.getsize(path), "cells": cells(rows)}
+    done[cc] = {"date": day(), "stations": len(rows), "bytes": os.path.getsize(path), "cells": cells(rows)}
     with open(f"{part}/index.json", "w") as f:
         json.dump({"countries": done}, f)
     print(f"{cc}: {len(rows)} stations, {os.path.getsize(path) // 1024} KB, {len(done[cc]['cells'])} squares, "
@@ -134,12 +141,12 @@ def main(args):
     os.makedirs(out, exist_ok=True)
     os.makedirs(part, exist_ok=True)
     before = load(f"{old}/index.json" if old else None)
-    oldest = time.strftime("%Y-%m-%d", time.gmtime(time.time() - PART_DAYS * 86400))
-    done = {cc: e for cc, e in load(f"{part}/index.json").items() if e["date"] > oldest and os.path.exists(f"{part}/{cc}.tsv.gz")}
+    done = {cc: e for cc, e in load(f"{part}/index.json").items() if e["date"] > max(day(PART_DAYS), before.get(cc, {}).get("date", ""))
+            and os.path.exists(f"{part}/{cc}.tsv.gz")}
     if done:
         print("From the last run:", *done, flush=True)
     # Everybody once, then again those without an answer, later: one that is stuck does not hold up the rest.
-    rest = [cc for cc in wanted if cc not in done]
+    rest = [cc for cc in wanted if cc not in done and before.get(cc, {}).get("date", "") <= day(FRESH_DAYS)]
     turn = unreachable = 0
     while rest and turn < 8 and time.time() < until:
         if turn:
@@ -174,7 +181,11 @@ def main(args):
         json.dump({"version": VERSION, "licence": "ODbL 1.0, © OpenStreetMap contributors", "countries": index}, f, separators=(",", ":"), ensure_ascii=False)
     print(f"index.json: {os.path.getsize(out + '/index.json') // 1024} KB, {len(index)} countries, without a new answer: {' '.join(rest) or 'none'}")
     # A country that was never there would look like one without stations: then nothing is published.
-    return 1 if set(wanted) - set(index) else 0
+    missing = set(wanted) - set(index)
+    if os.environ.get("GITHUB_OUTPUT") and not missing and any(cc in done for cc in wanted):
+        with open(os.environ["GITHUB_OUTPUT"], "a") as f:
+            f.write("publish=true\n")
+    return 1 if missing or min(e["date"] for e in index.values()) < day(STALE_DAYS) else 0
 
 
 if __name__ == "__main__":

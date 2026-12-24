@@ -2,8 +2,8 @@ name: Charging stations
 
 # Once a week: the charging stations of each country from OpenStreetMap, as small files on the branch
 # "chargers" (only the newest state, no history). The app downloads the file of its own country.
-# It looks three times a day, but asks only when the files are six days old: a run that was broken
-# off, or could not reach the server, goes on later with the countries still missing.
+# It looks three times a day, but asks only for countries whose file is missing or six days old: a run
+# that was broken off, or could not reach the server, goes on later with the rest.
 # On another branch it is only tried out, nothing is published.
 on:
   schedule:
@@ -27,30 +27,27 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v4
+      - run: python3 -B tools/test_chargers.py
       - name: Files from before
-        id: before
         run: |
           if git fetch --depth 1 origin chargers; then git worktree add ../old FETCH_HEAD; else mkdir ../old; fi
-          AT=$(git -C ../old log -1 --format=%ct FETCH_HEAD 2>/dev/null || echo 0)
-          if [ "$GITHUB_EVENT_NAME" = schedule ] && [ $(( $(date +%s) - AT )) -lt $(( 6 * 86400 )) ]; then echo "fresh=true" >> "$GITHUB_OUTPUT"; fi
       - name: Countries of a broken-off run
-        if: steps.before.outputs.fresh != 'true'
         uses: actions/cache/restore@v4
         with:
           path: chargers-part
           key: chargers-part-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: chargers-part-
       - name: Ask OpenStreetMap
-        if: steps.before.outputs.fresh != 'true'
+        id: ask
         run: python3 tools/chargers.py ../new --old ../old --part chargers-part --minutes 150
       - name: Keep the finished countries
-        if: always() && steps.before.outputs.fresh != 'true'
+        if: always()
         uses: actions/cache/save@v4
         with:
           path: chargers-part
           key: chargers-part-${{ github.run_id }}-${{ github.run_attempt }}
       - name: Publish
-        if: github.ref == 'refs/heads/main' && steps.before.outputs.fresh != 'true'
+        if: ${{ !cancelled() && github.ref == 'refs/heads/main' && steps.ask.outputs.publish == 'true' }}
         run: |
           cd ../new
           printf '%s\n' '# Charging stations' '' 'Made every week by [tools/chargers.py](https://github.com/otabbakha/P.Lumen-PL/blob/main/tools/chargers.py) for the P.Lumen app.' \
