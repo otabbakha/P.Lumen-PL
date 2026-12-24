@@ -20,7 +20,7 @@ import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 
 /** Result of one import run (shown in the cloud-data screen for diagnosis). */
-data class ImportResult(val seen: Int, val added: Int, val skipped: Map<String, Int>, val timesFixed: Int, val filled: Int = 0, val pageLimitReached: Boolean = false,
+data class ImportResult(val seen: Int, val added: Int, val skipped: Map<String, Int>, val timesFixed: Int, val filled: Int = 0,
     /** Trips that were saved before they had ended and now got their real end. */
     val extended: Int = 0,
     /** Trips saved twice (only counted here, see TripCleanup). */
@@ -31,6 +31,10 @@ data class ImportResult(val seen: Int, val added: Int, val skipped: Map<String, 
     val newestStart: Long? = null,
     /** End of the newest trip when that was only just now: it may still go on. */
     val runningEnd: Long? = null,
+    /** The history was read to the end. */
+    val complete: Boolean = true,
+    /** How it was delivered, see [TripHistoryReader]. */
+    val delivery: String = "",
 )
 
 /**
@@ -48,10 +52,14 @@ data class ImportResult(val seen: Int, val added: Int, val skipped: Map<String, 
  * only gaps are filled, nothing that is already there or that the user set is changed. Normal
  * imports do this for trips of the last [FILL_WINDOW_SEC]; the manual history import for all.
  */
-class TripImporter(private val trips: TripDao, private val page: suspend (vehicleId: String, fromIso: String, next: String?) -> JsonElement) {
-    constructor(api: StellantisApi, trips: TripDao) : this(trips, { v, from, next -> api.tripsPage(v, from, next) })
+class TripImporter(private val trips: TripDao, private val page: suspend (vehicleId: String, span: String, next: String?) -> JsonElement) {
+    constructor(api: StellantisApi, trips: TripDao) : this(trips, { v, span, next -> api.tripsPage(v, span, next) })
 
-    suspend fun import(vehicleId: String, sinceEpoch: Long, kwhFactor: Double, fillAll: Boolean = false, now: Long = System.currentTimeMillis() / 1000, onRaw: (JsonElement) -> Unit = {}): ImportResult {
+    /** [keepBefore]: saved trips that ended before that stay exactly as they are; only missing ones are added there. */
+    suspend fun import(
+        vehicleId: String, sinceEpoch: Long, kwhFactor: Double, fillAll: Boolean = false, now: Long = System.currentTimeMillis() / 1000,
+        keepBefore: Long = Long.MIN_VALUE, onRaw: (JsonElement) -> Unit = {},
+    ): ImportResult {
         val existing = trips.since(vehicleId, sinceEpoch - 86400).toMutableList()
         val skipped = mutableMapOf<String, Int>()
         val fix = mutableMapOf<Long, LongArray>()
@@ -66,63 +74,57 @@ class TripImporter(private val trips: TripDao, private val page: suspend (vehicl
         // Saves the gaps that a later answer for the same trip can fill.
         suspend fun fill(hit: Trip, fresh: Trip) {
             if (lacksFactor(hit, fresh, kwhFactor)) uncorrected += hit.id
-            if (hit.endTs < fillFrom) return
+            if (hit.endTs < fillFrom || hit.endTs < keepBefore) return
             val merged = fillGaps(hit, fresh) ?: return
             trips.update(merged)
             val i = existing.indexOfFirst { it.id == hit.id }
             if (i >= 0) existing[i] = merged
             filled++
         }
-        var next: String? = null
-        val fromIso = DateTimeFormatter.ISO_INSTANT.format(Instant.ofEpochSecond(sinceEpoch).atOffset(ZoneOffset.UTC))
-        var limitReached = false
-        val maxPages = if (fillAll) 200 else 40
-        for (n in 0 until maxPages) {
-            val j = page(vehicleId, fromIso, next)
-            val list = j.obj("_embedded").arr("trips") ?: JsonArray(emptyList())
-            for (raw in list) {
-                seen++
-                onRaw(raw)
-                val t = parse(raw, vehicleId, kwhFactor)
-                if (t == null) { skipped.inc("invalid"); continue }
-                newestStart = maxOf(newestStart ?: 0, t.startTs)
-                if (t.endTs > now - RUNNING_SEC) { runningEnd = maxOf(runningEnd ?: 0, t.endTs) }
-                val grown = existing.indexOfFirst { hasGrown(it, t) }
-                if (grown >= 0) {
-                    existing[grown] = grow(existing[grown], t).also { trips.update(it) }
-                    extended++; continue
-                }
-                val startOdo = t.startOdo
-                if (startOdo != null) {
-                    val hit = existing.firstOrNull { e ->
-                        e.startOdo != null && e.endOdo != null && e.startOdo - 0.3 <= startOdo && startOdo + t.distanceKm <= e.endOdo + 0.3
-                    }
-                    if (hit != null) {
-                        fill(hit, t)
-                        if (hit.durationSec < 120) {
-                            val f = fix.getOrPut(hit.id) { longArrayOf(t.startTs, t.endTs) }
-                            f[0] = minOf(f[0], t.startTs); f[1] = maxOf(f[1], t.endTs)
-                        }
-                        skipped.inc("duplicate"); continue
-                    }
-                }
-                val byTime = existing.firstOrNull { e -> !isPartOf(e, t) && !isApart(e, t) && t.startTs in (e.startTs - 300)..(e.endTs + 300) && t.endTs in (e.startTs - 300)..(e.endTs + 300) }
-                if (byTime != null) {
-                    fill(byTime, t)
-                    skipped.inc("duplicate"); continue
-                }
-                val part = existing.indexOfFirst { isPartOf(it, t) }
-                if (part >= 0) {
-                    existing[part] = extend(existing[part], t).also { trips.update(it) }
-                    extended++; continue
-                }
-                val id = trips.insert(t)
-                existing += t.copy(id = id)
-                added++
+        suspend fun take(raw: JsonElement) {
+            seen++
+            onRaw(raw)
+            val t = parse(raw, vehicleId, kwhFactor)
+            if (t == null) { skipped.inc("invalid"); return }
+            newestStart = maxOf(newestStart ?: 0, t.startTs)
+            if (t.endTs > now - RUNNING_SEC) { runningEnd = maxOf(runningEnd ?: 0, t.endTs) }
+            val grown = existing.indexOfFirst { hasGrown(it, t) }
+            if (grown >= 0) {
+                if (existing[grown].endTs < keepBefore) { skipped.inc("duplicate"); return }
+                existing[grown] = grow(existing[grown], t).also { trips.update(it) }
+                extended++; return
             }
-            next = (j.obj("_links").obj("next")).str("href")?.takeIf { "/trips" in it } ?: break
-            if (n == maxPages - 1) limitReached = true
+            val startOdo = t.startOdo
+            if (startOdo != null) {
+                val hit = existing.firstOrNull { e ->
+                    e.startOdo != null && e.endOdo != null && e.startOdo - 0.3 <= startOdo && startOdo + t.distanceKm <= e.endOdo + 0.3
+                }
+                if (hit != null) {
+                    fill(hit, t)
+                    if (hit.durationSec < 120 && hit.endTs >= keepBefore) {
+                        val f = fix.getOrPut(hit.id) { longArrayOf(t.startTs, t.endTs) }
+                        f[0] = minOf(f[0], t.startTs); f[1] = maxOf(f[1], t.endTs)
+                    }
+                    skipped.inc("duplicate"); return
+                }
+            }
+            val byTime = existing.firstOrNull { e -> !isPartOf(e, t) && !isApart(e, t) && t.startTs in (e.startTs - 300)..(e.endTs + 300) && t.endTs in (e.startTs - 300)..(e.endTs + 300) }
+            if (byTime != null) {
+                fill(byTime, t)
+                skipped.inc("duplicate"); return
+            }
+            val part = existing.indexOfFirst { isPartOf(it, t) }
+            if (part >= 0) {
+                if (existing[part].endTs < keepBefore) { skipped.inc("duplicate"); return }
+                existing[part] = extend(existing[part], t).also { trips.update(it) }
+                extended++; return
+            }
+            val id = trips.insert(t)
+            existing += t.copy(id = id)
+            added++
         }
+        val reader = TripHistoryReader(if (fillAll) 200 else 40, now) { span, next -> page(vehicleId, span, next) }
+        val complete = reader.read(sinceEpoch) { take(it) }
         var fixed = 0
         fix.forEach { (id, se) ->
             existing.firstOrNull { it.id == id }?.let { e ->
@@ -133,7 +135,10 @@ class TripImporter(private val trips: TripDao, private val page: suspend (vehicl
                 fixed++
             }
         }
-        return ImportResult(seen, added, skipped, fixed, filled, limitReached, extended, possibleDoubles(existing), uncorrected.size, newestStart, runningEnd)
+        val delivery = listOfNotNull(
+            reader.firstPage?.let { "first answer: $it" }, "${reader.requests} requests", "divided ${reader.divided} times".takeIf { reader.divided > 0 }, "not complete".takeIf { !complete },
+        ).joinToString(", ")
+        return ImportResult(seen, added, skipped, fixed, filled, extended, possibleDoubles(existing), uncorrected.size, newestStart, runningEnd, complete, delivery)
     }
 
     private fun MutableMap<String, Int>.inc(k: String) { this[k] = (this[k] ?: 0) + 1 }
@@ -249,6 +254,25 @@ class TripImporter(private val trips: TripDao, private val page: suspend (vehicl
             val since = maxOf(full, lastImport - 86400)
             return oldestGapStart?.let { minOf(since, it - 600) } ?: since
         }
+
+        /**
+         * Where the first import starts that knows whether the history was read to the end: older versions
+         * did not notice when it broke off. It covers [days], and goes back to before the oldest place in
+         * [saved] where kilometres are missing between two trips.
+         */
+        fun catchUpSince(now: Long, days: Int, saved: List<Trip>): Long {
+            val full = now - days * 86400L
+            val hole = saved.sortedBy { it.startTs }.zipWithNext().firstOrNull { (a, b) ->
+                a.startTs >= now - MAX_DAYS * 86400L && a.endOdo != null && b.startOdo != null && b.startOdo - a.endOdo > 1
+            } ?: return full
+            return minOf(full, hole.first.endTs - 600)
+        }
+
+        /** How far back the history is asked for at all. */
+        const val MAX_DAYS = 400
+
+        /** So often an import that did not get to the end is repeated from the same start. */
+        const val TRIES = 3
 
         /** A saved trip that still lacks its energy use (or positions) and is long enough to have one. */
         fun hasGaps(t: Trip): Boolean =

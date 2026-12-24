@@ -57,6 +57,16 @@ class TripImportFlowTest {
         }
     }
 
+    /** While catching up, trips that are saved already stay as they are, and only the missing one is added. */
+    @Test fun catchingUpOnlyAdds() = runBlocking {
+        val dao = Dao()
+        val old = Trip(vehicleId = "v", startTs = at("07:18"), endTs = at("07:40"), distanceKm = 30.0, startOdo = 58956.6, endOdo = 58986.6, kwh = 1.0)
+        dao.insert(old)
+        val r = TripImporter(dao) { _, _, _ -> morning(true) }.import("v", at("00:00") - 86400, 1.343, now = at("23:00"), keepBefore = at("12:00"))
+        assertEquals(2, r.added); assertEquals(0, r.extended + r.filled + r.timesFixed)
+        assertEquals(old.copy(id = 1), dao.list.first { it.id == 1L })
+    }
+
     /** Used to be lost: the last trip came with a later answer and lay within 5 minutes of the one before. */
     @Test fun shortTripRightAfterAnotherIsNotADouble() = runBlocking {
         for (odo in listOf(true, false)) {
