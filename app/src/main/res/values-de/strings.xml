@@ -89,8 +89,8 @@
     <string name="soh_years">%1$s Jahre</string>
     <string name="soh_ask_age">Wie alt ist dein Auto? Dann kann dir die App sagen, ob %1$s für sein Alter gut sind.</string>
     <string name="soh_change_age">Alter ändern</string>
-    <string name="soh_source" formatted="false">Grobe Schätzung. Der übliche Wert ist ein durchschnittlicher Verlust von 2,3 % pro Jahr, laut Geotabs Studie mit 22.700 E-Autos.</string>
-    <string name="soh_source_resistance" formatted="false">Sehr grobe Schätzung, denn der übliche Wert gilt für die Kapazität, nicht für den Widerstand: durchschnittlich 2,3 % Verlust pro Jahr, laut Geotabs Studie mit 22.700 E-Autos.</string>
+    <string name="soh_source" formatted="false">Grobe Schätzung. Der übliche Wert ist ein durchschnittlicher Verlust von 2,3 % pro Jahr, laut Geotabs Studie mit 22.700 E-Autos.</string>
+    <string name="soh_source_resistance" formatted="false">Sehr grobe Schätzung, denn der übliche Wert gilt für die Kapazität, nicht für den Widerstand: durchschnittlich 2,3 % Verlust pro Jahr, laut Geotabs Studie mit 22.700 E-Autos.</string>
     <string name="soh_explain_resistance">Am %1$s von deinem Auto gemeldet. Es leitet den Wert aus dem Innenwiderstand des Akkus ab, daher kann er von der verbliebenen Kapazität abweichen.</string>
     <string name="soh_missing">Dein Auto hat noch keinen Wert geschickt. Sobald einer kommt, siehst du ihn oben auf dieser Seite.</string>
     <string name="data_title">Gespeicherte Daten</string>

@@ -172,9 +172,9 @@ internal fun HealthPopup(h: BatteryHealth, years: Int?, onYears: (Int) -> Unit, 
             Spacer(Modifier.height(12.dp))
             Txt(stringResource(R.string.soh), size = 17, weight = FontWeight.SemiBold, align = TextAlign.Center)
             Spacer(Modifier.height(6.dp))
-            Txt(
+            Words(
                 stringResource(if (h.byResistance) R.string.soh_explain_resistance else R.string.soh_explain, Fmt.day(Stats.date(h.at))),
-                size = 13, color = p.muted, align = TextAlign.Center,
+                size = 13, color = p.muted,
             )
             Spacer(Modifier.height(12.dp))
             if (years == null || asking) AgeQuestion(h.pct) { asking = false; onYears(it) }
@@ -188,6 +188,11 @@ internal fun HealthPopup(h: BatteryHealth, years: Int?, onYears: (Int) -> Unit, 
         ) { Icon(Ic.close, stringResource(R.string.close), tint = p.muted, modifier = Modifier.size(18.dp)) }
     }
 }
+
+/** A centred text of several lines, set a little closer than elsewhere. */
+@Composable
+private fun Words(text: String, size: Int, color: Color) =
+    Text(text, color = color, fontSize = size.sp, lineHeight = (size * 1.45f).sp, letterSpacing = 0.sp, textAlign = TextAlign.Center)
 
 /** What happens in the first seconds of the popup; all times in seconds since it opened. */
 private object Show {
@@ -307,10 +312,10 @@ private fun Comparison(c: HealthForAge, byResistance: Boolean, onChange: () -> U
             val at = sentence.indexOf(verdict)
             if (at >= 0) addStyle(SpanStyle(color = p.active, fontWeight = FontWeight.SemiBold), at, at + verdict.length)
         },
-        color = p.text, fontSize = 14.sp, lineHeight = 20.sp, textAlign = TextAlign.Center,
+        color = p.text, fontSize = 14.sp, lineHeight = 20.sp, letterSpacing = 0.sp, textAlign = TextAlign.Center,
     )
     Spacer(Modifier.height(8.dp))
-    Txt(stringResource(if (byResistance) R.string.soh_source_resistance else R.string.soh_source), size = 11, color = p.dim, align = TextAlign.Center)
+    Words(stringResource(if (byResistance) R.string.soh_source_resistance else R.string.soh_source), size = 11, color = p.dim)
     Box(Modifier.clip(RoundedCornerShape(10.dp)).clickable(role = Role.Button, onClick = onChange).padding(horizontal = 12.dp, vertical = 8.dp)) {
         Txt(stringResource(R.string.soh_change_age), size = 12, color = p.muted, weight = FontWeight.SemiBold)
     }
@@ -346,7 +351,7 @@ private fun HealthScale(c: HealthForAge) {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun AgeQuestion(pct: Double, onYears: (Int) -> Unit) {
-    Txt(stringResource(R.string.soh_ask_age, Fmt.pct(pct)), size = 14, align = TextAlign.Center)
+    Words(stringResource(R.string.soh_ask_age, Fmt.pct(pct)), size = 14, color = P.c.text)
     Spacer(Modifier.height(10.dp))
     FlowRow(
         horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(8.dp),

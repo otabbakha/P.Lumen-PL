@@ -172,49 +172,26 @@ fun VehicleScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.
                 }
             }
         }
-        Row(Modifier.fillMaxWidth().padding(top = 22.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (settings.logoPath.isNotEmpty()) {
-                AsyncImage(File(settings.logoPath.substringBefore("?")), null, Modifier.size(40.dp), contentScale = ContentScale.Fit)
-                Spacer(Modifier.width(10.dp))
-            }
-            Column(
-                Modifier.weight(1f).then(if (vehicles.size > 1) Modifier.clickable { sheet = VSheet.VEHICLES } else Modifier),
-            ) {
-                if (settings.logoPath.isEmpty()) Txt(vm.repo.auth.brand.label.uppercase(), size = 11, color = p.dim, weight = FontWeight.SemiBold, letter = 2f, maxLines = 1)
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Txt(vehicle?.label ?: stringResource(R.string.app_name), size = 26, weight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.weight(1f, fill = false))
-                    if (vehicles.size > 1) {
-                        Spacer(Modifier.width(6.dp))
-                        Icon(Ic.down, stringResource(R.string.switch_vehicle), tint = p.muted, modifier = Modifier.size(18.dp))
-                    }
-                }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    val (dot, state) = when {
-                        s == null -> p.dim to stringResource(R.string.state_unknown)
-                        else -> s.state().let { st ->
-                            val c = when (st) { CarState.CHARGING -> p.blue; CarState.DRIVING, CarState.IGNITION_ON -> p.gold; else -> p.green }
-                            c to stringResource(st.text)
-                        }
-                    }
-                    if (!online && !settings.demo) {
-                        Icon(Ic.cloudOff, null, tint = p.muted, modifier = Modifier.size(15.dp))
-                    } else {
-                        Box(Modifier.size(7.dp).clip(CircleShape).background(dot))
-                    }
-                    Spacer(Modifier.width(6.dp))
-                    FitTxt(
-                        if (!online && !settings.demo) stringResource(R.string.offline_since, (s?.fetchedAt ?: s?.updatedAt)?.let { Fmt.time(it) } ?: "–")
-                        else if (refreshing) stringResource(R.string.updating)
-                        else (if (settings.demo) stringResource(R.string.demo) + " · " else "") + state + " · " + stringResource(R.string.updated_ago, Fmt.ago(s?.updatedAt ?: s?.fetchedAt)),
-                        size = 13, color = p.muted, at = Alignment.CenterStart,
-                    )
-                }
-            }
-            if (badge != null) {
-                Spacer(Modifier.width(10.dp))
-                HealthBadge(badge) { sheet = VSheet.HEALTH }
+        val (dot, state) = when {
+            s == null -> p.dim to stringResource(R.string.state_unknown)
+            else -> s.state().let { st ->
+                val c = when (st) { CarState.CHARGING -> p.blue; CarState.DRIVING, CarState.IGNITION_ON -> p.gold; else -> p.green }
+                c to stringResource(st.text)
             }
         }
+        val offline = !online && !settings.demo
+        VehicleHeader(
+            logo = settings.logoPath.takeIf { it.isNotEmpty() }?.let { File(it.substringBefore("?")) },
+            brand = vm.repo.auth.brand.label,
+            name = vehicle?.label ?: stringResource(R.string.app_name),
+            state = if (offline) stringResource(R.string.offline_since, (s?.fetchedAt ?: s?.updatedAt)?.let { Fmt.time(it) } ?: "–")
+                else if (refreshing) stringResource(R.string.updating)
+                else (if (settings.demo) stringResource(R.string.demo) + " · " else "") + state + " · " + stringResource(R.string.updated_ago, Fmt.ago(s?.updatedAt ?: s?.fetchedAt)),
+            dot = dot.takeIf { !offline },
+            health = badge,
+            onVehicles = if (vehicles.size > 1) ({ sheet = VSheet.VEHICLES }) else null,
+            onHealth = { sheet = VSheet.HEALTH },
+        )
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
             // ---- range directly under the state line (no empty space above the car)
             Column(Modifier.weight(1f)) {
@@ -555,6 +532,41 @@ fun VehicleScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.
             }
         }
         null -> Unit
+    }
+}
+
+/** Logo, name and state line, the battery health on the right. [dot] is null while offline, [onVehicles] with only one vehicle. */
+@Composable
+internal fun VehicleHeader(
+    logo: File?, brand: String, name: String, state: String, dot: Color?, health: BatteryHealth?,
+    onVehicles: (() -> Unit)?, onHealth: () -> Unit,
+) {
+    val p = P.c
+    Row(Modifier.fillMaxWidth().padding(top = 22.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (logo != null) {
+            AsyncImage(logo, null, Modifier.size(40.dp), contentScale = ContentScale.Fit)
+            Spacer(Modifier.width(10.dp))
+        }
+        Column(Modifier.weight(1f).then(if (onVehicles != null) Modifier.clickable(onClick = onVehicles) else Modifier)) {
+            if (logo == null) Txt(brand.uppercase(), size = 11, color = p.dim, weight = FontWeight.SemiBold, letter = 2f, maxLines = 1)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Txt(name, size = 26, weight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.weight(1f, fill = false))
+                if (onVehicles != null) {
+                    Spacer(Modifier.width(6.dp))
+                    Icon(Ic.down, stringResource(R.string.switch_vehicle), tint = p.muted, modifier = Modifier.size(18.dp))
+                }
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (dot == null) Icon(Ic.cloudOff, null, tint = p.muted, modifier = Modifier.size(15.dp))
+                else Box(Modifier.size(7.dp).clip(CircleShape).background(dot))
+                Spacer(Modifier.width(6.dp))
+                FitTxt(state, size = 13, color = p.muted, at = Alignment.CenterStart)
+            }
+        }
+        if (health != null) {
+            Spacer(Modifier.width(10.dp))
+            HealthBadge(health, onHealth)
+        }
     }
 }
 
