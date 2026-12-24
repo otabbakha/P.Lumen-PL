@@ -466,7 +466,7 @@ private enum class MapList { CHARGERS, PLACES }
 
 /** Route summary: three tiles, the charging stops, button to the navigation app, note. */
 @Composable
-private fun ResultPanel(pl: Planned, electric: Boolean, fahrenheit: Boolean, modifier: Modifier, onStop: (Int) -> Unit, onRetry: () -> Unit, onNavigate: () -> Unit) {
+internal fun ResultPanel(pl: Planned, electric: Boolean, fahrenheit: Boolean, modifier: Modifier, onStop: (Int) -> Unit, onRetry: () -> Unit, onNavigate: () -> Unit) {
     val p = P.c
     val plan = pl.plan
     // Without stations the plan is the way alone: no charging time in it, and the level at the destination without a stop.
@@ -597,18 +597,7 @@ private fun PlanSheet(
         }
         if (pure) {
             Spacer(Modifier.height(14.dp))
-            val set = { on: Boolean -> vm.update { it.copy(routeWeather = on, routeWeatherAsked = true) } }
-            Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { set(!settings.routeWeather) }.padding(vertical = 6.dp, horizontal = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(Modifier.weight(1f)) {
-                    Txt(stringResource(R.string.route_air), size = 15)
-                    Txt(stringResource(R.string.route_air_sub), size = 12, color = p.muted)
-                }
-                Spacer(Modifier.width(12.dp))
-                PSwitch(settings.routeWeather, set)
-            }
+            ConditionsSwitch(settings.routeWeather) { on -> vm.update { it.copy(routeWeather = on, routeWeatherAsked = true) } }
         }
         failed?.let { f -> Txt(stringResource(f), size = 12, color = p.yellow, modifier = Modifier.padding(top = 10.dp, start = 4.dp)) }
         Spacer(Modifier.height(16.dp))
@@ -669,6 +658,21 @@ private fun conditionsText(l: ConditionsLine, fahrenheit: Boolean): String {
     }.joinToString(", ")
     val text = if (l.ofUse) (if (l.more) R.string.route_air_uses_more else R.string.route_air_uses_less) else if (l.more) R.string.route_air_more else R.string.route_air_less
     return stringResource(text, l.percent, why)
+}
+
+@Composable
+internal fun ConditionsSwitch(on: Boolean, onChange: (Boolean) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { onChange(!on) }.padding(vertical = 6.dp, horizontal = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Txt(stringResource(R.string.route_air), size = 15)
+            Txt(stringResource(R.string.route_air_sub), size = 12, color = P.c.muted)
+        }
+        Spacer(Modifier.width(12.dp))
+        PSwitch(on, onChange)
+    }
 }
 
 /** Asked once, before the first route: may points along the way go to Open-Meteo? Closing it means no. */
