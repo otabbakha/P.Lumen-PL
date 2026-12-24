@@ -133,6 +133,17 @@ class ChargeGuardTest {
         assertEquals(Act.NONE, ChargeGuard.next(input(t0 + 60, 92.0, charging = false)).act)
     }
 
+    @Test fun sleepingCarDoesNotKeepThePhoneAwake() {
+        for (hours in listOf(0, 1, 5, 30)) for (woken in listOf(0L, t0 + 60)) {
+            val i = input(t0 + hours * 3600L + 120, 60.0, charging = false).copy(lastWake = woken)
+            for (quiet in listOf(i.copy(limit = 0), i.copy(limit = 100), i.copy(wakeIdle = false), i.copy(low12v = true))) {
+                val s = ChargeGuard.next(quiet)
+                assertEquals(Act.NONE, s.act)
+                assertTrue("$hours h: ${s.alarmAt - i.now} s", s.alarmAt >= i.now + 900)
+            }
+        }
+    }
+
     @Test fun weak12vBatteryLetsTheCarSleepUnlessItCharges() {
         val idle = input(t0 + 3600, 60.0, charging = false).copy(low12v = true)
         val step = ChargeGuard.next(idle)

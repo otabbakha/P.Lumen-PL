@@ -89,12 +89,14 @@ object ChargeGuard {
         if (!i.charging) {
             val wakeIdle = i.wakeIdle && i.limit in 1..99
             if (gaveUp) return Step(Act.NONE, 900, i.now + HOUR, gaveUp = wakeIdle)
+            // Nothing to do but read; an alarm at [due] would be in the past and wake the phone every minute.
+            if (!wakeIdle) return Step(Act.NONE, 900, i.now + HOUR)
             // It may have started charging without telling: the same hour counts.
             val gap = wakeGap(i, silent)
             val due = max(i.reportedAt + FRESH, i.lastWake + gap)
             // Every wake-up takes from the 12 V battery. While the car charges, that battery is charged too.
-            if (wakeIdle && i.low12v && i.now >= due) return Step(Act.NONE, 900, i.now + HOUR, spared = true)
-            if (wakeIdle && i.now >= due) return Step(Act.WAKE, ANSWER, i.now + WAKE_GAP_SILENT)
+            if (i.low12v && i.now >= due) return Step(Act.NONE, 900, i.now + HOUR, spared = true)
+            if (i.now >= due) return Step(Act.WAKE, ANSWER, i.now + WAKE_GAP_SILENT)
             return Step(Act.NONE, 900, max(due, i.now + 60))
         }
         val limited = i.limit in 1..99 && !i.released && i.soc != null
