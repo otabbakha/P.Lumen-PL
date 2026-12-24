@@ -31,6 +31,11 @@
     <string name="remote_setup_hint">Die Fernsteuerung ist noch nicht eingerichtet. Zum Einrichten tippen.</string>
     <string name="remote_rejected_hint">Die Fernsteuerung wurde abgelehnt. Bitte mit neuem SMS-Code und deiner PIN neu einrichten.</string>
     <string name="row_location">Standort</string>
+    <string name="climate_hint_title">Etwa %1$s um %2$s Uhr</string>
+    <string name="climate_hint_sub">Dein Klima-Zeitplan ist an. Vielleicht brauchst du ihn nicht.</string>
+    <string name="climate_hint_keep">So lassen</string>
+    <string name="climate_hint_open">Zeitplan öffnen</string>
+    <string name="climate_hint_kept">OK. Der Hinweis kommt 7 Tage lang nicht mehr.</string>
     <string name="row_climate_schedule">Klima-Zeitplan</string>
     <string name="row_charging">Laden</string>
     <string name="row_service">Wartung</string>
@@ -730,7 +735,7 @@
     <string name="file_span">%1$s – %2$s · nur auf diesem Handy gelesen</string>
     <string name="file_new">neu</string>
     <string name="file_saved">schon gespeichert</string>
-    <string name="file_zero">weggelassen (0 km)</string>
+    <string name="file_zero">weggelassen (0 km)</string>
     <string name="file_no_use">Die Datei enthält keinen Stromverbrauch. Diese Fahrten zählen bei den Kilometern, nicht bei Verbrauch und Kosten.</string>
     <string name="file_no_electric">Die Datei enthält keinen Stromverbrauch.</string>
     <string name="file_nothing">Alle Fahrten aus dieser Datei sind schon gespeichert.</string>
@@ -1004,6 +1009,7 @@
     <string name="sms_again_in">Erneut anfordern in %1$s</string>
     <string name="sms_failed">Fehlgeschlagen. %1$s</string>
     <string name="sms_refused">Stellantis hat die Anfrage abgelehnt.</string>
+    <string name="sms_no_customer">Stellantis hat zu diesem Konto keine Kundennummer.</string>
     <string name="setup_activating">Wird aktiviert …</string>
     <string name="setup_checking">Verbindung wird geprüft …</string>
     <string name="setup_works">Fernsteuerung funktioniert</string>
@@ -1023,6 +1029,7 @@
     <string name="cmd_last_failed">Letzter Befehl fehlgeschlagen</string>
     <string name="log_remote_check_failed">Einrichtung der Fernsteuerung fehlgeschlagen</string>
     <string name="log_sms_requested">SMS-Code angefordert</string>
+    <string name="log_sms_failed">SMS-Code abgelehnt oder nicht angefordert</string>
     <string name="setup_blocked">Zu oft eine falsche PIN. Fordere einen neuen SMS-Code an und versuche es noch einmal.</string>
     <string name="setup_locked">Stellantis hat die Fernsteuerung für dein Konto gesperrt. Entferne in der App deiner Automarke die registrierten Smartphones und versuche es dann noch einmal.</string>
     <string name="setup_other">Stellantis hat die Aktivierung abgelehnt.</string>

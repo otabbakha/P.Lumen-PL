@@ -406,6 +406,18 @@ class Repository(
             runCatching { spotClient.prices(st.country, ts - 3600, ts + 86400) }.onSuccess { if (it.isNotEmpty()) spotCache = it }
         return app.plumen.domain.Pricing.priceAt(st, ts, spotCache)
     }
+    private val _climateQuiet = MutableStateFlow<Map<String, Long>>(emptyMap())
+    /** Climate programs of this car the user wants to keep on, see [app.plumen.domain.ClimateHint]. */
+    val climateQuiet: StateFlow<Map<String, Long>> = _climateQuiet.asStateFlow()
+
+    private suspend fun loadClimateQuiet() { _climateQuiet.value = app.plumen.domain.ClimateHint.decodeQuiet(kv("climate_quiet:$vehicleId")) }
+
+    suspend fun keepClimateOn(key: String) {
+        val now = System.currentTimeMillis() / 1000
+        putKv("climate_quiet:$vehicleId", app.plumen.domain.ClimateHint.encodeQuiet(_climateQuiet.value + (key to now + app.plumen.domain.ClimateHint.QUIET_SEC), now))
+        loadClimateQuiet()
+    }
+
     private val _weather = MutableStateFlow<WeatherNow?>(null)
     val weather: StateFlow<WeatherNow?> = _weather.asStateFlow()
 
@@ -427,14 +439,14 @@ class Repository(
     suspend fun searchPlaces(query: String, language: String) = weatherClient.search(query, language)
 
     suspend fun load() {
-        if (demo) { applyDemo(); _loginState.value = auth.state; return }
+        if (demo) { applyDemo(); loadClimateQuiet(); _loginState.value = auth.state; return }
         kv("vehicles")?.let { _vehicles.value = runCatching { AppJson.decodeFromString(ListSerializer(StoredVehicle.serializer()), it) }.getOrDefault(emptyList()) }
         kv("status:$vehicleId")?.let { _status.value = runCatching { AppJson.decodeFromString(VehicleStatus.serializer(), it) }.getOrNull() }
         kv("maintenance:$vehicleId")?.let { _maintenance.value = runCatching { AppJson.decodeFromString(Maintenance.serializer(), it) }.getOrNull() }
         // Older versions kept only the last answer of each kind here.
         listOf("raw:status:", "raw:maintenance:", "raw:alerts:").forEach { k -> db.kv().startingWith(k).forEach { db.kv().delete(it.key) } }
         retireDepartures()
-        loadMissing(); loadAlertsUnread(); loadHold(); loadFault(); loadUsable(); loadHealth(); chargesSince()
+        loadMissing(); loadAlertsUnread(); loadHold(); loadFault(); loadUsable(); loadHealth(); loadClimateQuiet(); chargesSince()
         _loginState.value = auth.state
         kv("weather")?.let { _weather.value = runCatching { AppJson.decodeFromString(WeatherNow.serializer(), it) }.getOrNull() }
     }
@@ -489,7 +501,7 @@ class Repository(
     suspend fun selectVehicle(id: String) {
         settings.update { it.copy(selectedVehicleId = id) }
         _status.value = kv("status:$id")?.let { runCatching { AppJson.decodeFromString(VehicleStatus.serializer(), it) }.getOrNull() }
-        loadMissing(); loadAlertsUnread(); loadHold(); loadUsable(); loadHealth()
+        loadMissing(); loadAlertsUnread(); loadHold(); loadUsable(); loadHealth(); loadClimateQuiet()
         _maintenance.value = kv("maintenance:$id")?.let { runCatching { AppJson.decodeFromString(Maintenance.serializer(), it) }.getOrNull() }
     }
 
@@ -744,7 +756,7 @@ class Repository(
 
     /** What the trips of a file would add; null when it belongs to another car. Nothing is changed. */
     suspend fun planTripFile(file: app.plumen.domain.TripFile.Rows, id: Long) =
-        app.plumen.domain.TripFile.plan(file, db.trips().all(vehicleId), vehicleId, _status.value?.odometerKm, id)
+        app.plumen.domain.TripFile.plan(file, db.trips().all(vehicleId), vehicleId, _status.value?.odometerKm, _status.value?.odometerAt, id)
 
     /** Adds the trips of a file that are not saved by now, all or nothing. Saved trips stay as they are. */
     suspend fun addTripFile(vid: String, file: app.plumen.domain.TripFile.Rows, id: Long): Int = lock.withLock {
@@ -1333,6 +1345,7 @@ class Repository(
         }
         applyDemo()
         settings.update { it.copy(demo = true, selectedVehicleId = DemoData.VEHICLE_ID) }
+        putKv("climate_quiet:$vehicleId", ""); loadClimateQuiet()
     }
 
     /** Back to the real account (the sample data stays stored under its own vehicle id). */

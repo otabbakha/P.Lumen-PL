@@ -32,6 +32,11 @@
     <string name="remote_setup_hint">Remote control isn\'t set up yet. Tap to set it up.</string>
     <string name="remote_rejected_hint">Remote control was rejected. Please set it up again with a new SMS code and your PIN.</string>
     <string name="row_location">Location</string>
+    <string name="climate_hint_title">About %1$s at %2$s</string>
+    <string name="climate_hint_sub">Your climate schedule is on. You may not need it.</string>
+    <string name="climate_hint_keep">Keep it on</string>
+    <string name="climate_hint_open">Open schedule</string>
+    <string name="climate_hint_kept">OK. We won\'t mention it again for 7 days.</string>
     <string name="row_climate_schedule">Climate schedule</string>
     <string name="row_charging">Charging</string>
     <string name="row_service">Service</string>
@@ -731,7 +736,7 @@
     <string name="file_span">%1$s – %2$s · read on this phone only</string>
     <string name="file_new">new</string>
     <string name="file_saved">already saved</string>
-    <string name="file_zero">left out (0 km)</string>
+    <string name="file_zero">left out (0 km)</string>
     <string name="file_no_use">The file has no electric consumption. These trips count for kilometres, not for consumption or cost.</string>
     <string name="file_no_electric">The file has no electric consumption.</string>
     <string name="file_nothing">All trips in this file are already saved.</string>
@@ -745,8 +750,8 @@
     <string name="file_other_car">The mileage in this file doesn\'t match this car. Nothing was added.</string>
     <string name="file_other">Choose another file</string>
     <string name="source_file">File from your brand\'s app</string>
-    <string name="no_use_n">%1$d trips without consumption are not in energy and cost.</string>
-    <string name="no_use_one">1 trip without consumption is not in energy and cost.</string>
+    <string name="no_use_n">%1$d trips without consumption are not included in energy and cost.</string>
+    <string name="no_use_one">1 trip without consumption is not included in energy and cost.</string>
     <string name="route_air_headwind">headwind</string>
     <string name="route_air_tailwind">tailwind</string>
     <string name="route_air_uphill">uphill</string>
@@ -1005,6 +1010,7 @@
     <string name="sms_again_in">Request again in %1$s</string>
     <string name="sms_failed">Failed. %1$s</string>
     <string name="sms_refused">Stellantis refused the request.</string>
+    <string name="sms_no_customer">Stellantis has no customer number for this account.</string>
     <string name="setup_activating">Activating…</string>
     <string name="setup_checking">Checking the connection…</string>
     <string name="setup_works">Remote control works</string>
@@ -1024,6 +1030,7 @@
     <string name="cmd_last_failed">Last command failed</string>
     <string name="log_remote_check_failed">Remote control setup failed</string>
     <string name="log_sms_requested">SMS code requested</string>
+    <string name="log_sms_failed">SMS code refused or not requested</string>
     <string name="setup_blocked">Too many wrong PINs. Request a new SMS code and try again.</string>
     <string name="setup_locked">Stellantis has locked remote control for your account. Remove the registered smartphones in your car brand\'s app, then try again.</string>
     <string name="setup_other">Stellantis refused the activation.</string>

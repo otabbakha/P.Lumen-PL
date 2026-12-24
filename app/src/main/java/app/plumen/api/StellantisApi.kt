@@ -78,15 +78,19 @@ class StellantisApi(private val auth: StellantisAuth) {
     // ---- remote-control setup ----
 
     suspend fun customerId(): String? {
-        val r = Http.get(withQuery("$cvs/mauv/car-associations"), headers() + ("x-transaction-id" to "1234"))
-        if (!r.ok) throw ApiException("customer ${r.code}", r.code)
+        val r = renewed { Http.get(withQuery("$cvs/mauv/car-associations"), it + ("x-transaction-id" to "1234")) }
+        if (!r.ok) throw ApiException("customer ${r.code}", r.code, r.errorNumber)
         return ((r.json as? JsonArray)?.firstOrNull() as? JsonObject)?.str("customer")
     }
 
     suspend fun requestSmsCode() {
-        val r = Http.postEmpty(withQuery("$cvs/mobile/smsCode"), headers())
-        if (r.code !in listOf(200, 201, 202, 204)) throw ApiException("sms ${r.code}", r.code)
+        val r = renewed { Http.postEmpty(withQuery("$cvs/mobile/smsCode"), it) }
+        if (r.code !in listOf(200, 201, 202, 204)) throw ApiException("sms ${r.code}", r.code, r.errorNumber)
     }
+
+    /** Once more with a new sign-in when the server no longer took the old one (401); nothing was done then. */
+    private suspend fun renewed(request: suspend (Map<String, String>) -> HttpResult): HttpResult =
+        request(headers()).let { if (it.code == 401) request(headers(force = true)) else it }
 
     /**
      * Remote-access (MQTT) token by one-time code or by refresh token. A 401 is about the sign-in of
