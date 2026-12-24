@@ -121,6 +121,9 @@ data class AppSettings(
     val setupDone: Boolean = false,
     /** P.Lumen has asked whether it may send notifications; before 0.3.8 Android asked at the first start. */
     val notesAsked: Boolean = false,
+    /** Hills, wind and temperature in the route planner: points along the route go to Open-Meteo. Asked once, before the first route. */
+    val routeWeather: Boolean = false,
+    val routeWeatherAsked: Boolean = false,
     /** Drive chosen in the setup assistant: "ev", "phev", "mhev" or "ice"; corrected from the car once connected. */
     val driveType: String = "ev",
     /** Version of the terms of use and privacy policy the user accepted; 0 = none. */
@@ -268,6 +271,8 @@ class Settings(context: Context) {
             unsupported = prefs.getStringSet("unsupported", d.unsupported)!!.toSet(),
             // Installations from before the assistant (a vehicle is already chosen) skip it.
             setupDone = prefs.getBoolean("setup_done", prefs.getString("vehicle", "").orEmpty().isNotEmpty()),
+            routeWeather = prefs.getBoolean("route_weather", d.routeWeather),
+            routeWeatherAsked = prefs.getBoolean("route_weather_asked", d.routeWeatherAsked),
             notesAsked = prefs.getBoolean("notes_asked", prefs.getBoolean("setup_done", prefs.getString("vehicle", "").orEmpty().isNotEmpty())),
             driveType = prefs.getString("drive_type", d.driveType)!!,
             termsAccepted = prefs.getInt("terms_accepted", d.termsAccepted),
@@ -352,6 +357,8 @@ class Settings(context: Context) {
             .putInt("lock_grace", s.lockGraceMin)
             .putBoolean("setup_done", s.setupDone)
             .putBoolean("notes_asked", s.notesAsked)
+            .putBoolean("route_weather", s.routeWeather)
+            .putBoolean("route_weather_asked", s.routeWeatherAsked)
             .putString("drive_type", s.driveType)
             .putInt("terms_accepted", s.termsAccepted)
             .apply()

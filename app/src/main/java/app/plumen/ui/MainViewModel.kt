@@ -70,6 +70,12 @@ data class SmsUi(val busy: Boolean = false, val okAt: Long? = null, @StringRes v
 /** Downloading the car's pictures again. [done]: how many came, 0 = it failed, null = not tried. [refused]: the server had none of them. */
 data class PicturesUi(val busy: Boolean = false, val done: Int? = null, val refused: Boolean = false)
 
+/** Straight from the first page into the demo: a tick there does not count yet, the setup asks again afterwards. */
+internal fun AppSettings.demoFromStart() = copy(setupDone = true, unitsChosen = true, termsAccepted = 0)
+
+/** Nothing agreed to yet: what the setup asks for is still to come, also for someone who signed in from the demo. */
+internal fun AppSettings.afterDemo() = if (termsAccepted == 0) copy(setupDone = false) else this
+
 enum class SignInPhase { IDLE, BROWSER, LOADING }
 
 enum class SignInError { OFFLINE, EXPIRED, NOT_LOADED, NO_CAR, BRAND, ADDRESS }
@@ -353,7 +359,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     waitingSignIn = null
                 }
                 try {
-                    withContext(Dispatchers.IO) { repo.loadCar() }
+                    withContext(Dispatchers.IO) { repo.loadCar(trips = false) }
                     if (vehicles.value.isEmpty()) SignInUi(error = SignInError.NO_CAR) else {
                         viewModelScope.launch(Dispatchers.IO) { runCatching { repo.importTrips(days = 40) } }
                         SignInUi()
@@ -371,8 +377,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun setDemo(on: Boolean) = viewModelScope.launch {
         withContext(Dispatchers.IO) { if (on) repo.enterDemo() else repo.exitDemo() }
-        // Came straight into the demo: what the setup asks for is still to come.
-        if (!on && settings.value.termsAccepted == 0 && loginState.value == app.plumen.api.LoginState.NONE) update { it.copy(setupDone = false) }
+        if (!on) update { it.afterDemo() }
         updateRemoteInfo()
         if (!on) refresh()
     }

@@ -707,6 +707,22 @@
     <string name="route_alternatives">Alternativen</string>
     <string name="route_on_route">an der Route</string>
     <string name="route_detour">+%1$d min Umweg</string>
+    <string name="route_air">Höhe und Wetter einrechnen</string>
+    <string name="route_air_sub">Punkte entlang deiner Route gehen an Open-Meteo.</string>
+    <string name="route_air_ask">Akkustand bei Ankunft genauer berechnen?</string>
+    <string name="route_air_ask_text">P.Lumen kann Berge, Wind und Temperatur einrechnen. Dafür gehen Punkte entlang deiner Route an Open-Meteo. Dein genauer Start und dein genaues Ziel sind nicht dabei.</string>
+    <string name="route_air_use">Einrechnen</string>
+    <string name="route_air_missing">Ohne Höhe und Wetter.</string>
+    <string name="route_air_less">%1$d %% weniger als üblich: %2$s</string>
+    <string name="route_air_more">%1$d %% mehr als üblich: %2$s</string>
+    <string name="route_air_uses_more">Verbraucht %1$d %% mehr als üblich: %2$s</string>
+    <string name="route_air_uses_less">Verbraucht %1$d %% weniger als üblich: %2$s</string>
+    <string name="route_air_headwind">Gegenwind</string>
+    <string name="route_air_tailwind">Rückenwind</string>
+    <string name="route_air_uphill">bergauf</string>
+    <string name="route_air_downhill">bergab</string>
+    <string name="route_air_temp">%1$s unterwegs</string>
+    <string name="terms_update_route">Neu im Routenplaner, nur wenn du es einschaltest: Punkte entlang deiner Route gehen für Höhe und Wetter an Open-Meteo. Dein genauer Start und dein genaues Ziel sind nicht dabei.</string>
     <string name="route_replan_note">Wählst du eine andere Station, wird der Rest der Route neu geplant.</string>
     <string name="horn_lights">Hupe und Licht</string>
     <string name="set_map">Karte</string>
@@ -896,7 +912,6 @@
     <string name="log_too_short">kürzer als 100 m</string>
     <string name="expired">Anmeldung abgelaufen</string>
     <string name="not_working">Funktioniert nicht</string>
-    <string name="range_own">Real</string>
     <string name="range_display">Anzeige</string>
     <string name="edit">Bearbeiten</string>
     <string name="details">Details</string>
@@ -1221,7 +1236,7 @@
     <string name="st_pop_cable">Das ist dein Kabel</string>
     <string name="st_pop_cable_text">Ab jetzt siehst du es immer, wenn dein Auto lädt. Solange Strom fließt, läuft Licht hindurch.</string>
     <string name="st_nice">Schön</string>
-    <string name="st_wheels">Lass die Räder drehen</string>
+    <string name="st_wheels">Räder drehen lassen</string>
     <string name="st_wheels_pic">Bild beim Fahren</string>
     <string name="st_wheels_pic_sub">P.Lumen hat eine Seitenansicht gewählt, weil dort beide Räder gut zu sehen sind. Tippe auf ein anderes Bild, um es zu ändern.</string>
     <string name="st_find">Räder suchen</string>
@@ -1248,7 +1263,7 @@
     <string name="st_to">bis</string>
     <string name="st_low">Preis in dieser Zeit</string>
     <string name="st_price_what">Gib den Preis aus deiner Stromrechnung ein. Nicht sicher? Lass %1$s stehen, du kannst das jederzeit ändern.</string>
-    <string name="st_price_why">So kann P.Lumen dir sagen, was jede Ladung und jede Fahrt wirklich gekostet hat.</string>
+    <string name="st_price_why">So kann P.Lumen dir sagen, was jede Ladung und jede Fahrt gekostet hat.</string>
     <string name="st_rc_lead">Heize das Auto vor oder wecke es, direkt aus P.Lumen.</string>
     <string name="services_first">Eventuell musst du zuerst die vernetzten Dienste deines Autos aktivieren. Das kannst du in der App deiner Marke prüfen.</string>
     <string name="st_rc_sms">Ein SMS-Code</string>
@@ -1278,7 +1293,7 @@
     <string name="st_pop_sms">Erst eine SMS, dann deine PIN</string>
     <string name="st_pop_sms_1">Die Marke schickt einen Code an dein Handy.</string>
     <string name="st_pop_sms_2">Gib hier den Code ein und danach deine 4-stellige PIN. Die PIN ist nicht dein Passwort.</string>
-    <string name="st_pop_sms_ok">OK, los geht\'s</string>
+    <string name="st_pop_sms_ok">SMS senden</string>
     <string name="st_pop_sms_bubble">Code: ••••</string>
     <string name="st_pop_pin">PIN oder Passwort?</string>
     <string name="st_pop_pin_text">PIN vergessen oder noch nie festgelegt? Öffne in der App deiner Marke dein Profil und registriere dieses Handy. Ist es schon registriert, lösche es dort zuerst. Dann legst du eine neue PIN fest.</string>

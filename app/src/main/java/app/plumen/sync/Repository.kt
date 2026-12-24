@@ -47,6 +47,7 @@ import app.plumen.remote.CommandReport
 import app.plumen.remote.CommandResult
 import app.plumen.remote.RemoteControl
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import app.plumen.domain.MyPlace
 import app.plumen.domain.MyPlaces
@@ -280,6 +281,16 @@ class Repository(
         else app.plumen.domain.TripEnergy(usable.kwh, since)
     }
 
+    /** The range everywhere outside the vehicle page, with the same number as there: from the own consumption, without one what the car shows. */
+    suspend fun rangeKm(s: VehicleStatus): Double? {
+        if (s.powertrain == app.plumen.domain.Powertrain.COMBUSTION) return s.rangeTotalKm
+        val now = System.currentTimeMillis() / 1000
+        val own = try {
+            Stats.ownRange(tripEnergy.first().comparable(db.trips().since(vehicleId, now - 366 * 86400L)), s.soc, capacityKwh, s.outsideTemp, now)?.first
+        } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { null }
+        return own ?: s.rangeTotalKm
+    }
+
     private suspend fun old(c: Charge): Boolean = app.plumen.domain.ChargeMatch.isOld(c, chargesSince())
 
     private val chargeLock = Mutex()
@@ -441,10 +452,10 @@ class Repository(
         _loginState.value = auth.state
     }
 
-    /** After the sign-in: the cars of the account, then the first look at the chosen one. */
-    suspend fun loadCar() {
+    /** After the sign-in: the cars of the account, then the first look at the chosen one. Without [trips] the caller fetches them. */
+    suspend fun loadCar(trips: Boolean = true) {
         refreshVehicles()
-        refresh(force = true, why = LogText.CONNECTED)
+        refresh(force = true, why = LogText.CONNECTED, withTrips = trips)
     }
 
     fun disconnect() {
@@ -485,7 +496,7 @@ class Repository(
     // ---------------- polling ----------------
 
     /** Fetches the status and everything that is due. Returns the new status, or null when not connected. [why] is for the app log. */
-    suspend fun refresh(force: Boolean = false, why: LogText = LogText.BACKGROUND): VehicleStatus? = lock.withLock {
+    suspend fun refresh(force: Boolean = false, why: LogText = LogText.BACKGROUND, withTrips: Boolean = true): VehicleStatus? = lock.withLock {
         if (demo) return@withLock _status.value?.copy(fetchedAt = System.currentTimeMillis() / 1000, updatedAt = System.currentTimeMillis() / 1000 - 180)?.also { _status.value = it }
         if (auth.state != LoginState.OK || vehicleId.isEmpty()) return@withLock null
         val now = System.currentTimeMillis() / 1000
@@ -517,8 +528,8 @@ class Repository(
             suspend fun lastEnd() = db.trips().since(vehicleId, now - 7 * 86400).mapNotNull { it.endOdo }.maxOrNull()
             var trips: ImportResult? = null
             // Right after parking, then again until the history has caught up with the mileage.
-            if (parkAt > lastImport || TripImporter.importDue(now, lastImport,
-                    kv("import_recheck:$vehicleId")?.toLongOrNull(), new.odometerKm, new.odometerAt, lastEnd())) runCatching { trips = importTrips() }
+            if (withTrips && (parkAt > lastImport || TripImporter.importDue(now, lastImport,
+                    kv("import_recheck:$vehicleId")?.toLongOrNull(), new.odometerKm, new.odometerAt, lastEnd()))) runCatching { trips = importTrips() }
             runCatching { estimateTrips(now) }
             runCatching { fitCharges(now) }
             logDone(trips)

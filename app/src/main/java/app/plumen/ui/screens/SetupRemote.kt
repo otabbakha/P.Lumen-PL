@@ -69,6 +69,12 @@ internal fun RemoteStep(vm: MainViewModel, onNext: () -> Unit) {
     RemotePage(remote, request, setup, vm::requestSms, vm::activateRemote, vm::checkRemoteAgain, vm::leaveSetup, onNext)
 }
 
+/** Back on the page: where the SMS that is on its way or has come is waited for, so none is asked for twice. */
+internal fun remoteStart(request: SmsUi): Remote = if (request.busy || request.okAt != null) Remote.CODE else Remote.START
+
+/** A second SMS makes the code of the first one invalid: not while one is on its way, and not within the pause ([wait] seconds left). */
+internal fun maySend(request: SmsUi, wait: Int): Boolean = !request.busy && wait <= 0
+
 /**
  * Remote control: an SMS code, then the PIN. The SMS is only sent after "Yes" to the question whether the PIN
  * is known, as there are few codes a day. Code and PIN stay in memory only, never in the saved state.
@@ -76,7 +82,7 @@ internal fun RemoteStep(vm: MainViewModel, onNext: () -> Unit) {
 @Composable
 internal fun RemotePage(
     remote: RemoteInfo, request: SmsUi, setup: SetupUi, onSms: () -> Unit, onActivate: (code: String, pin: String, accepted: () -> Unit) -> Unit,
-    onCheck: () -> Unit, onReset: () -> Unit, onNext: () -> Unit, start: Remote = if (request.okAt != null) Remote.CODE else Remote.START,
+    onCheck: () -> Unit, onReset: () -> Unit, onNext: () -> Unit, start: Remote = remoteStart(request),
 ) {
     val p = P.c
     var at by remember { mutableStateOf(start) }
@@ -88,7 +94,8 @@ internal fun RemotePage(
     val works = setup.phase == SetupPhase.WORKS
     val ready = remote.block == RemoteBlock.NONE && setup.phase == SetupPhase.IDLE
     val noCodes = remote.codesToday >= CODES_PER_DAY && !setup.busy && !works
-    fun send() { at = Remote.CODE; onSms() }
+    val wait = smsWait(request.okAt)
+    fun send() { at = Remote.CODE; if (maySend(request, wait)) onSms() }
     fun yes() { if (explained) send() else { explained = true; popup = 1 } }
 
     SetupPage(

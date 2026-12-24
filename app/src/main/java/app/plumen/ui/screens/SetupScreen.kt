@@ -89,6 +89,7 @@ import app.plumen.ui.Field
 import app.plumen.ui.Ic
 import app.plumen.ui.KeyValueLine
 import app.plumen.ui.MainViewModel
+import app.plumen.ui.demoFromStart
 import app.plumen.ui.P
 import app.plumen.ui.PButton
 import app.plumen.ui.Picker
@@ -160,7 +161,7 @@ fun SetupScreen(vm: MainViewModel) {
                 SetupStep.SPLASH -> Splash { step = SetupStep.HELLO }
                 SetupStep.HELLO -> Hello(s.termsAccepted >= TERMS_VERSION, { on -> vm.update { it.copy(termsAccepted = if (on) TERMS_VERSION else 0) } }, {
                     vm.setDemo(true)
-                    vm.update { it.copy(setupDone = true, unitsChosen = true) }
+                    vm.update { it.demoFromStart() }
                 }, next)
                 SetupStep.SIGN_IN -> SignInStep(vm, next)
                 SetupStep.PICTURE -> PictureStep(s, { vm.update(it) }, page(st), logo)
