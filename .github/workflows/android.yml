@@ -102,7 +102,10 @@ jobs:
 
       - name: APK
         run: |
-          ./gradlew --no-daemon assembleRelease -PappVersion="$APP_VERSION"
+          sed -i 's/isMinifyEnabled = false/isMinifyEnabled = true; proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))/; s/isShrinkResources = false/isShrinkResources = true/' app/build.gradle.kts
+          ./gradlew --no-daemon assembleRelease -PappVersion="$APP_VERSION" 2>&1 | tail -60
+          ls -l app/build/outputs/apk/release/; unzip -lv app/build/outputs/apk/release/*.apk | sort -k3 -rn | head -15
+          exit 1
           mkdir -p out
           cp app/build/outputs/apk/release/*.apk "out/p-lumen-$APP_VERSION.apk"
           cp notes.md out/notes.md
@@ -158,7 +161,19 @@ jobs:
           path: ~/.m2/repository
           key: robolectric-${{ hashFiles('app/build.gradle.kts') }}
           restore-keys: robolectric-
-      - run: ./gradlew --no-daemon testDebugUnitTest --tests '*TmpShotTest' || (cat app/build/reports/shots/*.txt; exit 1)
+      - run: |
+          sed -i 's/kotlinOptions { jvmTarget = "17" }/kotlinOptions { jvmTarget = "17" }\n    lint { checkAllWarnings = true; abortOnError = false; textReport = true; checkDependencies = false }/' app/build.gradle.kts
+          ./gradlew --no-daemon --rerun-tasks compileReleaseKotlin 2>&1 | grep -E "^(w|e):|BUILD" | sort -u | sed 's/^/KTW|/'
+          ./gradlew --no-daemon lintRelease 2>&1 | tail -5
+          python3 - <<'P'
+          import glob,re
+          import xml.etree.ElementTree as T
+          for f in glob.glob('app/build/reports/lint-results-release.xml'):
+              for i in T.parse(f).getroot():
+                  l=i.find('location')
+                  print('LINT|%s|%s|%s|%s:%s|%s'%(i.get('id'),i.get('category'),i.get('severity'),(l.get('file') if l is not None else '').split('/app/src/')[-1],l.get('line') if l is not None else '',i.get('message').replace('\n',' ')[:200]))
+          P
+          ./gradlew --no-daemon :app:dependencies --configuration releaseRuntimeClasspath 2>&1 | sed 's/^/DEP|/'
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
