@@ -745,8 +745,8 @@
     <string name="file_other_car">The mileage in this file doesn\'t match this car. Nothing was added.</string>
     <string name="file_other">Choose another file</string>
     <string name="source_file">File from your brand\'s app</string>
-    <string name="no_use_n">%1$d trips without consumption are not in energy and cost.</string>
-    <string name="no_use_one">1 trip without consumption is not in energy and cost.</string>
+    <string name="no_use_n">%1$d trips without consumption are not included in energy and cost.</string>
+    <string name="no_use_one">1 trip without consumption is not included in energy and cost.</string>
     <string name="route_air_headwind">headwind</string>
     <string name="route_air_tailwind">tailwind</string>
     <string name="route_air_uphill">uphill</string>

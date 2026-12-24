@@ -27,6 +27,8 @@ object TripFile {
 
     private const val SLACK_SEC = 120L
     private const val SLACK_KM = 1.0
+    /** Saved trips one after the other may miss this much between them; more is a trip of its own. */
+    private const val ROUNDING_KM = 0.3
     /** So far apart in time that a phone set to another time zone cannot swap two trips. */
     private const val APART_SEC = 26 * 3600L
 
@@ -159,10 +161,10 @@ object TripFile {
 
     // ---------- comparing ----------
 
-    /** The rows that [saved] (all trips of the car) does not have yet; null when the file belongs to another car. [odoNow]: its mileage. */
-    fun plan(file: Rows, saved: List<Trip>, vehicleId: String, odoNow: Double?, id: Long): Plan? {
+    /** The rows that [saved] (all trips of the car) does not have yet; null when the file belongs to another car. [odoNow]: its mileage, reported at [odoAt]; it only says something about trips before that. */
+    fun plan(file: Rows, saved: List<Trip>, vehicleId: String, odoNow: Double?, odoAt: Long?, id: Long): Plan? {
         val rows = file.rows
-        if (odoNow != null && rows.last().odo > odoNow + SLACK_KM) return null
+        if (odoNow != null && odoAt != null && rows.any { it.end <= odoAt && it.odo > odoNow + SLACK_KM }) return null
         val known = saved.filter { it.source != SOURCE && it.startOdo != null && it.endOdo != null }
         // Earlier trips have less on the clock, later ones more.
         if (rows.any { r -> known.any { t -> (t.endTs < r.start - APART_SEC && t.endOdo!! > r.odo + SLACK_KM) || (t.startTs > r.end + APART_SEC && t.startOdo!! < r.odo - r.km - SLACK_KM) } }) return null
@@ -191,9 +193,10 @@ object TripFile {
         return Replaced(gone, update)
     }
 
+    /** By time, or by kilometres: in what the others cover, give or take 1 km, and for the most part really in it, not only next to it. */
     private fun isIn(t: Trip, saved: List<Trip>, driven: List<Pair<Double, Double>>): Boolean {
         val a = t.startOdo; val b = t.endOdo
-        return a != null && b != null && driven.any { a >= it.first - SLACK_KM && b <= it.second + SLACK_KM } || saved.any { sameTime(it, t) }
+        return a != null && b != null && driven.any { a >= it.first - SLACK_KM && b <= it.second + SLACK_KM && minOf(b, it.second) - maxOf(a, it.first) > (b - a) / 2 } || saved.any { sameTime(it, t) }
     }
 
     /** At least half of the shorter one is in both, with two minutes to spare: the file only has minutes. */
@@ -213,7 +216,7 @@ object TripFile {
         val out = mutableListOf<Pair<Double, Double>>()
         trips.mapNotNull { t -> t.startOdo?.let { a -> t.endOdo?.let { a to it } } }.sortedBy { it.first }.forEach { (a, b) ->
             val last = out.lastOrNull()
-            if (last != null && a <= last.second + SLACK_KM) out[out.lastIndex] = last.first to maxOf(last.second, b) else out += a to b
+            if (last != null && a <= last.second + ROUNDING_KM) out[out.lastIndex] = last.first to maxOf(last.second, b) else out += a to b
         }
         return out
     }

@@ -744,7 +744,7 @@ class Repository(
 
     /** What the trips of a file would add; null when it belongs to another car. Nothing is changed. */
     suspend fun planTripFile(file: app.plumen.domain.TripFile.Rows, id: Long) =
-        app.plumen.domain.TripFile.plan(file, db.trips().all(vehicleId), vehicleId, _status.value?.odometerKm, id)
+        app.plumen.domain.TripFile.plan(file, db.trips().all(vehicleId), vehicleId, _status.value?.odometerKm, _status.value?.odometerAt, id)
 
     /** Adds the trips of a file that are not saved by now, all or nothing. Saved trips stay as they are. */
     suspend fun addTripFile(vid: String, file: app.plumen.domain.TripFile.Rows, id: Long): Int = lock.withLock {

@@ -22,7 +22,7 @@ class TripFileTest {
     private fun why(r: TripFile.Read) = (r as TripFile.Refused).why
 
     private val three = arrayOf(row("20/09/26", "12:48", "12:59", 5, 1005), row("20/09/26", "13:30", "13:31", 0, 1005), row("02/10/26", "08:00", "08:40", 30, 1035))
-    private fun plan(file: TripFile.Rows, saved: List<Trip> = emptyList(), odo: Double? = 2000.0) = TripFile.plan(file, saved, "v", odo, 77)
+    private fun plan(file: TripFile.Rows, saved: List<Trip> = emptyList(), odo: Double? = 2000.0, odoAt: Long? = now) = TripFile.plan(file, saved, "v", odo, odoAt, 77)
     private fun saved(from: String, to: String, a: Double, b: Double, cat: TripCategory = TripCategory.PRIVATE, id: Long = 1) =
         Trip(id = id, vehicleId = "v", startTs = at(from), endTs = at(to), distanceKm = b - a, startOdo = a, endOdo = b, kwh = 1.0, category = cat)
 
@@ -103,6 +103,18 @@ class TripFileTest {
         assertEquals(5.0, plan(rows(three[0]), around)!!.fresh.single().distanceKm, 0.0)
     }
 
+    /** One kilometre right after or before a saved trip is not part of it. */
+    @Test fun aShortTripNextToASavedOneIsNew() {
+        val f = rows(row("20/09/26", "15:00", "15:05", 1, 1021))
+        val before = saved("2026-09-20T10:00:00", "2026-09-20T10:20:00", 1000.0, 1020.0)
+        val after = saved("2026-09-20T18:00:00", "2026-09-20T18:20:00", 1021.0, 1040.0, id = 2)
+        assertEquals(1, plan(f, listOf(before))!!.fresh.size); assertEquals(1, plan(f, listOf(after))!!.fresh.size)
+        val file = plan(f)!!.fresh.map { it.copy(id = 9) }
+        assertTrue(TripFile.replaced(file, listOf(before, after)).delete.isEmpty())
+        // The same kilometres at another time.
+        assertEquals(1, TripFile.replaced(file, listOf(before.copy(endOdo = 1020.8))).delete.size)
+    }
+
     @Test fun theSameFileTwiceAddsNothing() {
         val f = rows(*three)
         val again = plan(f, plan(f)!!.fresh.mapIndexed { i, t -> t.copy(id = i + 1L) })!!
@@ -112,6 +124,10 @@ class TripFileTest {
     @Test fun anotherCarIsRefused() {
         val f = rows(*three)
         assertNull(plan(f, odo = 1000.0))
+        // Read before the last trip: it could not know those kilometres yet.
+        assertEquals(2, plan(f, odo = 1005.0, odoAt = at("2026-10-02T07:00:00"))!!.fresh.size)
+        assertNull(plan(f, odo = 900.0, odoAt = at("2026-10-02T07:00:00")))
+        assertEquals(2, plan(f, odo = 900.0, odoAt = null)!!.fresh.size)
         assertNull(plan(f, listOf(saved("2026-09-25T10:00:00", "2026-09-25T10:20:00", 5000.0, 5020.0))))
         assertNull(plan(f, listOf(saved("2026-12-01T10:00:00", "2026-12-01T10:20:00", 500.0, 520.0))))
         assertEquals(2, plan(f, listOf(saved("2026-12-01T10:00:00", "2026-12-01T10:20:00", 1500.0, 1520.0)), odo = null)!!.fresh.size)
