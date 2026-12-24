@@ -242,7 +242,7 @@ fun PLumenRoot(vm: MainViewModel) {
         // Changed terms: shown once to people who accepted an older version.
         // In the demo nothing was accepted yet; the setup asks for it.
         else if (!settings.demo && settings.termsAccepted < app.plumen.ui.screens.TERMS_VERSION) app.plumen.ui.screens.TermsUpdateDialog(vm)
-        else if (tab == Tab.VEHICLE && !settings.notesAsked) app.plumen.ui.screens.NotesQuestion { vm.update { it.copy(notesAsked = true) } }
+        else if (tab == Tab.VEHICLE && !settings.demo && !settings.notesAsked) app.plumen.ui.screens.NotesQuestion { vm.update { it.copy(notesAsked = true) } }
     }
 }
 

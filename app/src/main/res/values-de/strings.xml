@@ -1236,7 +1236,7 @@
     <string name="st_pop_cable">Das ist dein Kabel</string>
     <string name="st_pop_cable_text">Ab jetzt siehst du es immer, wenn dein Auto lädt. Solange Strom fließt, läuft Licht hindurch.</string>
     <string name="st_nice">Schön</string>
-    <string name="st_wheels">Lass die Räder drehen</string>
+    <string name="st_wheels">Räder drehen lassen</string>
     <string name="st_wheels_pic">Bild beim Fahren</string>
     <string name="st_wheels_pic_sub">P.Lumen hat eine Seitenansicht gewählt, weil dort beide Räder gut zu sehen sind. Tippe auf ein anderes Bild, um es zu ändern.</string>
     <string name="st_find">Räder suchen</string>
@@ -1263,7 +1263,7 @@
     <string name="st_to">bis</string>
     <string name="st_low">Preis in dieser Zeit</string>
     <string name="st_price_what">Gib den Preis aus deiner Stromrechnung ein. Nicht sicher? Lass %1$s stehen, du kannst das jederzeit ändern.</string>
-    <string name="st_price_why">So kann P.Lumen dir sagen, was jede Ladung und jede Fahrt wirklich gekostet hat.</string>
+    <string name="st_price_why">So kann P.Lumen dir sagen, was jede Ladung und jede Fahrt gekostet hat.</string>
     <string name="st_rc_lead">Heize das Auto vor oder wecke es, direkt aus P.Lumen.</string>
     <string name="services_first">Eventuell musst du zuerst die vernetzten Dienste deines Autos aktivieren. Das kannst du in der App deiner Marke prüfen.</string>
     <string name="st_rc_sms">Ein SMS-Code</string>
@@ -1293,7 +1293,7 @@
     <string name="st_pop_sms">Erst eine SMS, dann deine PIN</string>
     <string name="st_pop_sms_1">Die Marke schickt einen Code an dein Handy.</string>
     <string name="st_pop_sms_2">Gib hier den Code ein und danach deine 4-stellige PIN. Die PIN ist nicht dein Passwort.</string>
-    <string name="st_pop_sms_ok">OK, los geht\'s</string>
+    <string name="st_pop_sms_ok">SMS senden</string>
     <string name="st_pop_sms_bubble">Code: ••••</string>
     <string name="st_pop_pin">PIN oder Passwort?</string>
     <string name="st_pop_pin_text">PIN vergessen oder noch nie festgelegt? Öffne in der App deiner Marke dein Profil und registriere dieses Handy. Ist es schon registriert, lösche es dort zuerst. Dann legst du eine neue PIN fest.</string>
