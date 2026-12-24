@@ -65,6 +65,7 @@ import app.plumen.ui.Fmt
 import app.plumen.ui.Ic
 import app.plumen.ui.ListRow
 import app.plumen.ui.P
+import app.plumen.ui.label
 import app.plumen.ui.SectionLabel
 import app.plumen.ui.Txt
 import app.plumen.ui.mapGround
@@ -217,7 +218,7 @@ private fun ChargerList(list: List<Charger>?, failed: Boolean, picked: Charger?,
                     val fill by animateColorAsState(p.active.copy(alpha = if (on) 0.1f else 0f), tween(250), label = "fill")
                     Box(Modifier.padding(vertical = 2.dp).clip(shape).background(fill).border(1.5.dp, frame, shape).padding(horizontal = 6.dp)) {
                         ListRow(
-                            if (c.preferred) Ic.star else Ic.bolt, c.name, sub = Fmt.km(c.distanceKm, 1),
+                            if (c.preferred) Ic.star else Ic.bolt, c.label(), sub = Fmt.km(c.distanceKm, 1),
                             value = c.maxKw?.let { Fmt.n(it) + " kW" },
                         ) { onPick(c) }
                     }

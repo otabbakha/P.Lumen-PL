@@ -186,7 +186,7 @@ fun VehicleScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.
             name = vehicle?.label ?: stringResource(R.string.app_name),
             state = if (offline) stringResource(R.string.offline_since, (s?.fetchedAt ?: s?.updatedAt)?.let { Fmt.time(it) } ?: "–")
                 else if (refreshing) stringResource(R.string.updating)
-                else (if (settings.demo) stringResource(R.string.demo) + " · " else "") + state + " · " + Fmt.ago(s?.updatedAt ?: s?.fetchedAt),
+                else (if (settings.demo) stringResource(R.string.demo) + " · " else "") + state + " · " + Fmt.ago(s?.updatedAt ?: s?.fetchedAt, stringResource(R.string.just_now)),
             dot = dot.takeIf { !offline },
             health = badge,
             onVehicles = if (vehicles.size > 1) ({ sheet = VSheet.VEHICLES }) else null,
@@ -796,7 +796,7 @@ fun WeatherSettings(vm: MainViewModel, settings: app.plumen.data.AppSettings) {
 
 /** "12 days"; [after] the word "in", where German needs another ending. */
 @Composable
-private fun daysText(n: Int, after: Boolean = false): String =
+internal fun daysText(n: Int, after: Boolean = false): String =
     if (n == 1) stringResource(R.string.day_one) else stringResource(if (after) R.string.days_in else R.string.days_n, n)
 
 /** Distance to the next service: grey above 2,500 km, yellow below, red below 500 km. */

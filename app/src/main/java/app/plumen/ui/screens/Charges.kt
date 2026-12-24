@@ -230,7 +230,7 @@ fun ChargesSheet(charges: List<Charge>, vm: app.plumen.ui.MainViewModel, onDismi
                 chips = {
                     if (n > 0) WeekChip(chargesText(n))
                     val refuels = w.items.size - n
-                    if (refuels > 0) WeekChip(stringResource(R.string.n_refuels, refuels))
+                    if (refuels > 0) WeekChip(if (refuels == 1) stringResource(R.string.one_refuel) else stringResource(R.string.n_refuels, refuels))
                     if (cost.isNotEmpty()) WeekChip(Fmt.money(cost.sum()))
                 },
             ) {

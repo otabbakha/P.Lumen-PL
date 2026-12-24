@@ -78,6 +78,7 @@ import app.plumen.ui.MainViewModel
 import app.plumen.ui.MapPin
 import app.plumen.ui.MapPoint
 import app.plumen.ui.P
+import app.plumen.ui.label
 import app.plumen.ui.PButton
 import app.plumen.ui.PlaceSearch
 import app.plumen.ui.SectionLabel
@@ -108,6 +109,7 @@ import kotlinx.coroutines.launch
 fun MapScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.flow.Flow<*>) {
     val p = P.c
     val ctx = LocalContext.current
+    val unnamed = stringResource(R.string.charger_unnamed)
     val status by vm.status.collectAsStateWithLifecycle()
     val settings by vm.settings.collectAsStateWithLifecycle()
     val s = status
@@ -222,7 +224,7 @@ fun MapScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.flow
             chargers = if (planned == null) nearby.orEmpty() else emptyList(),
             planned = planned,
             picked = picked,
-            onCharger = { c -> if (picked == c) navigate(c.lat, c.lon, c.name) else picked = c },
+            onCharger = { c -> if (picked == c) navigate(c.lat, c.lon, c.name.ifEmpty { unnamed }) else picked = c },
             onTap = { picked = null; open = null },
             toCar = toCar,
             toPicked = toPicked,
@@ -288,7 +290,7 @@ fun MapScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.flow
                             ChargerButton(
                                 nearby, nearbyFailed, picked, open == MapList.CHARGERS, maxList,
                                 onOpen = { open = if (it) MapList.CHARGERS else null }, onRetry = { retry++ },
-                            ) { c -> if (picked == c) navigate(c.lat, c.lon, c.name) else { picked = c; toPicked++ } }
+                            ) { c -> if (picked == c) navigate(c.lat, c.lon, c.name.ifEmpty { unnamed }) else { picked = c; toPicked++ } }
                         }
                     }
                 }
@@ -499,7 +501,7 @@ private fun StopRow(i: Int, c: Charger, arrive: Double, depart: Double, minutes:
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Txt(c.name, size = 15, maxLines = 1, modifier = Modifier.weight(1f, fill = false))
+                Txt(c.label(), size = 15, maxLines = 1, modifier = Modifier.weight(1f, fill = false))
                 if (c.preferred) {
                     Spacer(Modifier.width(6.dp))
                     Icon(Ic.star, null, tint = p.active, modifier = Modifier.size(13.dp))
@@ -627,7 +629,7 @@ private fun StopSheet(pl: Planned, index: Int, onDismiss: () -> Unit, onPick: (C
     val st = pl.plan.stops[index]
     Sheet(stringResource(R.string.route_stop_title, index + 1), onDismiss) {
         Txt(
-            st.at.charger.name + " · " + Fmt.pct(st.arriveSoc) + " → " + Fmt.pct(st.departSoc) + " · " + Fmt.duration(st.chargeMin * 60L) +
+            st.at.charger.label() + " · " + Fmt.pct(st.arriveSoc) + " → " + Fmt.pct(st.departSoc) + " · " + Fmt.duration(st.chargeMin * 60L) +
                 " · " + stringResource(R.string.route_about, Fmt.money(st.cost)),
             size = 14, color = p.muted, modifier = Modifier.padding(horizontal = 4.dp),
         )
@@ -642,7 +644,7 @@ private fun StopSheet(pl: Planned, index: Int, onDismiss: () -> Unit, onPick: (C
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Column(Modifier.weight(1f)) {
-                            Txt(c.charger.name, size = 15, maxLines = 1)
+                            Txt(c.charger.label(), size = 15, maxLines = 1)
                             val detourMin = (c.detourKm / 50.0 * 60).toInt()
                             Txt(
                                 listOfNotNull(

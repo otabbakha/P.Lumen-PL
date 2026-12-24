@@ -242,7 +242,7 @@ class ChargerFiles(
             if (lat !in -90.0..90.0 || lon !in -180.0..180.0) return null
             val plugs = f[4].toIntOrNull() ?: 0
             return Charger(
-                f[5].ifEmpty { "Charging station" }, lat, lon, 0.0, f[2].toIntOrNull(), f[3].toDoubleOrNull(),
+                f[5], lat, lon, 0.0, f[2].toIntOrNull(), f[3].toDoubleOrNull(),
                 ccs = plugs and 1 != 0, type2 = plugs and 2 != 0, operator = (f[5] + " " + f[6]).trim(),
             )
         }

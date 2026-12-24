@@ -47,7 +47,7 @@ Toute l'appli est open source. Tout ce qu'il faut pour lire le code, le vérifie
 - Limite de charge : vous choisissez le niveau où la recharge doit s'arrêter (utilise le contrôle à distance). L'arrêt à ce niveau a fonctionné une fois sur une vraie voiture. Le fait que P.Lumen ne rende la main au réglage de votre voiture qu'après le trajet suivant n'est pas encore confirmé sur une voiture.
 - Programmes de climatisation et recharge différée, avec un sélecteur d'heure simple
 - Position sur une carte OpenStreetMap, rappel d'entretien, batterie 12 V, alertes et état de la batterie
-- Météo et température extérieure là où se trouve votre voiture
+- Météo d'un lieu de votre choix et température extérieure transmise par votre voiture
 - Vos propres images pour le stationnement, la recharge et la conduite (*Réglages → Véhicule*). En conduite, les roues tournent et une fumée légère glisse sur la voiture.
 
 <p align="center">

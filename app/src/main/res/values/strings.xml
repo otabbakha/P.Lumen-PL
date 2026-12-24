@@ -27,11 +27,8 @@
     <string name="limit_reached_at">%1$d %% at %2$s</string>
     <string name="full_at_short">full at %1$s</string>
     <string name="action_climate">Climate</string>
-    <string name="action_climate_off">Climate off</string>
     <string name="action_charge">Charge</string>
-    <string name="action_charge_stop">Stop</string>
     <string name="action_wake">Wake up</string>
-    <string name="action_refresh">Refresh</string>
     <string name="remote_setup_hint">Remote control isn\'t set up yet. Tap to set it up.</string>
     <string name="remote_rejected_hint">Remote control was rejected. Please set it up again with a new SMS code and your PIN.</string>
     <string name="row_location">Location</string>
@@ -41,18 +38,17 @@
     <string name="row_alerts">Alerts</string>
     <string name="row_odometer">Odometer</string>
     <string name="row_outside">Outside temperature</string>
-    <string name="row_own_range">Personal range estimate</string>
     <string name="show">Show</string>
     <string name="n_active">%1$d active</string>
     <string name="limit_value">Limit %1$d %%</string>
     <string name="no_limit">No limit</string>
     <string name="days_n">%1$d days</string>
     <string name="none">None</string>
+    <string name="just_now">just now</string>
     <string name="selected">Selected</string>
     <string name="coordinates">Coordinates</string>
     <string name="altitude">Altitude</string>
     <string name="open_in_maps">Open in maps</string>
-    <string name="no_programs">No programs saved in your car.</string>
     <string name="programs_hint">Programs are saved in your car and run even when your phone is off. You can save up to four, each on at least one day.</string>
     <string name="on">On</string>
     <string name="off">Off</string>
@@ -91,8 +87,8 @@
     <string name="soh_years">%1$s years</string>
     <string name="soh_ask_age">How old is your car? Then the app can tell you whether %1$s is good for its age.</string>
     <string name="soh_change_age">Change age</string>
-    <string name="soh_source" formatted="false">Rough estimate. The typical value is an average loss of 2.3 % per year, from Geotab’s study of 22,700 electric vehicles.</string>
-    <string name="soh_source_resistance" formatted="false">Very rough estimate, because the typical value is about capacity, not resistance: an average loss of 2.3 % per year, from Geotab’s study of 22,700 electric vehicles.</string>
+    <string name="soh_source" formatted="false">Rough estimate. The typical value is an average loss of 2.3 % per year, from Geotab\'s study of 22,700 electric vehicles.</string>
+    <string name="soh_source_resistance" formatted="false">Very rough estimate, because the typical value is about capacity, not resistance: an average loss of 2.3 % per year, from Geotab\'s study of 22,700 electric vehicles.</string>
     <string name="soh_explain_resistance">Reported by your car on %1$s. It bases this value on the battery\'s internal resistance, so it can differ from the capacity that is left.</string>
     <string name="soh_missing">Your car has not sent a value yet. As soon as it does, you will see it at the top of this page.</string>
     <string name="data_title">Saved data</string>
@@ -132,37 +128,27 @@
     <string name="connect_button">Connect</string>
     <string name="since_charge">Since last charge</string>
     <string name="since_refuel">Since last refuel</string>
-    <string name="since_date">Since %1$s</string>
     <string name="no_charge_yet">No charging session recorded yet.</string>
     <string name="no_refuel_yet">No refuel recorded yet.</string>
     <string name="driven">Driven</string>
     <string name="fuel_used">Fuel used</string>
     <string name="consumption">Consumption</string>
     <string name="cost">Cost</string>
-    <string name="all_cycles">All charging cycles</string>
     <string name="distance">Distance</string>
     <string name="statistics">Statistics</string>
     <string name="month">Month</string>
     <string name="months">Months</string>
     <string name="year">Year</string>
     <string name="weeks">Weeks</string>
-    <string name="previous">Previous</string>
-    <string name="next">Next</string>
     <string name="n_trips">%1$d trips</string>
     <string name="energy">Energy</string>
-    <string name="km_per_trip">Per trip</string>
     <string name="elevation">Elevation</string>
     <string name="cat_private">Private</string>
     <string name="cat_tax">Tax</string>
     <string name="cat_business">Business</string>
     <string name="charging_cycles">Charging cycles</string>
-    <string name="cycles">Cycles</string>
-    <string name="avg_per_cycle">Per cycle</string>
-    <string name="per_week">Cycles per week</string>
     <string name="no_cycles">No complete cycles yet.</string>
     <string name="week_short">Week %1$d</string>
-    <string name="n_cycles">%1$d cycles</string>
-    <string name="vs_estimate">%1$s vs. estimate</string>
     <string name="avg_per_day">Ø %1$s per day</string>
     <string name="all">All</string>
     <string name="no_trips">No trips yet.</string>
@@ -327,7 +313,7 @@
     <string name="msg_command_limit">Daily limit for one-time codes reached. Please try again tomorrow.</string>
     <string name="msg_command_not_ready">Remote control isn\'t ready yet</string>
     <string name="msg_failed">Failed: %1$s</string>
-    <string name="msg_import_done">Import complete: %1$s new trips, %2$s completed</string>
+    <string name="msg_import_done">Import complete · new trips: %1$s · completed: %2$s</string>
     <string name="channel_charging">Charging</string>
     <string name="channel_alerts">Alerts</string>
     <string name="channel_service">Service</string>
@@ -348,12 +334,10 @@
     <string name="weather">Weather</string>
     <string name="weather_show">Show weather</string>
     <string name="weather_place">Place</string>
-    <string name="weather_at_vehicle">At the vehicle</string>
-    <string name="weather_fixed">Fixed place</string>
     <string name="weather_search">City or postcode</string>
     <string name="search">Search</string>
     <string name="weather_unit">Unit</string>
-    <string name="weather_hint">Weather from Open-Meteo. Only your position, rounded to about 1 km, is sent.</string>
+    <string name="weather_hint">Weather from Open-Meteo. It receives the place you search for and the position of the chosen place, rounded to about 1 km.</string>
     <string name="row_battery_health">Battery health (SOH)</string>
     <string name="action_locked">Locked</string>
     <string name="action_unlocked">Unlocked</string>
@@ -439,8 +423,8 @@
     <string name="evcc_hint">evcc only answers in your home Wi-Fi. Elsewhere, the last price applies.</string>
     <string name="cancel">Cancel</string>
     <string name="program_time">Climate program</string>
-    <string name="low_from_title">Off-peak rate (NT) from</string>
-    <string name="low_to_title">Peak rate (HT) from</string>
+    <string name="low_from_title">Off-peak from</string>
+    <string name="low_to_title">Peak from</string>
     <string name="save_to_vehicle">Save to vehicle</string>
     <string name="charge_image">Image while charging</string>
     <string name="flap_step1">Tap the charging flap in the picture, or hold and drag the frame onto it. The area appears enlarged below.</string>
@@ -468,10 +452,10 @@
     <string name="price_fixed">Fixed</string>
     <string name="price_tariff">Tariff</string>
     <string name="price_dynamic">Dynamic</string>
-    <string name="price_high">High tariff HT (%1$s)</string>
-    <string name="price_low">Low tariff NT (%1$s)</string>
-    <string name="low_from">NT from %1$s</string>
-    <string name="low_to">HT from %1$s</string>
+    <string name="price_high">Peak price (%1$s)</string>
+    <string name="price_low">Off-peak price (%1$s)</string>
+    <string name="low_from">Off-peak from %1$s</string>
+    <string name="low_to">Peak from %1$s</string>
     <string name="price_markup">Markup (%1$s)</string>
     <string name="price_dynamic_note">Hourly exchange price (aWATTar) incl. VAT, plus your markup.</string>
     <string name="price_now">Price now</string>
@@ -500,6 +484,7 @@
     <string name="all_charges">All charges</string>
     <string name="n_charges">%1$d charges</string>
     <string name="n_refuels">%1$d refuels</string>
+    <string name="one_refuel">1 refuel</string>
     <string name="charges_30d">Charges · 30 days</string>
     <string name="cycles_title">Charging cycles (from one charge to the next)</string>
     <string name="avg_km_charge">Ø %1$s per charge</string>
@@ -510,7 +495,6 @@
     <string name="estimate_n">estimate %1$s</string>
     <string name="real_n">actual %1$s</string>
     <string name="real_vs_estimate">%2$s actual · estimate %1$s</string>
-    <string name="used_pct">used %1$s %%</string>
     <string name="days_value">%1$s days</string>
     <string name="cycle">Cycle</string>
     <string name="cycle_used">used %1$s</string>
@@ -519,7 +503,7 @@
     <string name="versus">vs.</string>
     <string name="no_second_year">no second year</string>
     <string name="cycles_months_note" formatted="false">Estimate: what was predicted for the month\'s charges beforehand (temperature, your consumption). Actual: what you really drove, scaled to 100 %; green when above the estimate.</string>
-    <string name="cycles_year_note" formatted="false">Tiles: whole year. Percentages show the difference to the same month of the other year; green means more efficient. Range: what you actually drove, scaled to 100 %.</string>
+    <string name="cycles_year_note" formatted="false">Tiles: whole year. Percentages show the difference from the same month of the other year; green means more efficient. Range: what you actually drove, scaled to 100 %.</string>
     <string name="all_years">All years</string>
     <string name="action_climate_on">Climate on</string>
     <string name="action_lock">Lock</string>
@@ -587,8 +571,8 @@
     <string name="backup_merge">Merge with this phone</string>
     <string name="backup_replace">Replace data on this phone</string>
     <string name="backup_replace_note">Merge keeps everything here and adds what is missing, including values that existing trips lack.</string>
-    <string name="toast_backup_done">Backup saved (%1$s trips)</string>
-    <string name="toast_restore_done">Backup restored (%1$s trips)</string>
+    <string name="toast_backup_done">Backup saved · trips: %1$s</string>
+    <string name="toast_restore_done">Backup restored · trips: %1$s</string>
     <string name="toast_backup_failed">Backup failed: %1$s</string>
     <string name="toast_backup_invalid">This is not a P.Lumen backup.</string>
     <string name="shortcut_climate">Climate on</string>
@@ -724,9 +708,10 @@
     <string name="tab_map">Map</string>
     <string name="map_where_to">Where to?</string>
     <string name="map_to_car">Go to my car</string>
-    <string name="map_nearby">Nearby chargers</string>
-    <string name="map_nearby_none">No chargers found nearby.</string>
-    <string name="map_nearby_failed">Chargers could not be loaded</string>
+    <string name="map_nearby">Nearby charging stations</string>
+    <string name="charger_unnamed">Charging station</string>
+    <string name="map_nearby_none">No charging stations found nearby.</string>
+    <string name="map_nearby_failed">Charging stations could not be loaded</string>
     <string name="map_nearby_retry">The map server is busy. Tap to try again.</string>
     <string name="map_no_position">Your car has not sent a position yet.</string>
     <string name="route_plan_title">Plan a route</string>
@@ -750,7 +735,7 @@
     <string name="route_preferred">Preferred</string>
     <string name="route_about">about %1$s</string>
     <string name="route_open_nav">Open in navigation app</string>
-    <string name="route_note">Availability and prices of the chargers are not live. Preferred networks are chosen first. No turn-by-turn navigation in P.Lumen.</string>
+    <string name="route_note">Availability and prices of the charging stations are not live. Preferred networks are chosen first. No turn-by-turn navigation in P.Lumen.</string>
     <string name="route_no_stop">No charging stop needed.</string>
     <string name="route_unreachable">No fast charger in reach for part of the route. Lower the reserve or charge to a higher level.</string>
     <string name="route_failed">The route could not be planned. Check your connection and try again.</string>
@@ -781,7 +766,7 @@
     <string name="terms_update_title">Privacy policy updated</string>
     <string name="terms_update_chargers">Charging stations are now kept on your phone per country. The files come from GitHub, which sees the country and your IP address, not where your car is.</string>
     <string name="terms_update_map">The map now comes from OpenFreeMap: the map area shown and your IP address go there.</string>
-    <string name="terms_update_body">For chargers and the route planner, P.Lumen now uses more OpenStreetMap services. Shared Google Maps short links are opened at Google only after you confirm.</string>
+    <string name="terms_update_body">For charging stations and the route planner, P.Lumen now uses more OpenStreetMap services. Shared Google Maps short links are opened at Google only after you confirm.</string>
     <string name="terms_update_reports">Problem reports now go to the developer by e-mail. If you send one, the developer sees your e-mail address. Nothing is sent until you tap Send in your mail app.</string>
     <string name="terms_update_read">Read</string>
     <string name="ok">OK</string>
@@ -845,7 +830,7 @@
     <string name="dup_step_confirm">Confirm</string>
     <string name="dup_delete">Delete %1$d doubles</string>
     <string name="dup_delete_one">Delete 1 double</string>
-    <string name="dup_done">Cleaned up: %1$s doubles removed. %2$s consumptions and %3$s categories taken over. %4$s left alone.</string>
+    <string name="dup_done">Cleaned up · doubles removed: %1$s · consumption taken over: %2$s · categories taken over: %3$s · left alone: %4$s</string>
     <string name="soc_start_less" formatted="false">Decrease start level by 1 %</string>
     <string name="soc_start_more" formatted="false">Increase start level by 1 %</string>
     <string name="soc_end_less" formatted="false">Decrease end level by 1 %</string>
@@ -1032,7 +1017,7 @@
     <string name="why_check_connection">The app couldn\'t connect to the Stellantis service. Please check your internet connection. Remote control is set up, but not checked yet. Nothing was sent to your car.</string>
     <string name="log_remote_checked">Remote control connection works</string>
     <string name="cmd_last_failed">Last command failed</string>
-    <string name="log_remote_check_failed">Remote control set-up failed</string>
+    <string name="log_remote_check_failed">Remote control setup failed</string>
     <string name="log_sms_requested">SMS code requested</string>
     <string name="setup_blocked">Too many wrong PINs. Request a new SMS code and try again.</string>
     <string name="setup_locked">Stellantis has locked remote control for your account. Remove the registered smartphones in your car brand\'s app, then try again.</string>
@@ -1096,7 +1081,7 @@
     <string name="recalc_scaled">≈ = trips without a value from Stellantis; they use usable ÷ nominal size.</string>
     <string name="recalc_stays">Stays unchanged</string>
     <string name="recalc_measured">Measured by Stellantis</string>
-    <string name="recalc_no_level">Battery level at start or end missing, e.g. imported from the dashboard</string>
+    <string name="recalc_no_level">Battery level at start or end missing, e.g. for imported trips</string>
     <string name="recalc_note">A backup is saved first. The measured size is a winter value; for summer trips it is an approximation. Distances, times and battery levels stay; only kWh change, and with them consumption and cost.</string>
     <string name="recalc_done">%1$d trips recalculated</string>
     <string name="recalc_done_one">1 trip recalculated</string>

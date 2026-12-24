@@ -47,7 +47,7 @@ The whole app is open source. Everything you need to read, check or build it you
 - Charge limit: you set the level where charging should stop (uses remote control). Stopping at that level has worked once on a real car. That P.Lumen gives charging back to your car's own setting only after the next trip is not yet confirmed on a car.
 - Climate schedules and delayed charging with a simple time picker
 - Location on an OpenStreetMap map, service reminder, 12 V battery, alerts and battery health
-- Weather and outside temperature at your car's location
+- Weather for a place you choose, and the outside temperature your car reports
 - Your own pictures for parked, charging and driving (*Settings → Vehicle*). While driving, the wheels turn and soft smoke flows over the car.
 
 <p align="center">

@@ -125,7 +125,7 @@ private fun Big(d: WidgetData, size: Int) = Row(verticalAlignment = Alignment.Bo
 @Composable
 private fun StateLine(ctx: Context, d: WidgetData) {
     val state = ctx.getString(d.state.text)
-    val parts = listOfNotNull(state, if (d.charging) d.fullAt?.let { ctx.getString(R.string.full_at_short, Fmt.time(it)) } else Fmt.ago(d.updatedAt))
+    val parts = listOfNotNull(state, if (d.charging) d.fullAt?.let { ctx.getString(R.string.full_at_short, Fmt.time(it)) } else Fmt.ago(d.updatedAt, ctx.getString(R.string.just_now)))
     Text(parts.joinToString(" · "), style = TextStyle(color = Muted, fontSize = 12.sp), maxLines = 1)
 }
 

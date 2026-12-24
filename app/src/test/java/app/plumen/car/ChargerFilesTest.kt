@@ -57,7 +57,7 @@ class ChargerFilesTest {
 
     @Test fun nearTheBorderTheNeighbourComesAlong() {
         val f = start()
-        assertEquals(listOf("Border A", "Charging station"), near(f, 49.2, 10.99)!!.map { it.name })
+        assertEquals(listOf("Border A", ""), near(f, 49.2, 10.99)!!.map { it.name })
         assertEquals(listOf("AA", "BB"), f.stored().map { it.code })
     }
 

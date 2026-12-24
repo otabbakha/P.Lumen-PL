@@ -405,8 +405,8 @@ private fun BottomBar(selected: Tab, haze: HazeState, modifier: Modifier, onSele
                         TabIcon(t, iconColor, a)
                     }
                     Spacer(Modifier.height(4.dp))
-                    Txt(
-                        stringResource(t.label), size = 11, maxLines = 1,
+                    FitTxt(
+                        stringResource(t.label), size = 11,
                         color = if (on) (if (p.dark) gold else p.text) else p.muted,
                         weight = if (on) FontWeight.SemiBold else FontWeight.Normal,
                     )

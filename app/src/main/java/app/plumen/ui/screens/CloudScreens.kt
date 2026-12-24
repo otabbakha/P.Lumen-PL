@@ -359,9 +359,9 @@ private fun rawSummary(kind: RawKind, a: RawAnswer, before: RawAnswer?, s: AppSe
             }
         }
         RawKind.VEHICLES -> vehicleNames(j).joinToString().ifEmpty { "–" }
-        RawKind.MAINTENANCE -> listOfNotNull(j.num("mileageBeforeMaintenance")?.let { Fmt.km(it) }, j.num("daysBeforeMaintenance")?.let { stringResource(R.string.days_n, it.toInt()) })
+        RawKind.MAINTENANCE -> listOfNotNull(j.num("mileageBeforeMaintenance")?.let { Fmt.km(it) }, j.num("daysBeforeMaintenance")?.let { daysText(it.toInt()) })
             .joinToString(" · ").ifEmpty { "–" }
-        RawKind.ALERTS -> alertTexts(j).let { l -> if (l.isEmpty()) stringResource(R.string.none) else stringResource(R.string.n_active, l.size) }
+        RawKind.ALERTS -> alertTexts(j).let { l -> if (l.isEmpty()) stringResource(R.string.none) else l.size.toString() }
         RawKind.COMMANDS -> {
             val cmd = j.str("command")?.let { c -> Command.entries.firstOrNull { it.name == c } }
             listOfNotNull(cmd?.let { stringResource(it.label) }, stringResource(if (j.bool("accepted") == true) R.string.raw_accepted else R.string.raw_failed)).joinToString(" · ")

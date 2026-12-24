@@ -36,7 +36,7 @@ Services the app contacts:
 - Overpass API, OpenStreetMap data, on overpass.private.coffee or, when it is busy, overpass-api.de (charging stations, only in countries without a file on GitHub or when it cannot be loaded): your car's position for chargers nearby, or the planned route as points about every 3 km for chargers along it.
 - Google: only when you confirm opening a shared short link (maps.app.goo.gl): the link and your IP address.
 - Peugeot image server: the picture request for your car's model and colour.
-- Open-Meteo (weather, only when turned on): your car's position rounded to about 1 km, or the fixed place you chose.
+- Open-Meteo (weather, only when turned on): the place you search for, and the position of the place you chose, rounded to about 1 km.
 - aWATTar (only with dynamic pricing): no personal data, only the price request.
 + GitHub, on raw.githubusercontent.com (charging stations, made from OpenStreetMap data): which countries your car is in or your planned route goes through, by the files that are downloaded, and your IP address; not your car's position. The stations are kept on your phone and renewed at most once a week.
 - GitHub (update checks): a request to the public download page.
