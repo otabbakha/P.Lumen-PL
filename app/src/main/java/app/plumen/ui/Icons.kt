@@ -6,6 +6,8 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.addPathNodes
 import androidx.compose.ui.unit.dp
+import app.plumen.data.Currency
+import app.plumen.data.Units
 
 /** Mono line-art icons (24×24, 2 px stroke), tinted at the call site. No emoji anywhere. */
 object Ic {
@@ -84,8 +86,8 @@ object Ic {
     val euro = line("euro", "M18 7a7 7 0 1 0 0 10", "M4 10h10M4 14h10")
     val pound = line("pound", "M16 6.5A4 4 0 0 0 9 9v11", "M6 20h12", "M6 13h8")
     /** The sign of the chosen currency. */
-    val money get() = moneyIcon(app.plumen.data.Units.currency)
-    fun moneyIcon(c: app.plumen.data.Currency) = when (c) { app.plumen.data.Currency.EUR -> euro; app.plumen.data.Currency.GBP -> pound }
+    val money get() = moneyIcon(Units.currency)
+    fun moneyIcon(c: Currency) = when (c) { Currency.EUR -> euro; Currency.GBP -> pound }
     /** Average (a circle with a slash). */
     val average = line("average", circle(12f, 12f, 7f), "M5 19L19 5")
     val bell = line("bell", "M6 16V11a6 6 0 0 1 12 0v5l2 2H4z", "M10 21h4")
