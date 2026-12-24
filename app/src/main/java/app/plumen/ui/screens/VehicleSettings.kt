@@ -262,7 +262,7 @@ internal fun PictureGrid(pictures: List<String>, selected: Int, caption: (@Compo
     val shape = RoundedCornerShape(14.dp)
     val here = remember(pictures) { mutableStateMapOf<Int, Boolean>() }
     var slow by remember(pictures) { mutableStateOf(false) }
-    LaunchedEffect(pictures) { kotlinx.coroutines.delay(4000); slow = true }
+    LaunchedEffect(pictures) { while (true) { kotlinx.coroutines.delay(4000); slow = app.plumen.ui.Pictures.retry.refusing() } }
     if (slow && here.size < pictures.size) { Txt(stringResource(R.string.pics_slow), size = 13, color = p.muted); Spacer(Modifier.height(10.dp)) }
     pictures.chunked(2).forEachIndexed { row, pair ->
         Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {

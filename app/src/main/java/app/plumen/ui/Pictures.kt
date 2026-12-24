@@ -11,7 +11,9 @@ import java.io.File
 object Pictures {
     /** Why pictures could not be loaded, per server, for the problem report. */
     private val errors = java.util.concurrent.ConcurrentHashMap<String, String>()
-    internal val retry = PictureRetry()
+    internal val retry = PictureRetry { clock() }
+    /** Replaced in tests. */
+    @Volatile internal var clock: () -> Long = System::currentTimeMillis
     private val client by lazy { app.plumen.api.Http.client.newBuilder().readTimeout(20, java.util.concurrent.TimeUnit.SECONDS).addInterceptor(retry).build() }
 
     /** How often the picture server was asked since the app started, for the problem report. */

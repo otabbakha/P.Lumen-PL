@@ -45,7 +45,7 @@ class PicturesTest {
     private val url get() = "http://127.0.0.1:${server.localPort}/V3DImage.ashx?view=1"
 
     @Before fun start() {
-        Pictures.retry.reset(); Pictures.retry.pauseMs = 0
+        Pictures.retry.reset(); Pictures.retry.pauseMs = 0; Pictures.clock = System::currentTimeMillis
         val png = ByteArrayOutputStream().also { Bitmap.createBitmap(60, 36, Bitmap.Config.ARGB_8888).compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
         server = ServerSocket(0, 10, InetAddress.getByName("127.0.0.1"))
         thread(isDaemon = true) {
@@ -125,6 +125,20 @@ class PicturesTest {
         repeat(4) { assertTrue(loader.load(request()) is ErrorResult) }
         assertEquals(PictureRetry.DOWN_AFTER, asked.size)
         loader.load(request())
+        assertEquals(PictureRetry.DOWN_AFTER + 1, asked.size)
+        // After the break it is asked in full again, also when it was tried in between.
+        val later = System.currentTimeMillis() + PictureRetry.DOWN_MS
+        Pictures.clock = { later }
+        loader.load(request())
+        assertEquals(PictureRetry.DOWN_AFTER + 1 + PictureRetry.TRIES, asked.size)
+    }
+
+    @Test fun theFirstTryAfterAFailureCanBringThePicture() {
+        // Delivers again after 80 refusals, but the refused addresses stay refused.
+        moody = PictureRetry.DOWN_AFTER
+        val loader = Pictures.loader(ctx)
+        repeat(4) { assertTrue(loader.load(request()) is ErrorResult) }
+        assertTrue(loader.load(request()) is SuccessResult)
         assertEquals(PictureRetry.DOWN_AFTER + 1, asked.size)
     }
 
