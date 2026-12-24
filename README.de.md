@@ -46,7 +46,8 @@ Die ganze App ist Open Source. Alles, was du zum Lesen, Prüfen oder Selbstbauen
 - Fernsteuerung: Klima, Laden starten und stoppen, Aufwecken, dazu Hupe, Licht und Schlösser, wenn dein Auto sie unterstützt. Funktionen, die dein Auto nicht bietet, werden ausgeblendet; unter *Einstellungen → Kontoverbindung → Ausgeblendete Funktionen* kannst du sie wieder anzeigen (was getestet ist, steht unter [Fernsteuerung](#fernsteuerung))
 - Ladelimit: Du stellst ein, bei welchem Stand das Laden enden soll (nutzt die Fernsteuerung). Der Stopp bei diesem Stand hat an einem echten Auto einmal geklappt. Dass P.Lumen das Laden erst nach der nächsten Fahrt wieder an die Einstellung deines Autos zurückgibt, ist am Auto noch nicht bestätigt.
 - Klimaprogramme und verzögertes Laden mit einer einfachen Zeitauswahl
-- Standort auf einer OpenStreetMap-Karte, Wartungserinnerung, 12-V-Batterie, Warnungen und Akkugesundheit
+- Standort auf einer OpenStreetMap-Karte, Wartungserinnerung, 12-V-Batterie und Warnungen
+- Akkuzustand oben auf der Seite „Auto“, so wie dein Auto ihn meldet (nicht jedes Auto tut das). Manche Autos leiten ihn aus dem Innenwiderstand des Akkus ab, deshalb kann er von der verbleibenden Kapazität abweichen. Ein Tippen zeigt ihn groß, mit einem sehr groben Vergleich mit anderen E-Autos gleichen Alters.
 - Wetter für einen Ort deiner Wahl und die Außentemperatur, die dein Auto meldet
 - Eigene Bilder für Parken, Laden und Fahren (*Einstellungen → Fahrzeug*). Beim Fahren drehen sich die Räder, und weicher Rauch zieht über das Auto.
 
@@ -92,7 +93,7 @@ Markiere die Ladeklappe einmal im Einrichtungsassistenten mit 4 bis 8 Punkten. D
 
 **Strom- und Kraftstoffpreise**
 - Kilometer oder Meilen (mi, mph, mi/kWh), Euro oder Pfund; mit einem britischen Konto beginnt die Einrichtung mit Meilen und £
-- Festpreis, HT/NT-Tarif oder dynamischer Preis
+- Festpreis, HT/NT-Tarif oder dynamischer Preis (aWATTar, in Euro für Deutschland und Österreich)
 - Oder verbinde deine [evcc](https://evcc.io)-Wallbox, um ihren Live-Preis und ihre Ladevorgänge zu nutzen
 - Wähle Elektro, Plug-in-Hybrid oder Verbrenner, dann siehst du nur die Preise, die zu deinem Auto passen, mit eigenem Preis fürs DC-Schnellladen
 - AC oder DC wird erkannt, wenn dein Auto es meldet, und lässt sich ändern, und den Preis einer einzelnen Ladung kannst du selbst eintragen (leer lassen, dann setzt die App ihn)

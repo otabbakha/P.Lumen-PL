@@ -46,7 +46,8 @@ Toute l'appli est open source. Tout ce qu'il faut pour lire le code, le vérifie
 - Contrôle à distance : clim, démarrage et arrêt de la recharge, réveil du véhicule, ainsi que klaxon, feux et verrouillage si votre voiture les prend en charge. Les fonctions que votre voiture ne propose pas sont masquées ; vous pouvez les réafficher dans *Réglages → Connexion au compte → Fonctions masquées* (ce qui est testé : voir [Contrôle à distance](#contrôle-à-distance))
 - Limite de charge : vous choisissez le niveau où la recharge doit s'arrêter (utilise le contrôle à distance). L'arrêt à ce niveau a fonctionné une fois sur une vraie voiture. Le fait que P.Lumen ne rende la main au réglage de votre voiture qu'après le trajet suivant n'est pas encore confirmé sur une voiture.
 - Programmes de climatisation et recharge différée, avec un sélecteur d'heure simple
-- Position sur une carte OpenStreetMap, rappel d'entretien, batterie 12 V, alertes et état de la batterie
+- Position sur une carte OpenStreetMap, rappel d'entretien, batterie 12 V et alertes
+- État de la batterie en haut de la page Véhicule, tel que votre voiture le transmet (toutes ne le font pas). Certaines voitures le déduisent de la résistance interne de la batterie, il peut donc différer de la capacité restante. Un appui l'affiche en grand, avec une comparaison très approximative avec d'autres voitures électriques du même âge.
 - Météo d'un lieu de votre choix et température extérieure transmise par votre voiture
 - Vos propres images pour le stationnement, la recharge et la conduite (*Réglages → Véhicule*). En conduite, les roues tournent et une fumée légère glisse sur la voiture.
 
@@ -92,7 +93,7 @@ Marquez une seule fois la trappe de recharge dans l'assistant de configuration, 
 
 **Prix de l'électricité et du carburant**
 - Kilomètres ou miles (mi, mph, mi/kWh), euros ou livres ; avec un compte britannique, la configuration commence en miles et en £
-- Prix fixe, tarif heures pleines/heures creuses ou prix dynamique
+- Prix fixe, tarif heures pleines/heures creuses ou prix dynamique (aWATTar, en euros pour l'Allemagne et l'Autriche)
 - Ou connectez votre borne [evcc](https://evcc.io) pour utiliser son prix en direct et ses sessions de recharge
 - Choisissez électrique, hybride rechargeable ou thermique pour ne voir que les prix qui correspondent à votre voiture, avec un prix à part pour la recharge rapide DC
 - L'AC ou le DC est détecté quand votre voiture l'indique et peut être modifié, et vous pouvez saisir vous-même le prix d'une recharge (laissez le champ vide pour que l'appli le fixe)

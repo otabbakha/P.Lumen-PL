@@ -46,7 +46,8 @@ The whole app is open source. Everything you need to read, check or build it you
 - Remote control: climate, start and stop charging, wake up, and horn, lights and locks where your car supports them. Functions your car doesn't offer are hidden; you can show them again under *Settings → Account connection → Hidden functions* (see [Remote control](#remote-control) for what is tested)
 - Charge limit: you set the level where charging should stop (uses remote control). Stopping at that level has worked once on a real car. That P.Lumen gives charging back to your car's own setting only after the next trip is not yet confirmed on a car.
 - Climate schedules and delayed charging with a simple time picker
-- Location on an OpenStreetMap map, service reminder, 12 V battery, alerts and battery health
+- Location on an OpenStreetMap map, service reminder, 12 V battery and alerts
+- Battery health at the top of the vehicle page, as your car reports it (not every car does). Some cars base it on the battery's internal resistance, so it can differ from the capacity that is left. A tap shows it large, with a very rough comparison with other electric cars of the same age.
 - Weather for a place you choose, and the outside temperature your car reports
 - Your own pictures for parked, charging and driving (*Settings → Vehicle*). While driving, the wheels turn and soft smoke flows over the car.
 
@@ -92,7 +93,7 @@ Mark the charge flap once in the setup assistant with 4 to 8 points. P.Lumen the
 
 **Electricity and fuel prices**
 - Kilometres or miles (mi, mph, mi/kWh), euros or pounds; with a UK account the setup starts with miles and £
-- Fixed price, peak and off-peak tariff, or dynamic price
+- Fixed price, peak and off-peak tariff, or dynamic price (aWATTar, in euros for Germany and Austria)
 - Or connect your [evcc](https://evcc.io) charger to use its live price and charging sessions
 - Choose electric, plug-in hybrid or combustion to see only the prices that fit your car, with a separate price for DC fast charging
 - AC or DC is detected when your car reports it and can be changed, and you can enter the price of a single charge yourself (leave it empty to let the app set it)
