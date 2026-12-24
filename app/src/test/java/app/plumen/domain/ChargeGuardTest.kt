@@ -123,6 +123,11 @@ class ChargeGuardTest {
         val i = input(t0 + 3600, 60.0, charging = false)
         assertEquals(Act.WAKE, ChargeGuard.next(i).act)
         assertEquals(Act.NONE, ChargeGuard.next(i.copy(wakeIdle = false)).act)
+        // Without a limit it is left asleep; while it charges, its data stay fresh all the same.
+        for (limit in listOf(0, 100)) {
+            assertEquals(Act.NONE, ChargeGuard.next(i.copy(limit = limit)).act)
+            assertEquals(Act.WAKE, ChargeGuard.next(i.copy(limit = limit, charging = true)).act)
+        }
         assertEquals(Act.NONE, ChargeGuard.next(i.copy(lastWake = t0 + 3300)).act)
         // At the limit and stopped: no command.
         assertEquals(Act.NONE, ChargeGuard.next(input(t0 + 60, 92.0, charging = false)).act)

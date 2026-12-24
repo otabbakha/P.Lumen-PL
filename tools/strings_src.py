@@ -269,7 +269,7 @@ S = {
 "notify_alerts": ("Alerts", "Meldungen"),
 "notify_alerts_sub": ('New car alerts and expired sign-in', 'Neue Fahrzeugmeldungen und abgelaufene Anmeldung'),
 "auto_wake": ("Wake car when plugged in", "Angestecktes Auto wecken"),
-"auto_wake_sub": ("Keeps the data of your plugged-in car no older than an hour. If it doesn't report by itself, P.Lumen wakes it. This uses a little of the 12 V battery. Below 50 %, P.Lumen therefore only wakes your car while it charges.", "Solange dein Auto angesteckt ist, sollen seine Daten höchstens eine Stunde alt sein. Meldet es sich nicht von selbst, weckt P.Lumen es. Das kostet etwas Strom aus der 12-V-Batterie. Unter 50 % weckt P.Lumen dein Auto deshalb nur noch, während es lädt."),
+"auto_wake_sub": ("For your charge limit: if your car is plugged in but not charging and hasn't reported for an hour, P.Lumen wakes it. This uses a little of the 12 V battery. Without a limit, P.Lumen lets the car sleep. If the 12 V battery is below 50 %, P.Lumen only wakes your car while it charges.", "Für dein Ladelimit: Ist dein Auto angesteckt, lädt aber nicht und meldet sich eine Stunde nicht, weckt P.Lumen es. Das kostet etwas Strom aus der 12-V-Batterie. Ohne Limit lässt P.Lumen das Auto schlafen. Ist die 12-V-Batterie unter 50 %, weckt P.Lumen dein Auto nur noch, während es lädt."),
 "notify_service": ("Service", "Wartung"),
 "notify_service_sub": ('Service due within %1$s or 30 days', 'Wartung in weniger als %1$s oder 30 Tagen'),
 "battery_optimisation": ("Battery optimisation", "Akku-Optimierung"),

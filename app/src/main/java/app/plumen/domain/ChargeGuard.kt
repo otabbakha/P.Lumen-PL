@@ -34,7 +34,7 @@ object ChargeGuard {
         val stopTries: Int = 0,
         /** The user started charging again at the limit: do not stop this charge. */
         val released: Boolean = false,
-        /** Wake a plugged-in car that is not charging every hour (setting). */
+        /** Wake a plugged-in car that is not charging every hour (setting); only with a limit, there is nothing to stop without one. */
         val wakeIdle: Boolean = true,
         /** The 12 V battery is weak ([VehicleStatus.low12v]): a car that is not charging is left asleep. */
         val low12v: Boolean = false,
@@ -87,13 +87,14 @@ object ChargeGuard {
         val silent = i.lastWake > i.reportedAt
         val gaveUp = silent && i.now - i.reportedAt >= GIVE_UP
         if (!i.charging) {
-            if (gaveUp) return Step(Act.NONE, 900, i.now + HOUR, gaveUp = i.wakeIdle)
+            val wakeIdle = i.wakeIdle && i.limit in 1..99
+            if (gaveUp) return Step(Act.NONE, 900, i.now + HOUR, gaveUp = wakeIdle)
             // It may have started charging without telling: the same hour counts.
             val gap = wakeGap(i, silent)
             val due = max(i.reportedAt + FRESH, i.lastWake + gap)
             // Every wake-up takes from the 12 V battery. While the car charges, that battery is charged too.
-            if (i.wakeIdle && i.low12v && i.now >= due) return Step(Act.NONE, 900, i.now + HOUR, spared = true)
-            if (i.wakeIdle && i.now >= due) return Step(Act.WAKE, ANSWER, i.now + WAKE_GAP_SILENT)
+            if (wakeIdle && i.low12v && i.now >= due) return Step(Act.NONE, 900, i.now + HOUR, spared = true)
+            if (wakeIdle && i.now >= due) return Step(Act.WAKE, ANSWER, i.now + WAKE_GAP_SILENT)
             return Step(Act.NONE, 900, max(due, i.now + 60))
         }
         val limited = i.limit in 1..99 && !i.released && i.soc != null
