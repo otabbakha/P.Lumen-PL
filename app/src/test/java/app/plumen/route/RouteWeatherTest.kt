@@ -138,8 +138,8 @@ class RouteWeatherTest {
         val lines = RouteWeather.check(listOf(trip(1, 50.0, 9.0), trip(2, 40.0, 9.5, up = 200.0), trip(3, 20.0, 4.0), trip(4, 60.0, 20.0, estimated = true), trip(5, 60.0, null)))
         assertEquals(
             listOf(
-                "40.0 km · 10 °C · 200 m · measured 9.50 kWh · expected 7.20 kWh, with height 8.20 kWh",
-                "50.0 km · 10 °C · – m · measured 9.00 kWh · expected – kWh, with height – kWh",
+                "40.0 km · 10 °C · 200 m · measured 9.50 kWh · expected 7.20 kWh, with height 8.20 kWh · from 50 km of earlier trips",
+                "50.0 km · 10 °C · – m · measured 9.00 kWh · expected – kWh, with height – kWh · from – km of earlier trips",
             ),
             lines,
         )

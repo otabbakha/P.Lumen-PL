@@ -833,6 +833,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 val after = all.maxByOrNull { it.startTs }?.let { t -> s?.positionAt?.let { "${(it - t.endTs) / 60} min after the last trip" } } ?: "no time"
                 appendLine("Trip ends: " + TripEnds.Source.entries.joinToString(" · ") { "${it.name.lowercase().replace('_', ' ')} ${from[it] ?: 0}" } + " · position $after · direction ${if (s?.heading != null) "yes" else "no"}")
             }
+            // Only counted: saved trips stay as they are.
+            appendLine("Trips saved without energy correction, last import of the whole history: ${runCatching { repo.kv("import_uncorrected:${st.selectedVehicleId}") }.getOrNull() ?: "not done yet"}")
             runCatching { repo.kv("trip_file") }.getOrNull()?.let { appendLine("Trip file: $it") }
             // The battery's energy values as reported, to check capacity, health and correction.
             val soc = runCatching { repo.kv("${app.plumen.domain.SocLog.KEY}:${st.selectedVehicleId}") }.getOrNull()

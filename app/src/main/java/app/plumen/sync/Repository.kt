@@ -790,7 +790,11 @@ class Repository(
     /** The whole trip history, asked for by the user. Not at the same time as a poll or [cleanDoubles]. */
     suspend fun importHistory(): ImportResult? = lock.withLock {
         if (!demo) AppLog.add(LogEvent.FETCH_START, LogText.IMPORT.arg)
-        importTrips(days = 400, fillAll = true).also { if (it != null) logDone(it) }
+        importTrips(days = 400, fillAll = true).also {
+            if (it == null) return@also
+            logDone(it)
+            putKv("import_uncorrected:$vehicleId", "${it.uncorrected} of ${it.seen} read")
+        }
     }
 
     /** What the trips of a file would add; null when it belongs to another car. Nothing is changed. */
