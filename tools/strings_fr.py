@@ -688,7 +688,7 @@ FR = {
 'route_consumption_default': 'Pas encore assez de trajets, le calcul utilise donc %1$s.',
 'route_plan': "Planifier l'itinéraire",
 'route_distance': 'Distance',
-'route_incl_charging': 'recharge incluse',
+'route_incl_charging': 'avec recharge',
 'route_drive_time': 'Temps de conduite',
 'route_on_arrival': "À l'arrivée",
 'route_stops': 'Arrêts recharge',

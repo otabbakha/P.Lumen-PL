@@ -57,7 +57,7 @@ object RoutePlanner {
 
     /**
      * The way without any stop, for as long as no stations are known: [TripPlan.arriveSoc] is the
-     * level at the destination, below zero when the battery runs out before it.
+     * level at the destination, below zero when the battery runs out before it, also on top of a hill.
      */
     fun direct(road: Road, input: PlanInput): TripPlan {
         val cap = input.capacityKwh.coerceAtLeast(10.0)
@@ -65,7 +65,7 @@ object RoutePlanner {
         val arrive = (input.startSoc - way.between(0.0, road.km) / cap * 100).coerceAtMost(100.0)
         // Also on top of a hill the reserve must still be there.
         val lowest = input.startSoc - way.needed(0.0, road.km) / cap * 100
-        return TripPlan(road, emptyList(), road.km, road.minutes, road.minutes, arrive, lowest >= input.minArriveSoc)
+        return TripPlan(road, emptyList(), road.km, road.minutes, road.minutes, if (lowest < 0) minOf(lowest, arrive) else arrive, lowest >= input.minArriveSoc)
     }
 
     private fun energy(road: Road, input: PlanInput) = input.energy ?: RouteEnergy.even(road.km, input.consumption.coerceIn(8.0, 40.0))

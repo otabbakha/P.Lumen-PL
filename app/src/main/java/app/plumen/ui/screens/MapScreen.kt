@@ -477,19 +477,19 @@ internal fun ResultPanel(pl: Planned, electric: Boolean, fahrenheit: Boolean, mo
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 StatTile(stringResource(R.string.route_distance), Fmt.km(plan.distanceKm), modifier = Modifier.weight(1f))
                 if (electric) {
-                    StatTile(stringResource(if (alone) R.string.route_drive_time else R.string.route_incl_charging), Fmt.duration((plan.totalMin * 60).toLong()), modifier = Modifier.weight(1f))
+                    StatTile(stringResource(if (alone) R.string.route_drive_time else R.string.route_incl_charging), Fmt.durationShort((plan.totalMin * 60).toLong()), modifier = Modifier.weight(1f))
                     StatTile(
                         stringResource(R.string.route_on_arrival), if (arrives) Fmt.pct(plan.arriveSoc) else "–",
                         modifier = Modifier.weight(1f), valueColor = if (plan.reachable && plan.arriveSoc >= pl.input.minArriveSoc) p.text else p.yellow,
                     )
                 } else {
-                    StatTile(stringResource(R.string.route_drive_time), Fmt.duration((plan.driveMin * 60).toLong()), modifier = Modifier.weight(1f))
+                    StatTile(stringResource(R.string.route_drive_time), Fmt.durationShort((plan.driveMin * 60).toLong()), modifier = Modifier.weight(1f))
                 }
             }
             if (pl.conditions == Conditions.Missing) Txt(stringResource(R.string.route_air_missing), size = 12, color = p.dim, modifier = Modifier.padding(top = 8.dp, start = 4.dp))
             pl.conditionsLine?.let { l ->
-                Row(Modifier.padding(top = 8.dp, start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Ic.info, null, tint = p.muted, modifier = Modifier.size(15.dp))
+                Row(Modifier.padding(top = 8.dp, start = 4.dp)) {
+                    Icon(Ic.info, null, tint = p.muted, modifier = Modifier.padding(top = 3.dp).size(15.dp))
                     Spacer(Modifier.width(6.dp))
                     Txt(conditionsText(l, fahrenheit), size = 13, color = p.muted)
                 }
@@ -653,7 +653,7 @@ private fun conditionsText(l: ConditionsLine, fahrenheit: Boolean): String {
             Influence.Reason.TAILWIND -> stringResource(R.string.route_air_tailwind)
             Influence.Reason.UPHILL -> stringResource(R.string.route_air_uphill)
             Influence.Reason.DOWNHILL -> stringResource(R.string.route_air_downhill)
-            Influence.Reason.TEMPERATURE -> stringResource(R.string.route_air_temp, app.plumen.weather.WeatherClient.format(l.tempC, fahrenheit))
+            Influence.Reason.TEMPERATURE -> stringResource(R.string.route_air_temp, app.plumen.weather.WeatherClient.format(l.tempC, fahrenheit).replace(' ', '\u00a0'))
         }
     }.joinToString(", ")
     val text = if (l.ofUse) (if (l.more) R.string.route_air_uses_more else R.string.route_air_uses_less) else if (l.more) R.string.route_air_more else R.string.route_air_less

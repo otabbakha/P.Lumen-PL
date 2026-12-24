@@ -1,6 +1,7 @@
 package app.plumen.route
 
 import app.plumen.car.Charger
+import app.plumen.db.Trip
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -49,6 +50,23 @@ class RouteWeatherTest {
     @Test fun gainsAreLimited() {
         val i = total(north(30.0), conditions(1.0 to 2000.0, 15.0 to 1000.0, 29.0 to 100.0))
         assertEquals(-0.15 * i.base, i.extra, 1e-6)
+    }
+
+    /** The long way down takes nothing away from the climb before it. */
+    @Test fun climbBeforeALongDescentCostsInFull() {
+        val (e, i) = RouteWeather.energy(north(40.0), 18.0, conditions(1.0 to 2000.0, 10.0 to 2300.0, 39.0 to 100.0), same)
+        assertEquals(-0.15 * 7.2, i.extra, 1e-6); assertEquals(7.2 * 0.85, e.between(0.0, 40.0), 1e-6)
+        // 300 m up without the 200 m of an ordinary road.
+        assertEquals(1.8 + 1.1, e.between(0.0, 10.0), 1e-6)
+    }
+
+    /** A cold headwind first, then a tailwind that is worth too much: only the tailwind shrinks. */
+    @Test fun onlySavingsShrink() {
+        val c = conditions(1.0 to 0.0, 59.0 to 0.0, air = listOf(Air(15.0, 3.0, 0.0), Air(15.0, 25.0, 180.0)))
+        val (e, i) = RouteWeather.energy(north(60.0), 18.0, c, same)
+        assertEquals(-0.15 * i.base, i.extra, 1e-6)
+        val alone = RouteWeather.energy(north(60.0), 18.0, c.copy(air = listOf(c.air[0], calm)), same).first
+        assertEquals(alone.between(0.0, 30.0), e.between(0.0, 30.0), 1e-6)
     }
 
     @Test fun onlyTheWindAlongTheRoadCounts() {
@@ -112,6 +130,21 @@ class RouteWeatherTest {
         assertNull(RouteWeather.parseAir("""{"error":true}""", listOf(3600)))
     }
 
+    /** Only what was known before the trip counts, and only measured trips. */
+    @Test fun checkComparesWithEarlierTrips() {
+        val now = 1_700_000_000L
+        fun trip(day: Int, km: Double, kwh: Double?, up: Double? = null, estimated: Boolean = false) =
+            Trip(vehicleId = "car", startTs = now + day * 86400L, endTs = now + day * 86400L + 3600, distanceKm = km, kwh = kwh, kwhEstimated = estimated, temp = 10.0, startAlt = up?.let { 100.0 }, endAlt = up?.let { 100 + it })
+        val lines = RouteWeather.check(listOf(trip(1, 50.0, 9.0), trip(2, 40.0, 9.5, up = 200.0), trip(3, 20.0, 4.0), trip(4, 60.0, 20.0, estimated = true), trip(5, 60.0, null)))
+        assertEquals(
+            listOf(
+                "40.0 km · 10 °C · 200 m · measured 9.50 kWh · expected 7.20 kWh, with height 8.20 kWh",
+                "50.0 km · 10 °C · – m · measured 9.00 kWh · expected – kWh, with height – kWh",
+            ),
+            lines,
+        )
+    }
+
     // ---------- planning with it ----------
 
     private val input = PlanInput(startSoc = 50.0, minArriveSoc = 15, maxChargeSoc = 80, capacityKwh = 50.0, consumption = 20.0, dcPrice = 0.5)
@@ -138,6 +171,9 @@ class RouteWeatherTest {
         val hill = RouteEnergy(doubleArrayOf(0.0, 50.0, 100.0), doubleArrayOf(0.0, 18.0, 17.0))
         val plan = RoutePlanner.direct(road, input.copy(energy = hill))
         assertEquals(16.0, plan.arriveSoc, 1e-9); assertFalse(plan.reachable)
+        // Empty on top: no level at the destination, even if the way down would bring it above zero again.
+        val empty = RoutePlanner.direct(road, input.copy(startSoc = 35.0, energy = hill))
+        assertEquals(-1.0, empty.arriveSoc, 1e-9); assertFalse(empty.reachable)
         val stop = RoutePlanner.plan(road, listOf(fast("a", 40.0)), input.copy(energy = hill))
         assertTrue(stop.reachable); assertEquals(1, stop.stops.size)
         assertEquals(50 - 14.4 * 2, stop.stops[0].arriveSoc, 1e-9)
