@@ -47,7 +47,7 @@ Die ganze App ist Open Source. Alles, was du zum Lesen, Prüfen oder Selbstbauen
 - Ladelimit: Du stellst ein, bei welchem Stand das Laden enden soll (nutzt die Fernsteuerung). Der Stopp bei diesem Stand hat an einem echten Auto einmal geklappt. Dass P.Lumen das Laden erst nach der nächsten Fahrt wieder an die Einstellung deines Autos zurückgibt, ist am Auto noch nicht bestätigt.
 - Klimaprogramme und verzögertes Laden mit einer einfachen Zeitauswahl
 - Standort auf einer OpenStreetMap-Karte, Wartungserinnerung, 12-V-Batterie und Warnungen
-- Akkugesundheit oben auf der Fahrzeugseite, so wie dein Auto sie meldet (nicht jedes Auto tut das). Ein Tippen zeigt sie groß, mit einem groben Vergleich mit anderen E-Autos gleichen Alters.
+- Akkugesundheit oben auf der Fahrzeugseite, so wie dein Auto sie meldet (nicht jedes Auto tut das). Manche Autos leiten sie aus dem Innenwiderstand des Akkus ab, deshalb kann sie von der verbleibenden Kapazität abweichen. Ein Tippen zeigt sie groß, mit einem sehr groben Vergleich mit anderen E-Autos gleichen Alters.
 - Wetter für einen Ort deiner Wahl und die Außentemperatur, die dein Auto meldet
 - Eigene Bilder für Parken, Laden und Fahren (*Einstellungen → Fahrzeug*). Beim Fahren drehen sich die Räder, und weicher Rauch zieht über das Auto.
 
@@ -106,7 +106,6 @@ Markiere die Ladeklappe einmal im Einrichtungsassistenten mit 4 bis 8 Punkten. D
 **Karte und Routenplaner**
 - Ein Reiter *Karte* mit einer scharfen Vektorkarte aus OpenStreetMap-Daten in eigenen Farben für hell und dunkel, deinem Auto von oben in seinen eigenen Farben (oder als Pfeil) und Ladestationen in der Nähe, deine bevorzugten Ladenetze hervorgehoben
 - Ein runder Knopf mit der Zahl der Ladestationen in der Nähe öffnet sie als Liste
-- Die Ladestationen von 44 europäischen Ländern liegen auf dem Handy, eine kleine Datei je Land, und erscheinen deshalb auch offline. Sie kommen einmal pro Woche neu aus OpenStreetMap; ansehen und löschen kannst du sie unter *Einstellungen → Erweitert → Gespeicherte Daten*.
 - Meine Orte: Lege Zuhause, Arbeit und eigene Orte unter *Einstellungen → Karte → Meine Orte* an. Der runde Knopf *Meine Orte* auf der Karte listet sie auf, und ein Tipp plant die Route.
 - Halte die Karte gedrückt, um eine Stecknadel zu setzen, und wähle dann *Route hierher* oder *Ort speichern*. Für Meine Orte kannst du auch einen Punkt auf der Karte wählen oder die Autoposition nehmen.
 - Teile einen Ort aus einer anderen App (geo-Links oder Links von OpenStreetMap, Apple Maps und Google Maps), um eine Route dorthin zu planen. In die Suche eingefügte Koordinaten funktionieren auch. Bei kurzen Google-Maps-Links fragt P.Lumen jedes Mal nach, bevor es Google kontaktiert, und liest nur aus, wohin der Link führt.
@@ -264,7 +263,7 @@ P.Lumen baut auf diesen Open-Source-Bibliotheken auf. Jede behält ihre eigene L
 
 Die App nutzt außerdem Daten dieser Dienste:
 
-- **Kartendaten** © [OpenStreetMap](https://www.openstreetmap.org/copyright)-Mitwirkende, verfügbar unter der Open Database License (ODbL). Die Karte liefert [OpenFreeMap](https://openfreemap.org) im Format von [OpenMapTiles](https://openmaptiles.org). Ortsnamen kommen von [Nominatim](https://nominatim.org), die Zielsuche von [Photon](https://photon.komoot.io) von komoot, Ladestationen aus OpenStreetMap als eine Datei je Land auf GitHub (sonst von der [Overpass API](https://overpass-api.de)) und Routen vom [OSRM](https://project-osrm.org)-Dienst der [FOSSGIS](https://www.fossgis.de) auf routing.openstreetmap.de.
+- **Kartendaten** © [OpenStreetMap](https://www.openstreetmap.org/copyright)-Mitwirkende, verfügbar unter der Open Database License (ODbL). Die Karte liefert [OpenFreeMap](https://openfreemap.org) im Format von [OpenMapTiles](https://openmaptiles.org). Ortsnamen kommen von [Nominatim](https://nominatim.org), die Zielsuche von [Photon](https://photon.komoot.io) von komoot, Ladestationen von der [Overpass API](https://overpass-api.de) und Routen vom [OSRM](https://project-osrm.org)-Dienst der [FOSSGIS](https://www.fossgis.de) auf routing.openstreetmap.de.
 - **Wetterdaten** von [Open-Meteo](https://open-meteo.com), lizenziert unter CC BY 4.0.
 - **Strompreise** von [aWATTar](https://www.awattar.de), wenn der dynamische Preis eingeschaltet ist.
 - **Markenlogos**, die du im Einrichtungsassistenten auswählst, kommen von [Wikimedia Commons](https://commons.wikimedia.org) und stehen unter ihrer eigenen Lizenz. Sie sind nicht Teil der App.
