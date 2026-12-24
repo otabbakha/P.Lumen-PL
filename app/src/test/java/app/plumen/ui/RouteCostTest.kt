@@ -57,9 +57,11 @@ class RouteCostTest {
 
     @Test fun arrivingWithMoreTakesNothingOff() {
         assertEquals(RouteCost(12.0, 12.0, 0.0), RouteCost.of(12.3, -4.0))
-        val p = start(200.0, input.copy(startSoc = 16.0)).withStations(listOf(station(2.0)))
-        assertTrue(p.plan.arriveSoc < 80)
-        assertEquals(p.plan.stops.sumOf { it.cost }, p.cost!!.stops, 0.5)
+        // Starts with 16 %, charges at once and arrives with 20 %.
+        val p = start(150.0, input.copy(startSoc = 16.0)).withStations(listOf(station(2.0)))
+        assertEquals(20.0, p.plan.arriveSoc, 0.01)
+        assertEquals(0.0, p.cost!!.battery, 0.0)
+        assertEquals(p.plan.stops.sumOf { it.cost }, p.cost!!.total, 0.5)
     }
 
     @Test fun theShownPartsAlwaysMakeTheShownSum() {

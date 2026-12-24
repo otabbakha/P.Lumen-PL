@@ -119,6 +119,8 @@ internal class RouteStore(private val file: java.io.File) {
     @Synchronized fun save(route: SavedRoute) {
         val part = java.io.File(file.path + ".part")
         part.writeText(app.plumen.core.AppJson.encodeToString(SavedRoute.serializer(), route))
+        // The day counts from the planning, also after a stop was opened.
+        part.setLastModified(route.at * 1000)
         if (!part.renameTo(file)) part.delete()
     }
 
