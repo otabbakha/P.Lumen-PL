@@ -689,7 +689,7 @@ FR = {
 'route_plan': "Planifier l'itinéraire",
 'route_distance': 'Distance',
 'route_incl_charging': 'avec arrêts',
-'route_drive_time': 'Temps de conduite',
+'route_drive_time': 'Conduite',
 'route_on_arrival': "À l'arrivée",
 'route_stops': 'Arrêts recharge',
 'route_preferred': 'Préféré',

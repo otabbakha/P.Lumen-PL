@@ -689,7 +689,7 @@
     <string name="route_plan">Planifier l\'itinéraire</string>
     <string name="route_distance">Distance</string>
     <string name="route_incl_charging">avec arrêts</string>
-    <string name="route_drive_time">Temps de conduite</string>
+    <string name="route_drive_time">Conduite</string>
     <string name="route_on_arrival">À l\'arrivée</string>
     <string name="route_stops">Arrêts recharge</string>
     <string name="route_preferred">Préféré</string>
