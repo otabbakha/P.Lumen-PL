@@ -3,9 +3,11 @@ package app.plumen.route
 import app.plumen.car.Charger
 
 /** A fast charger near the route: where along it (km from the start) and the extra way there and back (km). */
+@kotlinx.serialization.Serializable
 data class Candidate(val charger: Charger, val alongKm: Double, val detourKm: Double)
 
 /** One charging stop: where, level on arrival and when leaving (%), charging time, energy and cost. */
+@kotlinx.serialization.Serializable
 data class Stop(
     val at: Candidate,
     val arriveSoc: Double,
@@ -22,6 +24,7 @@ data class Stop(
  * way; [stops] then holds the stops up to there and [arriveSoc] the level after the last of them,
  * not at the destination.
  */
+@kotlinx.serialization.Serializable
 data class TripPlan(
     val road: Road,
     val stops: List<Stop>,
@@ -33,6 +36,7 @@ data class TripPlan(
 )
 
 /** Car and wishes for planning: levels in %, pack size in kWh, own consumption in kWh/100 km, DC price in €/kWh. */
+@kotlinx.serialization.Serializable
 data class PlanInput(
     val startSoc: Double,
     val minArriveSoc: Int,
@@ -43,6 +47,8 @@ data class PlanInput(
     val preferred: Set<String> = emptySet(),
     /** The energy along the route with hills, wind and temperature; null: [consumption] all the way. */
     val energy: RouteEnergy? = null,
+    /** Average price at home, for what comes out of the battery; null: no costs are shown. */
+    val homePrice: Double? = null,
 )
 
 /**

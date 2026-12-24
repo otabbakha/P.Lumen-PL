@@ -9,6 +9,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -84,17 +85,19 @@ class TmpShotTest {
         v.dispatchTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, x * d, y * d, 0)); v.dispatchTouchEvent(MotionEvent.obtain(t, t + 40, MotionEvent.ACTION_UP, x * d, y * d, 0))
     }
     @Composable private fun with(s: AppSettings, c: @Composable (AppSettings, ((AppSettings) -> AppSettings) -> Unit) -> Unit) { var now by remember { mutableStateOf(s) }; c(now) { now = it(now) } }
+    private val vm by lazy { app.plumen.ui.MainViewModel(org.robolectric.RuntimeEnvironment.getApplication()).also { v -> v.update { it.copy(setupDone = true, termsAccepted = 11, evccOn = false) } } }
     private fun words(l: String, m: ThemeMode) {
-        shot("${l}_car", m) { androidx.compose.foundation.layout.Column(Modifier.padding(12.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(16.dp)) {
-            NoCarCard(app.plumen.domain.CarLookup.Problem.FAILED, "Peugeot", true, {}) {}
-            NoCarCard(app.plumen.domain.CarLookup.Problem.NONE, "Opel", false, {}) {}
-        } }
-        shot("${l}_sign", m) { SignInPage(app.plumen.ui.SignInUi(error = app.plumen.ui.SignInError.NO_CAR), null, "MyOpel", "Opel", {}, {}, {}, {}, {}, {}) }
+        val pages = listOf(null, SettingsPage.PRICES, SettingsPage.MAP, SettingsPage.ANDROID_AUTO, SettingsPage.NOTIFICATIONS, SettingsPage.APP, SettingsPage.SECURITY, SettingsPage.ABOUT, SettingsPage.ADVANCED, SettingsPage.VEHICLE)
+        pages.forEach { g -> shot("${l}_${g?.name ?: "MENU"}", m) { SettingsScreen(vm, g, true, kotlinx.coroutines.flow.emptyFlow<Unit>()) {} } }
+        shot("${l}_ASK", m) { Column(Modifier.padding(20.dp)) { RunSetup({}) {} } }
     }
-    @Test @Config(application = android.app.Application::class, sdk = [34], qualifiers = "en-w390dp-h844dp-xhdpi") fun all() {
-        words("en", ThemeMode.DARK)
-        org.robolectric.RuntimeEnvironment.setQualifiers("de-w390dp-h844dp-xhdpi"); words("de", ThemeMode.LIGHT)
-        org.robolectric.RuntimeEnvironment.setQualifiers("fr-w360dp-h780dp-xhdpi"); words("fr", ThemeMode.DARK); done("all")
+    @Test @Config(application = app.plumen.PLumenApp::class, sdk = [34], qualifiers = "en-w390dp-h1500dp-xhdpi") fun all() {
+        try {
+            words("en", ThemeMode.DARK)
+            org.robolectric.RuntimeEnvironment.setQualifiers("de-w390dp-h1500dp-xhdpi"); words("de", ThemeMode.LIGHT)
+            org.robolectric.RuntimeEnvironment.setQualifiers("fr-w360dp-h1500dp-xhdpi"); words("fr", ThemeMode.DARK)
+        } catch (e: Throwable) { val w = java.io.StringWriter(); e.printStackTrace(java.io.PrintWriter(w)); println(w); all += "ERR|" + w.toString().take(1500).replace("\n", " ~ ") }
+        done("all")
     }
     private fun done(n: String) { File("build/reports/shots").mkdirs(); File("build/reports/shots/$n.txt").writeText(all.joinToString("\n")); fail("pictures ready") }
     private companion object { const val TX = 314f; const val TY = 357f }

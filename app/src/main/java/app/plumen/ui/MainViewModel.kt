@@ -1074,6 +1074,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
 
+    /** "Keep it on": no hint about this climate program for a week. Nothing is sent to the car. */
+    fun keepClimateOn(key: String) = viewModelScope.launch(Dispatchers.IO) {
+        repo.keepClimateOn(key)
+        say(R.string.climate_hint_kept)
+    }
+
     fun refreshWeather() = viewModelScope.launch(Dispatchers.IO) { runCatching { repo.refreshWeather(force = true) } }
 
     suspend fun searchPlaces(query: String): List<app.plumen.weather.Place> = withContext(Dispatchers.IO) {
@@ -1211,7 +1217,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             viewModelScope.launch { repo.chargingSettingsChanged(limit = before.chargeLimit != after.chargeLimit) }
     }
 
-    /** Home, Work and own places for the map (Settings › Map › My places). */
+    /** Home, Work and own places for the map (Settings › Navigation and map › My places). */
     val places: StateFlow<List<app.plumen.domain.MyPlace>> = repo.places
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 

@@ -254,7 +254,7 @@ class ChargersScreen(ctx: CarContext) : Screen(ctx) {
         return b.setItemList(items.build()).build()
     }
 
-    /** Hands the place to the chosen navigation app (Settings › Android Auto), else to the car's default. */
+    /** Hands the place to the chosen navigation app (Settings › Navigation and map), else to the car's default. */
     private fun navigate(ch: Charger) {
         val uri = Uri.parse("geo:${ch.lat},${ch.lon}?q=${ch.lat},${ch.lon}(${Uri.encode(ch.name.ifEmpty { carContext.getString(R.string.charger_unnamed) })})")
         val pkg = repo.settings.value.navApp
