@@ -15,12 +15,14 @@ OUT/index.json   per country the date, the number of stations and the squares of
 A country that no server answers for, or whose answer is suspiciously small, keeps its file from the
 --old directory. What is finished is kept in the --part directory: when the servers are busy and the
 time (--minutes) runs out, the next run goes on there and asks only for the rest.
+So does one that cannot reach the server at all: GitHub gives the next one another address.
 """
-import gzip, json, math, os, re, shutil, socket, sys, time, urllib.parse, urllib.request
+import gzip, json, math, os, re, shutil, socket, sys, time, urllib.error, urllib.parse, urllib.request
 
 COUNTRIES = ("AD AL AT BA BE BG CH CY CZ DE DK EE ES FI FR GB GR HR HU IE IS IT LI LT LU LV MC MD ME MK MT "
              "NL NO PL PT RO RS SE SI SK SM TR UA XK").split()
-SERVERS = ["https://overpass-api.de/api/interpreter", "https://overpass.private.coffee/api/interpreter"]
+# Only the main server: another one left out one station in six (Hungary, 24 December 2026).
+SERVER = "https://overpass-api.de/api/interpreter"
 AGENT = "P.Lumen charger files (+https://github.com/otabbakha/P.Lumen-PL)"
 CELL = 2  # squares per degree
 VERSION = 1
@@ -31,7 +33,11 @@ _connect = socket.create_connection
 
 
 def connect(address, timeout=None, *args, **kw):
-    s = _connect(address, CONNECT, *args, **kw)
+    try:
+        s = _connect(address, CONNECT, *args, all_errors=True, **kw)
+    except ExceptionGroup as e:
+        # Every address with its own error, not only the last one.
+        raise OSError("; ".join(map(str, e.exceptions))) from None
     s.settimeout(timeout)
     return s
 
@@ -39,10 +45,10 @@ def connect(address, timeout=None, *args, **kw):
 socket.create_connection = connect
 
 
-def ask(cc, url):
-    """All stations of a country from one server; throws when there is no usable answer."""
+def ask(cc):
+    """All stations of a country; throws when there is no usable answer."""
     q = f'[out:json][timeout:180];area["ISO3166-1"="{cc}"]["admin_level"="2"]->.a;nwr["amenity"="charging_station"](area.a);out center tags;'
-    req = urllib.request.Request(url, urllib.parse.urlencode({"data": q}).encode(), {"User-Agent": AGENT})
+    req = urllib.request.Request(SERVER, urllib.parse.urlencode({"data": q}).encode(), {"User-Agent": AGENT})
     with urllib.request.urlopen(req, timeout=240) as r:
         d = json.load(r)
     if d.get("remark"):
@@ -103,9 +109,9 @@ def load(path):
         return json.load(f).get("countries", {})
 
 
-def fetch(cc, url, was, part, done):
+def fetch(cc, was, part, done):
     """One country into the directory [part], and its entry into [done]."""
-    rows = sorted(filter(None, map(station, ask(cc, url))))
+    rows = sorted(filter(None, map(station, ask(cc))))
     if was and len(rows) < was["stations"] * 0.8:
         raise RuntimeError(f"only {len(rows)} stations, {was['stations']} before")
     data = "".join("\t".join(map(str, r)) + "\n" for r in rows).encode()
@@ -132,22 +138,26 @@ def main(args):
     done = {cc: e for cc, e in load(f"{part}/index.json").items() if e["date"] > oldest and os.path.exists(f"{part}/{cc}.tsv.gz")}
     if done:
         print("From the last run:", *done, flush=True)
-    # Everybody once, then again those without an answer, on the other server: one that is stuck does not hold up the rest.
+    # Everybody once, then again those without an answer, later: one that is stuck does not hold up the rest.
     rest = [cc for cc in wanted if cc not in done]
-    turn = 0
+    turn = unreachable = 0
     while rest and turn < 8 and time.time() < until:
         if turn:
             time.sleep(min(60 * turn, max(0, until - time.time())))
         again = []
         for n, cc in enumerate(rest):
+            if unreachable >= 3:
+                until = 0
             if time.time() >= until:
                 again += rest[n:]
                 break
-            url = SERVERS[turn % len(SERVERS)]
             try:
-                fetch(cc, url, before.get(cc), part, done)
+                fetch(cc, before.get(cc), part, done)
+                unreachable = 0
             except Exception as e:
-                print(f"  {cc}: {urllib.parse.urlparse(url).hostname}: {type(e).__name__} {e}", flush=True)
+                # HTTPError is an answer of the server, a plain URLError is none.
+                unreachable = unreachable + 1 if type(e) is urllib.error.URLError else 0
+                print(f"  {cc}: {type(e).__name__} {e}", flush=True)
                 again.append(cc)
             time.sleep(5)
         rest = again

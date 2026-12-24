@@ -2,12 +2,12 @@ name: Charging stations
 
 # Once a week: the charging stations of each country from OpenStreetMap, as small files on the branch
 # "chargers" (only the newest state, no history). The app downloads the file of its own country.
-# It looks every day, but asks only when the files are six days old: a run that the busy servers
-# broke off goes on the next day with the countries still missing.
+# It looks three times a day, but asks only when the files are six days old: a run that was broken
+# off, or could not reach the server, goes on later with the countries still missing.
 # On another branch it is only tried out, nothing is published.
 on:
   schedule:
-    - cron: "17 3 * * *"
+    - cron: "17 3,9,15 * * *"
   workflow_dispatch:
   push:
     branches: ["main", "feature/**"]
