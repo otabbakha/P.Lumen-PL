@@ -18,6 +18,7 @@
     <string name="state_parked">Stationnée</string>
     <string name="not_plugged">Non branchée</string>
     <string name="updating">Mise à jour…</string>
+    <string name="time_ago">il y a %1$s</string>
     <string name="updated_ago">mis à jour %1$s</string>
     <string name="vehicle_image">Image du véhicule</string>
     <string name="range">Autonomie</string>
