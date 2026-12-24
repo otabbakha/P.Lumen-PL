@@ -73,6 +73,9 @@ class RemoteControl(
         api.requestSmsCode()
     }
 
+    /** Stellantis has no customer number for the account: without one there is no remote control. */
+    class NoCustomerException : IllegalStateException("No customer number for this account")
+
     /**
      * A new set-up needs a one-time code for its first access. Without one left today it would only
      * replace an access that may still work.
@@ -184,7 +187,7 @@ class RemoteControl(
     // ---------------------------------------------------------------- internals
 
     private suspend fun fetchCustomerId(): String =
-        api.customerId()?.takeIf { it.isNotBlank() } ?: throw IllegalStateException("No customer number for this account")
+        api.customerId()?.takeIf { it.isNotBlank() } ?: throw NoCustomerException()
 
     private suspend fun exchange(cmd: Command, status: VehicleStatus?, vin: String, customer: String, background: Boolean, note: (ReportStep, String?) -> Unit): CommandResult =
         CommandExchange(

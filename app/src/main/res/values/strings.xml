@@ -1005,6 +1005,7 @@
     <string name="sms_again_in">Request again in %1$s</string>
     <string name="sms_failed">Failed. %1$s</string>
     <string name="sms_refused">Stellantis refused the request.</string>
+    <string name="sms_no_customer">Stellantis has no customer number for this account.</string>
     <string name="setup_activating">Activating…</string>
     <string name="setup_checking">Checking the connection…</string>
     <string name="setup_works">Remote control works</string>
@@ -1024,6 +1025,7 @@
     <string name="cmd_last_failed">Last command failed</string>
     <string name="log_remote_check_failed">Remote control setup failed</string>
     <string name="log_sms_requested">SMS code requested</string>
+    <string name="log_sms_failed">SMS code refused or not requested</string>
     <string name="setup_blocked">Too many wrong PINs. Request a new SMS code and try again.</string>
     <string name="setup_locked">Stellantis has locked remote control for your account. Remove the registered smartphones in your car brand\'s app, then try again.</string>
     <string name="setup_other">Stellantis refused the activation.</string>

@@ -1004,6 +1004,7 @@
     <string name="sms_again_in">Redemander dans %1$s</string>
     <string name="sms_failed">Échec. %1$s</string>
     <string name="sms_refused">Stellantis a refusé la demande.</string>
+    <string name="sms_no_customer">Stellantis n\'a pas de numéro client pour ce compte.</string>
     <string name="setup_activating">Activation…</string>
     <string name="setup_checking">Vérification de la connexion…</string>
     <string name="setup_works">Le contrôle à distance fonctionne</string>
@@ -1023,6 +1024,7 @@
     <string name="cmd_last_failed">Échec de la dernière commande</string>
     <string name="log_remote_check_failed">Échec de la configuration du contrôle à distance</string>
     <string name="log_sms_requested">Code SMS demandé</string>
+    <string name="log_sms_failed">Code SMS refusé ou non demandé</string>
     <string name="setup_blocked">Trop de codes PIN incorrects. Demandez un nouveau code SMS et réessayez.</string>
     <string name="setup_locked">Stellantis a bloqué le contrôle à distance pour votre compte. Supprimez les smartphones enregistrés dans l\'application de votre marque, puis réessayez.</string>
     <string name="setup_other">Stellantis a refusé l\'activation.</string>

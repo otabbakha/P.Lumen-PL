@@ -1004,6 +1004,7 @@
     <string name="sms_again_in">Erneut anfordern in %1$s</string>
     <string name="sms_failed">Fehlgeschlagen. %1$s</string>
     <string name="sms_refused">Stellantis hat die Anfrage abgelehnt.</string>
+    <string name="sms_no_customer">Stellantis hat zu diesem Konto keine Kundennummer.</string>
     <string name="setup_activating">Wird aktiviert …</string>
     <string name="setup_checking">Verbindung wird geprüft …</string>
     <string name="setup_works">Fernsteuerung funktioniert</string>
@@ -1023,6 +1024,7 @@
     <string name="cmd_last_failed">Letzter Befehl fehlgeschlagen</string>
     <string name="log_remote_check_failed">Einrichtung der Fernsteuerung fehlgeschlagen</string>
     <string name="log_sms_requested">SMS-Code angefordert</string>
+    <string name="log_sms_failed">SMS-Code abgelehnt oder nicht angefordert</string>
     <string name="setup_blocked">Zu oft eine falsche PIN. Fordere einen neuen SMS-Code an und versuche es noch einmal.</string>
     <string name="setup_locked">Stellantis hat die Fernsteuerung für dein Konto gesperrt. Entferne in der App deiner Automarke die registrierten Smartphones und versuche es dann noch einmal.</string>
     <string name="setup_other">Stellantis hat die Aktivierung abgelehnt.</string>

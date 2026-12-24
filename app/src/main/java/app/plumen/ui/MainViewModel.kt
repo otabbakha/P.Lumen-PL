@@ -59,6 +59,13 @@ import java.io.File
 /** One-off message shown as a snackbar. */
 data class UiMessage(@StringRes val res: Int, val arg: String? = null, val arg2: String? = null, val more: List<String> = emptyList(), val id: Long = System.nanoTime())
 
+/** Which of the two requests before the SMS failed: for the customer number or for the SMS itself. */
+internal fun smsStep(e: Exception): String = when ((e as? app.plumen.api.ApiException)?.message?.substringBefore(' ')) {
+    "customer" -> " · customer number"
+    "sms" -> " · SMS"
+    else -> ""
+}
+
 /** Trips from a file, from picking it to adding them. */
 sealed interface FileUi {
     data object Reading : FileUi
@@ -790,6 +797,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             appendLine("Vehicle: ${vehicles.value.firstOrNull { it.id == st.selectedVehicleId }?.label ?: "–"} · ${s?.powertrain ?: "–"}")
             appendLine("Data: soc=${s?.soc != null} range=${s?.rangeTotalKm != null} odo=${s?.odometerKm != null} doors=${s?.doorsLocked != null} 12V=${s?.battery12v ?: "–"}${if (s?.low12v == true) " (low)" else ""} soh=${s?.soh?.toInt() ?: "–"}${if (s?.sohByResistance == true) " (by resistance)" else ""}")
             appendLine("Remote: ${remote.value.block} · unsupported: ${st.unsupported.joinToString().ifEmpty { "–" }} · codes today: ${repo.remote.codesToday} · small packets: ${repo.remote.smallPackets ?: "–"} · set-up: ${repo.remote.setupSummary ?: "–"} · last one-time access: ${repo.remote.lastCode ?: "–"}")
+            appendLine("Last SMS request: ${runCatching { kotlinx.coroutines.runBlocking { repo.kv("sms_request") } }.getOrNull() ?: "–"}")
             appendLine("Last command: ${last?.substringAfter(';') ?: "–"}")
             val exempt = plumen.getSystemService(android.os.PowerManager::class.java)?.isIgnoringBatteryOptimizations(plumen.packageName)
             appendLine("Background: battery optimisation ${if (exempt == true) "off" else "on"} · exact alarms ${if (app.plumen.sync.ChargeAlarm.exact(plumen)) "yes" else "no"} · limit ${st.chargeLimit} % · delayed charging ${st.delayedStart ?: "–"}${if (repo.limitHold.value != null) " (held)" else ""}")
@@ -1077,7 +1085,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         is app.plumen.api.AuthExpiredException -> R.string.remote_need_login
         is app.plumen.remote.CodeLimitException -> R.string.setup_no_codes
         is java.io.IOException -> R.string.cmd_err_connection
+        is app.plumen.remote.RemoteControl.NoCustomerException -> R.string.sms_no_customer
         else -> R.string.sms_refused
+    }
+
+    /** For the problem report, in English: when the last SMS was asked for and how that went. No number, no code. */
+    private suspend fun noteSms(e: Exception?) {
+        if (e != null) AppLog.add(LogEvent.SMS_FAILED, AppLog.reason(e) + smsStep(e))
+        val at = java.time.LocalDateTime.now().withNano(0).toString().replace('T', ' ')
+        runCatching { withContext(Dispatchers.IO) { repo.putKv("sms_request", "$at · " + if (e == null) "accepted" else ((e as? app.plumen.api.ApiException)?.short ?: e.javaClass.simpleName) + smsStep(e)) } }
     }
 
     fun requestSms() {
@@ -1087,10 +1103,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             _sms.value = try {
                 withContext(Dispatchers.IO) { repo.remote.requestSms() }
                 AppLog.add(LogEvent.SMS_REQUESTED)
+                noteSms(null)
                 SmsUi(okAt = android.os.SystemClock.elapsedRealtime())
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
-            } catch (e: Exception) { SmsUi(error = reason(e)) }
+            } catch (e: Exception) { noteSms(e); SmsUi(error = reason(e)) }
         }
     }
 
@@ -1117,6 +1134,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     app.plumen.remote.AuthenticatorRejectedException.Reason.OTHER -> R.string.setup_other
                 })
             } catch (e: Exception) {
+                AppLog.add(LogEvent.REMOTE_CHECK_FAILED, AppLog.reason(e))
                 _setup.value = SetupUi(SetupPhase.FAILED, reason(e))
             } finally { updateRemoteInfo() }
         }
