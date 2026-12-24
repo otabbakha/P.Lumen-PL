@@ -54,7 +54,6 @@ import app.plumen.db.TripCategory
 import app.plumen.domain.Stats
 import app.plumen.domain.TripGroup
 import app.plumen.domain.TripMonths
-import app.plumen.export.Exporter
 import app.plumen.ui.Card
 import app.plumen.ui.Chip
 import app.plumen.ui.Divider
@@ -110,6 +109,12 @@ fun TripsScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.fl
     val sheetWeeks = remember { mutableStateMapOf<YearMonth, LocalDate>() }
     val folds = remember { mutableStateMapOf<LocalDate, Boolean>() }
     var open by remember { mutableStateOf<OpenDay?>(null) }
+    val vehicles by vm.vehicles.collectAsStateWithLifecycle()
+    val car = remember(vehicles, settings.selectedVehicleId, settings.brandId) {
+        val brand = app.plumen.api.Brands.all.firstOrNull { it.id == settings.brandId }?.label.orEmpty()
+        val model = vehicles.firstOrNull { it.id == settings.selectedVehicleId }?.label.orEmpty()
+        if (model.contains(brand, ignoreCase = true)) model else "$brand $model".trim()
+    }
     var menu by remember { mutableStateOf(false) }
     var all by remember { mutableStateOf(false) }
     var sheetMonth by remember { mutableStateOf<YearMonth?>(null) }
@@ -162,7 +167,7 @@ fun TripsScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.fl
         DayPlanPage(vm, shown, ofDay, context, places, openRaw = { open = null; sheetMonth = null; all = false; openSettings(SettingsPage.RAW) }) { open = null }
     }
 
-    if (menu) FilterSheet(filter, groups, today, onFilter = { filter = it }) { menu = false }
+    if (menu) FilterSheet(filter, groups, context, places, car, onFilter = { filter = it }) { menu = false }
     // Out of the way while a day is open, and back with it.
     if (open == null && all && months.isNotEmpty()) AllTripsSheet(months, context, onMonth = { sheetMonth = it }) { all = false }
     sheetMonth?.let { m ->
@@ -280,34 +285,6 @@ private fun MonthWeeks(
                 (fadeOut(tween(250)) + slideOutHorizontally(glide) { -side * it / 24 }) using SizeTransform(clip = false) { _, _ -> tween(250, easing = FastOutSlowInEasing) }
         },
     ) { w -> WeekBody(w, month, context, actions) }
-}
-
-/** Which trips are shown, and an export of exactly these. */
-@Composable
-private fun FilterSheet(filter: TripCategory?, groups: List<TripGroup>, today: LocalDate, onFilter: (TripCategory?) -> Unit, onDismiss: () -> Unit) {
-    val ctx = LocalContext.current
-    var span by rememberSaveable { mutableStateOf(0) }
-    val out = when (span) {
-        0 -> groups.filter { YearMonth.from(TripMonths.day(it)) == YearMonth.from(today) }
-        1 -> groups.filter { TripMonths.day(it).year == today.year }
-        else -> groups
-    }
-    Sheet(stringResource(R.string.filter_export), onDismiss) {
-        SectionLabel(stringResource(R.string.show))
-        ChipFlow {
-            Chip(stringResource(R.string.all), filter == null) { onFilter(null) }
-            TripCategory.entries.forEach { c -> Chip(categoryLabel(c), filter == c, dot = categoryColor(c)) { onFilter(c) } }
-        }
-        Spacer(Modifier.height(14.dp))
-        SectionLabel(stringResource(R.string.export_shown))
-        ChipFlow { listOf(R.string.this_month, R.string.this_year, R.string.all).forEachIndexed { i, t -> Chip(stringResource(t), span == i) { span = i } } }
-        Spacer(Modifier.height(8.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            PButton("PDF", Modifier.weight(1f), icon = Ic.download, enabled = out.isNotEmpty()) { Exporter.pdf(ctx, out) }
-            PButton("CSV", Modifier.weight(1f), icon = Ic.download, enabled = out.isNotEmpty()) { Exporter.csv(ctx, out) }
-        }
-        Txt(tripsText(out.size), size = 12, color = P.c.dim, modifier = Modifier.padding(start = 4.dp, top = 8.dp))
-    }
 }
 
 /**
