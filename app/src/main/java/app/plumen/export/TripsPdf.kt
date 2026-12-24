@@ -179,7 +179,7 @@ internal class TripsPdf(
             }
         }
         op { c -> c.drawLine(MARGIN, base, WIDTH - MARGIN, base, line(INK, 1f)) }
-        y = base + 20
+        y = base + 32
     }
 
     // ---------------- trips ----------------
