@@ -729,7 +729,7 @@ private fun ProgramsEditor(saved: List<ClimateProgram>, ready: Boolean, busy: Bo
     val p = P.c
     val ctx = LocalContext.current
     var edit by remember(saved) { mutableStateOf(saved) }
-    val dayNames = remember { java.time.DayOfWeek.entries.map { it.getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.getDefault()).take(2) } }
+    val dayNames = remember { java.time.DayOfWeek.entries.map { it.getDisplayName(java.time.format.TextStyle.SHORT, app.plumen.core.wordLocale()).take(2) } }
     fun set(i: Int, f: (ClimateProgram) -> ClimateProgram) { edit = edit.map { if (it.slot == i) f(it) else it } }
     var picking by remember { mutableStateOf<ClimateProgram?>(null) }
     fun pickTime(pr: ClimateProgram) { picking = pr }
