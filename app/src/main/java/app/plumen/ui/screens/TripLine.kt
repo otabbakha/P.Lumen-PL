@@ -71,7 +71,8 @@ internal fun rememberNames(points: List<DayPlan.Point?>, places: List<MyPlace>):
 internal fun TripLine(g: TripGroup, places: List<MyPlace>, history: List<Trip>, modifier: Modifier = Modifier) {
     val p = P.c
     val stations = remember(g) { DayPlan.stations(g) }
-    val names = rememberNames(stations, places)
+    val written = remember(g) { DayPlan.addresses(g) }
+    val names = rememberNames(stations, places).mapIndexed { i, n -> n ?: written[i].takeIf { stations[i] == null } }
     val chain = g.count > 1
     // On a very short trip the consumption says nothing.
     val cons = if (g.distanceKm < 2) null

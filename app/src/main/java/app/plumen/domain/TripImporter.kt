@@ -44,6 +44,8 @@ data class ImportResult(val seen: Int, val added: Int, val skipped: Map<String, 
  * duration take start and end from the history. Two trips one after the other are never the same
  * trip, however short the pause.
  *
+ * Trips from a file ([TripFile]) do not count as saved: they go once the history has the same way.
+ *
  * Every trip is saved as soon as the history has it, also while it is still running: with each
  * later answer the saved trip grows ([hasGrown], [isPartOf]), it is not added again.
  *
@@ -60,7 +62,9 @@ class TripImporter(private val trips: TripDao, private val page: suspend (vehicl
         vehicleId: String, sinceEpoch: Long, kwhFactor: Double, fillAll: Boolean = false, now: Long = System.currentTimeMillis() / 1000,
         keepBefore: Long = Long.MIN_VALUE, onRaw: (JsonElement) -> Unit = {},
     ): ImportResult {
-        val existing = trips.since(vehicleId, sinceEpoch - 86400).toMutableList()
+        // Trips from a file are only compared at the end: what the history has takes their place.
+        val (files, saved) = trips.since(vehicleId, sinceEpoch - 86400).partition { it.source == TripFile.SOURCE }
+        val existing = saved.toMutableList()
         val skipped = mutableMapOf<String, Int>()
         val fix = mutableMapOf<Long, LongArray>()
         var seen = 0
@@ -135,6 +139,9 @@ class TripImporter(private val trips: TripDao, private val page: suspend (vehicl
                 fixed++
             }
         }
+        val fromFile = TripFile.replaced(files, existing)
+        fromFile.update.forEach { u -> trips.update(trips.byIds(listOf(u.id)).first().copy(category = u.category)) }
+        if (fromFile.delete.isNotEmpty()) fromFile.delete.map { it.id }.chunked(500).forEach { trips.deleteByIds(it) }
         val delivery = listOfNotNull(
             reader.firstPage?.let { "first answer: $it" }, "${reader.requests} requests", "divided ${reader.divided} times".takeIf { reader.divided > 0 }, "not complete".takeIf { !complete },
         ).joinToString(", ")
@@ -276,7 +283,7 @@ class TripImporter(private val trips: TripDao, private val page: suspend (vehicl
 
         /** A saved trip that still lacks its energy use (or positions) and is long enough to have one. */
         fun hasGaps(t: Trip): Boolean =
-            t.distanceKm >= MIN_FILL_KM && (((t.kwh == null || t.kwhEstimated) && t.fuelL == null) || t.startLat == null || t.endLat == null)
+            t.source != TripFile.SOURCE && t.distanceKm >= MIN_FILL_KM && (((t.kwh == null || t.kwhEstimated) && t.fuelL == null) || t.startLat == null || t.endLat == null)
 
         /**
          * [saved] with the gaps that [fresh] can fill: energy use and positions, only where [saved]

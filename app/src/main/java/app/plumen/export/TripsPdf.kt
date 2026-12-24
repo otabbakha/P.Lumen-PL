@@ -147,6 +147,13 @@ internal class TripsPdf(
             }
         }
         y += 44 + 18
+        val n = r.stats.withoutUse
+        if (n > 0) {
+            val note = if (n == 1) ctx.getString(R.string.no_use_one) else ctx.getString(R.string.no_use_n, n)
+            val base = y - 5
+            op { c -> c.drawText(note, MARGIN, base, small) }
+            y += 10
+        }
     }
 
     private fun bars() {

@@ -36,6 +36,8 @@ object TripEnds {
     }
 
     private fun end(t: Trip, next: Trip?, parked: Parked?): Pair<Source, Trip> {
+        // From a file: there are addresses, but no positions.
+        if (t.source == TripFile.SOURCE) return Source.UNKNOWN to t
         val from = point(t.startLat, t.startLon)
         val to = point(t.endLat, t.endLon)
         val copied = from != null && to != null && metres(from, to) <= COPY_M

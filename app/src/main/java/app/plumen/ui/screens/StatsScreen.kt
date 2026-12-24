@@ -217,6 +217,7 @@ fun StatsScreen(vm: MainViewModel, again: kotlinx.coroutines.flow.Flow<*>) {
                 Spacer(Modifier.height(14.dp))
                 CategoryBar(st.byCategory)
             }
+            WithoutUse(st.withoutUse)
             Spacer(Modifier.height(14.dp))
             FoldButton(stringResource(if (more) R.string.less else R.string.more), more) { more = !more }
             Unfold(more) {
