@@ -32,14 +32,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.isSpecified
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.plumen.R
@@ -60,8 +63,7 @@ import coil.compose.AsyncImagePainter
 import coil.compose.rememberAsyncImagePainter
 import coil.request.CachePolicy
 import coil.request.ImageRequest
-import coil.size.Dimension
-import coil.size.Size
+import coil.size.Scale
 
 /** A newer version: what matters most, everything on request, and the install button. */
 @Composable
@@ -69,7 +71,7 @@ internal fun UpdateCard(r: AppRelease, progress: Float?, onInstall: () -> Unit) 
     val p = P.c
     val notes = remember(r.notes) { ReleaseNotes.parse(r.notes) }
     var all by rememberSaveable(r.version) { mutableStateOf(false) }
-    Card(Modifier.border(1.5.dp, p.gold, RoundedCornerShape(18.dp))) {
+    Card(Modifier.border(1.5.dp, p.gold, RoundedCornerShape(18.dp)), padding = 16.dp) {
         Txt(stringResource(R.string.update_available).uppercase(), size = 11, color = p.gold, weight = FontWeight.SemiBold, letter = 1f)
         Spacer(Modifier.height(6.dp))
         Row(verticalAlignment = Alignment.Bottom) {
@@ -142,7 +144,7 @@ private fun InstallButton(progress: Float?, onInstall: () -> Unit) {
 @Composable
 private fun NotePoint(text: String) {
     // As high as the first line, so the dot stays beside it with a large system font too.
-    val line = with(androidx.compose.ui.platform.LocalDensity.current) { 20.sp.toDp() }
+    val line = with(LocalDensity.current) { 20.sp.toDp() }
     Row(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
         Box(Modifier.width(16.dp).height(line), contentAlignment = Alignment.CenterStart) {
             Box(Modifier.padding(start = 2.dp).size(5.dp).background(P.c.gold, CircleShape))
@@ -155,17 +157,24 @@ private fun NotePoint(text: String) {
 private fun NoteText(text: String, color: Color, modifier: Modifier = Modifier) =
     Text(text, modifier = modifier, color = color, fontSize = 14.sp, lineHeight = 20.sp, letterSpacing = 0.sp)
 
-/** Takes no room until it is loaded, and none at all without network. Not stored, so the car pictures keep their space. */
+/**
+ * Takes no room until it is loaded, and none at all without network. A picture of a phone screen is much
+ * higher than the sheet, so the height has a limit. Not stored, so the car pictures keep their space.
+ */
 @Composable
-private fun NotePicture(b: NoteBlock.Picture) = BoxWithConstraints(Modifier.fillMaxWidth()) {
+private fun NotePicture(b: NoteBlock.Picture) = BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
     val ctx = LocalContext.current
     val width = constraints.maxWidth
-    val request = remember(b.url, width) {
-        ImageRequest.Builder(ctx).data(b.url).size(Size(width, Dimension.Undefined)).diskCachePolicy(CachePolicy.DISABLED).build()
+    val height = with(LocalDensity.current) { 420.dp.roundToPx() }
+    val request = remember(b.url, width, height) {
+        ImageRequest.Builder(ctx).data(b.url).size(width, height).scale(Scale.FIT).diskCachePolicy(CachePolicy.DISABLED).build()
     }
     val painter = rememberAsyncImagePainter(request)
-    if (painter.state is AsyncImagePainter.State.Success) {
-        Image(painter, b.alt, Modifier.padding(top = 8.dp, bottom = 6.dp).fillMaxWidth().clip(RoundedCornerShape(14.dp)), contentScale = ContentScale.FillWidth)
+    val own = painter.intrinsicSize
+    if (painter.state is AsyncImagePainter.State.Success && own.isSpecified && own.width > 0f && own.height > 0f) {
+        val scale = minOf(width / own.width, height / own.height)
+        val size = with(LocalDensity.current) { DpSize((own.width * scale).toDp(), (own.height * scale).toDp()) }
+        Image(painter, b.alt, Modifier.padding(top = 8.dp, bottom = 6.dp).size(size).clip(RoundedCornerShape(14.dp)), contentScale = ContentScale.FillBounds)
     }
 }
 
