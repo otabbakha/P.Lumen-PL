@@ -46,6 +46,11 @@ object Ic {
     const val CAR_BODY = "M4.8 17H3.2a1 1 0 0 1-1-1v-2.6c0-.6.4-1.1 1-1.2l2.3-.5 2.6-3.2c.4-.5 1-.8 1.6-.8h5.6c.6 0 1.1.3 1.5.7l3 3.3 1.8.5c.6.2 1 .7 1 1.3V16a1 1 0 0 1-1 1h-1.4"
     const val CAR_LINES = "M9.2 17h5.6M8.6 11.7h9.2M13 8.7v3"
     val car = line("car", CAR_BODY, CAR_LINES, circle(7f, 17f, 2f), circle(17f, 17f, 2f)) // SUV side view
+    /** Warning triangle with a car seen from the front, for 44 dp. */
+    val noCar = drawn(
+        "noCar", 44f, "M22 5L41.5 38.5H2.5Z" to 1.8f, "M13.5 31.5v-4l2.2-4.6h12.6l2.2 4.6v4M13.5 28h17M13.5 31.5h17" to 1.8f,
+        circle(17f, 33f, 1.4f) + circle(27f, 33f, 1.4f) to 1.8f,
+    )
     val stats = line("stats", "M4 20V10", "M10 20V4", "M16 20v-7", "M22 20H2")
     val trips = line("trips", circle(6f, 19f, 2f), circle(18f, 5f, 2f), "M8 19h7.5a3.5 3.5 0 0 0 0-7h-7a3.5 3.5 0 0 1 0-7H16") // same as route
     val settings = line("settings", circle(12f, 12f, 3f), "M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z") // gear (Lucide, ISC)

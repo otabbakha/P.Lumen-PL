@@ -20,7 +20,7 @@ data class VehicleInfo(
 class RemoteAnswer(val result: HttpResult, val renewed: Boolean)
 
 /** Read-only Connected Car v4 API plus the endpoints the remote-control setup needs. */
-class StellantisApi(private val auth: StellantisAuth) {
+class StellantisApi(private val auth: StellantisAuth, private val get: suspend (String, Map<String, String>) -> HttpResult = { url, h -> Http.get(url, h) }) {
     private val base = "https://api.groupe-psa.com/connectedcar/v4/user"
     private val cvs = "https://api.groupe-psa.com/applications/cvs/v4"
     private val remoteToken = "https://api.groupe-psa.com/connectedcar/v4/virtualkey/remoteaccess/token"
@@ -42,8 +42,8 @@ class StellantisApi(private val auth: StellantisAuth) {
         val url = if (pathOrUrl.startsWith("http")) pathOrUrl else base + pathOrUrl
         val full = if (pathOrUrl.startsWith("http") && "client_id=" in pathOrUrl) pathOrUrl else withQuery(url, query)
         fun h(m: Map<String, String>) = if (accept != null) m + ("Accept" to accept) else m
-        var r = Http.get(full, h(headers()))
-        if (r.code == 401) r = Http.get(full, h(headers(force = true)))
+        var r = get(full, h(headers()))
+        if (r.code == 401) r = get(full, h(headers(force = true)))
         if (!r.ok) throw ApiException("http ${r.code}", r.code, r.errorNumber)
         return r.json ?: JsonObject(emptyMap())
     }

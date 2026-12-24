@@ -29,6 +29,8 @@ enum class LogEvent(val level: LogLevel, @StringRes val text: Int, val args: Int
     COMMAND_UNDERWAY(LogLevel.JOB, R.string.log_command_underway, 1),
     NOTIFICATION(LogLevel.JOB, R.string.log_notification, 1),
     SMS_REQUESTED(LogLevel.JOB, R.string.log_sms_requested),
+    SIGNED_IN(LogLevel.JOB, R.string.log_signed_in),
+    CARS_READ(LogLevel.JOB, R.string.log_cars_read, 1),
     REMOTE_CHECKED(LogLevel.JOB, R.string.log_remote_checked),
     CHARGES_MATCHED(LogLevel.JOB, R.string.log_charges_matched, 1),
     TRIPS_RECALCULATED(LogLevel.JOB, R.string.log_trips_recalculated, 1),
@@ -37,6 +39,8 @@ enum class LogEvent(val level: LogLevel, @StringRes val text: Int, val args: Int
     CRASH(LogLevel.ERROR, R.string.log_crash, 1),
     FETCH_FAILED(LogLevel.ERROR, R.string.log_fetch_failed),
     TRIPS_FAILED(LogLevel.ERROR, R.string.log_trips_failed),
+    SIGN_IN_FAILED(LogLevel.ERROR, R.string.log_sign_in_failed),
+    CARS_FAILED(LogLevel.ERROR, R.string.log_cars_failed),
     SIGN_IN_EXPIRED(LogLevel.ERROR, R.string.log_sign_in_expired),
     COMMAND_FAILED(LogLevel.ERROR, R.string.log_command_failed, 1),
     SMS_FAILED(LogLevel.ERROR, R.string.log_sms_failed),
@@ -45,6 +49,7 @@ enum class LogEvent(val level: LogLevel, @StringRes val text: Int, val args: Int
 
     TRIP_SKIPPED(LogLevel.WARNING, R.string.log_trip_skipped),
     PART_FAILED(LogLevel.WARNING, R.string.log_part_failed, 1),
+    NO_CAR(LogLevel.WARNING, R.string.log_no_car),
     LIMITED(LogLevel.WARNING, R.string.log_limited),
     HEALTH_DROPPED(LogLevel.WARNING, R.string.log_health_dropped, 1),
     CHARGE_ENERGY(LogLevel.WARNING, R.string.log_charge_energy, 2),
@@ -122,6 +127,9 @@ object AppLog {
     fun read(): List<LogEntry> = runCatching { store?.read(System.currentTimeMillis()) }.getOrNull().orEmpty()
 
     fun command(c: Command) = "@command:${c.name}"
+
+    /** Like [reason], but never with the text of the error: around the sign-in and the cars it could hold account or car data. */
+    fun kind(e: Throwable): String = reason(e).takeIf { "@text:" in it } ?: (e as? app.plumen.api.ApiException)?.short ?: e.javaClass.simpleName
 
     /** The reason of a failed request in words where the app knows it. */
     fun reason(e: Throwable): String {

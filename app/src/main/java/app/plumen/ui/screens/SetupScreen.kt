@@ -277,7 +277,7 @@ private fun SignInStep(vm: MainViewModel, onNext: () -> Unit) {
         if (vm.startSignIn()) runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(vm.repo.auth.authorizeUrl()))) }.onFailure { vm.signInLeft() }
     }
     SignInPage(
-        state, connected = if (ok && !again) vm.repo.auth.account else null, app = vm.repo.auth.chosenBrand.appName,
+        state, connected = if (ok && !again) vm.repo.auth.account else null, app = vm.repo.auth.chosenBrand.appName, carBrand = vm.repo.auth.chosenBrand.label,
         brand = {
             Picker(s.brandId, Brands.all.map { it.id to it.label }) { id -> Brands.byId(id).let { b -> vm.update { it.copy(brandId = b.id, country = b.countryOrDefault(it.country)) } } }
         },
@@ -295,7 +295,7 @@ private fun SignInStep(vm: MainViewModel, onNext: () -> Unit) {
 /** [connected]: the account when there is nothing to do here any more. [app]: name of the brand's app. */
 @Composable
 internal fun SignInPage(
-    state: SignInUi, connected: String?, app: String, brand: @Composable () -> Unit, country: @Composable () -> Unit,
+    state: SignInUi, connected: String?, app: String, carBrand: String, brand: @Composable () -> Unit, country: @Composable () -> Unit,
     onSignIn: () -> Unit, onCode: (String) -> Unit, onNext: () -> Unit, onOther: () -> Unit,
 ) {
     val p = P.c
@@ -316,13 +316,16 @@ internal fun SignInPage(
                 Spacer(Modifier.width(10.dp))
                 Txt(stringResource(if (state.phase == SignInPhase.BROWSER) R.string.st_browser_open else R.string.st_loading_car), size = 14, color = p.muted)
             }
-            state.error?.let { SignInProblem(it, state.brand) }
+            state.error?.let { SignInProblem(it, state.brand, carBrand) }
             PButton(stringResource(when (state.error) {
-                SignInError.OFFLINE, SignInError.NOT_LOADED -> R.string.try_again
+                SignInError.OFFLINE, SignInError.NOT_LOADED, SignInError.NO_CAR -> R.string.try_again
                 SignInError.EXPIRED, SignInError.BRAND -> R.string.st_signin_again
-                SignInError.NO_CAR -> R.string.st_signin_other
                 SignInError.ADDRESS, null -> R.string.st_signin_do
             }), Modifier.fillMaxWidth(), main = true, enabled = !busy, onClick = onSignIn)
+            if (state.error == SignInError.NO_CAR) {
+                Spacer(Modifier.height(8.dp))
+                PButton(stringResource(R.string.st_signin_again), Modifier.fillMaxWidth(), enabled = !busy, onClick = onOther)
+            }
             LinkText(stringResource(R.string.st_not_back)) { paste = !paste }
         },
     ) {
@@ -404,7 +407,7 @@ private fun FlowBox(text: String, icon: ImageVector?, on: Boolean, modifier: Mod
 }
 
 @Composable
-private fun SignInProblem(error: SignInError, brand: String?) {
+private fun SignInProblem(error: SignInError, brand: String?, carBrand: String) {
     val p = P.c
     val shape = RoundedCornerShape(14.dp)
     val (title, text) = when (error) {
@@ -420,7 +423,11 @@ private fun SignInProblem(error: SignInError, brand: String?) {
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Txt(stringResource(title), size = 14, weight = FontWeight.SemiBold)
-            Txt(if (error == SignInError.BRAND) stringResource(text, brand.orEmpty()) else stringResource(text), size = 13, color = p.muted)
+            Txt(
+                when (error) { SignInError.BRAND -> stringResource(text, brand.orEmpty()); SignInError.NO_CAR -> stringResource(text, carBrand); else -> stringResource(text) },
+                size = 13, color = p.muted,
+            )
+            if (error == SignInError.NO_CAR) Txt(stringResource(R.string.st_e_none_other), size = 13, color = p.muted, modifier = Modifier.padding(top = 6.dp))
         }
     }
 }

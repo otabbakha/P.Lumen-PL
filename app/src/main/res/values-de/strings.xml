@@ -1246,15 +1246,20 @@
     <string name="st_loading_car">Willkommen zurück! Die Daten deines Autos werden geholt …</string>
     <string name="st_connected">Du bist angemeldet.</string>
     <string name="st_signin_again">Neu anmelden</string>
-    <string name="st_signin_other">Mit anderem Konto anmelden</string>
     <string name="st_e_offline">Kein Internet</string>
     <string name="st_e_offline_text">Dein Handy ist gerade nicht online. Prüfe WLAN oder mobile Daten und tippe dann auf „Erneut versuchen“.</string>
     <string name="st_e_expired">Die Anmeldung hat zu lange gedauert</string>
     <string name="st_e_expired_text">Kein Problem. Melde dich einfach noch einmal an.</string>
-    <string name="st_e_car">Angemeldet, aber die Daten deines Autos fehlen</string>
-    <string name="st_e_car_text">Die Anmeldung hat geklappt. Nur die Daten deines Autos kamen diesmal nicht an. Tippe auf „Erneut versuchen“.</string>
-    <string name="st_e_none">Kein Auto in diesem Konto</string>
-    <string name="st_e_none_text">Füge dein Auto zuerst in der App deiner Marke hinzu und aktiviere dort die vernetzten Dienste. Melde dich danach neu an.</string>
+    <string name="st_e_car">Dein Auto wurde nicht geladen</string>
+    <string name="st_e_car_text">Du bist angemeldet. Bitte versuche es noch einmal.</string>
+    <string name="st_e_none">Wir finden dein Auto nicht</string>
+    <string name="st_e_none_text">Öffne die offizielle %1$s-App. Prüfe, ob dein Auto dort ist und die vernetzten Dienste an sind. Tippe dann auf „Erneut versuchen“.</string>
+    <string name="st_e_none_other">Falsches Konto oder falsche Marke? Melde dich neu an.</string>
+    <string name="log_signed_in">Angemeldet</string>
+    <string name="log_sign_in_failed">Anmeldung fehlgeschlagen</string>
+    <string name="log_cars_read">Autos in diesem Konto: %1$s</string>
+    <string name="log_cars_failed">Autos nicht geladen</string>
+    <string name="log_no_car">Kein Auto in diesem Konto</string>
     <string name="st_e_brand">Andere Marke</string>
     <string name="st_e_address">Das ist nicht die richtige Adresse</string>
     <string name="st_e_address_text">Melde dich zuerst an. Kopiere dann die ganze Adresse aus dem Browser, sie enthält „code=“.</string>
