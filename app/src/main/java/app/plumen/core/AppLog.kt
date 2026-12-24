@@ -39,6 +39,7 @@ enum class LogEvent(val level: LogLevel, @StringRes val text: Int, val args: Int
     TRIPS_FAILED(LogLevel.ERROR, R.string.log_trips_failed),
     SIGN_IN_EXPIRED(LogLevel.ERROR, R.string.log_sign_in_expired),
     COMMAND_FAILED(LogLevel.ERROR, R.string.log_command_failed, 1),
+    SMS_FAILED(LogLevel.ERROR, R.string.log_sms_failed),
     REMOTE_CHECK_FAILED(LogLevel.ERROR, R.string.log_remote_check_failed),
     BACKUP_FAILED(LogLevel.ERROR, R.string.log_backup_failed),
 

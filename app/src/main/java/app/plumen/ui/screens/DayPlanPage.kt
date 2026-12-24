@@ -324,7 +324,11 @@ private fun TripDetails(g: TripGroup, vm: MainViewModel, context: TripsContext, 
         val saved by vm.rawTrips.collectAsStateWithLifecycle()
         val span = rawSpan(g)
         val n = remember(saved, span) { app.plumen.domain.TripRawLog.trips(saved, 1.0).filter { it.start != null && it.start in span }.sumOf { it.answers.size } }
-        val source = if (g.trips.any { it.source == "cloud" }) "Stellantis" else stringResource(R.string.source_log)
+        val source = when {
+            g.trips.any { it.source == "cloud" } -> "Stellantis"
+            g.trips.any { it.source == app.plumen.domain.TripFile.SOURCE } -> stringResource(R.string.source_file)
+            else -> stringResource(R.string.source_log)
+        }
         Detail(
             Ic.info, stringResource(R.string.data_source),
             when (n) { 0 -> source; 1 -> source + " · " + stringResource(R.string.raw_answer_one); else -> source + " · " + stringResource(R.string.raw_answers_n, n) },

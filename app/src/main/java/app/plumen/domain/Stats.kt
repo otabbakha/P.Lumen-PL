@@ -52,6 +52,8 @@ data class PeriodStats(
     val hasCost: Boolean = cost > 0,
     /** At least one energy value in it was calculated from the battery level (shown with "≈"). */
     val kwhEstimated: Boolean = false,
+    /** Trips from a file without consumption: they are in the kilometres, but not in energy and cost. */
+    val withoutUse: Int = 0,
 )
 
 data class SinceLastCharge(
@@ -141,6 +143,7 @@ object Stats {
             byCategory = TripCategory.entries.associateWith { c -> sel.filter { it.category == c }.sumOf { it.distanceKm } },
             hasCost = kmCost > 0,
             kwhEstimated = withKwh.any { it.kwhEstimated },
+            withoutUse = sel.count { it.source == TripFile.SOURCE && it.kwh == null && it.fuelL == null },
         )
     }
 

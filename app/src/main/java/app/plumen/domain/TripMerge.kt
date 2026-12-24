@@ -8,7 +8,8 @@ import app.plumen.db.Trip
  * but it gets the consumption and battery levels it is missing.
  */
 object TripMerge {
-    data class Plan(val insert: List<Trip>, val update: List<Trip>)
+    /** @property delete saved trips from a CSV file ([TripFile]) that the backup has with all their values */
+    data class Plan(val insert: List<Trip>, val update: List<Trip>, val delete: List<Trip> = emptyList())
 
     fun plan(saved: List<Trip>, file: List<Trip>): Plan {
         val current = saved.associateBy { it.id }.toMutableMap()
@@ -16,11 +17,15 @@ object TripMerge {
         val byVehicle = saved.groupBy { it.vehicleId }
         val insert = mutableListOf<Trip>()
         file.forEach { f ->
-            val same = byVehicle[f.vehicleId].orEmpty().filter { sameTime(it, f) }.sortedBy { it.startTs }
+            // A trip from a CSV file is no match for one with more values: that one is added and takes its place.
+            val same = byVehicle[f.vehicleId].orEmpty().filter { sameTime(it, f) && (it.source != TripFile.SOURCE || f.source == TripFile.SOURCE) }.sortedBy { it.startTs }
             if (same.isEmpty()) { insert.add(f.copy(id = 0)); return@forEach }
             fill(same.map { current.getValue(it.id) }, f).forEach { current[it.id] = it; changed.add(it.id) }
         }
-        return Plan(insert, changed.map { current.getValue(it) })
+        val delete = saved.filter { it.source == TripFile.SOURCE }.groupBy { it.vehicleId }
+            .map { (v, files) -> TripFile.replaced(files, insert.filter { it.vehicleId == v && it.source != TripFile.SOURCE }) }
+        val marked = delete.flatMap { it.update }.associateBy { it.startTs to it.vehicleId }
+        return Plan(insert.map { marked[it.startTs to it.vehicleId] ?: it }, changed.map { current.getValue(it) }, delete.flatMap { it.delete })
     }
 
     /** The two overlap for at least half of the shorter one (or start in the same second). */

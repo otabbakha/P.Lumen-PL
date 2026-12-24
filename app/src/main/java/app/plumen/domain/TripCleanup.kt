@@ -25,7 +25,21 @@ object TripCleanup {
         val doubles get() = delete.size + leftAlone
     }
 
-    fun plan(trips: List<Trip>): Plan {
+    /** Trips from a file ([TripFile]) only go when the others have the same way; they never give anything but Tax or Business. */
+    fun plan(all: List<Trip>): Plan {
+        val (files, trips) = all.partition { it.source == TripFile.SOURCE }
+        val plan = planOthers(trips)
+        if (files.isEmpty()) return plan
+        val gone = plan.delete.toSet(); val changed = plan.update.associateBy { it.id }
+        val left = trips.filter { it !in gone }.map { changed[it.id] ?: it }
+        val more = files.groupBy { it.vehicleId }.map { (v, f) -> TripFile.replaced(f, left.filter { it.vehicleId == v }) }
+        val update = more.flatMap { it.update }
+        return plan.copy(
+            delete = plan.delete + more.flatMap { it.delete }, update = (changed + update.associateBy { it.id }).values.toList(), category = plan.category + update.size,
+        )
+    }
+
+    private fun planOthers(trips: List<Trip>): Plan {
         val plans = trips.groupBy { it.vehicleId }.values.flatMap { groups(it) }.map { resolve(it) }
         return Plan(plans.flatMap { it.delete }, plans.flatMap { it.update }, plans.sumOf { it.leftAlone }, plans.sumOf { it.energy }, plans.sumOf { it.category })
     }

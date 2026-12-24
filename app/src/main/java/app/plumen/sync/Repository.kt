@@ -525,7 +525,7 @@ class Repository(
             if (force || now - (kv("alerts_at:$vehicleId")?.toLongOrNull() ?: 0) > 600) { part(LogText.ALERTS) { refreshAlerts(now) }; loadAlertsUnread() }
             val parkAt = kv("park_at:$vehicleId")?.toLongOrNull() ?: 0
             val lastImport = kv("import_at:$vehicleId")?.toLongOrNull() ?: 0
-            suspend fun lastEnd() = db.trips().since(vehicleId, now - 7 * 86400).mapNotNull { it.endOdo }.maxOrNull()
+            suspend fun lastEnd() = db.trips().since(vehicleId, now - 7 * 86400).filter { it.source != app.plumen.domain.TripFile.SOURCE }.mapNotNull { it.endOdo }.maxOrNull()
             var trips: ImportResult? = null
             // Right after parking, then again until the history has caught up with the mileage.
             if (withTrips && (parkAt > lastImport || TripImporter.importDue(now, lastImport,
@@ -678,13 +678,14 @@ class Repository(
         val now = System.currentTimeMillis() / 1000
         // Up to here the history was read to the end. Not known for imports of older versions: they are caught up on once.
         val doneTo = kv("import_done:$vehicleId")?.toLongOrNull()
-        val saved = db.trips().all(vehicleId)
+        // Trips from a file do not count: the history may still have them, with all their values.
+        val own = db.trips().all(vehicleId).filter { it.source != app.plumen.domain.TripFile.SOURCE }
         // Reach back to the oldest recent trip that still lacks its consumption (at most 48 h).
         val gap = db.trips().since(vehicleId, now - TripImporter.FILL_WINDOW_SEC).firstOrNull { TripImporter.hasGaps(it) }
         var since = if (doneTo != null || fillAll) TripImporter.importSince(now, days, doneTo ?: 0, fillAll, gap?.startTs)
-            else TripImporter.catchUpSince(now, days, saved)
+            else TripImporter.catchUpSince(now, days, own)
         // The car is ahead of the last trip: the missing ones may only have reached the history late.
-        val last = saved.maxByOrNull { it.startTs }
+        val last = own.maxByOrNull { it.startTs }
         val odo = _status.value?.odometerKm
         if (last?.endOdo != null && odo != null && odo - last.endOdo > 0.5) since = minOf(since, maxOf(last.endTs - 600, now - days * 86400L))
         // What earlier imports have saved is not touched while catching up.
@@ -739,6 +740,28 @@ class Repository(
     suspend fun importHistory(): ImportResult? = lock.withLock {
         if (!demo) AppLog.add(LogEvent.FETCH_START, LogText.IMPORT.arg)
         importTrips(days = 400, fillAll = true).also { if (it != null) logDone(it) }
+    }
+
+    /** What the trips of a file would add; null when it belongs to another car. Nothing is changed. */
+    suspend fun planTripFile(file: app.plumen.domain.TripFile.Rows, id: Long) =
+        app.plumen.domain.TripFile.plan(file, db.trips().all(vehicleId), vehicleId, _status.value?.odometerKm, _status.value?.odometerAt, id)
+
+    /** Adds the trips of a file that are not saved by now, all or nothing. Saved trips stay as they are. */
+    suspend fun addTripFile(vid: String, file: app.plumen.domain.TripFile.Rows, id: Long): Int = lock.withLock {
+        db.withTransaction {
+            if (vid != vehicleId) return@withTransaction 0
+            planTripFile(file, id)?.fresh.orEmpty().onEach { db.trips().insert(it) }.size
+        }
+    }
+
+    /** Removes the trips that came with the file [id], and nothing else. */
+    suspend fun removeTripFile(id: Long): Int = lock.withLock {
+        db.withTransaction {
+            val gone = db.trips().all(vehicleId).filter { it.source == app.plumen.domain.TripFile.SOURCE && it.fileId == id }
+            gone.map { it.id }.chunked(500).forEach { db.trips().deleteByIds(it) }
+            gone.forEach { db.kv().delete("soc:before:${it.id}") }
+            gone.size
+        }
     }
 
     /** The factor for energy values of the trip history (see StatusParser). */
@@ -1024,7 +1047,7 @@ class Repository(
             }
             // Parked: look again for the cable, and for the last trip until the history has it complete.
             val recheck = kv("import_recheck:$vehicleId")?.toLongOrNull()?.takeIf { it > now }
-            val lastEnd = db.trips().since(vehicleId, now - 7 * 86400).mapNotNull { it.endOdo }.maxOrNull()
+            val lastEnd = db.trips().since(vehicleId, now - 7 * 86400).filter { it.source != app.plumen.domain.TripFile.SOURCE }.mapNotNull { it.endOdo }.maxOrNull()
             val behind = TripImporter.behindFor(now, s.odometerKm, s.odometerAt, lastEnd)?.takeIf { it < 3600 }?.let { now + 300 }
             val at = listOfNotNull(recheck, behind, parked).minOrNull() ?: return@withLock null
             return@withLock WatchNext((at - now).coerceAtLeast(60), at + 60)

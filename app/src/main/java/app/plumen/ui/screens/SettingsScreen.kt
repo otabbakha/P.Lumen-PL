@@ -709,9 +709,6 @@ private fun CloudPage(vm: MainViewModel, open: (SettingsPage) -> Unit) {
             ListRow(k.icon, stringResource(k.title), value = counts[k]?.toString() ?: "0") { vm.openRaw(k); open(SettingsPage.RAW) }
         }
     }
-    Spacer(Modifier.height(12.dp))
-    val importing by vm.refreshing.collectAsStateWithLifecycle()
-    PButton(stringResource(R.string.import_history), Modifier.fillMaxWidth(), icon = Ic.download, enabled = !importing) { vm.importTrips() }
 }
 
 internal fun pretty(raw: String): String = runCatching {
@@ -919,6 +916,8 @@ private fun AdvancedPage(vm: MainViewModel, open: (SettingsPage) -> Unit) {
         Divider()
         ListRow(Ic.trips, stringResource(R.string.merge_trips), value = if (s.mergePauseMinutes == 0) stringResource(R.string.off) else s.mergePauseMinutes.toString()) { sheet = AdvSheet.MERGE }
     }
+    Spacer(Modifier.height(14.dp))
+    TripSources(vm)
     Spacer(Modifier.height(14.dp))
     SectionLabel(stringResource(R.string.adv_data))
     Card(padding = 8.dp) {

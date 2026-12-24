@@ -57,6 +57,20 @@ class TripImportFlowTest {
         }
     }
 
+    /** A trip from a file goes when the history has it, and gives it the category; one the history lacks stays. */
+    @Test fun theHistoryReplacesTripsFromAFile() = runBlocking {
+        val dao = Dao()
+        fun file(start: String, end: String, km: Double, odo: Double) = Trip(
+            vehicleId = "v", startTs = at(start), endTs = at(end), distanceKm = km, startOdo = odo, endOdo = odo + km, source = TripFile.SOURCE, category = TripCategory.BUSINESS, fileId = 5,
+        )
+        dao.insert(file("07:18", "07:50", 35.0, 58956.0)); dao.insert(file("06:00", "06:20", 12.0, 58943.0))
+        val r = dao.read("08:45", morning(true))
+        assertEquals(3, r.added)
+        assertEquals(listOf(12.0 to TripCategory.BUSINESS, 0.8 to TripCategory.PRIVATE, 34.8 to TripCategory.BUSINESS, 0.6 to TripCategory.PRIVATE), dao.all("v").map { it.distanceKm to it.category })
+        assertEquals(4.77 * 1.343, dao.all("v")[2].kwh!!, 0.001)
+        assertEquals(0, dao.read("09:45", morning(true)).added)
+    }
+
     /** While catching up, trips that are saved already stay as they are, and only the missing one is added. */
     @Test fun catchingUpOnlyAdds() = runBlocking {
         val dao = Dao()

@@ -36,6 +36,7 @@ data class Trip(
      * "cloud" (trip history) or "live" (detected by another trip log from the battery level and
      * mileage). TripMerge also sets "live" when it fills [kwh] from such a log; SocLog then
      * leaves that value alone, only a measured one from the trip history replaces it.
+     * "file": an older trip from the CSV file of the brand's app (see TripFile).
      */
     val source: String = "cloud",
     val category: TripCategory = TripCategory.PRIVATE,
@@ -45,6 +46,11 @@ data class Trip(
     val socEntry: Long? = null,
     /** Battery size (kWh) an older [kwh] was worked out with again later; null for all others (see TripRecalc). */
     val packKwh: Double? = null,
+    /** Trips from a file have no positions, only addresses. They are never looked up. */
+    val startAddress: String? = null,
+    val endAddress: String? = null,
+    /** The file this trip came with: when it was added (seconds). */
+    val fileId: Long? = null,
 ) {
     val durationSec get() = (endTs - startTs).coerceAtLeast(0)
     val kwhPer100: Double? get() = kwh?.takeIf { distanceKm > 0 }?.let { it / distanceKm * 100 }

@@ -59,6 +59,22 @@ import java.io.File
 /** One-off message shown as a snackbar. */
 data class UiMessage(@StringRes val res: Int, val arg: String? = null, val arg2: String? = null, val more: List<String> = emptyList(), val id: Long = System.nanoTime())
 
+/** Which of the two requests before the SMS failed: for the customer number or for the SMS itself. */
+internal fun smsStep(e: Exception): String = when ((e as? app.plumen.api.ApiException)?.message?.substringBefore(' ')) {
+    "customer" -> " · customer number"
+    "sms" -> " · SMS"
+    else -> ""
+}
+
+/** Trips from a file, from picking it to adding them. */
+sealed interface FileUi {
+    data object Reading : FileUi
+    /** The trip history is read first. */
+    data object Server : FileUi
+    data class Bad(@StringRes val text: Int) : FileUi
+    data class Ready(val file: app.plumen.domain.TripFile.Rows, val plan: app.plumen.domain.TripFile.Plan, val id: Long, val vehicleId: String, val saving: Boolean = false) : FileUi
+}
+
 data class Toast(@StringRes val res: Int, val arg: String? = null, val good: Boolean? = null, val error: Boolean = false, val id: Long = System.nanoTime())
 
 /** [checked]: a connection check or a command has worked since the set-up. */
@@ -470,6 +486,89 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         loadBackupUi()
     }
 
+    private val _tripFile = MutableStateFlow<FileUi?>(null)
+    val tripFile = _tripFile.asStateFlow()
+    private var fileJob: kotlinx.coroutines.Job? = null
+
+    /** Reads a CSV file of the brand's app and shows what it would add. The server is asked first: its trips have more values. */
+    fun readTripFile(uri: android.net.Uri) {
+        fileJob?.cancel()
+        _tripFile.value = FileUi.Reading
+        fileJob = viewModelScope.launch {
+            val next = try {
+                val now = System.currentTimeMillis() / 1000
+                val file = withContext(Dispatchers.IO) { readUpTo(uri, app.plumen.domain.TripFile.MAX_BYTES) }
+                    ?.let { withContext(Dispatchers.Default) { app.plumen.domain.TripFile.read(it, app.plumen.domain.Stats.zone, now) } }
+                if (file is app.plumen.domain.TripFile.Rows) {
+                    val vid = repo.vehicleId
+                    if (!repo.demo) {
+                        _tripFile.value = FileUi.Server
+                        // Without the server the file still counts: what it has later takes the place of these trips.
+                        try { withContext(Dispatchers.IO) { repo.importHistory() } } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { }
+                        _tripFile.value = FileUi.Reading
+                    }
+                    val plan = withContext(Dispatchers.Default) { repo.planTripFile(file, now) }
+                    noteTripFile(plan?.let { "${it.fresh.size} new, ${it.saved} already saved, ${it.zero} without kilometres" } ?: app.plumen.domain.TripFile.Problem.OTHER_CAR.name)
+                    if (plan == null) FileUi.Bad(R.string.file_other_car) else FileUi.Ready(file, plan, now, vid)
+                } else {
+                    noteTripFile((file as? app.plumen.domain.TripFile.Refused)?.why?.name ?: "too large or not readable")
+                    FileUi.Bad(R.string.file_bad)
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                noteTripFile(e.javaClass.simpleName)
+                FileUi.Bad(R.string.file_bad)
+            }
+            _tripFile.value = next
+        }
+    }
+
+    /** For the problem report: only numbers or the kind of problem, nothing that stands in the file. */
+    private suspend fun noteTripFile(what: String) { runCatching { withContext(Dispatchers.IO) { repo.putKv("trip_file", what) } } }
+
+    /** Null when there is more than [max]. */
+    private fun readUpTo(uri: android.net.Uri, max: Int): ByteArray? = plumen.contentResolver.openInputStream(uri)?.use { input ->
+        val out = java.io.ByteArrayOutputStream()
+        val part = ByteArray(16_384)
+        while (true) {
+            val n = input.read(part)
+            if (n < 0) break
+            out.write(part, 0, n)
+            if (out.size() > max) return null
+        }
+        out.toByteArray()
+    }
+
+    fun closeTripFile() {
+        if ((_tripFile.value as? FileUi.Ready)?.saving == true) return
+        fileJob?.cancel()
+        _tripFile.value = null
+    }
+
+    fun addTripFile() {
+        val s = _tripFile.value as? FileUi.Ready ?: return
+        if (s.saving) return
+        _tripFile.value = s.copy(saving = true)
+        viewModelScope.launch {
+            try {
+                val n = withContext(Dispatchers.IO) { repo.addTripFile(s.vehicleId, s.file, s.id) }
+                _toast.value = Toast(if (n == 1) R.string.file_added_one else R.string.file_added, n.toString(), good = true)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                say(R.string.msg_failed, e.message)
+            } finally { _tripFile.value = null }
+        }
+    }
+
+    fun removeTripFile(id: Long) = viewModelScope.launch {
+        try {
+            val n = withContext(Dispatchers.IO) { repo.removeTripFile(id) }
+            _toast.value = Toast(if (n == 1) R.string.file_removed_one else R.string.file_removed, n.toString(), good = true)
+        } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { say(R.string.msg_failed, e.message) }
+    }
+
     private val _cleanup = MutableStateFlow<CleanupUi?>(null)
     val cleanup = _cleanup.asStateFlow()
 
@@ -673,13 +772,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         _toast.value = if (ok) Toast(R.string.data_deleted, plumen.getString(R.string.data_map), good = false) else Toast(R.string.data_not_deleted, error = true)
     }
 
-    /** What a problem report file holds: [problemReport], all battery readings and the app log of the last 14 days. */
+    /** What a problem report file holds: [problemReport], the consumption of longer trips, all battery readings and the app log of the last 14 days. */
     fun fullReport(ctx: android.content.Context): String {
         val now = System.currentTimeMillis() / 1000
         val soc = runCatching { kotlinx.coroutines.runBlocking { repo.kv("${app.plumen.domain.SocLog.KEY}:${settings.value.selectedVehicleId}") } }.getOrNull()
         val time = java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss", java.util.Locale.ROOT)
         val readings = app.plumen.domain.SocLog.all(app.plumen.domain.SocLog.decode(soc), now) { java.time.Instant.ofEpochSecond(it).atZone(app.plumen.domain.Stats.zone).format(time) }
-        return app.plumen.export.ReportMail.full(problemReport(), readings, app.plumen.ui.screens.logReport(ctx))
+        val long = runCatching { app.plumen.route.RouteWeather.check(kotlinx.coroutines.runBlocking { repo.db.trips().all(settings.value.selectedVehicleId) }) }.getOrDefault(emptyList())
+        val details = problemReport().trimEnd() + if (long.isEmpty()) "" else long.joinToString("\n", "\n\n--- Longer trips, measured and expected ---\n")
+        return app.plumen.export.ReportMail.full(details, readings, app.plumen.ui.screens.logReport(ctx))
     }
 
     fun setCarYears(years: Int) { viewModelScope.launch { repo.setCarYears(years) } }
@@ -696,6 +797,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             appendLine("Vehicle: ${vehicles.value.firstOrNull { it.id == st.selectedVehicleId }?.label ?: "–"} · ${s?.powertrain ?: "–"}")
             appendLine("Data: soc=${s?.soc != null} range=${s?.rangeTotalKm != null} odo=${s?.odometerKm != null} doors=${s?.doorsLocked != null} 12V=${s?.battery12v ?: "–"}${if (s?.low12v == true) " (low)" else ""} soh=${s?.soh?.toInt() ?: "–"}${if (s?.sohByResistance == true) " (by resistance)" else ""}")
             appendLine("Remote: ${remote.value.block} · unsupported: ${st.unsupported.joinToString().ifEmpty { "–" }} · codes today: ${repo.remote.codesToday} · small packets: ${repo.remote.smallPackets ?: "–"} · set-up: ${repo.remote.setupSummary ?: "–"} · last one-time access: ${repo.remote.lastCode ?: "–"}")
+            appendLine("Last SMS request: ${runCatching { kotlinx.coroutines.runBlocking { repo.kv("sms_request") } }.getOrNull() ?: "–"}")
             appendLine("Last command: ${last?.substringAfter(';') ?: "–"}")
             val exempt = plumen.getSystemService(android.os.PowerManager::class.java)?.isIgnoringBatteryOptimizations(plumen.packageName)
             appendLine("Background: battery optimisation ${if (exempt == true) "off" else "on"} · exact alarms ${if (app.plumen.sync.ChargeAlarm.exact(plumen)) "yes" else "no"} · limit ${st.chargeLimit} % · delayed charging ${st.delayedStart ?: "–"}${if (repo.limitHold.value != null) " (held)" else ""}")
@@ -722,6 +824,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 val after = all.maxByOrNull { it.startTs }?.let { t -> s?.positionAt?.let { "${(it - t.endTs) / 60} min after the last trip" } } ?: "no time"
                 appendLine("Trip ends: " + TripEnds.Source.entries.joinToString(" · ") { "${it.name.lowercase().replace('_', ' ')} ${from[it] ?: 0}" } + " · position $after · direction ${if (s?.heading != null) "yes" else "no"}")
             }
+            runCatching { kotlinx.coroutines.runBlocking { repo.kv("trip_file") } }.getOrNull()?.let { appendLine("Trip file: $it") }
             // The battery's energy values as reported, to check capacity, health and correction.
             val soc = runCatching { kotlinx.coroutines.runBlocking { repo.kv("${app.plumen.domain.SocLog.KEY}:${st.selectedVehicleId}") } }.getOrNull()
             app.plumen.domain.SocLog.summary(app.plumen.domain.SocLog.decode(soc)).forEachIndexed { i, l -> appendLine("Battery ${i + 1}: $l") }
@@ -982,7 +1085,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         is app.plumen.api.AuthExpiredException -> R.string.remote_need_login
         is app.plumen.remote.CodeLimitException -> R.string.setup_no_codes
         is java.io.IOException -> R.string.cmd_err_connection
+        is app.plumen.remote.RemoteControl.NoCustomerException -> R.string.sms_no_customer
         else -> R.string.sms_refused
+    }
+
+    /** For the problem report, in English: when the last SMS was asked for and how that went. No number, no code. */
+    private suspend fun noteSms(e: Exception?) {
+        if (e != null) AppLog.add(LogEvent.SMS_FAILED, AppLog.reason(e) + smsStep(e))
+        val at = java.time.LocalDateTime.now().withNano(0).toString().replace('T', ' ')
+        runCatching { withContext(Dispatchers.IO) { repo.putKv("sms_request", "$at · " + if (e == null) "accepted" else ((e as? app.plumen.api.ApiException)?.short ?: e.javaClass.simpleName) + smsStep(e)) } }
     }
 
     fun requestSms() {
@@ -992,10 +1103,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             _sms.value = try {
                 withContext(Dispatchers.IO) { repo.remote.requestSms() }
                 AppLog.add(LogEvent.SMS_REQUESTED)
+                noteSms(null)
                 SmsUi(okAt = android.os.SystemClock.elapsedRealtime())
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
-            } catch (e: Exception) { SmsUi(error = reason(e)) }
+            } catch (e: Exception) { noteSms(e); SmsUi(error = reason(e)) }
         }
     }
 
@@ -1022,6 +1134,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     app.plumen.remote.AuthenticatorRejectedException.Reason.OTHER -> R.string.setup_other
                 })
             } catch (e: Exception) {
+                AppLog.add(LogEvent.REMOTE_CHECK_FAILED, AppLog.reason(e))
                 _setup.value = SetupUi(SetupPhase.FAILED, reason(e))
             } finally { updateRemoteInfo() }
         }

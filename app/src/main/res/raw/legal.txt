@@ -24,7 +24,7 @@
 
 In short: P.Lumen has no server of its own and no ads, tracking or analytics. Your data stays on your phone. The app talks directly to the services listed below, and only when needed.
 
-What stays on your phone: sign-in tokens, remote control PIN and one-time codes (in encrypted storage); vehicle status, trips, charges, categories, prices and settings; the places you saved under My places; pictures and the logo you chose, and crash reports. Signing out in Settings removes your sign-in and the remote control set-up. To delete everything, uninstall the app or clear its storage in Android settings.
+What stays on your phone: sign-in tokens, remote control PIN and one-time codes (in encrypted storage); vehicle status, trips (those you add from a file with the addresses in it), charges, categories, prices and settings; the places you saved under My places; pictures and the logo you chose, and crash reports. Signing out in Settings removes your sign-in and the remote control set-up. To delete everything, uninstall the app or clear its storage in Android settings.
 + Also only on your phone, for finding problems: the raw answers from Stellantis for 7 days, and an app log, crash reports and the battery readings of your car for 14 days. The raw answers, app log and crash reports are not part of backups. When you copy or share them, the VIN, account and location are removed; you can choose to keep the location in the app log.
 
 Services the app contacts:
@@ -37,9 +37,10 @@ Services the app contacts:
 - Google: only when you confirm opening a shared short link (maps.app.goo.gl): the link and your IP address.
 - Peugeot image server: the picture request for your car's model and colour.
 - Open-Meteo (weather, only when turned on): the place you search for, and the position of the place you chose, rounded to about 1 km.
++ Open-Meteo in the route planner (only when you turned on "Include height and weather"): for each route you plan, up to 100 points along it, rounded to about 100 m, for the height, and up to 20 points, rounded to about 1 km, for the forecast, and your IP address. Points within 1 km of the start and destination are left out. By its own account Open-Meteo may keep them in log files for up to 90 days.
 - aWATTar (only with dynamic pricing): no personal data, only the price request.
 + GitHub, on raw.githubusercontent.com (charging stations, made from OpenStreetMap data): which countries your car is in or your planned route goes through, by the files that are downloaded, and your IP address; not your car's position. The stations are kept on your phone and renewed at most once a week.
-- GitHub (update checks): a request to the public download page. When you open all changes of a new version, its pictures come from raw.githubusercontent.com, which sees your IP address and which pictures are loaded.
++ GitHub (update checks): a request to the public download page. When you open all changes of a new version, its pictures come from raw.githubusercontent.com, which sees your IP address and which pictures are loaded.
 - Wikimedia Commons (only when you search a logo): the brand name.
 - Ko-fi (only when you tap Support): opens Ko-fi in your browser.
 

@@ -35,6 +35,12 @@ class SetupTest {
         assertEquals(SignInUi(error = SignInError.BRAND, brand = "MyDS"), signInError(WrongBrandException("MyDS")))
     }
 
+    @Test fun aRefusedSmsSaysWhichRequestFailed() {
+        val e = ApiException("sms 403", 403, "40300")
+        assertEquals("HTTP 403 · 40300 · SMS", e.short + smsStep(e))
+        assertEquals(" · customer number", smsStep(ApiException("customer 404", 404))); assertEquals("", smsStep(java.io.IOException("sms x")))
+    }
+
     @Test fun priceGoesUpAndDownByACent() {
         assertEquals(0.31, stepped(0.30, 1), 0.0); assertEquals(0.29, stepped(0.30, -1), 0.0)
         assertEquals(0.0, stepped(0.0, -1), 0.0); assertEquals(0.33, stepped(0.3249, 1), 0.0)
