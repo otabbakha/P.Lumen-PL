@@ -801,7 +801,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             } ?: "not asked yet"))
             appendLine("Vehicle: ${vehicles.value.firstOrNull { it.id == st.selectedVehicleId }?.label ?: "–"} · ${s?.powertrain ?: "–"}")
             appendLine("Data: soc=${s?.soc != null} range=${s?.rangeTotalKm != null} odo=${s?.odometerKm != null} doors=${s?.doorsLocked != null} 12V=${s?.battery12v ?: "–"}${if (s?.low12v == true) " (low)" else ""} soh=${s?.soh?.toInt() ?: "–"}${if (s?.sohByResistance == true) " (by resistance)" else ""}")
-            appendLine("Remote: ${remote.value.block} · unsupported: ${st.unsupported.joinToString().ifEmpty { "–" }} · codes today: ${repo.remote.codesToday} · small packets: ${repo.remote.smallPackets ?: "–"} · set-up: ${repo.remote.setupSummary ?: "–"} · last one-time access: ${repo.remote.lastCode ?: "–"}")
+            appendLine("Remote: ${remote.value.block} · unsupported: ${st.unsupported.joinToString().ifEmpty { "–" }} · not in the services: ${repo.missing.value.joinToString().ifEmpty { "–" }} · shown anyway: ${st.keepShown.joinToString().ifEmpty { "–" }} · codes today: ${repo.remote.codesToday} · small packets: ${repo.remote.smallPackets ?: "–"} · set-up: ${repo.remote.setupSummary ?: "–"} · last one-time access: ${repo.remote.lastCode ?: "–"}")
             appendLine("Last SMS request: ${runCatching { kotlinx.coroutines.runBlocking { repo.kv("sms_request") } }.getOrNull() ?: "–"}")
             appendLine("Last command: ${last?.substringAfter(';') ?: "–"}")
             val exempt = plumen.getSystemService(android.os.PowerManager::class.java)?.isIgnoringBatteryOptimizations(plumen.packageName)
@@ -904,8 +904,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             }
             val r = answer ?: CommandResult(false, error = CommandResult.UNDERWAY)
             val feature = featureOf(cmd)
-            if (!r.ok && r.code == "300" && feature != null) {
-                // The vehicle refused it: it does not have this function, so the button goes away.
+            if (r.notSupported && feature != null) {
+                // The car does not have this function, or its services do not include it, so the button goes away.
                 update { it.copy(unsupported = it.unsupported + feature, keepShown = it.keepShown - feature) }
                 _command.value = null
                 say(R.string.msg_not_supported)

@@ -35,6 +35,15 @@ class CodeLimitTest {
         assertEquals("state", store.get(SecureStore.OTP_STATE)); assertEquals("tokens", store.get(SecureStore.MQTT))
     }
 
+    /** Up to 0.3.8-beta.11 two refusals of one command switched remote control off. */
+    @Test fun refusedCommandOfOldVersionsIsNoFault() {
+        fun report(cmd: Command?, detail: String?) = CommandReport(cmd, 1, CommandProblem.SETUP, listOf(StepAt(ReportStep.SENT, 1), StepAt(ReportStep.REFUSED, 2, detail)))
+        assertTrue(report(Command.LIGHTS, "code 400").onlyThisCommand)
+        assertFalse(report(null, "code 400").onlyThisCommand)
+        assertFalse(report(Command.LIGHTS, "one-time sign-in: HTTP 400 · invalid_grant").onlyThisCommand)
+        assertFalse(report(Command.LIGHTS, null).onlyThisCommand)
+    }
+
     @Test fun interimAnswersOfOldVersionsAreNoFault() {
         fun report(detail: String) = CommandReport(Command.WAKE, 1, CommandProblem.REFUSED, listOf(StepAt(ReportStep.SENT, 1), StepAt(ReportStep.REFUSED, 2, detail)))
         for (c in 900..903) assertTrue(report("code $c").onlyInterim)

@@ -68,7 +68,7 @@ class CommandReportTest {
 
     /** The log and the copied report go through Redact, which must leave the reason readable. */
     @Test fun reasonsSurviveRedact() {
-        for (s in listOf("sign-in: HTTP 500", "one-time access: IOException", "one-time sign-in: HTTP 503", "MQTT connect: code 32109 · EOFException", "MQTT connect: code 2", "MQTT subscribe: code 128", "MQTT send: code 32104", "new access", "same access", "MQTT answer: closed", "code 400"))
+        for (s in listOf("sign-in: HTTP 500", "one-time access: IOException", "one-time sign-in: HTTP 503", "MQTT connect: code 32109 · EOFException", "MQTT connect: code 2", "MQTT subscribe: code 128", "MQTT send: code 32104", "new access", "same access", "MQTT answer: closed", "code 400", "code 400 · authorization.denied.cvs.response.no.matching.service.key"))
             assertEquals(s, Redact.text(s))
     }
 }

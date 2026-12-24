@@ -59,10 +59,19 @@ internal object Answers {
     val INTERIM = setOf("900", "901", "902", "903")
     /** A refusal that only says that the car did not answer in time. */
     const val TIMED_OUT = "timeout"
+    /** "400" with the reason that the car's connected services do not include this function. The access itself is fine. */
+    const val NOT_INCLUDED = "not_included"
 
-    /** The code to go on with: [reason] tells a "refusal" for lack of an answer from a real one. */
-    fun code(code: String, reason: String?): String =
-        if (code == "300" && reason != null && Regex("time[ds_. -]*out", RegexOption.IGNORE_CASE).containsMatchIn(reason)) TIMED_OUT else code
+    /** What Stellantis gives as the reason, for the details; left out when it could hold a number or anything personal. */
+    fun plainReason(reason: String?): String? = reason?.trim('[', ']', ' ')?.takeIf { Regex("[A-Za-z_. -]{3,120}").matches(it) }
+
+    /** The code to go on with: [reason] tells a "refusal" for lack of an answer from a real one, and a missing function from a refused access. */
+    fun code(code: String, reason: String?): String = when {
+        reason == null -> code
+        code == "300" && Regex("time[ds_. -]*out", RegexOption.IGNORE_CASE).containsMatchIn(reason) -> TIMED_OUT
+        code == "400" && reason.contains("no.matching.service.key", ignoreCase = true) -> NOT_INCLUDED
+        else -> code
+    }
 
     /**
      * The final code; the last step if only steps came ([INTERIM]); null when the car or Stellantis
@@ -101,7 +110,6 @@ internal class CommandExchange(
     private val token: suspend (force: Boolean) -> RemoteToken,
     private val request: suspend (token: String) -> String?,
     private val close: () -> Unit,
-    private val markRejected: () -> Unit,
     private val mayRenew: () -> Boolean,
     private val note: (ReportStep, String?) -> Unit = { _, _ -> },
 ) {
@@ -132,11 +140,11 @@ internal class CommandExchange(
                 null -> return CommandResult(false, error = "no_answer")
                 "0" -> return CommandResult(true, code)
                 in Answers.INTERIM -> return CommandResult(false, code, CommandResult.UNDERWAY)
+                Answers.NOT_INCLUDED -> return CommandResult(false, "400", Answers.NOT_INCLUDED)
                 "400" -> {
-                    if (tokenRetried) {
-                        markRejected()
-                        return CommandResult(false, code, "rejected")
-                    }
+                    // An access that was issued just now and still gets this answer is not the problem: only this command
+                    // was refused. Whether the access itself is refused shows when a new one is asked for (TokenProvider).
+                    if (tokenRetried || !mayRenew()) return CommandResult(false, code, "refused")
                     tokenRetried = true
                     note(ReportStep.REFUSED, "code 400")
                     note(ReportStep.RETRY, null)
