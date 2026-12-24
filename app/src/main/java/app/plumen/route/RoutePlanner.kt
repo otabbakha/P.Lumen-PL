@@ -41,6 +41,8 @@ data class PlanInput(
     val consumption: Double,
     val dcPrice: Double,
     val preferred: Set<String> = emptySet(),
+    /** The energy along the route with hills, wind and temperature; null: [consumption] all the way. */
+    val energy: RouteEnergy? = null,
 )
 
 /**
@@ -58,15 +60,22 @@ object RoutePlanner {
      * level at the destination, below zero when the battery runs out before it.
      */
     fun direct(road: Road, input: PlanInput): TripPlan {
-        val arrive = input.startSoc - road.km * input.consumption.coerceIn(8.0, 40.0) / input.capacityKwh.coerceAtLeast(10.0)
-        return TripPlan(road, emptyList(), road.km, road.minutes, road.minutes, arrive, arrive >= input.minArriveSoc)
+        val cap = input.capacityKwh.coerceAtLeast(10.0)
+        val way = energy(road, input)
+        val arrive = (input.startSoc - way.between(0.0, road.km) / cap * 100).coerceAtMost(100.0)
+        // Also on top of a hill the reserve must still be there.
+        val lowest = input.startSoc - way.needed(0.0, road.km) / cap * 100
+        return TripPlan(road, emptyList(), road.km, road.minutes, road.minutes, arrive, lowest >= input.minArriveSoc)
     }
+
+    private fun energy(road: Road, input: PlanInput) = input.energy ?: RouteEnergy.even(road.km, input.consumption.coerceIn(8.0, 40.0))
 
     fun plan(road: Road, candidates: List<Candidate>, input: PlanInput, chosen: Map<Int, Candidate> = emptyMap()): TripPlan {
         val cap = input.capacityKwh.coerceAtLeast(10.0)
         val cons = input.consumption.coerceIn(8.0, 40.0)
         fun socFor(km: Double) = km * cons / 100 / cap * 100
-        fun kmFor(soc: Double) = soc / 100 * cap / cons * 100
+        val way = energy(road, input)
+        fun percent(kwh: Double) = kwh / cap * 100
 
         val stops = mutableListOf<Stop>()
         var pos = 0.0
@@ -74,15 +83,17 @@ object RoutePlanner {
         var extraKm = 0.0; var extraMin = 0.0
         var reachable = true
         while (true) {
-            val reach = kmFor(soc - input.minArriveSoc)
-            if (road.km - pos <= reach) break
-            val eligible = candidates.filter { c -> c.alongKm > pos + 1 && c.alongKm - pos + c.detourKm / 2 <= reach }
+            val spare = soc - input.minArriveSoc
+            val far = way.reach(pos, spare / 100 * cap)
+            if (percent(way.needed(pos, road.km)) <= spare) break
+            fun fits(c: Candidate) = c.alongKm <= far && percent(way.needed(pos, c.alongKm)) + socFor(c.detourKm / 2) <= spare
+            val eligible = candidates.filter { c -> c.alongKm > pos + 1 && fits(c) }
             if (eligible.isEmpty() || stops.size >= 12) { reachable = false; break }
-            val ranked = rank(eligible, pos, reach, input.preferred)
-            val pick = chosen[stops.size]?.takeIf { c -> c.alongKm - pos + c.detourKm / 2 <= reach } ?: ranked.first()
-            val arrive = soc - socFor(pick.alongKm - pos + pick.detourKm / 2)
+            val ranked = rank(eligible, pos, far - pos, input.preferred)
+            val pick = chosen[stops.size]?.takeIf { c -> fits(c) } ?: ranked.first()
+            val arrive = soc - percent(way.between(pos, pick.alongKm)) - socFor(pick.detourKm / 2)
             // Last stop: only as much as the rest of the way needs, plus 5 % on top of the reserve.
-            val toEnd = socFor(road.km - pick.alongKm + pick.detourKm / 2) + input.minArriveSoc + 5
+            val toEnd = percent(way.needed(pick.alongKm, road.km)) + socFor(pick.detourKm / 2) + input.minArriveSoc + 5
             val target = (if (toEnd <= input.maxChargeSoc) toEnd else input.maxChargeSoc.toDouble()).coerceAtLeast(arrive)
             val kwh = (target - arrive) / 100 * cap
             val minutes = chargeMinutes(kwh, pick.charger.maxKw)
@@ -92,7 +103,7 @@ object RoutePlanner {
             pos = pick.alongKm
             soc = target - socFor(pick.detourKm / 2)
         }
-        val arriveSoc = if (reachable) soc - socFor(road.km - pos) else soc
+        val arriveSoc = if (reachable) (soc - percent(way.between(pos, road.km))).coerceAtMost(100.0) else soc
         return TripPlan(road, stops, road.km + extraKm, road.minutes, road.minutes + extraMin, arriveSoc, reachable)
     }
 

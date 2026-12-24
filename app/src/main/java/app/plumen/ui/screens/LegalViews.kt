@@ -41,12 +41,12 @@ import app.plumen.ui.Txt
 
 /** Version of the terms the user accepts in the setup; raise it when the terms change. */
 // 5 was already used by 0.3.2-beta.36, so the next change was 6 (map services). 7: problem reports by email. 8: map by OpenFreeMap.
-const val TERMS_VERSION = 10
+const val TERMS_VERSION = 11
 
 /**
  * Full terms of use and privacy policy (English, bundled with the app). [startAt]: opened from the
  * update notice; starts at the block with these first words. From [SERVICES], lines starting with
- * "+ " (new with terms 8 or 9) get a gold dot.
+ * "+ " (new with terms 8 or later) get a gold dot.
  */
 @Composable
 fun LegalSheet(startAt: String? = null, onDismiss: () -> Unit) {
@@ -95,6 +95,7 @@ internal const val SERVICES = "Services the app contacts"
 
 /** What is new since the version somebody [accepted], one text each. */
 internal fun termsNews(accepted: Int): List<Int> = listOfNotNull(
+    R.string.terms_update_route.takeIf { accepted < 11 },
     R.string.terms_update_report_days.takeIf { accepted < 10 },
     R.string.terms_update_chargers.takeIf { accepted < 9 },
     R.string.terms_update_map.takeIf { accepted < 8 },

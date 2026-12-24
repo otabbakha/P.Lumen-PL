@@ -262,7 +262,7 @@ P.Lumen is built on these open-source libraries. Each keeps its own licence.
 The app also uses data from these services:
 
 - **Map data** © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, available under the Open Database License (ODbL). The map is delivered by [OpenFreeMap](https://openfreemap.org) in the [OpenMapTiles](https://openmaptiles.org) format. Place names come from [Nominatim](https://nominatim.org), the destination search from [Photon](https://photon.komoot.io) by komoot, charging stations from the [Overpass API](https://overpass-api.de), and routes from the [OSRM](https://project-osrm.org) service of [FOSSGIS](https://www.fossgis.de) on routing.openstreetmap.de.
-- **Weather data** by [Open-Meteo](https://open-meteo.com), licensed under CC BY 4.0.
+- **Weather and height data** by [Open-Meteo](https://open-meteo.com), licensed under CC BY 4.0. The heights come from the Copernicus DEM GLO-90 (© DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018, provided under COPERNICUS by the European Union and ESA; all rights reserved).
 - **Electricity prices** from [aWATTar](https://www.awattar.de), when dynamic pricing is turned on.
 - **Brand logos** you choose in the setup assistant come from [Wikimedia Commons](https://commons.wikimedia.org) and stay under their own licence. They are not part of the app.
 - **Car pictures** are loaded from the manufacturer's image server for your own car while the app runs. They are not part of the app or this repository.

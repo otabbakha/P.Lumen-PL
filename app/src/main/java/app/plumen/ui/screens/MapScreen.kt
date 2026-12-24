@@ -64,6 +64,8 @@ import app.plumen.domain.Stats
 import app.plumen.route.Candidate
 import app.plumen.route.PlanInput
 import app.plumen.route.RoutePlanner
+import app.plumen.route.Influence
+import app.plumen.route.RouteWeather
 import app.plumen.route.Routing
 import app.plumen.ui.BottomBarHeight
 import app.plumen.ui.Card
@@ -80,6 +82,7 @@ import app.plumen.ui.MapPoint
 import app.plumen.ui.P
 import app.plumen.ui.label
 import app.plumen.ui.PButton
+import app.plumen.ui.PSwitch
 import app.plumen.ui.PlaceSearch
 import app.plumen.ui.SectionLabel
 import app.plumen.ui.Sheet
@@ -99,6 +102,7 @@ import app.plumen.ui.wayLines
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
 
 /**
  * Map tab: OpenStreetMap over the whole screen with the car, fast chargers nearby and a route
@@ -166,18 +170,35 @@ fun MapScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.flow
         planned = planned.replacedBy(next)
     }
 
+    // Hills and weather are only for cars that run on electricity alone; asked once, before the first route.
+    val pure = s?.powertrain == app.plumen.domain.Powertrain.ELECTRIC
+    var conditionsAsk by remember { mutableStateOf<((Boolean) -> Unit)?>(null) }
+    fun withConditions(go: (Boolean) -> Unit) {
+        val now = vm.settings.value
+        if (pure && !now.routeWeatherAsked) conditionsAsk = go else go(pure && now.routeWeather)
+    }
+    conditionsAsk?.let { go ->
+        ConditionsQuestion { yes ->
+            vm.update { it.copy(routeWeather = yes, routeWeatherAsked = true) }
+            conditionsAsk = null
+            go(yes)
+        }
+    }
+
     /** Plans the route to [d] at once (chips, dropped pin); on failure the planner opens with it and the error. */
     fun quickPlan(id: String, d: Found) {
         if (quickBusy != null) return
         if (lat == null || lon == null) { quickDest = d; quickFailed = null; planOpen = true; return }
-        quickBusy = id
-        scope.launch {
-            val result = planTrip(lat, lon, d, planInput(vm, settings, s, 15, 80, own), electric)
-            quickBusy = null
-            result.onSuccess { planned = it }.onFailure {
-                quickDest = d
-                quickFailed = R.string.route_failed
-                planOpen = true
+        withConditions { on ->
+            quickBusy = id
+            scope.launch {
+                val result = planTrip(lat, lon, d, planInput(vm, settings, s, 15, 80, own), electric, vm.useAt(on, own))
+                quickBusy = null
+                result.onSuccess { planned = it }.onFailure {
+                    quickDest = d
+                    quickFailed = R.string.route_failed
+                    planOpen = true
+                }
             }
         }
     }
@@ -312,7 +333,7 @@ fun MapScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.flow
                         }
                     }
                 } else if (pl != null) {
-                    ResultPanel(pl, electric, Modifier.heightIn(max = maxPanel), onStop = { stopOpen = it }, onRetry = { planned = pl.copy(stations = Stations.LOADING) }) {
+                    ResultPanel(pl, electric, settings.fahrenheit, Modifier.heightIn(max = maxPanel), onStop = { stopOpen = it }, onRetry = { planned = pl.copy(stations = Stations.LOADING) }) {
                         val first = pl.plan.stops.firstOrNull()?.at?.charger
                         if (first != null) navigate(first.lat, first.lon, first.name) else navigate(pl.dest.lat, pl.dest.lon, pl.dest.name)
                     }
@@ -362,7 +383,7 @@ fun MapScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.flow
     }
 
     if (planOpen) {
-        PlanSheet(vm, electric, quickDest, quickFailed, shareQuery, onDismiss = { planOpen = false; quickDest = null; quickFailed = null; shareQuery = null }) { result ->
+        PlanSheet(vm, electric, pure, ::withConditions, quickDest, quickFailed, shareQuery, onDismiss = { planOpen = false; quickDest = null; quickFailed = null; shareQuery = null }) { result ->
             planOpen = false; quickDest = null; quickFailed = null; shareQuery = null
             planned = result
         }
@@ -445,7 +466,7 @@ private enum class MapList { CHARGERS, PLACES }
 
 /** Route summary: three tiles, the charging stops, button to the navigation app, note. */
 @Composable
-private fun ResultPanel(pl: Planned, electric: Boolean, modifier: Modifier, onStop: (Int) -> Unit, onRetry: () -> Unit, onNavigate: () -> Unit) {
+private fun ResultPanel(pl: Planned, electric: Boolean, fahrenheit: Boolean, modifier: Modifier, onStop: (Int) -> Unit, onRetry: () -> Unit, onNavigate: () -> Unit) {
     val p = P.c
     val plan = pl.plan
     // Without stations the plan is the way alone: no charging time in it, and the level at the destination without a stop.
@@ -463,6 +484,14 @@ private fun ResultPanel(pl: Planned, electric: Boolean, modifier: Modifier, onSt
                     )
                 } else {
                     StatTile(stringResource(R.string.route_drive_time), Fmt.duration((plan.driveMin * 60).toLong()), modifier = Modifier.weight(1f))
+                }
+            }
+            if (pl.conditions == Conditions.Missing) Txt(stringResource(R.string.route_air_missing), size = 12, color = p.dim, modifier = Modifier.padding(top = 8.dp, start = 4.dp))
+            pl.conditionsLine?.let { l ->
+                Row(Modifier.padding(top = 8.dp, start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Ic.info, null, tint = p.muted, modifier = Modifier.size(15.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Txt(conditionsText(l, fahrenheit), size = 13, color = p.muted)
                 }
             }
             if (electric) {
@@ -519,7 +548,7 @@ private fun StopRow(i: Int, c: Charger, arrive: Double, depart: Double, minutes:
 /** Destination search, start, battery, reserve and charge level, then plan. */
 @Composable
 private fun PlanSheet(
-    vm: MainViewModel, electric: Boolean, initial: Found? = null, initialFailed: Int? = null, initialQuery: String? = null,
+    vm: MainViewModel, electric: Boolean, pure: Boolean, withConditions: ((Boolean) -> Unit) -> Unit, initial: Found? = null, initialFailed: Int? = null, initialQuery: String? = null,
     onDismiss: () -> Unit, onPlanned: (Planned) -> Unit,
 ) {
     val p = P.c
@@ -566,17 +595,34 @@ private fun PlanSheet(
                 )
             }
         }
+        if (pure) {
+            Spacer(Modifier.height(14.dp))
+            val set = { on: Boolean -> vm.update { it.copy(routeWeather = on, routeWeatherAsked = true) } }
+            Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { set(!settings.routeWeather) }.padding(vertical = 6.dp, horizontal = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Txt(stringResource(R.string.route_air), size = 15)
+                    Txt(stringResource(R.string.route_air_sub), size = 12, color = p.muted)
+                }
+                Spacer(Modifier.width(12.dp))
+                PSwitch(settings.routeWeather, set)
+            }
+        }
         failed?.let { f -> Txt(stringResource(f), size = 12, color = p.yellow, modifier = Modifier.padding(top = 10.dp, start = 4.dp)) }
         Spacer(Modifier.height(16.dp))
         val from = s?.latitude?.let { la -> s.longitude?.let { lo -> la to lo } }
         PButton(stringResource(R.string.route_plan), Modifier.fillMaxWidth(), icon = Ic.route, enabled = dest != null && from != null && !busy, busy = busy) {
             val d = dest ?: return@PButton
             val (la, lo) = from ?: return@PButton
-            busy = true; failed = null
-            scope.launch {
-                val result = planTrip(la, lo, d, planInput(vm, settings, s, minArrive, maxCharge, own), electric)
-                busy = false
-                result.onSuccess(onPlanned).onFailure { failed = R.string.route_failed }
+            withConditions { on ->
+                busy = true; failed = null
+                scope.launch {
+                    val result = planTrip(la, lo, d, planInput(vm, settings, s, minArrive, maxCharge, own), electric, vm.useAt(on, own))
+                    busy = false
+                    result.onSuccess(onPlanned).onFailure { failed = R.string.route_failed }
+                }
             }
         }
     }
@@ -601,10 +647,64 @@ internal fun placeIcon(k: PlaceKind) = when (k) { PlaceKind.HOME -> Ic.home; Pla
 /** kWh/100 km when there are not enough own trips yet. */
 private const val DEFAULT_CONSUMPTION = 18.0
 
+/** The own consumption at another temperature, or null when hills and weather are off. */
+private fun MainViewModel.useAt(on: Boolean, own: Stats.OwnUse?): ((Double) -> Double?)? {
+    if (!on) return null
+    if (own == null) return { null }
+    val trips = comparableTrips.value; val cap = repo.capacityKwh; val now = System.currentTimeMillis() / 1000 + 1
+    val known = HashMap<Int, Double?>()
+    return { t -> known.getOrPut(t.roundToInt()) { Stats.ownUse(trips, cap, t, now)?.per100 } }
+}
+
+@Composable
+private fun conditionsText(l: ConditionsLine, fahrenheit: Boolean): String {
+    val why = l.reasons.map { r ->
+        when (r) {
+            Influence.Reason.HEADWIND -> stringResource(R.string.route_air_headwind)
+            Influence.Reason.TAILWIND -> stringResource(R.string.route_air_tailwind)
+            Influence.Reason.UPHILL -> stringResource(R.string.route_air_uphill)
+            Influence.Reason.DOWNHILL -> stringResource(R.string.route_air_downhill)
+            Influence.Reason.TEMPERATURE -> stringResource(R.string.route_air_temp, app.plumen.weather.WeatherClient.format(l.tempC, fahrenheit))
+        }
+    }.joinToString(", ")
+    val text = if (l.ofUse) (if (l.more) R.string.route_air_uses_more else R.string.route_air_uses_less) else if (l.more) R.string.route_air_more else R.string.route_air_less
+    return stringResource(text, l.percent, why)
+}
+
+/** Asked once, before the first route: may points along the way go to Open-Meteo? Closing it means no. */
+@Composable
+internal fun ConditionsQuestion(onAnswer: (Boolean) -> Unit) = androidx.compose.ui.window.Dialog({ onAnswer(false) }) { ConditionsCard(onAnswer) }
+
+@Composable
+internal fun ConditionsCard(onAnswer: (Boolean) -> Unit) {
+    val p = P.c
+    val shape = RoundedCornerShape(24.dp)
+    Column(Modifier.fillMaxWidth().clip(shape).background(p.card).border(1.dp, p.border, shape).verticalScroll(rememberScrollState()).padding(18.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Icon(Ic.map, null, tint = p.active, modifier = Modifier.size(22.dp))
+            Icon(Ic.cloudSun, null, tint = p.active, modifier = Modifier.size(22.dp))
+        }
+        Spacer(Modifier.height(8.dp))
+        Txt(stringResource(R.string.route_air_ask), size = 18, weight = FontWeight.SemiBold)
+        Spacer(Modifier.height(6.dp))
+        Txt(stringResource(R.string.route_air_ask_text), size = 14, color = p.muted)
+        Spacer(Modifier.height(16.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            PButton(stringResource(R.string.st_notes_no), Modifier.weight(1f)) { onAnswer(false) }
+            PButton(stringResource(R.string.route_air_use), Modifier.weight(1f), main = true) { onAnswer(true) }
+        }
+    }
+}
+
 /** The route to [dest], ready to use. The stations along it are loaded afterwards, see [stationsAlong]. */
-private suspend fun planTrip(lat: Double, lon: Double, dest: Found, input: PlanInput, electric: Boolean): Result<Planned> = runCatching {
+private suspend fun planTrip(lat: Double, lon: Double, dest: Found, input: PlanInput, electric: Boolean, useAt: ((Double) -> Double?)?): Result<Planned> = runCatching {
     val road = Routing.road(lat, lon, dest.lat, dest.lon) ?: throw java.io.IOException("no route")
-    Planned.start(road, input, dest, electric)
+    if (useAt == null || road.km < RouteWeather.MIN_KM) return@runCatching Planned.start(road, input, dest, electric)
+    // Waited for before anything is shown, so the level never jumps afterwards.
+    val found = RouteWeather.load(Http.client, road, System.currentTimeMillis() / 1000)
+        ?: return@runCatching Planned.start(road, input, dest, electric, Conditions.Missing)
+    val (energy, influence) = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { RouteWeather.energy(road, input.consumption, found, useAt) }
+    Planned.start(road, input.copy(energy = energy), dest, electric, Conditions.Counted(influence))
 }.onFailure { if (it is CancellationException) throw it }
 
 /** The fast chargers along the route; throws when no server answered, so that is never "none found". */
