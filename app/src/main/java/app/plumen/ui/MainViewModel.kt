@@ -39,6 +39,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -622,6 +623,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 val link = carPictureUrl(u)
                 appendLine("Picture ${i + 1}: ${pictureSize(link) ?: "–"} · ${link.replace(vin, "<vin>")}")
             }
+            Pictures.asked()?.let { appendLine("Picture server: $it") }
             Pictures.errorLines().forEach { appendLine("Picture not loaded: $it") }
             reloadError?.let { appendLine("Pictures downloaded again: failed · $it") }
             largePicture?.let { appendLine("Larger picture: $it") }
@@ -771,14 +773,18 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     val urls = list.firstOrNull { it.id == settings.value.selectedVehicleId }?.pictures.orEmpty()
                     val failed = mutableListOf<Throwable>()
                     var lost = false
-                    for (u in urls) {
+                    // All at once: the server may need several tries for each.
+                    val answers = coroutineScope {
+                        urls.map { u -> async {
                         val req = coil.request.ImageRequest.Builder(plumen).data(carPictureUrl(u)).size(64)
                             .diskCachePolicy(coil.request.CachePolicy.WRITE_ONLY).memoryCachePolicy(coil.request.CachePolicy.DISABLED).build()
-                        (loader.execute(req) as? coil.request.ErrorResult)?.let {
-                            failed += it.throwable
-                            // Under a new address there is no stored picture to keep.
-                            if (!isStored(carPictureUrl(u))) lost = true
-                        }
+                        u to loader.execute(req)
+                        } }.awaitAll()
+                    }
+                    for ((u, answer) in answers) (answer as? coil.request.ErrorResult)?.let {
+                        failed += it.throwable
+                        // Under a new address there is no stored picture to keep.
+                        if (!isStored(carPictureUrl(u))) lost = true
                     }
                     n = urls.size - failed.size
                     refused = urls.isNotEmpty() && failed.size == urls.size && failed.all { it is coil.network.HttpException }

@@ -347,6 +347,7 @@ FR = {
 'charge_flap': 'Trappe de recharge',
 'charge_flap_saved': 'Trappe de recharge enregistrée',
 'change': 'Modifier',
+'pics_slow': "Le serveur d'images du constructeur est lent en ce moment. Les images manquantes apparaissent l'une après l'autre.",
 'pics_again': 'Télécharger à nouveau les images',
 'pics_loaded': '%1$d images téléchargées',
 'pics_loaded_one': '1 image téléchargée',

@@ -349,6 +349,7 @@
     <string name="charge_flap">Charging flap</string>
     <string name="charge_flap_saved">Charging flap saved</string>
     <string name="change">Change</string>
+    <string name="pics_slow">The car maker\'s picture server is slow right now. The missing pictures appear one after another.</string>
     <string name="pics_again">Download pictures again</string>
     <string name="pics_loaded">%1$d pictures downloaded</string>
     <string name="pics_loaded_one">1 picture downloaded</string>

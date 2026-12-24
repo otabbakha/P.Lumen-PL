@@ -26,7 +26,7 @@ import kotlinx.serialization.json.putJsonObject
  *
  * Corrections that are required for correct values (all verified on an e-2008):
  *  - kWh values are reported too small on some vehicles; factor 1.343 (HA integration issue #272).
- *  - SoH: `health.capacity` if present, otherwise `health.resistance`.
+ *  - SoH: only `health.capacity`; `health.resistance` is something else, see [soh].
  *  - "moving" only counts as in [driving].
  *  - `battery.voltage` is the 12 V battery state of charge in %, not volts.
  */
