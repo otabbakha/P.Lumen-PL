@@ -12,7 +12,7 @@ import java.time.format.DateTimeFormatter
 
 /**
  * Reads the trip history of a time span to the end. The service delivers it in pages; when the list
- * breaks off (no link to the next page although it is full, or that page fails),
+ * breaks off (no link to the next page although it is full or names a higher total, or that page fails),
  * the rest is asked for in two halves, each again in halves if need be. The newer half comes first.
  *
  * [fetch] gets the span as the service writes it ("from/to", without "to" up to now) or the link of
@@ -73,8 +73,9 @@ class TripHistoryReader(private val maxRequests: Int, private val now: Long, pri
             val link = answer.obj("_links").obj("next").str("href")?.takeIf { "/trips" in it }
             if (firstPage == null) firstPage = describe(list.size, part.starts, total, link != null)
             if (link != null && links.add(link)) { next = link; continue }
-            // No further page: a full one may not be all. A link that leads back to a page already read is no end either.
-            part.whole = link == null && (list.size < FULL_PAGE || total != null && read >= total)
+            // No further page: a full one may not be all, whatever its total says (that may only count this page), and neither
+            // is a short one whose total is higher. A link that leads back to a page already read is no end either.
+            part.whole = link == null && list.size < FULL_PAGE && (total == null || read >= total)
             return part
         }
     }

@@ -20,6 +20,9 @@ class TripHistoryReaderTest {
         count: Int, every: Long = 5 * 3600, val oldestFirst: Boolean = true, val links: Boolean = false, val total: Boolean = false,
         /** The answer to a next page. */
         val onNext: (() -> JsonElement)? = null, val ranges: Boolean = true,
+        val size: Int = 60,
+        /** The total counts the page only. */
+        val totalOfPage: Boolean = false,
     ) {
         val starts = (1..count).map { now - it * every }.sorted()
         val asked = mutableListOf<String>()
@@ -32,10 +35,10 @@ class TripHistoryReaderTest {
             // Only trips that lie in the span as a whole, so that nothing hides at the edges.
             val hits = starts.filter { it >= from && it + 1200 <= to }.let { if (oldestFirst) it else it.reversed() }
             val page = next?.substringAfter("page=")?.toInt() ?: 0
-            val part = hits.drop(page * 60).take(60)
-            val more = links && hits.size > (page + 1) * 60
+            val part = hits.drop(page * size).take(size)
+            val more = links && hits.size > (page + 1) * size
             return AppJson.parseToJsonElement(
-                """{"_embedded":{"trips":[${part.joinToString { trip(it) }}]}""" + (if (total) ""","total":${hits.size}""" else "") +
+                """{"_embedded":{"trips":[${part.joinToString { trip(it) }}]}""" + (if (total) ""","total":${if (totalOfPage) part.size else hits.size}""" else "") +
                     (if (more) ""","_links":{"next":{"href":"https://example.org/trips?page=${page + 1}"}}""" else "") + "}",
             )
         }
@@ -71,9 +74,23 @@ class TripHistoryReaderTest {
         }
     }
 
-    @Test fun exactlyOneFullPageIsAllWhenTheTotalSaysSo() {
-        val (complete, got, r) = read(Service(60, total = true))
-        assertTrue(complete); assertEquals(60, got.size); assertEquals(1, r.requests)
+    /** What the total counts is not known, so a full page is looked into even when it says so. */
+    @Test fun exactlyOneFullPageCostsTwoMoreRequests() {
+        val s = Service(60, total = true)
+        val (complete, got, r) = read(s)
+        assertTrue(complete); assertEquals(s.starts, got.sorted()); assertEquals(3, r.requests)
+    }
+
+    @Test fun shortPageWithAHigherTotalIsDivided() {
+        val s = Service(100, total = true, size = 50)
+        val (complete, got, r) = read(s)
+        assertTrue(complete); assertEquals(s.starts, got.sorted()); assertTrue(r.divided > 0)
+    }
+
+    @Test fun totalOfTheFullPageOnlyIsNoEnd() {
+        val s = Service(100, total = true, totalOfPage = true)
+        val (complete, got, r) = read(s)
+        assertTrue(complete); assertEquals(s.starts, got.sorted()); assertTrue(r.divided > 0)
     }
 
     @Test fun failingSecondPageIsDivided() {
