@@ -41,6 +41,9 @@ object SharpPictures {
     private fun key(address: String) = java.security.MessageDigest.getInstance("SHA-256").digest(address.toByteArray()).take(12).joinToString("") { "%02x".format(it) }
     private fun wait(ctx: Context, address: String, ms: Long) = prefs(ctx).edit().putLong(key(address), Pictures.clock() + ms).apply()
 
+    /** The server itself said no; without a connection it is simply tried again the next time. */
+    private fun refused(r: ErrorResult) = r.throwable is coil.network.HttpException
+
     fun address(ctx: Context, url: String): String? =
         sharpPictureUrl(url, ctx.getSystemService(android.app.ActivityManager::class.java)?.isLowRamDevice == true)
 
@@ -56,7 +59,7 @@ object SharpPictures {
         val stored = withContext(Dispatchers.IO) { loader.diskCache?.openSnapshot(address)?.use { true } == true }
         if (!stored && Pictures.clock() < prefs(ctx).getLong(key(address), 0)) return null
         when (val r = loader.execute(carRequest(ctx, address).tag(Sharp::class.java, Sharp).build())) {
-            is ErrorResult -> { if (!stored) wait(ctx, address, DAY); null }
+            is ErrorResult -> { if (!stored && refused(r)) wait(ctx, address, DAY); null }
             is SuccessResult -> {
                 val sharp = (r.drawable as? BitmapDrawable)?.bitmap
                 if (sharp != null && withContext(Dispatchers.Default) { fits(small, sharp) }) sharp
@@ -77,7 +80,7 @@ object SharpPictures {
             coil.request.ImageRequest.Builder(ctx).data(address).size(64).tag(Sharp::class.java, Sharp)
                 .diskCachePolicy(CachePolicy.WRITE_ONLY).memoryCachePolicy(CachePolicy.DISABLED).build(),
         )
-        if (r is ErrorResult) wait(ctx, address, DAY)
+        if (r is ErrorResult && refused(r)) wait(ctx, address, DAY)
         r is SuccessResult
     }
 }

@@ -36,6 +36,8 @@ import kotlin.concurrent.thread
 class PicturesTest {
     private val ctx: Context get() = RuntimeEnvironment.getApplication()
     @Volatile private var refuse = false
+    /** The connection breaks off before any answer. */
+    @Volatile private var offline = false
     @Volatile private var agent: String? = null
     /** Refuses this many addresses, and like the real server gives each address the same answer for good. */
     @Volatile private var moody = 0
@@ -53,6 +55,7 @@ class PicturesTest {
         thread(isDaemon = true) {
             while (!server.isClosed) runCatching {
                 server.accept().use { c ->
+                    if (offline) return@use
                     val head = c.getInputStream().bufferedReader().let { r -> generateSequence { r.readLine()?.takeIf(String::isNotEmpty) }.toList() }
                     agent = head.firstOrNull { it.startsWith("User-Agent:", ignoreCase = true) }?.substringAfter(':')?.trim()
                     val out = c.getOutputStream()
@@ -196,6 +199,16 @@ class PicturesTest {
         val later = System.currentTimeMillis() + 25 * 3600_000L
         Pictures.clock = { later }
         sharp = 180 to 108
+        assertEquals(180, wait { SharpPictures.load(ctx, url, small) }?.width)
+    }
+
+    @Test fun withoutAConnectionItIsTriedAgainTheNextTime() {
+        coil.Coil.setImageLoader(Pictures.loader(ctx))
+        offline = true
+        assertEquals(null, wait { SharpPictures.load(ctx, url, small) })
+        assertFalse(wait { SharpPictures.renew(ctx, url) })
+        assertEquals(0, sharpAsked())
+        offline = false
         assertEquals(180, wait { SharpPictures.load(ctx, url, small) }?.width)
     }
 
