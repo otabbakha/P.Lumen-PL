@@ -105,7 +105,8 @@ class TmpShotTest {
         shot("${l}_pic", m) { with(AppSettings()) { s, ch -> PictureStep(s, ch, CarPage(1, 3, pics) {}, logo) } }
         shot("${l}_cable0", m) { with(AppSettings()) { s, ch -> CableStep(s, ch, CarPage(2, 3, pics) {}) } }
     }
-    @Test @Config(application = android.app.Application::class, sdk = [34], qualifiers = "en-w390dp-h844dp-xhdpi") fun en() {
+    @Test @Config(application = android.app.Application::class, sdk = [34], qualifiers = "en-w390dp-h844dp-xhdpi") fun all() { load(); en(); de(); fr(); done("all") }
+    private fun en() { org.robolectric.RuntimeEnvironment.setQualifiers("en-w390dp-h844dp-xhdpi");
         words("en", ThemeMode.DARK)
         for ((n, w) in listOf("en_cable1" to 700L, "en_cable2" to 4000L)) shot(n, wait = w, act = tap(TX, TY)) { with(AppSettings()) { s, ch -> CableStep(s, ch, CarPage(2, 3, pics) {}) } }
         shot("en_wheels0") { with(AppSettings()) { s, ch -> WheelsStep(s, ch, CarPage(3, 3, pics) {}) } }
@@ -115,13 +116,13 @@ class TmpShotTest {
         shot("en_fail") { remote(Remote.PIN, setup = SetupUi(SetupPhase.FAILED, R.string.setup_wrong)) }
         shot("en_no") { remote(Remote.NO) }
         shot("en_done", wait = 3000) { DonePage(pics[2], "Electric", "km · €", true, {}, {}) }
-        done("en")
+       
     }
-    @Test @Config(application = android.app.Application::class, sdk = [34], qualifiers = "en-w390dp-h844dp-xhdpi") fun load() {
-        shot("en_load", load = false) { with(AppSettings()) { s, ch -> PictureStep(s, ch, CarPage(1, 3, pics.map { "$it?x" }) {}, logo) } }; done("load")
+    private fun load() { org.robolectric.RuntimeEnvironment.setQualifiers("en-w390dp-h844dp-xhdpi");
+        shot("en_load", load = false) { with(AppSettings()) { s, ch -> PictureStep(s, ch, CarPage(1, 3, pics.map { "$it?x" }) {}, logo) } }
     }
-    @Test @Config(application = android.app.Application::class, sdk = [34], qualifiers = "de-w390dp-h844dp-xhdpi") fun de() { words("de", ThemeMode.LIGHT); done("de") }
-    @Test @Config(application = android.app.Application::class, sdk = [34], qualifiers = "fr-w360dp-h780dp-xhdpi") fun fr() { words("fr", ThemeMode.DARK); done("fr") }
+    private fun de() { org.robolectric.RuntimeEnvironment.setQualifiers("de-w390dp-h844dp-xhdpi"); words("de", ThemeMode.LIGHT) }
+    private fun fr() { org.robolectric.RuntimeEnvironment.setQualifiers("fr-w360dp-h780dp-xhdpi"); words("fr", ThemeMode.DARK) }
     private fun done(n: String) { File("build/reports/shots").mkdirs(); File("build/reports/shots/$n.txt").writeText(all.joinToString("\n")); fail("pictures ready") }
     private companion object { const val TX = 314f; const val TY = 357f }
 }
