@@ -5,16 +5,18 @@ The app downloads only the file of the country the car is in, and those a planne
 So the public Overpass servers get one question per country and week, instead of one per phone and
 look at the map, and nobody is told where the car stands.
 
-  python3 tools/chargers.py OUT [--old DIR] [CC ...]
+  python3 tools/chargers.py OUT [--old DIR] [--part DIR] [--minutes N] [CC ...]
 
 OUT/<CC>.tsv.gz  one station per line: lat, lon (1/100000 degree), charging points, kW, plugs
                  (1 = CCS, 2 = Type 2, 3 = both), name, further names (operator, network, brand);
                  sorted by latitude
 OUT/index.json   per country the date, the number of stations and the squares of half a degree with
                  stations in them: that is how the app finds the country of a place, also near a border
-A country that no server answers for, or whose answer is suspiciously small, keeps its file from DIR.
+A country that no server answers for, or whose answer is suspiciously small, keeps its file from the
+--old directory. What is finished is kept in the --part directory: when the servers are busy and the
+time (--minutes) runs out, the next run goes on there and asks only for the rest.
 """
-import gzip, json, math, os, re, shutil, sys, time, urllib.parse, urllib.request
+import gzip, json, math, os, re, shutil, socket, sys, time, urllib.parse, urllib.request
 
 COUNTRIES = ("AD AL AT BA BE BG CH CY CZ DE DK EE ES FI FR GB GR HR HU IE IS IT LI LT LU LV MC MD ME MK MT "
              "NL NO PL PT RO RS SE SI SK SM TR UA XK").split()
@@ -22,27 +24,32 @@ SERVERS = ["https://overpass-api.de/api/interpreter", "https://overpass.private.
 AGENT = "P.Lumen charger files (+https://github.com/otabbakha/P.Lumen-PL)"
 CELL = 2  # squares per degree
 VERSION = 1
+CONNECT = 15  # seconds until the next address of a server is tried; an answer may take longer
+PART_DAYS = 3  # so long a finished country of a broken-off run counts
+
+_connect = socket.create_connection
 
 
-def ask(cc):
-    q = f'[out:json][timeout:300];area["ISO3166-1"="{cc}"]["admin_level"="2"]->.a;nwr["amenity"="charging_station"](area.a);out center tags;'
-    last = None
-    for attempt in range(6):
-        url = SERVERS[attempt % len(SERVERS)]
-        try:
-            req = urllib.request.Request(url, urllib.parse.urlencode({"data": q}).encode(), {"User-Agent": AGENT})
-            with urllib.request.urlopen(req, timeout=360) as r:
-                d = json.load(r)
-            if d.get("remark"):
-                raise RuntimeError(d["remark"][:200])
-            if not d["elements"]:
-                raise RuntimeError("no stations")
-            return d["elements"]
-        except Exception as e:
-            last = e
-            print(f"  {cc}: {urllib.parse.urlparse(url).hostname}: {type(e).__name__} {e}", flush=True)
-            time.sleep(20 * (attempt + 1))
-    raise RuntimeError(f"no answer ({last})")
+def connect(address, timeout=None, *args, **kw):
+    s = _connect(address, CONNECT, *args, **kw)
+    s.settimeout(timeout)
+    return s
+
+
+socket.create_connection = connect
+
+
+def ask(cc, url):
+    """All stations of a country from one server; throws when there is no usable answer."""
+    q = f'[out:json][timeout:180];area["ISO3166-1"="{cc}"]["admin_level"="2"]->.a;nwr["amenity"="charging_station"](area.a);out center tags;'
+    req = urllib.request.Request(url, urllib.parse.urlencode({"data": q}).encode(), {"User-Agent": AGENT})
+    with urllib.request.urlopen(req, timeout=240) as r:
+        d = json.load(r)
+    if d.get("remark"):
+        raise RuntimeError(d["remark"][:200])
+    if not d["elements"]:
+        raise RuntimeError("no stations")
+    return d["elements"]
 
 
 def number(v):
@@ -80,41 +87,82 @@ def cells(rows):
     return sorted({f"{math.floor(r[0] / 1e5 * CELL)},{math.floor(r[1] / 1e5 * CELL)}" for r in rows})
 
 
+def option(args, name, default=None):
+    if name not in args:
+        return default
+    i = args.index(name)
+    value = args[i + 1]
+    del args[i:i + 2]
+    return value
+
+
+def load(path):
+    if not path or not os.path.exists(path):
+        return {}
+    with open(path) as f:
+        return json.load(f).get("countries", {})
+
+
+def fetch(cc, url, was, part, done):
+    """One country into the directory [part], and its entry into [done]."""
+    rows = sorted(filter(None, map(station, ask(cc, url))))
+    if was and len(rows) < was["stations"] * 0.8:
+        raise RuntimeError(f"only {len(rows)} stations, {was['stations']} before")
+    data = "".join("\t".join(map(str, r)) + "\n" for r in rows).encode()
+    path = f"{part}/{cc}.tsv.gz"
+    with open(path, "wb") as f:
+        f.write(gzip.compress(data, 9, mtime=0))
+    done[cc] = {"date": time.strftime("%Y-%m-%d", time.gmtime()), "stations": len(rows), "bytes": os.path.getsize(path), "cells": cells(rows)}
+    with open(f"{part}/index.json", "w") as f:
+        json.dump({"countries": done}, f)
+    print(f"{cc}: {len(rows)} stations, {os.path.getsize(path) // 1024} KB, {len(done[cc]['cells'])} squares, "
+          f"{sum(r[4] in '13' for r in rows)} CCS, {sum(bool(r[3]) for r in rows)} with kW", flush=True)
+
+
 def main(args):
-    old = None
-    if "--old" in args:
-        i = args.index("--old"); old = args[i + 1]; del args[i:i + 2]
+    old = option(args, "--old")
+    part = option(args, "--part")
+    until = time.time() + 60 * float(option(args, "--minutes", "150"))
     out, wanted = args[0], args[1:] or COUNTRIES
+    part = part or out + ".part"
     os.makedirs(out, exist_ok=True)
-    before = {}
-    if old and os.path.exists(f"{old}/index.json"):
-        with open(f"{old}/index.json") as f:
-            before = json.load(f).get("countries", {})
+    os.makedirs(part, exist_ok=True)
+    before = load(f"{old}/index.json" if old else None)
+    oldest = time.strftime("%Y-%m-%d", time.gmtime(time.time() - PART_DAYS * 86400))
+    done = {cc: e for cc, e in load(f"{part}/index.json").items() if e["date"] > oldest and os.path.exists(f"{part}/{cc}.tsv.gz")}
+    if done:
+        print("From the last run:", *done, flush=True)
+    # Everybody once, then again those without an answer, on the other server: one that is stuck does not hold up the rest.
+    rest = [cc for cc in wanted if cc not in done]
+    turn = 0
+    while rest and turn < 8 and time.time() < until:
+        if turn:
+            time.sleep(min(60 * turn, max(0, until - time.time())))
+        again = []
+        for n, cc in enumerate(rest):
+            if time.time() >= until:
+                again += rest[n:]
+                break
+            url = SERVERS[turn % len(SERVERS)]
+            try:
+                fetch(cc, url, before.get(cc), part, done)
+            except Exception as e:
+                print(f"  {cc}: {urllib.parse.urlparse(url).hostname}: {type(e).__name__} {e}", flush=True)
+                again.append(cc)
+            time.sleep(5)
+        rest = again
+        turn += 1
     index = {}
-    failed = []
     for cc in wanted:
-        was = before.get(cc)
-        try:
-            rows = sorted(filter(None, map(station, ask(cc))))
-            if was and len(rows) < was["stations"] * 0.8:
-                raise RuntimeError(f"only {len(rows)} stations, {was['stations']} before")
-            data = "".join("\t".join(map(str, r)) + "\n" for r in rows).encode()
-            path = f"{out}/{cc}.tsv.gz"
-            with open(path, "wb") as f:
-                f.write(gzip.compress(data, 9, mtime=0))
-            index[cc] = {"date": time.strftime("%Y-%m-%d", time.gmtime()), "stations": len(rows), "bytes": os.path.getsize(path), "cells": cells(rows)}
-            print(f"{cc}: {len(rows)} stations, {os.path.getsize(path) // 1024} KB, {len(index[cc]['cells'])} squares, "
-                  f"{sum(r[4] in '13' for r in rows)} CCS, {sum(bool(r[3]) for r in rows)} with kW", flush=True)
-        except Exception as e:
-            print(f"::warning::{cc}: {e}; " + ("the file from before stays" if was else "no file"), flush=True)
-            failed.append(cc)
-            if was:
-                shutil.copy(f"{old}/{cc}.tsv.gz", f"{out}/{cc}.tsv.gz")
-                index[cc] = was
-        time.sleep(5)
+        source, entry = (part, done[cc]) if cc in done else (old, before.get(cc))
+        if entry:
+            shutil.copy(f"{source}/{cc}.tsv.gz", f"{out}/{cc}.tsv.gz")
+            index[cc] = entry
+        if cc in rest:
+            print(f"::warning::{cc}: no answer; " + ("the file from before stays" if entry else "no file"), flush=True)
     with open(f"{out}/index.json", "w") as f:
         json.dump({"version": VERSION, "licence": "ODbL 1.0, © OpenStreetMap contributors", "countries": index}, f, separators=(",", ":"), ensure_ascii=False)
-    print(f"index.json: {os.path.getsize(out + '/index.json') // 1024} KB, {len(index)} countries, without a new answer: {' '.join(failed) or 'none'}")
+    print(f"index.json: {os.path.getsize(out + '/index.json') // 1024} KB, {len(index)} countries, without a new answer: {' '.join(rest) or 'none'}")
     # A country that was never there would look like one without stations: then nothing is published.
     return 1 if set(wanted) - set(index) else 0
 
