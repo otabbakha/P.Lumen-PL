@@ -61,6 +61,7 @@ class TmpShotTest {
     private val pics = (0 until 8).map { "https://example.org/$it" }
 
     private fun shot(name: String, mode: ThemeMode = ThemeMode.DARK, load: Boolean = true, wait: Long = 300, act: (ComponentActivity) -> Unit = {}, content: @Composable () -> Unit) {
+        org.robolectric.shadows.ShadowChoreographer.setFrameDelay(Duration.ofMillis(50)); org.robolectric.shadows.ShadowChoreographer.setPaused(true)
         val a = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
         coil.Coil.setImageLoader(coil.ImageLoader.Builder(a).components { add(coil.intercept.Interceptor { ch ->
             val n = ch.request.data.toString().substringAfterLast("/").substringBefore("?").toInt()
