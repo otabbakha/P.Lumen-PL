@@ -173,6 +173,7 @@ class Backup(private val ctx: Context, private val db: AppDatabase, private val 
                 val merge = app.plumen.domain.TripMerge.plan(dao.trips(), file.trips)
                 dao.putTrips(merge.insert)
                 merge.update.forEach { db.trips().update(it) }
+                merge.delete.map { it.id }.chunked(500).forEach { db.trips().deleteByIds(it) }
                 val haveC = dao.charges()
                 dao.putCharges(file.charges.filter { f -> haveC.none { it.vehicleId == f.vehicleId && it.startTs == f.startTs } && !app.plumen.domain.ChargeDedupe.isDuplicate(f, haveC) }.map { it.copy(id = 0) })
                 val plan = app.plumen.domain.ChargeDedupe.plan(dao.charges())

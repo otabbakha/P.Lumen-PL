@@ -499,7 +499,9 @@ fun ListRow(
     icon: ImageVector?, title: String, value: String? = null, sub: String? = null,
     valueColor: Color = P.c.muted, chevron: Boolean = true, dimmed: Boolean = false,
     /** Stands behind [sub] in its own colour. */
-    subValue: Pair<String, Color>? = null, subColor: Color = P.c.dim, onClick: (() -> Unit)? = null,
+    subValue: Pair<String, Color>? = null, subColor: Color = P.c.dim,
+    /** Title and icon in this colour, for something that removes. */
+    titleColor: Color? = null, onClick: (() -> Unit)? = null,
 ) {
     val p = P.c
     Row(
@@ -511,13 +513,13 @@ fun ListRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (icon != null) {
-            Icon(icon, null, tint = if (dimmed) p.dim else p.muted, modifier = Modifier.size(20.dp))
+            Icon(icon, null, tint = titleColor ?: if (dimmed) p.dim else p.muted, modifier = Modifier.size(20.dp))
             Spacer(Modifier.width(14.dp))
         }
         Column(Modifier.weight(1f)) {
             // With a large system font a long title goes on in a second line instead of being cut.
             val lines = if (androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.1f) 2 else 1
-            Txt(title, size = 15, maxLines = lines, color = if (dimmed) p.dim else p.text)
+            Txt(title, size = 15, maxLines = lines, color = titleColor ?: if (dimmed) p.dim else p.text)
             if (sub != null && subValue != null) Row {
                 Txt("$sub ", size = 12, color = p.dim, maxLines = 1)
                 Txt(subValue.first, size = 12, color = subValue.second, maxLines = 1)

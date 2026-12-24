@@ -18,7 +18,7 @@ sealed interface PlaceAnswer {
 /**
  * Street and town of start and end for the exported trips. Saved places have their own address, names
  * already known are used again, and only for the rest the service is asked: at most [MAX] in one export,
- * those of the newest trips first. Points within [SAME_M] count as one place. Never a position as text.
+ * those of the newest trips first. Trips from a file bring their own addresses. Points within [SAME_M] count as one place. Never a position as text.
  */
 class TripAddresses(groups: List<TripGroup>, private val places: List<MyPlace>, known: (Point) -> String?) {
     private class Spot(val at: Point) { var name: String? = null; var done = false }
@@ -58,7 +58,7 @@ class TripAddresses(groups: List<TripGroup>, private val places: List<MyPlace>, 
         }
     }
 
-    fun of(g: TripGroup): Pair<String?, String?> = name(start(g)) to name(end(g))
+    fun of(g: TripGroup): Pair<String?, String?> = (name(start(g)) ?: g.trips.first().startAddress) to (name(end(g)) ?: g.trips.last().endAddress)
 
     private fun name(p: Point?): String? {
         if (p == null) return null

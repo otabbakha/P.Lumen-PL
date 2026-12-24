@@ -11,6 +11,9 @@ object DayPlan {
     fun stations(g: TripGroup): List<Point?> =
         listOf(point(g.first.startLat, g.first.startLon)) + g.trips.map { point(it.endLat, it.endLon) }
 
+    /** The addresses of the same places, for trips from a file: they have no positions. */
+    fun addresses(g: TripGroup): List<String?> = listOf(g.first.startAddress) + g.trips.map { it.endAddress }
+
     /** One part of a trip between two places; [km] driven, null where a place between them is not known. */
     data class Leg(val from: Point, val to: Point, val km: Double?)
 

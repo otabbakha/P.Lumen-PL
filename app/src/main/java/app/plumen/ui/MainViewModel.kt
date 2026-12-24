@@ -59,6 +59,15 @@ import java.io.File
 /** One-off message shown as a snackbar. */
 data class UiMessage(@StringRes val res: Int, val arg: String? = null, val arg2: String? = null, val more: List<String> = emptyList(), val id: Long = System.nanoTime())
 
+/** Trips from a file, from picking it to adding them. */
+sealed interface FileUi {
+    data object Reading : FileUi
+    /** The trip history is read first. */
+    data object Server : FileUi
+    data class Bad(@StringRes val text: Int) : FileUi
+    data class Ready(val file: app.plumen.domain.TripFile.Rows, val plan: app.plumen.domain.TripFile.Plan, val id: Long, val vehicleId: String, val saving: Boolean = false) : FileUi
+}
+
 data class Toast(@StringRes val res: Int, val arg: String? = null, val good: Boolean? = null, val error: Boolean = false, val id: Long = System.nanoTime())
 
 /** [checked]: a connection check or a command has worked since the set-up. */
@@ -470,6 +479,89 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         loadBackupUi()
     }
 
+    private val _tripFile = MutableStateFlow<FileUi?>(null)
+    val tripFile = _tripFile.asStateFlow()
+    private var fileJob: kotlinx.coroutines.Job? = null
+
+    /** Reads a CSV file of the brand's app and shows what it would add. The server is asked first: its trips have more values. */
+    fun readTripFile(uri: android.net.Uri) {
+        fileJob?.cancel()
+        _tripFile.value = FileUi.Reading
+        fileJob = viewModelScope.launch {
+            val next = try {
+                val now = System.currentTimeMillis() / 1000
+                val file = withContext(Dispatchers.IO) { readUpTo(uri, app.plumen.domain.TripFile.MAX_BYTES) }
+                    ?.let { withContext(Dispatchers.Default) { app.plumen.domain.TripFile.read(it, app.plumen.domain.Stats.zone, now) } }
+                if (file is app.plumen.domain.TripFile.Rows) {
+                    val vid = repo.vehicleId
+                    if (!repo.demo) {
+                        _tripFile.value = FileUi.Server
+                        // Without the server the file still counts: what it has later takes the place of these trips.
+                        try { withContext(Dispatchers.IO) { repo.importHistory() } } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { }
+                        _tripFile.value = FileUi.Reading
+                    }
+                    val plan = withContext(Dispatchers.Default) { repo.planTripFile(file, now) }
+                    noteTripFile(plan?.let { "${it.fresh.size} new, ${it.saved} already saved, ${it.zero} without kilometres" } ?: app.plumen.domain.TripFile.Problem.OTHER_CAR.name)
+                    if (plan == null) FileUi.Bad(R.string.file_other_car) else FileUi.Ready(file, plan, now, vid)
+                } else {
+                    noteTripFile((file as? app.plumen.domain.TripFile.Refused)?.why?.name ?: "too large or not readable")
+                    FileUi.Bad(R.string.file_bad)
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                noteTripFile(e.javaClass.simpleName)
+                FileUi.Bad(R.string.file_bad)
+            }
+            _tripFile.value = next
+        }
+    }
+
+    /** For the problem report: only numbers or the kind of problem, nothing that stands in the file. */
+    private suspend fun noteTripFile(what: String) { runCatching { withContext(Dispatchers.IO) { repo.putKv("trip_file", what) } } }
+
+    /** Null when there is more than [max]. */
+    private fun readUpTo(uri: android.net.Uri, max: Int): ByteArray? = plumen.contentResolver.openInputStream(uri)?.use { input ->
+        val out = java.io.ByteArrayOutputStream()
+        val part = ByteArray(16_384)
+        while (true) {
+            val n = input.read(part)
+            if (n < 0) break
+            out.write(part, 0, n)
+            if (out.size() > max) return null
+        }
+        out.toByteArray()
+    }
+
+    fun closeTripFile() {
+        if ((_tripFile.value as? FileUi.Ready)?.saving == true) return
+        fileJob?.cancel()
+        _tripFile.value = null
+    }
+
+    fun addTripFile() {
+        val s = _tripFile.value as? FileUi.Ready ?: return
+        if (s.saving) return
+        _tripFile.value = s.copy(saving = true)
+        viewModelScope.launch {
+            try {
+                val n = withContext(Dispatchers.IO) { repo.addTripFile(s.vehicleId, s.file, s.id) }
+                _toast.value = Toast(if (n == 1) R.string.file_added_one else R.string.file_added, n.toString(), good = true)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                say(R.string.msg_failed, e.message)
+            } finally { _tripFile.value = null }
+        }
+    }
+
+    fun removeTripFile(id: Long) = viewModelScope.launch {
+        try {
+            val n = withContext(Dispatchers.IO) { repo.removeTripFile(id) }
+            _toast.value = Toast(if (n == 1) R.string.file_removed_one else R.string.file_removed, n.toString(), good = true)
+        } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { say(R.string.msg_failed, e.message) }
+    }
+
     private val _cleanup = MutableStateFlow<CleanupUi?>(null)
     val cleanup = _cleanup.asStateFlow()
 
@@ -724,6 +816,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 val after = all.maxByOrNull { it.startTs }?.let { t -> s?.positionAt?.let { "${(it - t.endTs) / 60} min after the last trip" } } ?: "no time"
                 appendLine("Trip ends: " + TripEnds.Source.entries.joinToString(" · ") { "${it.name.lowercase().replace('_', ' ')} ${from[it] ?: 0}" } + " · position $after · direction ${if (s?.heading != null) "yes" else "no"}")
             }
+            runCatching { kotlinx.coroutines.runBlocking { repo.kv("trip_file") } }.getOrNull()?.let { appendLine("Trip file: $it") }
             // The battery's energy values as reported, to check capacity, health and correction.
             val soc = runCatching { kotlinx.coroutines.runBlocking { repo.kv("${app.plumen.domain.SocLog.KEY}:${st.selectedVehicleId}") } }.getOrNull()
             app.plumen.domain.SocLog.summary(app.plumen.domain.SocLog.decode(soc)).forEachIndexed { i, l -> appendLine("Battery ${i + 1}: $l") }
