@@ -1,7 +1,6 @@
 package app.plumen.route
 
 import android.content.Context
-import app.plumen.api.Http
 import app.plumen.domain.DayPlan
 import app.plumen.domain.MyPlaces
 import kotlinx.coroutines.Dispatchers

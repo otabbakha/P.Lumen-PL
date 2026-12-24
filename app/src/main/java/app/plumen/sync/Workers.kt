@@ -16,7 +16,6 @@ import app.plumen.R
 import app.plumen.core.AppLog
 import app.plumen.core.LogEvent
 import app.plumen.core.LogText
-import app.plumen.data.SecureStore
 import java.util.concurrent.TimeUnit
 
 /** Background status refresh every 15 minutes (the shortest period Android allows). */

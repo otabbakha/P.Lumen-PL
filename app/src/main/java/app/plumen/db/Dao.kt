@@ -20,10 +20,6 @@ interface TripDao {
     @Query("SELECT * FROM trips WHERE vehicleId = :vehicleId ORDER BY startTs")
     suspend fun all(vehicleId: String): List<Trip>
 
-    /** A trip whose kilometre range (±0.3 km) already covers [fromKm]..[toKm]. */
-    @Query("SELECT * FROM trips WHERE vehicleId = :vehicleId AND startOdo IS NOT NULL AND endOdo IS NOT NULL AND startOdo - 0.3 <= :fromKm AND endOdo + 0.3 >= :toKm LIMIT 1")
-    suspend fun covering(vehicleId: String, fromKm: Double, toKm: Double): Trip?
-
     @Insert
     suspend fun insert(t: Trip): Long
 

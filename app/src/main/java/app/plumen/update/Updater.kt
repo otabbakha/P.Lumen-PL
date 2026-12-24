@@ -3,7 +3,6 @@ package app.plumen.update
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import android.os.Build
 import android.provider.Settings
 import androidx.core.content.FileProvider
 import app.plumen.BuildConfig
@@ -117,7 +116,7 @@ class Updater(private val http: OkHttpClient) {
 
         /** True when Android lets this app start installs; otherwise opens the matching system setting. */
         fun canInstall(ctx: Context): Boolean {
-            if (Build.VERSION.SDK_INT < 26 || ctx.packageManager.canRequestPackageInstalls()) return true
+            if (ctx.packageManager.canRequestPackageInstalls()) return true
             val i = Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${ctx.packageName}"))
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             runCatching { ctx.startActivity(i) }

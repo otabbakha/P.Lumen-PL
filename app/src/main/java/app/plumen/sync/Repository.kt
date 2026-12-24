@@ -7,14 +7,11 @@ import app.plumen.api.AuthExpiredException
 import app.plumen.api.LoginState
 import app.plumen.api.StellantisApi
 import app.plumen.api.StellantisAuth
-import app.plumen.api.VehicleInfo
 import app.plumen.core.AppJson
 import app.plumen.core.AppLog
 import app.plumen.core.LogEvent
 import app.plumen.core.LogText
 import app.plumen.core.arr
-import app.plumen.core.bool
-import app.plumen.core.isoToEpoch
 import app.plumen.core.num
 import app.plumen.core.obj
 import app.plumen.core.str
@@ -24,7 +21,6 @@ import app.plumen.db.AppDatabase
 import app.plumen.db.Charge
 import app.plumen.db.KeyValue
 import app.plumen.db.Trip
-import app.plumen.db.VehicleAlert
 import app.plumen.domain.CarLookup
 import app.plumen.domain.CarAlerts
 import app.plumen.domain.ChargeCalc
@@ -63,7 +59,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
-import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject

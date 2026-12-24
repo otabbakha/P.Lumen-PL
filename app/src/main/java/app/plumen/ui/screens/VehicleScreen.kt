@@ -40,7 +40,6 @@ import app.plumen.ui.Chip
 import app.plumen.ui.CommandCard
 import app.plumen.ui.LastCommandFailed
 import app.plumen.ui.ChipFlow
-import app.plumen.ui.LevelIcon
 import app.plumen.ui.VehicleImage
 import app.plumen.ui.WeatherGlyph
 import androidx.compose.foundation.verticalScroll
@@ -68,7 +67,6 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.plumen.R
 import app.plumen.api.LoginState
-import app.plumen.core.AppJson
 import app.plumen.domain.Powertrain
 import app.plumen.domain.Stats
 import app.plumen.domain.VehicleStatus
@@ -97,10 +95,6 @@ import app.plumen.ui.Segmented
 import app.plumen.ui.Sheet
 import app.plumen.ui.Txt
 import coil.compose.AsyncImage
-import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.intOrNull
 import java.io.File
 
 /** Which picture of the car stands on the page. */
