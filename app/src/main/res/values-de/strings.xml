@@ -292,6 +292,8 @@
     <string name="check_automatically">Automatisch prüfen</string>
     <string name="check_automatically_sub">Einmal am Tag, mit Benachrichtigung</string>
     <string name="last_check">Zuletzt geprüft</string>
+    <string name="show_all_changes">Alle Änderungen anzeigen</string>
+    <string name="whats_new_in">Neu in %1$s</string>
     <string name="download_install">Herunterladen und installieren</string>
     <string name="downloading">Wird heruntergeladen …</string>
     <string name="downloading_pct">Wird heruntergeladen … %1$d %%. Danach fragt Android, ob du installieren willst.</string>

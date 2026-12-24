@@ -297,6 +297,8 @@ S = {
 "check_automatically": ("Check automatically", "Automatisch prüfen"),
 "check_automatically_sub": ("Once a day, with a notification", "Einmal am Tag, mit Benachrichtigung"),
 "last_check": ("Last check", "Zuletzt geprüft"),
+"show_all_changes": ("Show all changes", "Alle Änderungen anzeigen"),
+"whats_new_in": ("What's new in %1$s", "Neu in %1$s"),
 "download_install": ("Download and install", "Herunterladen und installieren"),
 "downloading": ("Downloading…", "Wird heruntergeladen\xa0…"),
 "downloading_pct": ("Downloading… %1$d %%. Android will then ask you to confirm the installation.", "Wird heruntergeladen\xa0… %1$d %%. Danach fragt Android, ob du installieren willst."),

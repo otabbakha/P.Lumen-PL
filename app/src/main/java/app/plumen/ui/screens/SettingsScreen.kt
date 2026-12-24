@@ -1234,27 +1234,7 @@ private fun UpdatesPage(vm: MainViewModel) {
 
     u.release?.let { r ->
         Spacer(Modifier.height(14.dp))
-        Card(Modifier.border(1.5.dp, p.gold, RoundedCornerShape(18.dp))) {
-            Txt(stringResource(R.string.update_available).uppercase(), size = 11, color = p.gold, weight = FontWeight.SemiBold, letter = 1f)
-            Spacer(Modifier.height(6.dp))
-            Row(verticalAlignment = Alignment.Bottom) {
-                Txt(stringResource(R.string.version_n, r.version), size = 20, weight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                Txt(listOfNotNull(Fmt.n(r.sizeBytes / 1_048_576.0) + " MB", r.publishedAt?.let { Fmt.date(app.plumen.domain.Stats.date(it)) }).joinToString(" · "), size = 13, color = p.muted)
-            }
-            if (r.prerelease) Txt(stringResource(R.string.beta), size = 12, color = p.gold)
-            if (r.notes.isNotEmpty()) {
-                Spacer(Modifier.height(8.dp))
-                Txt(r.notes.take(1200), size = 13, color = p.muted)
-            }
-            Spacer(Modifier.height(12.dp))
-            val prog = u.progress
-            PButton(stringResource(if (prog != null) R.string.downloading else R.string.download_install), Modifier.fillMaxWidth(), icon = Ic.download, enabled = prog == null) { vm.installUpdate() }
-            if (prog != null) {
-                Spacer(Modifier.height(10.dp))
-                app.plumen.ui.LevelBar(prog, p.blue)
-                Txt(stringResource(R.string.downloading_pct, (prog * 100).toInt()), size = 12, color = p.dim, modifier = Modifier.padding(top = 6.dp))
-            }
-        }
+        UpdateCard(r, u.progress) { vm.installUpdate() }
     }
     if (u.upToDate) {
         Spacer(Modifier.height(10.dp))

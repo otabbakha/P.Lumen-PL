@@ -292,6 +292,8 @@
     <string name="check_automatically">Vérifier automatiquement</string>
     <string name="check_automatically_sub">Une fois par jour, avec une notification</string>
     <string name="last_check">Dernière vérification</string>
+    <string name="show_all_changes">Afficher tous les changements</string>
+    <string name="whats_new_in">Nouveautés de la version %1$s</string>
     <string name="download_install">Télécharger et installer</string>
     <string name="downloading">Téléchargement…</string>
     <string name="downloading_pct">Téléchargement… %1$d %%. Android vous demandera ensuite de confirmer l\'installation.</string>

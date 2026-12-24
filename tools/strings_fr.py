@@ -291,6 +291,8 @@ FR = {
 'check_automatically': 'Vérifier automatiquement',
 'check_automatically_sub': 'Une fois par jour, avec une notification',
 'last_check': 'Dernière vérification',
+'show_all_changes': 'Afficher tous les changements',
+'whats_new_in': 'Nouveautés de la version %1$s',
 'download_install': 'Télécharger et installer',
 'downloading': 'Téléchargement…',
 'downloading_pct': "Téléchargement… %1$d %%. Android vous demandera ensuite de confirmer l'installation.",
