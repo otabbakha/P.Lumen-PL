@@ -127,8 +127,9 @@ fun SetupScreen(vm: MainViewModel) {
     val p = P.c
     val s by vm.settings.collectAsStateWithLifecycle()
     val status by vm.status.collectAsStateWithLifecycle()
+    val pictures = carPictures(vm)
     var step by rememberSaveable { mutableStateOf(SetupStep.SPLASH) }
-    val steps = setupSteps(s.driveType == "ev" || s.driveType == "phev", s.driveType == "ice" || s.driveType == "mhev", carPictures(vm).isNotEmpty())
+    val steps = setupSteps(s.driveType == "ev" || s.driveType == "phev", s.driveType == "ice" || s.driveType == "mhev", pictures.isNotEmpty())
     val next: () -> Unit = { step = steps.firstOrNull { it > step } ?: SetupStep.DONE }
     BackHandler(enabled = step > SetupStep.HELLO) { step = steps.last { it < step } }
     UnitsFollowCountry(vm)
@@ -142,7 +143,8 @@ fun SetupScreen(vm: MainViewModel) {
         if (real != null && real != s.driveType) vm.update { it.copy(driveType = real) }
     }
     val carSteps = steps.filter { it in SetupStep.PICTURE..SetupStep.WHEELS }
-    fun page(at: SetupStep) = CarPage(carSteps.indexOf(at) + 1, carSteps.size, next)
+    val logo = remember { LogoActions(vm::searchLogos, { vm.saveLogoUrl(it) }, { vm.saveLogo(it) }) }
+    fun page(at: SetupStep) = CarPage(carSteps.indexOf(at) + 1, carSteps.size, pictures, next)
 
     Box(Modifier.fillMaxSize().background(p.background)) {
         AnimatedContent(
@@ -161,9 +163,9 @@ fun SetupScreen(vm: MainViewModel) {
                     vm.update { it.copy(setupDone = true, unitsChosen = true) }
                 }, next)
                 SetupStep.SIGN_IN -> SignInStep(vm, next)
-                SetupStep.PICTURE -> PictureStep(vm, page(st))
-                SetupStep.CABLE -> CableStep(vm, page(st))
-                SetupStep.WHEELS -> WheelsStep(vm, page(st))
+                SetupStep.PICTURE -> PictureStep(s, { vm.update(it) }, page(st), logo)
+                SetupStep.CABLE -> CableStep(s, { vm.update(it) }, page(st))
+                SetupStep.WHEELS -> WheelsStep(s, { vm.update(it) }, page(st))
                 SetupStep.PRICE -> SetupPage(4, stringResource(R.string.st_price), onSkip = next, footer = { PButton(stringResource(R.string.st_next), Modifier.fillMaxWidth(), main = true, onClick = next) }) {
                     PriceStep(s) { change -> vm.update(change) }
                 }

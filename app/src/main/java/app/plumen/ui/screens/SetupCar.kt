@@ -57,6 +57,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.plumen.R
 import app.plumen.api.Brands
+import app.plumen.data.AppSettings
 import app.plumen.domain.CarSide
 import app.plumen.domain.PictureViews
 import app.plumen.domain.Spot
@@ -89,17 +90,16 @@ import kotlinx.coroutines.withContext
 import java.io.File
 
 /** The pages under "Your car": where this one stands, and the ways on from it. */
-internal class CarPage(val number: Int, val count: Int, val onNext: () -> Unit)
+internal class CarPage(val number: Int, val count: Int, val pictures: List<String>, val onNext: () -> Unit)
 
 private val StageShape = RoundedCornerShape(18.dp)
 
 // ---------------- picture and logo ----------------
 
 @Composable
-internal fun PictureStep(vm: MainViewModel, page: CarPage) {
+internal fun PictureStep(s: AppSettings, onChange: ((AppSettings) -> AppSettings) -> Unit, page: CarPage, logo: LogoActions) {
     val p = P.c
-    val s by vm.settings.collectAsStateWithLifecycle()
-    val pictures = carPictures(vm)
+    val pictures = page.pictures
     val selected = if (pictures.isEmpty()) -1 else s.imageIndex.coerceIn(pictures.indices)
     CarPageFrame(page, stringResource(R.string.st_pic)) {
         if (pictures.isEmpty()) Txt(stringResource(R.string.no_pictures), size = 14, color = p.muted)
@@ -117,19 +117,21 @@ internal fun PictureStep(vm: MainViewModel, page: CarPage) {
                 }
             }
             Spacer(Modifier.height(10.dp))
-            Thumbs(pictures, views.exterior, selected) { i -> vm.update { it.copy(imageIndex = i) } }
+            Thumbs(pictures, views.exterior, selected) { i -> onChange { it.copy(imageIndex = i) } }
         }
         Spacer(Modifier.height(16.dp))
-        LogoRow(vm)
+        LogoRow(s, logo)
         Spacer(Modifier.height(16.dp))
         Explain(stringResource(R.string.st_pic_what), stringResource(R.string.st_pic_why))
     }
 }
 
+/** Looking for a logo, and taking one from the internet or the phone (null: the name instead). */
+internal class LogoActions(val search: suspend (brand: String) -> List<String>, val take: (url: String) -> Unit, val own: (android.net.Uri?) -> Unit)
+
 @Composable
-private fun LogoRow(vm: MainViewModel) {
+private fun LogoRow(s: AppSettings, logo: LogoActions) {
     val p = P.c
-    val s by vm.settings.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     val brand = Brands.byId(s.brandId).label
     var found by remember { mutableStateOf<List<String>?>(null) }
@@ -137,15 +139,15 @@ private fun LogoRow(vm: MainViewModel) {
     var chosen by rememberSaveable { mutableStateOf("") }
     /** Which of the two ways the picture in use came. */
     var own by rememberSaveable { mutableStateOf(false) }
-    val pick = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri -> if (uri != null) { chosen = ""; own = true; vm.saveLogo(uri) } }
+    val pick = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri -> if (uri != null) { chosen = ""; own = true; logo.own(uri) } }
     val image = s.logoPath.isNotEmpty()
     SectionLabel(stringResource(R.string.st_name_logo))
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        LogoTile(stringResource(R.string.st_name), null, !image, Modifier.weight(1f), { chosen = ""; found = null; vm.saveLogo(null) }) {
+        LogoTile(stringResource(R.string.st_name), null, !image, Modifier.weight(1f), { chosen = ""; found = null; logo.own(null) }) {
             Txt(brand.uppercase(), size = 13, weight = FontWeight.SemiBold, letter = 0.6f, maxLines = 1)
         }
         LogoTile(stringResource(R.string.st_find_logo), null, image && !own, Modifier.weight(1f), {
-            if (!searching) scope.launch { searching = true; found = runCatching { vm.searchLogos(brand) }.getOrDefault(emptyList()); searching = false }
+            if (!searching) scope.launch { searching = true; found = runCatching { logo.search(brand) }.getOrDefault(emptyList()); searching = false }
         }) { if (searching) DotSpinner(20.dp, p.gold) else if (image && !own) LogoImage(s.logoPath) else Icon(Ic.shield, null, tint = p.text, modifier = Modifier.size(20.dp)) }
         LogoTile(stringResource(R.string.st_own_logo), stringResource(R.string.st_logo_kinds), image && own, Modifier.weight(1f), { pick.launch("image/*") }) {
             if (image && own) LogoImage(s.logoPath) else Icon(Ic.image, null, tint = p.text, modifier = Modifier.size(20.dp))
@@ -154,7 +156,7 @@ private fun LogoRow(vm: MainViewModel) {
     found?.let { list ->
         Spacer(Modifier.height(10.dp))
         if (list.isEmpty()) Txt(stringResource(R.string.setup_logo_none), size = 13, color = p.muted)
-        LogoGrid(list, chosen) { chosen = it; own = false; vm.saveLogoUrl(it) }
+        LogoGrid(list, chosen) { chosen = it; own = false; logo.take(it) }
         if (list.isNotEmpty()) Txt(stringResource(R.string.setup_logo_note), size = 12, color = p.muted)
     }
 }
@@ -184,11 +186,10 @@ private fun LogoTile(title: String, sub: String?, selected: Boolean, modifier: M
 private val USUAL_FLAP = Offset(0.8f, 0.42f)
 
 @Composable
-internal fun CableStep(vm: MainViewModel, page: CarPage) {
+internal fun CableStep(s: AppSettings, onChange: ((AppSettings) -> AppSettings) -> Unit, page: CarPage) {
     val p = P.c
     val scope = rememberCoroutineScope()
-    val s by vm.settings.collectAsStateWithLifecycle()
-    val pictures = carPictures(vm)
+    val pictures = page.pictures
     if (pictures.isEmpty()) { CarPageFrame(page, stringResource(R.string.st_cable)) { Txt(stringResource(R.string.no_pictures), size = 14, color = p.muted) }; return }
     val saved = s.chargeImageIndex.takeIf { it in pictures.indices }
     var pick by rememberSaveable { mutableIntStateOf(saved ?: -1) }
@@ -213,8 +214,8 @@ internal fun CableStep(vm: MainViewModel, page: CarPage) {
         plugged = false
     }
     val next = {
-        if (points.isNotEmpty()) flapCentre(points).let { c -> vm.update { it.copy(chargeImageIndex = view, chargeFlap = flap, chargePortX = c.x, chargePortY = c.y) } }
-        else if (pick >= 0) vm.update { it.copy(chargeImageIndex = view, chargeFlap = "", chargePortX = -1f, chargePortY = -1f) }
+        if (points.isNotEmpty()) flapCentre(points).let { c -> onChange { it.copy(chargeImageIndex = view, chargeFlap = flap, chargePortX = c.x, chargePortY = c.y) } }
+        else if (pick >= 0) onChange { it.copy(chargeImageIndex = view, chargeFlap = "", chargePortX = -1f, chargePortY = -1f) }
         page.onNext()
     }
     CarPageFrame(page, stringResource(R.string.st_cable), onNext = next) {
@@ -272,12 +273,11 @@ private const val FLAP_PX = 1000
 private enum class Search { READY, LOOKING, DRIVING, CHECK, NOTHING }
 
 @Composable
-internal fun WheelsStep(vm: MainViewModel, page: CarPage) {
+internal fun WheelsStep(s: AppSettings, onChange: ((AppSettings) -> AppSettings) -> Unit, page: CarPage) {
     val p = P.c
     val scope = rememberCoroutineScope()
     val still = rememberAnimationsOff()
-    val s by vm.settings.collectAsStateWithLifecycle()
-    val pictures = carPictures(vm)
+    val pictures = page.pictures
     if (pictures.isEmpty()) { CarPageFrame(page, stringResource(R.string.st_wheels)) { Txt(stringResource(R.string.no_pictures), size = 14, color = p.muted) }; return }
     val saved = s.driveImageIndex.takeIf { it in pictures.indices }
     var pick by rememberSaveable { mutableIntStateOf(saved ?: -1) }
@@ -311,7 +311,7 @@ internal fun WheelsStep(vm: MainViewModel, page: CarPage) {
         enabled = state != Search.LOOKING && (state != Search.READY || picture != null), busy = state == Search.LOOKING,
         onNext = {
             if (state == Search.READY) find()
-            else { vm.update { it.copy(driveImageIndex = view, driveWheels = marked, driveTurned = turned) }; page.onNext() }
+            else { onChange { it.copy(driveImageIndex = view, driveWheels = marked, driveTurned = turned) }; page.onNext() }
         },
     ) {
         PictureNote(R.string.st_wheels_pic, R.string.st_wheels_pic_sub)

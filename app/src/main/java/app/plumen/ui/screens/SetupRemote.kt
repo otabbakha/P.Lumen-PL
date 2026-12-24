@@ -48,36 +48,47 @@ import app.plumen.ui.Ic
 import app.plumen.ui.MainViewModel
 import app.plumen.ui.P
 import app.plumen.ui.PButton
+import app.plumen.ui.RemoteInfo
 import app.plumen.ui.SetupPhase
+import app.plumen.ui.SetupUi
+import app.plumen.ui.SmsUi
 import app.plumen.ui.Txt
 import kotlinx.coroutines.delay
 
 /** START: nothing asked yet. ASK: "Do you know your PIN?" NO: how to get one. CODE, PIN: what is typed in. */
-private enum class Remote { START, ASK, NO, CODE, PIN }
+internal enum class Remote { START, ASK, NO, CODE, PIN }
+
+@Composable
+internal fun RemoteStep(vm: MainViewModel, onNext: () -> Unit) {
+    val remote by vm.remote.collectAsStateWithLifecycle()
+    val request by vm.sms.collectAsStateWithLifecycle()
+    val setup by vm.setup.collectAsStateWithLifecycle()
+    LaunchedEffect(Unit) { vm.updateRemoteInfo() }
+    DisposableEffect(Unit) { onDispose { vm.leaveSetup() } }
+    LaunchedEffect(setup.phase) { if (setup.phase == SetupPhase.WORKS) { delay(1500); onNext() } }
+    RemotePage(remote, request, setup, vm::requestSms, vm::activateRemote, vm::checkRemoteAgain, vm::leaveSetup, onNext)
+}
 
 /**
  * Remote control: an SMS code, then the PIN. The SMS is only sent after "Yes" to the question whether the PIN
  * is known, as there are few codes a day. Code and PIN stay in memory only, never in the saved state.
  */
 @Composable
-internal fun RemoteStep(vm: MainViewModel, onNext: () -> Unit) {
+internal fun RemotePage(
+    remote: RemoteInfo, request: SmsUi, setup: SetupUi, onSms: () -> Unit, onActivate: (code: String, pin: String, accepted: () -> Unit) -> Unit,
+    onCheck: () -> Unit, onReset: () -> Unit, onNext: () -> Unit, start: Remote = if (request.okAt != null) Remote.CODE else Remote.START,
+) {
     val p = P.c
-    val remote by vm.remote.collectAsStateWithLifecycle()
-    val request by vm.sms.collectAsStateWithLifecycle()
-    val setup by vm.setup.collectAsStateWithLifecycle()
-    var at by remember { mutableStateOf(if (request.okAt != null) Remote.CODE else Remote.START) }
+    var at by remember { mutableStateOf(start) }
     var code by remember { mutableStateOf("") }
     var pin by remember { mutableStateOf("") }
     var popup by remember { mutableStateOf(0) }
     var explained by rememberSaveable { mutableStateOf(false) }
     var difference by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { vm.updateRemoteInfo() }
-    DisposableEffect(Unit) { onDispose { vm.leaveSetup() } }
-    LaunchedEffect(setup.phase) { if (setup.phase == SetupPhase.WORKS) { delay(1500); onNext() } }
     val works = setup.phase == SetupPhase.WORKS
     val ready = remote.block == RemoteBlock.NONE && setup.phase == SetupPhase.IDLE
     val noCodes = remote.codesToday >= CODES_PER_DAY && !setup.busy && !works
-    fun send() { at = Remote.CODE; vm.requestSms() }
+    fun send() { at = Remote.CODE; onSms() }
     fun yes() { if (explained) send() else { explained = true; popup = 1 } }
 
     SetupPage(
@@ -88,7 +99,7 @@ internal fun RemoteStep(vm: MainViewModel, onNext: () -> Unit) {
                 at == Remote.START && !noCodes -> PButton(stringResource(R.string.st_rc_go), Modifier.fillMaxWidth(), main = true) { at = Remote.ASK }
                 at == Remote.CODE && request.okAt != null -> PButton(stringResource(R.string.st_next), Modifier.fillMaxWidth(), main = true, enabled = code.length >= 4) { at = Remote.PIN }
                 at == Remote.PIN && !works -> PButton(stringResource(R.string.activate), Modifier.fillMaxWidth(), main = true, enabled = pin.length == 4 && !noCodes, busy = setup.busy) {
-                    vm.activateRemote(code, pin) { code = ""; pin = "" }
+                    onActivate(code, pin) { code = ""; pin = "" }
                 }
             }
             if (!ready && !works && at != Remote.NO) LinkText(stringResource(R.string.st_later), onClick = onNext)
@@ -120,7 +131,7 @@ internal fun RemoteStep(vm: MainViewModel, onNext: () -> Unit) {
                     }
                     else -> request.error?.let { ResultLine(false, stringResource(R.string.sms_failed, stringResource(it))) }
                 }
-                Resend(request.okAt, request.busy) { vm.requestSms() }
+                Resend(request.okAt, request.busy) { onSms() }
             }
             at == Remote.PIN -> {
                 Spacer(Modifier.height(14.dp))
@@ -129,8 +140,8 @@ internal fun RemoteStep(vm: MainViewModel, onNext: () -> Unit) {
                     Spacer(Modifier.height(8.dp))
                     PinField(pin, enabled = !setup.busy) { pin = it }
                 }
-                SetupResult(setup, if (remote.canCheck) ({ vm.checkRemoteAgain() }) else null)
-                if (setup.phase == SetupPhase.FAILED) LinkText(stringResource(R.string.try_again), Modifier.align(Alignment.CenterHorizontally)) { code = ""; pin = ""; vm.leaveSetup(); at = Remote.CODE }
+                SetupResult(setup, if (remote.canCheck) ({ onCheck() }) else null)
+                if (setup.phase == SetupPhase.FAILED) LinkText(stringResource(R.string.try_again), Modifier.align(Alignment.CenterHorizontally)) { code = ""; pin = ""; onReset(); at = Remote.CODE }
             }
         }
         Spacer(Modifier.height(16.dp))
