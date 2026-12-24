@@ -52,8 +52,8 @@ class TmpShotTest {
     }
     private val all = mutableListOf<String>()
 
-    @Test @Config(sdk = [34], qualifiers = "de-w360dp-h740dp-xhdpi") fun de() { shot("de_light", ThemeMode.LIGHT, 3, true); shot("de_ask", ThemeMode.DARK, null, true); done("de") }
-    @Test @Config(sdk = [34], qualifiers = "en-w360dp-h740dp-xhdpi") fun en() { shot("en_dark", ThemeMode.DARK, 3, false); done("en") }
-    @Test @Config(sdk = [34], qualifiers = "fr-w360dp-h740dp-xhdpi") fun fr() { shot("fr_dark", ThemeMode.DARK, 8, true); done("fr") }
+    @Test @Config(application = android.app.Application::class, sdk = [34], qualifiers = "de-w360dp-h740dp-xhdpi") fun de() { shot("de_light", ThemeMode.LIGHT, 3, true); shot("de_ask", ThemeMode.DARK, null, true); done("de") }
+    @Test @Config(application = android.app.Application::class, sdk = [34], qualifiers = "en-w360dp-h740dp-xhdpi") fun en() { shot("en_dark", ThemeMode.DARK, 3, false); done("en") }
+    @Test @Config(application = android.app.Application::class, sdk = [34], qualifiers = "fr-w360dp-h740dp-xhdpi") fun fr() { shot("fr_dark", ThemeMode.DARK, 8, true); done("fr") }
     private fun done(n: String) { File("build/reports/shots/$n.txt").writeText(all.joinToString("\n")); fail("pictures ready") }
 }
