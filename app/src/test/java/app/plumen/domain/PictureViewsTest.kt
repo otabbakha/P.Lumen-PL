@@ -45,4 +45,15 @@ class PictureViewsTest {
     @Test fun anotherColourIsAnotherView() {
         assertEquals(0, PictureViews.of(listOf(car(20, shade = 30), car(20, shade = 220))).hidden)
     }
+
+    @Test fun choosesAViewFromTheSide() {
+        fun look(ratio: Float, frontLeft: Boolean? = null) = PictureLook(IntArray(3), ratio, 0.1f, frontLeft)
+        val looks = listOf(look(1.4f), look(2.3f, false), look(2.5f, false), look(2.4f, true), null)
+        assertEquals(2, PictureViews.side(looks, looks.indices.toList()))
+        assertEquals(3, PictureViews.side(looks, looks.indices.toList(), frontLeft = true))
+        // No such side, none from the side at all, none loaded.
+        assertEquals(2, PictureViews.side(looks, listOf(0, 1, 2), frontLeft = true))
+        assertEquals(0, PictureViews.side(looks, listOf(0, 4), frontLeft = true))
+        assertEquals(null, PictureViews.side(looks, listOf(4)))
+    }
 }

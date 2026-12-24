@@ -2,8 +2,11 @@ package app.plumen.domain
 
 import kotlin.math.abs
 
-/** What is needed to compare two pictures of the car: a tiny copy, its shape and how solid its lower edge is. */
-class PictureLook(private val cells: IntArray, private val ratio: Float, val floor: Float) {
+/**
+ * What is needed to compare two pictures of the car: a tiny copy, its shape and how solid its lower edge is.
+ * [frontLeft]: which way the car looks, known only when it is seen from the side.
+ */
+class PictureLook(private val cells: IntArray, val ratio: Float, val floor: Float, val frontLeft: Boolean? = null) {
 
     /** The same view, apart from what a slightly different file makes of it. */
     fun like(o: PictureLook): Boolean =
@@ -36,7 +39,9 @@ class PictureLook(private val cells: IntArray, private val ratio: Float, val flo
             }
             // A little above the very edge, which can be soft.
             val row = (h - 1 - h / 60).coerceAtLeast(0) * w
-            return PictureLook(cells, w.toFloat() / h, (0 until w).count { (px[row + it] ushr 24) >= SOLID } / w.toFloat())
+            val ratio = w.toFloat() / h
+            val top = if (ratio >= CarSide.RATIO) CarSide.outline(px, w, h) else emptyList()
+            return PictureLook(cells, ratio, (0 until w).count { (px[row + it] ushr 24) >= SOLID } / w.toFloat(), if (top.isEmpty()) null else CarSide.frontLeft(px, w, h, top))
         }
     }
 }
@@ -66,6 +71,16 @@ data class PictureViews(val exterior: List<Int>, val interior: List<Int>, val hi
             }
             val exterior = once(outside); val interior = once(inside)
             return PictureViews(exterior, interior, looks.size - exterior.size - interior.size)
+        }
+
+        /**
+         * The view [among] these that shows the car most from the side; null as long as none is known.
+         * [frontLeft]: rather one on which the car looks that way, so that its left side is seen.
+         */
+        fun side(looks: List<PictureLook?>, among: List<Int>, frontLeft: Boolean? = null): Int? {
+            val known = among.filter { looks[it] != null }
+            val longest = known.filter { looks[it]!!.ratio >= CarSide.RATIO }.ifEmpty { known }
+            return (longest.filter { frontLeft != null && looks[it]!!.frontLeft == frontLeft }.ifEmpty { longest }).maxByOrNull { looks[it]!!.ratio }
         }
     }
 }

@@ -261,6 +261,8 @@ fun VehicleImage(
     /** Animations rest while the page is not in view. */
     visible: Boolean = true,
     onBitmap: ((Bitmap) -> Unit)? = null,
+    /** Turning dots until the picture is there; off where something else says so. */
+    spinner: Boolean = true,
 ) {
     val p = P.c
     val ctx = LocalContext.current
@@ -324,7 +326,7 @@ fun VehicleImage(
                 val shown = bitmap
                 if (shown != null && motion != null && shape != null) DriveWheels(shown, wheels, frontLeft, motion, Modifier.matchParentSize())
             }
-            if (waiting && bitmap == null) DotSpinner(if (small) 18.dp else 24.dp, p.muted, Modifier.align(androidx.compose.ui.Alignment.Center))
+            if (spinner && waiting && bitmap == null) DotSpinner(if (small) 18.dp else 24.dp, p.muted, Modifier.align(androidx.compose.ui.Alignment.Center))
             if (marker && hasPort && outline == null) {
                 Canvas(Modifier.fillMaxSize()) {
                     val c = Offset(portX * size.width, portY * size.height)

@@ -20,7 +20,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.border
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -52,7 +51,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -368,13 +366,20 @@ internal fun CountryPicker(vm: MainViewModel) {
     val locale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
     var open by remember { mutableStateOf(false) }
     ListRow(Ic.pin, stringResource(R.string.country), value = Countries.name(current, locale)) { open = true }
-    if (open) {
-        val list = remember(brand, locale) { brand.countries.keys.map { it to Countries.name(it, locale) }.sortedBy { it.second } }
-        Sheet(stringResource(R.string.country), onDismiss = { open = false }) {
-            list.forEach { (code, name) ->
-                ListRow(null, name, value = if (code == current) stringResource(R.string.selected) else null, valueColor = P.c.active, chevron = false) {
-                    vm.update { it.copy(country = code) }; open = false
-                }
+    if (open) CountrySheet(vm) { open = false }
+}
+
+@Composable
+internal fun CountrySheet(vm: MainViewModel, onDismiss: () -> Unit) {
+    val s by vm.settings.collectAsStateWithLifecycle()
+    val brand = app.plumen.api.Brands.byId(s.brandId)
+    val current = brand.countryOrDefault(s.country)
+    val locale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
+    val list = remember(brand, locale) { brand.countries.keys.map { it to Countries.name(it, locale) }.sortedBy { it.second } }
+    Sheet(stringResource(R.string.country), onDismiss) {
+        list.forEach { (code, name) ->
+            ListRow(null, name, value = if (code == current) stringResource(R.string.selected) else null, valueColor = P.c.active, chevron = false) {
+                vm.update { it.copy(country = code) }; onDismiss()
             }
         }
     }
@@ -552,6 +557,8 @@ private fun RemoteSection(vm: MainViewModel, account: @Composable () -> Unit) {
             FoldButton(stringResource(if (remote.block == RemoteBlock.NOT_SET_UP) R.string.remote_setup else R.string.remote_redo), open, enabled = !setup.busy, list = true) { choice = !open }
             Unfold(open) {
                 Spacer(Modifier.height(12.dp))
+                ServicesFirst()
+                Spacer(Modifier.height(12.dp))
                 Txt(stringResource(R.string.remote_step1, vm.repo.auth.brand.appName), size = 14, color = p.muted)
                 Spacer(Modifier.height(10.dp))
                 SmsButton(request, locked = setup.busy || locked) { choice = true; vm.requestSms() }
@@ -609,26 +616,35 @@ private fun RemoteSection(vm: MainViewModel, account: @Composable () -> Unit) {
     }
 }
 
+/** Seconds until another SMS can be asked for, after the one at [okAt]. */
+@Composable
+internal fun smsWait(okAt: Long?): Int {
+    fun left() = okAt?.let { ((it + SMS_PAUSE_MS - android.os.SystemClock.elapsedRealtime() + 999) / 1000).toInt().coerceAtLeast(0) } ?: 0
+    var wait by remember(okAt) { mutableStateOf(left()) }
+    LaunchedEffect(okAt) { while (wait > 0) { kotlinx.coroutines.delay(500); wait = left() } }
+    return wait
+}
+
+internal fun minutes(seconds: Int) = "%d:%02d".format(seconds / 60, seconds % 60)
+
 /** Requests the SMS code: working at once, then what came of it. Again only after a minute, so no second code makes the first invalid. */
 @Composable
 private fun SmsButton(s: SmsUi, locked: Boolean, onClick: () -> Unit) {
-    fun left() = s.okAt?.let { ((it + SMS_PAUSE_MS - android.os.SystemClock.elapsedRealtime() + 999) / 1000).toInt() } ?: 0
-    var wait by remember(s.okAt) { mutableStateOf(left()) }
-    LaunchedEffect(s.okAt) { while (wait > 0) { kotlinx.coroutines.delay(500); wait = left() } }
+    val wait = smsWait(s.okAt)
     PButton(
-        if (wait > 0) stringResource(R.string.sms_again_in, "%d:%02d".format(wait / 60, wait % 60)) else stringResource(R.string.request_sms),
+        if (wait > 0) stringResource(R.string.sms_again_in, minutes(wait)) else stringResource(R.string.request_sms),
         Modifier.fillMaxWidth(), enabled = s.busy || wait <= 0 && !locked, busy = s.busy, onClick = onClick,
     )
     if (s.okAt != null) ResultLine(true, stringResource(R.string.sms_requested))
     s.error?.let { ResultLine(false, stringResource(R.string.sms_failed, stringResource(it))) }
 }
 
-private const val CODES_PER_DAY = app.plumen.remote.DAILY_CODES
+internal const val CODES_PER_DAY = app.plumen.remote.DAILY_CODES
 private const val SMS_PAUSE_MS = 60_000L
 
 /** Under "Activate": the two steps while it works, then the result. */
 @Composable
-private fun SetupResult(s: SetupUi, onRetry: (() -> Unit)?) {
+internal fun SetupResult(s: SetupUi, onRetry: (() -> Unit)?) {
     var details by remember { mutableStateOf(false) }
     when (s.phase) {
         SetupPhase.IDLE -> Unit
@@ -985,6 +1001,19 @@ internal fun SheetNote(text: String) = Txt(text, size = 12, color = P.c.dim, mod
 private fun NotificationsPage(vm: MainViewModel) {
     val ctx = LocalContext.current
     val s by vm.settings.collectAsStateWithLifecycle()
+    var allowed by remember { mutableStateOf(true) }
+    androidx.lifecycle.compose.LifecycleResumeEffect(Unit) {
+        allowed = androidx.core.app.NotificationManagerCompat.from(ctx).areNotificationsEnabled()
+        onPauseOrDispose { }
+    }
+    if (!allowed) {
+        Card(padding = 8.dp) {
+            ListRow(Ic.bell, stringResource(R.string.notes_off), sub = stringResource(R.string.notes_off_sub)) {
+                runCatching { ctx.startActivity(Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, ctx.packageName)) }
+            }
+        }
+        Spacer(Modifier.height(14.dp))
+    }
     Card(padding = 8.dp) {
         ToggleRow(stringResource(R.string.live_charging), stringResource(R.string.live_charging_sub), s.liveCharging) { v -> vm.update { it.copy(liveCharging = v) } }
         Divider()

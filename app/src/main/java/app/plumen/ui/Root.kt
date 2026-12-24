@@ -166,15 +166,17 @@ fun PLumenRoot(vm: MainViewModel) {
     }
     val locked by AppLock.locked.collectAsStateWithLifecycle()
     val settings by vm.settings.collectAsStateWithLifecycle()
+    // Loading screen for 2 s each time the app is opened fresh (logo, "Made by Omar Tabbakha").
+    var splash by rememberSaveable { mutableStateOf(true) }
     if (!settings.setupDone) {
+        // The setup begins with it; once is enough.
+        LaunchedEffect(Unit) { splash = false }
         Box(Modifier.fillMaxSize()) {
             app.plumen.ui.screens.SetupScreen(vm)
             SnackbarHost(snack, Modifier.align(Alignment.BottomCenter).padding(bottom = 140.dp).navigationBarsPadding())
         }
         return
     }
-    // Loading screen for 2 s each time the app is opened fresh (logo, "Made by Omar Tabbakha").
-    var splash by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(true) }
     if (splash) {
         Box(Modifier.fillMaxSize().background(p.background)) { app.plumen.ui.screens.Splash { splash = false } }
         return
@@ -238,7 +240,9 @@ fun PLumenRoot(vm: MainViewModel) {
         }
         if (locked) LockCover()
         // Changed terms: shown once to people who accepted an older version.
-        else if (settings.termsAccepted < app.plumen.ui.screens.TERMS_VERSION) app.plumen.ui.screens.TermsUpdateDialog(vm)
+        // In the demo nothing was accepted yet; the setup asks for it.
+        else if (!settings.demo && settings.termsAccepted < app.plumen.ui.screens.TERMS_VERSION) app.plumen.ui.screens.TermsUpdateDialog(vm)
+        else if (tab == Tab.VEHICLE && !settings.demo && !settings.notesAsked) app.plumen.ui.screens.NotesQuestion { vm.update { it.copy(notesAsked = true) } }
     }
 }
 

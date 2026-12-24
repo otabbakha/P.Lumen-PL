@@ -85,4 +85,29 @@ class CarSideTest {
         assertTrue(Wheel.parse("0.1,0.1;0.2,0.1;0.2,0.2;0.1,0.2").isEmpty())
         assertTrue(Wheel.parse("0.1,0.1;0.2,0.1;0.2,0.2;0.1,0.2|0.1,0.1").isEmpty())
     }
+
+    // ---------------- charging flap ----------------
+
+    /** A grey side with a flap of 40 x 48 pixels around (800, 170), its gap 3 pixels wide. */
+    private fun side(gap: Int) = IntArray(1000 * 420) { i ->
+        val dx = kotlin.math.abs(i % 1000 - 800); val dy = kotlin.math.abs(i / 1000 - 170)
+        if (dx <= 21 && dy <= 25 && (dx >= 19 || dy >= 23)) gap else 0xFF808488.toInt()
+    }
+
+    @Test fun findsTheFlapAroundATapBesideItsMiddle() {
+        for ((tx, ty) in listOf(800 to 170, 808 to 162, 793 to 180)) {
+            val f = CarSide.flap(side(0xFF303030.toInt()), 1000, 420, tx / 1000f, ty / 420f)
+            assertEquals(8, f.size)
+            assertEquals(780f, f.minOf { it.x } * 1000, 3f); assertEquals(820f, f.maxOf { it.x } * 1000, 3f)
+            assertEquals(146f, f.minOf { it.y } * 420, 3f); assertEquals(194f, f.maxOf { it.y } * 420, 3f)
+        }
+    }
+
+    @Test fun withoutAnEdgeTheFlapIsWhereTheTapWas() {
+        val f = CarSide.flap(IntArray(1000 * 420) { 0xFF101010.toInt() }, 1000, 420, 0.7f, 0.4f)
+        assertEquals(0.7f, f.map { it.x }.average().toFloat(), 0.001f); assertEquals(0.4f, f.map { it.y }.average().toFloat(), 0.001f)
+        assertEquals(42f, (f.maxOf { it.x } - f.minOf { it.x }) * 1000, 1f)
+        // Also at the very edge of the picture.
+        assertTrue(CarSide.flap(IntArray(1000 * 420), 1000, 420, 0f, 1f).all { it.x in 0f..1f && it.y in 0f..1f })
+    }
 }
