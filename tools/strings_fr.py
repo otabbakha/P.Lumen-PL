@@ -263,7 +263,7 @@ FR = {
 'notify_charging_sub': 'Limite de charge atteinte, recharge arrêtée',
 'notify_alerts': 'Alertes',
 'notify_alerts_sub': 'Nouvelles alertes du véhicule et connexion expirée',
-'auto_wake': 'Réveiller la voiture quand elle est branchée',
+'auto_wake': 'Réveiller la voiture pour la limite de charge',
 'auto_wake_sub': "Pour votre limite de charge\xa0: si votre voiture est branchée mais ne charge pas et ne s'est pas manifestée depuis une heure, P.Lumen la réveille. Cela consomme un peu la batterie 12 V. Sans limite, P.Lumen laisse la voiture dormir. Si la batterie 12 V est en dessous de 50\xa0%, P.Lumen ne réveille votre voiture que pendant la recharge.",
 'notify_service': 'Entretien',
 'notify_service_sub': 'Entretien prévu dans moins de %1$s ou 30 jours',

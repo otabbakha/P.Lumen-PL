@@ -265,7 +265,7 @@
     <string name="notify_charging_sub">Charge limit reached, charging stopped</string>
     <string name="notify_alerts">Alerts</string>
     <string name="notify_alerts_sub">New car alerts and expired sign-in</string>
-    <string name="auto_wake">Wake car when plugged in</string>
+    <string name="auto_wake">Wake car for the charge limit</string>
     <string name="auto_wake_sub" formatted="false">For your charge limit: if your car is plugged in but not charging and hasn\'t reported for an hour, P.Lumen wakes it. This uses a little of the 12 V battery. Without a limit, P.Lumen lets the car sleep. If the 12 V battery is below 50 %, P.Lumen only wakes your car while it charges.</string>
     <string name="notify_service">Service</string>
     <string name="notify_service_sub">Service due within %1$s or 30 days</string>
