@@ -33,4 +33,5 @@
 
 # Only leave out what is unused: the code is open source, and crash reports have to stay readable.
 -dontobfuscate
+-dontoptimize
 -keepattributes SourceFile,LineNumberTable
