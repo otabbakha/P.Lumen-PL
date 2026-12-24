@@ -665,16 +665,25 @@ class Repository(
         // Without any status it is unknown whether this car's energy values need the correction.
         if (_status.value == null) return null
         val now = System.currentTimeMillis() / 1000
-        val lastImport = kv("import_at:$vehicleId")?.toLongOrNull() ?: 0
+        // Up to here the history was read to the end. Not known for imports of older versions: they are caught up on once.
+        val doneTo = kv("import_done:$vehicleId")?.toLongOrNull()
+        val saved = db.trips().all(vehicleId)
         // Reach back to the oldest recent trip that still lacks its consumption (at most 48 h).
         val gap = db.trips().since(vehicleId, now - TripImporter.FILL_WINDOW_SEC).firstOrNull { TripImporter.hasGaps(it) }
-        val since = TripImporter.importSince(now, days, lastImport, fillAll, gap?.startTs)
+        var since = if (doneTo != null || fillAll) TripImporter.importSince(now, days, doneTo ?: 0, fillAll, gap?.startTs)
+            else TripImporter.catchUpSince(now, days, saved)
+        // The car is ahead of the last trip: the missing ones may only have reached the history late.
+        val last = saved.maxByOrNull { it.startTs }
+        val odo = _status.value?.odometerKm
+        if (last?.endOdo != null && odo != null && odo - last.endOdo > 0.5) since = minOf(since, maxOf(last.endTs - 600, now - days * 86400L))
+        // What earlier imports have saved is not touched while catching up.
+        val keepBefore = if (doneTo == null && !fillAll) (kv("import_at:$vehicleId")?.toLongOrNull() ?: 0) - TripImporter.FILL_WINDOW_SEC else Long.MIN_VALUE
         val factor = tripFactor()
         val vid = vehicleId
         val raw = mutableListOf<JsonElement>()
         val before = kv("raw:trips:$vid")
         val r = try {
-            TripImporter(api, db.trips()).import(vid, since, factor, fillAll, now) { raw += it }.also { markSync(true) }
+            TripImporter(api, db.trips()).import(vid, since, factor, fillAll, now, keepBefore) { raw += it }.also { markSync(true) }
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -696,9 +705,13 @@ class Repository(
         }
         runCatching { estimateTrips(now) }
         putKv("import_at:$vehicleId", now.toString())
+        // Not read to the end: the next import starts at the same place, but not for ever.
+        val tries = if (r.complete) 0 else (kv("import_tries:$vehicleId")?.toIntOrNull() ?: 0) + 1
+        if (r.complete || tries >= TripImporter.TRIES) { putKv("import_done:$vehicleId", now.toString()); putKv("import_tries:$vehicleId", "0") }
+        else putKv("import_tries:$vehicleId", tries.toString())
         // A trip that ended only just now is looked at again: it may have gone on, or its energy comes later.
         putKv("import_recheck:$vehicleId", r.runningEnd?.let { (it + TripImporter.RUNNING_SEC + 60).toString() }.orEmpty())
-        putKv("import_result:$vehicleId", "${r.seen} read, ${r.added} added, ${r.filled} filled, ${r.extended} extended, ${r.timesFixed} times fixed, skipped ${r.skipped}, possible doubles ${r.possibleDoubles}, energy without correction ${r.uncorrected}, factor $factor" + if (r.pageLimitReached) ", page limit reached (older trips not read)" else "")
+        putKv("import_result:$vehicleId", "${r.seen} read, ${r.added} added, ${r.filled} filled, ${r.extended} extended, ${r.timesFixed} times fixed, skipped ${r.skipped}, possible doubles ${r.possibleDoubles}, energy without correction ${r.uncorrected}, factor $factor, ${r.delivery}")
         return r
     }
 
