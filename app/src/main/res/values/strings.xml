@@ -731,7 +731,7 @@
     <string name="file_span">%1$s – %2$s · read on this phone only</string>
     <string name="file_new">new</string>
     <string name="file_saved">already saved</string>
-    <string name="file_zero">left out (0 km)</string>
+    <string name="file_zero">left out (0 km)</string>
     <string name="file_no_use">The file has no electric consumption. These trips count for kilometres, not for consumption or cost.</string>
     <string name="file_no_electric">The file has no electric consumption.</string>
     <string name="file_nothing">All trips in this file are already saved.</string>

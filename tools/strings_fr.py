@@ -726,7 +726,7 @@ FR = {
 'file_span': '%1$s – %2$s · lu uniquement sur ce téléphone',
 'file_new': 'à ajouter',
 'file_saved': 'déjà enregistrés',
-'file_zero': 'ignorés (0 km)',
+'file_zero': 'ignorés (0\xa0km)',
 'file_no_use': 'Le fichier ne contient pas la consommation électrique. Ces trajets comptent pour les kilomètres, pas pour la consommation ni les coûts.',
 'file_no_electric': 'Le fichier ne contient pas la consommation électrique.',
 'file_nothing': 'Tous les trajets de ce fichier sont déjà enregistrés.',

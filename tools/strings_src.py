@@ -745,7 +745,7 @@ S = {
 "file_span": ('%1$s – %2$s · read on this phone only', '%1$s – %2$s · nur auf diesem Handy gelesen'),
 "file_new": ('new', 'neu'),
 "file_saved": ('already saved', 'schon gespeichert'),
-"file_zero": ('left out (0 km)', 'weggelassen (0 km)'),
+"file_zero": ('left out (0\xa0km)', 'weggelassen (0\xa0km)'),
 "file_no_use": ('The file has no electric consumption. These trips count for kilometres, not for consumption or cost.', 'Die Datei enthält keinen Stromverbrauch. Diese Fahrten zählen bei den Kilometern, nicht bei Verbrauch und Kosten.'),
 "file_no_electric": ('The file has no electric consumption.', 'Die Datei enthält keinen Stromverbrauch.'),
 "file_nothing": ('All trips in this file are already saved.', 'Alle Fahrten aus dieser Datei sind schon gespeichert.'),

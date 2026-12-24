@@ -730,7 +730,7 @@
     <string name="file_span">%1$s – %2$s · lu uniquement sur ce téléphone</string>
     <string name="file_new">à ajouter</string>
     <string name="file_saved">déjà enregistrés</string>
-    <string name="file_zero">ignorés (0 km)</string>
+    <string name="file_zero">ignorés (0 km)</string>
     <string name="file_no_use">Le fichier ne contient pas la consommation électrique. Ces trajets comptent pour les kilomètres, pas pour la consommation ni les coûts.</string>
     <string name="file_no_electric">Le fichier ne contient pas la consommation électrique.</string>
     <string name="file_nothing">Tous les trajets de ce fichier sont déjà enregistrés.</string>

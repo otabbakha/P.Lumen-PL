@@ -730,7 +730,7 @@
     <string name="file_span">%1$s – %2$s · nur auf diesem Handy gelesen</string>
     <string name="file_new">neu</string>
     <string name="file_saved">schon gespeichert</string>
-    <string name="file_zero">weggelassen (0 km)</string>
+    <string name="file_zero">weggelassen (0 km)</string>
     <string name="file_no_use">Die Datei enthält keinen Stromverbrauch. Diese Fahrten zählen bei den Kilometern, nicht bei Verbrauch und Kosten.</string>
     <string name="file_no_electric">Die Datei enthält keinen Stromverbrauch.</string>
     <string name="file_nothing">Alle Fahrten aus dieser Datei sind schon gespeichert.</string>
