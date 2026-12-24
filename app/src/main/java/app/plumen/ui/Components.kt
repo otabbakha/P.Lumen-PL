@@ -689,6 +689,23 @@ fun Sheet(title: String, onDismiss: () -> Unit, scroll: androidx.compose.foundat
     }
 }
 
+/**
+ * Sheet of almost full height that arranges its own content, for example with a button that stays below
+ * a long text. The content gets a function that closes it as a swipe does.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun TallSheet(onDismiss: () -> Unit, content: @Composable (close: () -> Unit) -> Unit) {
+    val p = P.c
+    val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = state, containerColor = p.card, contentColor = p.text, dragHandle = { SheetHandle(state) }) {
+        Box(Modifier.fillMaxWidth().fillMaxHeight(0.94f)) {
+            content { scope.launch { state.hide() }.invokeOnCompletion { if (!state.isVisible) onDismiss() } }
+        }
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun SheetHandle(state: androidx.compose.material3.SheetState) {
