@@ -53,7 +53,7 @@ data class VehicleStatus(
     /** When the energy and level of the battery were measured; may be older than [updatedAt]. */
     val energyAt: Long? = null,
     val kwhCorrected: Boolean = false,
-    /** State of charge of the 12 V battery in % (the API calls it "voltage"). */
+    /** State of charge of the 12 V battery in % (the API calls it "voltage"); see [volts12v]. */
     val battery12v: Double? = null,
     val preconditioning: Boolean = false,
     /** Preconditioning programs in the shape the ThermalPrecond command expects (JSON). */
@@ -64,6 +64,12 @@ data class VehicleStatus(
 ) {
     /** On the road: drives, or stands with the ignition on, e.g. at a light. */
     val inUse: Boolean get() = moving || ignitionOn
+
+    /** [battery12v] is in volts and not in %, as some cars are said to send it: a car whose 12 V battery is at 16 % would not report any more. */
+    val volts12v: Boolean get() = battery12v?.let { it in 6.0..16.0 } == true
+
+    /** The 12 V battery is about half empty (12.2 V at rest are 50 %); a lead battery should not be drained further. False when the car does not tell. */
+    val low12v: Boolean get() = battery12v?.let { it > 0 && it < if (volts12v) LOW_12V_VOLTS else LOW_12V_PCT } == true
 
     /**
      * How old the battery level really is. While it charges, a car may send a new report with the
@@ -116,5 +122,7 @@ data class VehicleStatus(
     companion object {
         /** Seconds for which a report from the road says what the car does now. */
         const val FRESH = 900L
+        const val LOW_12V_PCT = 50.0
+        const val LOW_12V_VOLTS = 12.2
     }
 }

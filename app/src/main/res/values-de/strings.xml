@@ -264,8 +264,8 @@
     <string name="notify_charging_sub">Ladelimit erreicht, Laden gestoppt</string>
     <string name="notify_alerts">Meldungen</string>
     <string name="notify_alerts_sub">Neue Fahrzeugmeldungen und abgelaufene Anmeldung</string>
-    <string name="auto_wake">Angestecktes Auto wecken</string>
-    <string name="auto_wake_sub">Solange dein Auto angesteckt ist, sollen seine Daten höchstens eine Stunde alt sein. Meldet es sich nicht von selbst, weckt P.Lumen es. Das kostet etwas Strom aus der 12-V-Batterie.</string>
+    <string name="auto_wake">Auto fürs Ladelimit wecken</string>
+    <string name="auto_wake_sub" formatted="false">Für dein Ladelimit: Ist dein Auto angesteckt, lädt aber nicht und meldet sich eine Stunde nicht, weckt P.Lumen es. Das kostet etwas Strom aus der 12-V-Batterie. Ohne Limit lässt P.Lumen das Auto schlafen. Ist die 12-V-Batterie unter 50 %, weckt P.Lumen dein Auto nur noch, während es lädt.</string>
     <string name="notify_service">Wartung</string>
     <string name="notify_service_sub">Wartung in weniger als %1$s oder 30 Tagen</string>
     <string name="battery_optimisation">Akku-Optimierung</string>

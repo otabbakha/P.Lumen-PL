@@ -984,7 +984,7 @@ class Repository(
         if (s.inUse) return@withLock WatchNext(60, now + 900)
         if (!connected) {
             if (held != null && settings.value.autoWake && settings.value.chargeLimit in 1..99 && remote.block == app.plumen.remote.RemoteBlock.NONE &&
-                ChargeGuard.wakeHeld(now, s.updatedAt ?: s.fetchedAt, w.lastWake, held)) {
+                ChargeGuard.wakeHeld(now, s.updatedAt ?: s.fetchedAt, w.lastWake, held) && !s.low12v) {
                 saveWatch(w.copy(lastWake = now))
                 logGuard(now, s, "wake, says no cable", send(Command.WAKE, background = true))
                 return@withLock WatchNext(ChargeGuard.ANSWER, now + ChargeGuard.HELD_GAP, awaitCar = true)
@@ -1009,10 +1009,10 @@ class Repository(
         val step = ChargeGuard.next(ChargeGuard.Input(
             now = now, reportedAt = reported, soc = s.soc, limit = limit, charging = s.charging, dc = s.dcCharging,
             rate = ChargeGuard.rate(s, log), lastWake = w.lastWake, lastStop = w.lastStopTry, stopTries = w.stopTries,
-            released = w.released, wakeIdle = settings.value.autoWake,
+            released = w.released, wakeIdle = settings.value.autoWake, low12v = s.low12v,
         ))
         when (step.act) {
-            ChargeGuard.Act.NONE -> if (step.gaveUp) logGaveUp(now, s)
+            ChargeGuard.Act.NONE -> if (step.gaveUp) logOnce(now, s, "no more wake-ups, car silent for a day") else if (step.spared) logOnce(now, s, "no wake-up, 12 V battery low")
             ChargeGuard.Act.WAKE -> {
                 saveWatch(w.copy(lastWake = now))
                 logGuard(now, s, "wake", send(Command.WAKE, background = true))
@@ -1051,9 +1051,8 @@ class Repository(
 
     private suspend fun addGuardLine(line: String) = putKv("watch:log:$vehicleId", (guardLines() + line).takeLast(15).joinToString("\n"))
 
-    /** Once: the car has been silent for a day, so it is not woken any more until it reports. */
-    private suspend fun logGaveUp(now: Long, s: VehicleStatus) {
-        val what = "no more wake-ups, car silent for a day"
+    /** Why the car is not woken now; once, not at every check. */
+    private suspend fun logOnce(now: Long, s: VehicleStatus, what: String) {
         if (guardLines().lastOrNull()?.contains(what) == true) return
         val t = java.time.Instant.ofEpochSecond(now).atZone(Stats.zone).toLocalTime().toString().take(5)
         addGuardLine("$t $what · ${s.soc?.toInt() ?: "–"} %")

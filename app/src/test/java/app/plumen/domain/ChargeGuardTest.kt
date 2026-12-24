@@ -123,9 +123,43 @@ class ChargeGuardTest {
         val i = input(t0 + 3600, 60.0, charging = false)
         assertEquals(Act.WAKE, ChargeGuard.next(i).act)
         assertEquals(Act.NONE, ChargeGuard.next(i.copy(wakeIdle = false)).act)
+        // Without a limit it is left asleep; while it charges, its data stay fresh all the same.
+        for (limit in listOf(0, 100)) {
+            assertEquals(Act.NONE, ChargeGuard.next(i.copy(limit = limit)).act)
+            assertEquals(Act.WAKE, ChargeGuard.next(i.copy(limit = limit, charging = true)).act)
+        }
         assertEquals(Act.NONE, ChargeGuard.next(i.copy(lastWake = t0 + 3300)).act)
         // At the limit and stopped: no command.
         assertEquals(Act.NONE, ChargeGuard.next(input(t0 + 60, 92.0, charging = false)).act)
+    }
+
+    @Test fun sleepingCarDoesNotKeepThePhoneAwake() {
+        for (hours in listOf(0, 1, 5, 30)) for (woken in listOf(0L, t0 + 60)) {
+            val i = input(t0 + hours * 3600L + 120, 60.0, charging = false).copy(lastWake = woken)
+            for (quiet in listOf(i.copy(limit = 0), i.copy(limit = 100), i.copy(wakeIdle = false), i.copy(low12v = true))) {
+                val s = ChargeGuard.next(quiet)
+                assertEquals(Act.NONE, s.act)
+                assertTrue("$hours h: ${s.alarmAt - i.now} s", s.alarmAt >= i.now + 900)
+            }
+        }
+    }
+
+    @Test fun weak12vBatteryLetsTheCarSleepUnlessItCharges() {
+        val idle = input(t0 + 3600, 60.0, charging = false).copy(low12v = true)
+        val step = ChargeGuard.next(idle)
+        assertEquals(Act.NONE, step.act)
+        assertTrue(step.spared)
+        assertFalse(ChargeGuard.next(idle.copy(now = t0 + 60)).spared)
+        assertFalse(ChargeGuard.next(idle.copy(wakeIdle = false)).spared)
+        // While it charges, the hour and the limit count as before.
+        assertEquals(Act.WAKE, ChargeGuard.next(input(t0 + 3300, 30.0).copy(low12v = true)).act)
+        assertEquals(Act.STOP, ChargeGuard.next(input(t0, 91.0).copy(low12v = true)).act)
+    }
+
+    @Test fun weak12vBatteryInPercentOrVolts() {
+        fun low(v: Double?) = VehicleStatus(fetchedAt = t0, battery12v = v).low12v
+        for (v in listOf(49.9, 20.0, 12.1)) assertTrue("$v", low(v))
+        for (v in listOf(null, 0.0, 50.0, 83.5, 99.0, 12.2, 14.4)) assertFalse("$v", low(v))
     }
 
     @Test fun speedFromTheCarAndFromTheLog() {

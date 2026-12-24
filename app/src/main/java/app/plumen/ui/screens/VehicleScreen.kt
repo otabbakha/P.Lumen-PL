@@ -505,7 +505,7 @@ fun VehicleScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.
                 SectionLabel(stringResource(R.string.service_also))
                 SheetCard {
                     if (soh != null) row { SheetLine(stringResource(R.string.soh), Fmt.pct(soh), icon = Ic.batteryHeart) }
-                    if (b12 != null) row { SheetLine(stringResource(R.string.battery_12v), Fmt.pct(b12), icon = Ic.battery12v) }
+                    if (b12 != null) row { SheetLine(stringResource(R.string.battery_12v), if (s.volts12v) Fmt.n(b12, 1) + " V" else Fmt.pct(b12), icon = Ic.battery12v) }
                     if (adBlue != null) row { SheetLine(stringResource(R.string.adblue), Fmt.km(adBlue), icon = Ic.fuel) }
                 }
             }
