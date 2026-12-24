@@ -199,8 +199,8 @@ fun VehicleScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.
                         Icon(if (own != null) Ic.road else Ic.cockpit, null, tint = p.muted, modifier = Modifier.size(20.dp))
                     }
                     Row(verticalAlignment = Alignment.Bottom) {
-                        Txt(Fmt.n(own ?: s.rangeTotalKm), size = 34, weight = FontWeight.SemiBold, letter = -1f)
-                        Txt(" km", size = 14, color = p.muted, modifier = Modifier.padding(bottom = 6.dp))
+                        Txt(Fmt.dist(own ?: s.rangeTotalKm), size = 34, weight = FontWeight.SemiBold, letter = -1f)
+                        Txt(" " + app.plumen.data.Units.distance.short, size = 14, color = p.muted, modifier = Modifier.padding(bottom = 6.dp))
                     }
                     if (own != null) Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(Ic.cockpit, null, tint = p.muted, modifier = Modifier.size(20.dp))
@@ -464,7 +464,7 @@ fun VehicleScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.
                     val state = stringResource(if (on) R.string.state_charging else if (s?.plugged == true) R.string.state_plugged else R.string.not_plugged)
                     ListRow(
                         Ic.plug, listOfNotNull(state, s?.chargingType.takeIf { on }).joinToString(" · "),
-                        value = s?.chargingRate?.takeIf { on }?.let { Fmt.n(it) + " km/h" }, valueColor = p.green,
+                        value = s?.chargingRate?.takeIf { on }?.let { Fmt.speed(it) }, valueColor = p.green,
                         chevron = false, dimmed = !on && s?.plugged != true,
                     )
                 }

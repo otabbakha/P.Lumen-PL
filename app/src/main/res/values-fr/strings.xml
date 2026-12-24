@@ -41,7 +41,6 @@
     <string name="row_odometer">Kilométrage</string>
     <string name="row_outside">Température extérieure</string>
     <string name="row_own_range">Autonomie estimée selon vos trajets</string>
-    <string name="own_range_sub">D\'après vos trajets à cette température, %1$s kWh/100 km</string>
     <string name="show">Afficher</string>
     <string name="n_active">%1$d actifs</string>
     <string name="limit_value">Limite %1$d %%</string>
@@ -208,7 +207,7 @@
     <string name="set_connection">Connexion au compte</string>
     <string name="set_remote">Contrôle à distance</string>
     <string name="set_cloud">Données cloud</string>
-    <string name="set_prices">Prix</string>
+    <string name="set_prices">Unités et prix</string>
     <string name="set_notifications">Notifications</string>
     <string name="set_app">Réglages de l\'application</string>
     <string name="set_about">À propos</string>
@@ -253,8 +252,8 @@
     <string name="logo_upload">Choisir une image</string>
     <string name="remove">Supprimer</string>
     <string name="logo_note">N\'utilisez qu\'un logo que vous avez le droit d\'utiliser. Il reste sur ce téléphone.</string>
-    <string name="price_electricity">Électricité (€/kWh)</string>
-    <string name="price_fuel">Carburant (€/L)</string>
+    <string name="price_electricity">Électricité (%1$s)</string>
+    <string name="price_fuel">Carburant (%1$s)</string>
     <string name="prices_note">Sert à calculer les coûts dans les statistiques et les recharges.</string>
     <string name="kwh_correction">Correction des kWh</string>
     <string name="automatic">Automatique</string>
@@ -271,7 +270,7 @@
     <string name="auto_wake">Réveiller la voiture quand elle est branchée</string>
     <string name="auto_wake_sub">Tant que votre voiture est branchée, ses données ne doivent pas dater de plus d\'une heure. Si elle ne se manifeste pas d\'elle-même, P.Lumen la réveille. Cela consomme un peu la batterie 12 V.</string>
     <string name="notify_service">Entretien</string>
-    <string name="notify_service_sub">Entretien prévu dans moins de 1 000 km ou 30 jours</string>
+    <string name="notify_service_sub">Entretien prévu dans moins de %1$s ou 30 jours</string>
     <string name="battery_optimisation">Optimisation de la batterie</string>
     <string name="battery_opt_off">Désactivée · vérifie aussi la nuit</string>
     <string name="battery_opt_on">Activée · limite de charge peu fiable</string>
@@ -443,18 +442,17 @@
     <string name="start_time">Heure de début</string>
     <string name="by_temperature">Consommation selon la température</string>
     <string name="temp_too_few">trop peu pour une moyenne</string>
-    <string name="by_temperature_hint">Moyenne en kWh/100 km selon la température extérieure (°C), trajets de 5 km ou plus.</string>
-    <string name="by_temperature_hint_fuel">Moyenne en L/100 km selon la température extérieure (°C), trajets de 5 km ou plus.</string>
+    <string name="by_temperature_hint">Moyenne en %1$s selon la température extérieure (°C), trajets de %2$s ou plus.</string>
     <string name="all_time">Tout</string>
     <string name="fuel_kind">Carburant</string>
     <string name="price_fixed">Fixe</string>
     <string name="price_tariff">Tarif HP/HC</string>
     <string name="price_dynamic">Dynamique</string>
-    <string name="price_high">Heures pleines HP (€/kWh)</string>
-    <string name="price_low">Heures creuses HC (€/kWh)</string>
+    <string name="price_high">Heures pleines HP (%1$s)</string>
+    <string name="price_low">Heures creuses HC (%1$s)</string>
     <string name="low_from">HC à partir de %1$s</string>
     <string name="low_to">HP à partir de %1$s</string>
-    <string name="price_markup">Supplément (€/kWh)</string>
+    <string name="price_markup">Supplément (%1$s)</string>
     <string name="price_dynamic_note">Prix horaire de la bourse (aWATTar) TVA comprise, plus votre supplément.</string>
     <string name="price_now">Prix actuel</string>
     <string name="kilometres">Kilomètres</string>
@@ -462,8 +460,8 @@
     <string name="kwh_used">kWh consommés</string>
     <string name="avg_consumption">Ø consommation</string>
     <string name="trip_costs">Coût des trajets</string>
-    <string name="avg_cost_100">Ø coût / 100 km</string>
-    <string name="avg_km_trip">Ø km par trajet</string>
+    <string name="avg_cost_100">Ø coût / 100 %1$s</string>
+    <string name="avg_km_trip">Ø %1$s par trajet</string>
     <string name="elevation_gain">Dénivelé positif ↑</string>
     <string name="whole_year">Année entière</string>
     <string name="refuelled_at">Dernier plein</string>
@@ -484,24 +482,24 @@
     <string name="n_refuels">%1$d pleins</string>
     <string name="charges_30d">Recharges · 30 jours</string>
     <string name="cycles_title">Cycles de charge (d\'une recharge à la suivante)</string>
-    <string name="avg_km_charge">Ø km par recharge</string>
+    <string name="avg_km_charge">Ø %1$s par recharge</string>
     <string name="range_at_100" formatted="false">Autonomie à 100 %</string>
     <string name="range_real">Autonomie réelle</string>
     <string name="range_short">Autonomie</string>
     <string name="charges_count">Recharges</string>
     <string name="estimate_n">estimation %1$s</string>
     <string name="real_n">réel %1$s</string>
-    <string name="real_vs_estimate">km réels · estimation %1$s</string>
+    <string name="real_vs_estimate">%2$s réels · estimation %1$s</string>
     <string name="used_pct">%1$s %% utilisés</string>
     <string name="days_value">%1$s jours</string>
     <string name="cycle">Cycle</string>
     <string name="cycle_used">%1$s utilisés</string>
     <string name="charged_range">Rechargé de %1$s → %2$s %%</string>
-    <string name="avg_speed_short">Ø km/h</string>
+    <string name="avg_speed_short">Ø %1$s</string>
     <string name="versus">vs</string>
     <string name="no_second_year">pas de deuxième année</string>
     <string name="cycles_months_note" formatted="false">Estimation : ce qui était prévu à l\'avance pour les recharges du mois (température, votre consommation). Réel : ce que vous avez vraiment parcouru, ramené à 100 % ; en vert quand c\'est au-dessus de l\'estimation.</string>
-    <string name="cycles_year_note" formatted="false">Tuiles : année entière. Les pourcentages comparent la consommation avec le même mois de l\'autre année ; plus bas, c\'est en vert. Autonomie : ce que vous avez vraiment parcouru, ramené à 100 %.</string>
+    <string name="cycles_year_note" formatted="false">Tuiles : année entière. Les pourcentages comparent avec le même mois de l\'autre année ; le vert signifie plus économe. Autonomie : ce que vous avez vraiment parcouru, ramené à 100 %.</string>
     <string name="all_years">Toutes les années</string>
     <string name="action_climate_on">Allumer la clim</string>
     <string name="action_lock">Verrouiller</string>
@@ -664,7 +662,7 @@
     <string name="aa_chargers">Bornes</string>
     <string name="pref_networks">Réseaux de recharge préférés</string>
     <string name="pref_network_short">Préféré</string>
-    <string name="aa_chargers_none">Aucune borne trouvée dans un rayon de %1$d km</string>
+    <string name="aa_chargers_none">Aucune borne trouvée dans un rayon de %1$s</string>
     <string name="aa_chargers_failed">Impossible de charger les bornes. Réessayez plus tard.</string>
     <string name="aa_no_nav_app">Aucune application de navigation trouvée</string>
     <string name="aa_remote_not_ready">Configurez d\'abord le contrôle à distance dans l\'application P.Lumen sur votre téléphone</string>
@@ -697,11 +695,11 @@
     <string name="msg_login_wrong_brand">Cette connexion provient de l\'application %1$s, mais une autre marque est choisie. Vérifiez la marque et reconnectez-vous.</string>
     <string name="price_dynamic_country">Les prix dynamiques ne sont disponibles que pour l\'Allemagne et l\'Autriche. Dans les autres pays, P.Lumen afficherait les prix allemands : choisissez plutôt « Fixe » ou « Tarif HP/HC ».</string>
     <string name="your_car">Votre voiture</string>
-    <string name="price_dc">Prix DC par défaut (€/kWh)</string>
+    <string name="price_dc">Prix DC par défaut (%1$s)</string>
     <string name="charge_ac">AC</string>
     <string name="charge_dc">DC</string>
     <string name="charge_kind_note">Détecté automatiquement. Appuyez pour le modifier.</string>
-    <string name="charge_price">Prix (€/kWh)</string>
+    <string name="charge_price">Prix (%1$s)</string>
     <string name="charge_price_note">Laissez vide pour que l\'application fixe le prix.</string>
     <string name="tab_map">Carte</string>
     <string name="map_where_to">Où allez-vous ?</string>
@@ -771,7 +769,7 @@
     <string name="on_the_road">En déplacement</string>
     <string name="price_home_note">Uniquement pour les recharges au domicile (environ 200 m).</string>
     <string name="price_set_home">Définissez votre domicile pour que le prix domicile ne s\'applique que là</string>
-    <string name="price_ac_road">Prix AC par défaut (€/kWh)</string>
+    <string name="price_ac_road">Prix AC par défaut (%1$s)</string>
     <string name="price_road_note">Utilisés pour chaque recharge hors du domicile. Vous pouvez modifier les deux à chaque recharge.</string>
     <string name="charge_price_empty_home">Vide : prix domicile, %1$s.</string>
     <string name="charge_price_empty_ac">Vide : prix AC par défaut en déplacement, %1$s.</string>
@@ -815,7 +813,7 @@
     <string name="raw_none">aucune valeur</string>
     <string name="raw_trips_note">Un point vert indique la première réponse contenant une valeur. Touchez une réponse pour l\'afficher en entier et la copier.</string>
     <string name="dup_title">Nettoyer les trajets en double</string>
-    <string name="dup_explain">Les trajets de Stellantis sont conservés. Une consommation manquante (avec ≈) et les catégories Fiscal ou Professionnel sont reprises du doublon. Si les kilomètres, la consommation ou la catégorie ne concordent pas, rien n\'est modifié.</string>
+    <string name="dup_explain">Les trajets de Stellantis sont conservés. Une consommation manquante (avec ≈) et les catégories Fiscal ou Professionnel sont reprises du doublon. Si la distance, la consommation ou la catégorie ne concordent pas, rien n\'est modifié.</string>
     <string name="dup_step_backup">Créer une sauvegarde</string>
     <string name="dup_created">Créée · %1$s · %2$s</string>
     <string name="dup_backup_failed">Échec de la sauvegarde. Rien n\'a été modifié.</string>
@@ -984,7 +982,7 @@
     <string name="charge_level">Niveau de batterie</string>
     <string name="charge_price_row">Prix</string>
     <string name="charge_source">Source</string>
-    <string name="charge_share">%1$s à %2$s ct</string>
+    <string name="charge_share">%1$s à %2$s</string>
     <string name="charge_note_meter">La durée et la puissance moyenne ne comptent que le temps de charge. Les coûts viennent du compteur de la wallbox.</string>
     <string name="charge_note_level">Sans compteur, l\'énergie et le coût sont estimés à partir du niveau de batterie (≈).</string>
     <string name="charge_note_provisional">Provisoire jusqu\'à la lecture de la session evcc.</string>
@@ -1046,12 +1044,14 @@
     <string name="match_note">Une sauvegarde est d\'abord enregistrée. Les heures de branchement viennent aussi d\'evcc. Les trajets et leur consommation sont conservés ; le coût des trajets de ces périodes est ensuite calculé avec le nouveau prix.</string>
     <string name="battery_used">Batterie</string>
     <string name="fuel_used_short">Carburant</string>
-    <string name="versus_temp_below">%1$s en dessous de votre moyenne à cette température (%2$s)</string>
-    <string name="versus_temp_above">%1$s au-dessus de votre moyenne à cette température (%2$s)</string>
-    <string name="versus_temp_like">Comme votre moyenne à cette température (%1$s)</string>
-    <string name="versus_month_below">%1$s en dessous de votre moyenne des 30 derniers jours (%2$s)</string>
-    <string name="versus_month_above">%1$s au-dessus de votre moyenne des 30 derniers jours (%2$s)</string>
-    <string name="versus_month_like">Comme votre moyenne des 30 derniers jours (%1$s)</string>
+    <string name="versus_temp_below">%1$s plus économe que d\'habitude à cette température (Ø %2$s)</string>
+    <string name="versus_temp_above">%1$s de plus que d\'habitude à cette température (Ø %2$s)</string>
+    <string name="versus_temp_less">%1$s moins économe que d\'habitude à cette température (Ø %2$s)</string>
+    <string name="versus_temp_like">Comme d\'habitude à cette température (Ø %1$s)</string>
+    <string name="versus_month_below">%1$s plus économe que ces 30 derniers jours (Ø %2$s)</string>
+    <string name="versus_month_above">%1$s de plus que ces 30 derniers jours (Ø %2$s)</string>
+    <string name="versus_month_less">%1$s moins économe que ces 30 derniers jours (Ø %2$s)</string>
+    <string name="versus_month_like">Comme ces 30 derniers jours (Ø %1$s)</string>
     <string name="versus_too_short">Distance encore trop courte pour comparer</string>
     <string name="versus_no_data">Pas encore assez de trajets antérieurs pour comparer</string>
     <string name="size_note_measured">Les kWh sont calculés avec la capacité utile mesurée de la batterie (%1$s).</string>
@@ -1146,4 +1146,22 @@
     <string name="alert_over">terminée</string>
     <string name="alerts_unread">Les alertes de votre voiture n’ont pas pu être récupérées. Veuillez consulter l’écran de votre voiture.</string>
     <string name="no_alerts_today">Aucune alerte au cours des dernières 24 heures.</string>
+    <string name="set_prices_section">Prix</string>
+    <string name="units">Unités</string>
+    <string name="miles">Miles</string>
+    <string name="currency">Devise</string>
+    <string name="currency_euro">Euro</string>
+    <string name="currency_pound">Livre sterling</string>
+    <string name="currency_note">Seul le symbole change. Les prix que vous avez saisis ne sont pas convertis.</string>
+    <string name="units_shown_as">Affichage en %1$s, %2$s et %3$s.</string>
+    <string name="units_saved_km">Tout est enregistré en kilomètres, seul l\'affichage change.</string>
+    <string name="units_by_account">Selon votre compte, vos unités sont :</string>
+    <string name="units_chosen">Vos unités :</string>
+    <string name="units_later">Vous pourrez aussi le modifier plus tard dans Réglages › Unités et prix.</string>
+    <string name="done">Terminé</string>
+    <string name="efficiency">Efficience</string>
+    <string name="avg_efficiency">Ø efficience</string>
+    <string name="by_temperature_eff">Efficience selon la température</string>
+    <string name="higher_better">Plus, c\'est mieux</string>
+    <string name="lower_better">Moins, c\'est mieux</string>
 </resources>

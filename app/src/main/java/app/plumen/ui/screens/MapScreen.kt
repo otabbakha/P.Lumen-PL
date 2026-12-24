@@ -508,7 +508,7 @@ private fun StopRow(i: Int, c: Charger, arrive: Double, depart: Double, minutes:
                 }
             }
             Txt(listOfNotNull(c.maxKw?.let { Fmt.n(it) + " kW" }, "${Fmt.pct(arrive)} → ${Fmt.pct(depart)}").joinToString(" · "), size = 12, color = p.muted, maxLines = 1)
-            Txt(Fmt.duration(minutes * 60L) + " · " + stringResource(R.string.route_about, Fmt.euro(cost)), size = 12, color = p.dim, maxLines = 1)
+            Txt(Fmt.duration(minutes * 60L) + " · " + stringResource(R.string.route_about, Fmt.money(cost)), size = 12, color = p.dim, maxLines = 1)
         }
         Icon(Ic.chevron, null, tint = p.dim, modifier = Modifier.size(18.dp))
     }
@@ -556,7 +556,7 @@ private fun PlanSheet(
             Row(Modifier.padding(top = 6.dp, start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(Ic.thermo, null, tint = p.dim, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(8.dp))
-                val per100 = Fmt.n(consumption, 1) + " kWh/100 km"
+                val per100 = Fmt.use(consumption) + " " + app.plumen.data.Units.distance.useLong
                 Txt(
                     if (own != null && s?.outsideTemp != null) stringResource(R.string.route_consumption, Fmt.n(s?.outsideTemp, 0) + " °C", per100)
                     else stringResource(R.string.route_consumption_default, per100),
@@ -628,7 +628,7 @@ private fun StopSheet(pl: Planned, index: Int, onDismiss: () -> Unit, onPick: (C
     Sheet(stringResource(R.string.route_stop_title, index + 1), onDismiss) {
         Txt(
             st.at.charger.name + " · " + Fmt.pct(st.arriveSoc) + " → " + Fmt.pct(st.departSoc) + " · " + Fmt.duration(st.chargeMin * 60L) +
-                " · " + stringResource(R.string.route_about, Fmt.euro(st.cost)),
+                " · " + stringResource(R.string.route_about, Fmt.money(st.cost)),
             size = 14, color = p.muted, modifier = Modifier.padding(horizontal = 4.dp),
         )
         Spacer(Modifier.height(12.dp))

@@ -234,7 +234,7 @@ private fun Welcome(vm: MainViewModel, onStart: () -> Unit) {
         Spacer(Modifier.height(8.dp))
         PButton(stringResource(R.string.setup_demo), Modifier.fillMaxWidth()) {
             vm.setDemo(true)
-            vm.update { it.copy(setupDone = true) }
+            vm.update { it.copy(setupDone = true, unitsChosen = true) }
         }
     }
 }
@@ -257,6 +257,7 @@ private fun CarStep(vm: MainViewModel) {
     }
     Spacer(Modifier.height(12.dp))
     Card(padding = 8.dp) { CountryPicker(vm) }
+    UnitsCard(vm)
     Spacer(Modifier.height(20.dp))
     SectionLabel(stringResource(R.string.setup_drive))
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -577,7 +578,7 @@ private fun ChargingStep(vm: MainViewModel) {
     Field(price, { v ->
         price = v
         v.trim().replace(',', '.').toDoubleOrNull()?.takeIf { it >= 0 }?.let { d -> vm.update { it.copy(electricityPrice = d) } }
-    }, stringResource(R.string.price_electricity), number = true)
+    }, stringResource(R.string.price_electricity, Fmt.priceUnit()), number = true)
     Spacer(Modifier.height(6.dp))
     Txt(stringResource(R.string.setup_price_note), size = 12, color = p.dim)
 }
@@ -609,7 +610,7 @@ private fun Done(vm: MainViewModel) {
         }
         Spacer(Modifier.weight(1.4f))
         PButton(stringResource(R.string.setup_open), Modifier.fillMaxWidth(), selected = true) {
-            vm.update { it.copy(setupDone = true) }
+            vm.update { it.copy(setupDone = true, unitsChosen = true) }
             if (login == LoginState.OK) vm.refresh(app.plumen.core.LogText.OPENED)
         }
     }

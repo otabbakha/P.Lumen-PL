@@ -91,11 +91,12 @@ Markiere die Ladeklappe einmal im Einrichtungsassistenten mit 4 bis 8 Punkten. D
 </p>
 
 **Strom- und Kraftstoffpreise**
+- Kilometer oder Meilen (mi, mph, mi/kWh), Euro oder Pfund; mit einem britischen Konto beginnt die Einrichtung mit Meilen und £
 - Festpreis, HT/NT-Tarif oder dynamischer Preis
 - Oder verbinde deine [evcc](https://evcc.io)-Wallbox, um ihren Live-Preis und ihre Ladevorgänge zu nutzen
 - Wähle Elektro, Plug-in-Hybrid oder Verbrenner, dann siehst du nur die Preise, die zu deinem Auto passen, mit eigenem Preis fürs DC-Schnellladen
 - AC oder DC wird erkannt, wenn dein Auto es meldet, und lässt sich ändern, und den Preis einer einzelnen Ladung kannst du selbst eintragen (leer lassen, dann setzt die App ihn)
-- Sobald du unter *Meine Orte* Zuhause gesetzt hast, gelten Heimpreis und evcc nur für Ladungen bis etwa 200 m von Zuhause. Unterwegs nimmt P.Lumen einen Standardpreis für AC (*Einstellungen → Preise → Unterwegs*) oder deinen DC-Preis, und in der Ladungsliste zeigt ein Haus oder ein Pin, wo geladen wurde.
+- Sobald du unter *Meine Orte* Zuhause gesetzt hast, gelten Heimpreis und evcc nur für Ladungen bis etwa 200 m von Zuhause. Unterwegs nimmt P.Lumen einen Standardpreis für AC (*Einstellungen → Einheiten und Preise → Unterwegs*) oder deinen DC-Preis, und in der Ladungsliste zeigt ein Haus oder ein Pin, wo geladen wurde.
 
 <p align="center">
   <img src="images/prices.png" width="260" alt="Preise je Antrieb">

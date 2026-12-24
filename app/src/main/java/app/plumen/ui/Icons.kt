@@ -82,6 +82,10 @@ object Ic {
     val cloud = line("cloud", "M7 18h10a4 4 0 0 0 .5-8A6 6 0 0 0 6 9a4.5 4.5 0 0 0 1 9z")
     val image = line("image", "M3 5h18v14H3z", circle(8.5f, 9.5f, 1.5f), "M21 15l-5-5L5 19")
     val euro = line("euro", "M18 7a7 7 0 1 0 0 10", "M4 10h10M4 14h10")
+    val pound = line("pound", "M16 6.5A4 4 0 0 0 9 9v11", "M6 20h12", "M6 13h8")
+    /** The sign of the chosen currency. */
+    val money get() = moneyIcon(app.plumen.data.Units.currency)
+    fun moneyIcon(c: app.plumen.data.Currency) = when (c) { app.plumen.data.Currency.EUR -> euro; app.plumen.data.Currency.GBP -> pound }
     /** Average (a circle with a slash). */
     val average = line("average", circle(12f, 12f, 7f), "M5 19L19 5")
     val bell = line("bell", "M6 16V11a6 6 0 0 1 12 0v5l2 2H4z", "M10 21h4")

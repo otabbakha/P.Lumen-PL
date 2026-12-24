@@ -46,6 +46,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.plumen.R
+import app.plumen.data.Units
 import app.plumen.db.TripCategory
 import app.plumen.domain.DayPlan
 import app.plumen.domain.MyPlace
@@ -252,8 +253,8 @@ private fun DayNumbers(st: PeriodStats, trips: Int) {
         else -> Fmt.n(st.fuelL, 1) to "L"
     }
     val all = listOf(
-        Fmt.n(st.distanceKm) to "km", trips.toString() to tripsLabel(trips), used,
-        (if (st.hasCost) Fmt.approx(st.kwhEstimated, Fmt.euro(st.cost)) else "–") to stringResource(R.string.cost),
+        Fmt.dist(st.distanceKm) to Units.distance.short, trips.toString() to tripsLabel(trips), used,
+        (if (st.hasCost) Fmt.approx(st.kwhEstimated, Fmt.money(st.cost)) else "–") to stringResource(R.string.cost),
     )
     Row(Modifier.fillMaxWidth().border(1.5.dp, line, RoundedCornerShape(16.dp)).padding(vertical = 10.dp)) {
         all.forEachIndexed { i, (value, unit) ->
@@ -299,14 +300,14 @@ private fun TripDetails(g: TripGroup, vm: MainViewModel, context: TripsContext, 
             Figure(Fmt.duration(g.drivingSec), stringResource(R.string.duration), 17, Modifier.weight(1f))
             if (kwh != null) Figure(Fmt.approx(g.kwhEstimated, Fmt.kwh(kwh)), stringResource(R.string.energy), 17, Modifier.weight(1f))
             else Figure(Fmt.litres(fuel), stringResource(R.string.fuel), 17, Modifier.weight(1f))
-            Figure(if (st.hasCost) Fmt.approx(g.kwhEstimated, Fmt.euro(st.cost)) else "–", stringResource(R.string.cost), 17, Modifier.weight(1f))
+            Figure(if (st.hasCost) Fmt.approx(g.kwhEstimated, Fmt.money(st.cost)) else "–", stringResource(R.string.cost), 17, Modifier.weight(1f))
         }
         Segmented(TripCategory.entries.map { it to categoryLabel(it) }, cat) { c -> cat = c; vm.setCategory(g.ids, c) }
         Spacer(Modifier.height(12.dp))
         Divider()
         Spacer(Modifier.height(4.dp))
         if (none) Detail(Ic.clock, stringResource(R.string.duration), Fmt.duration(g.drivingSec))
-        if (g.drivingSec > 0) Detail(Ic.gauge, stringResource(R.string.avg_speed), Fmt.n(g.distanceKm / (g.drivingSec / 3600.0)) + " km/h")
+        if (g.drivingSec > 0) Detail(Ic.gauge, stringResource(R.string.avg_speed), Fmt.speed(g.distanceKm / (g.drivingSec / 3600.0)))
         // Both kinds of energy in a plug-in hybrid.
         if (kwh != null && fuel != null) Detail(Ic.fuel, stringResource(R.string.fuel_used), Fmt.litres(fuel))
         val level = if (known) "${Fmt.n(g.startSoc)} → ${Fmt.n(g.endSoc)} %" else null
@@ -384,7 +385,7 @@ private fun SocSheet(g: TripGroup, vm: MainViewModel, onDismiss: () -> Unit) {
             else if (g.kwhOpen) {
                 val kwh = if (both) app.plumen.domain.ManualSoc.kwh(startNow.toDouble(), endNow.toDouble(), vm.repo.capacityKwh) else null
                 Txt(
-                    kwh?.let { "\u2248 " + Fmt.kwh(it) + " · \u2248 " + Fmt.n(it / g.distanceKm.coerceAtLeast(0.1) * 100, 1) + " kWh/100" } ?: "–",
+                    kwh?.let { "\u2248 " + Fmt.kwh(it) + " · \u2248 " + Fmt.useUnit(it / g.distanceKm.coerceAtLeast(0.1) * 100) } ?: "–",
                     size = 14, weight = FontWeight.SemiBold, color = if (kwh != null) p.text else p.dim,
                 )
             }

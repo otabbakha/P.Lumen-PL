@@ -486,7 +486,7 @@ internal fun CleanupSheet(c: CleanupUi, vm: MainViewModel) {
             val km = c.trips.sumOf { it.distanceKm }
             SheetCard {
                 row { BeforeAfter(stringResource(R.string.tab_trips), Fmt.n(c.trips.size.toDouble()), Fmt.n((c.trips.size - plan.delete.size).toDouble())) }
-                row { BeforeAfter(stringResource(R.string.kilometres), Fmt.km(km), Fmt.km(km - plan.delete.sumOf { it.distanceKm })) }
+                row { BeforeAfter(stringResource(distanceName()), Fmt.km(km), Fmt.km(km - plan.delete.sumOf { it.distanceKm })) }
                 row { SheetLine(stringResource(R.string.dup_cleaned), Fmt.n(plan.delete.size.toDouble())) }
                 row { SheetLine(stringResource(R.string.dup_left), Fmt.n(plan.leftAlone.toDouble())) }
                 row { SheetLine(stringResource(R.string.dup_energy), Fmt.n(plan.energy.toDouble())) }

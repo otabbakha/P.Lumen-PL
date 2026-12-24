@@ -64,7 +64,7 @@ object Live {
                         listOfNotNull(
                             "+" + Fmt.n(last.kwh, 1) + " kWh",
                             app.plumen.domain.ChargeCalc.seconds(last, now)?.let { Fmt.duration(it) },
-                            last.cost?.let { Fmt.euro(it) },
+                            last.cost?.let { Fmt.money(it) },
                         ).joinToString(" · "))
                 }
             }
@@ -81,7 +81,7 @@ object Live {
             power(session, now)?.let { "Ø " + Fmt.n(it, 1) + " kW" },
             session?.kwh?.takeIf { it > 0.05 }?.let { "+" + Fmt.n(it, 1) + " kWh" },
             if (new.charging) doneAt?.let { ctx.getString(R.string.full_at_short, Fmt.time(it)) } else null,
-            session?.cost?.takeIf { it > 0.01 }?.let { Fmt.euro(it) },
+            session?.cost?.takeIf { it > 0.01 }?.let { Fmt.money(it) },
         )
         val open = PendingIntent.getActivity(ctx, 0, QuickCommand.open(ctx), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val b = NotificationCompat.Builder(ctx, Notifier.CH_LIVE)

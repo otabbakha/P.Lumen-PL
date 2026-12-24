@@ -71,7 +71,7 @@ fun ChargeSheet(shown: Charge, vm: app.plumen.ui.MainViewModel, onDismiss: () ->
             SheetCard {
                 row { SheetLine(stringResource(R.string.start), Fmt.dateTime(c.startTs), icon = Ic.plug) }
                 row { SheetLine(stringResource(R.string.level), "${Fmt.n(c.socStart)} → ${Fmt.n(c.socEnd)} %", icon = Ic.battery) }
-                row { SheetLine(stringResource(R.string.cost), Fmt.euro(c.cost), icon = Ic.coins) }
+                row { SheetLine(stringResource(R.string.cost), Fmt.money(c.cost), icon = Ic.coins) }
                 row { SheetLine(stringResource(R.string.row_odometer), Fmt.km(c.odometerKm), icon = Ic.gauge) }
             }
             return@Sheet
@@ -117,10 +117,10 @@ fun ChargeSheet(shown: Charge, vm: app.plumen.ui.MainViewModel, onDismiss: () ->
             // Empty = the app chooses the price again; otherwise only valid numbers are saved.
             if (t.isEmpty()) scope.launch { c = vm.repo.setChargePrice(c, null) }
             else t.toDoubleOrNull()?.takeIf { it >= 0 }?.let { eur -> scope.launch { c = vm.repo.setChargePrice(c, eur) } }
-        }, stringResource(R.string.charge_price), number = true)
+        }, stringResource(R.string.charge_price, Fmt.priceUnit()), number = true)
         Txt(stringResource(R.string.charge_price_note), size = 12, color = p.dim, modifier = Modifier.padding(top = 6.dp, start = 4.dp))
         if (priceText.isBlank()) appPrice?.let { ap ->
-            val v = Fmt.n(ap, 2) + " €/kWh"
+            val v = Fmt.price(ap)
             Txt(
                 when (source) {
                     MyPlaces.Source.HOME -> stringResource(R.string.charge_price_empty_home, v)
@@ -175,19 +175,19 @@ private fun ChargeValues(c: Charge) {
         row {
             Column(Modifier.then(if (parts.size > 1) Modifier.clickable { open = !open } else Modifier)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    val price = c.pricePerKwh?.let { (if (c.priceManual || c.source == null) "" else "Ø ") + Fmt.n(it * 100, 1) + " ct/kWh" } ?: "–"
-                    Box(Modifier.weight(1f)) { SheetLine(stringResource(R.string.charge_price_row), Fmt.approx(estimated && !c.priceManual && c.pricePerKwh != null, price), icon = Ic.euro) }
+                    val price = c.pricePerKwh?.let { (if (c.priceManual || c.source == null) "" else "Ø ") + Fmt.cents(it) } ?: "–"
+                    Box(Modifier.weight(1f)) { SheetLine(stringResource(R.string.charge_price_row), Fmt.approx(estimated && !c.priceManual && c.pricePerKwh != null, price), icon = Ic.money) }
                     if (parts.size > 1) {
                         Spacer(Modifier.width(8.dp))
                         Icon(Ic.chevron, null, tint = p.dim, modifier = Modifier.size(16.dp).rotate(if (open) -90f else 90f))
                     }
                 }
                 if (open) Column(Modifier.padding(start = 32.dp, bottom = 10.dp)) {
-                    parts.forEach { Txt(stringResource(R.string.charge_share, Fmt.kwh(it.kwh), Fmt.n(it.price * 100, 1)), size = 13, color = p.muted, modifier = Modifier.padding(vertical = 2.dp)) }
+                    parts.forEach { Txt(stringResource(R.string.charge_share, Fmt.kwh(it.kwh), Fmt.cents(it.price)), size = 13, color = p.muted, modifier = Modifier.padding(vertical = 2.dp)) }
                 }
             }
         }
-        row { SheetLine(stringResource(R.string.cost), Fmt.approx(estimated && c.cost != null, Fmt.euro(c.cost)), icon = Ic.coins) }
+        row { SheetLine(stringResource(R.string.cost), Fmt.approx(estimated && c.cost != null, Fmt.money(c.cost)), icon = Ic.coins) }
         if (c.source != null && !c.provisional) row { SheetLine(stringResource(R.string.charge_source), if (c.source == ChargeCalc.EVCC) "evcc" else stringResource(R.string.charge_level), icon = Ic.cloud) }
         c.odometerKm?.let { v -> row { SheetLine(stringResource(R.string.row_odometer), Fmt.km(v), icon = Ic.gauge) } }
     }
@@ -215,7 +215,7 @@ fun ChargesSheet(charges: List<Charge>, vm: app.plumen.ui.MainViewModel, onDismi
             Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 StatTile(stringResource(R.string.charges_30d), sessions.size.toString(), modifier = Modifier.weight(1f).fillMaxHeight())
                 StatTile(stringResource(R.string.energy), Fmt.kwh(sessions.mapNotNull { it.kwh }.sum(), 0), modifier = Modifier.weight(1f).fillMaxHeight())
-                StatTile(stringResource(R.string.cost), if (cost.isEmpty()) "–" else Fmt.euro(cost.sum()), modifier = Modifier.weight(1f).fillMaxHeight())
+                StatTile(stringResource(R.string.cost), if (cost.isEmpty()) "–" else Fmt.money(cost.sum()), modifier = Modifier.weight(1f).fillMaxHeight())
             }
         }
         weeks.forEachIndexed { index, w ->
@@ -231,7 +231,7 @@ fun ChargesSheet(charges: List<Charge>, vm: app.plumen.ui.MainViewModel, onDismi
                     if (n > 0) WeekChip(chargesText(n))
                     val refuels = w.items.size - n
                     if (refuels > 0) WeekChip(stringResource(R.string.n_refuels, refuels))
-                    if (cost.isNotEmpty()) WeekChip(Fmt.euro(cost.sum()))
+                    if (cost.isNotEmpty()) WeekChip(Fmt.money(cost.sum()))
                 },
             ) {
                 w.items.groupBy { Stats.date(it.startTs) }.forEach { (day, list) ->
@@ -293,8 +293,8 @@ private fun ChargeEntry(c: Charge, atHome: Boolean?, onClick: () -> Unit) {
         }
         Spacer(Modifier.width(12.dp))
         Column(horizontalAlignment = Alignment.End) {
-            Txt(if (refuel) Fmt.euro(c.cost) else Fmt.kwh(c.kwh, 1), size = 15, weight = FontWeight.SemiBold, maxLines = 1)
-            if (!refuel) Txt(Fmt.euro(c.cost), size = 11, color = p.dim, maxLines = 1)
+            Txt(if (refuel) Fmt.money(c.cost) else Fmt.kwh(c.kwh, 1), size = 15, weight = FontWeight.SemiBold, maxLines = 1)
+            if (!refuel) Txt(Fmt.money(c.cost), size = 11, color = p.dim, maxLines = 1)
         }
     }
 }

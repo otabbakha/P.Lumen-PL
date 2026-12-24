@@ -91,11 +91,12 @@ Mark the charge flap once in the setup assistant with 4 to 8 points. P.Lumen the
 </p>
 
 **Electricity and fuel prices**
+- Kilometres or miles (mi, mph, mi/kWh), euros or pounds; with a UK account the setup starts with miles and £
 - Fixed price, peak and off-peak tariff, or dynamic price
 - Or connect your [evcc](https://evcc.io) charger to use its live price and charging sessions
 - Choose electric, plug-in hybrid or combustion to see only the prices that fit your car, with a separate price for DC fast charging
 - AC or DC is detected when your car reports it and can be changed, and you can enter the price of a single charge yourself (leave it empty to let the app set it)
-- Once you set Home under *My places*, your home price and evcc apply only to charges within about 200 m of home. On the road, P.Lumen uses a default AC price (*Settings → Prices → On the road*) or your DC price, and the charge list shows a house or a pin for where you charged.
+- Once you set Home under *My places*, your home price and evcc apply only to charges within about 200 m of home. On the road, P.Lumen uses a default AC price (*Settings → Units and prices → On the road*) or your DC price, and the charge list shows a house or a pin for where you charged.
 
 <p align="center">
   <img src="images/prices.png" width="260" alt="Prices by powertrain">

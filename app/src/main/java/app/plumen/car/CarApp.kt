@@ -36,6 +36,7 @@ import android.text.SpannableString
 import android.text.Spanned
 import app.plumen.PLumenApp
 import app.plumen.R
+import app.plumen.data.Units
 import app.plumen.remote.Command
 import app.plumen.remote.RemoteBlock
 import app.plumen.ui.Fmt
@@ -226,10 +227,10 @@ class ChargersScreen(ctx: CarContext) : Screen(ctx) {
         if (l == null) return b.setLoading(true).build()
         val items = ItemList.Builder()
         if (l.isEmpty()) items.setNoItemsMessage(
-            if (failed) c.getString(R.string.aa_chargers_failed) else c.getString(R.string.aa_chargers_none, repo.settings.value.aaRadiusKm))
+            if (failed) c.getString(R.string.aa_chargers_failed) else c.getString(R.string.aa_chargers_none, Fmt.km(repo.settings.value.aaRadiusKm.toDouble())))
         l.forEachIndexed { i, ch ->
             val dist = SpannableString("  ").apply {
-                setSpan(DistanceSpan.create(Distance.create(ch.distanceKm, Distance.UNIT_KILOMETERS)), 0, 1, Spanned.SPAN_INCLUSIVE_INCLUSIVE)
+                setSpan(DistanceSpan.create(Distance.create(Units.dist(ch.distanceKm), if (Units.miles) Distance.UNIT_MILES else Distance.UNIT_KILOMETERS)), 0, 1, Spanned.SPAN_INCLUSIVE_INCLUSIVE)
             }
             val detail = listOfNotNull(
                 c.getString(R.string.pref_network_short).takeIf { ch.preferred },

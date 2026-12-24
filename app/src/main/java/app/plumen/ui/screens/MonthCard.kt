@@ -38,6 +38,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.plumen.R
+import app.plumen.data.Units
 import app.plumen.domain.PeriodStats
 import app.plumen.domain.TripGroup
 import app.plumen.domain.TripMonths
@@ -50,9 +51,9 @@ import java.time.YearMonth
 
 /** Consumption of some trips as value and unit: "≈ 17.4" and "kWh/100", "–" when it is not known. */
 internal fun consumption(st: PeriodStats): Pair<String, String> = when {
-    st.kwhPer100 != null -> Fmt.approx(st.kwhEstimated, Fmt.n(st.kwhPer100, 1)) to "kWh/100"
-    st.lPer100 != null -> Fmt.n(st.lPer100, 1) to "L/100"
-    else -> "–" to "kWh/100"
+    st.kwhPer100 != null -> Fmt.approx(st.kwhEstimated, Fmt.use(st.kwhPer100)) to Units.distance.use
+    st.lPer100 != null -> Fmt.n(st.lPer100, 1) to Fmt.fuelUse
+    else -> "–" to Units.distance.use
 }
 
 /** One month: small calendar, kilometres and three tiles. Open, its weeks are shown inside. */
@@ -81,8 +82,8 @@ internal fun MonthCard(month: YearMonth, groups: List<TripGroup>, st: PeriodStat
                 }
                 Spacer(Modifier.width(8.dp))
                 Row {
-                    Txt(Fmt.n(st.distanceKm), size = 24, weight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.alignByBaseline())
-                    Txt(" km", size = 13, color = p.muted, maxLines = 1, modifier = Modifier.alignByBaseline())
+                    Txt(Fmt.dist(st.distanceKm), size = 24, weight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.alignByBaseline())
+                    Txt(" " + Units.distance.short, size = 13, color = p.muted, maxLines = 1, modifier = Modifier.alignByBaseline())
                 }
                 Spacer(Modifier.width(12.dp))
                 Icon(Ic.down, null, tint = p.muted, modifier = Modifier.size(20.dp).rotate(turn))
@@ -90,9 +91,10 @@ internal fun MonthCard(month: YearMonth, groups: List<TripGroup>, st: PeriodStat
             Spacer(Modifier.height(16.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 val (use, unit) = consumption(st)
+                val (cost, costUnit) = Fmt.moneyParts(st.cost.takeIf { st.hasCost })
                 Tile(Ic.trips, tripsLabel(groups.size), groups.size.toString(), null, Modifier.weight(1f))
                 Tile(Ic.average, unit, use, null, Modifier.weight(1f))
-                Tile(Ic.euro, stringResource(R.string.cost), if (st.hasCost) Fmt.n(st.cost, 2) else "–", "€".takeIf { st.hasCost }, Modifier.weight(1f))
+                Tile(Ic.money, stringResource(R.string.cost), cost, costUnit, Modifier.weight(1f))
             }
         }
         app.plumen.ui.Unfold(isOpen) { Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 14.dp)) { weeks() } }
@@ -142,4 +144,4 @@ private fun Tile(icon: ImageVector, label: String, value: String, unit: String?,
 }
 
 /** Rough width of a number in units of its font size. */
-internal fun roughWidth(s: String): Float = s.sumOf { c -> (if (c.isLetterOrDigit() || c == '\u2248' || c == '–' || c == '€') 0.6 else 0.29) }.toFloat()
+internal fun roughWidth(s: String): Float = s.sumOf { c -> (if (c.isLetterOrDigit() || c == '\u2248' || c == '–' || c == '€' || c == '£') 0.6 else 0.29) }.toFloat()

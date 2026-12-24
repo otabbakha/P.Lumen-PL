@@ -49,6 +49,7 @@ import app.plumen.R
 import app.plumen.db.TripCategory
 import app.plumen.domain.Cycle
 import app.plumen.domain.Powertrain
+import app.plumen.data.Units
 import app.plumen.domain.Stats
 import app.plumen.ui.Card
 import app.plumen.ui.Divider
@@ -124,11 +125,11 @@ fun StatsScreen(vm: MainViewModel, again: kotlinx.coroutines.flow.Flow<*>) {
                 val usedPct = last?.socEnd?.let { e -> status?.fuelLevel?.let { (e - it).coerceAtLeast(0.0) } }
                 val per100 = l?.takeIf { km >= Stats.JUDGE_KM }?.let { it / km * 100 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    SinceFigure(Ic.route, stringResource(R.string.driven), distance(km), "km", Modifier.weight(1f))
+                    SinceFigure(Ic.route, stringResource(R.string.driven), distance(km), Units.distance.short, Modifier.weight(1f))
                     SinceFigure(Ic.fuel, stringResource(R.string.fuel_used_short), Fmt.n(usedPct), "%", Modifier.weight(1f), sub = l?.let { Fmt.litres(it) })
-                    SinceFigure(Ic.gauge, stringResource(R.string.consumption), Fmt.n(per100, 1), "L/100", Modifier.weight(1.25f))
+                    SinceFigure(Ic.gauge, stringResource(R.string.consumption), Fmt.n(per100, 1), Fmt.fuelUse, Modifier.weight(1.25f))
                 }
-                VersusLine(km, null, per100, remember(trips, from, per100) { per100?.let { Stats.versusOwn(trips, from, it, status?.outsideTemp, fuel = true) } })
+                VersusLine(km, null, per100, remember(trips, from, per100) { per100?.let { Stats.versusOwn(trips, from, it, status?.outsideTemp, fuel = true) } }, fuel = true)
                 Spacer(Modifier.height(12.dp))
                 FoldButton(stringResource(if (moreSince) R.string.less else R.string.more), moreSince) { moreSince = !moreSince }
                 Unfold(moreSince) {
@@ -139,15 +140,15 @@ fun StatsScreen(vm: MainViewModel, again: kotlinx.coroutines.flow.Flow<*>) {
                     Divider()
                     StatLine(Ic.fuel, stringResource(R.string.used_litres), Fmt.litres(l))
                     Divider()
-                    StatLine(Ic.euro, stringResource(R.string.fuel_price_short), Fmt.n(last?.pricePerKwh ?: settings.fuelPrice, 2) + " €/L")
+                    StatLine(Ic.money, stringResource(R.string.fuel_price_short), Fmt.price(last?.pricePerKwh ?: settings.fuelPrice, "L"))
                 }
             } else {
                 val since = Stats.sinceLastCharge(trips, charges, status?.soc, cap, status?.odometerKm)
                 val from = since.charge?.let { it.endTs ?: it.startTs } ?: 0
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    SinceFigure(Ic.route, stringResource(R.string.driven), distance(since.drivenKm), "km", Modifier.weight(1f))
+                    SinceFigure(Ic.route, stringResource(R.string.driven), distance(since.drivenKm), Units.distance.short, Modifier.weight(1f))
                     SinceFigure(Ic.battery, stringResource(R.string.battery_used), Fmt.n(since.socUsed), "%", Modifier.weight(1f), sub = since.kwhUsed?.let { Fmt.approx(since.rough, Fmt.kwh(it)) })
-                    SinceFigure(Ic.gauge, stringResource(R.string.consumption), since.kwhPer100?.let { Fmt.approx(since.rough, Fmt.n(it, 1)) } ?: "–", "kWh/100", Modifier.weight(1.25f))
+                    SinceFigure(Ic.gauge, stringResource(useName()), since.kwhPer100?.let { Fmt.approx(since.rough, Fmt.use(it)) } ?: "–", Units.distance.use, Modifier.weight(1.25f))
                 }
                 // Compared only when both sides are measured, otherwise there is no line.
                 val versus = remember(trips, from, since) { since.kwhPer100?.takeIf { !since.rough }?.let { Stats.versusOwn(trips, from, it, status?.outsideTemp, fuel = false) } }
@@ -162,7 +163,7 @@ fun StatsScreen(vm: MainViewModel, again: kotlinx.coroutines.flow.Flow<*>) {
                     Divider()
                     StatLine(Ic.bolt, stringResource(R.string.used_kwh), since.kwhUsed?.let { Fmt.approx(since.rough, Fmt.kwh(it)) } ?: "–")
                     Divider()
-                    StatLine(Ic.euro, stringResource(R.string.battery_price), Fmt.n((since.charge?.pricePerKwh ?: Pricing.typical(settings)) * 100, 1) + " ct/kWh")
+                    StatLine(Ic.money, stringResource(R.string.battery_price), Fmt.cents(since.charge?.pricePerKwh ?: Pricing.typical(settings)))
                     // Which battery size the kWh are worked out with.
                     val measured by vm.repo.usable.collectAsStateWithLifecycle()
                     if (since.kwhUsed != null && !since.rough) Txt(stringResource(R.string.versus_note), size = 12, color = p.dim, modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp))
@@ -202,13 +203,14 @@ fun StatsScreen(vm: MainViewModel, again: kotlinx.coroutines.flow.Flow<*>) {
             val st = Stats.period(groups, charges, from, toDate, Pricing.typical(settings), settings.fuelPrice)
             Spacer(Modifier.height(16.dp))
             Row(Modifier.fillMaxWidth()) {
-                BigFigure(Ic.route, stringResource(R.string.kilometres), Fmt.n(st.distanceKm), Modifier.weight(1f), unit = "km")
-                val use = if (combustion) st.lPer100?.let { Fmt.n(it, 1) } else st.kwhPer100?.let { Fmt.approx(st.kwhEstimated, Fmt.n(it, 1)) }
-                BigFigure(Ic.gauge, stringResource(R.string.avg_consumption), use ?: "–", Modifier.weight(1f), unit = (if (combustion) "L/100" else "kWh/100").takeIf { use != null })
+                BigFigure(Ic.route, stringResource(distanceName()), Fmt.dist(st.distanceKm), Modifier.weight(1f), unit = Units.distance.short)
+                val use = if (combustion) st.lPer100?.let { Fmt.n(it, 1) } else st.kwhPer100?.let { Fmt.approx(st.kwhEstimated, Fmt.use(it)) }
+                BigFigure(Ic.gauge, stringResource(if (combustion) R.string.avg_consumption else avgUseName()), use ?: "–", Modifier.weight(1f), unit = (if (combustion) Fmt.fuelUse else Units.distance.use).takeIf { use != null })
             }
             Spacer(Modifier.height(10.dp))
             Row(Modifier.fillMaxWidth()) {
-                BigFigure(Ic.euro, stringResource(R.string.trip_costs), if (st.hasCost) Fmt.n(st.cost, 2) else "–", Modifier.weight(1f), unit = "€".takeIf { st.hasCost })
+                val (cost, costUnit) = Fmt.moneyParts(st.cost.takeIf { st.hasCost })
+                BigFigure(Ic.money, stringResource(R.string.trip_costs), cost, Modifier.weight(1f), unit = costUnit)
                 BigFigure(Ic.flag, stringResource(R.string.trips_count), st.trips.toString(), Modifier.weight(1f))
             }
             if (st.byCategory.values.any { it > 0 }) {
@@ -222,9 +224,9 @@ fun StatsScreen(vm: MainViewModel, again: kotlinx.coroutines.flow.Flow<*>) {
                 if (combustion) StatLine(Ic.fuel, stringResource(R.string.fuel_used), Fmt.litres(st.fuelL))
                 else StatLine(Ic.bolt, stringResource(R.string.kwh_used), Fmt.kwh(st.kwh, 0))
                 Divider()
-                StatLine(Ic.coins, stringResource(R.string.avg_cost_100), st.costPer100?.let { Fmt.euro(it) } ?: "–")
+                StatLine(Ic.coins, stringResource(R.string.avg_cost_100, Units.distance.short), Fmt.money(st.costPer100?.let { it / Units.distance.per }))
                 Divider()
-                StatLine(Ic.ruler, stringResource(R.string.avg_km_trip), Fmt.km(st.kmPerTrip, 1))
+                StatLine(Ic.ruler, stringResource(R.string.avg_km_trip, Units.distance.short), Fmt.km(st.kmPerTrip, 1))
                 Divider()
                 StatLine(Ic.mountain, stringResource(R.string.elevation_gain), Fmt.n(st.elevationGain) + " m")
                 if (!combustion) {
@@ -238,7 +240,11 @@ fun StatsScreen(vm: MainViewModel, again: kotlinx.coroutines.flow.Flow<*>) {
 
         // ---- consumption by outside temperature
         Spacer(Modifier.height(14.dp))
-        SectionLabel(stringResource(R.string.by_temperature))
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            val miles = Units.miles && !combustion
+            SectionLabel(stringResource(if (miles) R.string.by_temperature_eff else R.string.by_temperature), Modifier.weight(1f))
+            Txt(stringResource(if (miles) R.string.higher_better else R.string.lower_better), size = 12, color = p.muted, maxLines = 1, modifier = Modifier.padding(start = 8.dp, end = 4.dp))
+        }
         Card { TemperatureChart(groups, combustion, today) }
         BottomBarSpace()
     }
@@ -283,7 +289,13 @@ private fun CyclesSheet(cycles: List<Cycle>, trips: List<app.plumen.db.Trip>, gr
 private fun cyclesPer100(cycles: List<Cycle>): Double? =
     cycles.sumOf { it.drivenKm }.takeIf { it > 0 }?.let { km -> cycles.sumOf { it.kwhPer100!! * it.drivenKm } / km }
 
-private fun kwh100(v: Double?) = v?.let { Fmt.n(it, 1) } ?: "–"
+private fun kwh100(v: Double?) = Fmt.use(v)
+
+/** With miles the number is the way per kWh, so it is called efficiency. */
+private fun useName() = if (Units.miles) R.string.efficiency else R.string.consumption
+/** In the narrow month lists: "kWh" there stands for per 100 km. */
+private fun useShort() = if (Units.miles) " " + Units.distance.use else " kWh"
+private fun avgUseName() = if (Units.miles) R.string.avg_efficiency else R.string.avg_consumption
 
 /** Weeks: every charge until the next one, grouped by calendar week. */
 @Composable
@@ -302,9 +314,9 @@ private fun CyclesWeeks(cycles: List<Cycle>, onOpen: (app.plumen.db.Charge) -> U
     val done = sel.filter { it.next != null }
     val (real, _) = Stats.rangeAt100(sel)
     TileGrid(
-        { m -> StatTile(stringResource(R.string.avg_consumption), Fmt.approx(withCons.any { it.rough }, kwh100(cons)), sub = "kWh/100 km", modifier = m) },
-        { m -> StatTile(stringResource(R.string.avg_km_charge), Fmt.n(done.map { it.drivenKm }.average().takeIf { !it.isNaN() }), sub = "km", modifier = m) },
-        { m -> StatTile(stringResource(R.string.range_at_100), Fmt.n(real), sub = "km", modifier = m) },
+        { m -> StatTile(stringResource(avgUseName()), Fmt.approx(withCons.any { it.rough }, kwh100(cons)), sub = Units.distance.useLong, modifier = m) },
+        { m -> StatTile(stringResource(R.string.avg_km_charge, Units.distance.short), Fmt.dist(done.map { it.drivenKm }.average().takeIf { !it.isNaN() }), sub = Units.distance.short, modifier = m) },
+        { m -> StatTile(stringResource(R.string.range_at_100), Fmt.dist(real), sub = Units.distance.short, modifier = m) },
         { m -> StatTile(stringResource(R.string.charges_count), sel.size.toString(), sub = yearSel?.toString() ?: stringResource(R.string.all), modifier = m) },
     )
     Spacer(Modifier.height(12.dp))
@@ -321,7 +333,7 @@ private fun CyclesWeeks(cycles: List<Cycle>, onOpen: (app.plumen.db.Charge) -> U
             total = Fmt.km(w.items.sumOf { it.drivenKm }), perDay = perDay,
             chips = {
                 WeekChip(chargesText(w.items.size))
-                if (wCons != null) WeekChip(Fmt.approx(wc.any { it.rough }, kwh100(wCons) + " kWh/100"))
+                if (wCons != null) WeekChip(Fmt.approx(wc.any { it.rough }, Fmt.useUnit(wCons)))
             },
         ) {
             w.items.groupBy { Stats.date(it.charge.startTs) }.forEach { (day, list) ->
@@ -394,14 +406,14 @@ private fun CycleEntry(c: Cycle, onClick: () -> Unit) {
             c.kwhPer100?.let { k ->
                 Spacer(Modifier.height(4.dp))
                 Box(Modifier.clip(RoundedCornerShape(8.dp)).background(if (score == null) p.surface else col.copy(alpha = 0.14f)).padding(horizontal = 7.dp, vertical = 2.dp)) {
-                    Txt(Fmt.approx(c.rough, kwh100(k)) + " kWh/100" + (score?.let { " · " + Fmt.signedPct(it) } ?: ""), size = 11, color = if (score == null) p.muted else col, weight = FontWeight.SemiBold, maxLines = 1)
+                    Txt(Fmt.approx(c.rough, Fmt.useUnit(k)) + (score?.let { " · " + Fmt.signedPct(it) } ?: ""), size = 11, color = if (score == null) p.muted else col, weight = FontWeight.SemiBold, maxLines = 1)
                 }
             }
         }
         Spacer(Modifier.width(12.dp))
         Column(horizontalAlignment = Alignment.End) {
             Txt(Fmt.km(c.drivenKm, 1), size = 15, weight = FontWeight.SemiBold, maxLines = 1)
-            c.estimateKm?.let { e -> Txt(stringResource(R.string.estimate_n, Fmt.n(e) + " km"), size = 11, color = col, maxLines = 1) }
+            c.estimateKm?.let { e -> Txt(stringResource(R.string.estimate_n, Fmt.km(e)), size = 11, color = col, maxLines = 1) }
         }
     }
 }
@@ -432,14 +444,14 @@ private fun CyclesMonths(cycles: List<Cycle>, trips: List<app.plumen.db.Trip>, g
     val yStats = Stats.period(groups, emptyList(), yFrom, yTo, 0.0, 0.0)
     val (yReal, yEst) = Stats.rangeAt100(Stats.cyclesIn(cycles, yFrom, yTo))
     TileGrid(
-        { m -> StatTile(stringResource(R.string.avg_consumption) + " " + today.year, Fmt.approx(yStats.kwhEstimated, kwh100(yStats.kwhPer100)), sub = "kWh/100 km", modifier = m) },
-        { m -> StatTile(stringResource(R.string.avg_speed_short), Fmt.n(Stats.avgSpeed(yTrips)), sub = "km/h", modifier = m) },
-        { m -> StatTile(stringResource(R.string.range_at_100), Fmt.n(yReal), sub = stringResource(R.string.real_vs_estimate, Fmt.n(yEst)), modifier = m, valueColor = rangeColor(yReal, yEst)) },
-        { m -> StatTile(stringResource(R.string.driven), Fmt.n(yStats.distanceKm), sub = "km · " + tripsText(yStats.trips), modifier = m) },
+        { m -> StatTile(stringResource(avgUseName()) + " " + today.year, Fmt.approx(yStats.kwhEstimated, kwh100(yStats.kwhPer100)), sub = Units.distance.useLong, modifier = m) },
+        { m -> StatTile(stringResource(R.string.avg_speed_short, Units.distance.speed), Fmt.dist(Stats.avgSpeed(yTrips)), sub = Units.distance.speed, modifier = m) },
+        { m -> StatTile(stringResource(R.string.range_at_100), Fmt.dist(yReal), sub = stringResource(R.string.real_vs_estimate, Fmt.dist(yEst), Units.distance.short), modifier = m, valueColor = rangeColor(yReal, yEst)) },
+        { m -> StatTile(stringResource(R.string.driven), Fmt.dist(yStats.distanceKm), sub = Units.distance.short + " · " + tripsText(yStats.trips), modifier = m) },
     )
     Spacer(Modifier.height(12.dp))
     val months = trips.map { val d = Stats.date(it.startTs); d.year * 100 + d.monthValue }.distinct().sortedDescending()
-    val maxCons = months.mapNotNull { k -> Stats.period(groups, emptyList(), LocalDate.of(k / 100, k % 100, 1), LocalDate.of(k / 100, k % 100, 1).plusMonths(1), 0.0, 0.0).kwhPer100 }.maxOrNull() ?: 1.0
+    val maxCons = months.mapNotNull { k -> Stats.period(groups, emptyList(), LocalDate.of(k / 100, k % 100, 1), LocalDate.of(k / 100, k % 100, 1).plusMonths(1), 0.0, 0.0).kwhPer100?.let { Units.use(it) } }.maxOrNull() ?: 1.0
     months.forEach { k ->
         val from = LocalDate.of(k / 100, k % 100, 1)
         val to = from.plusMonths(1)
@@ -451,17 +463,17 @@ private fun CyclesMonths(cycles: List<Cycle>, trips: List<app.plumen.db.Trip>, g
         Column(Modifier.fillMaxWidth().padding(vertical = 10.dp, horizontal = 4.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Txt(if (from.year == today.year) Fmt.monthName(from.monthValue) else Fmt.month(from.year, from.monthValue), size = 15, weight = FontWeight.Medium, modifier = Modifier.weight(1f))
-                Box(Modifier.width(56.dp)) { MiniBar(((st.kwhPer100 ?: 0.0) / maxCons).toFloat(), p.blue) }
+                Box(Modifier.width(56.dp)) { MiniBar(((st.kwhPer100?.let { Units.use(it) } ?: 0.0) / maxCons).toFloat(), p.blue) }
                 Spacer(Modifier.width(8.dp))
-                Txt(Fmt.approx(st.kwhEstimated, kwh100(st.kwhPer100)) + " kWh", size = 14)
+                Txt(Fmt.approx(st.kwhEstimated, kwh100(st.kwhPer100)) + useShort(), size = 14)
                 Spacer(Modifier.width(10.dp))
-                Txt(ch?.let { Fmt.approx(rough, Fmt.signedPct(it)) } ?: "–", size = 13, weight = FontWeight.SemiBold,
+                Txt(ch?.let { Fmt.approx(rough, Fmt.signedPct(Units.usePct(it))) } ?: "–", size = 13, weight = FontWeight.SemiBold,
                     color = when { ch == null -> p.dim; rough -> p.muted; ch > 5 -> p.red; ch < -5 -> p.green; else -> p.muted })
             }
             Txt(
-                "Ø " + Fmt.n(Stats.avgSpeed(Stats.tripsIn(trips, from, to))) + " km/h · " +
-                    stringResource(R.string.estimate_n, est?.let { Fmt.n(it) + " km" } ?: "–") + " · " +
-                    stringResource(R.string.real_n, real?.let { Fmt.n(it) + " km" } ?: "–"),
+                "Ø " + Fmt.speed(Stats.avgSpeed(Stats.tripsIn(trips, from, to))) + " · " +
+                    stringResource(R.string.estimate_n, Fmt.km(est)) + " · " +
+                    stringResource(R.string.real_n, Fmt.km(real)),
                 size = 12, color = if (real != null && est != null) rangeColor(real, est) else p.dim,
             )
         }
@@ -498,10 +510,10 @@ private fun CyclesYear(cycles: List<Cycle>, trips: List<app.plumen.db.Trip>, gro
     val vb = b?.let { val (f, t) = yr(it); Stats.avgSpeed(Stats.tripsIn(trips, f, t)) }
     fun pair(x: String, y: String?) = if (y == null) x else "$x / $y"
     TileGrid(
-        { m -> StatTile(stringResource(R.string.avg_consumption), pair(Fmt.approx(sa.kwhEstimated, kwh100(sa.kwhPer100)), sb?.let { Fmt.approx(it.kwhEstimated, kwh100(it.kwhPer100)) }), sub = "kWh/100 km", modifier = m) },
-        { m -> StatTile(stringResource(R.string.avg_speed_short), pair(Fmt.n(va), b?.let { Fmt.n(vb) }), sub = "km/h", modifier = m) },
-        { m -> StatTile(stringResource(R.string.range_real), pair(Fmt.n(ra.first), rb?.let { Fmt.n(it.first) }), sub = stringResource(R.string.real_vs_estimate, Fmt.n(ra.second)), modifier = m) },
-        { m -> StatTile(stringResource(R.string.driven), pair(Fmt.n(sa.distanceKm), sb?.let { Fmt.n(it.distanceKm) }), sub = "km", modifier = m) },
+        { m -> StatTile(stringResource(avgUseName()), pair(Fmt.approx(sa.kwhEstimated, kwh100(sa.kwhPer100)), sb?.let { Fmt.approx(it.kwhEstimated, kwh100(it.kwhPer100)) }), sub = Units.distance.useLong, modifier = m) },
+        { m -> StatTile(stringResource(R.string.avg_speed_short, Units.distance.speed), pair(Fmt.dist(va), b?.let { Fmt.dist(vb) }), sub = Units.distance.speed, modifier = m) },
+        { m -> StatTile(stringResource(R.string.range_real), pair(Fmt.dist(ra.first), rb?.let { Fmt.dist(it.first) }), sub = stringResource(R.string.real_vs_estimate, Fmt.dist(ra.second), Units.distance.short), modifier = m) },
+        { m -> StatTile(stringResource(R.string.driven), pair(Fmt.dist(sa.distanceKm), sb?.let { Fmt.dist(it.distanceKm) }), sub = Units.distance.short, modifier = m) },
     )
     Spacer(Modifier.height(12.dp))
     (1..12).forEach { mo ->
@@ -515,13 +527,13 @@ private fun CyclesYear(cycles: List<Cycle>, trips: List<app.plumen.db.Trip>, gro
         Column(Modifier.fillMaxWidth().padding(vertical = 10.dp, horizontal = 4.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Txt(Fmt.monthName(mo), size = 15, weight = FontWeight.Medium, modifier = Modifier.weight(1f))
-                Txt(pair(Fmt.approx(ma.kwhEstimated, kwh100(ma.kwhPer100)), mb?.let { Fmt.approx(it.kwhEstimated, kwh100(it.kwhPer100)) }) + " kWh", size = 14)
-                if (ch != null) Txt("  " + Fmt.approx(rough, Fmt.signedPct(ch)), size = 13, weight = FontWeight.SemiBold, color = if (rough) p.muted else if (ch > 0) p.red else p.green)
+                Txt(pair(Fmt.approx(ma.kwhEstimated, kwh100(ma.kwhPer100)), mb?.let { Fmt.approx(it.kwhEstimated, kwh100(it.kwhPer100)) }) + useShort(), size = 14)
+                if (ch != null) Txt("  " + Fmt.approx(rough, Fmt.signedPct(Units.usePct(ch))), size = 13, weight = FontWeight.SemiBold, color = if (rough) p.muted else if (ch > 0) p.red else p.green)
             }
             Txt(
-                "Ø " + pair(Fmt.n(Stats.avgSpeed(Stats.tripsIn(trips, fa, fa.plusMonths(1)))), null) + " km/h · " +
-                    stringResource(R.string.range_short) + " " + (rma?.let { Fmt.n(it) } ?: "–") + " · " +
-                    pair(Fmt.n(ma.distanceKm), mb?.let { Fmt.n(it.distanceKm) }) + " km",
+                "Ø " + Fmt.speed(Stats.avgSpeed(Stats.tripsIn(trips, fa, fa.plusMonths(1)))) + " · " +
+                    stringResource(R.string.range_short) + " " + Fmt.dist(rma) + " · " +
+                    pair(Fmt.dist(ma.distanceKm), mb?.let { Fmt.dist(it.distanceKm) }) + " " + Units.distance.short,
                 size = 12, color = p.dim,
             )
         }
@@ -572,11 +584,11 @@ internal fun SinceFigure(icon: androidx.compose.ui.graphics.vector.ImageVector, 
     }
 }
 
-private fun distance(km: Double) = Fmt.n(km, if (km < 100) 1 else 0)
+private fun distance(km: Double) = Fmt.dist(km, if (Units.dist(km) < 100) 1 else 0)
 
 /** How the consumption since the last charge or refuel compares with the own average; [socUsed] is null for fuel. */
 @Composable
-private fun VersusLine(km: Double, socUsed: Double?, per100: Double?, v: app.plumen.domain.Versus?) {
+private fun VersusLine(km: Double, socUsed: Double?, per100: Double?, v: app.plumen.domain.Versus?, fuel: Boolean = false) {
     val p = P.c
     val short = km < Stats.JUDGE_KM || socUsed != null && socUsed < Stats.JUDGE_SOC
     if (!short && per100 == null) return
@@ -584,11 +596,17 @@ private fun VersusLine(km: Double, socUsed: Double?, per100: Double?, v: app.plu
         short -> Triple(Ic.info, p.muted, stringResource(R.string.versus_too_short))
         v == null -> Triple(Ic.info, p.muted, stringResource(R.string.versus_no_data))
         else -> {
-            val avg = Fmt.n(v.average, 1)
-            val pct = Fmt.n(kotlin.math.abs(v.pct)) + " %"
+            val miles = Units.miles && !fuel
+            val avg = if (fuel) Fmt.n(v.average, 1) else Fmt.use(v.average)
+            val pct = Fmt.pct(kotlin.math.abs(if (miles) Units.usePct(v.pct) else v.pct))
             val line = when (v.verdict) {
                 -1 -> stringResource(if (v.sameTemperature) R.string.versus_temp_below else R.string.versus_month_below, pct, avg)
-                1 -> stringResource(if (v.sameTemperature) R.string.versus_temp_above else R.string.versus_month_above, pct, avg)
+                1 -> stringResource(
+                    // "Higher" would sound good with mi/kWh.
+                    if (miles) { if (v.sameTemperature) R.string.versus_temp_less else R.string.versus_month_less }
+                    else if (v.sameTemperature) R.string.versus_temp_above else R.string.versus_month_above,
+                    pct, avg,
+                )
                 else -> stringResource(if (v.sameTemperature) R.string.versus_temp_like else R.string.versus_month_like, avg)
             }
             Triple(
@@ -681,22 +699,24 @@ private fun TemperatureChart(groups: List<app.plumen.domain.TripGroup>, fuel: Bo
         TempSpan.ALL -> null
     }?.atStartOfDay(Stats.zone)?.toEpochSecond()
     val values = remember(groups, from, fuel) { Stats.byTemperature(groups, from, fuel) }
-    val max = Stats.fullBar(values)
+    val shown: (Double) -> Double = { v -> if (fuel) v else Units.use(v) ?: 0.0 }
+    val max = Stats.fullBar(values, shown)
+    val best = remember(values) { Stats.bestBand(values) }
     // At most one band is open; another period closes it.
     var open by remember(span) { mutableStateOf<Int?>(null) }
     Stats.tempBands.forEachIndexed { i, (label, _) ->
-        TemperatureRow("$label °C", values[i], max, open == i) { open = if (open == i) null else i }
+        TemperatureRow("$label °C", values[i], values[i]?.let { shown(it.per100) }, max, best == i, open == i) { open = if (open == i) null else i }
     }
     Spacer(Modifier.height(8.dp))
-    Txt(stringResource(if (fuel) R.string.by_temperature_hint_fuel else R.string.by_temperature_hint), size = 11, color = p.dim)
+    Txt(stringResource(R.string.by_temperature_hint, if (fuel) "L/100 km" else Units.distance.useLong, Fmt.km(5.0)), size = 11, color = p.dim)
 }
 
-/** One temperature band. The bar glides to a new value; opened, it grows, calibrates once and tells which trips it rests on. */
+/** One temperature band; [value] is the average as shown, the [best] band is green. The bar glides to a new value; opened, it grows, calibrates once and tells which trips it rests on. */
 @Composable
-private fun TemperatureRow(label: String, use: Stats.TempUse?, max: Double, open: Boolean, onClick: () -> Unit) {
+private fun TemperatureRow(label: String, use: Stats.TempUse?, value: Double?, max: Double, best: Boolean, open: Boolean, onClick: () -> Unit) {
     val p = P.c
     val still = app.plumen.ui.rememberAnimationsOff()
-    val target = if (use == null) 0f else ((use.per100 / max).toFloat().coerceIn(0.04f, 1f) * BAR_ROOM)
+    val target = if (use == null || value == null) 0f else ((value / max).toFloat().coerceIn(0.04f, 1f) * BAR_ROOM)
     val length = remember { Animatable(target) }
     var calibrated by remember(open) { mutableStateOf(false) }
     LaunchedEffect(target, open, still) {
@@ -713,7 +733,7 @@ private fun TemperatureRow(label: String, use: Stats.TempUse?, max: Double, open
         } else length.animateTo(target, tween(400, easing = FastOutSlowInEasing))
     }
     val thick by animateDpAsState(if (open) 12.dp else 6.dp, tween(250), label = "thick")
-    val color by animateColorAsState(if (use?.thin == true) p.dim else p.active, tween(400), label = "bar")
+    val color by animateColorAsState(if (use?.thin == true) p.dim else if (best) p.green else p.active, tween(400), label = "bar")
     Column(
         Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(10.dp)).clickable(enabled = use != null, role = androidx.compose.ui.semantics.Role.Button, onClick = onClick),
         verticalArrangement = Arrangement.Center,
@@ -731,7 +751,7 @@ private fun TemperatureRow(label: String, use: Stats.TempUse?, max: Double, open
                 }
             }
             Txt(
-                use?.let { (if (it.thin) "≈ " else "") + Fmt.n(it.per100, 1) } ?: "–", size = 13, color = if (use == null) p.dim else if (use.thin) p.muted else p.text,
+                use?.let { (if (it.thin) "≈ " else "") + Fmt.n(value, 1) } ?: "–", size = 13, color = if (use == null) p.dim else if (use.thin) p.muted else p.text,
                 weight = FontWeight.SemiBold, maxLines = 1, align = androidx.compose.ui.text.style.TextAlign.End, modifier = Modifier.width(54.dp),
             )
         }
