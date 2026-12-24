@@ -356,6 +356,7 @@ S = {
 "charge_flap": ('Charging flap', 'Ladeklappe'),
 "charge_flap_saved": ('Charging flap saved', 'Ladeklappe gespeichert'),
 "change": ('Change', 'Ändern'),
+"pics_slow": ("The car maker's picture server is slow right now. The missing pictures appear one after another.", "Der Bildserver des Herstellers ist gerade langsam. Die fehlenden Bilder erscheinen nach und nach."),
 "pics_again": ('Download pictures again', 'Bilder neu herunterladen'),
 "pics_loaded": ('%1$d pictures downloaded', '%1$d Bilder heruntergeladen'),
 "pics_loaded_one": ('1 picture downloaded', '1 Bild heruntergeladen'),

@@ -22,6 +22,7 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -259,6 +260,10 @@ private fun PictureSheet(
 internal fun PictureGrid(pictures: List<String>, selected: Int, caption: (@Composable (Int) -> String)? = null, onRatio: ((Int, Float) -> Unit)? = null, onPick: (Int) -> Unit) {
     val p = P.c
     val shape = RoundedCornerShape(14.dp)
+    val here = remember(pictures) { mutableStateMapOf<Int, Boolean>() }
+    var slow by remember(pictures) { mutableStateOf(false) }
+    LaunchedEffect(pictures) { while (true) { kotlinx.coroutines.delay(4000); slow = app.plumen.ui.Pictures.retry.refusing() } }
+    if (slow && here.size < pictures.size) { Txt(stringResource(R.string.pics_slow), size = 13, color = p.muted); Spacer(Modifier.height(10.dp)) }
     pictures.chunked(2).forEachIndexed { row, pair ->
         Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             pair.forEachIndexed { col, url ->
@@ -269,7 +274,7 @@ internal fun PictureGrid(pictures: List<String>, selected: Int, caption: (@Compo
                         .selectable(i == selected, role = Role.Button) { onPick(i) }.padding(8.dp),
                 ) {
                     Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
-                        VehicleImage(url, stringResource(R.string.pic_view_of, i + 1, pictures.size), onRatio = onRatio?.let { f -> { r -> f(i, r) } }, small = true)
+                        VehicleImage(url, stringResource(R.string.pic_view_of, i + 1, pictures.size), onRatio = onRatio?.let { f -> { r -> f(i, r) } }, small = true, onBitmap = { here[i] = true })
                     }
                     if (caption != null) Txt(caption(i), size = 12, color = p.muted, maxLines = 1, modifier = Modifier.padding(top = 4.dp).align(Alignment.CenterHorizontally))
                 }

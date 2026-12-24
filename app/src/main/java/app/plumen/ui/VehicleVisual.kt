@@ -266,9 +266,13 @@ fun VehicleImage(
     val ctx = LocalContext.current
     var ratio by remember(url) { mutableFloatStateOf(2.2f) }
     val version = CarPictures.version.intValue
-    val request = remember(url, version, small) {
+    // The server refuses at random; while the picture is in view and missing, it is asked for again.
+    var failures by remember(url, version) { androidx.compose.runtime.mutableIntStateOf(0) }
+    var round by remember(url, version) { androidx.compose.runtime.mutableIntStateOf(0) }
+    val request = remember(url, version, small, round) {
         // The version is no part of the cache key; it only makes this a new request.
-        carRequest(ctx, url, if (small) CAR_PX_SMALL else CAR_PX).crossfade(true).setParameter("version", version, memoryCacheKey = null).build()
+        carRequest(ctx, url, if (small) CAR_PX_SMALL else CAR_PX).crossfade(true).setParameter("version", version, memoryCacheKey = null)
+            .setParameter("round", round, memoryCacheKey = null).build()
     }
     val outline = flap.takeIf { it.size >= 4 }
     val centre = outline?.let { flapCentre(it) }
@@ -277,6 +281,14 @@ fun VehicleImage(
     val hasPort = portX in 0f..1f && portY in 0f..1f
     val cable = plugged && hasPort
     var bitmap by remember(url) { androidx.compose.runtime.mutableStateOf<Bitmap?>(null) }
+    androidx.compose.runtime.LaunchedEffect(url, version, failures) {
+        if (failures > 0) { kotlinx.coroutines.delay(10_000L shl (failures - 1).coerceAtMost(4)); round = failures }
+    }
+    var waiting by remember(url, version) { androidx.compose.runtime.mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(url, version, bitmap == null) {
+        waiting = false
+        if (bitmap == null) { kotlinx.coroutines.delay(400); waiting = true }
+    }
     // The picture is measured once (car outline, ground, flap outline), then the cable is laid out from it.
     val geo by androidx.compose.runtime.produceState<CarGeometry?>(null, bitmap, portX, portY, cable, outline) {
         val b = bitmap
@@ -307,10 +319,12 @@ fun VehicleImage(
                         bitmap = (st.result.drawable as? android.graphics.drawable.BitmapDrawable)?.bitmap
                         bitmap?.let { onBitmap?.invoke(it) }
                     },
+                    onError = { failures++ },
                 )
                 val shown = bitmap
                 if (shown != null && motion != null && shape != null) DriveWheels(shown, wheels, frontLeft, motion, Modifier.matchParentSize())
             }
+            if (waiting && bitmap == null) DotSpinner(if (small) 18.dp else 24.dp, p.muted, Modifier.align(androidx.compose.ui.Alignment.Center))
             if (marker && hasPort && outline == null) {
                 Canvas(Modifier.fillMaxSize()) {
                     val c = Offset(portX * size.width, portY * size.height)
