@@ -35,6 +35,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -146,7 +147,8 @@ internal fun ReportSheet(vm: MainViewModel, onDismiss: () -> Unit) {
                     copied = false
                 }
             }
-            QuietButton(Ic.zip, stringResource(if (save.busy) R.string.report_creating else R.string.report_zip), Modifier.weight(1f), busy = save.busy) { save.start() }
+            // Without the report and without a description there is nothing to save.
+            QuietButton(Ic.zip, stringResource(if (save.busy) R.string.report_creating else R.string.report_zip), Modifier.weight(1f), busy = save.busy, enabled = attach || words.isNotBlank()) { save.start() }
         }
         Unfold(show) {
             val shape = RoundedCornerShape(12.dp)
@@ -228,9 +230,9 @@ private fun SaveResult(s: ZipSave) {
 
 /** A button without a border, its icon above the text, for things beside the main button. */
 @Composable
-private fun QuietButton(icon: ImageVector, text: String, modifier: Modifier, tint: Color = P.c.text, busy: Boolean = false, onClick: () -> Unit) {
+private fun QuietButton(icon: ImageVector, text: String, modifier: Modifier, tint: Color = P.c.text, busy: Boolean = false, enabled: Boolean = true, onClick: () -> Unit) {
     Column(
-        modifier.heightIn(min = 56.dp).clip(RoundedCornerShape(12.dp)).clickable(enabled = !busy, role = Role.Button, onClick = onClick).padding(horizontal = 2.dp, vertical = 8.dp),
+        modifier.heightIn(min = 56.dp).clip(RoundedCornerShape(12.dp)).clickable(enabled = enabled && !busy, role = Role.Button, onClick = onClick).alpha(if (enabled) 1f else 0.4f).padding(horizontal = 2.dp, vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         if (busy) DotSpinner(20.dp, P.c.gold) else Icon(icon, null, tint = tint, modifier = Modifier.size(20.dp))

@@ -144,7 +144,7 @@ Markiere die Ladeklappe einmal im Einrichtungsassistenten mit 4 bis 8 Punkten. D
 - Sicherung und Wiederherstellung (*Einstellungen → Sicherheit und Sicherung*). *Mit diesem Handy zusammenführen* ergänzt Werte, die deinen vorhandenen Fahrten fehlen.
 - Werkzeuge unter *Einstellungen → Erweitert*: alte Heimladungen mit evcc abgleichen, alte geschätzte Fahrten umrechnen, doppelte Fahrten bereinigen. Sie erscheinen nur, wenn es etwas zu tun gibt, und zeigen vorher eine Vorschau.
 - Englisch, Deutsch und Französisch, mit dunklem und hellem Design
-- Eingebaute Update-Suche und ein Knopf *Fehler melden*, der deine eigene Mail-App mit einem fertigen Bericht öffnet (ohne FIN, Standort oder Kontodaten). Es geht nichts raus, bevor du selbst sendest, und du kannst den Bericht auch kopieren.
+- Eingebaute Update-Suche und ein Knopf *Fehler melden*, der deine eigene Mail-App mit einem fertigen Bericht öffnet (ohne FIN, Standort oder Kontodaten). Es geht nichts raus, bevor du selbst sendest, und du kannst den Bericht auch als ZIP-Datei speichern.
 
 ## Voraussetzungen
 

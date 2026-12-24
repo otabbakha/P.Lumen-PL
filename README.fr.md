@@ -144,7 +144,7 @@ Marquez une seule fois la trappe de recharge dans l'assistant de configuration, 
 - Sauvegarde et restauration (*Réglages → Sécurité et sauvegarde*). *Fusionner avec ce téléphone* complète les valeurs qui manquent à vos trajets existants.
 - Outils dans *Réglages → Avancé* : rapprocher les anciennes recharges avec evcc, recalculer les anciens trajets estimés, nettoyer les trajets en double. Ils n'apparaissent que lorsqu'ils sont utiles, et chacun affiche d'abord un aperçu.
 - Anglais, allemand et français, avec thème sombre et clair
-- Recherche de mises à jour intégrée, et un bouton *Signaler un problème* qui ouvre votre propre appli de messagerie avec un rapport tout prêt (sans VIN, position ni données de compte). Rien n'est envoyé avant que vous l'envoyiez vous-même, et vous pouvez aussi copier le rapport.
+- Recherche de mises à jour intégrée, et un bouton *Signaler un problème* qui ouvre votre propre appli de messagerie avec un rapport tout prêt (sans VIN, position ni données de compte). Rien n'est envoyé avant que vous l'envoyiez vous-même, et vous pouvez aussi enregistrer le rapport dans un fichier ZIP.
 
 ## Configuration requise
 
