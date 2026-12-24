@@ -82,6 +82,7 @@
     <string name="soh_none">Non transmis</string>
     <string name="soh_reported">Transmis par votre voiture le %1$s</string>
     <string name="soh_explain">Part de sa capacité d\'origine que la batterie conserve encore, selon votre voiture.</string>
+    <string name="soh_explain_resistance">Votre voiture déduit cette valeur de la résistance interne de la batterie. Elle peut différer de la capacité restante.</string>
     <string name="soh_missing">Votre voiture n\'a encore envoyé aucune valeur. Dès qu\'elle le fera, elle s\'affichera en haut de cette page.</string>
     <string name="data_title">Données enregistrées</string>
     <string name="data_sub">Bornes de recharge et carte, par pays</string>

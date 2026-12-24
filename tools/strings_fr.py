@@ -82,6 +82,7 @@ FR = {
 'soh_none': 'Non transmis',
 'soh_reported': 'Transmis par votre voiture le %1$s',
 'soh_explain': "Part de sa capacité d'origine que la batterie conserve encore, selon votre voiture.",
+'soh_explain_resistance': "Votre voiture déduit cette valeur de la résistance interne de la batterie. Elle peut différer de la capacité restante.",
 'soh_missing': "Votre voiture n'a encore envoyé aucune valeur. Dès qu'elle le fera, elle s'affichera en haut de cette page.",
 'data_title': 'Données enregistrées',
 'data_sub': 'Bornes de recharge et carte, par pays',

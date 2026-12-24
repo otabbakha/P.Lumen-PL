@@ -83,6 +83,7 @@ S = {
 "soh_none": ('Not reported', 'Nicht gemeldet'),
 "soh_reported": ('Reported by your car on %1$s', 'Von deinem Auto gemeldet am %1$s'),
 "soh_explain": ('This is how much of its original capacity the battery still holds, according to your car.', 'So viel seiner ursprünglichen Kapazität hat der Akku laut deinem Auto noch.'),
+"soh_explain_resistance": ("Your car bases this value on the battery's internal resistance. It can differ from the capacity that is left.", "Dein Auto leitet diesen Wert aus dem Innenwiderstand des Akkus ab. Er kann von der verbliebenen Kapazität abweichen."),
 "soh_missing": ('Your car has not sent a value yet. As soon as it does, you will see it at the top of this page.', 'Dein Auto hat noch keinen Wert geschickt. Sobald einer kommt, siehst du ihn oben auf dieser Seite.'),
 "data_title": ('Saved data', 'Gespeicherte Daten'),
 "data_sub": ('Charging stations and map, per country', 'Ladestationen und Karte, je Land'),

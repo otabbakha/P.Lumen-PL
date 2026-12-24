@@ -83,6 +83,7 @@
     <string name="soh_none">Not reported</string>
     <string name="soh_reported">Reported by your car on %1$s</string>
     <string name="soh_explain">This is how much of its original capacity the battery still holds, according to your car.</string>
+    <string name="soh_explain_resistance">Your car bases this value on the battery\'s internal resistance. It can differ from the capacity that is left.</string>
     <string name="soh_missing">Your car has not sent a value yet. As soon as it does, you will see it at the top of this page.</string>
     <string name="data_title">Saved data</string>
     <string name="data_sub">Charging stations and map, per country</string>

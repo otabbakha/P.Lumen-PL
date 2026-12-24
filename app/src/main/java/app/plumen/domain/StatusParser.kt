@@ -26,7 +26,7 @@ import kotlinx.serialization.json.putJsonObject
  *
  * Corrections that are required for correct values (all verified on an e-2008):
  *  - kWh values are reported too small on some vehicles; factor 1.343 (HA integration issue #272).
- *  - SoH: only `health.capacity`; `health.resistance` is something else, see [soh].
+ *  - SoH: `health.capacity`, else `health.resistance`, see [health].
  *  - "moving" only counts as in [driving].
  *  - `battery.voltage` is the 12 V battery state of charge in %, not volts.
  */
@@ -92,7 +92,8 @@ object StatusParser {
             positionAt = j.obj("lastPosition").let { p -> listOf(p.obj("properties"), p).firstNotNullOfOrNull { isoToEpoch(it.str("updatedAt") ?: it.str("createdAt")) } },
             heading = j.obj("lastPosition").obj("properties").num("heading")?.takeIf { it in 0.0..360.0 },
             outsideTemp = j.obj("environment").obj("air").num("temp"),
-            soh = soh(battery),
+            soh = health(battery)?.first,
+            sohByResistance = health(battery)?.second == true,
             energyNowKwh = kwh("residual"),
             energyCapacityKwh = kwh("capacity"),
             energyAt = batteryLoad(j)?.at,
@@ -139,10 +140,13 @@ object StatusParser {
         return km > 0.2 || m > 200
     }
 
+    /** The part of the answer about the drive battery. */
+    fun battery(j: JsonElement): JsonElement? =
+        (j.arr("energies") ?: j.arr("energy")).firstWith("type", "Electric").path("extension.electric.battery")
+
     /** The energy values of the battery exactly as reported; null when there are none. */
     fun batteryLoad(j: JsonElement): BatteryLoad? {
-        val el = (j.arr("energies") ?: j.arr("energy")).firstWith("type", "Electric")
-        val battery = el.path("extension.electric.battery")
+        val battery = battery(j)
         val load = battery.obj("load")
         val r = BatteryLoad(load.num("residual"), load.num("capacity"), battery.obj("health").num("capacity"), isoToEpoch(load.str("createdAt") ?: load.str("updatedAt")))
         return r.takeIf { it.residualWh != null || it.capacityWh != null || it.healthPct != null }
@@ -172,10 +176,14 @@ object StatusParser {
     }
 
     /**
-     * State of health in %. Only `health.capacity` counts: `health.resistance` is the inner
-     * resistance and says nothing about how much the battery still holds.
+     * State of health in %, and whether it is the one by resistance. The interface has two: by capacity
+     * and by resistance, both in %. Many cars send only the second one (e-2008), others a 0 for it.
      */
-    fun soh(battery: JsonElement?): Double? = battery.obj("health").num("capacity")?.takeIf { it in BatteryHealth.VALID }
+    fun health(battery: JsonElement?): Pair<Double, Boolean>? {
+        val h = battery.obj("health")
+        fun value(name: String) = h.num(name)?.takeIf { it in BatteryHealth.VALID }
+        return value("capacity")?.let { it to false } ?: value("resistance")?.let { it to true }
+    }
 
     /** Programs in command shape; empty slots must be sent too, otherwise the car deletes them. */
     fun programs(ac: JsonObject?): JsonObject {
