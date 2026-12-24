@@ -112,6 +112,11 @@ data class AppSettings(
     val weatherLat: Double = 0.0,
     val weatherLon: Double = 0.0,
     val fahrenheit: Boolean = false,
+    /** Units shown; saved are always km, and prices as typed. */
+    val distanceUnit: DistanceUnit = DistanceUnit.KM,
+    val currency: Currency = Currency.EUR,
+    /** The units no longer follow the country of the account: the user chose them, or the setup is done. */
+    val unitsChosen: Boolean = false,
     /** The setup assistant has been completed (or skipped by an existing installation). */
     val setupDone: Boolean = false,
     /** Drive chosen in the setup assistant: "ev", "phev", "mhev" or "ice"; corrected from the car once connected. */
@@ -151,10 +156,13 @@ class Settings(context: Context) {
     val state: StateFlow<AppSettings> = _state.asStateFlow()
     val value: AppSettings get() = _state.value
 
+    init { Units.follow(value) }
+
     fun update(block: (AppSettings) -> AppSettings) {
         val next = block(_state.value)
         write(next)
         _state.value = next
+        Units.follow(next)
     }
 
     /** Every stored setting, for a backup (all values are plain types). */
@@ -176,6 +184,7 @@ class Settings(context: Context) {
         }
         e.commit()
         _state.value = read()
+        Units.follow(value)
     }
 
     private fun read(): AppSettings {
@@ -239,6 +248,9 @@ class Settings(context: Context) {
             weatherLat = prefs.getFloat("weather_lat", d.weatherLat.toFloat()).toDouble(),
             weatherLon = prefs.getFloat("weather_lon", d.weatherLon.toFloat()).toDouble(),
             fahrenheit = prefs.getBoolean("fahrenheit", d.fahrenheit),
+            distanceUnit = enumOr(prefs.getString("distance_unit", null), d.distanceUnit),
+            currency = enumOr(prefs.getString("currency", null), d.currency),
+            unitsChosen = prefs.getBoolean("units_chosen", prefs.getBoolean("setup_done", prefs.getString("vehicle", "").orEmpty().isNotEmpty())),
             liveCharging = prefs.getBoolean("live_charging", d.liveCharging),
             remindLow = prefs.getBoolean("remind_low", d.remindLow),
             remindLowPct = prefs.getInt("remind_low_pct", d.remindLowPct),
@@ -319,6 +331,9 @@ class Settings(context: Context) {
             .putFloat("weather_lat", s.weatherLat.toFloat())
             .putFloat("weather_lon", s.weatherLon.toFloat())
             .putBoolean("fahrenheit", s.fahrenheit)
+            .putString("distance_unit", s.distanceUnit.name)
+            .putString("currency", s.currency.name)
+            .putBoolean("units_chosen", s.unitsChosen)
             .putStringSet("unsupported", s.unsupported)
             .putStringSet("keep_shown", s.keepShown)
             .putBoolean("live_charging", s.liveCharging)

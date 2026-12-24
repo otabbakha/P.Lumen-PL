@@ -25,7 +25,7 @@
 In short: P.Lumen has no server of its own and no ads, tracking or analytics. Your data stays on your phone. The app talks directly to the services listed below, and only when needed.
 
 What stays on your phone: sign-in tokens, remote control PIN and one-time codes (in encrypted storage); vehicle status, trips, charges, categories, prices and settings; the places you saved under My places; pictures and the logo you chose, and crash reports. Signing out in Settings removes your sign-in and the remote control set-up. To delete everything, uninstall the app or clear its storage in Android settings.
-+ Also only on your phone, for 7 days: the raw answers from Stellantis and an app log for finding problems. They are not part of backups. When you copy or share them, the VIN, account and location are removed; you can choose to keep the location in the app log.
++ Also only on your phone, for finding problems: the raw answers from Stellantis for 7 days, and an app log, crash reports and the battery readings of your car for 14 days. The raw answers, app log and crash reports are not part of backups. When you copy or share them, the VIN, account and location are removed; you can choose to keep the location in the app log.
 
 Services the app contacts:
 - Stellantis (sign-in, vehicle data, remote control): your sign-in and the vehicle requests needed for these functions.
@@ -33,18 +33,19 @@ Services the app contacts:
 - Nominatim, OpenStreetMap (place names): the start and end positions of your trips, your car's position when you save it as one of your places, and the points you choose on a map. Each position is looked up only once and then kept on your phone.
 - Photon by komoot, OpenStreetMap search (only when you search a destination on the map): the text you type and the rough area around your car, to show nearby places first.
 - OSRM route service of FOSSGIS on routing.openstreetmap.de (when you plan a route, and in the day plan of your trips only after you turned on "Show roads"): the start and destination positions, and your IP address. In the day plan each leg is asked only once and its route is then kept on your phone. FOSSGIS records requests in its server log.
-- Overpass API, OpenStreetMap data, on overpass.private.coffee or, when it is busy, overpass-api.de (charging stations on the map, in Android Auto and in the route planner): your car's position for chargers nearby, or the planned route as points about every 3 km for chargers along it.
+- Overpass API, OpenStreetMap data, on overpass.private.coffee or, when it is busy, overpass-api.de (charging stations, only in countries without a file on GitHub or when it cannot be loaded): your car's position for chargers nearby, or the planned route as points about every 3 km for chargers along it.
 - Google: only when you confirm opening a shared short link (maps.app.goo.gl): the link and your IP address.
 - Peugeot image server: the picture request for your car's model and colour.
 - Open-Meteo (weather, only when turned on): your car's position rounded to about 1 km, or the fixed place you chose.
 - aWATTar (only with dynamic pricing): no personal data, only the price request.
++ GitHub, on raw.githubusercontent.com (charging stations, made from OpenStreetMap data): which countries your car is in or your planned route goes through, by the files that are downloaded, and your IP address; not your car's position. The stations are kept on your phone and renewed at most once a week.
 - GitHub (update checks): a request to the public download page.
 - Wikimedia Commons (only when you search a logo): the brand name.
 - Ko-fi (only when you tap Support): opens Ko-fi in your browser.
 
 Every request also reveals your device's IP address to that service, as with any internet connection. Each service handles data under its own privacy policy.
 
-Backups and problem reports. A backup file is created only when you choose to, and saved where you choose. It never contains your sign-in, PIN or tokens. A problem report opens your own email app, addressed to the developer; nothing is sent until you tap Send there. It contains what you wrote and, unless you leave it out, the app version, phone and car model, technical values of your car and the app log of the last 7 days, but no VIN, location or account data. The developer then also sees your email address, and uses it and the report only to look into the problem and to answer you. The app takes no part in Android's own backup, so nothing is copied to your Google account.
+Backups and problem reports. A backup file is created only when you choose to, and saved where you choose. It never contains your sign-in, PIN or tokens. A problem report opens your own email app, addressed to the developer; nothing is sent until you tap Send there. You can also save it as a ZIP file where you choose. It contains what you wrote and, unless you leave it out, the app version, phone and car model, technical values of your car, and its battery readings and the app log of the last 14 days, but no VIN, location or account data. The developer then also sees your email address, and uses it and the report only to look into the problem and to answer you. The app takes no part in Android's own backup, so nothing is copied to your Google account.
 
 App lock. The app lock uses Android's own fingerprint, face or PIN unlock. P.Lumen never sees or stores your biometric data.
 

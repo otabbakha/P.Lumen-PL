@@ -52,6 +52,7 @@ import org.maplibre.android.maps.MapLibreMapOptions
 import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.Style
 import org.maplibre.android.module.http.HttpRequestUtil
+import org.maplibre.android.offline.OfflineManager
 import org.maplibre.android.style.sources.GeoJsonSource
 import java.io.File
 import java.util.Locale
@@ -105,6 +106,23 @@ private fun setUp(ctx: Context) {
     )
     // The picture tiles of the former map are not needed any more.
     thread { File(app.cacheDir, "osm").deleteRecursively(); app.deleteSharedPreferences("osmdroid") }
+}
+
+/** The map parts already loaded, all in one file: they cannot be told apart by country. */
+private fun mapStore(ctx: Context) = File(ctx.filesDir, "mbgl-offline.db")
+
+/** Bytes of the stored map parts; 0 when there is nothing but the empty file. */
+internal fun mapStoreSize(ctx: Context): Long = mapStore(ctx).length().takeIf { it > EMPTY_STORE } ?: 0
+
+private const val EMPTY_STORE = 256_000L
+
+/** Deletes the stored map parts. On the main thread; so is [onDone], with false when it did not work. */
+internal fun clearMapStore(ctx: Context, onDone: (Boolean) -> Unit) {
+    setUp(ctx)
+    OfflineManager.getInstance(ctx.applicationContext).clearAmbientCache(object : OfflineManager.FileSourceCallback {
+        override fun onSuccess() = onDone(true)
+        override fun onError(message: String) = onDone(false)
+    })
 }
 
 /** The map style with the colours of one theme: "@name" in [style] stands for a colour in [colors]. */

@@ -576,6 +576,32 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun backupFileName() = backup.fileName()
 
+    /** Counts up when stored data was deleted, see SavedDataPage. */
+    private val _savedVersion = MutableStateFlow(0)
+    val savedVersion = _savedVersion.asStateFlow()
+
+    fun deleteStations(code: String, name: String) {
+        viewModelScope.launch {
+            repo.chargerFiles.delete(code)
+            _savedVersion.value++
+            _toast.value = Toast(R.string.data_deleted, name, good = false)
+        }
+    }
+
+    fun deleteMapStore() = clearMapStore(plumen) { ok ->
+        _savedVersion.value++
+        _toast.value = if (ok) Toast(R.string.data_deleted, plumen.getString(R.string.data_map), good = false) else Toast(R.string.data_not_deleted, error = true)
+    }
+
+    /** What a problem report file holds: [problemReport], all battery readings and the app log of the last 14 days. */
+    fun fullReport(ctx: android.content.Context): String {
+        val now = System.currentTimeMillis() / 1000
+        val soc = runCatching { kotlinx.coroutines.runBlocking { repo.kv("${app.plumen.domain.SocLog.KEY}:${settings.value.selectedVehicleId}") } }.getOrNull()
+        val time = java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss", java.util.Locale.ROOT)
+        val readings = app.plumen.domain.SocLog.all(app.plumen.domain.SocLog.decode(soc), now) { java.time.Instant.ofEpochSecond(it).atZone(app.plumen.domain.Stats.zone).format(time) }
+        return app.plumen.export.ReportMail.full(problemReport(), readings, app.plumen.ui.screens.logReport(ctx))
+    }
+
     /** Problem report for testers: app, phone and vehicle model, no personal data (no VIN, place, account). */
     fun problemReport(): String {
         val s = status.value
@@ -979,6 +1005,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val before = repo.settings.value
         repo.settings.update(block)
         val after = repo.settings.value
+        if (before.distanceUnit != after.distanceUnit || before.currency != after.currency)
+            viewModelScope.launch { runCatching { app.plumen.widget.Widgets.updateAll(getApplication()) } }
         if (before.chargeLimit != after.chargeLimit || before.liveCharging != after.liveCharging)
             viewModelScope.launch { repo.chargingSettingsChanged(limit = before.chargeLimit != after.chargeLimit) }
     }

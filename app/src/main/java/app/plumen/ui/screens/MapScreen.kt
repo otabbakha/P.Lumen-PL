@@ -133,7 +133,7 @@ fun MapScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.flow
         // The public servers are often busy: try again by itself a few times before giving up.
         for (wait in listOf(0L, 15L, 45L, 120L)) {
             delay(wait * 1000)
-            val r = runCatching { Chargers(Http.client).near(lat, lon, settings.preferredNetworks, radiusKm = 15, limit = 100, enough = 25) }
+            val r = runCatching { Chargers(Http.client, vm.repo.chargerFiles).near(lat, lon, settings.preferredNetworks, radiusKm = 15, limit = 100, enough = 25) }
             r.exceptionOrNull()?.let { if (it is CancellationException) throw it }
             val list = r.getOrNull()
             if (list != null) {
@@ -160,7 +160,7 @@ fun MapScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.flow
     // The route is shown at once; the stations along it follow. Closing the route or planning another one ends this.
     LaunchedEffect(planned?.run, planned?.stations == Stations.LOADING) {
         val route = planned?.takeIf { it.stations == Stations.LOADING } ?: return@LaunchedEffect
-        val next = try { route.withStations(stationsAlong(route)) } catch (e: CancellationException) { throw e } catch (e: Exception) { route.copy(stations = Stations.FAILED) }
+        val next = try { route.withStations(stationsAlong(route, vm.repo.chargerFiles)) } catch (e: CancellationException) { throw e } catch (e: Exception) { route.copy(stations = Stations.FAILED) }
         planned = planned.replacedBy(next)
     }
 
@@ -508,7 +508,7 @@ private fun StopRow(i: Int, c: Charger, arrive: Double, depart: Double, minutes:
                 }
             }
             Txt(listOfNotNull(c.maxKw?.let { Fmt.n(it) + " kW" }, "${Fmt.pct(arrive)} → ${Fmt.pct(depart)}").joinToString(" · "), size = 12, color = p.muted, maxLines = 1)
-            Txt(Fmt.duration(minutes * 60L) + " · " + stringResource(R.string.route_about, Fmt.euro(cost)), size = 12, color = p.dim, maxLines = 1)
+            Txt(Fmt.duration(minutes * 60L) + " · " + stringResource(R.string.route_about, Fmt.money(cost)), size = 12, color = p.dim, maxLines = 1)
         }
         Icon(Ic.chevron, null, tint = p.dim, modifier = Modifier.size(18.dp))
     }
@@ -556,7 +556,7 @@ private fun PlanSheet(
             Row(Modifier.padding(top = 6.dp, start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(Ic.thermo, null, tint = p.dim, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(8.dp))
-                val per100 = Fmt.n(consumption, 1) + " kWh/100 km"
+                val per100 = Fmt.use(consumption) + " " + app.plumen.data.Units.distance.useLong
                 Txt(
                     if (own != null && s?.outsideTemp != null) stringResource(R.string.route_consumption, Fmt.n(s?.outsideTemp, 0) + " °C", per100)
                     else stringResource(R.string.route_consumption_default, per100),
@@ -606,10 +606,10 @@ private suspend fun planTrip(lat: Double, lon: Double, dest: Found, input: PlanI
 }.onFailure { if (it is CancellationException) throw it }
 
 /** The fast chargers along the route; throws when no server answered, so that is never "none found". */
-private suspend fun stationsAlong(pl: Planned): List<Candidate> {
+private suspend fun stationsAlong(pl: Planned, files: app.plumen.car.ChargerFiles): List<Candidate> {
     // Corridor search: points every 3 km with a 2.5 km radius leave no gaps along the road.
     val road = pl.plan.road
-    val found = Chargers(Http.client).alongRoute(Routing.sample(road.points, 3.0).map { it.lat to it.lon })
+    val found = Chargers(Http.client, files).alongRoute(Routing.sample(road.points, 3.0).map { it.lat to it.lon })
     return kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
         val fine = Routing.sample(road.points, 0.5)
         found.map { c ->
@@ -628,7 +628,7 @@ private fun StopSheet(pl: Planned, index: Int, onDismiss: () -> Unit, onPick: (C
     Sheet(stringResource(R.string.route_stop_title, index + 1), onDismiss) {
         Txt(
             st.at.charger.name + " · " + Fmt.pct(st.arriveSoc) + " → " + Fmt.pct(st.departSoc) + " · " + Fmt.duration(st.chargeMin * 60L) +
-                " · " + stringResource(R.string.route_about, Fmt.euro(st.cost)),
+                " · " + stringResource(R.string.route_about, Fmt.money(st.cost)),
             size = 14, color = p.muted, modifier = Modifier.padding(horizontal = 4.dp),
         )
         Spacer(Modifier.height(12.dp))

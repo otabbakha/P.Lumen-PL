@@ -7,6 +7,7 @@ import android.graphics.Paint
 import android.graphics.pdf.PdfDocument
 import androidx.core.content.FileProvider
 import app.plumen.R
+import app.plumen.data.Units
 import app.plumen.db.TripCategory
 import app.plumen.domain.Stats
 import app.plumen.domain.TripGroup
@@ -42,13 +43,13 @@ object Exporter {
             p?.let { doc.finishPage(it) }
             p = doc.startPage(PdfDocument.PageInfo.Builder(595, 842, page++).create())
             p!!.canvas.drawText(ctx.getString(R.string.export_title), 40f, 50f, title)
-            row(p!!.canvas, listOf(ctx.getString(R.string.start), ctx.getString(R.string.end), "km", "kWh", "kWh/100", ctx.getString(R.string.row_odometer), ctx.getString(R.string.category)), 75f, text)
+            row(p!!.canvas, listOf(ctx.getString(R.string.start), ctx.getString(R.string.end), Units.distance.short, "kWh", Units.distance.use, ctx.getString(R.string.row_odometer), ctx.getString(R.string.category)), 75f, text)
             y = 95f
         }
         newPage()
         rows.forEach { g ->
             if (y > 800) newPage()
-            val cols = listOf(ts(g.startTs), ts(g.endTs).takeLast(5), n(g.distanceKm), est(g, n(g.kwh)), est(g, n(g.kwhPer100)), n(g.trips.first().startOdo), ctx.getString(label(g.category)))
+            val cols = listOf(ts(g.startTs), ts(g.endTs).takeLast(5), n(Units.dist(g.distanceKm)), est(g, n(g.kwh)), est(g, n(g.kwhPer100?.let { Units.use(it) })), n(g.trips.first().startOdo?.let { Units.dist(it) }), ctx.getString(label(g.category)))
             row(p!!.canvas, cols, y, text)
             y += 14f
         }

@@ -25,10 +25,12 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import kotlinx.coroutines.launch
+import app.plumen.domain.BatteryHealth
 import app.plumen.domain.CarAlerts
 import app.plumen.domain.CarState
 import app.plumen.domain.ClimateProgram
@@ -90,6 +92,7 @@ import app.plumen.ui.ListRow
 import app.plumen.ui.MainViewModel
 import app.plumen.ui.P
 import app.plumen.ui.PButton
+import app.plumen.ui.glow
 import app.plumen.ui.RoundAction
 import app.plumen.ui.Segmented
 import app.plumen.ui.Sheet
@@ -104,7 +107,7 @@ import java.io.File
 /** Which picture of the car stands on the page. */
 private enum class Scene { STANDARD, CHARGING, DRIVING }
 
-private enum class VSheet { VEHICLES, LOCATION, CLIMATE, CHARGING, SERVICE, ALERTS, WEATHER }
+private enum class VSheet { VEHICLES, LOCATION, CLIMATE, CHARGING, SERVICE, ALERTS, WEATHER, HEALTH }
 
 @Composable
 fun VehicleScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.flow.Flow<*>, openSettings: (SettingsPage) -> Unit) {
@@ -140,6 +143,9 @@ fun VehicleScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.
     val vehicle = vehicles.firstOrNull { it.id == settings.selectedVehicleId } ?: vehicles.firstOrNull()
     val s = status
     val electric = s?.powertrain != Powertrain.COMBUSTION
+    // The last value the car sent, also when its newest answer has none.
+    val kept by vm.repo.health.collectAsStateWithLifecycle()
+    val health = if (settings.demo) s?.soh?.let { BatteryHealth(it, s.updatedAt ?: System.currentTimeMillis() / 1000) } else kept
     val online by vm.online.collectAsStateWithLifecycle()
     // Car buttons need the network; offline they are grey like before setup.
     val ready = remote.block == RemoteBlock.NONE
@@ -193,8 +199,8 @@ fun VehicleScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.
                         Icon(if (own != null) Ic.road else Ic.cockpit, null, tint = p.muted, modifier = Modifier.size(20.dp))
                     }
                     Row(verticalAlignment = Alignment.Bottom) {
-                        Txt(Fmt.n(own ?: s.rangeTotalKm), size = 34, weight = FontWeight.SemiBold, letter = -1f)
-                        Txt(" km", size = 14, color = p.muted, modifier = Modifier.padding(bottom = 6.dp))
+                        Txt(Fmt.dist(own ?: s.rangeTotalKm), size = 34, weight = FontWeight.SemiBold, letter = -1f)
+                        Txt(" " + app.plumen.data.Units.distance.short, size = 14, color = p.muted, modifier = Modifier.padding(bottom = 6.dp))
                     }
                     if (own != null) Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(Ic.cockpit, null, tint = p.muted, modifier = Modifier.size(20.dp))
@@ -224,8 +230,12 @@ fun VehicleScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.
                             Spacer(Modifier.width(6.dp))
                             Txt(w?.let { WeatherClient.format(it.tempC, settings.fahrenheit) } ?: "–", size = 13, color = p.muted)
                         }
-                        Txt(settings.weatherPlace.ifEmpty { stringResource(R.string.weather_choose_place) }, size = 11, color = p.dim, maxLines = 1)
+                        Txt(settings.weatherPlace.ifEmpty { stringResource(R.string.weather_choose_place) }, size = 11, color = p.dim, maxLines = 1, modifier = Modifier.widthIn(max = 130.dp))
                     }
+                }
+                if (s != null && electric && health != null) {
+                    Spacer(Modifier.height(8.dp))
+                    HealthPill(health) { sheet = VSheet.HEALTH }
                 }
             }
         }
@@ -372,9 +382,10 @@ fun VehicleScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.
             ListRow(Ic.alert, stringResource(R.string.row_alerts), value = activeAlerts.let { if (it == 0 && alertsUnread) "–" else if (it == 0) stringResource(R.string.none) else it.toString() }, valueColor = if (activeAlerts == 0) p.muted else p.red) { sheet = VSheet.ALERTS }
             Divider()
             ListRow(Ic.gauge, stringResource(R.string.row_odometer), value = Fmt.km(s?.odometerKm), chevron = false)
-            if (s?.soh != null) {
+            // With a value it stands at the top.
+            if (s != null && electric && health == null) {
                 Divider()
-                ListRow(Ic.battery, stringResource(R.string.row_battery_health), value = Fmt.pct(s.soh), chevron = false)
+                ListRow(Ic.batteryHeart, stringResource(R.string.row_battery_health), value = stringResource(R.string.soh_none)) { sheet = VSheet.HEALTH }
             }
         }
         Spacer(Modifier.height(10.dp))
@@ -453,7 +464,7 @@ fun VehicleScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.
                     val state = stringResource(if (on) R.string.state_charging else if (s?.plugged == true) R.string.state_plugged else R.string.not_plugged)
                     ListRow(
                         Ic.plug, listOfNotNull(state, s?.chargingType.takeIf { on }).joinToString(" · "),
-                        value = s?.chargingRate?.takeIf { on }?.let { Fmt.n(it) + " km/h" }, valueColor = p.green,
+                        value = s?.chargingRate?.takeIf { on }?.let { Fmt.speed(it) }, valueColor = p.green,
                         chevron = false, dimmed = !on && s?.plugged != true,
                     )
                 }
@@ -510,17 +521,18 @@ fun VehicleScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.
                 Spacer(Modifier.height(12.dp))
                 LevelBar(rememberFill((due.left / SERVICE_BAR_KM).toFloat().coerceIn(0f, 1f)), serviceColor(due.left, p.silver))
             }
-            val soh = s?.soh; val b12 = s?.battery12v; val adBlue = s?.adBlueKm
+            val soh = health?.pct?.takeIf { electric }; val b12 = s?.battery12v; val adBlue = s?.adBlueKm
             if (soh != null || b12 != null || adBlue != null) {
                 Spacer(Modifier.height(16.dp))
                 SectionLabel(stringResource(R.string.service_also))
                 SheetCard {
-                    if (soh != null) row { SheetLine(stringResource(R.string.soh), Fmt.pct(soh), icon = Ic.battery) }
+                    if (soh != null) row { SheetLine(stringResource(R.string.soh), Fmt.pct(soh), icon = Ic.batteryHeart) }
                     if (b12 != null) row { SheetLine(stringResource(R.string.battery_12v), Fmt.pct(b12), icon = Ic.battery12v) }
                     if (adBlue != null) row { SheetLine(stringResource(R.string.adblue), Fmt.km(adBlue), icon = Ic.fuel) }
                 }
             }
         }
+        VSheet.HEALTH -> HealthSheet(health) { sheet = null }
         VSheet.ALERTS -> Sheet(stringResource(R.string.row_alerts), { sheet = null }) {
             if (alertsUnread) Txt(stringResource(R.string.alerts_unread), color = p.muted, modifier = Modifier.padding(bottom = if (alerts.isEmpty()) 0.dp else 12.dp))
             else if (alerts.isEmpty()) Txt(stringResource(R.string.no_alerts_today), color = p.muted)
@@ -535,6 +547,46 @@ fun VehicleScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.
             }
         }
         null -> Unit
+    }
+}
+
+/** The battery health at the top of the page; a tap says what it means. */
+@Composable
+private fun HealthPill(h: BatteryHealth, onClick: () -> Unit) {
+    val p = P.c
+    val shape = RoundedCornerShape(14.dp)
+    val name = stringResource(R.string.soh)
+    Row(
+        Modifier.glow(p.active, shape, radius = 5.dp).clip(shape).background(p.background).border(1.5.dp, p.active, shape)
+            .clickable(role = androidx.compose.ui.semantics.Role.Button, onClickLabel = name, onClick = onClick)
+            .padding(start = 8.dp, end = 10.dp, top = 4.dp, bottom = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(Ic.batteryHeart, name, tint = p.active, modifier = Modifier.size(17.dp))
+        Spacer(Modifier.width(6.dp))
+        Txt(Fmt.pct(h.pct), size = 13, weight = FontWeight.Bold, maxLines = 1)
+        Spacer(Modifier.width(5.dp))
+        Txt(stringResource(R.string.soh_short), size = 11, color = p.muted, letter = 0.5f, maxLines = 1)
+    }
+}
+
+@Composable
+private fun HealthSheet(h: BatteryHealth?, onDismiss: () -> Unit) {
+    val p = P.c
+    Sheet(stringResource(R.string.soh), onDismiss, icon = Ic.batteryHeart) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
+            if (h != null) {
+                Row(verticalAlignment = Alignment.Bottom) {
+                    Txt(Fmt.n(h.pct), size = 38, weight = FontWeight.SemiBold, letter = -1f)
+                    Txt(" %", size = 14, color = p.muted, modifier = Modifier.padding(bottom = 7.dp))
+                }
+                Txt(stringResource(R.string.soh_reported, Fmt.day(Stats.date(h.at))), size = 13, color = p.muted)
+                Spacer(Modifier.height(12.dp))
+            }
+            Txt(stringResource(if (h != null) R.string.soh_explain else R.string.soh_missing), size = 14)
+        }
+        Spacer(Modifier.height(18.dp))
+        PButton(stringResource(R.string.ok), Modifier.fillMaxWidth(), onClick = onDismiss)
     }
 }
 

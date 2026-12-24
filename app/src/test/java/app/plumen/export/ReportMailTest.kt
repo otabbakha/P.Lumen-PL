@@ -42,6 +42,19 @@ class ReportMailTest {
         assertEquals(300_000, ReportMail.copy("", "x".repeat(400_000)).length)
     }
 
+    @Test fun theZipHoldsWhatIsShown() {
+        val report = ReportMail.full("P.Lumen 1\n\n", listOf("2026-01-02 03:04:05 · level 70.0 %"), "log line")
+        assertEquals("P.Lumen 1\n\n--- Battery readings, last 14 days ---\n2026-01-02 03:04:05 · level 70.0 %\n\n--- App log, last 14 days ---\nlog line", report)
+        val text = ReportMail.text("No map", report)
+        java.util.zip.ZipInputStream(ReportMail.zip(text).inputStream()).use { z ->
+            assertEquals(ReportMail.FILE, z.nextEntry!!.name)
+            assertEquals(text, z.readBytes().decodeToString())
+            assertNull(z.nextEntry)
+        }
+        assertEquals("p-lumen-report-2026-01-02.zip", ReportMail.zipName(java.time.LocalDate.of(2026, 1, 2)))
+        assertEquals("application/zip", ReportMail.intent("No map", file).type)
+    }
+
     @Test fun aDescriptionIsNeeded() {
         assertFalse(ReportMail.ready("   ab  "))
         assertTrue(ReportMail.ready("No map"))

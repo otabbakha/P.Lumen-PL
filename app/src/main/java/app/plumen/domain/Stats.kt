@@ -360,10 +360,16 @@ object Stats {
         }
     }
 
-    /** The value of a full bar: the highest average that rests on enough trips, or of all when none does. */
-    fun fullBar(bands: List<TempUse?>): Double {
+    /** The value of a full bar: the highest average, as [shown], that rests on enough trips, or of all when none does. */
+    fun fullBar(bands: List<TempUse?>, shown: (Double) -> Double = { it }): Double {
         val all = bands.filterNotNull()
-        return (all.filter { !it.thin }.ifEmpty { all }).maxOfOrNull { it.per100 }?.takeIf { it > 0 } ?: 1.0
+        return (all.filter { !it.thin }.ifEmpty { all }).maxOfOrNull { shown(it.per100) }?.takeIf { it > 0 } ?: 1.0
+    }
+
+    /** The band with the lowest consumption, when at least two rest on enough trips. */
+    fun bestBand(bands: List<TempUse?>): Int? {
+        val sure = bands.indices.filter { bands[it]?.thin == false }
+        return if (sure.size < 2) null else sure.minByOrNull { bands[it]!!.per100 }
     }
 
     fun perDay(trips: List<Trip>, days: Int, today: LocalDate): List<DayBar> {

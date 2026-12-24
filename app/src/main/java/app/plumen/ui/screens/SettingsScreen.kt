@@ -108,6 +108,7 @@ enum class SettingsPage(val title: Int, val parent: SettingsPage? = null) {
     NOTIFICATIONS(R.string.set_notifications), MAP(R.string.set_map), SECURITY(R.string.set_security_backup),
     APP(R.string.set_app), ABOUT(R.string.set_about), ADVANCED(R.string.set_advanced),
     CLOUD(R.string.set_cloud, ADVANCED),
+    DATA(R.string.data_title, ADVANCED),
     /** The stored answers of one kind; its title is the kind (see [MainViewModel.rawKind]). */
     RAW(R.string.set_cloud, CLOUD),
 
@@ -247,6 +248,7 @@ private fun PageContent(vm: MainViewModel, current: SettingsPage, navigate: (Set
         SettingsPage.ADVANCED -> AdvancedPage(vm) { navigate(it) }
         SettingsPage.CLOUD -> CloudPage(vm) { navigate(it) }
         SettingsPage.RAW -> RawPage(vm)
+        SettingsPage.DATA -> SavedDataPage(vm)
         else -> Unit // never shown, see SettingsPage.current
     }
     BottomBarSpace()
@@ -275,11 +277,11 @@ private fun SettingsMenu(vm: MainViewModel, navigate: (SettingsPage) -> Unit) {
         ListRow(Ic.image, stringResource(R.string.set_vehicle), sub = stringResource(R.string.set_vehicle_sub)) { navigate(SettingsPage.VEHICLE) }
         Divider()
         val ev by vm.repo.evcc.collectAsStateWithLifecycle()
-        ListRow(Ic.euro, stringResource(R.string.set_prices), value = if (s.evccOn) {
+        ListRow(Ic.money, stringResource(R.string.set_prices), value = if (s.evccOn) {
             // evcc is the price source: show it with its current price
-            "evcc" + (ev.price?.let { " · " + Fmt.n(it * 100, 1) + " ct/kWh" } ?: "")
+            "evcc" + (ev.price?.let { " · " + Fmt.cents(it) } ?: "")
         } else when (s.priceMode) {
-            PriceMode.FIXED -> Fmt.n(s.electricityPrice, 2) + " €/kWh"
+            PriceMode.FIXED -> Fmt.price(s.electricityPrice)
             PriceMode.TARIFF -> stringResource(R.string.price_tariff)
             PriceMode.DYNAMIC -> stringResource(R.string.price_dynamic)
         }) { navigate(SettingsPage.PRICES) }
@@ -657,13 +659,19 @@ private fun SetupStep(label: String, done: Boolean, active: Boolean) {
 
 /** Green with a check or red with a warning; [onDetails] adds the red button that opens what happened. */
 @Composable
-internal fun ResultLine(ok: Boolean, text: String, onDetails: (() -> Unit)? = null) {
+internal fun ResultLine(ok: Boolean, text: String, onDetails: (() -> Unit)? = null, more: String? = null) {
     val p = P.c
     val color = if (ok) p.green else p.red
     Row(Modifier.fillMaxWidth().padding(top = 10.dp, start = 4.dp, end = 4.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
         Icon(if (ok) Ic.check else Ic.alert, null, tint = color, modifier = Modifier.size(16.dp))
         Spacer(Modifier.width(8.dp))
-        Txt(text, size = 13, color = color, modifier = Modifier.weight(1f))
+        androidx.compose.material3.Text(
+            androidx.compose.ui.text.buildAnnotatedString {
+                append(text)
+                if (more != null) { pushStyle(androidx.compose.ui.text.SpanStyle(p.muted)); append(" · $more"); pop() }
+            },
+            color = color, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.weight(1f),
+        )
         if (onDetails != null) {
             Spacer(Modifier.width(8.dp))
             app.plumen.ui.DetailsButton(onDetails)
@@ -720,6 +728,8 @@ private fun PricesPage(vm: MainViewModel, open: (SettingsPage) -> Unit) {
     val drives = listOf(Powertrain.ELECTRIC to stringResource(R.string.drive_ev), Powertrain.PLUGIN_HYBRID to stringResource(R.string.drive_phev), Powertrain.COMBUSTION to stringResource(R.string.drive_ice))
     var sheet by remember { mutableStateOf<PriceSheet?>(null) }
 
+    UnitsChoice(vm)
+    SectionLabel(stringResource(R.string.set_prices_section))
     Card(padding = 8.dp) {
         if (electric) {
             PriceRow(
@@ -737,7 +747,7 @@ private fun PricesPage(vm: MainViewModel, open: (SettingsPage) -> Unit) {
         if (fuelled) PriceRow(Ic.fuel, stringResource(R.string.fuel_kind), null, s.fuelPrice) { sheet = PriceSheet.FUEL }
     }
     Txt(
-        listOfNotNull("€/kWh".takeIf { electric }, "€/L".takeIf { fuelled }).joinToString(" · "), size = 12, color = p.dim,
+        listOfNotNull(Fmt.priceUnit().takeIf { electric }, Fmt.priceUnit("L").takeIf { fuelled }).joinToString(" · "), size = 12, color = p.dim,
         align = androidx.compose.ui.text.style.TextAlign.End, modifier = Modifier.fillMaxWidth().padding(top = 6.dp, end = 6.dp),
     )
     Spacer(Modifier.height(12.dp))
@@ -757,14 +767,14 @@ private fun PricesPage(vm: MainViewModel, open: (SettingsPage) -> Unit) {
         PriceSheet.ROAD -> Sheet(stringResource(R.string.on_the_road), { sheet = null }) {
             var ac by remember { mutableStateOf(Fmt.n(s.acPrice, 2)) }
             var dc by remember { mutableStateOf(Fmt.n(s.dcPrice, 2)) }
-            Field(ac, { v -> ac = v; num(v)?.let { d -> vm.update { it.copy(acPrice = d) } } }, stringResource(R.string.price_ac_road), number = true)
+            Field(ac, { v -> ac = v; num(v)?.let { d -> vm.update { it.copy(acPrice = d) } } }, stringResource(R.string.price_ac_road, Fmt.priceUnit()), number = true)
             Spacer(Modifier.height(10.dp))
-            Field(dc, { v -> dc = v; num(v)?.let { d -> vm.update { it.copy(dcPrice = d) } } }, stringResource(R.string.price_dc), number = true)
+            Field(dc, { v -> dc = v; num(v)?.let { d -> vm.update { it.copy(dcPrice = d) } } }, stringResource(R.string.price_dc, Fmt.priceUnit()), number = true)
             SheetNote(stringResource(if (homeSet) R.string.price_road_note else R.string.price_road_no_home))
         }
         PriceSheet.FUEL -> Sheet(stringResource(R.string.fuel_kind), { sheet = null }) {
             var fuel by remember { mutableStateOf(Fmt.n(s.fuelPrice, 2)) }
-            Field(fuel, { v -> fuel = v; num(v)?.let { d -> vm.update { it.copy(fuelPrice = d) } } }, stringResource(R.string.price_fuel), number = true)
+            Field(fuel, { v -> fuel = v; num(v)?.let { d -> vm.update { it.copy(fuelPrice = d) } } }, stringResource(R.string.price_fuel, Fmt.priceUnit("L")), number = true)
             SheetNote(stringResource(R.string.prices_note))
         }
         PriceSheet.NETWORKS -> Sheet(stringResource(R.string.pref_networks), { sheet = null }) {
@@ -824,17 +834,21 @@ private fun HomePrice(vm: MainViewModel, s: app.plumen.data.AppSettings, now: Do
     Spacer(Modifier.height(10.dp))
     if (s.evccOn) EvccCard(vm, s) else {
         Segmented(
-            listOf(PriceMode.FIXED to stringResource(R.string.price_fixed), PriceMode.TARIFF to stringResource(R.string.price_tariff), PriceMode.DYNAMIC to stringResource(R.string.price_dynamic)),
+            // The exchange price is in euros.
+            listOfNotNull(
+                PriceMode.FIXED to stringResource(R.string.price_fixed), PriceMode.TARIFF to stringResource(R.string.price_tariff),
+                (PriceMode.DYNAMIC to stringResource(R.string.price_dynamic)).takeIf { s.currency == app.plumen.data.Currency.EUR },
+            ),
             s.priceMode,
         ) { v -> vm.update { it.copy(priceMode = v) } }
         Spacer(Modifier.height(14.dp))
         when (s.priceMode) {
             PriceMode.FIXED ->
-                Field(el, { v -> el = v; num(v)?.let { d -> vm.update { it.copy(electricityPrice = d) } } }, stringResource(R.string.price_electricity), number = true)
+                Field(el, { v -> el = v; num(v)?.let { d -> vm.update { it.copy(electricityPrice = d) } } }, stringResource(R.string.price_electricity, Fmt.priceUnit()), number = true)
             PriceMode.TARIFF -> {
-                Field(el, { v -> el = v; num(v)?.let { d -> vm.update { it.copy(electricityPrice = d) } } }, stringResource(R.string.price_high), number = true)
+                Field(el, { v -> el = v; num(v)?.let { d -> vm.update { it.copy(electricityPrice = d) } } }, stringResource(R.string.price_high, Fmt.priceUnit()), number = true)
                 Spacer(Modifier.height(10.dp))
-                Field(low, { v -> low = v; num(v)?.let { d -> vm.update { it.copy(lowPrice = d) } } }, stringResource(R.string.price_low), number = true)
+                Field(low, { v -> low = v; num(v)?.let { d -> vm.update { it.copy(lowPrice = d) } } }, stringResource(R.string.price_low, Fmt.priceUnit()), number = true)
                 Spacer(Modifier.height(10.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     PButton(stringResource(R.string.low_from, hm(s.lowFrom)), Modifier.weight(1f), icon = Ic.clock) { picking = Triple(fromTitle, s.lowFrom) { m: Int -> vm.update { it.copy(lowFrom = m) } } }
@@ -842,7 +856,7 @@ private fun HomePrice(vm: MainViewModel, s: app.plumen.data.AppSettings, now: Do
                 }
             }
             PriceMode.DYNAMIC -> {
-                Field(markup, { v -> markup = v; num(v)?.let { d -> vm.update { it.copy(dynamicMarkup = d) } } }, stringResource(R.string.price_markup), number = true)
+                Field(markup, { v -> markup = v; num(v)?.let { d -> vm.update { it.copy(dynamicMarkup = d) } } }, stringResource(R.string.price_markup, Fmt.priceUnit()), number = true)
                 if (s.country !in setOf("de", "at")) {
                     Txt(stringResource(R.string.price_dynamic_country), size = 12, color = p.yellow, modifier = Modifier.padding(top = 4.dp))
                 }
@@ -851,7 +865,7 @@ private fun HomePrice(vm: MainViewModel, s: app.plumen.data.AppSettings, now: Do
         Spacer(Modifier.height(12.dp))
         Row(Modifier.padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Txt(stringResource(R.string.price_now), size = 14, color = p.muted, modifier = Modifier.weight(1f))
-            Txt(now?.let { Fmt.n(it * 100, 1) + " ct/kWh" } ?: "–", size = 14, weight = FontWeight.Medium)
+            Txt(now?.let { Fmt.cents(it) } ?: "–", size = 14, weight = FontWeight.Medium)
         }
     }
     // One note: what is special about the source, otherwise where the price counts.
@@ -892,6 +906,8 @@ private fun AdvancedPage(vm: MainViewModel, open: (SettingsPage) -> Unit) {
     Spacer(Modifier.height(14.dp))
     SectionLabel(stringResource(R.string.adv_data))
     Card(padding = 8.dp) {
+        ListRow(Ic.storage, stringResource(R.string.data_title), sub = stringResource(R.string.data_sub), value = savedSize(vm)?.let { Fmt.size(it) }) { open(SettingsPage.DATA) }
+        Divider()
         ListRow(Ic.cloud, stringResource(R.string.set_cloud)) { open(SettingsPage.CLOUD) }
         // Only while there is something it can remove.
         val trips by vm.trips.collectAsStateWithLifecycle()
@@ -996,7 +1012,7 @@ private fun NotificationsPage(vm: MainViewModel) {
         Divider()
         ToggleRow(stringResource(R.string.rem_unlocked), stringResource(R.string.rem_unlocked_sub), s.remindUnlocked) { v -> vm.update { it.copy(remindUnlocked = v) } }
         Divider()
-        ToggleRow(stringResource(R.string.notify_service), stringResource(R.string.notify_service_sub), s.notifyService) { v -> vm.update { it.copy(notifyService = v) } }
+        ToggleRow(stringResource(R.string.notify_service), stringResource(R.string.notify_service_sub, Fmt.km(1000.0)), s.notifyService) { v -> vm.update { it.copy(notifyService = v) } }
         Divider()
         ToggleRow(stringResource(R.string.rem_frost), stringResource(R.string.rem_frost_sub), s.remindFrost) { v -> vm.update { it.copy(remindFrost = v) } }
     }
@@ -1034,7 +1050,7 @@ private fun AndroidAutoPage(vm: MainViewModel, open: (SettingsPage) -> Unit) {
     Spacer(Modifier.height(16.dp))
     SectionLabel(stringResource(R.string.aa_chargers_section))
     Card {
-        StepSlider(stringResource(R.string.aa_radius), s.aaRadiusKm, remember { listOf(10, 25, 50) }, { "$it km" }) { v -> vm.update { it.copy(aaRadiusKm = v) } }
+        StepSlider(stringResource(R.string.aa_radius), s.aaRadiusKm, remember { listOf(10, 25, 50) }, { Fmt.km(it.toDouble()) }) { v -> vm.update { it.copy(aaRadiusKm = v) } }
         Spacer(Modifier.height(12.dp))
         val all = stringResource(R.string.aa_all)
         StepSlider(stringResource(R.string.aa_min_kw), s.aaMinKw, remember { listOf(0, 11, 22, 50, 100, 150) }, { if (it == 0) all else "$it kW" }) { v -> vm.update { it.copy(aaMinKw = v) } }
@@ -1322,7 +1338,7 @@ private fun EvccCard(vm: MainViewModel, s: app.plumen.data.AppSettings) {
                     valueColor = if (ev.ok) p.green else p.muted, icon = Ic.wifi,
                 )
             }
-            row { SheetLine(stringResource(R.string.price_now), ev.price?.let { Fmt.n(it * 100, 1) + " ct/kWh" } ?: "–", icon = Ic.bolt) }
+            row { SheetLine(stringResource(R.string.price_now), ev.price?.let { Fmt.cents(it) } ?: "–", icon = Ic.bolt) }
             if (ev.price != null && !ev.ok) row { SheetLine(stringResource(R.string.evcc_last_price), Fmt.dateTime(ev.at), icon = Ic.clock) }
             row { ToggleRow(stringResource(R.string.evcc_import), stringResource(R.string.evcc_import_sub), s.evccImport) { v -> vm.update { it.copy(evccImport = v) } } }
         }

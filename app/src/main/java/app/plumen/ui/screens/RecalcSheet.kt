@@ -19,6 +19,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.plumen.R
+import app.plumen.data.Units
 import app.plumen.db.Trip
 import app.plumen.domain.Pricing
 import app.plumen.domain.Stats
@@ -62,9 +63,9 @@ internal fun RecalcSheet(r: RecalcUi, vm: MainViewModel) {
                             val name = if (m.month.year == LocalDate.now().year) Fmt.monthName(m.month.monthValue) else Fmt.month(m.month.year, m.month.monthValue)
                             Txt(name + " · " + tripsText(m.changes.size), size = 14)
                             Spacer(Modifier.height(3.dp))
-                            Txt(change(rough(m, m.per100Before), rough(m, m.per100After), "kWh/100"), size = 13, color = p.muted)
+                            Txt(change(rough(m, m.per100Before), rough(m, m.per100After), Units.distance.use), size = 13, color = p.muted)
                             val (before, after) = costs.getValue(m.month)
-                            Txt(change(Fmt.n(before, 2), Fmt.n(after, 2), "€"), size = 13, color = p.muted)
+                            Txt(changeMoney(before, after), size = 13, color = p.muted)
                         }
                     }
                 }
@@ -73,7 +74,7 @@ internal fun RecalcSheet(r: RecalcUi, vm: MainViewModel) {
                 val sum = r.chosen.map { costs.getValue(it.month) }
                 SheetLine(
                     stringResource(R.string.match_total) + " · " + tripsText(r.chosen.sumOf { it.changes.size }),
-                    change(Fmt.n(sum.sumOf { it.first }, 2), Fmt.n(sum.sumOf { it.second }, 2), "€"),
+                    changeMoney(sum.sumOf { it.first }, sum.sumOf { it.second }),
                 )
             }
         }
@@ -103,4 +104,4 @@ internal fun RecalcSheet(r: RecalcUi, vm: MainViewModel) {
     }
 }
 
-private fun rough(m: TripRecalc.Month, per100: Double?) = Fmt.approx(m.scaled, Fmt.n(per100, 1))
+private fun rough(m: TripRecalc.Month, per100: Double?) = Fmt.approx(m.scaled, Fmt.use(per100))

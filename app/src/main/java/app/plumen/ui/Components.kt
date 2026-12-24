@@ -360,18 +360,22 @@ fun PButton(
     accent: Color? = null,
     /** Tighter, for two side by side with longer words. */
     compact: Boolean = false,
+    /** The one main button of a sheet: also filled lightly in the active colour while [enabled]. */
+    main: Boolean = false,
     onClick: () -> Unit,
 ) {
     val p = P.c
     val interaction = remember { MutableInteractionSource() }
     val shape = RoundedCornerShape(12.dp)
     val color = accent ?: if (enabled) p.text else p.dim
+    val strong = main && enabled
     Row(
         modifier
             .heightIn(min = 48.dp)
-            .plumenBorder(interaction, selected || busy, shape, accent)
+            .plumenBorder(interaction, selected || busy || strong, shape, accent)
             .clip(shape)
             .background(p.surface)
+            .then(if (strong) Modifier.background(p.active.copy(alpha = 0.16f)) else Modifier)
             .clickable(interaction, null, enabled = enabled && !busy, role = Role.Button, onClick = onClick)
             .padding(horizontal = if (compact) 8.dp else 14.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -381,7 +385,7 @@ fun PButton(
             DotSpinner(20.dp, p.gold)
             Spacer(Modifier.width(8.dp))
         } else if (icon != null) {
-            Icon(icon, null, tint = color, modifier = Modifier.size(if (compact) 16.dp else 18.dp))
+            Icon(icon, null, tint = if (strong) p.active else color, modifier = Modifier.size(if (compact) 16.dp else 18.dp))
             Spacer(Modifier.width(if (compact) 6.dp else 8.dp))
         }
         Txt(text, size = if (compact) 13 else 14, weight = FontWeight.SemiBold, color = color, maxLines = 1)
@@ -652,7 +656,7 @@ fun TileGrid(vararg tiles: @Composable (Modifier) -> Unit) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun Sheet(title: String, onDismiss: () -> Unit, scroll: androidx.compose.foundation.ScrollState = rememberScrollState(), action: (@Composable () -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
+fun Sheet(title: String, onDismiss: () -> Unit, scroll: androidx.compose.foundation.ScrollState = rememberScrollState(), action: (@Composable () -> Unit)? = null, icon: ImageVector? = null, content: @Composable ColumnScope.() -> Unit) {
     val p = P.c
     val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     ModalBottomSheet(
@@ -668,10 +672,14 @@ fun Sheet(title: String, onDismiss: () -> Unit, scroll: androidx.compose.foundat
                 .padding(bottom = 24.dp)
                 .navigationBarsPadding(),
         ) {
-            if (action == null) Txt(title, size = 20, weight = FontWeight.SemiBold)
+            if (action == null && icon == null) Txt(title, size = 20, weight = FontWeight.SemiBold)
             else Row(verticalAlignment = Alignment.CenterVertically) {
+                if (icon != null) {
+                    Icon(icon, null, tint = p.active, modifier = Modifier.size(22.dp))
+                    Spacer(Modifier.width(10.dp))
+                }
                 Txt(title, size = 20, weight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                action()
+                action?.invoke()
             }
             Spacer(Modifier.height(14.dp))
             content()

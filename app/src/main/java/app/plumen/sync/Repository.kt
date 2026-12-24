@@ -35,6 +35,7 @@ import app.plumen.domain.RawKind
 import app.plumen.domain.RawStore
 import app.plumen.domain.Stats
 import app.plumen.domain.StatusParser
+import app.plumen.domain.BatteryHealth
 import app.plumen.domain.SocLog
 import app.plumen.domain.SocPoint
 import app.plumen.domain.TripImporter
@@ -55,6 +56,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.JsonArray
@@ -106,6 +109,8 @@ class Repository(
 
     /** Every answer of the last 7 days, for the cloud data pages. */
     val rawStore = RawStore(java.io.File(ctx.filesDir, "raw")) { Stats.date(it) }
+    /** The charging stations of the countries in use. */
+    val chargerFiles = app.plumen.car.ChargerFiles.open(java.io.File(ctx.filesDir, "chargers"))
     /** Never lets a full disk stop the real work. */
     private fun keepRaw(kind: RawKind, vid: String, answer: JsonElement, now: Long): Boolean =
         runCatching { rawStore.add(kind, vid, answer, now) }.getOrDefault(false)
@@ -127,6 +132,9 @@ class Repository(
     private val _usable = MutableStateFlow<ChargeCalc.Usable?>(null)
     /** What the battery really holds, from the last readings; null before there are enough of them. */
     val usable: StateFlow<ChargeCalc.Usable?> = _usable.asStateFlow()
+    private val _health = MutableStateFlow<BatteryHealth?>(null)
+    /** The last battery health (SOH) the car reported. */
+    val health: StateFlow<BatteryHealth?> = _health.asStateFlow()
 
     /** Usable battery size: the value the user typed in, otherwise the measured one, otherwise the nominal size the car reports. */
     val capacityKwh: Double? get() = settings.value.batteryKwh.takeIf { it > 0 } ?: _usable.value?.kwh?.takeIf { !demo } ?: _status.value?.energyCapacityKwh
@@ -216,7 +224,7 @@ class Repository(
     /** The car's readings during [c]: from the log of the last days, otherwise the points of its curve. */
     private suspend fun readings(c: Charge): List<SocPoint> {
         val end = c.endTs ?: Long.MAX_VALUE
-        val log = SocLog.decode(kv("${SocLog.KEY}:${c.vehicleId}")).sortedBy { it.ts }
+        val log = socLog(c.vehicleId)
         if (log.isNotEmpty() && log.first().ts <= c.startTs) log.filter { it.ts in c.startTs..end }.takeIf { it.size > 1 }?.let { return it }
         return chargeSamples(c).map { SocPoint(it.first, it.second) }
     }
@@ -375,7 +383,7 @@ class Repository(
         val charges = db.charges().since(vehicleId, now - 8 * 86400).filter { it.source != null && !ChargeCalc.onlyEvcc(it) }
         if (charges.isEmpty()) return@withLock
         val trips = db.trips().since(vehicleId, charges.minOf { it.startTs } - 2 * 86400)
-        val log = SocLog.decode(kv("${SocLog.KEY}:$vehicleId"))
+        val log = socLog()
         charges.forEach { c -> ChargeCalc.fit(c, trips, log).takeIf { it != c }?.let { db.charges().update(it); moveSamples(c, it) } }
     }
 
@@ -414,7 +422,7 @@ class Repository(
         // Older versions kept only the last answer of each kind here.
         listOf("raw:status:", "raw:maintenance:", "raw:alerts:").forEach { k -> db.kv().startingWith(k).forEach { db.kv().delete(it.key) } }
         retireDepartures()
-        loadMissing(); loadAlertsUnread(); loadHold(); loadFault(); loadUsable(); chargesSince()
+        loadMissing(); loadAlertsUnread(); loadHold(); loadFault(); loadUsable(); loadHealth(); chargesSince()
         _loginState.value = auth.state
         kv("weather")?.let { _weather.value = runCatching { AppJson.decodeFromString(WeatherNow.serializer(), it) }.getOrNull() }
     }
@@ -460,7 +468,7 @@ class Repository(
     suspend fun selectVehicle(id: String) {
         settings.update { it.copy(selectedVehicleId = id) }
         _status.value = kv("status:$id")?.let { runCatching { AppJson.decodeFromString(VehicleStatus.serializer(), it) }.getOrNull() }
-        loadMissing(); loadAlertsUnread(); loadHold(); loadUsable()
+        loadMissing(); loadAlertsUnread(); loadHold(); loadUsable(); loadHealth()
         _maintenance.value = kv("maintenance:$id")?.let { runCatching { AppJson.decodeFromString(Maintenance.serializer(), it) }.getOrNull() }
     }
 
@@ -487,6 +495,7 @@ class Repository(
             if (new.energyCapacityKwh != null) putKv("kwh_corrected:$vehicleId", new.kwhCorrected.toString())
             _lastError.value = null
             runCatching { recordSoc(new, raw, now) }
+            runCatching { recordHealth(new) }
             trackCharging(prev, new, now)
             if (prev?.inUse == true && !new.inUse) putKv("park_at:$vehicleId", now.toString())
             runCatching { rightsIfStale() }
@@ -542,7 +551,7 @@ class Repository(
             if (s.latitude != null && s.longitude != null) "%.4f, %.4f".format(java.util.Locale.ROOT, s.latitude, s.longitude) else null)
         // Implausible values of the battery health are not shown (see StatusParser.soh).
         val health = StatusParser.batteryLoad(raw)?.healthPct
-        if (changed && health != null && health !in 50.0..110.0) AppLog.add(LogEvent.HEALTH_DROPPED, "${health.toInt()} %", s.soh?.let { "→ ${it.toInt()} %" })
+        if (changed && health != null && health !in BatteryHealth.VALID) AppLog.add(LogEvent.HEALTH_DROPPED, "${health.toInt()} %", s.soh?.let { "→ ${it.toInt()} %" })
     }
 
     private fun logDone(r: ImportResult?) {
@@ -561,7 +570,35 @@ class Repository(
         runCatching { putKv(key, app.plumen.domain.SyncDays.mark(kv(key), Stats.date(System.currentTimeMillis() / 1000), ok)) }
     }
 
-    /** Keeps the battery level of each reading (only on the phone, 7 days) for [estimateTrips]. */
+    /** The battery levels the app calculates with, oldest first. */
+    private suspend fun socLog(id: String = vehicleId, now: Long = System.currentTimeMillis() / 1000): List<SocPoint> =
+        SocLog.recent(SocLog.decode(kv("${SocLog.KEY}:$id")), now)
+
+    /** Keeps the last battery health the car reported; an answer without one changes nothing. */
+    private suspend fun recordHealth(s: VehicleStatus) {
+        val h = BatteryHealth(s.soh ?: return, s.updatedAt ?: s.fetchedAt ?: return)
+        _health.value = h
+        putKv("health:$vehicleId", h.encode())
+    }
+
+    /** The kept battery health. Once, it is looked for in what was stored before the app kept it. */
+    private suspend fun loadHealth() {
+        val id = vehicleId
+        if (id.isEmpty()) { _health.value = null; return }
+        val saved = kv("health:$id")
+        _health.value = if (saved != null) BatteryHealth.decode(saved) else {
+            val found = withContext(Dispatchers.IO) {
+                BatteryHealth.last(
+                    SocLog.decode(kv("${SocLog.KEY}:$id")),
+                    runCatching { rawStore.read(RawKind.STATUS, id, System.currentTimeMillis() / 1000) }.getOrDefault(emptyList()),
+                )
+            }
+            putKv("health:$id", found?.encode().orEmpty())
+            found
+        }
+    }
+
+    /** Keeps the battery level of each reading (only on the phone, 14 days) for [estimateTrips] and problem reports. */
     private suspend fun recordSoc(s: VehicleStatus, raw: JsonElement, now: Long) {
         val soc = s.soc ?: return
         // Only with the car's own time: the fetch time of an old reading would place it wrongly.
@@ -570,7 +607,7 @@ class Repository(
         val p = SocPoint(ts, soc, s.charging, s.preconditioning, SocLog.mileageAt(ts, s.odometerKm, s.odometerAt), StatusParser.batteryLoad(raw))
         val log = SocLog.add(SocLog.decode(kv(key)), p, now)
         putKv(key, SocLog.encode(log))
-        ChargeCalc.usable(log, if (s.kwhCorrected) StatusParser.KWH_FACTOR else 1.0, s.energyCapacityKwh)?.let {
+        ChargeCalc.usable(SocLog.recent(log, now), if (s.kwhCorrected) StatusParser.KWH_FACTOR else 1.0, s.energyCapacityKwh)?.let {
             _usable.value = it
             putKv("usable:$vehicleId", "${it.kwh};${it.at};${it.leftKwh};${it.level}")
         }
@@ -584,10 +621,10 @@ class Repository(
     suspend fun estimateTrips(now: Long = System.currentTimeMillis() / 1000) {
         if (demo || vehicleId.isEmpty()) return
         if (_status.value?.powertrain != app.plumen.domain.Powertrain.ELECTRIC) return
-        val log = SocLog.decode(kv("${SocLog.KEY}:$vehicleId")).takeIf { it.isNotEmpty() } ?: return
+        val log = socLog(now = now).takeIf { it.isNotEmpty() } ?: return
         val cap = capacityKwh
         // One day more than the log reaches back, so a chain is never cut at its start.
-        val trips = db.trips().since(vehicleId, minOf(now - SocLog.KEEP_SEC, log.first().ts) - 86400)
+        val trips = db.trips().since(vehicleId, minOf(now - SocLog.USE_SEC, log.first().ts) - 86400)
         val est = SocLog.estimateAll(log, trips, cap)
         // A trip that may still go on has no level at its end yet.
         // Trips of an older app version keep what was calculated with the nominal battery size.
@@ -950,7 +987,7 @@ class Repository(
             w = w.copy(stopTries = 0, lastStopTry = 0, stoppedAtSoc = null, lateStop = w.lateStop || w.stopTries > ChargeGuard.PAST_TRIES); saveWatch(w)
         }
         val limit = settings.value.chargeLimit
-        val log = SocLog.decode(kv("${SocLog.KEY}:$vehicleId"))
+        val log = socLog(now = now)
         val reported = s.levelAt ?: s.fetchedAt
         val step = ChargeGuard.next(ChargeGuard.Input(
             now = now, reportedAt = reported, soc = s.soc, limit = limit, charging = s.charging, dc = s.dcCharging,

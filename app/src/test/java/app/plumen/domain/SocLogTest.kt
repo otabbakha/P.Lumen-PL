@@ -180,7 +180,7 @@ class SocLogTest {
         assertTrue(SocLog.estimateAll(listOf(SocPoint(9_000, 77.0), SocPoint(12_500, 77.0)), listOf(t), cap).isEmpty())
     }
 
-    @Test fun logKeepsSevenDaysAndNeverRunsBackwards() {
+    @Test fun logNeverRunsBackwards() {
         val now = 2_000_000L
         var log = emptyList<SocPoint>()
         log = SocLog.add(log, SocPoint(now - 20, 82.0), now)
@@ -209,6 +209,20 @@ class SocLogTest {
         // An older log (e.g. from a backup) without the readings around the trip.
         assertTrue(SocLog.estimateAll(listOf(SocPoint(1_000, 90.0)), listOf(old), cap).isEmpty())
         assertTrue(SocLog.estimateAll(emptyList(), listOf(old), cap).isEmpty())
+    }
+
+    /** Kept for 14 days for reports, but calculated with the 7 days as before. */
+    @Test fun olderReadingsAreOnlyForTheReport() {
+        val day = 86_400L
+        val now = 100 * day
+        var log = emptyList<SocPoint>()
+        for (d in 20 downTo 0) log = SocLog.add(log, SocPoint(now - d * day, 50.0 + d), now - d * day)
+        assertEquals(now - 15 * day, log.first().ts)
+        assertEquals(now - 8 * day, SocLog.recent(log, now).first().ts)
+        assertEquals(9, SocLog.recent(log, now).size)
+        val lines = SocLog.all(log, now) { "t$it" }
+        assertEquals(15, lines.size)
+        assertEquals("t$now · level 50.0 % · residual – Wh · capacity – Wh · health – % · energy time –", lines.first())
     }
 
     @Test fun parkedForWeeksKeepsTheLastReading() {

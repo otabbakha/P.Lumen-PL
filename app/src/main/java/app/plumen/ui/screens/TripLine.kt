@@ -34,6 +34,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.plumen.R
+import app.plumen.data.Units
 import app.plumen.db.Trip
 import app.plumen.db.TripCategory
 import app.plumen.domain.DayPlan
@@ -74,7 +75,7 @@ internal fun TripLine(g: TripGroup, places: List<MyPlace>, history: List<Trip>, 
     val chain = g.count > 1
     // On a very short trip the consumption says nothing.
     val cons = if (g.distanceKm < 2) null
-        else g.kwhPer100?.let { Fmt.approx(g.kwhEstimated, Fmt.n(it, 1) + " kWh/100") } ?: g.lPer100?.let { Fmt.n(it, 1) + " L/100" }
+        else g.kwhPer100?.let { Fmt.approx(g.kwhEstimated, Fmt.useUnit(it)) } ?: g.lPer100?.let { Fmt.n(it, 1) + " " + Fmt.fuelUse }
     val vs = remember(g, history) { Stats.vsUsual(g, history) }?.takeIf { !it.usual }
     Row(modifier.fillMaxWidth().padding(vertical = 11.dp, horizontal = 2.dp)) {
         Column(Modifier.weight(1f)) {
@@ -97,15 +98,15 @@ internal fun TripLine(g: TripGroup, places: List<MyPlace>, history: List<Trip>, 
         Spacer(Modifier.width(10.dp))
         Column(Modifier.widthIn(max = 136.dp), horizontalAlignment = Alignment.End) {
             Row {
-                Txt(Fmt.n(g.distanceKm, 1), size = 19, weight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.alignByBaseline())
-                Txt(" km", size = 12, color = p.muted, maxLines = 1, modifier = Modifier.alignByBaseline())
+                Txt(Fmt.dist(g.distanceKm, 1), size = 19, weight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.alignByBaseline())
+                Txt(" " + Units.distance.short, size = 12, color = p.muted, maxLines = 1, modifier = Modifier.alignByBaseline())
             }
             if (cons != null) {
                 val color = if (vs?.less == true) p.green else p.red
                 Text(
                     buildAnnotatedString {
                         append(cons)
-                        if (vs != null) withStyle(SpanStyle(color)) { append(" ·\u00a0" + Fmt.signedPct(vs.pct).replace(' ', '\u00a0')) }
+                        if (vs != null) withStyle(SpanStyle(color)) { append(" ·\u00a0" + Fmt.signedPct(if (g.kwhPer100 != null) Units.usePct(vs.pct) else vs.pct).replace(' ', '\u00a0')) }
                     },
                     color = p.muted, fontSize = 12.sp, lineHeight = 17.sp, textAlign = TextAlign.End,
                 )

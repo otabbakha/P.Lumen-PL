@@ -86,7 +86,7 @@ import java.io.File
 
 /** Version of the terms the user accepts in the setup; raise it when the terms change. */
 // 5 was already used by 0.3.2-beta.36, so the next change was 6 (map services). 7: problem reports by email. 8: map by OpenFreeMap.
-const val TERMS_VERSION = 8
+const val TERMS_VERSION = 10
 
 private enum class Step { SPLASH, WELCOME, CAR, LOGO, TERMS, ACCOUNT, PICTURE, CHARGING, DONE }
 
@@ -234,7 +234,7 @@ private fun Welcome(vm: MainViewModel, onStart: () -> Unit) {
         Spacer(Modifier.height(8.dp))
         PButton(stringResource(R.string.setup_demo), Modifier.fillMaxWidth()) {
             vm.setDemo(true)
-            vm.update { it.copy(setupDone = true) }
+            vm.update { it.copy(setupDone = true, unitsChosen = true) }
         }
     }
 }
@@ -257,6 +257,7 @@ private fun CarStep(vm: MainViewModel) {
     }
     Spacer(Modifier.height(12.dp))
     Card(padding = 8.dp) { CountryPicker(vm) }
+    UnitsCard(vm)
     Spacer(Modifier.height(20.dp))
     SectionLabel(stringResource(R.string.setup_drive))
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -392,7 +393,7 @@ private fun TermLine(icon: ImageVector, text: String) {
 /**
  * Full terms of use and privacy policy (English, bundled with the app). [startAt]: opened from the
  * update notice; starts at the block with these first words. From [SERVICES], lines starting with
- * "+ " (new with terms 8) get a gold dot.
+ * "+ " (new with terms 8 or 9) get a gold dot.
  */
 @Composable
 fun LegalSheet(startAt: String? = null, onDismiss: () -> Unit) {
@@ -441,6 +442,8 @@ internal const val SERVICES = "Services the app contacts"
 
 /** What is new since the version somebody [accepted], one text each. */
 internal fun termsNews(accepted: Int): List<Int> = listOfNotNull(
+    R.string.terms_update_report_days.takeIf { accepted < 10 },
+    R.string.terms_update_chargers.takeIf { accepted < 9 },
     R.string.terms_update_map.takeIf { accepted < 8 },
     R.string.terms_update_body.takeIf { accepted < 6 },
     R.string.terms_update_reports.takeIf { accepted < 7 },
@@ -575,7 +578,7 @@ private fun ChargingStep(vm: MainViewModel) {
     Field(price, { v ->
         price = v
         v.trim().replace(',', '.').toDoubleOrNull()?.takeIf { it >= 0 }?.let { d -> vm.update { it.copy(electricityPrice = d) } }
-    }, stringResource(R.string.price_electricity), number = true)
+    }, stringResource(R.string.price_electricity, Fmt.priceUnit()), number = true)
     Spacer(Modifier.height(6.dp))
     Txt(stringResource(R.string.setup_price_note), size = 12, color = p.dim)
 }
@@ -607,7 +610,7 @@ private fun Done(vm: MainViewModel) {
         }
         Spacer(Modifier.weight(1.4f))
         PButton(stringResource(R.string.setup_open), Modifier.fillMaxWidth(), selected = true) {
-            vm.update { it.copy(setupDone = true) }
+            vm.update { it.copy(setupDone = true, unitsChosen = true) }
             if (login == LoginState.OK) vm.refresh(app.plumen.core.LogText.OPENED)
         }
     }

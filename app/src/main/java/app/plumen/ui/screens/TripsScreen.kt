@@ -249,7 +249,7 @@ private fun AllTripsSheet(months: Map<YearMonth, List<TripGroup>>, context: Trip
 private fun facts(groups: List<TripGroup>, st: app.plumen.domain.PeriodStats): String = listOfNotNull(
     tripsText(groups.size),
     consumption(st).takeIf { it.first != "–" }?.let { it.first + " " + it.second },
-    Fmt.euro(st.cost).takeIf { st.hasCost },
+    Fmt.money(st.cost).takeIf { st.hasCost },
 ).joinToString(" · ")
 
 /** The weeks of one month. */
@@ -342,7 +342,7 @@ private fun DayBars(groups: List<TripGroup>, context: TripsContext) {
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Column(Modifier.height(88.dp), verticalArrangement = Arrangement.Bottom, horizontalAlignment = Alignment.CenterHorizontally) {
-                    if (b.km > 0) Txt(Fmt.n(b.km), size = 11, color = if (on) p.text else p.muted, weight = if (on) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1, modifier = Modifier.padding(bottom = 5.dp))
+                    if (b.km > 0) Txt(Fmt.dist(b.km), size = 11, color = if (on) p.text else p.muted, weight = if (on) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1, modifier = Modifier.padding(bottom = 5.dp))
                     Box(
                         Modifier.fillMaxWidth().height(62.dp * h).drawWithContent {
                             val r = androidx.compose.ui.geometry.CornerRadius(4.dp.toPx())
@@ -378,13 +378,14 @@ private fun DayBars(groups: List<TripGroup>, context: TripsContext) {
 @Composable
 private fun DayFacts(count: Int, st: app.plumen.domain.PeriodStats) {
     val (use, unit) = consumption(st)
-    val cost = if (count > 0 && st.hasCost) Fmt.n(st.cost, 2) else null
+    val known = st.cost.takeIf { count > 0 && st.hasCost }
+    val (cost, costUnit) = Fmt.moneyParts(known)
     val trips = if (count == 0) stringResource(R.string.no_trips_month) else tripsText(count)
     val costLabel = stringResource(R.string.cost)
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         DayFact(Ic.trips, count.toString(), null, tripsLabel(count), trips, Modifier.weight(1f))
         DayFact(Ic.average, use, null, unit, "$use $unit", Modifier.weight(1f))
-        DayFact(Ic.euro, cost ?: "–", "€".takeIf { cost != null }, costLabel, costLabel + " " + (cost?.let { "$it €" } ?: "–"), Modifier.weight(1f))
+        DayFact(Ic.money, cost, costUnit, costLabel, costLabel + " " + Fmt.money(known), Modifier.weight(1f))
     }
 }
 
@@ -468,12 +469,12 @@ private fun WeekNumbers(st: app.plumen.domain.PeriodStats, trips: Int) {
         androidx.compose.foundation.layout.BoxWithConstraints(Modifier.weight(0.85f).padding(horizontal = 6.dp)) {
             // A long number gets smaller, so that it always fits.
             val scale = androidx.compose.ui.platform.LocalDensity.current.fontScale
-            val km = Fmt.n(st.distanceKm)
+            val km = Fmt.dist(st.distanceKm)
             val size = minOf(40f, (maxWidth.value / scale - 28f) / roughWidth(km)).toInt().coerceAtLeast(12)
             Column {
                 Row {
                     Txt(km, size = size, weight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.alignByBaseline())
-                    Txt(" km", size = 15, color = p.muted, maxLines = 1, modifier = Modifier.alignByBaseline())
+                    Txt(" " + app.plumen.data.Units.distance.short, size = 15, color = p.muted, maxLines = 1, modifier = Modifier.alignByBaseline())
                 }
                 Txt(stringResource(R.string.this_week), size = 12, color = p.muted, maxLines = 1)
             }
@@ -484,7 +485,7 @@ private fun WeekNumbers(st: app.plumen.domain.PeriodStats, trips: Int) {
             Box(Modifier.fillMaxWidth().padding(start = 26.dp).height(1.dp).background(line))
             WeekValue(Ic.average, use, unit)
             Box(Modifier.fillMaxWidth().padding(start = 26.dp).height(1.dp).background(line))
-            WeekValue(Ic.euro, if (st.hasCost) Fmt.euro(st.cost) else "–", stringResource(R.string.cost))
+            WeekValue(Ic.money, if (st.hasCost) Fmt.money(st.cost) else "–", stringResource(R.string.cost))
         }
     }
 }

@@ -1,6 +1,7 @@
 package app.plumen.ui
 
 import android.text.format.DateUtils
+import app.plumen.data.Units
 import app.plumen.domain.Stats
 import java.time.Instant
 import java.time.LocalDate
@@ -18,13 +19,35 @@ object Fmt {
     private val loc: Locale get() = Locale.getDefault()
 
     fun n(v: Double?, digits: Int = 0): String = v?.let { String.format(loc, "%,.${digits}f", it) } ?: "–"
-    fun km(v: Double?, digits: Int = 0) = if (v == null) "–" else n(v, digits) + " km"
+    /** Kilometres in the chosen unit: "12.4 km", "7.7 mi"; [dist] is the number alone. */
+    fun km(v: Double?, digits: Int = 0) = if (v == null) "–" else dist(v, digits) + " " + Units.distance.short
+    fun dist(km: Double?, digits: Int = 0) = n(km?.let { Units.dist(it) }, digits)
+    fun speed(kmh: Double?) = if (kmh == null) "–" else dist(kmh) + " " + Units.distance.speed
+    /** Consumption from kWh/100 km: "16.8", "3.7" with miles; [useUnit] adds the short unit. */
+    fun use(per100: Double?) = n(per100?.let { Units.use(it) }, 1)
+    fun useUnit(per100: Double?) = use(per100) + " " + Units.distance.use
+    /** Fuel stays per 100 km, also with miles; there the unit says so in full. */
+    val fuelUse get() = if (Units.miles) "L/100 km" else "L/100"
     /** Coordinates as maps show them: "48.1374, 11.5755" (always with a point). */
     fun coords(lat: Double, lon: Double) = String.format(Locale.US, "%.4f, %.4f", lat, lon)
     fun pct(v: Double?) = if (v == null) "–" else n(v) + " %"
     fun kwh(v: Double?, digits: Int = 1) = if (v == null) "–" else n(v, digits) + " kWh"
     fun litres(v: Double?, digits: Int = 1) = if (v == null) "–" else n(v, digits) + " L"
-    fun euro(v: Double?, digits: Int = 2) = if (v == null) "–" else n(v, digits) + " €"
+    /** An amount in the chosen currency: "23.90 €", "£23.90". */
+    fun money(v: Double?, digits: Int = 2): String {
+        if (v == null) return "–"
+        val c = Units.currency
+        return if (!c.inFront) n(v, digits) + " " + c.symbol else (if (v < 0) "−" else "") + c.symbol + n(abs(v), digits)
+    }
+    /** An amount whose unit stands small behind it; null when the symbol is already in front. */
+    fun moneyParts(v: Double?): Pair<String, String?> =
+        if (v == null) "–" to null else if (Units.currency.inFront) money(v) to null else n(v, 2) to Units.currency.symbol
+    /** A price: "0.25 €/kWh", "£0.25/kWh". */
+    fun price(v: Double?, per: String = "kWh") = if (v == null) "–" else money(v) + "/" + per
+    /** Its unit alone: "€/kWh". */
+    fun priceUnit(per: String = "kWh") = Units.currency.symbol + "/" + per
+    /** The price of a kWh in hundredths: "24.5 ct/kWh", "24.5 p/kWh". */
+    fun cents(v: Double?) = if (v == null) "–" else n(v * 100, 1) + " " + Units.currency.cent + "/kWh"
     fun signedPct(v: Double?) = if (v == null) "–" else (if (v >= 0) "+" else "−") + n(abs(v)) + " %"
 
     fun time(ts: Long?): String = ts?.let {
@@ -33,6 +56,14 @@ object Fmt {
 
     fun date(d: LocalDate): String = d.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(loc))
     fun shortDate(d: LocalDate): String = d.format(DateTimeFormatter.ofPattern(when (loc.language) { "de" -> "d.M."; "fr" -> "d MMM"; else -> "MMM d" }, loc))
+    /** One day, with the year only when it is another one: "24 Dec", "24. Dez.", "24 déc.". */
+    fun day(d: LocalDate, today: LocalDate = LocalDate.now(Stats.zone)): String =
+        d.format(DateTimeFormatter.ofPattern((if (loc.language == "de") "d. MMM" else "d MMM") + if (d.year == today.year) "" else " yyyy", loc))
+    /** Size of stored data: "489 KB", "3.1 MB". */
+    fun size(bytes: Long): String {
+        val (k, m) = if (loc.language == "fr") "Ko" to "Mo" else "KB" to "MB"
+        return if (bytes < 999_500) n((bytes / 1000.0).coerceAtLeast(if (bytes > 0) 1.0 else 0.0)) + "\u00a0" + k else n(bytes / 1e6, 1) + "\u00a0" + m
+    }
     /** Days of one month: "21–27 Dec", "21.–27.12."; a single one like "21 Dec". */
     fun days(from: LocalDate, to: LocalDate): String {
         val de = loc.language == "de"

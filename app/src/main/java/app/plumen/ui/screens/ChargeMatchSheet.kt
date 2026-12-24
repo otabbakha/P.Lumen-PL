@@ -66,10 +66,10 @@ internal fun MatchSheet(m: MatchUi, vm: MainViewModel) {
                                     else if (r.before.priceManual) Mark(stringResource(R.string.match_own_price))
                                 }
                                 Spacer(Modifier.height(3.dp))
-                                if (r.before == null) Txt(Fmt.kwh(after.kwh) + " · " + Fmt.euro(after.cost), size = 13, color = p.muted)
+                                if (r.before == null) Txt(Fmt.kwh(after.kwh) + " · " + Fmt.money(after.cost), size = 13, color = p.muted)
                                 else {
                                     Txt(change(Fmt.n(r.before.kwh, 1), Fmt.n(after.kwh, 1), "kWh"), size = 13, color = p.muted)
-                                    val cost = change(Fmt.n(r.before.cost, 2), Fmt.n(after.cost, 2), "€")
+                                    val cost = changeMoney(r.before.cost, after.cost)
                                     Txt(if (after.priceManual) stringResource(R.string.match_price_stays, cost) else cost, size = 13, color = p.muted)
                                     r.doubt?.let { Txt(stringResource(if (it == ChargeMatch.Doubt.PART) R.string.match_part else R.string.match_more), size = 13, color = p.yellow) }
                                 }
@@ -83,7 +83,7 @@ internal fun MatchSheet(m: MatchUi, vm: MainViewModel) {
                             ) {
                                 Tick(chosen)
                                 Spacer(Modifier.width(10.dp))
-                                Txt(stringResource(R.string.match_use_evcc, Fmt.euro(r.evccPrice.cost)), size = 13, color = p.muted, modifier = Modifier.weight(1f))
+                                Txt(stringResource(R.string.match_use_evcc, Fmt.money(r.evccPrice.cost)), size = 13, color = p.muted, modifier = Modifier.weight(1f))
                             }
                         }
                     }
@@ -93,7 +93,7 @@ internal fun MatchSheet(m: MatchUi, vm: MainViewModel) {
                 fun sum(of: (Pair<Charge?, Charge>) -> Double?) = changes.sumOf { of(it) ?: 0.0 }
                 SheetLine(
                     stringResource(R.string.match_total),
-                    change(Fmt.n(sum { it.first?.kwh }, 1), Fmt.n(sum { it.second.kwh }, 1), "kWh") + " · " + change(Fmt.n(sum { it.first?.cost }, 2), Fmt.n(sum { it.second.cost }, 2), "€"),
+                    change(Fmt.n(sum { it.first?.kwh }, 1), Fmt.n(sum { it.second.kwh }, 1), "kWh") + " · " + changeMoney(sum { it.first?.cost }, sum { it.second.cost }),
                 )
             }
         }
@@ -122,6 +122,12 @@ internal fun MatchSheet(m: MatchUi, vm: MainViewModel) {
             PButton(stringResource(R.string.match_apply), Modifier.weight(1f), selected = changes.isNotEmpty(), enabled = changes.isNotEmpty() && !m.busy, busy = plan != null && m.busy) { vm.confirmMatch() }
         }
     }
+}
+
+internal fun changeMoney(before: Double?, after: Double?): String {
+    val (a, unit) = Fmt.moneyParts(before)
+    val (b, unitAfter) = Fmt.moneyParts(after)
+    return change(a, b, unit ?: unitAfter ?: "").trimEnd()
 }
 
 internal fun change(before: String, after: String, unit: String) = if (before == after) "$after $unit" else "$before → $after $unit"

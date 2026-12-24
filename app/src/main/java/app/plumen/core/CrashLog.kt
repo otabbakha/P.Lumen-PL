@@ -7,13 +7,15 @@ import java.io.PrintWriter
 import java.io.StringWriter
 
 /**
- * Keeps the last crash on the device for 7 days (never sent anywhere). The app log shows it.
+ * Keeps the last crash on the device for 14 days (never sent anywhere). The app log shows it.
  */
 object CrashLog {
     private fun file(ctx: Context) = File(ctx.filesDir, "last_crash.txt")
 
     fun install(ctx: Context) {
         val app = ctx.applicationContext
+        // An old one goes, even when nobody looks at the log.
+        runCatching { read(app) }
         val previous = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, e ->
             runCatching {

@@ -6,6 +6,8 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.addPathNodes
 import androidx.compose.ui.unit.dp
+import app.plumen.data.Currency
+import app.plumen.data.Units
 
 /** Mono line-art icons (24×24, 2 px stroke), tinted at the call site. No emoji anywhere. */
 object Ic {
@@ -71,11 +73,21 @@ object Ic {
     val plug = line("plug", "M9 2v6M15 2v6", "M6 8h12v4a6 6 0 0 1-12 0z", "M12 18v4")
     val fuel = line("fuel", "M4 21V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v16", "M3 21h12", "M14 9h2a2 2 0 0 1 2 2v5a2 2 0 0 0 4 0V8l-3-3", "M7 8h4")
     val battery = line("battery", "M7 6h10a6 6 0 0 1 0 12H7a6 6 0 0 1 0-12z", "M7 10.5h4a1.5 1.5 0 0 1 0 3H7a1.5 1.5 0 0 1 0-3z") // thick pill like One UI 8, no nub
+    val batteryHeart = line("batteryHeart", "M4 7h13a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2z", "M22 10.5v3", "M10.5 15.2s-3-1.8-3-3.9a1.5 1.5 0 0 1 3-.6 1.5 1.5 0 0 1 3 .6c0 2.1-3 3.9-3 3.9z")
+    val storage = line("storage", "M4 6c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3z", "M4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6", "M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3")
+    val globe = line("globe", circle(12f, 12f, 9f), "M3 12h18", "M12 3c2.5 2.5 3.8 5.5 3.8 9s-1.3 6.5-3.8 9c-2.5-2.5-3.8-5.5-3.8-9S9.5 5.5 12 3z")
+    val send = line("send", "M22 2L11 13", "M22 2l-7 20-4-9-9-4z")
+    val eye = line("eye", "M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z", circle(12f, 12f, 3f))
+    val zip = line("zip", "M6 2h9l5 5v15H6z", "M14 2v6h6", "M10 6h2M10 9h2M10 12h2", "M10 15h2v3h-2z")
     val link = line("link", "M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1", "M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1")
     val remote = line("remote", "M5 12a7 7 0 0 1 14 0", "M8.5 12a3.5 3.5 0 0 1 7 0", "M12 12v9")
     val cloud = line("cloud", "M7 18h10a4 4 0 0 0 .5-8A6 6 0 0 0 6 9a4.5 4.5 0 0 0 1 9z")
     val image = line("image", "M3 5h18v14H3z", circle(8.5f, 9.5f, 1.5f), "M21 15l-5-5L5 19")
     val euro = line("euro", "M18 7a7 7 0 1 0 0 10", "M4 10h10M4 14h10")
+    val pound = line("pound", "M16 6.5A4 4 0 0 0 9 9v11", "M6 20h12", "M6 13h8")
+    /** The sign of the chosen currency. */
+    val money get() = moneyIcon(Units.currency)
+    fun moneyIcon(c: Currency) = when (c) { Currency.EUR -> euro; Currency.GBP -> pound }
     /** Average (a circle with a slash). */
     val average = line("average", circle(12f, 12f, 7f), "M5 19L19 5")
     val bell = line("bell", "M6 16V11a6 6 0 0 1 12 0v5l2 2H4z", "M10 21h4")

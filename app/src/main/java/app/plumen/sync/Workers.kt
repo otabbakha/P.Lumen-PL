@@ -27,6 +27,9 @@ class PollWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, 
         // Reads the status; plugged in, it also guards the charge limit and wakes a silent car.
         Scheduler.chargeWatchNext(applicationContext, repo.chargeWatchTick())
         if (!repo.demo) try { repo.remote.keepAlive() } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { /* the next run tries again */ }
+        val s = repo.status.value
+        val at = s?.latitude?.let { la -> s.longitude?.let { lo -> la to lo } }
+        if (!repo.demo && at != null && s.powertrain != app.plumen.domain.Powertrain.COMBUSTION) repo.chargerFiles.keep(at.first, at.second)
         return Result.success()
     }
 }

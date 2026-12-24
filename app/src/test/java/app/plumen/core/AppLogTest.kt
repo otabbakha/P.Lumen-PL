@@ -14,15 +14,15 @@ class AppLogTest {
     private val day = 86_400_000L
     private val t0 = 20_000 * day + 1000
 
-    @Test fun `newest first, seven days, no secrets`() {
+    @Test fun `newest first, fourteen days, no secrets`() {
         val s = LogStore(tmp.root) { ZoneOffset.UTC }
         s.add(LogEntry(t0, LogEvent.FETCH_START, listOf(LogText.OPENED.arg)))
         s.add(LogEntry(t0 + 1, LogEvent.CRASH, listOf("X", "line 1\nline 2 pin=1234")))
         assertEquals(listOf(LogEvent.CRASH, LogEvent.FETCH_START), s.read(t0).map { it.event })
         assertEquals("line 1\nline 2 pin=<removed>", s.read(t0).first().args[1])
-        assertEquals(2, s.read(t0 + 6 * day).size)
-        assertTrue(s.read(t0 + 7 * day).isEmpty())
-        s.add(LogEntry(t0 + 7 * day, LogEvent.FETCH_DONE, emptyList()))
+        assertEquals(2, s.read(t0 + 13 * day).size)
+        assertTrue(s.read(t0 + 14 * day).isEmpty())
+        s.add(LogEntry(t0 + 14 * day, LogEvent.FETCH_DONE, emptyList()))
         assertEquals(1, tmp.root.listFiles()!!.size)
     }
 
