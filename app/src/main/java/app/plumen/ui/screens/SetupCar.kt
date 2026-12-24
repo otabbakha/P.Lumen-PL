@@ -252,7 +252,7 @@ internal fun CableStep(s: AppSettings, onChange: ((AppSettings) -> AppSettings) 
                     }
                 }
             }
-            if (points.isNotEmpty() && !plugged) AdjustButton(stringResource(R.string.st_adjust)) { adjust = true }
+            if (points.isNotEmpty()) AdjustButton(stringResource(R.string.st_adjust)) { adjust = true }
         }
         Spacer(Modifier.height(16.dp))
         Explain(stringResource(R.string.st_cable_what), stringResource(R.string.st_cable_why))

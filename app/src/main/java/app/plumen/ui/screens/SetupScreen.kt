@@ -395,7 +395,7 @@ private fun FlowBox(text: String, icon: ImageVector?, on: Boolean, modifier: Mod
     val a by animateFloatAsState(if (on) 1f else 0f, tween(250), label = "flow")
     val line = androidx.compose.ui.graphics.lerp(p.border, p.active, a)
     val ink = androidx.compose.ui.graphics.lerp(p.muted, p.text, a)
-    Column(modifier.height(80.dp).clip(shape).border(1.5.dp, line, shape).padding(6.dp), Arrangement.Center, Alignment.CenterHorizontally) {
+    Column(modifier.height(90.dp).clip(shape).border(1.5.dp, line, shape).padding(6.dp), Arrangement.Center, Alignment.CenterHorizontally) {
         if (icon == null) Icon(painterResource(R.drawable.logo_mark), null, tint = ink, modifier = Modifier.size(18.dp)) else Icon(icon, null, tint = ink, modifier = Modifier.size(18.dp))
         Spacer(Modifier.height(5.dp))
         Txt(text, size = 12, color = ink, align = TextAlign.Center, maxLines = 2)

@@ -1162,7 +1162,7 @@
     <string name="st_no">No</string>
     <string name="st_hello">Hello!</string>
     <string name="st_hello_lead">P.Lumen shows your electric car at a glance: battery, charging, trips and costs.</string>
-    <string name="st_hello_what">We set up the app together in six short steps. It takes about two minutes. Every step tells you what it does and why. Signing in is needed. Every step after that you can skip and do later.</string>
+    <string name="st_hello_what">We set up the app together in six short steps. It takes about two minutes. Every step tells you what it does and why. Only signing in is needed. You can skip every step after that and do it later.</string>
     <string name="st_hello_why">Everything you set now makes the app feel like your own car from the very first look.</string>
     <string name="st_agree">I agree to the %1$s and the %2$s.</string>
     <string name="st_agree_terms">terms</string>
