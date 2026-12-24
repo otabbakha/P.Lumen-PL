@@ -1069,6 +1069,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
 
+    /** "Keep it on": no hint about this climate program for a week. Nothing is sent to the car. */
+    fun keepClimateOn(key: String) = viewModelScope.launch(Dispatchers.IO) {
+        repo.keepClimateOn(key)
+        say(R.string.climate_hint_kept)
+    }
+
     fun refreshWeather() = viewModelScope.launch(Dispatchers.IO) { runCatching { repo.refreshWeather(force = true) } }
 
     suspend fun searchPlaces(query: String): List<app.plumen.weather.Place> = withContext(Dispatchers.IO) {

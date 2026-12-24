@@ -31,6 +31,11 @@
     <string name="remote_setup_hint">Die Fernsteuerung ist noch nicht eingerichtet. Zum Einrichten tippen.</string>
     <string name="remote_rejected_hint">Die Fernsteuerung wurde abgelehnt. Bitte mit neuem SMS-Code und deiner PIN neu einrichten.</string>
     <string name="row_location">Standort</string>
+    <string name="climate_hint_title">Etwa %1$s um %2$s Uhr</string>
+    <string name="climate_hint_sub">Dein Klima-Zeitplan ist an. Vielleicht brauchst du ihn nicht.</string>
+    <string name="climate_hint_keep">So lassen</string>
+    <string name="climate_hint_open">Zeitplan öffnen</string>
+    <string name="climate_hint_kept">OK. Der Hinweis kommt 7 Tage lang nicht mehr.</string>
     <string name="row_climate_schedule">Klima-Zeitplan</string>
     <string name="row_charging">Laden</string>
     <string name="row_service">Wartung</string>

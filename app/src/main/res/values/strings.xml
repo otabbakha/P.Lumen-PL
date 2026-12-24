@@ -32,6 +32,11 @@
     <string name="remote_setup_hint">Remote control isn\'t set up yet. Tap to set it up.</string>
     <string name="remote_rejected_hint">Remote control was rejected. Please set it up again with a new SMS code and your PIN.</string>
     <string name="row_location">Location</string>
+    <string name="climate_hint_title">About %1$s at %2$s</string>
+    <string name="climate_hint_sub">Your climate schedule is on. You may not need it.</string>
+    <string name="climate_hint_keep">Keep it on</string>
+    <string name="climate_hint_open">Open schedule</string>
+    <string name="climate_hint_kept">OK. We won\'t mention it again for 7 days.</string>
     <string name="row_climate_schedule">Climate schedule</string>
     <string name="row_charging">Charging</string>
     <string name="row_service">Service</string>
