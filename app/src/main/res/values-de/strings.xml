@@ -80,9 +80,18 @@
     <string name="adblue">AdBlue-Reichweite</string>
     <string name="soh_short">SOH</string>
     <string name="soh_none">Nicht gemeldet</string>
-    <string name="soh_reported">Von deinem Auto gemeldet am %1$s</string>
-    <string name="soh_explain">So viel seiner ursprünglichen Kapazität hat der Akku laut deinem Auto noch.</string>
-    <string name="soh_explain_resistance">Dein Auto leitet diesen Wert aus dem Innenwiderstand des Akkus ab. Er kann von der verbliebenen Kapazität abweichen.</string>
+    <string name="soh_explain">Am %1$s von deinem Auto gemeldet: So viel seiner ursprünglichen Kapazität hat dein Akku noch.</string>
+    <string name="soh_better">Besser als üblich</string>
+    <string name="soh_typical">Etwa wie üblich</string>
+    <string name="soh_below">Unter dem Üblichen</string>
+    <string name="soh_for_age">%1$s für ein Auto, das etwa %2$s alt ist. Üblich sind etwa %3$s.</string>
+    <string name="soh_year">1 Jahr</string>
+    <string name="soh_years">%1$s Jahre</string>
+    <string name="soh_ask_age">Wie alt ist dein Auto? Dann kann dir die App sagen, ob %1$s für sein Alter gut sind.</string>
+    <string name="soh_change_age">Alter ändern</string>
+    <string name="soh_source" formatted="false">Grobe Schätzung. Der übliche Wert ist ein durchschnittlicher Verlust von 2,3 % pro Jahr, laut Geotabs Studie mit 22.700 E-Autos.</string>
+    <string name="soh_source_resistance" formatted="false">Sehr grobe Schätzung, denn der übliche Wert gilt für die Kapazität, nicht für den Widerstand: durchschnittlich 2,3 % Verlust pro Jahr, laut Geotabs Studie mit 22.700 E-Autos.</string>
+    <string name="soh_explain_resistance">Am %1$s von deinem Auto gemeldet. Es leitet den Wert aus dem Innenwiderstand des Akkus ab, daher kann er von der verbliebenen Kapazität abweichen.</string>
     <string name="soh_missing">Dein Auto hat noch keinen Wert geschickt. Sobald einer kommt, siehst du ihn oben auf dieser Seite.</string>
     <string name="data_title">Gespeicherte Daten</string>
     <string name="data_sub">Ladestationen und Karte, je Land</string>

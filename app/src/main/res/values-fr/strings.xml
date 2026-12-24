@@ -80,9 +80,18 @@
     <string name="adblue">Autonomie AdBlue</string>
     <string name="soh_short">SOH</string>
     <string name="soh_none">Non transmis</string>
-    <string name="soh_reported">Transmis par votre voiture le %1$s</string>
-    <string name="soh_explain">Part de sa capacité d\'origine que la batterie conserve encore, selon votre voiture.</string>
-    <string name="soh_explain_resistance">Votre voiture déduit cette valeur de la résistance interne de la batterie. Elle peut différer de la capacité restante.</string>
+    <string name="soh_explain">Le %1$s, votre voiture a transmis la part de sa capacité d\'origine que la batterie conserve encore.</string>
+    <string name="soh_better">Mieux que la moyenne</string>
+    <string name="soh_typical">Dans la moyenne</string>
+    <string name="soh_below">En dessous de la moyenne</string>
+    <string name="soh_for_age">%1$s pour une voiture d\'environ %2$s. La valeur habituelle est d\'environ %3$s.</string>
+    <string name="soh_year">1 an</string>
+    <string name="soh_years">%1$s ans</string>
+    <string name="soh_ask_age">Quel âge a votre voiture ? L\'application pourra alors vous dire si %1$s est une bonne valeur pour son âge.</string>
+    <string name="soh_change_age">Modifier l\'âge</string>
+    <string name="soh_source" formatted="false">Estimation approximative. La valeur habituelle correspond à une perte moyenne de 2,3 % par an, d\'après l\'étude de Geotab sur 22 700 véhicules électriques.</string>
+    <string name="soh_source_resistance" formatted="false">Estimation très approximative, car la valeur habituelle concerne la capacité et non la résistance : une perte moyenne de 2,3 % par an, d\'après l\'étude de Geotab sur 22 700 véhicules électriques.</string>
+    <string name="soh_explain_resistance">Le %1$s, votre voiture a transmis cette valeur. Elle la déduit de la résistance interne de la batterie : elle peut donc différer de la capacité restante.</string>
     <string name="soh_missing">Votre voiture n\'a encore envoyé aucune valeur. Dès qu\'elle le fera, elle s\'affichera en haut de cette page.</string>
     <string name="data_title">Données enregistrées</string>
     <string name="data_sub">Bornes de recharge et carte, par pays</string>

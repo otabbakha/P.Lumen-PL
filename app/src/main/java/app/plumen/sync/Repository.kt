@@ -36,6 +36,7 @@ import app.plumen.domain.RawStore
 import app.plumen.domain.Stats
 import app.plumen.domain.StatusParser
 import app.plumen.domain.BatteryHealth
+import app.plumen.domain.HealthForAge
 import app.plumen.domain.SocLog
 import app.plumen.domain.SocPoint
 import app.plumen.domain.TripImporter
@@ -585,6 +586,7 @@ class Repository(
     /** The kept battery health. Once, it is looked for in what was stored before the app kept it. */
     private suspend fun loadHealth() {
         val id = vehicleId
+        loadCarYears()
         if (id.isEmpty()) { _health.value = null; return }
         val saved = kv("health:$id")
         _health.value = if (saved != null) BatteryHealth.decode(saved) else {
@@ -597,6 +599,20 @@ class Repository(
             putKv("health:$id", found?.encode().orEmpty())
             found
         }
+    }
+
+    private val _carYears = MutableStateFlow<Int?>(null)
+    /** The age of the car in years as the person said, for comparing the battery health; null when not asked yet. */
+    val carYears: StateFlow<Int?> = _carYears.asStateFlow()
+
+    suspend fun setCarYears(years: Int) {
+        val now = System.currentTimeMillis() / 1000
+        putKv("car_new_at:$vehicleId", HealthForAge.newAt(years, now).toString())
+        _carYears.value = years
+    }
+
+    private suspend fun loadCarYears() {
+        _carYears.value = kv("car_new_at:$vehicleId")?.toLongOrNull()?.let { HealthForAge.years(it, System.currentTimeMillis() / 1000) }
     }
 
     /** Keeps the battery level of each reading (only on the phone, 14 days) for [estimateTrips] and problem reports. */
