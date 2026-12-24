@@ -14,24 +14,17 @@ import kotlin.math.roundToInt
 internal enum class Stations { NOT_NEEDED, LOADING, LOADED, FAILED }
 
 /** Hills and weather in a plan: asked for without an answer, or counted in with this [Influence]. */
-<<<<<<< HEAD
-internal sealed interface Conditions {
-    data object Missing : Conditions
-=======
 @kotlinx.serialization.Serializable
 internal sealed interface Conditions {
     @kotlinx.serialization.Serializable
     data object Missing : Conditions
     @kotlinx.serialization.Serializable
->>>>>>> feature/route-cost
     data class Counted(val influence: Influence) : Conditions
 }
 
 /** The line below the arrival level: by how much and why, or null when it makes less than 2 % of the battery. */
 internal data class ConditionsLine(val percent: Int, val more: Boolean, val ofUse: Boolean, val reasons: List<Influence.Reason>, val tempC: Double)
 
-<<<<<<< HEAD
-=======
 /**
  * What the trip costs, roughly: charging on the way at the DC price of the settings plus what is taken out
  * of the battery at the price at home. Full units from 10 on; the parts always add up to [total].
@@ -51,7 +44,6 @@ internal data class RouteCost(val total: Double, val stops: Double, val battery:
     }
 }
 
->>>>>>> feature/route-cost
 /**
  * Everything one planning run produced: the plan, all stations near the route (for other choices)
  * and the destination. The route comes first and can be used at once; the stations follow.
@@ -61,13 +53,10 @@ internal data class Planned(
     val plan: TripPlan, val candidates: List<Candidate>, val input: PlanInput, val dest: Found,
     val stations: Stations, val chosen: Map<Int, Candidate> = emptyMap(),
     val conditions: Conditions? = null,
-<<<<<<< HEAD
-=======
     /** The place to open next in a navigation app that takes one at a time: a stop, or their number for the destination. */
     val next: Int = 0,
     /** When it was planned. */
     val at: Long = System.currentTimeMillis() / 1000,
->>>>>>> feature/route-cost
     /** Tells this planning run from any other, also from one to the same destination. */
     @kotlinx.serialization.Transient val run: Any = Any(),
 ) {
@@ -88,8 +77,6 @@ internal data class Planned(
         return ConditionsLine(percent, more = if (stops) i.extra > 0 else i.extra < 0, ofUse = stops, i.reasons, i.tempC)
     }
 
-<<<<<<< HEAD
-=======
     /** Null while the stations are missing or when the destination is out of reach: never half a price. */
     val cost: RouteCost? get() {
         val home = input.homePrice ?: return null
@@ -97,7 +84,6 @@ internal data class Planned(
         return RouteCost.of(plan.stops.sumOf { it.cost }, (input.startSoc - plan.arriveSoc) / 100 * input.capacityKwh.coerceAtLeast(10.0) * home)
     }
 
->>>>>>> feature/route-cost
     companion object {
         /** The route alone. Stations are only looked for when the battery does not last to the destination. */
         fun start(road: Road, input: PlanInput, dest: Found, electric: Boolean, conditions: Conditions? = null): Planned {

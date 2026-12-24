@@ -45,22 +45,17 @@ object DemoData {
         longitude = HOME_LON,
         altitude = 97.0,
         heading = 340.0,
-        outsideTemp = 14.0,
+        outsideTemp = 6.0,
         soh = 96.0,
         energyNowKwh = soc / 100 * CAPACITY,
         energyCapacityKwh = CAPACITY,
         battery12v = 88.0,
         preconditioning = climate,
-        programsJson = """{"program1":{"day":[1,1,1,1,1,1,1],"hour":7,"minute":15,"on":1},""" +
+        programsJson = """{"program1":{"day":[1,1,1,1,1,0,0],"hour":7,"minute":15,"on":1},""" +
             """"program2":{"day":[0,0,0,0,0,1,0],"hour":9,"minute":30,"on":0},""" +
             """"program3":{"day":[0,0,0,0,0,0,0],"hour":34,"minute":7,"on":0},""" +
             """"program4":{"day":[0,0,0,0,0,0,0],"hour":34,"minute":7,"on":0}}""",
     )
-
-    /** A mild morning, so that the hint under the climate schedule can be seen. */
-    fun forecast(now: Long) = (now - now % 3600).let { h ->
-        app.plumen.weather.WeatherNow(14.0, 1, true, now, (0..48).associate { h + it * 3600L to 18.0 }, HOME_LAT, HOME_LON)
-    }
 
     data class History(val trips: List<Trip>, val charges: List<Charge>, val soc: Double, val odometer: Double)
 

@@ -31,11 +31,6 @@
     <string name="remote_setup_hint">Le contrôle à distance n\'est pas encore configuré. Touchez ici pour le configurer.</string>
     <string name="remote_rejected_hint">Le contrôle à distance a été refusé. Configurez-le à nouveau avec un nouveau code SMS et votre code PIN.</string>
     <string name="row_location">Position</string>
-    <string name="climate_hint_title">Environ %1$s à %2$s</string>
-    <string name="climate_hint_sub">La programmation de la clim est activée. Vous n\'en aurez peut-être pas besoin.</string>
-    <string name="climate_hint_keep">Laisser activée</string>
-    <string name="climate_hint_open">Ouvrir</string>
-    <string name="climate_hint_kept">D\'accord. Ce message ne reviendra pas avant 7 jours.</string>
     <string name="row_climate_schedule">Programmation de la clim</string>
     <string name="row_charging">Recharge</string>
     <string name="row_service">Entretien</string>

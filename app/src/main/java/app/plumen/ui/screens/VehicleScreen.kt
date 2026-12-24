@@ -347,17 +347,6 @@ fun VehicleScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.
             if (electric) {
                 val programs = app.plumen.domain.StatusParser.activePrograms(s?.programsJson)
                 ListRow(Ic.clock, stringResource(R.string.row_climate_schedule), value = if (programs > 0) stringResource(R.string.n_active, programs) else stringResource(R.string.off)) { sheet = VSheet.CLIMATE }
-                val quiet by vm.repo.climateQuiet.collectAsStateWithLifecycle()
-                var now by remember { mutableStateOf(System.currentTimeMillis() / 1000) }
-                androidx.compose.runtime.LaunchedEffect(active) { while (active) { now = System.currentTimeMillis() / 1000; kotlinx.coroutines.delay(60_000) } }
-                val hint = remember(s, weather, settings.weatherOn, settings.demo, quiet, now) {
-                    val forecast = if (settings.demo) app.plumen.domain.DemoData.forecast(now) else weather
-                    app.plumen.domain.ClimateHint.of(
-                        Programs.parse(s?.programsJson), forecast.takeIf { settings.weatherOn }, s?.latitude, s?.longitude,
-                        now, app.plumen.domain.Stats.zone, quiet,
-                    )
-                }
-                ClimateHintCard(hint, settings.fahrenheit, onKeep = vm::keepClimateOn, onOpen = { sheet = VSheet.CLIMATE })
                 Divider()
                 ListRow(Ic.plug, stringResource(R.string.row_charging), value = if (settings.chargeLimit > 0) stringResource(R.string.limit_value, settings.chargeLimit) else stringResource(R.string.no_limit)) { sheet = VSheet.CHARGING }
                 Divider()
@@ -816,33 +805,4 @@ private fun serviceColor(km: Double?, normal: androidx.compose.ui.graphics.Color
     km == null || km >= 2500 -> normal
     km >= 500 -> P.c.gold
     else -> P.c.red
-}
-
-/** Under the climate schedule: the next start will be mild. Folds in and out softly; null hides it. */
-@Composable
-internal fun ClimateHintCard(hint: app.plumen.domain.ClimateHint?, fahrenheit: Boolean, onKeep: (String) -> Unit, onOpen: () -> Unit) {
-    val p = P.c
-    // The words stay while the card folds away.
-    var last by remember { mutableStateOf(hint) }
-    if (hint != null && hint != last) last = hint
-    Unfold(hint != null) {
-        val h = last ?: return@Unfold
-        val shape = RoundedCornerShape(14.dp)
-        Column(Modifier.padding(horizontal = 8.dp).padding(bottom = 12.dp).fillMaxWidth().clip(shape).border(1.dp, p.active, shape).padding(14.dp)) {
-            Row {
-                Icon(Ic.leaf, null, tint = p.active, modifier = Modifier.size(20.dp))
-                Spacer(Modifier.width(12.dp))
-                Column {
-                    Txt(stringResource(R.string.climate_hint_title, WeatherClient.format(h.tempC, fahrenheit).replace(' ', '\u00a0'), Fmt.time(h.startTs)), size = 14, weight = FontWeight.SemiBold)
-                    Spacer(Modifier.height(2.dp))
-                    Txt(stringResource(R.string.climate_hint_sub), size = 13, color = p.muted)
-                }
-            }
-            Spacer(Modifier.height(12.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                PButton(stringResource(R.string.climate_hint_keep), Modifier.weight(1f), compact = true) { if (hint != null) onKeep(h.key) }
-                PButton(stringResource(R.string.climate_hint_open), Modifier.weight(1f), compact = true, main = true) { if (hint != null) onOpen() }
-            }
-        }
-    }
 }

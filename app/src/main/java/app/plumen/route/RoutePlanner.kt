@@ -47,11 +47,8 @@ data class PlanInput(
     val preferred: Set<String> = emptySet(),
     /** The energy along the route with hills, wind and temperature; null: [consumption] all the way. */
     val energy: RouteEnergy? = null,
-<<<<<<< HEAD
-=======
     /** Average price at home, for what comes out of the battery; null: no costs are shown. */
     val homePrice: Double? = null,
->>>>>>> feature/route-cost
 )
 
 /**

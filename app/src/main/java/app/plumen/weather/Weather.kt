@@ -5,14 +5,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.intOrNull
-import kotlinx.serialization.json.longOrNull
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -24,13 +22,7 @@ import kotlin.math.roundToInt
 enum class Sky { CLEAR, PARTLY, CLOUDY, FOG, DRIZZLE, RAIN, SNOW, THUNDER }
 
 @Serializable
-data class WeatherNow(
-    val tempC: Double, val code: Int, val day: Boolean, val fetchedAt: Long,
-    /** Forecast for today and tomorrow, start of the hour (epoch seconds) to °C; empty in values saved by older versions. */
-    val hours: Map<Long, Double> = emptyMap(),
-    /** The place this is for: the chosen town, not the car. */
-    val lat: Double? = null, val lon: Double? = null,
-) {
+data class WeatherNow(val tempC: Double, val code: Int, val day: Boolean, val fetchedAt: Long) {
     val sky: Sky get() = WeatherClient.skyOf(code)
 }
 
@@ -48,29 +40,15 @@ class WeatherClient(private val http: OkHttpClient) {
             .addQueryParameter("latitude", round2(lat))
             .addQueryParameter("longitude", round2(lon))
             .addQueryParameter("current", "temperature_2m,weather_code,is_day")
-            .addQueryParameter("hourly", "temperature_2m")
-            .addQueryParameter("forecast_days", "2")
-            .addQueryParameter("timeformat", "unixtime")
             .addQueryParameter("timezone", "auto")
             .build()
-        parse(get(url.toString()), lat, lon, System.currentTimeMillis() / 1000)
-    }
-
-    internal fun parse(answer: JsonElement, lat: Double, lon: Double, now: Long): WeatherNow {
-        val o = answer as? JsonObject ?: throw IOException("weather")
+        val o = get(url.toString()) as? JsonObject ?: throw IOException("weather")
         val c = o["current"] as? JsonObject ?: throw IOException("weather")
-        val hourly = o["hourly"] as? JsonObject
-        val temps = (hourly?.get("temperature_2m") as? JsonArray).orEmpty()
-        return WeatherNow(
+        WeatherNow(
             tempC = (c["temperature_2m"] as? JsonPrimitive)?.doubleOrNull ?: throw IOException("weather"),
             code = (c["weather_code"] as? JsonPrimitive)?.intOrNull ?: 0,
             day = (c["is_day"] as? JsonPrimitive)?.let { it.intOrNull?.equals(1) ?: it.booleanOrNull } ?: true,
-            fetchedAt = now,
-            hours = (hourly?.get("time") as? JsonArray).orEmpty().zip(temps).mapNotNull { (t, v) ->
-                val at = (t as? JsonPrimitive)?.longOrNull ?: return@mapNotNull null
-                at to ((v as? JsonPrimitive)?.doubleOrNull ?: return@mapNotNull null)
-            }.toMap(),
-            lat = lat, lon = lon,
+            fetchedAt = System.currentTimeMillis() / 1000,
         )
     }
 

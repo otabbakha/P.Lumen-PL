@@ -360,11 +360,6 @@ fun MapScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.flow
                         }
                     }
                 } else if (pl != null) {
-<<<<<<< HEAD
-                    ResultPanel(pl, electric, settings.fahrenheit, Modifier.heightIn(max = maxPanel), onStop = { stopOpen = it }, onRetry = { planned = pl.copy(stations = Stations.LOADING) }) {
-                        val first = pl.plan.stops.firstOrNull()?.at?.charger
-                        if (first != null) navigate(first.lat, first.lon, first.name) else navigate(pl.dest.lat, pl.dest.lon, pl.dest.name)
-=======
                     ResultPanel(pl, electric, settings.fahrenheit, navName, Modifier.heightIn(max = maxPanel), onStop = { stopOpen = it }, onRetry = { planned = pl.copy(stations = Stations.LOADING) }) {
                         when {
                             pl.plan.stops.isEmpty() -> navigate(pl.dest.lat, pl.dest.lon, pl.dest.name)
@@ -372,7 +367,6 @@ fun MapScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.flow
                             NavApps.takes(settings.navApp) == NavApps.Takes.ALL_ASK -> navAsk = true
                             else -> navStops = !openAll(pl)
                         }
->>>>>>> feature/route-cost
                     }
                 } else if (lat == null || lon == null) {
                     Card(padding = 14.dp) { Txt(stringResource(R.string.map_no_position), size = 14, color = p.muted) }
@@ -515,11 +509,7 @@ private enum class MapList { CHARGERS, PLACES }
 
 /** Route summary: three tiles, the costs, the charging stops, button to the navigation app, note. */
 @Composable
-<<<<<<< HEAD
-internal fun ResultPanel(pl: Planned, electric: Boolean, fahrenheit: Boolean, modifier: Modifier, onStop: (Int) -> Unit, onRetry: () -> Unit, onNavigate: () -> Unit) {
-=======
 internal fun ResultPanel(pl: Planned, electric: Boolean, fahrenheit: Boolean, navApp: String?, modifier: Modifier, onStop: (Int) -> Unit, onRetry: () -> Unit, onNavigate: () -> Unit) {
->>>>>>> feature/route-cost
     val p = P.c
     val plan = pl.plan
     // Without stations the plan is the way alone: no charging time in it, and the level at the destination without a stop.
@@ -530,11 +520,7 @@ internal fun ResultPanel(pl: Planned, electric: Boolean, fahrenheit: Boolean, na
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 StatTile(stringResource(R.string.route_distance), Fmt.km(plan.distanceKm), modifier = Modifier.weight(1f))
                 if (electric) {
-<<<<<<< HEAD
-                    StatTile(stringResource(if (alone) R.string.route_drive_time else R.string.route_incl_charging), Fmt.durationShort((plan.totalMin * 60).toLong()), modifier = Modifier.weight(1f))
-=======
                     StatTile(stringResource(if (alone || plan.stops.isEmpty()) R.string.route_drive_time else R.string.route_incl_charging), Fmt.durationShort((plan.totalMin * 60).toLong()), modifier = Modifier.weight(1f))
->>>>>>> feature/route-cost
                     StatTile(
                         stringResource(R.string.route_on_arrival), if (arrives) Fmt.pct(plan.arriveSoc) else "–",
                         modifier = Modifier.weight(1f), valueColor = if (plan.reachable && plan.arriveSoc >= pl.input.minArriveSoc) p.text else p.yellow,
@@ -543,10 +529,7 @@ internal fun ResultPanel(pl: Planned, electric: Boolean, fahrenheit: Boolean, na
                     StatTile(stringResource(R.string.route_drive_time), Fmt.durationShort((plan.driveMin * 60).toLong()), modifier = Modifier.weight(1f))
                 }
             }
-<<<<<<< HEAD
-=======
             if (electric) pl.cost?.let { CostTile(it, plan.stops.isNotEmpty()) }
->>>>>>> feature/route-cost
             if (pl.conditions == Conditions.Missing) Txt(stringResource(R.string.route_air_missing), size = 12, color = p.dim, modifier = Modifier.padding(top = 8.dp, start = 4.dp))
             pl.conditionsLine?.let { l ->
                 Row(Modifier.padding(top = 8.dp, start = 4.dp)) {
