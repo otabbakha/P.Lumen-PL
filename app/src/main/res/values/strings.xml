@@ -508,7 +508,7 @@
     <string name="versus">vs.</string>
     <string name="no_second_year">no second year</string>
     <string name="cycles_months_note" formatted="false">Estimate: what was predicted for the month\'s charges beforehand (temperature, your consumption). Actual: what you really drove, scaled to 100 %; green when above the estimate.</string>
-    <string name="cycles_year_note" formatted="false">Tiles: whole year. Percentages compare with the same month of the other year; green means more efficient. Range: what you actually drove, scaled to 100 %.</string>
+    <string name="cycles_year_note" formatted="false">Tiles: whole year. Percentages show the difference to the same month of the other year; green means more efficient. Range: what you actually drove, scaled to 100 %.</string>
     <string name="all_years">All years</string>
     <string name="action_climate_on">Climate on</string>
     <string name="action_lock">Lock</string>

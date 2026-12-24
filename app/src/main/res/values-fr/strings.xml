@@ -507,7 +507,7 @@
     <string name="versus">vs</string>
     <string name="no_second_year">pas de deuxième année</string>
     <string name="cycles_months_note" formatted="false">Estimation : ce qui était prévu à l\'avance pour les recharges du mois (température, votre consommation). Réel : ce que vous avez vraiment parcouru, ramené à 100 % ; en vert quand c\'est au-dessus de l\'estimation.</string>
-    <string name="cycles_year_note" formatted="false">Tuiles : année entière. Les pourcentages comparent avec le même mois de l\'autre année ; le vert signifie plus économe. Autonomie : ce que vous avez vraiment parcouru, ramené à 100 %.</string>
+    <string name="cycles_year_note" formatted="false">Tuiles : année entière. Les pourcentages indiquent l\'écart avec le même mois de l\'autre année ; le vert signifie plus économe. Autonomie : ce que vous avez vraiment parcouru, ramené à 100 %.</string>
     <string name="all_years">Toutes les années</string>
     <string name="action_climate_on">Allumer la clim</string>
     <string name="action_lock">Verrouiller</string>
@@ -1056,10 +1056,10 @@
     <string name="versus_temp_above">%1$s de plus que d\'habitude à cette température (Ø %2$s)</string>
     <string name="versus_temp_less">%1$s moins économe que d\'habitude à cette température (Ø %2$s)</string>
     <string name="versus_temp_like">Comme d\'habitude à cette température (Ø %1$s)</string>
-    <string name="versus_month_below">%1$s plus économe que ces 30 derniers jours (Ø %2$s)</string>
-    <string name="versus_month_above">%1$s de plus que ces 30 derniers jours (Ø %2$s)</string>
-    <string name="versus_month_less">%1$s moins économe que ces 30 derniers jours (Ø %2$s)</string>
-    <string name="versus_month_like">Comme ces 30 derniers jours (Ø %1$s)</string>
+    <string name="versus_month_below">%1$s plus économe que sur les 30 derniers jours (Ø %2$s)</string>
+    <string name="versus_month_above">%1$s de plus que sur les 30 derniers jours (Ø %2$s)</string>
+    <string name="versus_month_less">%1$s moins économe que sur les 30 derniers jours (Ø %2$s)</string>
+    <string name="versus_month_like">Comme sur les 30 derniers jours (Ø %1$s)</string>
     <string name="versus_too_short">Distance encore trop courte pour comparer</string>
     <string name="versus_no_data">Pas encore assez de trajets antérieurs pour comparer</string>
     <string name="size_note_measured">Les kWh sont calculés avec la capacité utile mesurée de la batterie (%1$s).</string>
@@ -1165,7 +1165,7 @@
     <string name="units_saved_km">Tout est enregistré en kilomètres, seul l\'affichage change.</string>
     <string name="units_by_account">Selon votre compte, vos unités sont :</string>
     <string name="units_chosen">Vos unités :</string>
-    <string name="units_later">Vous pourrez aussi le modifier plus tard dans Réglages › Unités et prix.</string>
+    <string name="units_later">Vous pourrez aussi les modifier plus tard dans Réglages › Unités et prix.</string>
     <string name="done">Terminé</string>
     <string name="efficiency">Efficience</string>
     <string name="avg_efficiency">Ø efficience</string>

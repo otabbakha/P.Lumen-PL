@@ -507,7 +507,7 @@
     <string name="versus">ggü.</string>
     <string name="no_second_year">kein zweites Jahr</string>
     <string name="cycles_months_note" formatted="false">Schätzung: was vorher für die Ladungen des Monats erwartet wurde (Temperatur, dein Verbrauch). Tatsächlich: wirklich gefahren, auf 100 % hochgerechnet; grün, wenn mehr als geschätzt.</string>
-    <string name="cycles_year_note" formatted="false">Kacheln: ganzes Jahr. Prozente vergleichen mit demselben Monat des anderen Jahres; grün heißt effizienter. Reichweite: tatsächlich gefahren, auf 100 % hochgerechnet.</string>
+    <string name="cycles_year_note" formatted="false">Kacheln: ganzes Jahr. Prozente zeigen den Unterschied zum selben Monat des anderen Jahres; grün heißt effizienter. Reichweite: tatsächlich gefahren, auf 100 % hochgerechnet.</string>
     <string name="all_years">Alle Jahre</string>
     <string name="action_climate_on">Klima an</string>
     <string name="action_lock">Verriegeln</string>
@@ -1053,11 +1053,11 @@
     <string name="battery_used">Akku genutzt</string>
     <string name="fuel_used_short">Kraftstoff</string>
     <string name="versus_temp_below">%1$s effizienter als sonst bei dieser Temperatur (Ø %2$s)</string>
-    <string name="versus_temp_above">%1$s höher als sonst bei dieser Temperatur (Ø %2$s)</string>
+    <string name="versus_temp_above">%1$s mehr als sonst bei dieser Temperatur (Ø %2$s)</string>
     <string name="versus_temp_less">%1$s weniger effizient als sonst bei dieser Temperatur (Ø %2$s)</string>
     <string name="versus_temp_like">Wie sonst bei dieser Temperatur (Ø %1$s)</string>
     <string name="versus_month_below">%1$s effizienter als in den letzten 30 Tagen (Ø %2$s)</string>
-    <string name="versus_month_above">%1$s höher als in den letzten 30 Tagen (Ø %2$s)</string>
+    <string name="versus_month_above">%1$s mehr als in den letzten 30 Tagen (Ø %2$s)</string>
     <string name="versus_month_less">%1$s weniger effizient als in den letzten 30 Tagen (Ø %2$s)</string>
     <string name="versus_month_like">Wie in den letzten 30 Tagen (Ø %1$s)</string>
     <string name="versus_too_short">Noch zu wenig gefahren für einen Vergleich</string>
@@ -1163,7 +1163,7 @@
     <string name="currency_note">Nur das Zeichen ändert sich. Deine eingegebenen Preise werden nicht umgerechnet.</string>
     <string name="units_shown_as">Angezeigt als %1$s, %2$s und %3$s.</string>
     <string name="units_saved_km">Gespeichert wird alles in Kilometern, nur die Anzeige ändert sich.</string>
-    <string name="units_by_account">Passend zu deinem Konto sind deine Einheiten:</string>
+    <string name="units_by_account">Passend zu deinem Konto sind das deine Einheiten:</string>
     <string name="units_chosen">Deine Einheiten:</string>
     <string name="units_later">Du kannst das auch später ändern: Einstellungen › Einheiten und Preise.</string>
     <string name="done">Fertig</string>
