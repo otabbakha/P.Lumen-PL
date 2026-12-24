@@ -261,8 +261,8 @@
     <string name="battery_size">Capacité de la batterie</string>
     <string name="battery_size_field">Capacité utile (kWh). Laissez vide pour utiliser la valeur de la voiture.</string>
     <string name="battery_size_note">Valeur indiquée par le véhicule : %1$s</string>
-    <string name="merge_trips">Regrouper les trajets (pause en minutes)</string>
-    <string name="merge_trips_note">Les trajets séparés par une pause plus courte sont affichés comme un seul.</string>
+    <string name="merge_trips">Regrouper les trajets</string>
+    <string name="merge_trips_note">Pause en minutes. Les trajets séparés par une pause plus courte sont affichés comme un seul.</string>
     <string name="notify_charging">Recharge</string>
     <string name="notify_charging_sub">Limite de charge atteinte, recharge arrêtée</string>
     <string name="notify_alerts">Alertes</string>

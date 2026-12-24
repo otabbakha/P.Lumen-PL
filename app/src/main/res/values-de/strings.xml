@@ -261,8 +261,8 @@
     <string name="battery_size">Akkugröße</string>
     <string name="battery_size_field">Nutzbare Kapazität (kWh). Leer lassen für den Wert des Autos.</string>
     <string name="battery_size_note">Fahrzeug meldet: %1$s</string>
-    <string name="merge_trips">Fahrten zusammenfassen (Pause in Minuten)</string>
-    <string name="merge_trips_note">Fahrten mit kürzerer Pause werden als eine Fahrt angezeigt.</string>
+    <string name="merge_trips">Fahrten zusammenfassen</string>
+    <string name="merge_trips_note">Pause in Minuten. Fahrten mit kürzerer Pause werden als eine Fahrt angezeigt.</string>
     <string name="notify_charging">Laden</string>
     <string name="notify_charging_sub">Ladelimit erreicht, Laden gestoppt</string>
     <string name="notify_alerts">Meldungen</string>

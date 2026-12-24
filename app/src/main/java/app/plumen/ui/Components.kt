@@ -517,8 +517,8 @@ fun ListRow(
             Spacer(Modifier.width(14.dp))
         }
         Column(Modifier.weight(1f)) {
-            // With a large system font a long title goes on in a second line instead of being cut.
-            val lines = if (androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.1f) 2 else 1
+            // Without a value beside it, or with a large system font, a long title goes on in a second line instead of being cut.
+            val lines = if (value == null || androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.1f) 2 else 1
             Txt(title, size = 15, maxLines = lines, color = titleColor ?: if (dimmed) p.dim else p.text)
             if (sub != null && subValue != null) Row {
                 Txt("$sub ", size = 12, color = p.dim, maxLines = 1)
@@ -549,10 +549,11 @@ fun Unfold(open: Boolean, modifier: Modifier = Modifier, content: @Composable Co
 @Composable
 fun Divider() = Box(Modifier.fillMaxWidth().height(1.dp).background(P.c.border.copy(alpha = 0.6f)))
 
+/** [inset] 0 in a card together with [ListRow], so that both start on one line. */
 @Composable
-fun ToggleRow(title: String, sub: String? = null, checked: Boolean, icon: ImageVector? = null, onChange: (Boolean) -> Unit) {
+fun ToggleRow(title: String, sub: String? = null, checked: Boolean, icon: ImageVector? = null, inset: Dp = 4.dp, onChange: (Boolean) -> Unit) {
     val p = P.c
-    Row(Modifier.fillMaxWidth().clickable { onChange(!checked) }.padding(vertical = 10.dp, horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().clickable { onChange(!checked) }.padding(vertical = 10.dp, horizontal = inset), verticalAlignment = Alignment.CenterVertically) {
         if (icon != null) {
             Icon(icon, null, tint = p.muted, modifier = Modifier.size(20.dp))
             Spacer(Modifier.width(14.dp))
@@ -561,6 +562,7 @@ fun ToggleRow(title: String, sub: String? = null, checked: Boolean, icon: ImageV
             Txt(title, size = 15)
             if (sub != null) Txt(sub, size = 12, color = p.dim)
         }
+        Spacer(Modifier.width(10.dp))
         PSwitch(checked, onChange)
     }
 }

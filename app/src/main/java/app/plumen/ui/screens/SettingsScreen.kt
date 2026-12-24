@@ -816,7 +816,7 @@ private fun PricesPage(vm: MainViewModel, open: (SettingsPage) -> Unit) {
                     value = if (s.preferredNetworks.isEmpty()) stringResource(R.string.off) else s.preferredNetworks.size.toString(),
                 ) { sheet = PriceSheet.NETWORKS }
                 Divider()
-                ToggleRow(stringResource(R.string.auto_wake), stringResource(R.string.auto_wake_sub), s.autoWake, icon = Ic.bolt) { v -> vm.update { it.copy(autoWake = v) } }
+                ToggleRow(stringResource(R.string.auto_wake), stringResource(R.string.auto_wake_sub), s.autoWake, icon = Ic.bolt, inset = 0.dp) { v -> vm.update { it.copy(autoWake = v) } }
             }
         }
     }
@@ -957,7 +957,7 @@ private fun AdvancedPage(vm: MainViewModel, open: (SettingsPage) -> Unit) {
         Divider()
         ListRow(Ic.battery, stringResource(R.string.battery_size), value = Fmt.kwh(s.batteryKwh.takeIf { it > 0 } ?: usable?.kwh ?: status?.energyCapacityKwh)) { sheet = AdvSheet.BATTERY }
         Divider()
-        ListRow(Ic.trips, stringResource(R.string.merge_trips), value = if (s.mergePauseMinutes == 0) stringResource(R.string.off) else s.mergePauseMinutes.toString()) { sheet = AdvSheet.MERGE }
+        ListRow(Ic.trips, stringResource(R.string.merge_trips), value = if (s.mergePauseMinutes == 0) stringResource(R.string.off) else stringResource(R.string.minutes_n, s.mergePauseMinutes)) { sheet = AdvSheet.MERGE }
     }
     Spacer(Modifier.height(14.dp))
     SectionLabel(stringResource(R.string.adv_data))
@@ -1125,7 +1125,7 @@ private fun NavigationPage(vm: MainViewModel) {
     var mark by remember { mutableStateOf(false) }
     Part(stringResource(R.string.data_map)) {
         Card(padding = 8.dp) {
-            ToggleRow(stringResource(R.string.show_roads), stringResource(R.string.show_roads_sub), s.dayRoads, icon = Ic.map) { v -> vm.update { it.copy(dayRoads = v, dayRoadsAsked = true) } }
+            ToggleRow(stringResource(R.string.show_roads), stringResource(R.string.show_roads_sub), s.dayRoads, icon = Ic.map, inset = 0.dp) { v -> vm.update { it.copy(dayRoads = v, dayRoadsAsked = true) } }
             Divider()
             ListRow(Ic.car, stringResource(R.string.map_mark), sub = markText(s)) { mark = true }
         }
@@ -1258,7 +1258,7 @@ private fun BackupPage(vm: MainViewModel) {
     Card(padding = 8.dp) {
         ListRow(Ic.archive, stringResource(R.string.backup_last), sub = if (b.last > 0) Fmt.dateTime(b.last) else stringResource(R.string.backup_never), chevron = false)
         Divider()
-        ToggleRow(stringResource(R.string.backup_auto), stringResource(R.string.backup_auto_sub), b.auto) { v ->
+        ToggleRow(stringResource(R.string.backup_auto), stringResource(R.string.backup_auto_sub), b.auto, inset = 0.dp) { v ->
             if (v && b.folderName == null) folder.launch(null) else vm.setBackupAuto(v)
         }
         Divider()
@@ -1316,7 +1316,7 @@ private fun DisplayPage(vm: MainViewModel) {
     var place by remember { mutableStateOf(false) }
     Part(stringResource(R.string.weather)) {
         Card(padding = 10.dp) {
-            ToggleRow(stringResource(R.string.weather_show), checked = s.weatherOn) { v -> vm.update { it.copy(weatherOn = v) }; vm.refreshWeather() }
+            ToggleRow(stringResource(R.string.weather_show), checked = s.weatherOn, inset = 0.dp) { v -> vm.update { it.copy(weatherOn = v) }; vm.refreshWeather() }
             if (s.weatherOn) {
                 Divider()
                 ListRow(null, stringResource(R.string.weather_place), sub = s.weatherPlace.ifEmpty { stringResource(R.string.weather_choose_place) }) { place = true }

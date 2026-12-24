@@ -262,8 +262,8 @@
     <string name="battery_size">Battery size</string>
     <string name="battery_size_field">Usable capacity (kWh). Leave empty to use the car\'s value.</string>
     <string name="battery_size_note">Vehicle reports: %1$s</string>
-    <string name="merge_trips">Merge trips (pause in minutes)</string>
-    <string name="merge_trips_note">Trips with a shorter pause are shown as one.</string>
+    <string name="merge_trips">Merge trips</string>
+    <string name="merge_trips_note">Pause in minutes. Trips with a shorter pause are shown as one.</string>
     <string name="notify_charging">Charging</string>
     <string name="notify_charging_sub">Charge limit reached, charging stopped</string>
     <string name="notify_alerts">Alerts</string>
