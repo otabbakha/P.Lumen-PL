@@ -727,6 +727,7 @@
     <string name="place_address">Adresse</string>
     <string name="place_delete">Löschen</string>
     <string name="terms_update_title">Datenschutzerklärung aktualisiert</string>
+    <string name="terms_update_chargers">Ladestationen liegen jetzt je Land auf deinem Handy. Die Dateien kommen von GitHub: Dort sind das Land und deine IP-Adresse sichtbar, nicht der Standort deines Autos.</string>
     <string name="terms_update_map">Die Karte kommt jetzt von OpenFreeMap: Der gezeigte Kartenausschnitt und deine IP-Adresse gehen dorthin.</string>
     <string name="terms_update_body">Für Ladestationen und Routenplaner nutzt P.Lumen jetzt weitere OpenStreetMap-Dienste. Geteilte Google-Maps-Kurzlinks werden nur nach deiner Bestätigung bei Google geöffnet.</string>
     <string name="terms_update_reports">Fehlerberichte gehen jetzt per E-Mail an den Entwickler. Wenn du einen sendest, sieht der Entwickler deine E-Mail-Adresse. Gesendet wird erst, wenn du in deiner Mail-App auf Senden tippst.</string>

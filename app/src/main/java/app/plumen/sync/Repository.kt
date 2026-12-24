@@ -106,6 +106,8 @@ class Repository(
 
     /** Every answer of the last 7 days, for the cloud data pages. */
     val rawStore = RawStore(java.io.File(ctx.filesDir, "raw")) { Stats.date(it) }
+    /** The charging stations of the countries in use. */
+    val chargerFiles = app.plumen.car.ChargerFiles.open(java.io.File(ctx.filesDir, "chargers"))
     /** Never lets a full disk stop the real work. */
     private fun keepRaw(kind: RawKind, vid: String, answer: JsonElement, now: Long): Boolean =
         runCatching { rawStore.add(kind, vid, answer, now) }.getOrDefault(false)

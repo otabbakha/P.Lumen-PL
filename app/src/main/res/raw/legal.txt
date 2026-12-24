@@ -33,11 +33,12 @@ Services the app contacts:
 - Nominatim, OpenStreetMap (place names): the start and end positions of your trips, your car's position when you save it as one of your places, and the points you choose on a map. Each position is looked up only once and then kept on your phone.
 - Photon by komoot, OpenStreetMap search (only when you search a destination on the map): the text you type and the rough area around your car, to show nearby places first.
 - OSRM route service of FOSSGIS on routing.openstreetmap.de (when you plan a route, and in the day plan of your trips only after you turned on "Show roads"): the start and destination positions, and your IP address. In the day plan each leg is asked only once and its route is then kept on your phone. FOSSGIS records requests in its server log.
-- Overpass API, OpenStreetMap data, on overpass.private.coffee or, when it is busy, overpass-api.de (charging stations on the map, in Android Auto and in the route planner): your car's position for chargers nearby, or the planned route as points about every 3 km for chargers along it.
+- Overpass API, OpenStreetMap data, on overpass.private.coffee or, when it is busy, overpass-api.de (charging stations, only in countries without a file on GitHub or when it cannot be loaded): your car's position for chargers nearby, or the planned route as points about every 3 km for chargers along it.
 - Google: only when you confirm opening a shared short link (maps.app.goo.gl): the link and your IP address.
 - Peugeot image server: the picture request for your car's model and colour.
 - Open-Meteo (weather, only when turned on): your car's position rounded to about 1 km, or the fixed place you chose.
 - aWATTar (only with dynamic pricing): no personal data, only the price request.
++ GitHub, on raw.githubusercontent.com (charging stations, made from OpenStreetMap data): which countries your car is in or your planned route goes through, by the files that are downloaded, and your IP address; not your car's position. The stations are kept on your phone and renewed at most once a week.
 - GitHub (update checks): a request to the public download page.
 - Wikimedia Commons (only when you search a logo): the brand name.
 - Ko-fi (only when you tap Support): opens Ko-fi in your browser.

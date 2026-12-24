@@ -210,10 +210,10 @@ class ChargersScreen(ctx: CarContext) : Screen(ctx) {
             val lat = s?.latitude; val lon = s?.longitude
             val st = repo.settings.value
             // How many places fit differs from car to car; more than that is refused.
-            val most = ctx.getCarService(ConstraintManager::class.java).getContentLimit(ConstraintManager.CONTENT_LIMIT_TYPE_PLACE_LIST)
+            val most = runCatching { ctx.getCarService(ConstraintManager::class.java).getContentLimit(ConstraintManager.CONTENT_LIMIT_TYPE_PLACE_LIST) }.getOrDefault(6)
             list = if (lat == null || lon == null) emptyList()
             else runCatching {
-                Chargers(app.plumen.api.Http.client).near(lat, lon, st.preferredNetworks, st.aaRadiusKm, minOf(st.aaCount, most), st.aaMinKw, st.aaPlug)
+                Chargers(app.plumen.api.Http.client, repo.chargerFiles).near(lat, lon, st.preferredNetworks, st.aaRadiusKm, minOf(st.aaCount, most), st.aaMinKw, st.aaPlug)
             }.getOrElse { failed = true; emptyList() }
             invalidate()
         }

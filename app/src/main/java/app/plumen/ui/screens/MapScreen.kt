@@ -133,7 +133,7 @@ fun MapScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.flow
         // The public servers are often busy: try again by itself a few times before giving up.
         for (wait in listOf(0L, 15L, 45L, 120L)) {
             delay(wait * 1000)
-            val r = runCatching { Chargers(Http.client).near(lat, lon, settings.preferredNetworks, radiusKm = 15, limit = 100, enough = 25) }
+            val r = runCatching { Chargers(Http.client, vm.repo.chargerFiles).near(lat, lon, settings.preferredNetworks, radiusKm = 15, limit = 100, enough = 25) }
             r.exceptionOrNull()?.let { if (it is CancellationException) throw it }
             val list = r.getOrNull()
             if (list != null) {
@@ -160,7 +160,7 @@ fun MapScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.flow
     // The route is shown at once; the stations along it follow. Closing the route or planning another one ends this.
     LaunchedEffect(planned?.run, planned?.stations == Stations.LOADING) {
         val route = planned?.takeIf { it.stations == Stations.LOADING } ?: return@LaunchedEffect
-        val next = try { route.withStations(stationsAlong(route)) } catch (e: CancellationException) { throw e } catch (e: Exception) { route.copy(stations = Stations.FAILED) }
+        val next = try { route.withStations(stationsAlong(route, vm.repo.chargerFiles)) } catch (e: CancellationException) { throw e } catch (e: Exception) { route.copy(stations = Stations.FAILED) }
         planned = planned.replacedBy(next)
     }
 
@@ -606,10 +606,10 @@ private suspend fun planTrip(lat: Double, lon: Double, dest: Found, input: PlanI
 }.onFailure { if (it is CancellationException) throw it }
 
 /** The fast chargers along the route; throws when no server answered, so that is never "none found". */
-private suspend fun stationsAlong(pl: Planned): List<Candidate> {
+private suspend fun stationsAlong(pl: Planned, files: app.plumen.car.ChargerFiles): List<Candidate> {
     // Corridor search: points every 3 km with a 2.5 km radius leave no gaps along the road.
     val road = pl.plan.road
-    val found = Chargers(Http.client).alongRoute(Routing.sample(road.points, 3.0).map { it.lat to it.lon })
+    val found = Chargers(Http.client, files).alongRoute(Routing.sample(road.points, 3.0).map { it.lat to it.lon })
     return kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
         val fine = Routing.sample(road.points, 0.5)
         found.map { c ->

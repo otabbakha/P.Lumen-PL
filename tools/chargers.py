@@ -96,7 +96,7 @@ def main(args):
         was = before.get(cc)
         try:
             rows = sorted(filter(None, map(station, ask(cc))))
-            if was and len(rows) < was["stations"] * 0.7:
+            if was and len(rows) < was["stations"] * 0.8:
                 raise RuntimeError(f"only {len(rows)} stations, {was['stations']} before")
             data = "".join("\t".join(map(str, r)) + "\n" for r in rows).encode()
             path = f"{out}/{cc}.tsv.gz"

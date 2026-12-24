@@ -50,8 +50,11 @@ data class SavedChargers(val lat: Double, val lon: Double, val at: Long, val lis
     }
 }
 
-/** Charging stations near a place, from OpenStreetMap (Overpass API; free, no key). */
-class Chargers(private val http: OkHttpClient) {
+/**
+ * Charging stations near a place, from OpenStreetMap: out of the [files] on the phone, and in countries
+ * without one from the Overpass API (free, no key).
+ */
+class Chargers(private val http: OkHttpClient, private val files: ChargerFiles) {
 
     /**
      * Nearest stations; those of a [preferred] network come first (still nearest first among them).
@@ -65,10 +68,12 @@ class Chargers(private val http: OkHttpClient) {
         // Small circle first, wider only if it holds too few: no output limit is needed, so the
         // nearest station is never cut off in a city. nwr + center: also parks mapped as areas.
         // Errors throw, so "none found" is never a server problem.
+        val stored = files.within(listOf(lat to lon), radiusKm.toDouble())
         var found = emptyList<Charger>()
         for (r in listOf(2, 8, radiusKm).filter { it <= radiusKm }.distinct()) {
-            val q = "[out:json][timeout:25];nwr(around:${r * 1000},$lat,$lon)[\"amenity\"=\"charging_station\"];out center;"
-            found = filter(parse(query(q), lat, lon), minKw, plug)
+            val all = stored?.filter { it.distanceKm <= r }
+                ?: parse(query("[out:json][timeout:25];nwr(around:${r * 1000},$lat,$lon)[\"amenity\"=\"charging_station\"];out center;"), lat, lon)
+            found = filter(all, minKw, plug)
             if (found.size >= enough) break
         }
         found.map { it.copy(preferred = matches(it.operator, preferred)) }
@@ -81,6 +86,7 @@ class Chargers(private val http: OkHttpClient) {
      */
     suspend fun alongRoute(points: List<Pair<Double, Double>>, radiusM: Int = 2500): List<Charger> = withContext(Dispatchers.IO) {
         if (points.isEmpty()) return@withContext emptyList()
+        files.within(points, radiusM / 1000.0, fast = true)?.let { return@withContext it }
         val line = points.joinToString(",") { (la, lo) -> String.format(java.util.Locale.US, "%.5f,%.5f", la, lo) }
         // Filtered on the server (CCS socket, or an output of 50 kW or more) so the limit is not
         // spent on slow chargers; nwr + center also finds charging parks mapped as areas.

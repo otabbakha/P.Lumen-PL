@@ -742,6 +742,7 @@ S = {
 "place_address": ('Address', 'Adresse'),
 "place_delete": ('Delete', 'Löschen'),
 "terms_update_title": ("Privacy policy updated", "Datenschutzerklärung aktualisiert"),
+"terms_update_chargers": ('Charging stations are now kept on your phone per country. The files come from GitHub, which sees the country and your IP address, not where your car is.', 'Ladestationen liegen jetzt je Land auf deinem Handy. Die Dateien kommen von GitHub: Dort sind das Land und deine IP-Adresse sichtbar, nicht der Standort deines Autos.'),
 "terms_update_map": ('The map now comes from OpenFreeMap: the map area shown and your IP address go there.', 'Die Karte kommt jetzt von OpenFreeMap: Der gezeigte Kartenausschnitt und deine IP-Adresse gehen dorthin.'),
 "terms_update_body": ('For chargers and the route planner, P.Lumen now uses more OpenStreetMap services. Shared Google Maps short links are opened at Google only after you confirm.', 'Für Ladestationen und Routenplaner nutzt P.Lumen jetzt weitere OpenStreetMap-Dienste. Geteilte Google-Maps-Kurzlinks werden nur nach deiner Bestätigung bei Google geöffnet.'),
 "terms_update_reports": ('Problem reports now go to the developer by e-mail. If you send one, the developer sees your e-mail address. Nothing is sent until you tap Send in your mail app.', 'Fehlerberichte gehen jetzt per E-Mail an den Entwickler. Wenn du einen sendest, sieht der Entwickler deine E-Mail-Adresse. Gesendet wird erst, wenn du in deiner Mail-App auf Senden tippst.'),

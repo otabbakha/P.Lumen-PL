@@ -728,6 +728,7 @@ FR = {
 'place_address': 'Adresse',
 'place_delete': 'Supprimer',
 'terms_update_title': 'Politique de confidentialité mise à jour',
+'terms_update_chargers': "Les bornes de recharge sont désormais enregistrées par pays sur votre téléphone. Les fichiers viennent de GitHub, qui voit le pays et votre adresse IP, mais pas la position de votre voiture.",
 'terms_update_map': "La carte vient désormais d'OpenFreeMap\xa0: la zone affichée et votre adresse IP lui sont transmises.",
 'terms_update_body': "Pour les bornes et le planificateur d'itinéraire, P.Lumen utilise désormais d'autres services OpenStreetMap. Les liens courts Google Maps partagés ne sont ouverts chez Google qu'après votre confirmation.",
 'terms_update_reports': "Les rapports de problème sont désormais envoyés au développeur par e-mail. Si vous en envoyez un, le développeur voit votre adresse e-mail. Rien n'est envoyé tant que vous n'appuyez pas sur Envoyer dans votre application de messagerie.",

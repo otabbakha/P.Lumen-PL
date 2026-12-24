@@ -18,9 +18,9 @@ class TermsNoticeTest {
 
     /** Whoever is asked also reads why, and only what they have not seen. */
     @Test fun noticeTellsOnlyWhatIsNew() {
-        assertEquals(listOf(R.string.terms_update_map, R.string.terms_update_body, R.string.terms_update_reports), termsNews(5))
-        assertEquals(listOf(R.string.terms_update_map, R.string.terms_update_reports), termsNews(6))
-        assertEquals(listOf(R.string.terms_update_map), termsNews(7))
+        assertEquals(listOf(R.string.terms_update_chargers, R.string.terms_update_map, R.string.terms_update_body, R.string.terms_update_reports), termsNews(5))
+        assertEquals(listOf(R.string.terms_update_chargers, R.string.terms_update_map, R.string.terms_update_reports), termsNews(6))
+        assertEquals(listOf(R.string.terms_update_chargers, R.string.terms_update_map), termsNews(7))
         assertTrue(termsNews(TERMS_VERSION - 1).isNotEmpty())
         assertTrue(termsNews(TERMS_VERSION).isEmpty())
     }
