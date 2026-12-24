@@ -45,6 +45,7 @@ import app.plumen.ui.ListRow
 import app.plumen.ui.MainViewModel
 import app.plumen.ui.P
 import app.plumen.ui.PButton
+import app.plumen.ui.RemoveButton
 import app.plumen.ui.SectionLabel
 import app.plumen.ui.Sheet
 import app.plumen.ui.Txt
