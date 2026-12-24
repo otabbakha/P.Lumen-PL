@@ -51,6 +51,8 @@ internal sealed interface ExportState {
     /** Without addresses to look up: only the file is being made. */
     data object Making : ExportState
     data class Looking(val n: Int, val of: Int) : ExportState
+    /** The file could not be made or handed on. */
+    data object Failed : ExportState
     data class Done(val added: Int, val missing: Int, val stopped: Boolean, val broken: Boolean) : ExportState
 }
 
@@ -72,9 +74,11 @@ internal fun FilterSheet(filter: TripCategory?, groups: List<TripGroup>, context
         val addresses = if (withAddresses) withContext(Dispatchers.IO) { TripAddresses(out, places) { Places.saved(ctx, it.lat, it.lon) } } else null
         addresses?.lookUp({ stop }, { n -> state = ExportState.Looking(n, addresses.toAsk) }) { Places.ask(ctx, it.lat, it.lon) }
         state = ExportState.Making
-        runCatching { withContext(Dispatchers.IO) { make(ctx, pdf, out, context, span, filter, car, addresses) } }
-            .onSuccess { Exporter.share(ctx, it, if (pdf) "application/pdf" else "text/csv") }
-        state = if (addresses == null) ExportState.Idle else ExportState.Done(addresses.added, addresses.missing, stop, addresses.broken)
+        state = try {
+            val f = withContext(Dispatchers.IO) { make(ctx, pdf, out, context, span, filter, car, addresses) }
+            Exporter.share(ctx, f, if (pdf) "application/pdf" else "text/csv")
+            if (addresses == null) ExportState.Idle else ExportState.Done(addresses.added, addresses.missing, stop, addresses.broken)
+        } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { ExportState.Failed }
     }
 
     Sheet(stringResource(R.string.filter_export), onDismiss) {
@@ -127,6 +131,7 @@ internal fun ExportOptions(
             Spacer(Modifier.height(10.dp))
             PButton(stringResource(R.string.cancel), Modifier.fillMaxWidth(), onClick = onStop)
         }
+        ExportState.Failed -> Txt(stringResource(R.string.export_failed), size = 13, color = p.red, modifier = Modifier.padding(horizontal = 4.dp))
         is ExportState.Done -> Txt(doneText(state), size = 13, color = p.muted, modifier = Modifier.padding(horizontal = 4.dp))
         else -> Txt(tripsText(count), size = 12, color = p.dim, modifier = Modifier.padding(horizontal = 4.dp))
     }

@@ -235,7 +235,7 @@ internal class TripsPdf(
             if (y + WEEK + heights.first() > BOTTOM) nextPage(cols)
             week(w)
             w.rows.forEachIndexed { i, row ->
-                if (y + heights[i] > BOTTOM) nextPage(cols)
+                if (y + heights[i] > BOTTOM) { nextPage(cols); week(w, again = true) }
                 trip(cols, row, heights[i], shaded = i % 2 == 1)
             }
         }
@@ -253,7 +253,8 @@ internal class TripsPdf(
         y += 6.7f
     }
 
-    private fun week(w: TripsReport.Week) {
+    /** [again]: at the top of a page, for a week that began on the one before. */
+    private fun week(w: TripsReport.Week, again: Boolean = false) {
         val top = y; val base = top + 13.5f
         val name = ctx.getString(R.string.week_label) + " " + w.number
         val blue = text(9.5f, DARK_BLUE, bold = true)
@@ -263,11 +264,13 @@ internal class TripsPdf(
             s.kwhPer100?.let { Fmt.approx(s.kwhEstimated, Fmt.use(it)) + " " + Units.distance.useLong }, s.lPer100?.let { Fmt.n(it, 1) + " L/100 km" },
         ).joinToString("") { " · $it" }
         val km = Fmt.km(s.distanceKm)
+        val days = Fmt.day(w.from) + " – " + Fmt.day(w.to) + if (again) " · " + ctx.getString(R.string.pdf_continued) else ""
         op { c ->
             c.drawRect(MARGIN, top, WIDTH - MARGIN, top + WEEK, fill(TINT))
             c.drawLine(MARGIN, top, WIDTH - MARGIN, top, line(BLUE, 1.2f))
             c.drawText(name, MARGIN + PAD, base, blue)
-            c.drawText(Fmt.day(w.from) + " – " + Fmt.day(w.to), MARGIN + PAD + blue.measureText(name) + 8, base, body)
+            c.drawText(days, MARGIN + PAD + blue.measureText(name) + 8, base, body)
+            if (again) return@op
             var x = WIDTH - MARGIN - PAD - body.measureText(use)
             c.drawText(use, x, base, body)
             x -= strong.measureText(km); c.drawText(km, x, base, strong)

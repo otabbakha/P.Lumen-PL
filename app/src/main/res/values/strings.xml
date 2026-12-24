@@ -1095,6 +1095,8 @@
     <string name="pdf_time">Time</string>
     <string name="pdf_temp">Temp.</string>
     <string name="pdf_from_to">From → to</string>
+    <string name="export_failed">The file could not be made. Is there enough free space on your phone?</string>
+    <string name="pdf_continued">continued</string>
     <string name="export_shown">Export what is shown</string>
     <string name="this_month">This month</string>
     <string name="this_year">This year</string>

@@ -1095,6 +1095,8 @@ FR = {
 'pdf_time': 'Heure',
 'pdf_temp': 'Temp.',
 'pdf_from_to': 'De → à',
+'export_failed': "Impossible de créer le fichier. Reste-t-il assez d'espace sur votre téléphone\xa0?",
+'pdf_continued': 'suite',
 'export_shown': 'Exporter les trajets affichés',
 'this_month': 'Ce mois-ci',
 'this_year': 'Cette année',
