@@ -24,7 +24,7 @@
 
 In short: P.Lumen has no server of its own and no ads, tracking or analytics. Your data stays on your phone. The app talks directly to the services listed below, and only when needed.
 
-What stays on your phone: sign-in tokens, remote control PIN and one-time codes (in encrypted storage); vehicle status, trips (those you add from a file with the addresses in it), charges, categories, prices and settings; the places you saved under My places; pictures and the logo you chose, and crash reports. Signing out in Settings removes your sign-in and the remote control set-up. To delete everything, uninstall the app or clear its storage in Android settings.
+What stays on your phone: sign-in tokens, remote control PIN and one-time codes (in encrypted storage); vehicle status, trips (those you add from a file with the addresses in it), charges, categories, prices and settings; the places you saved under My places; the last route you planned, for one day and not in backups; pictures and the logo you chose, and crash reports. Signing out in Settings removes your sign-in and the remote control set-up. To delete everything, uninstall the app or clear its storage in Android settings.
 + Also only on your phone, for finding problems: the raw answers from Stellantis for 7 days, and an app log, crash reports and the battery readings of your car for 14 days. The raw answers, app log and crash reports are not part of backups. When you copy or share them, the VIN, account and location are removed; you can choose to keep the location in the app log.
 
 Services the app contacts:
@@ -35,6 +35,7 @@ Services the app contacts:
 - OSRM route service of FOSSGIS on routing.openstreetmap.de (when you plan a route, and in the day plan of your trips only after you turned on "Show roads"): the start and destination positions, and your IP address. In the day plan each leg is asked only once and its route is then kept on your phone. FOSSGIS records requests in its server log.
 - Overpass API, OpenStreetMap data, on overpass.private.coffee or, when it is busy, overpass-api.de (charging stations, only in countries without a file on GitHub or when it cannot be loaded): your car's position for chargers nearby, or the planned route as points about every 3 km for chargers along it.
 - Google: only when you confirm opening a shared short link (maps.app.goo.gl): the link and your IP address.
++ The navigation app you chose in Settings (only when you open a place or a route in it): the place, or with OsmAnd and Google Maps your charging stops and the destination. P.Lumen asks each time before stops go to Google Maps. What the app does with them is up to that app.
 - Peugeot image server: the picture request for your car's model and colour.
 - Open-Meteo (weather, only when turned on): the place you search for, and the position of the place you chose, rounded to about 1 km.
 + Open-Meteo in the route planner (only when you turned on "Include height and weather"): for each route you plan, up to 100 points along it, rounded to about 100 m, for the height, and up to 20 points, rounded to about 1 km, for the forecast, and your IP address. Points within 1 km of the start and destination are left out. By its own account Open-Meteo may keep them in log files for up to 90 days.
