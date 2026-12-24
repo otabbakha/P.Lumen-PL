@@ -46,6 +46,8 @@ data class VehicleStatus(
     val heading: Double? = null,
     val outsideTemp: Double? = null,
     val soh: Double? = null,
+    /** [soh] is the health by the battery's resistance, not by its capacity. */
+    val sohByResistance: Boolean = false,
     val energyNowKwh: Double? = null,
     val energyCapacityKwh: Double? = null,
     /** When the energy and level of the battery were measured; may be older than [updatedAt]. */

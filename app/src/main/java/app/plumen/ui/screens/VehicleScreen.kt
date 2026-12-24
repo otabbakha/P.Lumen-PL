@@ -583,7 +583,7 @@ private fun HealthSheet(h: BatteryHealth?, onDismiss: () -> Unit) {
                 Txt(stringResource(R.string.soh_reported, Fmt.day(Stats.date(h.at))), size = 13, color = p.muted)
                 Spacer(Modifier.height(12.dp))
             }
-            Txt(stringResource(if (h != null) R.string.soh_explain else R.string.soh_missing), size = 14)
+            Txt(stringResource(when { h == null -> R.string.soh_missing; h.byResistance -> R.string.soh_explain_resistance; else -> R.string.soh_explain }), size = 14)
         }
         Spacer(Modifier.height(18.dp))
         PButton(stringResource(R.string.ok), Modifier.fillMaxWidth(), onClick = onDismiss)

@@ -549,7 +549,7 @@ class Repository(
         AppLog.add(LogEvent.STATUS_READ,
             listOfNotNull(level?.let { "${it.toInt()} %" }, range?.let { "${it.toInt()} km" }).joinToString(", ").ifEmpty { "–" },
             if (s.latitude != null && s.longitude != null) "%.4f, %.4f".format(java.util.Locale.ROOT, s.latitude, s.longitude) else null)
-        // Implausible values of the battery health are not shown (see StatusParser.soh).
+        // Implausible values of the battery health are not shown (see StatusParser.health).
         val health = StatusParser.batteryLoad(raw)?.healthPct
         if (changed && health != null && health !in BatteryHealth.VALID) AppLog.add(LogEvent.HEALTH_DROPPED, "${health.toInt()} %", s.soh?.let { "→ ${it.toInt()} %" })
     }
@@ -576,7 +576,8 @@ class Repository(
 
     /** Keeps the last battery health the car reported; an answer without one changes nothing. */
     private suspend fun recordHealth(s: VehicleStatus) {
-        val h = BatteryHealth(s.soh ?: return, s.updatedAt ?: s.fetchedAt ?: return)
+        val new = BatteryHealth(s.soh ?: return, s.updatedAt ?: s.fetchedAt ?: return, s.sohByResistance)
+        val h = BatteryHealth.decode(kv("health:$vehicleId"))?.then(new) ?: new
         _health.value = h
         putKv("health:$vehicleId", h.encode())
     }
