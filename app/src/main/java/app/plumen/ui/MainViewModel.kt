@@ -794,6 +794,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             appendLine("P.Lumen ${app.plumen.BuildConfig.VERSION_NAME}")
             appendLine("Android ${android.os.Build.VERSION.RELEASE} (SDK ${android.os.Build.VERSION.SDK_INT}) · ${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}")
             appendLine("Brand: ${st.brandId} · country: ${st.country} · vehicles: ${vehicles.value.size}")
+            app.plumen.domain.CarLookup.decode(runCatching { kotlinx.coroutines.runBlocking { repo.kv(app.plumen.domain.CarLookup.KEY) } }.getOrNull())?.let { l ->
+                val at = java.time.Instant.ofEpochSecond(l.at).atZone(app.plumen.domain.Stats.zone).toLocalDateTime()
+                appendLine("Cars in the account: ${l.found ?: "not loaded, ${l.error}"} · asked ${at.toString().replace('T', ' ')}")
+            }
             appendLine("Vehicle: ${vehicles.value.firstOrNull { it.id == st.selectedVehicleId }?.label ?: "–"} · ${s?.powertrain ?: "–"}")
             appendLine("Data: soc=${s?.soc != null} range=${s?.rangeTotalKm != null} odo=${s?.odometerKm != null} doors=${s?.doorsLocked != null} 12V=${s?.battery12v ?: "–"}${if (s?.low12v == true) " (low)" else ""} soh=${s?.soh?.toInt() ?: "–"}${if (s?.sohByResistance == true) " (by resistance)" else ""}")
             appendLine("Remote: ${remote.value.block} · unsupported: ${st.unsupported.joinToString().ifEmpty { "–" }} · codes today: ${repo.remote.codesToday} · small packets: ${repo.remote.smallPackets ?: "–"} · set-up: ${repo.remote.setupSummary ?: "–"} · last one-time access: ${repo.remote.lastCode ?: "–"}")
