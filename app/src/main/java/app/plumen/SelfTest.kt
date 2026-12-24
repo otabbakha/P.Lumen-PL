@@ -21,6 +21,11 @@ object SelfTest {
             ((b.get() as androidx.car.app.model.TemplateWrapper).template as androidx.car.app.model.MessageTemplate).message.toString()
         }
         t("crash report") { runCatching { check(false) { "line" } }.exceptionOrNull()!!.stackTraceToString().take(300) }
+        t("backup") {
+            val b = (c.applicationContext as PLumenApp).backup
+            val f = android.net.Uri.fromFile(java.io.File(c.cacheDir, "test.plumen"))
+            kotlinx.coroutines.runBlocking { "${b.write(f)} / ${b.peek(f)} / ${b.restore(f, false)}" }
+        }
         for (w in listOf("SmallWidgetReceiver", "LargeWidgetReceiver")) t(w) {
             val h = AppWidgetHost(c, 7); val id = h.allocateAppWidgetId()
             AppWidgetManager.getInstance(c).bindAppWidgetIdIfAllowed(id, ComponentName(c, "app.plumen.widget.$w"))
