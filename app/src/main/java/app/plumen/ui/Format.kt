@@ -1,6 +1,7 @@
 package app.plumen.ui
 
 import android.text.format.DateUtils
+import app.plumen.core.wordLocale
 import app.plumen.data.Units
 import app.plumen.domain.Stats
 import java.time.Instant
@@ -17,6 +18,8 @@ object Fmt {
     fun approx(estimated: Boolean, text: String): String = if (estimated) "\u2248 $text" else text
 
     private val loc: Locale get() = Locale.getDefault()
+    /** For days and months, see [wordLocale]. */
+    private val words: Locale get() = wordLocale()
 
     fun n(v: Double?, digits: Int = 0): String = v?.let { String.format(loc, "%,.${digits}f", it) } ?: "–"
     /** Kilometres in the chosen unit: "12.4 km", "7.7 mi"; [dist] is the number alone. */
@@ -54,41 +57,57 @@ object Fmt {
         Instant.ofEpochSecond(it).atZone(Stats.zone).format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(loc))
     } ?: "–"
 
-    fun date(d: LocalDate): String = d.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(loc))
-    fun shortDate(d: LocalDate): String = d.format(DateTimeFormatter.ofPattern(when (loc.language) { "de" -> "d.M."; "fr" -> "d MMM"; else -> "MMM d" }, loc))
+    fun date(d: LocalDate): String = d.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(words))
+    fun shortDate(d: LocalDate): String = d.format(DateTimeFormatter.ofPattern(when (words.language) { "de" -> "d.M."; "fr" -> "d MMM"; else -> "MMM d" }, words))
     /** One day, with the year only when it is another one: "24 Dec", "24. Dez.", "24 déc.". */
     fun day(d: LocalDate, today: LocalDate = LocalDate.now(Stats.zone)): String =
-        d.format(DateTimeFormatter.ofPattern((if (loc.language == "de") "d. MMM" else "d MMM") + if (d.year == today.year) "" else " yyyy", loc))
+        d.format(DateTimeFormatter.ofPattern((if (words.language == "de") "d. MMM" else "d MMM") + if (d.year == today.year) "" else " yyyy", words))
     /** Size of stored data: "489 KB", "3.1 MB". */
     fun size(bytes: Long): String {
-        val (k, m) = if (loc.language == "fr") "Ko" to "Mo" else "KB" to "MB"
+        val (k, m) = if (words.language == "fr") "Ko" to "Mo" else "KB" to "MB"
         return if (bytes < 999_500) n((bytes / 1000.0).coerceAtLeast(if (bytes > 0) 1.0 else 0.0)) + "\u00a0" + k else n(bytes / 1e6, 1) + "\u00a0" + m
     }
     /** Days of one month: "21–27 Dec", "21.–27.12."; a single one like "21 Dec". */
     fun days(from: LocalDate, to: LocalDate): String {
-        val de = loc.language == "de"
-        val end = to.format(DateTimeFormatter.ofPattern(if (de) "d.M." else "d MMM", loc))
+        val de = words.language == "de"
+        val end = to.format(DateTimeFormatter.ofPattern(if (de) "d.M." else "d MMM", words))
         return if (from == to) end else "" + from.dayOfMonth + (if (de) "." else "") + "–" + end
     }
     /** A day as a title: "Thursday 17 Dec", "Donnerstag, 17. Dez.". */
     fun dayTitle(d: LocalDate): String =
-        d.format(DateTimeFormatter.ofPattern(if (loc.language == "de") "EEEE, d. MMM" else "EEEE d MMM", loc)).replaceFirstChar { it.titlecase(loc) }
+        d.format(DateTimeFormatter.ofPattern(if (words.language == "de") "EEEE, d. MMM" else "EEEE d MMM", words)).replaceFirstChar { it.titlecase(words) }
     fun dateTime(ts: Long?): String = ts?.let {
-        Instant.ofEpochSecond(it).atZone(Stats.zone).format(DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT).withLocale(loc))
+        val at = Instant.ofEpochSecond(it).atZone(Stats.zone)
+        if (words != loc) date(at.toLocalDate()) + ", " + time(it)
+        else at.format(DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT).withLocale(loc))
     } ?: "–"
-    fun weekday(d: LocalDate): String = d.format(DateTimeFormatter.ofPattern("EEE", loc))
+    fun weekday(d: LocalDate): String = d.format(DateTimeFormatter.ofPattern("EEE", words))
     /** A day in a narrow column: "Tue 1 Dec", "Di 01.12.", "mar. 1 déc.". */
-    fun listDay(d: LocalDate): String = d.format(DateTimeFormatter.ofPattern(if (loc.language == "de") "EE dd.MM." else "EEE d MMM", loc))
+    fun listDay(d: LocalDate): String = d.format(DateTimeFormatter.ofPattern(if (words.language == "de") "EE dd.MM." else "EEE d MMM", words))
     /** A month below a bar: "Dec 26". */
-    fun monthShort(d: LocalDate): String = d.format(DateTimeFormatter.ofPattern("LLL yy", loc))
-    fun monthName(month: Int): String = LocalDate.of(2000, month, 1).format(DateTimeFormatter.ofPattern("LLLL", loc))
-    fun month(year: Int, month: Int): String = LocalDate.of(year, month, 1).format(DateTimeFormatter.ofPattern("LLLL yyyy", loc))
+    fun monthShort(d: LocalDate): String = d.format(DateTimeFormatter.ofPattern("LLL yy", words))
+    fun monthName(month: Int): String = LocalDate.of(2000, month, 1).format(DateTimeFormatter.ofPattern("LLLL", words))
+    fun month(year: Int, month: Int): String = LocalDate.of(year, month, 1).format(DateTimeFormatter.ofPattern("LLLL yyyy", words))
 
     /** "3 minutes ago"; [justNow] in the first minute. */
     fun ago(ts: Long?, justNow: String, now: Long = System.currentTimeMillis()): String = ts?.let {
         if (now - it * 1000 < DateUtils.MINUTE_IN_MILLIS) justNow
+        else if (words != loc) agoInEnglish(it, now / 1000)
         else DateUtils.getRelativeTimeSpanString(it * 1000, now, DateUtils.MINUTE_IN_MILLIS).toString()
     } ?: "–"
+
+    /** Android writes "2 hours ago" only in the language of the phone. */
+    private fun agoInEnglish(ts: Long, now: Long): String {
+        fun day(t: Long) = Instant.ofEpochSecond(t).atZone(Stats.zone).toLocalDate()
+        fun text(n: Long, unit: String) = "$n $unit" + (if (n == 1L) "" else "s") + " ago"
+        val sec = now - ts
+        return when {
+            sec < 3600 -> text(sec / 60, "minute")
+            sec < 86400 -> text(sec / 3600, "hour")
+            sec < 7 * 86400 -> (day(now).toEpochDay() - day(ts).toEpochDay()).let { if (it == 1L) "Yesterday" else text(it, "day") }
+            else -> date(day(ts))
+        }
+    }
 
     fun duration(sec: Long): String {
         val m = (sec / 60.0).roundToInt()

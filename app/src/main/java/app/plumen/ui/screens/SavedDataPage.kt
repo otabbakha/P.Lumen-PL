@@ -69,7 +69,7 @@ internal fun savedRows(stored: List<StoredCountry>, loads: Map<String, ChargerLo
     return (known.keys + coming).map { SavedRow(it, known[it], loads[it], it == here) }.sortedWith(compareBy({ !it.here }, { name(it.code) }))
 }
 
-private fun countryName(code: String): String = Locale("", code).getDisplayCountry(Locale.getDefault()).ifEmpty { code }
+private fun countryName(code: String): String = Locale("", code).getDisplayCountry(app.plumen.core.wordLocale()).ifEmpty { code }
 
 private fun dayOf(date: String): String = runCatching { Fmt.day(LocalDate.parse(date.take(10))) }.getOrDefault(date)
 
