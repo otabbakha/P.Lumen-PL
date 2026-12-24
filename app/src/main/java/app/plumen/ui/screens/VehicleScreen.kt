@@ -186,7 +186,7 @@ fun VehicleScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.
             name = vehicle?.label ?: stringResource(R.string.app_name),
             state = if (offline) stringResource(R.string.offline_since, (s?.fetchedAt ?: s?.updatedAt)?.let { Fmt.time(it) } ?: "–")
                 else if (refreshing) stringResource(R.string.updating)
-                else (if (settings.demo) stringResource(R.string.demo) + " · " else "") + state + " · " + stringResource(R.string.time_ago, Fmt.ago(s?.updatedAt ?: s?.fetchedAt)),
+                else (if (settings.demo) stringResource(R.string.demo) + " · " else "") + state + " · " + Fmt.ago(s?.updatedAt ?: s?.fetchedAt),
             dot = dot.takeIf { !offline },
             health = badge,
             onVehicles = if (vehicles.size > 1) ({ sheet = VSheet.VEHICLES }) else null,

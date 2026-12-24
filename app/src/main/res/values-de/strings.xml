@@ -18,7 +18,6 @@
     <string name="state_parked">Geparkt</string>
     <string name="not_plugged">Nicht angesteckt</string>
     <string name="updating">Wird aktualisiert …</string>
-    <string name="time_ago">vor %1$s</string>
     <string name="updated_ago">aktualisiert %1$s</string>
     <string name="vehicle_image">Fahrzeugbild</string>
     <string name="range">Reichweite</string>

@@ -19,7 +19,6 @@
     <string name="state_parked">Parked</string>
     <string name="not_plugged">Not plugged in</string>
     <string name="updating">Updating…</string>
-    <string name="time_ago">%1$s ago</string>
     <string name="updated_ago">updated %1$s</string>
     <string name="vehicle_image">Vehicle image</string>
     <string name="range">Range</string>
