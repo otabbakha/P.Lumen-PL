@@ -43,7 +43,7 @@ FR = {
 'row_odometer': 'Kilométrage',
 'row_outside': 'Température extérieure',
 'show': 'Afficher',
-'n_active': '%1$d actifs',
+'n_active': '%d en marche',
 'limit_value': 'Limite %1$d %%',
 'no_limit': 'Sans limite',
 'days_n': '%1$d jours',

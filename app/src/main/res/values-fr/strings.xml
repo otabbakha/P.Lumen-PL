@@ -43,7 +43,7 @@
     <string name="row_odometer">Kilométrage</string>
     <string name="row_outside">Température extérieure</string>
     <string name="show">Afficher</string>
-    <string name="n_active">%1$d actifs</string>
+    <string name="n_active" formatted="false">%d en marche</string>
     <string name="limit_value">Limite %1$d %%</string>
     <string name="no_limit">Sans limite</string>
     <string name="days_n">%1$d jours</string>
