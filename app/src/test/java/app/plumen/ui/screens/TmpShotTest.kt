@@ -85,25 +85,17 @@ class TmpShotTest {
     }
     @Composable private fun with(s: AppSettings, c: @Composable (AppSettings, ((AppSettings) -> AppSettings) -> Unit) -> Unit) { var now by remember { mutableStateOf(s) }; c(now) { now = it(now) } }
     private fun words(l: String, m: ThemeMode) {
-        val zone = app.plumen.domain.Stats.zone
-        fun ts(y: Int, mo: Int, d: Int) = java.time.LocalDate.of(y, mo, d).atTime(12, 0).atZone(zone).toEpochSecond()
-        fun trip(i: Long, km: Double = 12.0) = app.plumen.db.Trip(id = i, vehicleId = "v", startTs = ts(2026, 3, 2) + i * 86400, endTs = ts(2026, 3, 2) + i * 86400 + 1500, distanceKm = km, source = "file", fileId = 1,
-            startAddress = "Musterweg 1 00001 Musterstadt", endAddress = "Beispielallee 22 00002 Lindenau")
-        val rows = app.plumen.domain.TripFile.Rows(emptyList(), 5)
-        fun plan(n: Int) = app.plumen.domain.TripFile.Plan(List(n) { trip(it.toLong()) }, 26, 5, ts(2026, 3, 2), ts(2026, 7, 14))
-        val col = androidx.compose.foundation.layout.Arrangement.spacedBy(16.dp)
-        shot("${l}_card", m) { androidx.compose.foundation.layout.Column(Modifier.padding(12.dp), verticalArrangement = col) {
-            TripSourcesCard(emptyList(), {}, {}, {})
-            TripSourcesCard(listOf(AddedFile(ts(2026, 12, 24), 60), AddedFile(ts(2026, 11, 2), 1)), {}, {}, {})
-            Card { androidx.compose.foundation.layout.Column { RemoveFile(AddedFile(0, 60), {}, {}) } }
-        } }
-        shot("${l}_read", m) { androidx.compose.foundation.layout.Column(Modifier.padding(12.dp), verticalArrangement = col) {
-            listOf(FileUi.Server, FileUi.Ready(rows, plan(60), 1, "v"), FileUi.Ready(rows, plan(0), 1, "v")).forEach { s -> Card { androidx.compose.foundation.layout.Column { TripFileContent(s, app.plumen.domain.Powertrain.ELECTRIC, {}, {}, {}) } } }
-        } }
-        shot("${l}_bad", m) { androidx.compose.foundation.layout.Column(Modifier.padding(12.dp), verticalArrangement = col) {
-            listOf(R.string.file_bad, R.string.file_other_car).forEach { s -> Card { androidx.compose.foundation.layout.Column { TripFileContent(FileUi.Bad(s), null, {}, {}, {}) } } }
-            Card { androidx.compose.foundation.layout.Column { WithoutUse(30); WithoutUse(1) } }
-            Card { TripLine(app.plumen.domain.TripGroup(listOf(trip(1))), emptyList(), emptyList()) }
+        val at = java.time.LocalDate.of(2026, 5, 6).atTime(7, 15).atZone(app.plumen.domain.Stats.zone).toEpochSecond()
+        val h = app.plumen.domain.ClimateHint(at, 18.2, "k")
+        shot("${l}_clim", m) { androidx.compose.foundation.layout.Column(Modifier.padding(12.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(16.dp)) {
+            listOf(false, true).forEach { f -> Card(padding = 8.dp) { androidx.compose.foundation.layout.Column {
+                ListRow(Ic.pin, stringResource(R.string.row_location), value = stringResource(R.string.show)) {}
+                Divider()
+                ListRow(Ic.clock, stringResource(R.string.row_climate_schedule), value = stringResource(R.string.n_active, 1)) {}
+                ClimateHintCard(h, f, {}, {})
+                Divider()
+                ListRow(Ic.plug, stringResource(R.string.row_charging), value = stringResource(R.string.no_limit)) {}
+            } } }
         } }
     }
     @Test @Config(application = android.app.Application::class, sdk = [34], qualifiers = "en-w390dp-h844dp-xhdpi") fun all() {
