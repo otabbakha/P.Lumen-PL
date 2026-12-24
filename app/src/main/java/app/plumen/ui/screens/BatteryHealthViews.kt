@@ -12,6 +12,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -271,11 +273,12 @@ private fun HealthScale(c: HealthForAge) {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun AgeQuestion(pct: Double, onYears: (Int) -> Unit) {
     Txt(stringResource(R.string.soh_ask_age, Fmt.pct(pct)), size = 14, align = TextAlign.Center)
     Spacer(Modifier.height(10.dp))
-    androidx.compose.foundation.layout.FlowRow(
+    FlowRow(
         horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         for (y in 1..HealthForAge.OLDEST) Chip(yearsText(y), selected = false) { onYears(y) }
