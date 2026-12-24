@@ -4,7 +4,6 @@ package app.plumen.route
  * The energy (kWh) from the start to each point of the route: [kwh] at the distances [km], straight lines
  * in between. It may fall on the way down a hill.
  */
-@kotlinx.serialization.Serializable
 class RouteEnergy(private val km: DoubleArray, private val kwh: DoubleArray) {
     init { require(km.size == kwh.size && km.size >= 2) }
 

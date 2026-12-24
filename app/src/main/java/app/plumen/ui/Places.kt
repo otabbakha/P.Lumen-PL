@@ -75,7 +75,6 @@ object Places {
 }
 
 /** A place found by name: what to show, and where it is. */
-@kotlinx.serialization.Serializable
 data class Found(
     val name: String, val detail: String, val lat: Double, val lon: Double,
     /** A whole street (no house); with a house number typed, the search fell back to the street. */

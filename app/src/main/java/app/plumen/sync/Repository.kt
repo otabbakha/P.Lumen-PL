@@ -25,6 +25,7 @@ import app.plumen.db.Charge
 import app.plumen.db.KeyValue
 import app.plumen.db.Trip
 import app.plumen.db.VehicleAlert
+import app.plumen.domain.CarLookup
 import app.plumen.domain.CarAlerts
 import app.plumen.domain.ChargeCalc
 import app.plumen.domain.ChargeDedupe
@@ -428,6 +429,7 @@ class Repository(
 
     suspend fun load() {
         if (demo) { applyDemo(); _loginState.value = auth.state; return }
+        _carLookup.value = CarLookup.decode(kv(CarLookup.KEY))
         kv("vehicles")?.let { _vehicles.value = runCatching { AppJson.decodeFromString(ListSerializer(StoredVehicle.serializer()), it) }.getOrDefault(emptyList()) }
         kv("status:$vehicleId")?.let { _status.value = runCatching { AppJson.decodeFromString(VehicleStatus.serializer(), it) }.getOrNull() }
         kv("maintenance:$vehicleId")?.let { _maintenance.value = runCatching { AppJson.decodeFromString(Maintenance.serializer(), it) }.getOrNull() }
@@ -449,12 +451,13 @@ class Repository(
 
     suspend fun signIn(codeOrUrl: String) {
         auth.exchangeCode(codeOrUrl)
+        putKv(CarLookup.KEY, ""); _carLookup.value = null // of the account before
         _loginState.value = auth.state
     }
 
     /** After the sign-in: the cars of the account, then the first look at the chosen one. Without [trips] the caller fetches them. */
     suspend fun loadCar(trips: Boolean = true) {
-        refreshVehicles()
+        if (refreshVehicles().isEmpty() && vehicleId.isEmpty()) return
         refresh(force = true, why = LogText.CONNECTED, withTrips = trips)
     }
 
@@ -465,10 +468,24 @@ class Repository(
         _loginState.value = auth.state
     }
 
+    private val _carLookup = MutableStateFlow<CarLookup?>(null)
+    /** How the last question for the cars of the account went; null when none is known of. */
+    val carLookup: StateFlow<CarLookup?> = _carLookup.asStateFlow()
+
+    private suspend fun keepLookup(found: Int?, error: String? = null) {
+        val l = CarLookup(System.currentTimeMillis() / 1000, found, error)
+        putKv(CarLookup.KEY, l.encode()); _carLookup.value = l
+    }
+
     /** [before] sees the new list first; when it throws, the known vehicles stay as they are. */
     suspend fun refreshVehicles(before: suspend (List<StoredVehicle>) -> Unit = {}): List<StoredVehicle> {
         var raw: JsonElement? = null
-        val list = api.vehicles { raw = it }.map { v ->
+        val answer = try { api.vehicles { raw = it } } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: AuthExpiredException) { throw e } catch (e: Exception) {
+            keepLookup(null, (e as? app.plumen.api.ApiException)?.short ?: e.javaClass.simpleName)
+            throw e
+        }
+        keepLookup(answer.size)
+        val list = answer.map { v ->
             // An answer without pictures does not take away the known ones.
             StoredVehicle(v.id, v.vin, v.label, v.pictures.ifEmpty { _vehicles.value.firstOrNull { it.id == v.id }?.pictures.orEmpty() })
         }
@@ -498,12 +515,19 @@ class Repository(
     /** Fetches the status and everything that is due. Returns the new status, or null when not connected. [why] is for the app log. */
     suspend fun refresh(force: Boolean = false, why: LogText = LogText.BACKGROUND, withTrips: Boolean = true): VehicleStatus? = lock.withLock {
         if (demo) return@withLock _status.value?.copy(fetchedAt = System.currentTimeMillis() / 1000, updatedAt = System.currentTimeMillis() / 1000 - 180)?.also { _status.value = it }
-        if (auth.state != LoginState.OK || vehicleId.isEmpty()) return@withLock null
+        if (auth.state != LoginState.OK) return@withLock null
         val now = System.currentTimeMillis() / 1000
+        // No car known, because the account had none or the question for it failed: ask again, then go on as usual.
+        if (vehicleId.isEmpty() && !CarLookup.due(CarLookup.decode(kv(CarLookup.KEY)), now, asked = force || why == LogText.IMPORT)) return@withLock null
         AppLog.add(LogEvent.FETCH_START, why.arg)
         runCatching { refreshEvcc() } // home price first, so this poll already uses it
         try {
             if (vehicle == null) refreshVehicles()
+            if (vehicleId.isEmpty()) {
+                _lastError.value = null
+                AppLog.add(LogEvent.NO_CAR)
+                return@withLock null
+            }
             val raw = api.status(vehicleId)
             val s = settings.value
             val prev = _status.value
@@ -1021,7 +1045,9 @@ class Repository(
      * (unplugged and parked). A failed request never ends it.
      */
     suspend fun chargeWatchTick(): WatchNext? = tickLock.withLock {
-        if (demo || vehicleId.isEmpty()) return@withLock null
+        if (demo) return@withLock null
+        // Without a car only the question for one, see [CarLookup]; once there is one, go on with it.
+        if (vehicleId.isEmpty() && refresh() == null) return@withLock null
         // The alarm, the planned check and the 15 minute run can come at the same moment: one read is enough.
         val justRead = lastRead?.let { (id, at) -> id == vehicleId && System.currentTimeMillis() / 1000 - at in 0..JUST_READ } == true
         val fresh = if (justRead) _status.value else refresh()

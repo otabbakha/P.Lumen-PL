@@ -14,11 +14,9 @@ import kotlinx.serialization.json.doubleOrNull
 import java.util.Locale
 
 /** A point on the road with the distance from the start along the route (km). */
-@kotlinx.serialization.Serializable
 data class RoutePoint(val lat: Double, val lon: Double, val km: Double)
 
 /** A driving route: the road geometry, its length (km) and the driving time (minutes). */
-@kotlinx.serialization.Serializable
 data class Road(val points: List<RoutePoint>, val km: Double, val minutes: Double)
 
 /**

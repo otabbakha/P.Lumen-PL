@@ -39,7 +39,6 @@ data class HeightAt(val km: Double, val m: Double)
 data class RouteConditions(val heights: List<HeightAt>, val air: List<Air>)
 
 /** What changes the energy for the whole route (kWh, more is plus), [base] without it. */
-@kotlinx.serialization.Serializable
 data class Influence(val base: Double, val temperature: Double, val height: Double, val wind: Double, val tempC: Double) {
     val extra: Double get() = temperature + height + wind
 

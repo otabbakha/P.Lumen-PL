@@ -85,18 +85,11 @@ class TmpShotTest {
     }
     @Composable private fun with(s: AppSettings, c: @Composable (AppSettings, ((AppSettings) -> AppSettings) -> Unit) -> Unit) { var now by remember { mutableStateOf(s) }; c(now) { now = it(now) } }
     private fun words(l: String, m: ThemeMode) {
-        fun ch(n: String, kw: Double?, at: Double) = app.plumen.route.Candidate(app.plumen.car.Charger(n, 1.0, 2.0, 0.0, null, kw, true, false, ""), at, 0.0)
-        fun road(km: Double) = app.plumen.route.Road(listOf(app.plumen.route.RoutePoint(0.0, 0.0, 0.0), app.plumen.route.RoutePoint(0.0, 1.0, km)), km, km * 0.72)
-        val dest = Found("Rosenau, Am Markt", "", 0.0, 1.0)
-        fun input(soc: Double) = app.plumen.route.PlanInput(soc, 10, 80, 50.0, 17.0, 0.79, homePrice = 0.29)
-        val two = Planned.start(road(540.0), input(76.0), dest, true).withStations(listOf(ch("Eichental Ladepark", 150.0, 170.0), ch("Mühlbach Rasthof", null, 360.0)))
-        val none = Planned.start(road(142.0), input(82.0), dest, true)
-        shot("${l}_two", m) { Box(Modifier.padding(12.dp)) { ResultPanel(two, true, false, "Waze", Modifier, {}, {}) {} } }
-        shot("${l}_none", m) { androidx.compose.foundation.layout.Column(Modifier.padding(12.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(16.dp)) {
-            ResultPanel(none, true, false, null, Modifier, {}, {}) {}
-            NavAskCard("Google Maps", {}) {}
+        shot("${l}_car", m) { androidx.compose.foundation.layout.Column(Modifier.padding(12.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(16.dp)) {
+            NoCarCard(app.plumen.domain.CarLookup.Problem.FAILED, "Peugeot", true, {}) {}
+            NoCarCard(app.plumen.domain.CarLookup.Problem.NONE, "Opel", false, {}) {}
         } }
-        shot("${l}_nav", m) { androidx.compose.foundation.layout.Column(Modifier.padding(12.dp)) { NavStops("Waze", listOf("Eichental Ladepark", "Mühlbach Rasthof an der Autobahn Süd"), dest.name, 1, {}) {} } }
+        shot("${l}_sign", m) { SignInPage(app.plumen.ui.SignInUi(error = app.plumen.ui.SignInError.NO_CAR), null, "MyOpel", "Opel", {}, {}, {}, {}, {}, {}) }
     }
     @Test @Config(application = android.app.Application::class, sdk = [34], qualifiers = "en-w390dp-h844dp-xhdpi") fun all() {
         words("en", ThemeMode.DARK)

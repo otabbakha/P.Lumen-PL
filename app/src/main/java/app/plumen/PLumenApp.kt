@@ -42,6 +42,6 @@ class PLumenApp : Application(), coil.ImageLoaderFactory {
         Scheduler.schedulePolling(this)
         Scheduler.scheduleUpdates(this, settings.value.autoUpdate && !BuildConfig.PLAY)
         Scheduler.scheduleBackup(this, backup.auto)
-        appScope.launch { runCatching { app.plumen.ui.screens.RouteStore(this@PLumenApp).expire(System.currentTimeMillis()) }; repository.load() }
+        appScope.launch { repository.load() }
     }
 }

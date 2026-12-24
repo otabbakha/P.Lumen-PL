@@ -95,9 +95,6 @@ object Fmt {
         return if (m >= 60) "${m / 60} h ${m % 60} min" else "$m min"
     }
 
-    /** For narrow tiles: "1 h 48" instead of "1 h 48 min", "9 h 09" instead of "9 h 9 min". */
-    fun durationShort(sec: Long): String {
-        val m = (sec / 60.0).roundToInt()
-        return if (m >= 60) "${m / 60} h ${"%02d".format(Locale.ROOT, m % 60)}" else "$m min"
-    }
+    /** For narrow tiles: "1 h 48" instead of "1 h 48 min". */
+    fun durationShort(sec: Long): String = duration(sec).let { if (" h " in it) it.removeSuffix(" min") else it }
 }

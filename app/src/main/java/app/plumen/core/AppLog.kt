@@ -45,6 +45,7 @@ enum class LogEvent(val level: LogLevel, @StringRes val text: Int, val args: Int
 
     TRIP_SKIPPED(LogLevel.WARNING, R.string.log_trip_skipped),
     PART_FAILED(LogLevel.WARNING, R.string.log_part_failed, 1),
+    NO_CAR(LogLevel.WARNING, R.string.log_no_car),
     LIMITED(LogLevel.WARNING, R.string.log_limited),
     HEALTH_DROPPED(LogLevel.WARNING, R.string.log_health_dropped, 1),
     CHARGE_ENERGY(LogLevel.WARNING, R.string.log_charge_energy, 2),
