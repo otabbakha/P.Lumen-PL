@@ -155,8 +155,11 @@ object Ic {
     val fingerprint = line("fingerprint", "M7 11a5 5 0 0 1 10 0v2", "M12 11v5a6 6 0 0 1-1 3", "M9 13v1a9 9 0 0 1-1 4", "M15 14a12 12 0 0 1-.7 4", "M4.5 9a8 8 0 0 1 15 0", "M19.5 13v-1")
     val shield = line("shield", "M12 3l7 3v5c0 4.5-3 8.5-7 10-4-1.5-7-5.5-7-10V6z")
     val heart = line("heart", "M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z")
+    /** Drawn in a square of [HEART_BOX]. */
+    const val HEART = "M6 10.9S.6 7.8.6 4.2A2.7 2.7 0 0 1 6 3.4a2.7 2.7 0 0 1 5.4.8C11.4 7.8 6 10.9 6 10.9z"
+    const val HEART_BOX = 12f
     /** Filled, for inside the battery of the battery health. */
-    val heartFull = solid("heartFull", 12f, "M6 10.9S.6 7.8.6 4.2A2.7 2.7 0 0 1 6 3.4a2.7 2.7 0 0 1 5.4.8C11.4 7.8 6 10.9 6 10.9z")
+    val heartFull = solid("heartFull", HEART_BOX, HEART)
     val archive = line("archive", "M4 7h16v13H4z", "M3 4h18v3H3z", "M10 11h4")
     val upload = line("upload", "M12 15V4", "M8 8l4-4 4 4", "M5 15v4h14v-4")
     val bug = line("bug", "M8 9a4 4 0 0 1 8 0v6a4 4 0 0 1-8 0z", "M12 13v6", "M4 12h4M16 12h4M5 7l3 2M19 7l-3 2M5 18l3-2M19 18l-3-2")
