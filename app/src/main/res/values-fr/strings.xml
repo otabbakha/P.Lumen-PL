@@ -1227,15 +1227,16 @@
     <string name="st_loading_car">Vous revoilà ! Récupération des données de votre voiture…</string>
     <string name="st_connected">Connexion réussie.</string>
     <string name="st_signin_again">Se reconnecter</string>
-    <string name="st_signin_other">Utiliser un autre compte</string>
     <string name="st_e_offline">Pas d\'internet</string>
     <string name="st_e_offline_text">Votre téléphone n\'est pas connecté à internet. Vérifiez le Wi-Fi ou les données mobiles, puis touchez « Réessayer ».</string>
     <string name="st_e_expired">La connexion a pris trop de temps</string>
     <string name="st_e_expired_text">Ce n\'est pas grave. Connectez-vous encore une fois.</string>
-    <string name="st_e_car">Connexion réussie, mais les données de votre voiture manquent</string>
-    <string name="st_e_car_text">La connexion a fonctionné. Seules les données de votre voiture ne sont pas arrivées cette fois. Touchez « Réessayer ».</string>
-    <string name="st_e_none">Aucune voiture dans ce compte</string>
-    <string name="st_e_none_text">Ajoutez d\'abord votre voiture dans l\'application de votre marque et activez-y les services connectés. Reconnectez-vous ensuite.</string>
+    <string name="st_e_car">Votre voiture n\'a pas été chargée</string>
+    <string name="st_e_car_text">La connexion a réussi. Veuillez réessayer.</string>
+    <string name="st_e_none">Votre voiture est introuvable</string>
+    <string name="st_e_none_text">Ouvrez l\'application officielle %1$s. Vérifiez que votre voiture y figure et que les services connectés sont activés. Touchez ensuite « Réessayer ».</string>
+    <string name="st_e_none_other">Mauvais compte ou mauvaise marque ? Reconnectez-vous.</string>
+    <string name="log_no_car">Aucune voiture sur ce compte</string>
     <string name="st_e_brand">Autre marque</string>
     <string name="st_e_address">Ce n\'est pas la bonne adresse</string>
     <string name="st_e_address_text">Connectez-vous d\'abord. Copiez ensuite toute l\'adresse affichée dans le navigateur ; elle contient « code= ».</string>

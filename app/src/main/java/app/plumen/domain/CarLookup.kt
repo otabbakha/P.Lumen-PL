@@ -6,6 +6,9 @@ package app.plumen.domain
  * the app still knows why it has no car.
  */
 data class CarLookup(val at: Long, val found: Int?, val error: String? = null) {
+    /** What the start page says instead of an empty car: the account has none, or loading failed. */
+    enum class Problem { NONE, FAILED }
+
     fun encode() = "$at;${found ?: ""};${error.orEmpty()}"
 
     companion object {
@@ -16,6 +19,13 @@ data class CarLookup(val at: Long, val found: Int?, val error: String? = null) {
         fun decode(s: String?): CarLookup? {
             val p = s?.split(";", limit = 3)?.takeIf { it.size == 3 } ?: return null
             return CarLookup(p[0].toLongOrNull() ?: return null, p[1].toIntOrNull(), p[2].ifEmpty { null })
+        }
+
+        /** For a signed-in user without a car; null while the first question is still [loading]. */
+        fun problem(last: CarLookup?, loading: Boolean): Problem? = when {
+            last?.found == 0 -> Problem.NONE
+            last == null && loading -> null
+            else -> Problem.FAILED
         }
 
         /**

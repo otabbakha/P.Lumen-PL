@@ -429,6 +429,7 @@ class Repository(
 
     suspend fun load() {
         if (demo) { applyDemo(); _loginState.value = auth.state; return }
+        _carLookup.value = CarLookup.decode(kv(CarLookup.KEY))
         kv("vehicles")?.let { _vehicles.value = runCatching { AppJson.decodeFromString(ListSerializer(StoredVehicle.serializer()), it) }.getOrDefault(emptyList()) }
         kv("status:$vehicleId")?.let { _status.value = runCatching { AppJson.decodeFromString(VehicleStatus.serializer(), it) }.getOrNull() }
         kv("maintenance:$vehicleId")?.let { _maintenance.value = runCatching { AppJson.decodeFromString(Maintenance.serializer(), it) }.getOrNull() }
@@ -450,7 +451,7 @@ class Repository(
 
     suspend fun signIn(codeOrUrl: String) {
         auth.exchangeCode(codeOrUrl)
-        putKv(CarLookup.KEY, "") // of the account before
+        putKv(CarLookup.KEY, ""); _carLookup.value = null // of the account before
         _loginState.value = auth.state
     }
 
@@ -467,14 +468,23 @@ class Repository(
         _loginState.value = auth.state
     }
 
+    private val _carLookup = MutableStateFlow<CarLookup?>(null)
+    /** How the last question for the cars of the account went; null when none is known of. */
+    val carLookup: StateFlow<CarLookup?> = _carLookup.asStateFlow()
+
+    private suspend fun keepLookup(found: Int?, error: String? = null) {
+        val l = CarLookup(System.currentTimeMillis() / 1000, found, error)
+        putKv(CarLookup.KEY, l.encode()); _carLookup.value = l
+    }
+
     /** [before] sees the new list first; when it throws, the known vehicles stay as they are. */
     suspend fun refreshVehicles(before: suspend (List<StoredVehicle>) -> Unit = {}): List<StoredVehicle> {
         var raw: JsonElement? = null
         val answer = try { api.vehicles { raw = it } } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: AuthExpiredException) { throw e } catch (e: Exception) {
-            putKv(CarLookup.KEY, CarLookup(System.currentTimeMillis() / 1000, null, (e as? app.plumen.api.ApiException)?.short ?: e.javaClass.simpleName).encode())
+            keepLookup(null, (e as? app.plumen.api.ApiException)?.short ?: e.javaClass.simpleName)
             throw e
         }
-        putKv(CarLookup.KEY, CarLookup(System.currentTimeMillis() / 1000, answer.size).encode())
+        keepLookup(answer.size)
         val list = answer.map { v ->
             // An answer without pictures does not take away the known ones.
             StoredVehicle(v.id, v.vin, v.label, v.pictures.ifEmpty { _vehicles.value.firstOrNull { it.id == v.id }?.pictures.orEmpty() })

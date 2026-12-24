@@ -81,6 +81,7 @@ class NoCarTest {
     @Test fun afterAFailureTheCarComesInTheSameRun() = runBlocking {
         cars = { HttpResult(503, """{"code":"50300"}""") }
         assertNull(repo.refresh(force = true))
+        assertEquals(lookup(), repo.carLookup.value)
         assertEquals("HTTP 503 · 50300", lookup()!!.error); assertNull(lookup()!!.found)
         assertNotNull(repo.lastError.value)
         cars = { throw java.net.UnknownHostException("secret host") }
@@ -114,6 +115,14 @@ class NoCarTest {
         assertNull(repo.refresh(force = true))
         assertEquals(LoginState.EXPIRED, repo.loginState.value)
         assertNull(lookup())
+    }
+
+    @Test fun theStartPageSaysWhy() {
+        assertEquals(CarLookup.Problem.NONE, CarLookup.problem(CarLookup(5, 0), loading = true))
+        assertEquals(CarLookup.Problem.FAILED, CarLookup.problem(CarLookup(5, null, "HTTP 503"), loading = false))
+        // The very first question is not a failure yet; without internet it is never asked.
+        assertNull(CarLookup.problem(null, loading = true))
+        assertEquals(CarLookup.Problem.FAILED, CarLookup.problem(null, loading = false))
     }
 
     @Test fun keptAsPlainValues() {

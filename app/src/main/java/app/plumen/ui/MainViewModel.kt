@@ -342,7 +342,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val code = waitingSignIn
         when {
             error == SignInError.OFFLINE && code != null -> setupSignIn(code)
-            error == SignInError.NOT_LOADED -> setupSignIn(null)
+            error == SignInError.NOT_LOADED || error == SignInError.NO_CAR -> setupSignIn(null)
             else -> return false
         }
         return true

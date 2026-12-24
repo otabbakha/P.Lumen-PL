@@ -1228,15 +1228,16 @@
     <string name="st_loading_car">Welcome back! Loading your car…</string>
     <string name="st_connected">You are signed in.</string>
     <string name="st_signin_again">Sign in again</string>
-    <string name="st_signin_other">Sign in with another account</string>
     <string name="st_e_offline">No internet</string>
     <string name="st_e_offline_text">Your phone is not online right now. Check Wi-Fi or mobile data, then tap “Try again”.</string>
     <string name="st_e_expired">Sign-in took too long</string>
     <string name="st_e_expired_text">No problem. Please sign in once more.</string>
-    <string name="st_e_car">Signed in, but your car didn\'t load</string>
-    <string name="st_e_car_text">Your sign-in worked. Only loading the car failed this time. Tap “Try again”.</string>
-    <string name="st_e_none">No car in this account</string>
-    <string name="st_e_none_text">Add your car in your brand\'s app first and switch on connected services there. Then sign in again.</string>
+    <string name="st_e_car">Your car didn\'t load</string>
+    <string name="st_e_car_text">You are signed in. Please try again.</string>
+    <string name="st_e_none">We can\'t find your car</string>
+    <string name="st_e_none_text">Open your official %1$s app. Check that your car is there and connected services are on. Then tap “Try again”.</string>
+    <string name="st_e_none_other">Wrong account or brand? Sign in again.</string>
+    <string name="log_no_car">No car in this account</string>
     <string name="st_e_brand">Another brand</string>
     <string name="st_e_address">That\'s not the right address</string>
     <string name="st_e_address_text">Sign in first. Then copy the whole address from the browser; it contains “code=”.</string>

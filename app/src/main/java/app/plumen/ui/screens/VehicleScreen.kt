@@ -180,11 +180,15 @@ fun VehicleScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.
             }
         }
         val offline = !online && !settings.demo
+        // Signed in, but no car is known: a card says why and what to do, instead of an empty car.
+        val lookup by vm.repo.carLookup.collectAsStateWithLifecycle()
+        val noCar = if (settings.demo || login != LoginState.OK || s != null || vehicles.isNotEmpty()) null else app.plumen.domain.CarLookup.problem(lookup, refreshing)
         VehicleHeader(
             logo = settings.logoPath.takeIf { it.isNotEmpty() }?.let { File(it.substringBefore("?")) },
             brand = vm.repo.auth.brand.label,
             name = vehicle?.label ?: stringResource(R.string.app_name),
             state = if (offline) stringResource(R.string.offline_since, (s?.fetchedAt ?: s?.updatedAt)?.let { Fmt.time(it) } ?: "–")
+                else if (noCar != null) ""
                 else if (refreshing) stringResource(R.string.updating)
                 else (if (settings.demo) stringResource(R.string.demo) + " · " else "") + state + " · " + Fmt.ago(s?.updatedAt ?: s?.fetchedAt, stringResource(R.string.just_now)),
             dot = dot.takeIf { !offline },
@@ -221,6 +225,11 @@ fun VehicleScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.
         if (login != LoginState.OK && s == null) {
             Spacer(Modifier.height(40.dp))
             ConnectCard(login == LoginState.EXPIRED, vm.repo.auth.chosenBrand.appName, onDemo = { vm.setDemo(true) }) { openSettings(SettingsPage.CONNECTION) }
+            return@Column
+        }
+        noCar?.let { why ->
+            Spacer(Modifier.height(24.dp))
+            NoCarCard(why, vm.repo.auth.brand.label, refreshing, onRetry = { vm.refresh() }) { openSettings(SettingsPage.CONNECTION) }
             return@Column
         }
         if (login == LoginState.EXPIRED) {
@@ -556,7 +565,7 @@ internal fun VehicleHeader(
                     Icon(Ic.down, stringResource(R.string.switch_vehicle), tint = p.muted, modifier = Modifier.size(18.dp))
                 }
             }
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            if (state.isNotEmpty()) Row(verticalAlignment = Alignment.CenterVertically) {
                 if (dot == null) Icon(Ic.cloudOff, null, tint = p.muted, modifier = Modifier.size(15.dp))
                 else Box(Modifier.size(7.dp).clip(CircleShape).background(dot))
                 Spacer(Modifier.width(6.dp))
@@ -665,6 +674,29 @@ private fun InfoCell(item: InfoItem, size: Int, end: Boolean = false) {
         Row {
             Txt(item.value, size = size, weight = FontWeight.SemiBold, color = item.color ?: p.text, maxLines = 1, modifier = Modifier.alignByBaseline())
             if (item.unit != null) Txt(" ${item.unit}", size = 13, color = p.muted, maxLines = 1, modifier = Modifier.alignByBaseline())
+        }
+    }
+}
+
+/** Signed in without a car: the account has none, or loading it failed. Same words as in the setup. */
+@Composable
+internal fun NoCarCard(why: app.plumen.domain.CarLookup.Problem, brand: String, busy: Boolean, onRetry: () -> Unit, onSignIn: () -> Unit) {
+    val p = P.c
+    val none = why == app.plumen.domain.CarLookup.Problem.NONE
+    Card {
+        Box(Modifier.size(56.dp).clip(CircleShape).border(1.dp, p.border, CircleShape), contentAlignment = Alignment.Center) {
+            Icon(Ic.car, null, tint = p.active, modifier = Modifier.size(26.dp))
+        }
+        Spacer(Modifier.height(14.dp))
+        Txt(stringResource(if (none) R.string.st_e_none else R.string.st_e_car), size = 18, weight = FontWeight.SemiBold)
+        Spacer(Modifier.height(6.dp))
+        Txt(if (none) stringResource(R.string.st_e_none_text, brand) else stringResource(R.string.st_e_car_text), size = 14, color = p.muted)
+        if (none) Txt(stringResource(R.string.st_e_none_other), size = 14, color = p.muted, modifier = Modifier.padding(top = 8.dp))
+        Spacer(Modifier.height(14.dp))
+        PButton(stringResource(R.string.try_again), Modifier.fillMaxWidth(), busy = busy, main = true, onClick = onRetry)
+        if (none) {
+            Spacer(Modifier.height(8.dp))
+            PButton(stringResource(R.string.st_signin_again), Modifier.fillMaxWidth(), onClick = onSignIn)
         }
     }
 }
