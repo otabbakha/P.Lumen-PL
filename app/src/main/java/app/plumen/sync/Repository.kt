@@ -450,14 +450,19 @@ class Repository(
     }
 
     suspend fun signIn(codeOrUrl: String) {
-        auth.exchangeCode(codeOrUrl)
+        try { auth.exchangeCode(codeOrUrl) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) {
+            AppLog.add(LogEvent.SIGN_IN_FAILED, AppLog.kind(e))
+            throw e
+        }
+        AppLog.add(LogEvent.SIGNED_IN)
         putKv(CarLookup.KEY, ""); _carLookup.value = null // of the account before
         _loginState.value = auth.state
     }
 
     /** After the sign-in: the cars of the account, then the first look at the chosen one. Without [trips] the caller fetches them. */
     suspend fun loadCar(trips: Boolean = true) {
-        if (refreshVehicles().isEmpty() && vehicleId.isEmpty()) return
+        val cars = try { refreshVehicles() } catch (e: AuthExpiredException) { AppLog.add(LogEvent.SIGN_IN_EXPIRED); throw e }
+        if (cars.isEmpty() && vehicleId.isEmpty()) return
         refresh(force = true, why = LogText.CONNECTED, withTrips = trips)
     }
 
@@ -482,9 +487,11 @@ class Repository(
         var raw: JsonElement? = null
         val answer = try { api.vehicles { raw = it } } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: AuthExpiredException) { throw e } catch (e: Exception) {
             keepLookup(null, (e as? app.plumen.api.ApiException)?.short ?: e.javaClass.simpleName)
+            AppLog.add(LogEvent.CARS_FAILED, AppLog.kind(e))
             throw e
         }
         keepLookup(answer.size)
+        if (answer.isEmpty()) AppLog.add(LogEvent.NO_CAR) else AppLog.add(LogEvent.CARS_READ, answer.size.toString())
         val list = answer.map { v ->
             // An answer without pictures does not take away the known ones.
             StoredVehicle(v.id, v.vin, v.label, v.pictures.ifEmpty { _vehicles.value.firstOrNull { it.id == v.id }?.pictures.orEmpty() })
@@ -525,7 +532,6 @@ class Repository(
             if (vehicle == null) refreshVehicles()
             if (vehicleId.isEmpty()) {
                 _lastError.value = null
-                AppLog.add(LogEvent.NO_CAR)
                 return@withLock null
             }
             val raw = api.status(vehicleId)

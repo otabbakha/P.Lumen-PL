@@ -7,6 +7,8 @@ import app.plumen.api.HttpResult
 import app.plumen.api.LoginState
 import app.plumen.api.StellantisApi
 import app.plumen.api.StellantisAuth
+import app.plumen.core.AppLog
+import app.plumen.core.LogEvent
 import app.plumen.core.LogText
 import app.plumen.data.SecureStore
 import app.plumen.data.Settings
@@ -44,6 +46,7 @@ class NoCarTest {
         store = SecureStore(ctx.getSharedPreferences("test", Context.MODE_PRIVATE))
         store.put(SecureStore.LOGIN_STATE, LoginState.OK.name)
         store.put(SecureStore.ACCESS_TOKEN, "token"); store.putLong(SecureStore.TOKEN_EXPIRY, Long.MAX_VALUE)
+        java.io.File(ctx.filesDir, "applog").deleteRecursively(); AppLog.init(ctx)
         db = Room.inMemoryDatabaseBuilder(ctx, AppDatabase::class.java).allowMainThreadQueries().build()
         val auth = StellantisAuth(settings, store)
         val api = StellantisApi(auth) { url, _ ->
@@ -95,6 +98,24 @@ class NoCarTest {
         assertEquals(64.0, repo.status.value!!.soc!!, 0.0)
         assertEquals(1, lookup()!!.found)
         assertNull(repo.lastError.value)
+    }
+
+    /** The setup asks without a fetch around it; the log and with it the problem report still say how it went. */
+    @Test fun theLogSaysHowTheQuestionWent() = runBlocking {
+        fun last() = AppLog.read().first { it.event != LogEvent.FETCH_START }
+        repo.loadCar()
+        assertEquals(LogEvent.NO_CAR, last().event)
+        cars = { HttpResult(503, """{"code":"50300"}""") }
+        assertTrue(runCatching { repo.loadCar() }.isFailure)
+        assertEquals(LogEvent.CARS_FAILED, last().event)
+        assertTrue(last().args.single().startsWith("HTTP 503 · 50300"))
+        // The text of an unknown error could name the car.
+        cars = { throw IllegalStateException("VIN of the car") }
+        assertTrue(runCatching { repo.loadCar() }.isFailure)
+        assertEquals(listOf("IllegalStateException"), last().args)
+        cars = { HttpResult(200, ONE) }
+        repo.loadCar(trips = false)
+        assertEquals(listOf("1"), AppLog.read().first { it.event == LogEvent.CARS_READ }.args)
     }
 
     @Test fun aKnownCarStays() = runBlocking {
