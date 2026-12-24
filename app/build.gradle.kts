@@ -26,7 +26,7 @@ android {
         versionName = ver
         versionCode = (parts[0] * 10000 + parts[1] * 100 + parts[2]) * 100 + step
         // The map library is native code; phones need these two, the others are for emulators.
-        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
+        ndk { abiFilters += listOf("x86_64", "arm64-v8a", "armeabi-v7a") }
         buildConfigField("String", "UPDATE_REPO", "\"otabbakha/P.Lumen-PL\"")
         // Installed from Google Play: updates come from there (see the "play" build type).
         buildConfigField("boolean", "PLAY", "false")
@@ -51,9 +51,10 @@ android {
     buildTypes {
         release {
             signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
-            // No R8: the code is open source, and builds are faster without shrinking.
-            isMinifyEnabled = false
-            isShrinkResources = false
+            // R8 leaves out what the app does not use. Names stay readable, see proguard-rules.pro.
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
         // For Google Play (./gradlew bundlePlay -Pplay=true): the same app without its own updates. Android Auto only
         // shows apps of this kind when Google Play installed them, and an update from elsewhere would undo that.
@@ -103,10 +104,8 @@ dependencies {
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.compose.ui)
     implementation(libs.androidx.compose.ui.graphics)
-    implementation(libs.androidx.compose.ui.tooling.preview)
     implementation(libs.androidx.compose.foundation)
     implementation(libs.androidx.compose.material3)
-    implementation(libs.androidx.navigation.compose)
     implementation(libs.androidx.room.runtime)
     implementation(libs.androidx.room.ktx)
     ksp(libs.androidx.room.compiler)
@@ -119,7 +118,6 @@ dependencies {
     implementation(libs.maplibre)
     implementation(libs.paho.mqtt)
     implementation(libs.haze)
-    debugImplementation(libs.androidx.compose.ui.tooling)
     testImplementation(libs.junit)
     testImplementation(libs.robolectric)
     testImplementation(libs.androidx.car.app.testing)

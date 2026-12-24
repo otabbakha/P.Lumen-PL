@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -777,10 +776,6 @@ fun KeyValueLine(label: String, value: String, valueColor: Color = P.c.text, ver
         Txt(value, size = 14, color = valueColor)
     }
 }
-
-@Composable
-fun RowScope.Fill() = Spacer(Modifier.weight(1f))
-
 
 /**
  * Charge limit slider: Off, then 50–100 % in 5 % steps. The thumb is an upright line on a thick

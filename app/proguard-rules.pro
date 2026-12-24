@@ -25,6 +25,12 @@
 -dontwarn org.bouncycastle.**
 -dontwarn org.openjsse.**
 
-# Obfuscate everything else; rename packages into one flat namespace.
--repackageclasses ''
--allowaccessmodification
+# The button of the widget names its action by class; Glance creates it by reflection.
+-keep class * implements androidx.glance.appwidget.action.ActionCallback { <init>(); }
+
+# Android Auto sends the screens to the car by reflection, field by field.
+-keep class androidx.car.app.** { *; }
+
+# Only leave out what is unused: the code is open source, and crash reports have to stay readable.
+-dontobfuscate
+-keepattributes SourceFile,LineNumberTable

@@ -89,7 +89,7 @@ fun TimeWheelDialog(
                 Spacer(Modifier.height(16.dp))
                 Txt(stringResource(R.string.repeat), size = 13, color = p.muted)
                 Spacer(Modifier.height(8.dp))
-                val names = remember { java.time.DayOfWeek.entries.map { it.getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.getDefault()).take(2) } }
+                val names = remember { java.time.DayOfWeek.entries.map { it.getDisplayName(java.time.format.TextStyle.SHORT, app.plumen.core.wordLocale()).take(2) } }
                 ChipFlow {
                     names.forEachIndexed { i, n -> Chip(n, d[i]) { sel = d.mapIndexed { k, v -> if (k == i) !v else v } } }
                 }

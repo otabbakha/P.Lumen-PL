@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
@@ -44,7 +43,6 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import app.plumen.weather.Sky
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import coil.transform.Transformation
@@ -306,7 +304,7 @@ fun VehicleImage(
             val motion = if (driving != null) rememberMotion(driving, visible, still) else null
             val frontLeft = shape != null && shape.frontLeft != turned
             val windy = air && shape != null && shape.top.isNotEmpty()
-            if (windy && shape != null && motion != null) DriveAir(shape, frontLeft, motion, still, Modifier.matchParentSize())
+            if (windy && motion != null) DriveAir(shape, frontLeft, motion, still, Modifier.matchParentSize())
             // Where the car stands is known once its front is; until then it is not shown, so it never jumps.
             val seen by androidx.compose.animation.core.animateFloatAsState(if (driving != null && air && shape == null) 0f else 1f, tween(200), label = "car")
             Box(Modifier.fillMaxSize().graphicsLayer {
@@ -687,18 +685,6 @@ fun LevelIcon(fuel: Boolean, fraction: Float, color: Color, size: Dp = 22.dp) {
         }
         Icon(if (fuel) Ic.fuel else Ic.batteryOutline, null, tint = p.muted, modifier = Modifier.fillMaxSize())
     }
-}
-
-/** Line-art weather icon for the sky state; night has its own moon variants. */
-fun weatherIcon(sky: Sky, day: Boolean) = when (sky) {
-    Sky.CLEAR -> if (day) Ic.sun else Ic.moon
-    Sky.PARTLY -> if (day) Ic.cloudSun else Ic.cloudMoon
-    Sky.CLOUDY -> Ic.cloud
-    Sky.FOG -> Ic.fog
-    Sky.DRIZZLE -> Ic.drizzle
-    Sky.RAIN -> Ic.rain
-    Sky.SNOW -> Ic.snow
-    Sky.THUNDER -> Ic.thunder
 }
 
 /** True when the system turned animations off (developer options or accessibility "remove animations"). */

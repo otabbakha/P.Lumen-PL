@@ -50,7 +50,7 @@ object Places {
             if (wait > 0) delay(wait)
             last = System.currentTimeMillis()
             val url = String.format(Locale.US, "https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=17&lat=%.5f&lon=%.5f&accept-language=%s", lat, lon, Locale.getDefault().language)
-            val req = okhttp3.Request.Builder().url(url).header("User-Agent", "P.Lumen/" + app.plumen.BuildConfig.VERSION_NAME + " (Android app)").build()
+            val req = okhttp3.Request.Builder().url(url).header("User-Agent", app.plumen.api.Http.USER_AGENT).build()
             val (code, body) = runCatching { app.plumen.api.Http.client.newCall(req).execute().use { it.code to it.body?.string().orEmpty() } }.getOrNull()
                 ?: return@withContext PlaceAnswer.Unreachable
             if (code == 429 || code == 403) { pauseUntil = System.currentTimeMillis() + PAUSE_MS; return@withContext PlaceAnswer.Refused }
@@ -93,7 +93,7 @@ object PlaceSearch {
         val lang = Locale.getDefault().language.takeIf { it in setOf("de", "en", "fr") } ?: "default"
         val near = if (nearLat != null && nearLon != null) String.format(Locale.US, "&lat=%.3f&lon=%.3f", nearLat, nearLon) else ""
         val url = "https://photon.komoot.io/api/?limit=6&lang=$lang&q=" + java.net.URLEncoder.encode(q, "UTF-8") + near
-        val req = okhttp3.Request.Builder().url(url).header("User-Agent", "P.Lumen/" + app.plumen.BuildConfig.VERSION_NAME + " (Android app)").build()
+        val req = okhttp3.Request.Builder().url(url).header("User-Agent", app.plumen.api.Http.USER_AGENT).build()
         val body = app.plumen.api.Http.client.newCall(req).execute().use {
             if (!it.isSuccessful) throw java.io.IOException("Photon HTTP ${it.code}")
             it.body?.string().orEmpty()
@@ -117,8 +117,10 @@ object PlaceSearch {
         }.distinctBy { "${it.name}|${it.detail}" }
     }
 
+    private val HOUSE_NUMBER = Regex("""(^|\s)\d{1,4}\s?[a-zA-Z]?(\s|,|$)""")
+
     /** The typed text has a house number ("Example Street 1", "7 rue …"). */
-    fun hasHouseNumber(query: String): Boolean = Regex("""(^|\s)\d{1,4}\s?[a-zA-Z]?(\s|,|$)""").containsMatchIn(query.trim())
+    fun hasHouseNumber(query: String): Boolean = HOUSE_NUMBER.containsMatchIn(query.trim())
 }
 
 /** Place name for a point, filled in once it is known (null while loading or without a position). */

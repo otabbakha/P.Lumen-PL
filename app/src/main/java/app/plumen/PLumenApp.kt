@@ -38,6 +38,7 @@ class PLumenApp : Application(), coil.ImageLoaderFactory {
         val api = StellantisApi(auth)
         val remote = RemoteControl(auth, api, store, Http.client)
         repository = Repository(this, settings, store, AppDatabase.create(this), auth, api, remote)
+        SelfTest.run(this)
         Notifier.createChannels(this)
         Scheduler.schedulePolling(this)
         Scheduler.scheduleUpdates(this, settings.value.autoUpdate && !BuildConfig.PLAY)

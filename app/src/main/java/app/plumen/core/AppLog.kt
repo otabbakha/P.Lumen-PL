@@ -75,11 +75,17 @@ class LogStore(private val dir: File, private val zone: () -> ZoneId) {
     private fun day(ms: Long) = Instant.ofEpochMilli(ms).atZone(zone()).toLocalDate().toEpochDay()
     private fun day(f: File) = f.name.removeSuffix(".log").toLongOrNull() ?: 0
 
+    /** The day old files were last looked for. */
+    private var tidied = Long.MIN_VALUE
+
     @Synchronized
     fun add(e: LogEntry) {
         dir.mkdirs()
         val today = day(e.atMs)
-        dir.listFiles()?.forEach { if (day(it) <= today - DAYS) it.delete() }
+        if (tidied != today) {
+            dir.listFiles()?.forEach { if (day(it) <= today - DAYS) it.delete() }
+            tidied = today
+        }
         val f = File(dir, "$today.log")
         if (f.length() > MAX_BYTES) return
         f.appendText(JsonArray(listOf(JsonPrimitive(e.atMs), JsonPrimitive(e.event.name)) + e.args.map { JsonPrimitive(Redact.secrets(it)) }).toString() + "\n")

@@ -18,11 +18,8 @@ import dev.chrisbanes.haze.haze
 import dev.chrisbanes.haze.hazeChild
 import kotlinx.coroutines.launch
 import kotlin.math.sin
-import kotlin.math.abs
 import kotlin.math.PI
-import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.rotate
@@ -30,7 +27,6 @@ import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.scale
 import androidx.compose.runtime.mutableStateMapOf
-import androidx.compose.animation.core.EaseOutBack
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
@@ -73,9 +69,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
-import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.CompositingStrategy
@@ -500,7 +494,8 @@ private fun TabIcon(t: Tab, tint: Color, a: Float) {
                 }
             }
         }
-        else -> Icon(t.icon, null, tint = tint, modifier = Modifier.size(22.dp).tabMotion(t, a))
+        // The gear turns.
+        Tab.SETTINGS -> Icon(t.icon, null, tint = tint, modifier = Modifier.size(22.dp).graphicsLayer { if (a < 1f) rotationZ = 180f * FastOutSlowInEasing.transform(a) })
     }
 }
 
@@ -534,32 +529,6 @@ private fun barBounce(x: Float, rest: Boolean): Float = when {
     x < 0.4f -> 0.05f + 0.95f * FastOutSlowInEasing.transform(x / 0.4f)
     x < 0.65f -> 1f - 0.5f * FastOutSlowInEasing.transform((x - 0.4f) / 0.25f)
     else -> 0.5f + 0.5f * FastOutSlowInEasing.transform((x - 0.65f) / 0.35f)
-}
-
-/** The tab's own animation at progress [a] (0..1, 1 = at rest). */
-private fun Modifier.tabMotion(t: Tab, a: Float): Modifier {
-    if (a >= 1f) return this
-    val fade = 1f - a
-    return when (t) {
-        // The car drives: rocks back and forth and bounces on its wheels.
-        Tab.VEHICLE -> graphicsLayer {
-            translationX = sin(a * 4f * PI.toFloat()) * 3.dp.toPx() * fade
-            translationY = -abs(sin(a * 8f * PI.toFloat())) * 1.5.dp.toPx() * fade
-            rotationZ = sin(a * 4f * PI.toFloat()) * 4f * fade
-        }
-        // The bars grow up from the base line.
-        Tab.STATS -> graphicsLayer {
-            transformOrigin = TransformOrigin(0.5f, 0.92f)
-            scaleY = EaseOutBack.transform((a / 0.7f).coerceIn(0f, 1f)).coerceAtLeast(0.05f)
-        }
-        // The line draws itself from left to right.
-        Tab.TRIPS -> drawWithContent {
-            clipRect(right = size.width * FastOutSlowInEasing.transform((a / 0.8f).coerceIn(0f, 1f))) { this@drawWithContent.drawContent() }
-        }
-        Tab.MAP -> this   // drawn in TabIcon
-        // The gear turns.
-        Tab.SETTINGS -> graphicsLayer { rotationZ = 180f * FastOutSlowInEasing.transform(a) }
-    }
 }
 
 /** Covers the app while it is locked (app lock on opening); tapping the ring asks again. */

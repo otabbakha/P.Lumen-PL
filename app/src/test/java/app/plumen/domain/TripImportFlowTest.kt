@@ -20,7 +20,6 @@ class TripImportFlowTest {
         override fun observe(vehicleId: String): Flow<List<Trip>> = emptyFlow()
         override suspend fun since(vehicleId: String, since: Long) = list.filter { it.endTs > since }.sortedBy { it.startTs }
         override suspend fun all(vehicleId: String) = list.sortedBy { it.startTs }
-        override suspend fun covering(vehicleId: String, fromKm: Double, toKm: Double): Trip? = null
         override suspend fun insert(t: Trip): Long { val id = list.size + 1L; list += t.copy(id = id); return id }
         override suspend fun update(t: Trip) { list[list.indexOfFirst { it.id == t.id }] = t }
         override suspend fun byIds(ids: List<Long>) = list.filter { it.id in ids }

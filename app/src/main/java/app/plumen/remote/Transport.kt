@@ -11,6 +11,7 @@ import android.system.OsConstants
 import app.plumen.api.HttpResult
 import app.plumen.api.StellantisApi
 import app.plumen.core.AppJson
+import app.plumen.core.nowSec
 import app.plumen.core.str
 import app.plumen.data.SecureStore
 import kotlinx.coroutines.Dispatchers
@@ -135,7 +136,7 @@ internal class TokenProvider(
         if (refresh != null && now < cache.refreshUntil) {
             val body = buildJsonObject { put("grant_type", "refresh_token"); put("refresh_token", refresh) }.toString()
             val r = remoteStep("sign-in") { api.remoteAccessToken(body) }.result
-            accept(r.code, r.obj?.str("access_token"), r.obj?.str("expires_in"), r.obj?.str("refresh_token"), cache)
+            accept(r, cache)
                 ?.let { return@withContext RemoteToken(it, true) }
             if (r.code in REJECT_CODES) {
                 // The refresh token is no longer accepted: forget it and fall back to a one-time code.
@@ -154,7 +155,7 @@ internal class TokenProvider(
         val body = buildJsonObject { put("grant_type", "password"); put("password", made.code) }.toString()
         val answer = remoteStep("one-time sign-in") { api.remoteAccessToken(body) }
         val r = answer.result
-        accept(r.code, r.obj?.str("access_token"), r.obj?.str("expires_in"), r.obj?.str("refresh_token"), cache)
+        accept(r, cache)
             ?.let { return@withContext RemoteToken(it, true) }
         if (r.code in REJECT_CODES) {
             markRejected()
@@ -173,15 +174,18 @@ internal class TokenProvider(
         if (!cache.renewalDue(nowSec())) return@withContext false
         val body = buildJsonObject { put("grant_type", "refresh_token"); put("refresh_token", cache.refresh) }.toString()
         val r = api.remoteAccessToken(body).result
-        if (accept(r.code, r.obj?.str("access_token"), r.obj?.str("expires_in"), r.obj?.str("refresh_token"), cache) != null) return@withContext true
+        if (accept(r, cache) != null) return@withContext true
         // A 403 can come from something in front of the server and says nothing about the token: tried again next time.
         if (r.code in REJECT_CODES && r.code != 403) save(cache.copy(refresh = null, refreshUntil = 0))
         false
     }
 
     /** Stores a successful answer and returns its access token, or null when it was no success. */
-    private fun accept(code: Int, access: String?, expiresIn: String?, refresh: String?, old: TokenCache): String? {
-        if (code !in 200..299 || access.isNullOrEmpty()) return null
+    private fun accept(r: HttpResult, old: TokenCache): String? {
+        val access = r.obj?.str("access_token")
+        if (!r.ok || access.isNullOrEmpty()) return null
+        val expiresIn = r.obj?.str("expires_in")
+        val refresh = r.obj?.str("refresh_token")
         val now = nowSec()
         store.putLong(SecureStore.MQTT_RENEWED_AT, now)
         val ttl = expiresIn?.toLongOrNull() ?: 3600L
@@ -235,7 +239,6 @@ internal class TokenProvider(
 
     private fun save(c: TokenCache) = store.put(SecureStore.MQTT, AppJson.encodeToString(TokenCache.serializer(), c))
 
-    private fun nowSec() = System.currentTimeMillis() / 1000
     private fun today() = LocalDate.now().toEpochDay()
 
     companion object {
@@ -256,17 +259,20 @@ internal class MqttLink {
     private var client: MqttClient? = null
     private var clientToken: String? = null
     private var usedAt = 0L
-    private val waiters = ConcurrentHashMap<String, Channel<String>>()
+
+    private class Waiter(val inbox: Channel<String>, val onReason: (String?) -> Unit)
+    private val waiters = ConcurrentHashMap<String, Waiter>()
 
     /**
-     * Publishes [payload] and waits for the answer to [correlationId] (see [Answers.final]);
+     * Publishes [payload] and waits for the answer to [correlationId] (see [Answers.final]); [onReason] gets the
+     * reason of each answer, before the answer itself counts;
      * throws on transport errors.
      */
-    suspend fun request(customer: String, token: String, service: String, correlationId: String, payload: String, wait: AnswerWait, onStep: (String) -> Unit, onSent: () -> Unit): String? =
+    suspend fun request(customer: String, token: String, service: String, correlationId: String, payload: String, wait: AnswerWait, onStep: (String) -> Unit, onSent: () -> Unit, onReason: (String?) -> Unit): String? =
         withContext(Dispatchers.IO) {
             val c = connected(customer, token)
             val inbox = Channel<String>(Channel.UNLIMITED)
-            waiters[correlationId] = inbox
+            waiters[correlationId] = Waiter(inbox, onReason)
             try {
                 remoteStep("MQTT send") {
                     c.publish(TOPIC_FROM + customer + service, MqttMessage(payload.toByteArray(Charsets.UTF_8)).apply { qos = 0 })
@@ -292,7 +298,7 @@ internal class MqttLink {
         val callback = object : MqttCallback {
             override fun connectionLost(cause: Throwable?) {
                 val err = RemoteFault(RemoteFault.ANSWER, RemoteFault.reason(cause), cause)
-                waiters.values.forEach { it.close(err) }
+                waiters.values.forEach { it.inbox.close(err) }
             }
 
             override fun messageArrived(topic: String?, message: MqttMessage?) {
@@ -300,7 +306,8 @@ internal class MqttLink {
                 val json = runCatching { AppJson.parseToJsonElement(text) }.getOrNull() ?: return
                 val cid = json.str("correlation_id") ?: return
                 val code = json.str("return_code") ?: json.str("process_code") ?: return
-                waiters[cid]?.trySend(Answers.code(code, json.str("reason")))
+                val reason = json.str("reason")
+                waiters[cid]?.run { onReason(Answers.plainReason(reason)); inbox.trySend(Answers.code(code, reason)) }
             }
 
             override fun deliveryComplete(token: IMqttDeliveryToken?) {}
