@@ -33,6 +33,14 @@ object Fmt {
 
     fun date(d: LocalDate): String = d.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(loc))
     fun shortDate(d: LocalDate): String = d.format(DateTimeFormatter.ofPattern(when (loc.language) { "de" -> "d.M."; "fr" -> "d MMM"; else -> "MMM d" }, loc))
+    /** One day, with the year only when it is another one: "24 Dec", "24. Dez.", "24 déc.". */
+    fun day(d: LocalDate, today: LocalDate = LocalDate.now(Stats.zone)): String =
+        d.format(DateTimeFormatter.ofPattern((if (loc.language == "de") "d. MMM" else "d MMM") + if (d.year == today.year) "" else " yyyy", loc))
+    /** Size of stored data: "489 KB", "3.1 MB". */
+    fun size(bytes: Long): String {
+        val (k, m) = if (loc.language == "fr") "Ko" to "Mo" else "KB" to "MB"
+        return if (bytes < 999_500) n((bytes / 1000.0).coerceAtLeast(if (bytes > 0) 1.0 else 0.0)) + "\u00a0" + k else n(bytes / 1e6, 1) + "\u00a0" + m
+    }
     /** Days of one month: "21–27 Dec", "21.–27.12."; a single one like "21 Dec". */
     fun days(from: LocalDate, to: LocalDate): String {
         val de = loc.language == "de"

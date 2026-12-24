@@ -86,7 +86,7 @@ import java.io.File
 
 /** Version of the terms the user accepts in the setup; raise it when the terms change. */
 // 5 was already used by 0.3.2-beta.36, so the next change was 6 (map services). 7: problem reports by email. 8: map by OpenFreeMap.
-const val TERMS_VERSION = 9
+const val TERMS_VERSION = 10
 
 private enum class Step { SPLASH, WELCOME, CAR, LOGO, TERMS, ACCOUNT, PICTURE, CHARGING, DONE }
 
@@ -441,6 +441,7 @@ internal const val SERVICES = "Services the app contacts"
 
 /** What is new since the version somebody [accepted], one text each. */
 internal fun termsNews(accepted: Int): List<Int> = listOfNotNull(
+    R.string.terms_update_report_days.takeIf { accepted < 10 },
     R.string.terms_update_chargers.takeIf { accepted < 9 },
     R.string.terms_update_map.takeIf { accepted < 8 },
     R.string.terms_update_body.takeIf { accepted < 6 },

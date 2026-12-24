@@ -25,7 +25,7 @@
 In short: P.Lumen has no server of its own and no ads, tracking or analytics. Your data stays on your phone. The app talks directly to the services listed below, and only when needed.
 
 What stays on your phone: sign-in tokens, remote control PIN and one-time codes (in encrypted storage); vehicle status, trips, charges, categories, prices and settings; the places you saved under My places; pictures and the logo you chose, and crash reports. Signing out in Settings removes your sign-in and the remote control set-up. To delete everything, uninstall the app or clear its storage in Android settings.
-+ Also only on your phone, for 7 days: the raw answers from Stellantis and an app log for finding problems. They are not part of backups. When you copy or share them, the VIN, account and location are removed; you can choose to keep the location in the app log.
++ Also only on your phone, for finding problems: the raw answers from Stellantis for 7 days, and an app log, crash reports and the battery readings of your car for 14 days. The raw answers, app log and crash reports are not part of backups. When you copy or share them, the VIN, account and location are removed; you can choose to keep the location in the app log.
 
 Services the app contacts:
 - Stellantis (sign-in, vehicle data, remote control): your sign-in and the vehicle requests needed for these functions.
@@ -45,7 +45,7 @@ Services the app contacts:
 
 Every request also reveals your device's IP address to that service, as with any internet connection. Each service handles data under its own privacy policy.
 
-Backups and problem reports. A backup file is created only when you choose to, and saved where you choose. It never contains your sign-in, PIN or tokens. A problem report opens your own email app, addressed to the developer; nothing is sent until you tap Send there. It contains what you wrote and, unless you leave it out, the app version, phone and car model, technical values of your car and the app log of the last 7 days, but no VIN, location or account data. The developer then also sees your email address, and uses it and the report only to look into the problem and to answer you. The app takes no part in Android's own backup, so nothing is copied to your Google account.
+Backups and problem reports. A backup file is created only when you choose to, and saved where you choose. It never contains your sign-in, PIN or tokens. A problem report opens your own email app, addressed to the developer; nothing is sent until you tap Send there. You can also save it as a ZIP file where you choose. It contains what you wrote and, unless you leave it out, the app version, phone and car model, technical values of your car, and its battery readings and the app log of the last 14 days, but no VIN, location or account data. The developer then also sees your email address, and uses it and the report only to look into the problem and to answer you. The app takes no part in Android's own backup, so nothing is copied to your Google account.
 
 App lock. The app lock uses Android's own fingerprint, face or PIN unlock. P.Lumen never sees or stores your biometric data.
 

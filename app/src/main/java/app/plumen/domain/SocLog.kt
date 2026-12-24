@@ -20,7 +20,10 @@ data class BatteryLoad(val residualWh: Double?, val capacityWh: Double?, val hea
  */
 object SocLog {
     const val KEY = "soc_log"
-    const val KEEP_SEC = 7 * 86400L
+    /** Kept for a problem report. */
+    const val KEEP_SEC = 14 * 86400L
+    /** What the app calculates with, see [recent]. */
+    const val USE_SEC = 7 * 86400L
     /** The first reading after a trip must not be later than this. */
     const val MAX_GAP_SEC = 3600L
     /**
@@ -62,28 +65,41 @@ object SocLog {
     }
 
     /** The newest [n] readings with energy values for a problem report, newest first, without times. */
-    fun summary(list: List<SocPoint>, n: Int = 20): List<String> =
-        list.filter { it.load != null }.takeLast(n).reversed().map { p ->
-            fun v(x: Double?) = x?.let { String.format(Locale.US, "%.1f", it) } ?: "–"
-            val l = p.load!!
-            "level ${v(p.soc)} % · residual ${v(l.residualWh)} Wh · capacity ${v(l.capacityWh)} Wh · health ${v(l.healthPct)} %" +
-                " · energy time ${l.at?.let { "${it - p.ts} s" } ?: "–"}" + if (p.charging) " · charging" else ""
-        }
+    fun summary(list: List<SocPoint>, n: Int = 20): List<String> = list.filter { it.load != null }.takeLast(n).reversed().map(::text)
+
+    /** Every reading of the last [KEEP_SEC], newest first, each with its time as [time] writes it. */
+    fun all(list: List<SocPoint>, now: Long, time: (Long) -> String): List<String> =
+        list.filter { it.ts >= now - KEEP_SEC }.sortedByDescending { it.ts }.map { time(it.ts) + " · " + text(it) }
+
+    private fun text(p: SocPoint): String {
+        fun v(x: Double?) = x?.let { String.format(Locale.US, "%.1f", it) } ?: "–"
+        val l = p.load
+        return "level ${v(p.soc)} % · residual ${v(l?.residualWh)} Wh · capacity ${v(l?.capacityWh)} Wh · health ${v(l?.healthPct)} %" +
+            " · energy time ${l?.at?.let { "${it - p.ts} s" } ?: "–"}" + if (p.charging) " · charging" else ""
+    }
 
     fun encode(list: List<SocPoint>): String =
         list.joinToString(";") { "${it.ts},${String.format(Locale.US, "%.1f", it.soc)},${if (it.charging) 1 else 0},${if (it.precond) 1 else 0}" + encodeRest(it) }
 
     /**
-     * [list] with [p] added at the end. Readings older than 7 days are dropped, except the newest of
+     * [list] with [p] added at the end. Readings older than 14 days are dropped, except the newest of
      * them: it is the level a car was parked with that has not reported since. A reading that is not
      * newer than the last one is ignored, so the log never runs backwards.
      */
     fun add(list: List<SocPoint>, p: SocPoint, now: Long): List<SocPoint> {
         val sorted = list.sortedBy { it.ts }
         val all = if ((sorted.lastOrNull()?.ts ?: Long.MIN_VALUE) >= p.ts) sorted else sorted + p
-        val old = all.count { it.ts < now - KEEP_SEC }
-        return all.drop((old - 1).coerceAtLeast(0))
+        return since(all, now - KEEP_SEC)
     }
+
+    /**
+     * The part of the log the app calculates with: 7 days. The older ones are only for a problem
+     * report, so that keeping them does not change any calculated value.
+     */
+    fun recent(list: List<SocPoint>, now: Long): List<SocPoint> = since(list.sortedBy { it.ts }, now - USE_SEC)
+
+    /** From [from] on, with the newest reading before it. */
+    private fun since(sorted: List<SocPoint>, from: Long) = sorted.drop((sorted.count { it.ts < from } - 1).coerceAtLeast(0))
 
     /** The mileage for a reading taken at [ts], or null when the car reported it at another time. */
     fun mileageAt(ts: Long, odo: Double?, odoAt: Long?): Double? =

@@ -175,7 +175,7 @@ object StatusParser {
      * State of health in %. Only `health.capacity` counts: `health.resistance` is the inner
      * resistance and says nothing about how much the battery still holds.
      */
-    fun soh(battery: JsonElement?): Double? = battery.obj("health").num("capacity")?.takeIf { it in 50.0..110.0 }
+    fun soh(battery: JsonElement?): Double? = battery.obj("health").num("capacity")?.takeIf { it in BatteryHealth.VALID }
 
     /** Programs in command shape; empty slots must be sent too, otherwise the car deletes them. */
     fun programs(ac: JsonObject?): JsonObject {

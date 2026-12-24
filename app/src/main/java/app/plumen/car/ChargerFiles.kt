@@ -4,6 +4,10 @@ import app.plumen.core.AppJson
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -19,6 +23,9 @@ import kotlin.math.floor
 /** What is kept of one country, for the list of stored data. */
 @Serializable
 data class StoredCountry(val code: String, val date: String, val stations: Int, val bytes: Long)
+
+/** A file on its way: how much of it is here (0–1), or that the last try [failed] and the old one stays in use. */
+data class ChargerLoad(val part: Float = 0f, val failed: Boolean = false)
 
 /** The list of all files: per country its date, number of stations and the squares of half a degree with stations in them. */
 @Serializable
@@ -39,11 +46,14 @@ class ChargerFiles(
     private val dir: File,
     private val background: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
     private val now: () -> Long = System::currentTimeMillis,
-    /** Contents of a file at the source; throws when there is no answer. */
-    private val fetch: suspend (String) -> ByteArray,
+    /** Contents of a file at the source, telling how much of it (0–1) is here; throws when there is no answer. */
+    private val fetch: suspend (String, (Float) -> Unit) -> ByteArray,
 ) {
     private val lock = Mutex()
-    private var index: ChargerIndex? = null
+    @Volatile private var index: ChargerIndex? = null
+    private val _loads = MutableStateFlow<Map<String, ChargerLoad>>(emptyMap())
+    /** By country: files on their way, and those that could not be renewed. */
+    val loads: StateFlow<Map<String, ChargerLoad>> = _loads.asStateFlow()
 
     private fun file(cc: String) = File(dir, "$cc.tsv.gz")
     private fun about(cc: String) = File(dir, "$cc.json")
@@ -56,7 +66,8 @@ class ChargerFiles(
 
     /** Removes the stations of one country, nothing else. They come back when a search needs them, not by themselves. */
     suspend fun delete(cc: String) = lock.withLock {
-        withContext(Dispatchers.IO) { file(cc).delete(); about(cc).delete(); deleted(cc).createNewFile(); Unit }
+        withContext(Dispatchers.IO) { file(cc).delete(); about(cc).delete(); deleted(cc).createNewFile() }
+        _loads.update { it - cc }
     }
 
     /**
@@ -92,6 +103,18 @@ class ChargerFiles(
         refresh(countries)
     }
 
+    /**
+     * The country a place is in, as far as the phone knows: near a border, where a square has stations
+     * of several countries, the one with the nearest stored station. Asks nobody.
+     */
+    suspend fun countryAt(lat: Double, lon: Double): String? = withContext(Dispatchers.IO) {
+        val list = index ?: runCatching { decode(File(dir, INDEX).readBytes()) }.getOrNull() ?: return@withContext null
+        val here = (0..2).firstNotNullOfOrNull { wider -> countries(list, listOf(lat to lon), 0.0, wider).ifEmpty { null } } ?: return@withContext null
+        here.singleOrNull() ?: here.filter { file(it).exists() }.mapNotNull { cc ->
+            runCatching { read(file(cc).readBytes(), listOf(lat to lon), NEAR_KM, false) }.getOrNull()?.minOfOrNull { it.distanceKm }?.let { cc to it }
+        }.minByOrNull { it.second }?.first
+    }
+
     /** Countries with stations in the squares around the points, and [wider] squares further out. */
     private fun countries(list: ChargerIndex, points: List<Pair<Double, Double>>, radiusKm: Double, wider: Int = 0): List<String> {
         val squares = points.flatMapTo(HashSet()) { (la, lo) -> squares(la, lo, radiusKm, wider) }
@@ -105,7 +128,7 @@ class ChargerFiles(
     private fun decode(b: ByteArray) = AppJson.decodeFromString(ChargerIndex.serializer(), b.decodeToString()).also { require(it.version == VERSION && it.countries.isNotEmpty()) }
 
     private suspend fun loadIndex(): ChargerIndex {
-        val b = fetch(INDEX)
+        val b = fetch(INDEX) {}
         return decode(b).also { put(File(dir, INDEX), b) }
     }
 
@@ -114,7 +137,20 @@ class ChargerFiles(
         val was = runCatching { AppJson.decodeFromString(StoredCountry.serializer(), about(cc).readText()) }.getOrNull()
         if (file(cc).exists() && was != null && was.date >= entry.date) return@withLock
         if (now() - (incomplete[cc] ?: 0) < HOUR_MS) throw IOException("$cc was incomplete")
-        val b = fetch("$cc.tsv.gz")
+        _loads.update { it + (cc to ChargerLoad()) }
+        var done = false
+        try {
+            store(cc, entry, fetch("$cc.tsv.gz") { part -> _loads.update { it + (cc to ChargerLoad(part)) } })
+            done = true
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            done = true
+            throw e
+        } finally {
+            _loads.update { if (done || !file(cc).exists()) it - cc else it + (cc to ChargerLoad(failed = true)) }
+        }
+    }
+
+    private fun store(cc: String, entry: ChargerIndex.Entry, b: ByteArray) {
         // Complete and readable before it takes the place of the old one.
         var n = 0
         lines(b) { if (parse(it) != null) n++ }
@@ -166,13 +202,19 @@ class ChargerFiles(
         private const val KM_PER_DEGREE = 111.2
 
         /** The app's own: files from the project's page on GitHub. */
-        fun open(dir: File) = ChargerFiles(dir) { name ->
+        fun open(dir: File) = ChargerFiles(dir) { name, onPart ->
             withContext(Dispatchers.IO) {
                 app.plumen.api.Http.client.newCall(okhttp3.Request.Builder().url(SOURCE + name).build()).execute().use { r ->
                     if (!r.isSuccessful) throw IOException("HTTP ${r.code}")
-                    val s = (r.body ?: throw IOException("no body")).source()
-                    if (s.request(MAX_FILE + 1)) throw IOException("too large")
-                    s.readByteArray()
+                    val body = r.body ?: throw IOException("no body")
+                    val all = body.contentLength()
+                    val s = body.source()
+                    val out = okio.Buffer()
+                    while (s.read(out, 16_384) != -1L) {
+                        if (out.size > MAX_FILE) throw IOException("too large")
+                        if (all > 0) onPart((out.size.toFloat() / all).coerceAtMost(1f))
+                    }
+                    out.readByteArray()
                 }
             }
         }

@@ -27,7 +27,7 @@ class ChargerFilesTest {
     private fun list(date: String, aa: Int, bb: Int) =
         """{"version":1,"countries":{"AA":{"date":"$date","stations":$aa,"bytes":1,"cells":["98,21"]},"BB":{"date":"$date","stations":$bb,"bytes":1,"cells":["98,22","98,23"]}}}""".toByteArray()
 
-    private fun files() = ChargerFiles(dir, CoroutineScope(Dispatchers.Unconfined), { time }) { name ->
+    private fun files() = ChargerFiles(dir, CoroutineScope(Dispatchers.Unconfined), { time }) { name, _ ->
         asked += name
         if (offline) throw IOException("offline")
         source[name] ?: throw IOException("HTTP 404")
@@ -59,6 +59,38 @@ class ChargerFilesTest {
         val f = start()
         assertEquals(listOf("Border A", "Charging station"), near(f, 49.2, 10.99)!!.map { it.name })
         assertEquals(listOf("AA", "BB"), f.stored().map { it.code })
+    }
+
+    @Test fun theCarIsInTheCountryOfTheNearestStation() {
+        val f = start()
+        source["index.json"] = list("2026-01-01", 2, 2).decodeToString().replace("\"98,22\"", "\"98,21\",\"98,22\"").toByteArray()
+        assertNull(runBlocking { f.countryAt(49.2, 10.6) })
+        near(f, 49.2, 10.99)
+        asked.clear()
+        assertEquals("AA", runBlocking { f.countryAt(49.2, 10.98) })
+        assertEquals("BB", runBlocking { f.countryAt(49.2, 11.4) })
+        assertNull(runBlocking { f.countryAt(31.0, -8.0) })
+        assertTrue(asked.isEmpty())
+    }
+
+    @Test fun tellsWhatIsOnItsWayAndWhatFailed() {
+        val f = start()
+        near(f, 49.2, 10.6)
+        assertTrue(f.loads.value.isEmpty())
+        // A newer list, but its file is missing: the old one stays and the page can say so.
+        time += ChargerFiles.WEEK_MS * 60_000
+        source["index.json"] = list("2026-02-01", 2, 2)
+        val aa = source.remove("AA.tsv.gz")!!
+        near(f, 49.2, 10.6)
+        assertEquals(mapOf("AA" to ChargerLoad(failed = true)), f.loads.value)
+        assertEquals(listOf("AA"), f.stored().map { it.code })
+        source["AA.tsv.gz"] = aa
+        runBlocking { f.delete("AA") }
+        assertTrue(f.loads.value.isEmpty())
+        // A country that never came leaves nothing behind.
+        source.remove("BB.tsv.gz")
+        near(f, 49.2, 11.7)
+        assertTrue(f.loads.value.isEmpty())
     }
 
     @Test fun aCountryWithoutAFileIsLeftToTheServers() {

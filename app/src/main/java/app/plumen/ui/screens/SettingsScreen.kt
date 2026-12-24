@@ -108,6 +108,7 @@ enum class SettingsPage(val title: Int, val parent: SettingsPage? = null) {
     NOTIFICATIONS(R.string.set_notifications), MAP(R.string.set_map), SECURITY(R.string.set_security_backup),
     APP(R.string.set_app), ABOUT(R.string.set_about), ADVANCED(R.string.set_advanced),
     CLOUD(R.string.set_cloud, ADVANCED),
+    DATA(R.string.data_title, ADVANCED),
     /** The stored answers of one kind; its title is the kind (see [MainViewModel.rawKind]). */
     RAW(R.string.set_cloud, CLOUD),
 
@@ -247,6 +248,7 @@ private fun PageContent(vm: MainViewModel, current: SettingsPage, navigate: (Set
         SettingsPage.ADVANCED -> AdvancedPage(vm) { navigate(it) }
         SettingsPage.CLOUD -> CloudPage(vm) { navigate(it) }
         SettingsPage.RAW -> RawPage(vm)
+        SettingsPage.DATA -> SavedDataPage(vm)
         else -> Unit // never shown, see SettingsPage.current
     }
     BottomBarSpace()
@@ -892,6 +894,8 @@ private fun AdvancedPage(vm: MainViewModel, open: (SettingsPage) -> Unit) {
     Spacer(Modifier.height(14.dp))
     SectionLabel(stringResource(R.string.adv_data))
     Card(padding = 8.dp) {
+        ListRow(Ic.storage, stringResource(R.string.data_title), sub = stringResource(R.string.data_sub), value = savedSize(vm)?.let { Fmt.size(it) }) { open(SettingsPage.DATA) }
+        Divider()
         ListRow(Ic.cloud, stringResource(R.string.set_cloud)) { open(SettingsPage.CLOUD) }
         // Only while there is something it can remove.
         val trips by vm.trips.collectAsStateWithLifecycle()

@@ -64,7 +64,7 @@ enum class LogText(@StringRes val res: Int) {
 
 data class LogEntry(val atMs: Long, val event: LogEvent, val args: List<String>)
 
-/** One file per day in [dir]; what is older than 7 days is deleted. Files are not part of backups. */
+/** One file per day in [dir]; what is older than 14 days is deleted. Files are not part of backups. */
 class LogStore(private val dir: File, private val zone: () -> ZoneId) {
     private fun day(ms: Long) = Instant.ofEpochMilli(ms).atZone(zone()).toLocalDate().toEpochDay()
     private fun day(f: File) = f.name.removeSuffix(".log").toLongOrNull() ?: 0
@@ -90,13 +90,13 @@ class LogStore(private val dir: File, private val zone: () -> ZoneId) {
         }.asReversed()
 
     companion object {
-        const val DAYS = 7
+        const val DAYS = 14
         const val MAX_BYTES = 2_000_000L
     }
 }
 
 /**
- * What the app does in the background, for finding problems. Stays on this phone for 7 days, is
+ * What the app does in the background, for finding problems. Stays on this phone for 14 days, is
  * not part of backups and never holds passwords, PIN, codes or tokens (see [Redact]).
  */
 object AppLog {
@@ -108,7 +108,8 @@ object AppLog {
     fun init(ctx: Context) {
         store = LogStore(File(ctx.filesDir, "applog")) { ZoneId.systemDefault() }
         // A shared copy does not live longer than the log itself.
-        File(ctx.cacheDir, "exports/p-lumen-log.txt").let { if (System.currentTimeMillis() - it.lastModified() > LogStore.DAYS * 86_400_000L) it.delete() }
+        File(ctx.cacheDir, "exports").listFiles { f -> f.name == "p-lumen-log.txt" || f.name == "report.txt" || f.name.startsWith(app.plumen.export.ReportMail.NAME) }.orEmpty()
+            .forEach { if (System.currentTimeMillis() - it.lastModified() > LogStore.DAYS * 86_400_000L) it.delete() }
     }
 
     fun add(event: LogEvent, vararg args: String?) {

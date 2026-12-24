@@ -144,7 +144,7 @@ Mark the charge flap once in the setup assistant with 4 to 8 points. P.Lumen the
 - Backup and restore (*Settings → Security and backup*). *Merge with this phone* fills in values that your existing trips lack.
 - Tools under *Settings → Advanced*: match old home charges with evcc, recalculate old estimated trips, clean up double trips. They are shown when they apply, and each shows a preview first.
 - English, German and French, with dark and light themes
-- Built-in update check, plus a *Report a problem* button that opens your own mail app with a ready-made report (no VIN, location or account data). Nothing is sent until you send it yourself, and you can also copy the report.
+- Built-in update check, plus a *Report a problem* button that opens your own mail app with a ready-made report (no VIN, location or account data). Nothing is sent until you send it yourself, and you can also save the report as a ZIP file.
 
 ## Requirements
 
