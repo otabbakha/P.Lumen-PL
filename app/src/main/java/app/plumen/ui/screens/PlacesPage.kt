@@ -38,48 +38,33 @@ import kotlinx.coroutines.launch
 import java.util.Locale
 import java.util.UUID
 
-/** Settings › Map › My places: Home and Work (fixed), own places, and "Add place". */
+/** Settings › Navigation and map › My places: Home and Work (fixed), own places, and "Add place". */
 @Composable
-internal fun PlacesPage(vm: MainViewModel) {
+internal fun PlacesList(vm: MainViewModel) {
     val p = P.c
     val places by vm.places.collectAsStateWithLifecycle()
     // The place being edited; a new own place has an id that is not saved yet.
     var editing by remember { mutableStateOf<MyPlace?>(null) }
     fun fixed(kind: PlaceKind) = places.firstOrNull { it.kind == kind }
     Card(padding = 8.dp) {
-        listOf(PlaceKind.HOME, PlaceKind.WORK).forEachIndexed { i, k ->
-            if (i > 0) Divider()
+        listOf(PlaceKind.HOME, PlaceKind.WORK).forEach { k ->
             val pl = fixed(k)
             ListRow(
                 placeIcon(k), stringResource(if (k == PlaceKind.HOME) R.string.place_home else R.string.place_work),
                 sub = pl?.address?.ifBlank { null },
                 value = if (pl == null) stringResource(R.string.place_not_set) else null, valueColor = p.dim,
             ) { editing = pl ?: MyPlace(k.name.lowercase(), k, lat = Double.NaN, lon = Double.NaN) }
+            Divider()
+        }
+        places.filter { it.kind == PlaceKind.CUSTOM }.forEach { pl ->
+            ListRow(Ic.pin, pl.name, sub = pl.address.ifBlank { null }) { editing = pl }
+            Divider()
+        }
+        ListRow(Ic.plus, stringResource(R.string.place_add), chevron = false, titleColor = p.active) {
+            editing = MyPlace(UUID.randomUUID().toString(), PlaceKind.CUSTOM, lat = Double.NaN, lon = Double.NaN)
         }
     }
-    val own = places.filter { it.kind == PlaceKind.CUSTOM }
-    if (own.isNotEmpty()) {
-        Spacer(Modifier.height(16.dp))
-        SectionLabel(stringResource(R.string.place_yours))
-        Card(padding = 8.dp) {
-            own.forEachIndexed { i, pl ->
-                if (i > 0) Divider()
-                ListRow(Ic.pin, pl.name, sub = pl.address.ifBlank { null }) { editing = pl }
-            }
-        }
-    }
-    Spacer(Modifier.height(12.dp))
-    PButton(stringResource(R.string.place_add), Modifier.fillMaxWidth(), icon = Ic.plus) {
-        editing = MyPlace(UUID.randomUUID().toString(), PlaceKind.CUSTOM, lat = Double.NaN, lon = Double.NaN)
-    }
-    Txt(stringResource(R.string.place_note), size = 12, color = p.dim, modifier = Modifier.padding(top = 6.dp, start = 4.dp))
-    Spacer(Modifier.height(16.dp))
-    Card(padding = 8.dp) {
-        val s by vm.settings.collectAsStateWithLifecycle()
-        ToggleRow(stringResource(R.string.show_roads), stringResource(R.string.show_roads_sub), s.dayRoads, icon = Ic.map) { v -> vm.update { it.copy(dayRoads = v, dayRoadsAsked = true) } }
-    }
-    Spacer(Modifier.height(16.dp))
-    MarkSettings(vm)
+    SheetNote(stringResource(R.string.place_note))
     editing?.let { e ->
         PlaceSheet(vm, e, isNew = places.none { it.id == e.id }, onDismiss = { editing = null })
     }

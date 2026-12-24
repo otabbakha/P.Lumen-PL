@@ -1217,7 +1217,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             viewModelScope.launch { repo.chargingSettingsChanged(limit = before.chargeLimit != after.chargeLimit) }
     }
 
-    /** Home, Work and own places for the map (Settings › Map › My places). */
+    /** Home, Work and own places for the map (Settings › Navigation and map › My places). */
     val places: StateFlow<List<app.plumen.domain.MyPlace>> = repo.places
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 

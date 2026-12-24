@@ -346,7 +346,7 @@ fun VehicleScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.
         // ---- quiet list; rows with › open a sheet
         Spacer(Modifier.height(18.dp))
         Card(padding = 8.dp) {
-            // Seen from Home (Settings › Map › My places): null when Home is not set.
+            // Seen from Home (Settings › Navigation and map › My places): null when Home is not set.
             val places by vm.places.collectAsStateWithLifecycle()
             val atHome = app.plumen.domain.MyPlaces.atHome(app.plumen.domain.MyPlaces.home(places), s?.latitude, s?.longitude)
             if (s?.latitude != null) {
@@ -792,47 +792,52 @@ private fun ProgramsEditor(saved: List<ClimateProgram>, ready: Boolean, busy: Bo
     Txt(stringResource(R.string.programs_hint), size = 12, color = p.dim)
 }
 
-/** Weather place (vehicle or a fixed town) and unit; in the sheet under Settings › Vehicle. */
+/** The weather in its sheet on the vehicle page: on or off, the place and the unit. */
 @Composable
 fun WeatherSettings(vm: MainViewModel, settings: app.plumen.data.AppSettings) {
     val p = P.c
-    val scope = androidx.compose.runtime.rememberCoroutineScope()
-    var query by remember { mutableStateOf("") }
-    var results by remember { mutableStateOf<List<app.plumen.weather.Place>>(emptyList()) }
-    var searching by remember { mutableStateOf(false) }
     SheetCard {
         row { ToggleRow(stringResource(R.string.weather_show), checked = settings.weatherOn) { v -> vm.update { it.copy(weatherOn = v) }; vm.refreshWeather() } }
     }
     if (!settings.weatherOn) return
     Spacer(Modifier.height(14.dp))
-    Txt(listOf(stringResource(R.string.weather_place), settings.weatherPlace).filter { it.isNotEmpty() }.joinToString(" · "), size = 13, color = p.muted)
-    run {
-        Spacer(Modifier.height(4.dp))
-        app.plumen.ui.Field(query, { query = it }, stringResource(R.string.weather_search))
-        Spacer(Modifier.height(8.dp))
-        PButton(stringResource(R.string.search), Modifier.fillMaxWidth(), busy = searching, enabled = query.isNotBlank()) {
-            scope.launch { searching = true; results = vm.searchPlaces(query); searching = false }
-        }
-        if (results.isNotEmpty()) {
-            Spacer(Modifier.height(8.dp))
-            SheetCard {
-                results.forEach { pl ->
-                    row {
-                        ListRow(Ic.pin, pl.name, sub = pl.detail, chevron = false) {
-                            vm.update { it.copy(weatherPlace = pl.name, weatherLat = pl.lat, weatherLon = pl.lon, weatherFixed = true) }
-                            results = emptyList(); query = ""; vm.refreshWeather()
-                        }
-                    }
-                }
-            }
-        }
-    }
+    WeatherPlace(vm, settings)
     Spacer(Modifier.height(14.dp))
     Txt(stringResource(R.string.weather_unit), size = 13, color = p.muted)
     Spacer(Modifier.height(8.dp))
     Segmented(listOf(false to "°C", true to "°F"), settings.fahrenheit) { v -> vm.update { it.copy(fahrenheit = v) } }
     Spacer(Modifier.height(12.dp))
     Txt(stringResource(R.string.weather_hint), size = 12, color = p.dim)
+}
+
+/** Searches the place the weather is shown for; [onChosen] once one is taken. */
+@Composable
+internal fun WeatherPlace(vm: MainViewModel, settings: app.plumen.data.AppSettings, onChosen: () -> Unit = {}) {
+    val p = P.c
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    var query by remember { mutableStateOf("") }
+    var results by remember { mutableStateOf<List<app.plumen.weather.Place>>(emptyList()) }
+    var searching by remember { mutableStateOf(false) }
+    Txt(listOf(stringResource(R.string.weather_place), settings.weatherPlace).filter { it.isNotEmpty() }.joinToString(" · "), size = 13, color = p.muted)
+    Spacer(Modifier.height(4.dp))
+    app.plumen.ui.Field(query, { query = it }, stringResource(R.string.weather_search))
+    Spacer(Modifier.height(8.dp))
+    PButton(stringResource(R.string.search), Modifier.fillMaxWidth(), busy = searching, enabled = query.isNotBlank()) {
+        scope.launch { searching = true; results = vm.searchPlaces(query); searching = false }
+    }
+    if (results.isNotEmpty()) {
+        Spacer(Modifier.height(8.dp))
+        SheetCard {
+            results.forEach { pl ->
+                row {
+                    ListRow(Ic.pin, pl.name, sub = pl.detail, chevron = false) {
+                        vm.update { it.copy(weatherPlace = pl.name, weatherLat = pl.lat, weatherLon = pl.lon, weatherFixed = true) }
+                        results = emptyList(); query = ""; vm.refreshWeather(); onChosen()
+                    }
+                }
+            }
+        }
+    }
 }
 
 /** "12 days"; [after] the word "in", where German needs another ending. */

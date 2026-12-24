@@ -236,7 +236,7 @@ fun PLumenRoot(vm: MainViewModel) {
         }
         SnackbarHost(snack, Modifier.align(Alignment.BottomCenter).padding(bottom = BottomBarHeight + 12.dp).navigationBarsPadding())
         ToastPopup(toast, Modifier.align(Alignment.BottomEnd), onDone = { vm.consumeToast(it) }) { t ->
-            if (t.good == true) openSettings(SettingsPage.ABOUT)
+            if (t.good == true) openSettings(SettingsPage.UPDATES)
         }
         if (locked) LockCover()
         // Changed terms: shown once to people who accepted an older version.

@@ -34,17 +34,23 @@ import app.plumen.ui.Card
 import app.plumen.ui.Chip
 import app.plumen.ui.MainViewModel
 import app.plumen.ui.P
-import app.plumen.ui.SectionLabel
 import app.plumen.ui.Segmented
 import app.plumen.ui.Txt
 import app.plumen.ui.carMark
 
-/** Settings › Map: what marks the car on the map, and in which colours. */
+/** "Car · Blue, Black": what marks the car on the map, in short. */
+@Composable
+internal fun markText(s: app.plumen.data.AppSettings): String {
+    if (s.mapArrow) return stringResource(R.string.map_mark_arrow)
+    val paints = listOf(s.carBody, s.carRoof).map { stringResource(CarPaint.of(it)?.label ?: R.string.car_from_picture) }.distinct()
+    return stringResource(R.string.map_mark_car) + " · " + paints.joinToString(", ")
+}
+
+/** Settings › Navigation and map: what marks the car on the map, and in which colours. */
 @Composable
 internal fun MarkSettings(vm: MainViewModel) {
     val p = P.c
     val s by vm.settings.collectAsStateWithLifecycle()
-    SectionLabel(stringResource(R.string.map_mark))
     Card(padding = 14.dp) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Txt(stringResource(if (s.mapArrow) R.string.map_mark_arrow_note else R.string.map_mark_sub), size = 13, color = p.muted, modifier = Modifier.weight(1f))

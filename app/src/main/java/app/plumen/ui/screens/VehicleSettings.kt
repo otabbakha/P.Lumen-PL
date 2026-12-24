@@ -59,13 +59,14 @@ import app.plumen.ui.VehicleImage
 import app.plumen.ui.WheelEditor
 import app.plumen.ui.parseFlap
 import app.plumen.ui.plumenBorder
+import app.plumen.domain.Powertrain
 import coil.compose.AsyncImage
 import java.io.File
 import kotlinx.coroutines.launch
 
-private enum class CarSheet { STANDARD, CHARGING, FLAP, DRIVING, WHEELS, LOGO, WEATHER }
+private enum class CarSheet { STANDARD, CHARGING, FLAP, DRIVING, WHEELS, LOGO, TYPE }
 
-/** Settings › Vehicle: the pictures on top, below one row each for pictures, logo and weather. */
+/** Settings › Vehicle: the pictures on top, below one row each for pictures, logo and type of car. */
 @Composable
 internal fun VehiclePage(vm: MainViewModel) {
     val p = P.c
@@ -148,13 +149,14 @@ internal fun VehiclePage(vm: MainViewModel) {
         ) { open(CarSheet.LOGO) }
     }
     Spacer(Modifier.height(18.dp))
-    SectionLabel(stringResource(R.string.weather))
+    SectionLabel(stringResource(R.string.car_type))
+    // Preset from the car; the prices follow it.
+    val status by vm.status.collectAsStateWithLifecycle()
+    val reported = status?.powertrain ?: Powertrain.ELECTRIC
+    val drive = shownDrive(vm)
+    val drives = listOf(Powertrain.ELECTRIC to stringResource(R.string.drive_ev), Powertrain.PLUGIN_HYBRID to stringResource(R.string.drive_phev), Powertrain.COMBUSTION to stringResource(R.string.drive_ice))
     Card(padding = 8.dp) {
-        ChangeRow(
-            Ic.cloudSun, stringResource(R.string.weather),
-            if (!s.weatherOn) stringResource(R.string.off)
-            else listOf(stringResource(R.string.on), s.weatherPlace, if (s.fahrenheit) "°F" else "°C").filter { it.isNotEmpty() }.joinToString(" · "),
-        ) { open(CarSheet.WEATHER) }
+        ChangeRow(Ic.car, stringResource(R.string.your_car), drives.first { it.first == drive }.second) { open(CarSheet.TYPE) }
     }
 
     when (sheet) {
@@ -192,7 +194,9 @@ internal fun VehiclePage(vm: MainViewModel) {
             }
         }
         CarSheet.LOGO -> Sheet(stringResource(R.string.logo), { sheet = null }) { LogoChoice(vm, s.logoPath, brand) }
-        CarSheet.WEATHER -> Sheet(stringResource(R.string.weather), { sheet = null }) { WeatherSettings(vm, s) }
+        CarSheet.TYPE -> Sheet(stringResource(R.string.your_car), { sheet = null }) {
+            app.plumen.ui.Segmented(drives, drive) { v -> vm.update { it.copy(priceDrive = v.takeIf { d -> d != reported }) } }
+        }
         null -> Unit
     }
 }
