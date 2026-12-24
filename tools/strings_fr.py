@@ -264,7 +264,7 @@ FR = {
 'notify_alerts': 'Alertes',
 'notify_alerts_sub': 'Nouvelles alertes du véhicule et connexion expirée',
 'auto_wake': 'Réveiller la voiture quand elle est branchée',
-'auto_wake_sub': "Tant que votre voiture est branchée, ses données ne doivent pas dater de plus d'une heure. Si elle ne se manifeste pas d'elle-même, P.Lumen la réveille. Cela consomme un peu la batterie 12 V.",
+'auto_wake_sub': "Tant que votre voiture est branchée, ses données ne doivent pas dater de plus d'une heure. Si elle ne se manifeste pas d'elle-même, P.Lumen la réveille. Cela consomme un peu la batterie 12 V. En dessous de 50\xa0%, P.Lumen ne réveille donc votre voiture que pendant la recharge.",
 'notify_service': 'Entretien',
 'notify_service_sub': 'Entretien prévu dans moins de %1$s ou 30 jours',
 'battery_optimisation': 'Optimisation de la batterie',

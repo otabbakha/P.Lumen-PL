@@ -265,7 +265,7 @@
     <string name="notify_alerts">Alertes</string>
     <string name="notify_alerts_sub">Nouvelles alertes du véhicule et connexion expirée</string>
     <string name="auto_wake">Réveiller la voiture quand elle est branchée</string>
-    <string name="auto_wake_sub">Tant que votre voiture est branchée, ses données ne doivent pas dater de plus d\'une heure. Si elle ne se manifeste pas d\'elle-même, P.Lumen la réveille. Cela consomme un peu la batterie 12 V.</string>
+    <string name="auto_wake_sub" formatted="false">Tant que votre voiture est branchée, ses données ne doivent pas dater de plus d\'une heure. Si elle ne se manifeste pas d\'elle-même, P.Lumen la réveille. Cela consomme un peu la batterie 12 V. En dessous de 50 %, P.Lumen ne réveille donc votre voiture que pendant la recharge.</string>
     <string name="notify_service">Entretien</string>
     <string name="notify_service_sub">Entretien prévu dans moins de %1$s ou 30 jours</string>
     <string name="battery_optimisation">Optimisation de la batterie</string>

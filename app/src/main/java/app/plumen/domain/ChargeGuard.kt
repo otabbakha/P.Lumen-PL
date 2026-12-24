@@ -36,10 +36,12 @@ object ChargeGuard {
         val released: Boolean = false,
         /** Wake a plugged-in car that is not charging every hour (setting). */
         val wakeIdle: Boolean = true,
+        /** The 12 V battery is weak ([VehicleStatus.low12v]): a car that is not charging is left asleep. */
+        val low12v: Boolean = false,
     )
 
-    /** [delaySec]: next check. [alarmAt]: the check that must not be missed while the phone sleeps. [gaveUp]: the car stayed silent too long, only reading goes on. */
-    data class Step(val act: Act, val delaySec: Long, val alarmAt: Long, val gaveUp: Boolean = false)
+    /** [delaySec]: next check. [alarmAt]: the check that must not be missed while the phone sleeps. [gaveUp]: the car stayed silent too long, only reading goes on. [spared]: a wake-up was due, but the 12 V battery is weak. */
+    data class Step(val act: Act, val delaySec: Long, val alarmAt: Long, val gaveUp: Boolean = false, val spared: Boolean = false)
 
     const val HOUR = 3600L
     /**
@@ -89,6 +91,8 @@ object ChargeGuard {
             // It may have started charging without telling: the same hour counts.
             val gap = wakeGap(i, silent)
             val due = max(i.reportedAt + FRESH, i.lastWake + gap)
+            // Every wake-up takes from the 12 V battery. While the car charges, that battery is charged too.
+            if (i.wakeIdle && i.low12v && i.now >= due) return Step(Act.NONE, 900, i.now + HOUR, spared = true)
             if (i.wakeIdle && i.now >= due) return Step(Act.WAKE, ANSWER, i.now + WAKE_GAP_SILENT)
             return Step(Act.NONE, 900, max(due, i.now + 60))
         }

@@ -128,6 +128,24 @@ class ChargeGuardTest {
         assertEquals(Act.NONE, ChargeGuard.next(input(t0 + 60, 92.0, charging = false)).act)
     }
 
+    @Test fun weak12vBatteryLetsTheCarSleepUnlessItCharges() {
+        val idle = input(t0 + 3600, 60.0, charging = false).copy(low12v = true)
+        val step = ChargeGuard.next(idle)
+        assertEquals(Act.NONE, step.act)
+        assertTrue(step.spared)
+        assertFalse(ChargeGuard.next(idle.copy(now = t0 + 60)).spared)
+        assertFalse(ChargeGuard.next(idle.copy(wakeIdle = false)).spared)
+        // While it charges, the hour and the limit count as before.
+        assertEquals(Act.WAKE, ChargeGuard.next(input(t0 + 3300, 30.0).copy(low12v = true)).act)
+        assertEquals(Act.STOP, ChargeGuard.next(input(t0, 91.0).copy(low12v = true)).act)
+    }
+
+    @Test fun weak12vBatteryInPercentOrVolts() {
+        fun low(v: Double?) = VehicleStatus(fetchedAt = t0, battery12v = v).low12v
+        for (v in listOf(49.9, 20.0, 12.1)) assertTrue("$v", low(v))
+        for (v in listOf(null, 0.0, 50.0, 83.5, 99.0, 12.2, 14.4)) assertFalse("$v", low(v))
+    }
+
     @Test fun speedFromTheCarAndFromTheLog() {
         val s = VehicleStatus(fetchedAt = t0, soc = 80.0, remainingChargeSec = 7200)
         assertEquals(10.0, ChargeGuard.rate(s, emptyList())!!.fast, 1e-9)

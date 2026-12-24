@@ -265,7 +265,7 @@
     <string name="notify_alerts">Meldungen</string>
     <string name="notify_alerts_sub">Neue Fahrzeugmeldungen und abgelaufene Anmeldung</string>
     <string name="auto_wake">Angestecktes Auto wecken</string>
-    <string name="auto_wake_sub">Solange dein Auto angesteckt ist, sollen seine Daten höchstens eine Stunde alt sein. Meldet es sich nicht von selbst, weckt P.Lumen es. Das kostet etwas Strom aus der 12-V-Batterie.</string>
+    <string name="auto_wake_sub" formatted="false">Solange dein Auto angesteckt ist, sollen seine Daten höchstens eine Stunde alt sein. Meldet es sich nicht von selbst, weckt P.Lumen es. Das kostet etwas Strom aus der 12-V-Batterie. Unter 50 % weckt P.Lumen dein Auto deshalb nur noch, während es lädt.</string>
     <string name="notify_service">Wartung</string>
     <string name="notify_service_sub">Wartung in weniger als %1$s oder 30 Tagen</string>
     <string name="battery_optimisation">Akku-Optimierung</string>
