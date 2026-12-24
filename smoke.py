@@ -20,11 +20,3 @@ if sys.argv[1]=='list': show(sys.argv[2])
 else:
     for t in ['Map','Statistics','Trips','Vehicle']:
         if tap(t,last=True): time.sleep(3); show(t); swipe(); show(t+' down')
-    for path in [['Vehicle'],['Charging and prices'],['Android Auto'],['Notifications'],['Display and units'],['Security and data'],['Advanced'],['Help and about','Report a problem'],['Help and about','Updates']]:
-        sh('am','force-stop','app.plumen'); sh('am','start','-W','-n','app.plumen/.MainActivity'); time.sleep(4); tap('Settings',last=True)
-        for page in path:
-            for _ in range(3):
-                n=nodes()
-                if any(t==page for t,_ in n): tap(page,n); show(page); break
-                swipe()
-            else: print('-- (no row)',page)
