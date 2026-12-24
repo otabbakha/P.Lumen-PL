@@ -194,7 +194,11 @@ fun VehicleScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.
             // ---- range directly under the state line (no empty space above the car)
             Column(Modifier.weight(1f)) {
                 if (s != null) {
-                    val own = if (electric) Stats.ownRange(trips, s.soc, vm.repo.capacityKwh, s.outsideTemp, System.currentTimeMillis() / 1000)?.first else null
+                    val cap = vm.repo.capacityKwh
+                    // The time only decides which trips are recent enough: by the day is enough.
+                    val own = if (electric) remember(trips, s.soc, cap, s.outsideTemp, java.time.LocalDate.now(Stats.zone)) {
+                        Stats.ownRange(trips, s.soc, cap, s.outsideTemp, System.currentTimeMillis() / 1000)?.first
+                    } else null
                     Spacer(Modifier.height(10.dp))
                     // The own calculation is the large number, what the car shows stands below. Without one, only the car's.
                     Row(verticalAlignment = Alignment.CenterVertically) {

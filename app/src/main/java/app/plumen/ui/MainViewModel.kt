@@ -193,6 +193,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), TripEnergy(null, 0))
     /** [trips] for comparisons and forecasts: their energy worked out with the same battery size. */
     val comparableTrips: StateFlow<List<Trip>> = kotlinx.coroutines.flow.combine(trips, repo.tripEnergy.distinctUntilChanged()) { list, e -> e.comparable(list) }
+        .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
     val charges: StateFlow<List<Charge>> = vehicleId.flatMapLatest { repo.db.charges().observe(it) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())

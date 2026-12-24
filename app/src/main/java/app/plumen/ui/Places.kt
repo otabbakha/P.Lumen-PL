@@ -117,8 +117,10 @@ object PlaceSearch {
         }.distinctBy { "${it.name}|${it.detail}" }
     }
 
+    private val HOUSE_NUMBER = Regex("""(^|\s)\d{1,4}\s?[a-zA-Z]?(\s|,|$)""")
+
     /** The typed text has a house number ("Example Street 1", "7 rue …"). */
-    fun hasHouseNumber(query: String): Boolean = Regex("""(^|\s)\d{1,4}\s?[a-zA-Z]?(\s|,|$)""").containsMatchIn(query.trim())
+    fun hasHouseNumber(query: String): Boolean = HOUSE_NUMBER.containsMatchIn(query.trim())
 }
 
 /** Place name for a point, filled in once it is known (null while loading or without a position). */

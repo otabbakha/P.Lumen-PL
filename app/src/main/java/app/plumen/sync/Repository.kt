@@ -392,7 +392,9 @@ class Repository(
         if (charges.isEmpty()) return@withLock
         val trips = db.trips().since(vehicleId, charges.minOf { it.startTs } - 2 * 86400)
         val log = socLog()
-        charges.forEach { c -> ChargeCalc.fit(c, trips, log).takeIf { it != c }?.let { db.charges().update(it); moveSamples(c, it) } }
+        val changed = charges.mapNotNull { c -> ChargeCalc.fit(c, trips, log).takeIf { it != c }?.let { c to it } }
+        // In one go, so that everything that shows the charges is worked out again only once.
+        if (changed.isNotEmpty()) db.withTransaction { changed.forEach { (c, next) -> db.charges().update(next); moveSamples(c, next) } }
     }
 
     suspend fun priceNow(ts: Long = System.currentTimeMillis() / 1000): Double {
@@ -703,7 +705,14 @@ class Repository(
         // A trip that may still go on has no level at its end yet.
         // Trips of an older app version keep what was calculated with the nominal battery size.
         val since = chargesSince()
-        trips.filter { it.endTs <= now - TripImporter.RUNNING_SEC && (it.startTs >= since || !it.kwhEstimated) }.forEach { t -> SocLog.apply(t, est[t.id])?.let { db.trips().update(if (it.startTs < since && it.kwhEstimated) it.copy(packKwh = cap) else it) } }
+        val changed = trips.filter { it.endTs <= now - TripImporter.RUNNING_SEC && (it.startTs >= since || !it.kwhEstimated) }
+            .mapNotNull { t -> SocLog.apply(t, est[t.id])?.let { if (it.startTs < since && it.kwhEstimated) it.copy(packKwh = cap) else it } }
+        updateTrips(changed)
+    }
+
+    /** In one go, so that everything that shows the trips is worked out again only once. */
+    private suspend fun updateTrips(changed: List<app.plumen.db.Trip>) {
+        if (changed.isNotEmpty()) db.withTransaction { changed.forEach { db.trips().update(it) } }
     }
 
     /** [fillAll]: also fill missing consumption of older trips (the manual history import). */
@@ -750,7 +759,7 @@ class Repository(
             // Entries that were worked out again keep the measured size.
             val again = all.filter { it.packKwh != null }.mapNotNull { it.socEntry }.toSet()
             val (new, old) = all.partition { (it.socEntry ?: it.startTs) >= since || it.socEntry in again }
-            (app.plumen.domain.ManualSoc.reshare(new, capacityKwh) + app.plumen.domain.ManualSoc.reshare(old, nominalKwh)).forEach { db.trips().update(it) }
+            updateTrips(app.plumen.domain.ManualSoc.reshare(new, capacityKwh) + app.plumen.domain.ManualSoc.reshare(old, nominalKwh))
         }
         runCatching { estimateTrips(now) }
         putKv("import_at:$vehicleId", now.toString())
