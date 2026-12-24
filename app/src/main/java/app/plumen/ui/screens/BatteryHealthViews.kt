@@ -44,14 +44,13 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
-import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.vector.rememberVectorPainter
+import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -254,7 +253,8 @@ private fun BigBattery(pct: Double) {
     }
     val fill by remember { derivedStateOf { if (still) 1f else Show.fill(time.floatValue) } }
     val number by remember { derivedStateOf { if (still) pct.roundToInt() else (pct * Show.count(time.floatValue)).roundToInt() } }
-    val heart = rememberVectorPainter(Ic.heartFull)
+    // As a path: a painter keeps one picture of its icon, so hearts of several sizes in one frame would spoil each other.
+    val heart = remember { PathParser().parsePathString(Ic.HEART).toPath() }
     val said = Fmt.pct(pct)
     Box(Modifier.zIndex(1f).drawWithContent {
         drawContent()
@@ -264,9 +264,12 @@ private fun BigBattery(pct: Double) {
             if (at <= 0f || at >= 1f) return@forEach
             val way = Show.easeOut(at)
             val side = 10.dp.toPx() * (0.3f + (h.scale - 0.3f) * way)
-            translate(center.x + h.dx.dp.toPx() * way - side / 2, center.y + h.dy.dp.toPx() * way - side / 2) {
-                with(heart) { draw(Size(side, side), alpha = if (at < 0.25f) at / 0.25f else (1 - at) / 0.75f, colorFilter = ColorFilter.tint(p.active)) }
-            }
+            val left = center.x + h.dx.dp.toPx() * way - side / 2
+            val top = center.y + h.dy.dp.toPx() * way - side / 2
+            withTransform({
+                translate(left, top)
+                scale(side / Ic.HEART_BOX, side / Ic.HEART_BOX, pivot = Offset.Zero)
+            }) { drawPath(heart, p.active, alpha = if (at < 0.25f) at / 0.25f else (1 - at) / 0.75f) }
         }
     }) {
         HealthCapsule(
