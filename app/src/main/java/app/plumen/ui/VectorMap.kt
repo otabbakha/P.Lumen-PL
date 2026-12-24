@@ -25,7 +25,6 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import app.plumen.BuildConfig
 import app.plumen.domain.DayPlan
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -101,7 +100,7 @@ private fun setUp(ctx: Context) {
     // Many small tiles at once, all from one server.
     HttpRequestUtil.setOkHttpClient(
         OkHttpClient.Builder().dispatcher(Dispatcher().apply { maxRequestsPerHost = 20 }).addInterceptor { c ->
-            c.proceed(c.request().newBuilder().header("User-Agent", "P.Lumen/${BuildConfig.VERSION_NAME} (Android app)").build())
+            c.proceed(c.request().newBuilder().header("User-Agent", app.plumen.api.Http.USER_AGENT).build())
         }.build(),
     )
     // The picture tiles of the former map are not needed any more.

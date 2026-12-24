@@ -232,8 +232,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         Scheduler.scheduleUpdates(getApplication(), on)
     }
 
-    /** [manual]: started by the user, who then gets the result as a pop-up. */
-    /** [announce]: also pop up when a new version is found (used for the beta check at start). */
+    /**
+     * [manual]: started by the user, who then gets the result as a pop-up.
+     * [announce]: also pop up when a new version is found (used for the beta check at start).
+     */
     fun checkUpdate(manual: Boolean = false, announce: Boolean = false) = viewModelScope.launch {
         if (_update.value.checking) return@launch
         _update.value = _update.value.copy(checking = true, upToDate = false)
@@ -242,9 +244,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val rel = plumen.updater.check(settings.value.betaUpdates)
             // Let the spinner turn at least briefly, so a fast answer does not look like nothing happened.
             (700 - (System.currentTimeMillis() - started)).takeIf { it > 0 }?.let { kotlinx.coroutines.delay(it) }
-            val now = System.currentTimeMillis() / 1000
-            repo.putKv("update_checked", now.toString())
-            _update.value = _update.value.copy(release = rel, upToDate = rel == null, lastCheck = now)
+            _update.value = _update.value.copy(release = rel, upToDate = rel == null)
             if (!manual && announce && rel != null) _toast.value = Toast(R.string.toast_new_version, rel.version, good = true)
             if (manual) _toast.value = if (rel != null) Toast(R.string.toast_new_version, rel.version, good = true) else Toast(R.string.toast_no_update, good = false)
         } catch (e: UpdateException) {
@@ -774,12 +774,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** What a problem report file holds: [problemReport], the consumption of longer trips, all battery readings and the app log of the last 14 days. */
-    fun fullReport(ctx: android.content.Context): String {
+    suspend fun fullReport(ctx: android.content.Context): String {
         val now = System.currentTimeMillis() / 1000
-        val soc = runCatching { kotlinx.coroutines.runBlocking { repo.kv("${app.plumen.domain.SocLog.KEY}:${settings.value.selectedVehicleId}") } }.getOrNull()
+        val soc = runCatching { repo.kv("${app.plumen.domain.SocLog.KEY}:${settings.value.selectedVehicleId}") }.getOrNull()
         val time = java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss", java.util.Locale.ROOT)
         val readings = app.plumen.domain.SocLog.all(app.plumen.domain.SocLog.decode(soc), now) { java.time.Instant.ofEpochSecond(it).atZone(app.plumen.domain.Stats.zone).format(time) }
-        val long = runCatching { app.plumen.route.RouteWeather.check(kotlinx.coroutines.runBlocking { repo.db.trips().all(settings.value.selectedVehicleId) }) }.getOrDefault(emptyList())
+        val long = runCatching { app.plumen.route.RouteWeather.check(repo.db.trips().all(settings.value.selectedVehicleId)) }.getOrDefault(emptyList())
         val details = problemReport().trimEnd() + if (long.isEmpty()) "" else long.joinToString("\n", "\n\n--- Longer trips, measured and expected ---\n")
         return app.plumen.export.ReportMail.full(details, readings, app.plumen.ui.screens.logReport(ctx))
     }
@@ -787,15 +787,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun setCarYears(years: Int) { viewModelScope.launch { repo.setCarYears(years) } }
 
     /** Problem report for testers: app, phone and vehicle model, no personal data (no VIN, place, account). */
-    fun problemReport(): String {
+    suspend fun problemReport(): String {
         val s = status.value
         val st = settings.value
-        val last = runCatching { kotlinx.coroutines.runBlocking { repo.kv("last_command") } }.getOrNull()
+        val last = runCatching { repo.kv("last_command") }.getOrNull()
         return buildString {
             appendLine("P.Lumen ${app.plumen.BuildConfig.VERSION_NAME}")
             appendLine("Android ${android.os.Build.VERSION.RELEASE} (SDK ${android.os.Build.VERSION.SDK_INT}) · ${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}")
             appendLine("Brand: ${st.brandId} · country: ${st.country} · vehicles: ${vehicles.value.size}")
-            val cars = app.plumen.domain.CarLookup.decode(runCatching { kotlinx.coroutines.runBlocking { repo.kv(app.plumen.domain.CarLookup.KEY) } }.getOrNull())
+            val cars = app.plumen.domain.CarLookup.decode(runCatching { repo.kv(app.plumen.domain.CarLookup.KEY) }.getOrNull())
             appendLine("Cars in the account: " + (cars?.let { l ->
                 val at = java.time.Instant.ofEpochSecond(l.at).atZone(app.plumen.domain.Stats.zone).toLocalDateTime()
                 "${l.found ?: "not loaded, ${l.error}"} · asked ${at.toString().replace('T', ' ')}"
@@ -803,21 +803,21 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             appendLine("Vehicle: ${vehicles.value.firstOrNull { it.id == st.selectedVehicleId }?.label ?: "–"} · ${s?.powertrain ?: "–"}")
             appendLine("Data: soc=${s?.soc != null} range=${s?.rangeTotalKm != null} odo=${s?.odometerKm != null} doors=${s?.doorsLocked != null} 12V=${s?.battery12v ?: "–"}${if (s?.low12v == true) " (low)" else ""} soh=${s?.soh?.toInt() ?: "–"}${if (s?.sohByResistance == true) " (by resistance)" else ""}")
             appendLine("Remote: ${remote.value.block} · unsupported: ${st.unsupported.joinToString().ifEmpty { "–" }} · not in the services: ${repo.missing.value.joinToString().ifEmpty { "–" }} · shown anyway: ${st.keepShown.joinToString().ifEmpty { "–" }} · codes today: ${repo.remote.codesToday} · small packets: ${repo.remote.smallPackets ?: "–"} · set-up: ${repo.remote.setupSummary ?: "–"} · last one-time access: ${repo.remote.lastCode ?: "–"}")
-            appendLine("Last SMS request: ${runCatching { kotlinx.coroutines.runBlocking { repo.kv("sms_request") } }.getOrNull() ?: "–"}")
+            appendLine("Last SMS request: ${runCatching { repo.kv("sms_request") }.getOrNull() ?: "–"}")
             appendLine("Last command: ${last?.substringAfter(';') ?: "–"}")
             val exempt = plumen.getSystemService(android.os.PowerManager::class.java)?.isIgnoringBatteryOptimizations(plumen.packageName)
             appendLine("Background: battery optimisation ${if (exempt == true) "off" else "on"} · exact alarms ${if (app.plumen.sync.ChargeAlarm.exact(plumen)) "yes" else "no"} · limit ${st.chargeLimit} % · delayed charging ${st.delayedStart ?: "–"}${if (repo.limitHold.value != null) " (held)" else ""}")
-            runCatching { kotlinx.coroutines.runBlocking { repo.kv("watch:log:${st.selectedVehicleId}") } }.getOrNull()?.takeIf { it.isNotBlank() }?.let { appendLine("Charge guard:\n  " + it.lines().joinToString("\n  ")) }
-            val part = runCatching { kotlinx.coroutines.runBlocking { listOf(app.plumen.core.LogText.ALERTS, app.plumen.core.LogText.MAINTENANCE).map { repo.kv("part_failed:${it.name}:${st.selectedVehicleId}") } } }.getOrNull()
-            val alerts = runCatching { kotlinx.coroutines.runBlocking { listOf("alerts_note", "alerts_link").map { repo.kv("$it:${st.selectedVehicleId}")?.ifEmpty { null } ?: "–" } } }.getOrNull()
+            runCatching { repo.kv("watch:log:${st.selectedVehicleId}") }.getOrNull()?.takeIf { it.isNotBlank() }?.let { appendLine("Charge guard:\n  " + it.lines().joinToString("\n  ")) }
+            val part = runCatching { listOf(app.plumen.core.LogText.ALERTS, app.plumen.core.LogText.MAINTENANCE).map { repo.kv("part_failed:${it.name}:${st.selectedVehicleId}") } }.getOrNull()
+            val alerts = runCatching { listOf("alerts_note", "alerts_link").map { repo.kv("$it:${st.selectedVehicleId}")?.ifEmpty { null } ?: "–" } }.getOrNull()
             appendLine("Alerts: ${alerts?.get(0) ?: "–"} · offered for this car: ${alerts?.get(1) ?: "–"}")
             appendLine("Not read: alerts ${part?.get(0)?.ifEmpty { null } ?: "–"} · maintenance ${part?.get(1)?.ifEmpty { null } ?: "–"} · ignition ${s?.ignition?.ifEmpty { null } ?: "–"} · state ${s?.state() ?: "–"}")
             appendLine("Last error: ${repo.lastError.value ?: "–"}")
             // Services of the car's contract (which remote functions it has); no VIN, see the mask below.
-            val rights = runCatching { kotlinx.coroutines.runBlocking { repo.kv("raw:rights:${st.selectedVehicleId}") } }.getOrNull()
+            val rights = runCatching { repo.kv("raw:rights:${st.selectedVehicleId}") }.getOrNull()
             appendLine("Rights: " + (rights?.let { rightsSummary(it) } ?: "–"))
             // What the trip history delivers: distance, energy and field names, no times or places.
-            val trips = runCatching { kotlinx.coroutines.runBlocking { repo.kv("raw:trips:${st.selectedVehicleId}") } }.getOrNull()
+            val trips = runCatching { repo.kv("raw:trips:${st.selectedVehicleId}") }.getOrNull()
             app.plumen.domain.TripRawLog.summary(trips).forEachIndexed { i, l -> appendLine("Trip ${i + 1}: $l") }
             // The battery at start and end beside the reported energy, to see what that energy includes.
             app.plumen.domain.TripRawLog.energyCheck(trips).forEachIndexed { i, l -> appendLine("Trip ${i + 1} energy: $l") }
@@ -825,20 +825,19 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             app.plumen.domain.TripRawLog.placeCheck(trips).forEachIndexed { i, l -> appendLine("Trip ${i + 1} places: $l") }
             // What the shown ends come from, and how the car's position relates to the last trip.
             runCatching {
-                val all = kotlinx.coroutines.runBlocking { repo.db.trips().all(st.selectedVehicleId) }
+                val all = repo.db.trips().all(st.selectedVehicleId)
                 val from = TripEnds.sources(all, parked(s)).values.groupingBy { it.first }.eachCount()
                 val after = all.maxByOrNull { it.startTs }?.let { t -> s?.positionAt?.let { "${(it - t.endTs) / 60} min after the last trip" } } ?: "no time"
                 appendLine("Trip ends: " + TripEnds.Source.entries.joinToString(" · ") { "${it.name.lowercase().replace('_', ' ')} ${from[it] ?: 0}" } + " · position $after · direction ${if (s?.heading != null) "yes" else "no"}")
             }
-            runCatching { kotlinx.coroutines.runBlocking { repo.kv("trip_file") } }.getOrNull()?.let { appendLine("Trip file: $it") }
+            runCatching { repo.kv("trip_file") }.getOrNull()?.let { appendLine("Trip file: $it") }
             // The battery's energy values as reported, to check capacity, health and correction.
-            val soc = runCatching { kotlinx.coroutines.runBlocking { repo.kv("${app.plumen.domain.SocLog.KEY}:${st.selectedVehicleId}") } }.getOrNull()
+            val soc = runCatching { repo.kv("${app.plumen.domain.SocLog.KEY}:${st.selectedVehicleId}") }.getOrNull()
             app.plumen.domain.SocLog.summary(app.plumen.domain.SocLog.decode(soc)).forEachIndexed { i, l -> appendLine("Battery ${i + 1}: $l") }
             // Picture links help with picture problems (background, shadow); anything that looks like a VIN is masked.
-            val vin = Regex("\\b[A-HJ-NPR-Z0-9]{17}\\b", RegexOption.IGNORE_CASE)
             vehicles.value.firstOrNull { it.id == st.selectedVehicleId }?.pictures.orEmpty().take(4).forEachIndexed { i, u ->
                 val link = carPictureUrl(u)
-                appendLine("Picture ${i + 1}: ${pictureSize(link) ?: "–"} · ${link.replace(vin, "<vin>")}")
+                appendLine("Picture ${i + 1}: ${pictureSize(link) ?: "–"} · ${link.replace(VIN, "<vin>")}")
             }
             Pictures.asked()?.let { appendLine("Picture server: $it") }
             Pictures.errorLines().forEach { appendLine("Picture not loaded: $it") }
@@ -1296,7 +1295,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     companion object {
-        /** Optional vehicle functions, hidden once the vehicle refuses them. */
         /** Longest wait for the car to confirm a command, in seconds. */
         const val CONFIRM_TIMEOUT_S = 120L
         /** At least so long after a late "done" from Stellantis, and after no final answer at all. */
@@ -1338,19 +1336,22 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             }
         }
 
+        /** Optional vehicle functions, hidden once the vehicle refuses them. */
         val HORN_LIGHTS = setOf("HORN", "LIGHTS")
+
+        /** Wider than the one in Redact: also masks 17 letters without a digit. */
+        private val VIN = Regex("\\b[A-HJ-NPR-Z0-9]{17}\\b", RegexOption.IGNORE_CASE)
 
         /** "code name [mqtt services]" per service of a rights answer, one line each, VINs masked. */
         fun rightsSummary(raw: String): String = runCatching {
-            val vin = Regex("\\b[A-HJ-NPR-Z0-9]{17}\\b", RegexOption.IGNORE_CASE)
             val units = (app.plumen.core.AppJson.parseToJsonElement(raw) as? kotlinx.serialization.json.JsonObject)
-                ?.get("services") as? kotlinx.serialization.json.JsonObject ?: return@runCatching raw.take(600).replace(vin, "<vin>")
+                ?.get("services") as? kotlinx.serialization.json.JsonObject ?: return@runCatching raw.take(600).replace(VIN, "<vin>")
             units.values.flatMap { (it as? kotlinx.serialization.json.JsonArray).orEmpty() }.mapNotNull { e ->
                 val o = e as? kotlinx.serialization.json.JsonObject ?: return@mapNotNull null
                 fun str(k: String) = (o[k] as? kotlinx.serialization.json.JsonPrimitive)?.content
                 val mqtt = (o["mqtt_services"] as? kotlinx.serialization.json.JsonArray)?.joinToString(",") { (it as? kotlinx.serialization.json.JsonPrimitive)?.content ?: it.toString() }
                 listOfNotNull(str("code"), str("name"), mqtt?.let { "[$it]" }).joinToString(" ")
-            }.distinct().joinToString("\n  ", prefix = "\n  ").replace(vin, "<vin>")
+            }.distinct().joinToString("\n  ", prefix = "\n  ").replace(VIN, "<vin>")
         }.getOrElse { "–" }
 
         /** Functions without a button: the car refused them, or its connected services do not include them. */

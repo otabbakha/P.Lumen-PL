@@ -243,11 +243,10 @@ class RemoteControl(
                 ?.takeIf { it is JsonObject && it.isNotEmpty() }
                 ?: emptyPrograms()
 
-        /** Hour and minute of the next delayed charge ("PT22H30M" → 22, 30); 23:00 when unknown. */
         /** True only for a real start time; the car sends "PT0S" (00:00) when nothing is set. */
         fun hasDelayedTime(status: VehicleStatus?): Boolean = (isoDurationSeconds(status?.nextDelayedTime) ?: 0L) > 0L
 
-        /** The delayed start time; 23:00 is suggested while the car has none. */
+        /** The delayed start time ("PT22H30M" → 22, 30); 23:00 is suggested while the car has none. */
         fun delayedTime(status: VehicleStatus?): Pair<Int, Int> {
             val s = isoDurationSeconds(status?.nextDelayedTime)?.takeIf { it > 0L } ?: return 23 to 0
             return (s / 3600).toInt() to ((s % 3600) / 60).toInt()

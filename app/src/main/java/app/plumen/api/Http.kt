@@ -30,6 +30,9 @@ class ApiException(message: String, val code: Int = 0, val reply: String? = null
 
 /** Thin OkHttp wrapper; every call runs on the IO dispatcher. */
 object Http {
+    /** How the app names itself to map, address and route services. */
+    val USER_AGENT = "P.Lumen/${app.plumen.BuildConfig.VERSION_NAME} (Android app)"
+
     val client: OkHttpClient = OkHttpClient.Builder()
         .connectTimeout(20, TimeUnit.SECONDS)
         .readTimeout(40, TimeUnit.SECONDS)
