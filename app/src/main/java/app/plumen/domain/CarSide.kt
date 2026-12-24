@@ -186,7 +186,7 @@ object CarSide {
                 while (r < 0.055f * w) {
                     val step = abs(light(cx + c * (r + 1.5f), cy + s * (r + 1.5f)) - light(cx + c * (r - 1.5f), cy + s * (r - 1.5f)))
                     // Further out only for something much clearer: behind the gap comes the end of the panel.
-                    if (step > best * 1.15f + 2f) { best = step; at = r }
+                    if (step > best * 1.15f + 2f) { best = step; at = r + 1.5f }
                     r += 0.5f
                 }
                 at
