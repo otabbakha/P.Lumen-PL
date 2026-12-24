@@ -188,6 +188,11 @@ jobs:
           PUBLIC_REPO: ${{ github.repository }}
           V: ${{ needs.build.outputs.version }}
         run: |
+          # Two merges shortly after each other: the older build may finish last and must not replace the newer beta.
+          NOW=$(gh release view beta --repo "$PUBLIC_REPO" --json name --jq '.name' 2>/dev/null | sed 's/^P\.Lumen //' || true)
+          if [ -n "$NOW" ] && [ "$NOW" != "$V" ] && [ "$(printf '%s\n%s\n' "$NOW" "$V" | sort -V | tail -1)" = "$NOW" ]; then
+            echo "::notice::$NOW is already published and newer than $V."; exit 0
+          fi
           { echo "Beta $V. Test version, built automatically from the latest changes."; echo; cat out/notes.md; } > beta.md
           if gh release view beta --repo "$PUBLIC_REPO" >/dev/null 2>&1; then
             for a in $(gh release view beta --repo "$PUBLIC_REPO" --json assets --jq '.assets[].name'); do
