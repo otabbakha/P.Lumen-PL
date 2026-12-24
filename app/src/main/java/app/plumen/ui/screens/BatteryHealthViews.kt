@@ -264,8 +264,10 @@ private fun BigBattery(pct: Double) {
             if (at <= 0f || at >= 1f) return@forEach
             val way = Show.easeOut(at)
             val side = 10.dp.toPx() * (0.3f + (h.scale - 0.3f) * way)
+            val left = center.x + h.dx.dp.toPx() * way - side / 2
+            val top = center.y + h.dy.dp.toPx() * way - side / 2
             withTransform({
-                translate(center.x + h.dx.dp.toPx() * way - side / 2, center.y + h.dy.dp.toPx() * way - side / 2)
+                translate(left, top)
                 scale(side / Ic.HEART_BOX, side / Ic.HEART_BOX, pivot = Offset.Zero)
             }) { drawPath(heart, p.active, alpha = if (at < 0.25f) at / 0.25f else (1 - at) / 0.75f) }
         }
