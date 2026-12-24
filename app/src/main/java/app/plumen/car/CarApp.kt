@@ -136,7 +136,7 @@ class StatusScreen(ctx: CarContext) : Screen(ctx) {
             }
             s.outsideTemp?.let { t ->
                 pane.addRow(Row.Builder().setTitle(c.getString(R.string.aa_outside))
-                    .addText(Fmt.n(t, 1) + " °C" + " · " + c.getString(R.string.updated_ago, Fmt.ago(s.updatedAt))).build())
+                    .addText(Fmt.n(t, 1) + " °C" + " · " + c.getString(R.string.updated_ago, Fmt.ago(s.updatedAt, c.getString(R.string.just_now)))).build())
             }
             if (repo.settings.value.aaRemote) {
                 if (s.charging || s.plugged) {
@@ -237,7 +237,7 @@ class ChargersScreen(ctx: CarContext) : Screen(ctx) {
                 ch.points?.let { p -> ch.maxKw?.let { "$p × ${Fmt.n(it)} kW" } ?: "$p ×" } ?: ch.maxKw?.let { "${Fmt.n(it)} kW" },
                 listOfNotNull("CCS".takeIf { ch.ccs }, "Type 2".takeIf { ch.type2 }).joinToString(" / ").ifEmpty { null },
             ).joinToString(" · ")
-            items.addItem(Row.Builder().setTitle(ch.name)
+            items.addItem(Row.Builder().setTitle(ch.name.ifEmpty { c.getString(R.string.charger_unnamed) })
                 .addText(dist).apply { if (detail.isNotEmpty()) addText(detail) }
                 .setMetadata(Metadata.Builder().setPlace(Place.Builder(CarLocation.create(ch.lat, ch.lon))
                     .setMarker(PlaceMarker.Builder().setLabel("${i + 1}").build()).build()).build())
@@ -249,7 +249,7 @@ class ChargersScreen(ctx: CarContext) : Screen(ctx) {
 
     /** Hands the place to the chosen navigation app (Settings › Android Auto), else to the car's default. */
     private fun navigate(ch: Charger) {
-        val uri = Uri.parse("geo:${ch.lat},${ch.lon}?q=${ch.lat},${ch.lon}(${Uri.encode(ch.name)})")
+        val uri = Uri.parse("geo:${ch.lat},${ch.lon}?q=${ch.lat},${ch.lon}(${Uri.encode(ch.name.ifEmpty { carContext.getString(R.string.charger_unnamed) })})")
         val pkg = repo.settings.value.navApp
         val chosen = pkg.isNotEmpty() && runCatching {
             carContext.startCarApp(Intent(CarContext.ACTION_NAVIGATE, uri).setPackage(pkg))

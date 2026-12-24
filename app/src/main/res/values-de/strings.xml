@@ -26,11 +26,8 @@
     <string name="limit_reached_at">%1$d %% um %2$s</string>
     <string name="full_at_short">voll um %1$s</string>
     <string name="action_climate">Klima</string>
-    <string name="action_climate_off">Klima aus</string>
     <string name="action_charge">Laden</string>
-    <string name="action_charge_stop">Stopp</string>
     <string name="action_wake">Aufwecken</string>
-    <string name="action_refresh">Aktualisieren</string>
     <string name="remote_setup_hint">Die Fernsteuerung ist noch nicht eingerichtet. Zum Einrichten tippen.</string>
     <string name="remote_rejected_hint">Die Fernsteuerung wurde abgelehnt. Bitte mit neuem SMS-Code und deiner PIN neu einrichten.</string>
     <string name="row_location">Standort</string>
@@ -40,18 +37,17 @@
     <string name="row_alerts">Meldungen</string>
     <string name="row_odometer">Kilometerstand</string>
     <string name="row_outside">Außentemperatur</string>
-    <string name="row_own_range">Eigene Reichweite</string>
     <string name="show">Anzeigen</string>
     <string name="n_active">%1$d aktiv</string>
     <string name="limit_value">Limit %1$d %%</string>
     <string name="no_limit">Kein Limit</string>
     <string name="days_n">%1$d Tage</string>
     <string name="none">Keine</string>
+    <string name="just_now">gerade eben</string>
     <string name="selected">Gewählt</string>
     <string name="coordinates">Koordinaten</string>
     <string name="altitude">Höhe</string>
     <string name="open_in_maps">In Karten öffnen</string>
-    <string name="no_programs">Keine Programme im Auto gespeichert.</string>
     <string name="programs_hint">Programme werden im Auto gespeichert und laufen auch, wenn dein Handy aus ist. Du kannst bis zu vier speichern, jedes an mindestens einem Tag.</string>
     <string name="on">An</string>
     <string name="off">Aus</string>
@@ -121,7 +117,7 @@
     <string name="report_zip">ZIP herunterladen</string>
     <string name="report_creating">Wird erstellt …</string>
     <string name="report_saved">Bericht gespeichert</string>
-    <string name="report_not_saved">Bericht konnte nicht gespeichert werden. Prüfe den Speicherplatz und versuch es noch einmal.</string>
+    <string name="report_not_saved">Bericht konnte nicht gespeichert werden. Prüfe den Speicherplatz und versuche es noch einmal.</string>
     <string name="terms_update_report_days">App-Log, Absturzberichte und Akkumessungen für Fehlerberichte bleiben jetzt 14 statt 7 Tage auf deinem Handy. Nur ein Bericht, den du selbst sendest, verlässt das Handy.</string>
     <string name="soh">Akkuzustand (SOH)</string>
     <string name="login_expired">Anmeldung abgelaufen</string>
@@ -131,37 +127,27 @@
     <string name="connect_button">Verbinden</string>
     <string name="since_charge">Seit letzter Ladung</string>
     <string name="since_refuel">Seit letzter Tankung</string>
-    <string name="since_date">Seit %1$s</string>
     <string name="no_charge_yet">Noch keine Ladung erfasst.</string>
     <string name="no_refuel_yet">Noch keine Tankung erfasst.</string>
     <string name="driven">Gefahren</string>
     <string name="fuel_used">Kraftstoff verbraucht</string>
     <string name="consumption">Verbrauch</string>
     <string name="cost">Kosten</string>
-    <string name="all_cycles">Alle Ladezyklen</string>
     <string name="distance">Strecke</string>
     <string name="statistics">Statistik</string>
     <string name="month">Monat</string>
     <string name="months">Monate</string>
     <string name="year">Jahr</string>
     <string name="weeks">Wochen</string>
-    <string name="previous">Zurück</string>
-    <string name="next">Weiter</string>
     <string name="n_trips">%1$d Fahrten</string>
     <string name="energy">Energie</string>
-    <string name="km_per_trip">Pro Fahrt</string>
     <string name="elevation">Höhenmeter</string>
     <string name="cat_private">Privat</string>
     <string name="cat_tax">Steuer</string>
     <string name="cat_business">Dienst</string>
     <string name="charging_cycles">Ladezyklen</string>
-    <string name="cycles">Zyklen</string>
-    <string name="avg_per_cycle">Pro Zyklus</string>
-    <string name="per_week">Zyklen pro Woche</string>
     <string name="no_cycles">Noch keine vollständigen Zyklen.</string>
     <string name="week_short">KW %1$d</string>
-    <string name="n_cycles">%1$d Zyklen</string>
-    <string name="vs_estimate">%1$s ggü. Schätzung</string>
     <string name="avg_per_day">Ø %1$s pro Tag</string>
     <string name="all">Alle</string>
     <string name="no_trips">Noch keine Fahrten.</string>
@@ -326,7 +312,7 @@
     <string name="msg_command_limit">Tageslimit für Einmalcodes erreicht. Bitte morgen erneut versuchen.</string>
     <string name="msg_command_not_ready">Die Fernsteuerung ist noch nicht bereit</string>
     <string name="msg_failed">Fehlgeschlagen: %1$s</string>
-    <string name="msg_import_done">Import abgeschlossen: %1$s neue Fahrten, %2$s ergänzt</string>
+    <string name="msg_import_done">Import abgeschlossen · neue Fahrten: %1$s · ergänzt: %2$s</string>
     <string name="channel_charging">Laden</string>
     <string name="channel_alerts">Meldungen</string>
     <string name="channel_service">Wartung</string>
@@ -347,12 +333,10 @@
     <string name="weather">Wetter</string>
     <string name="weather_show">Wetter anzeigen</string>
     <string name="weather_place">Ort</string>
-    <string name="weather_at_vehicle">Beim Auto</string>
-    <string name="weather_fixed">Fester Ort</string>
     <string name="weather_search">Ort oder Postleitzahl</string>
     <string name="search">Suchen</string>
     <string name="weather_unit">Einheit</string>
-    <string name="weather_hint">Wetter von Open-Meteo. Gesendet wird nur deine Position, auf etwa 1 km gerundet.</string>
+    <string name="weather_hint">Wetter von Open-Meteo. Dorthin gehen der gesuchte Ort und die Position des gewählten Orts, auf etwa 1 km gerundet.</string>
     <string name="row_battery_health">Akkuzustand (SOH)</string>
     <string name="action_locked">Verriegelt</string>
     <string name="action_unlocked">Entriegelt</string>
@@ -431,7 +415,7 @@
     <string name="evcc_address">evcc-Adresse in deinem WLAN</string>
     <string name="evcc_connected">Verbunden · %1$s</string>
     <string name="evcc_unreachable">Nicht erreichbar (nicht zu Hause?)</string>
-    <string name="evcc_last_price">Letzter Preis von</string>
+    <string name="evcc_last_price">Letzter Preis vom</string>
     <string name="evcc_import">Heimladungen übernehmen</string>
     <string name="evcc_import_sub">Energie und Kosten jeder Ladung aus evcc</string>
     <string name="evcc_test">Verbindung testen</string>
@@ -499,6 +483,7 @@
     <string name="all_charges">Alle Ladungen</string>
     <string name="n_charges">%1$d Ladungen</string>
     <string name="n_refuels">%1$d Tankungen</string>
+    <string name="one_refuel">1 Tankung</string>
     <string name="charges_30d">Ladungen · 30 Tage</string>
     <string name="cycles_title">Ladezyklen (von Ladung zu Ladung)</string>
     <string name="avg_km_charge">Ø %1$s pro Ladung</string>
@@ -509,7 +494,6 @@
     <string name="estimate_n">Schätzung %1$s</string>
     <string name="real_n">tatsächlich %1$s</string>
     <string name="real_vs_estimate">%2$s tatsächlich · Schätzung %1$s</string>
-    <string name="used_pct">verbraucht %1$s %%</string>
     <string name="days_value">%1$s Tage</string>
     <string name="cycle">Zyklus</string>
     <string name="cycle_used">verbraucht %1$s</string>
@@ -586,8 +570,8 @@
     <string name="backup_merge">Mit diesem Handy zusammenführen</string>
     <string name="backup_replace">Daten auf diesem Handy ersetzen</string>
     <string name="backup_replace_note">Zusammenführen behält alles hier und ergänzt, was fehlt, auch fehlende Werte in vorhandenen Fahrten.</string>
-    <string name="toast_backup_done">Sicherung gespeichert (%1$s Fahrten)</string>
-    <string name="toast_restore_done">Sicherung wiederhergestellt (%1$s Fahrten)</string>
+    <string name="toast_backup_done">Sicherung gespeichert · Fahrten: %1$s</string>
+    <string name="toast_restore_done">Sicherung wiederhergestellt · Fahrten: %1$s</string>
     <string name="toast_backup_failed">Sicherung fehlgeschlagen: %1$s</string>
     <string name="toast_backup_invalid">Das ist keine P.Lumen-Sicherung.</string>
     <string name="shortcut_climate">Klima an</string>
@@ -619,7 +603,7 @@
     <string name="week_label">KW</string>
     <string name="destination">Ziel</string>
     <string name="place_unknown">Unbekannt</string>
-    <string name="made_by">Made by Omar Tabbakha</string>
+    <string name="made_by">Entwickelt von Omar Tabbakha</string>
     <string name="setup_loading">Wird geladen …</string>
     <string name="setup_continue">Weiter</string>
     <string name="setup_skip">Später</string>
@@ -682,7 +666,7 @@
     <string name="pref_networks">Bevorzugte Ladenetze</string>
     <string name="pref_network_short">Bevorzugt</string>
     <string name="aa_chargers_none">Keine Ladestationen im Umkreis von %1$s gefunden</string>
-    <string name="aa_chargers_failed">Ladestationen konnten nicht geladen werden. Versuch es später noch einmal.</string>
+    <string name="aa_chargers_failed">Ladestationen konnten nicht geladen werden. Versuche es später noch einmal.</string>
     <string name="aa_no_nav_app">Keine Navi-App gefunden</string>
     <string name="aa_remote_not_ready">Richte zuerst die Fernsteuerung in der P.Lumen-App auf dem Handy ein</string>
     <string name="aa_command_sent">Gesendet. Dein Auto führt es gleich aus.</string>
@@ -724,6 +708,7 @@
     <string name="map_where_to">Wohin?</string>
     <string name="map_to_car">Zu meinem Auto</string>
     <string name="map_nearby">Ladestationen in der Nähe</string>
+    <string name="charger_unnamed">Ladestation</string>
     <string name="map_nearby_none">Keine Ladestationen in der Nähe gefunden.</string>
     <string name="map_nearby_failed">Ladestationen konnten nicht geladen werden</string>
     <string name="map_nearby_retry">Der Kartenserver ist ausgelastet. Tippe, um es erneut zu versuchen.</string>
@@ -844,7 +829,7 @@
     <string name="dup_step_confirm">Bestätigen</string>
     <string name="dup_delete">%1$d Duplikate löschen</string>
     <string name="dup_delete_one">1 Duplikat löschen</string>
-    <string name="dup_done">Bereinigt: %1$s Duplikate entfernt. %2$s Verbrauchswerte und %3$s Kategorien übernommen. %4$s unverändert.</string>
+    <string name="dup_done">Bereinigt · Duplikate entfernt: %1$s · Verbrauch übernommen: %2$s · Kategorien übernommen: %3$s · unverändert: %4$s</string>
     <string name="soc_start_less" formatted="false">Akkustand am Start um 1 % senken</string>
     <string name="soc_start_more" formatted="false">Akkustand am Start um 1 % erhöhen</string>
     <string name="soc_end_less" formatted="false">Akkustand am Ende um 1 % senken</string>
@@ -1095,7 +1080,7 @@
     <string name="recalc_scaled">≈ = Fahrten ohne Wert von Stellantis; für sie gilt nutzbare Größe ÷ Nenngröße.</string>
     <string name="recalc_stays">Bleibt unverändert</string>
     <string name="recalc_measured">Von Stellantis gemessen</string>
-    <string name="recalc_no_level">Akkustand am Start oder am Ende fehlt, z. B. aus dem Dashboard importiert</string>
+    <string name="recalc_no_level">Akkustand am Start oder am Ende fehlt, z. B. bei importierten Fahrten</string>
     <string name="recalc_note">Vorher wird eine Sicherung gespeichert. Die gemessene Größe ist ein Winterwert; für Sommerfahrten ist sie eine Näherung. Strecken, Zeiten und Akkustände bleiben; nur die kWh ändern sich und damit Verbrauch und Kosten.</string>
     <string name="recalc_done">%1$d Fahrten umgerechnet</string>
     <string name="recalc_done_one">1 Fahrt umgerechnet</string>

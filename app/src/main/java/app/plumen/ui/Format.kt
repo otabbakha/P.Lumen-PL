@@ -81,8 +81,10 @@ object Fmt {
     fun month(year: Int, month: Int): String = LocalDate.of(year, month, 1).format(DateTimeFormatter.ofPattern("LLLL yyyy", loc))
 
     /** "3 min ago" style, localised by the platform. */
-    fun ago(ts: Long?): String = ts?.let {
-        DateUtils.getRelativeTimeSpanString(it * 1000, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS).toString()
+    /** "3 minutes ago"; [justNow] in the first minute. */
+    fun ago(ts: Long?, justNow: String, now: Long = System.currentTimeMillis()): String = ts?.let {
+        if (now - it * 1000 < DateUtils.MINUTE_IN_MILLIS) justNow
+        else DateUtils.getRelativeTimeSpanString(it * 1000, now, DateUtils.MINUTE_IN_MILLIS).toString()
     } ?: "–"
 
     fun duration(sec: Long): String {

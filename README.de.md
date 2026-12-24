@@ -47,7 +47,7 @@ Die ganze App ist Open Source. Alles, was du zum Lesen, Prüfen oder Selbstbauen
 - Ladelimit: Du stellst ein, bei welchem Stand das Laden enden soll (nutzt die Fernsteuerung). Der Stopp bei diesem Stand hat an einem echten Auto einmal geklappt. Dass P.Lumen das Laden erst nach der nächsten Fahrt wieder an die Einstellung deines Autos zurückgibt, ist am Auto noch nicht bestätigt.
 - Klimaprogramme und verzögertes Laden mit einer einfachen Zeitauswahl
 - Standort auf einer OpenStreetMap-Karte, Wartungserinnerung, 12-V-Batterie, Warnungen und Akkugesundheit
-- Wetter und Außentemperatur am Standort deines Autos
+- Wetter für einen Ort deiner Wahl und die Außentemperatur, die dein Auto meldet
 - Eigene Bilder für Parken, Laden und Fahren (*Einstellungen → Fahrzeug*). Beim Fahren drehen sich die Räder, und weicher Rauch zieht über das Auto.
 
 <p align="center">

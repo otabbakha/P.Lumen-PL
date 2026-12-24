@@ -20,6 +20,7 @@ import kotlin.math.sqrt
 /** A public charging station from OpenStreetMap. */
 @kotlinx.serialization.Serializable
 data class Charger(
+    /** Empty when nobody has entered one; shown with [app.plumen.ui.label]. */
     val name: String,
     val lat: Double,
     val lon: Double,
@@ -177,7 +178,7 @@ class Chargers(private val http: OkHttpClient, private val files: ChargerFiles) 
                 val lo = (at["lon"] as? JsonPrimitive)?.doubleOrNull ?: return@mapNotNull null
                 val t = (o["tags"] as? JsonObject)?.mapValues { (it.value as? JsonPrimitive)?.contentOrNull.orEmpty() } ?: emptyMap()
                 val name = listOfNotNull(t["operator"] ?: t["network"] ?: t["brand"], t["name"]?.takeIf { n -> n != t["operator"] })
-                    .joinToString(" · ").ifEmpty { "Charging station" }
+                    .joinToString(" · ")
                 val kw = t.filterKeys { it.endsWith(":output") || it == "charging_station:output" }.values
                     .mapNotNull { Regex("""([\d.]+)\s*kW""", RegexOption.IGNORE_CASE).find(it)?.groupValues?.get(1)?.toDoubleOrNull() }
                     .maxOrNull()
