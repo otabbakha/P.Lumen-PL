@@ -515,7 +515,9 @@ fun ListRow(
             Spacer(Modifier.width(14.dp))
         }
         Column(Modifier.weight(1f)) {
-            Txt(title, size = 15, maxLines = 1, color = if (dimmed) p.dim else p.text)
+            // With a large system font a long title goes on in a second line instead of being cut.
+            val lines = if (androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.1f) 2 else 1
+            Txt(title, size = 15, maxLines = lines, color = if (dimmed) p.dim else p.text)
             if (sub != null && subValue != null) Row {
                 Txt("$sub ", size = 12, color = p.dim, maxLines = 1)
                 Txt(subValue.first, size = 12, color = subValue.second, maxLines = 1)

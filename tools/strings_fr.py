@@ -1022,7 +1022,7 @@ FR = {
 'setup_blocked': 'Trop de codes PIN incorrects. Demandez un nouveau code SMS et réessayez.',
 'setup_locked': "Stellantis a bloqué le contrôle à distance pour votre compte. Supprimez les smartphones enregistrés dans l'application de votre marque, puis réessayez.",
 'setup_other': "Stellantis a refusé l'activation.",
-'match_title': 'Rapprocher les anciennes recharges à domicile',
+'match_title': 'Rapprocher les anciennes recharges',
 'match_sub': "Uniquement avec l'import evcc",
 'match_explain': "Données lues dans evcc. Seules les recharges cochées sont modifiées. Rien n'est supprimé.",
 'match_failed': "Impossible de lire les données d'evcc.",

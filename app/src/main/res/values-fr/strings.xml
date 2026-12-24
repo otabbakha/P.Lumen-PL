@@ -1021,7 +1021,7 @@
     <string name="setup_blocked">Trop de codes PIN incorrects. Demandez un nouveau code SMS et réessayez.</string>
     <string name="setup_locked">Stellantis a bloqué le contrôle à distance pour votre compte. Supprimez les smartphones enregistrés dans l\'application de votre marque, puis réessayez.</string>
     <string name="setup_other">Stellantis a refusé l\'activation.</string>
-    <string name="match_title">Rapprocher les anciennes recharges à domicile</string>
+    <string name="match_title">Rapprocher les anciennes recharges</string>
     <string name="match_sub">Uniquement avec l\'import evcc</string>
     <string name="match_explain">Données lues dans evcc. Seules les recharges cochées sont modifiées. Rien n\'est supprimé.</string>
     <string name="match_failed">Impossible de lire les données d\'evcc.</string>
