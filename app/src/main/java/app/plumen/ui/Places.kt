@@ -5,6 +5,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.platform.LocalContext
+import app.plumen.export.PlaceAnswer
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.delay
@@ -28,29 +29,48 @@ object Places {
     /** The name when it was already used since the app was opened. */
     fun known(lat: Double, lon: Double): String? = mem[key(lat, lon)]
 
-    suspend fun name(ctx: Context, lat: Double, lon: Double): String? = withContext(Dispatchers.IO) {
+    /** The name when it was ever looked up, without asking for it. */
+    fun saved(ctx: Context, lat: Double, lon: Double): String? {
         val key = key(lat, lon)
-        mem[key]?.let { return@withContext it }
-        val prefs = ctx.getSharedPreferences("places", Context.MODE_PRIVATE)
-        prefs.getString(key, null)?.let { mem[key] = it; return@withContext it }
+        return mem[key] ?: ctx.getSharedPreferences("places", Context.MODE_PRIVATE).getString(key, null)?.also { mem[key] = it }
+    }
+
+    suspend fun name(ctx: Context, lat: Double, lon: Double): String? = (ask(ctx, lat, lon) as? PlaceAnswer.Name)?.name
+
+    /** After "too many requests" the service is left alone until then. */
+    @Volatile private var pauseUntil = 0L
+
+    suspend fun ask(ctx: Context, lat: Double, lon: Double): PlaceAnswer = withContext(Dispatchers.IO) {
+        saved(ctx, lat, lon)?.let { return@withContext PlaceAnswer.Name(it) }
         lock.withLock {
-            mem[key]?.let { return@withContext it }
+            val key = key(lat, lon)
+            mem[key]?.let { return@withContext PlaceAnswer.Name(it) }
+            if (System.currentTimeMillis() < pauseUntil) return@withContext PlaceAnswer.Refused
             val wait = 1100 - (System.currentTimeMillis() - last)
             if (wait > 0) delay(wait)
             last = System.currentTimeMillis()
             val url = String.format(Locale.US, "https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=17&lat=%.5f&lon=%.5f&accept-language=%s", lat, lon, Locale.getDefault().language)
             val req = okhttp3.Request.Builder().url(url).header("User-Agent", "P.Lumen/" + app.plumen.BuildConfig.VERSION_NAME + " (Android app)").build()
-            val body = runCatching { app.plumen.api.Http.client.newCall(req).execute().use { if (it.isSuccessful) it.body?.string() else null } }.getOrNull()
-                ?: return@withContext null
-            val a = runCatching { org.json.JSONObject(body).optJSONObject("address") }.getOrNull() ?: return@withContext null
-            fun f(vararg k: String) = k.firstNotNullOfOrNull { a.optString(it).takeIf { v -> v.isNotBlank() } }
-            val town = f("city", "town", "village", "municipality", "suburb", "county")
-            val street = f("road", "pedestrian", "hamlet")
-            val name = listOfNotNull(town, street).joinToString(", ").ifEmpty { null } ?: return@withContext null
+            val (code, body) = runCatching { app.plumen.api.Http.client.newCall(req).execute().use { it.code to it.body?.string().orEmpty() } }.getOrNull()
+                ?: return@withContext PlaceAnswer.Unreachable
+            if (code == 429 || code == 403) { pauseUntil = System.currentTimeMillis() + PAUSE_MS; return@withContext PlaceAnswer.Refused }
+            if (code !in 200..299) return@withContext PlaceAnswer.Unreachable
+            val name = parse(body) ?: return@withContext PlaceAnswer.Nothing
             mem[key] = name
-            prefs.edit().putString(key, name).apply()
-            name
+            ctx.getSharedPreferences("places", Context.MODE_PRIVATE).edit().putString(key, name).apply()
+            PlaceAnswer.Name(name)
         }
+    }
+
+    private const val PAUSE_MS = 10 * 60_000L
+
+    /** "Town, street" from the answer. */
+    private fun parse(body: String): String? {
+        val a = runCatching { org.json.JSONObject(body).optJSONObject("address") }.getOrNull() ?: return null
+        fun f(vararg k: String) = k.firstNotNullOfOrNull { a.optString(it).takeIf { v -> v.isNotBlank() } }
+        val town = f("city", "town", "village", "municipality", "suburb", "county")
+        val street = f("road", "pedestrian", "hamlet")
+        return listOfNotNull(town, street).joinToString(", ").ifEmpty { null }
     }
 }
 

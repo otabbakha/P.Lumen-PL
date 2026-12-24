@@ -77,6 +77,10 @@ object Fmt {
         Instant.ofEpochSecond(it).atZone(Stats.zone).format(DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT).withLocale(loc))
     } ?: "–"
     fun weekday(d: LocalDate): String = d.format(DateTimeFormatter.ofPattern("EEE", loc))
+    /** A day in a narrow column: "Tue 1 Dec", "Di 01.12.", "mar. 1 déc.". */
+    fun listDay(d: LocalDate): String = d.format(DateTimeFormatter.ofPattern(if (loc.language == "de") "EE dd.MM." else "EEE d MMM", loc))
+    /** A month below a bar: "Dec 26". */
+    fun monthShort(d: LocalDate): String = d.format(DateTimeFormatter.ofPattern("LLL yy", loc))
     fun monthName(month: Int): String = LocalDate.of(2000, month, 1).format(DateTimeFormatter.ofPattern("LLLL", loc))
     fun month(year: Int, month: Int): String = LocalDate.of(year, month, 1).format(DateTimeFormatter.ofPattern("LLLL yyyy", loc))
 
