@@ -202,10 +202,10 @@ object TripFile {
         return overlap > 0 && overlap * 2 >= minOf(saved.durationSec + 2 * SLACK_SEC, t.durationSec)
     }
 
-    /** More than half of the kilometres of [t] belong to [file]. */
+    /** More than half of the kilometres of [t] belong to [file]; a very short one could only seem to, as the file has whole kilometres. */
     private fun sameWay(t: Trip, file: Trip): Boolean {
         val a = t.startOdo; val b = t.endOdo; val c = file.startOdo; val d = file.endOdo
-        return a != null && b != null && c != null && d != null && b > a && minOf(b, d) - maxOf(a, c) > (b - a) / 2
+        return a != null && b != null && c != null && d != null && b - a > 2 * SLACK_KM && minOf(b, d) - maxOf(a, c) > (b - a) / 2
     }
 
     /** The mileage that [trips] cover together, without the small gaps of rounding. */

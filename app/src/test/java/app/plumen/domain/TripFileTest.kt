@@ -58,7 +58,8 @@ class TripFileTest {
         val f = rows(row("06/05/26", "12:00", "12:10", 5, 1005), row("01/06/26", "12:00", "12:10", 5, 1010))
         assertEquals(at("2026-05-06T12:00:00"), f.rows[0].start)
         // Only one of them is not in the future.
-        assertEquals(at("2026-12-01T12:00:00"), rows(row("01/12/26", "12:00", "12:10", 5, 1005), row("05/12/26", "12:00", "12:10", 5, 1010)).let { it.rows[0].start })
+        val june = TripFile.read((head + "\n" + row("01/09/26", "12:00", "12:10", 5, 1005)).toByteArray(), zone, at("2026-06-10T12:00:00")) as TripFile.Rows
+        assertEquals(at("2026-01-09T12:00:00"), june.rows[0].start)
     }
 
     @Test fun otherFilesAreRefused() {
@@ -141,7 +142,7 @@ class TripFileTest {
     }
 
     @Test fun noEstimateAndNoGaps() {
-        val t = plan(rows(three[2]))!!.fresh.single().copy(id = 1)
+        val t = plan(rows(*three))!!.fresh.last().copy(id = 1)
         val log = listOf(SocPoint(t.startTs - 60, 80.0, false, false, 1005.0), SocPoint(t.endTs + 60, 70.0, false, false, 1035.0))
         assertTrue(SocLog.estimateAll(log, listOf(t), 45.0).isEmpty())
         assertEquals(1, SocLog.estimateAll(log, listOf(t.copy(source = "cloud")), 45.0).size)
