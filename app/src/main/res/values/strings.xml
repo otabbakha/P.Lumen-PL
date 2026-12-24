@@ -1248,7 +1248,7 @@
     <string name="st_to">to</string>
     <string name="st_low">Price at that time</string>
     <string name="st_price_what">Enter the price from your electricity bill. Not sure? Keep %1$s, you can change it any time.</string>
-    <string name="st_price_why">So P.Lumen can tell you what each charge and each trip really cost.</string>
+    <string name="st_price_why">So P.Lumen can tell you what each charge and each trip cost.</string>
     <string name="st_rc_lead">Warm up the car or wake it, right from P.Lumen.</string>
     <string name="services_first">You may need to activate your car\'s connected services first. You can check this in your brand\'s app.</string>
     <string name="st_rc_sms">An SMS code</string>
@@ -1278,7 +1278,7 @@
     <string name="st_pop_sms">First an SMS, then your PIN</string>
     <string name="st_pop_sms_1">The brand sends a code to your phone.</string>
     <string name="st_pop_sms_2">Enter the code here, then your 4-digit PIN. The PIN is not your password.</string>
-    <string name="st_pop_sms_ok">OK, let\'s go</string>
+    <string name="st_pop_sms_ok">Send SMS</string>
     <string name="st_pop_sms_bubble">Code: ••••</string>
     <string name="st_pop_pin">PIN or password?</string>
     <string name="st_pop_pin_text">Forgot the PIN, or never set one? In your brand\'s app, open your profile and register this phone. If it is already registered, delete it there first. Then you choose a new PIN.</string>

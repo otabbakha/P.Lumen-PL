@@ -1247,7 +1247,7 @@
     <string name="st_to">à</string>
     <string name="st_low">Prix à ces heures</string>
     <string name="st_price_what">Indiquez le prix de votre facture d\'électricité. Un doute ? Gardez %1$s, vous pourrez le changer à tout moment.</string>
-    <string name="st_price_why">P.Lumen peut ainsi vous dire ce que chaque recharge et chaque trajet vous ont vraiment coûté.</string>
+    <string name="st_price_why">P.Lumen peut ainsi vous dire ce que chaque recharge et chaque trajet vous ont coûté.</string>
     <string name="st_rc_lead">Préchauffez la voiture ou réveillez-la, directement depuis P.Lumen.</string>
     <string name="services_first">Vous devrez peut-être d\'abord activer les services connectés de votre voiture. Vous pouvez le vérifier dans l\'application de votre marque.</string>
     <string name="st_rc_sms">Un code reçu par SMS</string>
@@ -1277,7 +1277,7 @@
     <string name="st_pop_sms">D\'abord un SMS, puis votre code PIN</string>
     <string name="st_pop_sms_1">La marque envoie un code sur votre téléphone.</string>
     <string name="st_pop_sms_2">Saisissez ici le code, puis votre code PIN à 4 chiffres. Le code PIN n\'est pas votre mot de passe.</string>
-    <string name="st_pop_sms_ok">OK, c\'est parti</string>
+    <string name="st_pop_sms_ok">Envoyer le SMS</string>
     <string name="st_pop_sms_bubble">Code : ••••</string>
     <string name="st_pop_pin">Code PIN ou mot de passe ?</string>
     <string name="st_pop_pin_text">Code PIN oublié ou jamais choisi ? Dans l\'application de votre marque, ouvrez votre profil et enregistrez ce téléphone. S\'il est déjà enregistré, supprimez-le d\'abord. Vous choisissez alors un nouveau code PIN.</string>
