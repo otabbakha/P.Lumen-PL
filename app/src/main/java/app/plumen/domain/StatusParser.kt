@@ -177,7 +177,7 @@ object StatusParser {
 
     /**
      * State of health in %, and whether it is the one by resistance. The interface has two: by capacity
-     * and by resistance, both in %. Many cars send only the second one (e-2008), others a 0 for it.
+     * and by resistance, both in %. Some cars send only the second one (e-2008), others a 0 for it.
      */
     fun health(battery: JsonElement?): Pair<Double, Boolean>? {
         val h = battery.obj("health")

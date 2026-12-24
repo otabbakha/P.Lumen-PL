@@ -69,7 +69,7 @@ internal fun UpdateCard(r: AppRelease, progress: Float?, onInstall: () -> Unit) 
     val p = P.c
     val notes = remember(r.notes) { ReleaseNotes.parse(r.notes) }
     var all by rememberSaveable(r.version) { mutableStateOf(false) }
-    Card(Modifier.border(1.5.dp, p.gold, RoundedCornerShape(18.dp))) {
+    Card(Modifier.border(1.5.dp, p.gold, RoundedCornerShape(18.dp)), padding = 16.dp) {
         Txt(stringResource(R.string.update_available).uppercase(), size = 11, color = p.gold, weight = FontWeight.SemiBold, letter = 1f)
         Spacer(Modifier.height(6.dp))
         Row(verticalAlignment = Alignment.Bottom) {
