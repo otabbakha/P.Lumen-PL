@@ -67,10 +67,10 @@ class StellantisApi(private val auth: StellantisAuth) {
     suspend fun alerts(vehicleId: String, paged: Boolean = false) =
         getJson("/vehicles/$vehicleId/alerts", if (paged) mapOf("indexRange" to "0-", "pageSize" to "60") else emptyMap())
 
-    /** First page of the trip history since [fromIso]; follow `_links.next.href` for more. */
-    suspend fun tripsPage(vehicleId: String, fromIso: String?, nextUrl: String?): JsonElement =
+    /** First page of the trip history in [span] ("from/to" or "from/"); follow `_links.next.href` for more. */
+    suspend fun tripsPage(vehicleId: String, span: String, nextUrl: String?): JsonElement =
         if (nextUrl != null) getJson(nextUrl)
-        else getJson("/vehicles/$vehicleId/trips", buildMap { if (fromIso != null) put("timestamps", "$fromIso/"); put("distance", "0.1-") })
+        else getJson("/vehicles/$vehicleId/trips", mapOf("timestamps" to span, "distance" to "0.1-"))
 
     /** Services the contract enables for this VIN (e.g. NAS01 preconditioning, NBM01 charge control). */
     suspend fun rights(vin: String) = getJson("$cvs/rights/vehicle/$vin", accept = "application/json")
