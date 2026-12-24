@@ -911,7 +911,6 @@ S = {
 "log_too_short": ('shorter than 100 m', 'kürzer als 100 m'),
 "expired": ('Sign-in expired', 'Anmeldung abgelaufen'),
 "not_working": ('Not working', 'Funktioniert nicht'),
-"range_own": ('Real', 'Real'),
 "range_display": ('Display', 'Anzeige'),
 "edit": ('Edit', 'Bearbeiten'),
 "details": ('Details', 'Details'),

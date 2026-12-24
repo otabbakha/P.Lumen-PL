@@ -200,7 +200,7 @@ fun VehicleScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.
                     Spacer(Modifier.height(10.dp))
                     // The own calculation is the large number, what the car shows stands below. Without one, only the car's.
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Txt(stringResource(if (own != null) R.string.range_own else R.string.range_display).uppercase(), size = 12, color = p.dim, weight = FontWeight.SemiBold, letter = 1f)
+                        Txt(stringResource(R.string.range).uppercase(), size = 12, color = p.dim, weight = FontWeight.SemiBold, letter = 1f)
                         Spacer(Modifier.width(6.dp))
                         Icon(if (own != null) Ic.road else Ic.cockpit, null, tint = p.muted, modifier = Modifier.size(20.dp))
                     }

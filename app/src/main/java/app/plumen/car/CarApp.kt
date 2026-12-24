@@ -110,9 +110,16 @@ private fun Screen.sendCommand(cmd: Command) {
 /** Home screen in the car: battery, range, charging and outside temperature. */
 class StatusScreen(ctx: CarContext) : Screen(ctx) {
     private val repo = ctx.plumen.repository
+    /** As on the vehicle page; [ranged] once it is worked out, so the number never jumps. */
+    private var range: Double? = null
+    private var ranged = false
 
     init {
-        lifecycleScope.launch { repeatOnLifecycle(Lifecycle.State.STARTED) { repo.status.collect { invalidate() } } }
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                repo.status.collect { s -> range = s?.let { withContext(Dispatchers.IO) { repo.rangeKm(it) } }; ranged = s != null; invalidate() }
+            }
+        }
         lifecycleScope.launch { withContext(Dispatchers.IO) { runCatching { repo.refresh(why = app.plumen.core.LogText.CAR) } } }
     }
 
@@ -121,14 +128,14 @@ class StatusScreen(ctx: CarContext) : Screen(ctx) {
         val s = repo.status.value
         val title = repo.vehicle?.label?.takeIf { it.isNotBlank() } ?: c.getString(R.string.app_name)
         val pane = Pane.Builder()
-        if (s == null) pane.setLoading(true) else {
+        if (s == null || !ranged) pane.setLoading(true) else {
             val limit = repo.settings.value.chargeLimit
             val state = c.getString(s.state().text)
             pane.addRow(Row.Builder().setTitle(c.getString(R.string.aa_battery))
                 .addText(listOf(Fmt.pct(s.soc), state, if (limit > 0) c.getString(R.string.limit_value, limit) else null).filterNotNull().joinToString(" · "))
                 .setImage(c.icon(R.drawable.ic_q_bolt, if (s.charging) CarColor.GREEN else CarColor.DEFAULT)).build())
             pane.addRow(Row.Builder().setTitle(c.getString(R.string.aa_range))
-                .addText(Fmt.km(s.rangeTotalKm))
+                .addText(Fmt.km(range))
                 .setImage(c.icon(R.drawable.ic_q_route)).build())
             s.remainingChargeSec?.takeIf { s.charging && it > 0 }?.let { sec ->
                 pane.addRow(Row.Builder().setTitle(c.getString(R.string.aa_full_in))

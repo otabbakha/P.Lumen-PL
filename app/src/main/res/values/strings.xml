@@ -897,7 +897,6 @@
     <string name="log_too_short">shorter than 100 m</string>
     <string name="expired">Sign-in expired</string>
     <string name="not_working">Not working</string>
-    <string name="range_own">Real</string>
     <string name="range_display">Display</string>
     <string name="edit">Edit</string>
     <string name="details">Details</string>

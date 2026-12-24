@@ -897,7 +897,6 @@ FR = {
 'log_too_short': 'moins de 100 m',
 'expired': 'Connexion expirée',
 'not_working': 'Ne fonctionne pas',
-'range_own': 'Réelle',
 'range_display': 'Affichée',
 'edit': 'Modifier',
 'details': 'Détails',

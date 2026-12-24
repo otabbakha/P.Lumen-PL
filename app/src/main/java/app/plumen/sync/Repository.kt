@@ -280,6 +280,16 @@ class Repository(
         else app.plumen.domain.TripEnergy(usable.kwh, since)
     }
 
+    /** The range everywhere outside the vehicle page, with the same number as there: from the own consumption, without one what the car shows. */
+    suspend fun rangeKm(s: VehicleStatus): Double? {
+        if (s.powertrain == app.plumen.domain.Powertrain.COMBUSTION) return s.rangeTotalKm
+        val now = System.currentTimeMillis() / 1000
+        val own = try {
+            Stats.ownRange(tripEnergy.first().comparable(db.trips().since(vehicleId, now - 366 * 86400L)), s.soc, capacityKwh, s.outsideTemp, now)?.first
+        } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { null }
+        return own ?: s.rangeTotalKm
+    }
+
     private suspend fun old(c: Charge): Boolean = app.plumen.domain.ChargeMatch.isOld(c, chargesSince())
 
     private val chargeLock = Mutex()

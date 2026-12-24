@@ -896,7 +896,6 @@
     <string name="log_too_short">kürzer als 100 m</string>
     <string name="expired">Anmeldung abgelaufen</string>
     <string name="not_working">Funktioniert nicht</string>
-    <string name="range_own">Real</string>
     <string name="range_display">Anzeige</string>
     <string name="edit">Bearbeiten</string>
     <string name="details">Details</string>

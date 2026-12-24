@@ -896,7 +896,6 @@
     <string name="log_too_short">moins de 100 m</string>
     <string name="expired">Connexion expirée</string>
     <string name="not_working">Ne fonctionne pas</string>
-    <string name="range_own">Réelle</string>
     <string name="range_display">Affichée</string>
     <string name="edit">Modifier</string>
     <string name="details">Détails</string>
