@@ -25,7 +25,6 @@ import app.plumen.R
 import app.plumen.data.AppSettings
 import app.plumen.data.PriceMode
 import app.plumen.data.ThemeMode
-import app.plumen.remote.RemoteBlock
 import app.plumen.ui.*
 import org.junit.Assert.fail
 import org.junit.Test
@@ -85,44 +84,32 @@ class TmpShotTest {
         v.dispatchTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, x * d, y * d, 0)); v.dispatchTouchEvent(MotionEvent.obtain(t, t + 40, MotionEvent.ACTION_UP, x * d, y * d, 0))
     }
     @Composable private fun with(s: AppSettings, c: @Composable (AppSettings, ((AppSettings) -> AppSettings) -> Unit) -> Unit) { var now by remember { mutableStateOf(s) }; c(now) { now = it(now) } }
-    private val logo = LogoActions({ emptyList() }, {}, {})
-    private val info = RemoteInfo(RemoteBlock.NOT_SET_UP, 1, false)
-    @Composable private fun remote(at: Remote, sms: SmsUi = SmsUi(), setup: SetupUi = SetupUi()) = RemotePage(info, sms, setup, {}, { _, _, _ -> }, {}, {}, {}, at)
-    @Composable private fun sign(u: SignInUi) = SignInPage(u, null, "MyPeugeot", { Picker("p", listOf("p" to "Peugeot")) {} }, { Picker("d", listOf("d" to "Deutschland")) {} }, {}, {}, {}, {})
-    @Composable private fun card(c: @Composable () -> Unit) = Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) { c() }
-
     private fun words(l: String, m: ThemeMode) {
-        shot("${l}_hello", m) { Hello(true, {}, {}, {}) }
-        shot("${l}_sign", m) { sign(SignInUi()) }
-        shot("${l}_error", m) { sign(SignInUi(error = SignInError.NOT_LOADED)) }
-        shot("${l}_price", m) { with(AppSettings(country = "de", priceMode = PriceMode.TARIFF)) { s, ch -> SetupPage(4, stringResource(R.string.st_price), onSkip = {}, footer = { PButton(stringResource(R.string.st_next), Modifier.fillMaxWidth(), main = true) {} }) { PriceStep(s, ch) } } }
-        shot("${l}_rc", m) { remote(Remote.START) }
-        shot("${l}_ask", m) { remote(Remote.ASK) }
-        shot("${l}_code", m) { remote(Remote.CODE, SmsUi(okAt = SystemClock.elapsedRealtime())) }
-        shot("${l}_popsms", m) { card { PopupCard(stringResource(R.string.st_pop_sms), stringResource(R.string.st_pop_sms_2), stringResource(R.string.st_pop_sms_ok), {}, null, {}, true) { PasswordAndPin() } } }
-        shot("${l}_popbrowser", m) { card { PopupCard(stringResource(R.string.st_pop_browser), stringResource(R.string.st_pop_browser_text), stringResource(R.string.st_pop_browser_ok), {}, null, {}, false) { OpenWithPicture() } } }
-        shot("${l}_popnotes", m) { card { PopupCard(stringResource(R.string.st_pop_notes), stringResource(R.string.st_pop_notes_text), stringResource(R.string.st_notes_yes), {}, stringResource(R.string.st_notes_no), {}, false) { BellPicture() } } }
-        shot("${l}_pic", m) { with(AppSettings()) { s, ch -> PictureStep(s, ch, CarPage(1, 3, pics) {}, logo) } }
-        shot("${l}_cable0", m) { with(AppSettings()) { s, ch -> CableStep(s, ch, CarPage(2, 3, pics) {}) } }
+        val road = app.plumen.route.Road(listOf(app.plumen.route.RoutePoint(0.0, 0.0, 0.0), app.plumen.route.RoutePoint(1.0, 0.0, 142.0)), 142.0, 108.0)
+        val input = app.plumen.route.PlanInput(85.0, 15, 80, 46.0, 17.0, 0.5)
+        val inf = app.plumen.route.Influence(24.1, 1.2, 0.1, 1.6, 2.0)
+        fun pl(c: Conditions?, stops: Int = 0): Planned {
+            val p0 = Planned.start(road, input, Found("Lindenau", "", 0.0, 0.0), true, c)
+            val st = app.plumen.route.Stop(app.plumen.route.Candidate(app.plumen.car.Charger("Lindenau Nord", 0.0, 0.0, 0.0, null, 150.0, true, false, "Lindenau Nord"), 80.0, 1.0), 20.0, 70.0, 28, 23.0, 11.5, emptyList())
+            return p0.copy(plan = p0.plan.copy(stops = List(stops) { st }, arriveSoc = if (stops > 0) 20.0 else 27.0, reachable = true), stations = Stations.NOT_NEEDED)
+        }
+        shot("${l}_ask", m) { Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) { ConditionsCard {} } }
+        shot("${l}_line", m) { androidx.compose.foundation.layout.Column(Modifier.padding(16.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(14.dp)) {
+            ConditionsSwitch(true) {}
+            ResultPanel(pl(Conditions.Counted(inf)), true, false, Modifier, {}, {}, {})
+            ResultPanel(pl(Conditions.Counted(inf), 1), true, false, Modifier, {}, {}, {})
+        } }
+        shot("${l}_missing", m) { androidx.compose.foundation.layout.Column(Modifier.padding(16.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(14.dp)) {
+            ConditionsSwitch(false) {}
+            ResultPanel(pl(Conditions.Missing), true, false, Modifier, {}, {}, {})
+            ResultPanel(pl(Conditions.Counted(app.plumen.route.Influence(24.1, 0.0, -1.0, -0.8, 18.0))), true, false, Modifier, {}, {}, {})
+        } }
     }
-    @Test @Config(application = android.app.Application::class, sdk = [34], qualifiers = "en-w390dp-h844dp-xhdpi") fun all() { load(); en(); de(); fr(); done("all") }
-    private fun en() { org.robolectric.RuntimeEnvironment.setQualifiers("en-w390dp-h844dp-xhdpi");
+    @Test @Config(application = android.app.Application::class, sdk = [34], qualifiers = "en-w390dp-h844dp-xhdpi") fun all() {
         words("en", ThemeMode.DARK)
-        for ((n, w) in listOf("en_cable1" to 700L, "en_cable2" to 4000L)) shot(n, wait = w, act = tap(TX, TY)) { with(AppSettings()) { s, ch -> CableStep(s, ch, CarPage(2, 3, pics) {}) } }
-        shot("en_wheels0") { with(AppSettings()) { s, ch -> WheelsStep(s, ch, CarPage(3, 3, pics) {}) } }
-        for ((n, w) in listOf("en_wheels1" to 500L, "en_wheels2" to 3500L, "en_wheels3" to 8000L)) shot(n, wait = w, act = tap(195f, 805f)) { with(AppSettings()) { s, ch -> WheelsStep(s, ch, CarPage(3, 3, pics) {}) } }
-        shot("en_pin") { remote(Remote.PIN) }
-        shot("en_smspic") { card { PopupCard(stringResource(R.string.st_pop_sms), stringResource(R.string.st_pop_sms_1), stringResource(R.string.st_next), {}, null, {}, false) { SmsPicture() } } }
-        shot("en_fail") { remote(Remote.PIN, setup = SetupUi(SetupPhase.FAILED, R.string.setup_wrong)) }
-        shot("en_no") { remote(Remote.NO) }
-        shot("en_done", wait = 3000) { DonePage(pics[2], "Electric", "km · €", true, {}, {}) }
-       
+        org.robolectric.RuntimeEnvironment.setQualifiers("de-w390dp-h844dp-xhdpi"); words("de", ThemeMode.LIGHT)
+        org.robolectric.RuntimeEnvironment.setQualifiers("fr-w360dp-h780dp-xhdpi"); words("fr", ThemeMode.DARK); done("all")
     }
-    private fun load() { org.robolectric.RuntimeEnvironment.setQualifiers("en-w390dp-h844dp-xhdpi");
-        shot("en_load", load = false) { with(AppSettings()) { s, ch -> PictureStep(s, ch, CarPage(1, 3, pics.map { "$it?x" }) {}, logo) } }
-    }
-    private fun de() { org.robolectric.RuntimeEnvironment.setQualifiers("de-w390dp-h844dp-xhdpi"); words("de", ThemeMode.LIGHT) }
-    private fun fr() { org.robolectric.RuntimeEnvironment.setQualifiers("fr-w360dp-h780dp-xhdpi"); words("fr", ThemeMode.DARK) }
     private fun done(n: String) { File("build/reports/shots").mkdirs(); File("build/reports/shots/$n.txt").writeText(all.joinToString("\n")); fail("pictures ready") }
     private companion object { const val TX = 314f; const val TY = 357f }
 }
