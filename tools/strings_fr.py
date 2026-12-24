@@ -102,7 +102,7 @@ FR = {
 'data_size': 'Taille',
 'data_areas': 'Zones de carte consultées',
 'data_again': "Rechargé si besoin, par exemple quand votre voiture s'y trouve ou qu'un itinéraire y mène.",
-'data_map_again': 'Rechargé quand vous y consultez la carte.',
+'data_map_again': 'Rechargée quand vous y consultez la carte.',
 'data_delete': 'Supprimer',
 'data_deleted': '%1$s\xa0: données supprimées',
 'data_not_deleted': 'Impossible de supprimer la carte. Veuillez réessayer.',

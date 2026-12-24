@@ -156,6 +156,7 @@ internal fun SavedDataPage(vm: MainViewModel) {
         Unit
     }
     if (open == MAP) Sheet(stringResource(R.string.data_map), { open = null }) {
+        Txt(stringResource(R.string.data_all_countries), size = 13, color = p.muted, modifier = Modifier.padding(start = 4.dp, bottom = 10.dp))
         SheetCard {
             row { SheetLine(stringResource(R.string.data_saved), stringResource(R.string.data_areas)) }
             row { SheetLine(stringResource(R.string.data_size), Fmt.size(map)) }

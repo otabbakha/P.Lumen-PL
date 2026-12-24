@@ -102,7 +102,7 @@
     <string name="data_size">Taille</string>
     <string name="data_areas">Zones de carte consultées</string>
     <string name="data_again">Rechargé si besoin, par exemple quand votre voiture s\'y trouve ou qu\'un itinéraire y mène.</string>
-    <string name="data_map_again">Rechargé quand vous y consultez la carte.</string>
+    <string name="data_map_again">Rechargée quand vous y consultez la carte.</string>
     <string name="data_delete">Supprimer</string>
     <string name="data_deleted">%1$s : données supprimées</string>
     <string name="data_not_deleted">Impossible de supprimer la carte. Veuillez réessayer.</string>

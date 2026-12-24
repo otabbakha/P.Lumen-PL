@@ -112,7 +112,7 @@
     <string name="report_creating">Wird erstellt …</string>
     <string name="report_saved">Bericht gespeichert</string>
     <string name="report_not_saved">Bericht konnte nicht gespeichert werden. Prüfe den Speicherplatz und versuch es noch einmal.</string>
-    <string name="terms_update_report_days">App-Log, Absturzberichte und Akkumessungen für Fehlerberichte bleiben jetzt 14 statt 7 Tage auf deinem Handy. Das Handy verlässt nur ein Bericht, den du selbst sendest.</string>
+    <string name="terms_update_report_days">App-Log, Absturzberichte und Akkumessungen für Fehlerberichte bleiben jetzt 14 statt 7 Tage auf deinem Handy. Nur ein Bericht, den du selbst sendest, verlässt das Handy.</string>
     <string name="soh">Akkuzustand (SOH)</string>
     <string name="login_expired">Anmeldung abgelaufen</string>
     <string name="login_expired_sub">Bitte melde dich neu an, damit deine Daten aktuell bleiben.</string>

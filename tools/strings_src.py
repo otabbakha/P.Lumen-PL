@@ -113,7 +113,7 @@ S = {
 "report_creating": ('Creating…', 'Wird erstellt …'),
 "report_saved": ('Report saved', 'Bericht gespeichert'),
 "report_not_saved": ('Could not save the report. Check the storage space and try again.', 'Bericht konnte nicht gespeichert werden. Prüfe den Speicherplatz und versuch es noch einmal.'),
-"terms_update_report_days": ('App log, crash reports and battery readings for problem reports now stay on your phone for 14 days instead of 7. Only a report you send yourself leaves the phone.', 'App-Log, Absturzberichte und Akkumessungen für Fehlerberichte bleiben jetzt 14 statt 7 Tage auf deinem Handy. Das Handy verlässt nur ein Bericht, den du selbst sendest.'),
+"terms_update_report_days": ('App log, crash reports and battery readings for problem reports now stay on your phone for 14 days instead of 7. Only a report you send yourself leaves the phone.', 'App-Log, Absturzberichte und Akkumessungen für Fehlerberichte bleiben jetzt 14 statt 7 Tage auf deinem Handy. Nur ein Bericht, den du selbst sendest, verlässt das Handy.'),
 "soh": ('Battery health (SOH)', 'Akkuzustand (SOH)'),
 "login_expired": ('Sign-in expired', 'Anmeldung abgelaufen'),
 "login_expired_sub": ('Sign in again to keep your data up to date.', 'Bitte melde dich neu an, damit deine Daten aktuell bleiben.'),
