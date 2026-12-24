@@ -61,7 +61,8 @@ class TmpShotTest {
     private val pics = (0 until 8).map { "https://example.org/$it" }
 
     private fun shot(name: String, mode: ThemeMode = ThemeMode.DARK, load: Boolean = true, wait: Long = 300, act: (ComponentActivity) -> Unit = {}, content: @Composable () -> Unit) {
-        org.robolectric.shadows.ShadowChoreographer.setFrameDelay(Duration.ofMillis(50)); org.robolectric.shadows.ShadowChoreographer.setPaused(false)
+        android.provider.Settings.Global.putFloat(org.robolectric.RuntimeEnvironment.getApplication().contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 0f)
+        println("TMP $name"); org.robolectric.shadows.ShadowChoreographer.setFrameDelay(Duration.ofMillis(16))
         val a = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
         coil.Coil.setImageLoader(coil.ImageLoader.Builder(a).components { add(coil.intercept.Interceptor { ch ->
             val n = ch.request.data.toString().substringAfterLast("/").substringBefore("?").toInt()
@@ -71,7 +72,7 @@ class TmpShotTest {
             coil.request.SuccessResult(android.graphics.drawable.BitmapDrawable(a.resources, bm), ch.request, coil.decode.DataSource.NETWORK)
         }) }.build())
         a.setContent { PLumenTheme(mode) { Box(Modifier.fillMaxSize().background(P.c.background)) { content() } } }
-        fun run(ms: Long) { var t = 0L; while (t < ms) { Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(Duration.ofMillis(50)); Thread.sleep(12); t += 50 } }
+        fun run(ms: Long) { val end = System.nanoTime() + 20_000_000_000L; var t = 0L; while (t < ms && System.nanoTime() < end) { Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(Duration.ofMillis(50)); Thread.sleep(12); t += 50 } }
         run(1500); act(a); run(wait)
         val v = a.window.decorView
         val b = Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888); val pic = android.graphics.Picture(); v.draw(pic.beginRecording(v.width, v.height)); pic.endRecording(); Canvas(b).drawPicture(pic)
