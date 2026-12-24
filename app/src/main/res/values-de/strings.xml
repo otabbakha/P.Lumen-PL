@@ -1178,7 +1178,7 @@
     <string name="st_not_back">Nicht zu P.Lumen zurückgekommen?</string>
     <string name="st_paste">Kopiere die Adresse aus dem Browser und füge sie hier ein.</string>
     <string name="st_browser_open">Dein Browser ist offen. Melde dich dort an …</string>
-    <string name="st_loading_car">Willkommen zurück! Dein Auto wird geladen …</string>
+    <string name="st_loading_car">Willkommen zurück! Die Daten deines Autos werden geholt …</string>
     <string name="st_connected">Du bist angemeldet.</string>
     <string name="st_signin_again">Neu anmelden</string>
     <string name="st_signin_other">Mit anderem Konto anmelden</string>
@@ -1186,8 +1186,8 @@
     <string name="st_e_offline_text">Dein Handy ist gerade nicht online. Prüfe WLAN oder mobile Daten und tippe dann auf „Erneut versuchen“.</string>
     <string name="st_e_expired">Die Anmeldung hat zu lange gedauert</string>
     <string name="st_e_expired_text">Kein Problem. Melde dich einfach noch einmal an.</string>
-    <string name="st_e_car">Angemeldet, aber dein Auto wurde nicht geladen</string>
-    <string name="st_e_car_text">Die Anmeldung hat geklappt. Nur das Laden des Autos ging diesmal schief. Tippe auf „Erneut versuchen“.</string>
+    <string name="st_e_car">Angemeldet, aber die Daten deines Autos fehlen</string>
+    <string name="st_e_car_text">Die Anmeldung hat geklappt. Nur die Daten deines Autos kamen diesmal nicht an. Tippe auf „Erneut versuchen“.</string>
     <string name="st_e_none">Kein Auto in diesem Konto</string>
     <string name="st_e_none_text">Füge dein Auto zuerst in der App deiner Marke hinzu und aktiviere dort die vernetzten Dienste. Melde dich danach neu an.</string>
     <string name="st_e_brand">Andere Marke</string>
@@ -1196,7 +1196,7 @@
     <string name="st_open_with">Öffnen mit</string>
     <string name="st_brand_app">App der Marke</string>
     <string name="st_pop_browser">Jetzt öffnet sich dein Browser</string>
-    <string name="st_pop_browser_text">Melde dich dort mit dem Konto deiner Marke an. Danach fragt Android vielleicht, welche App es öffnen soll. Tippe dann auf P.Lumen, so wie hier.</string>
+    <string name="st_pop_browser_text">Melde dich dort mit dem Konto deiner Marke an. Danach fragt Android vielleicht, mit welcher App es weitergehen soll. Tippe dann auf P.Lumen, so wie hier.</string>
     <string name="st_pop_browser_ok">Browser öffnen</string>
     <string name="st_car_n">Dein Auto · %1$d von %2$d</string>
     <string name="st_pic">Wähle dein Bild</string>
