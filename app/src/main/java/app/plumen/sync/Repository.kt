@@ -47,6 +47,7 @@ import app.plumen.remote.CommandReport
 import app.plumen.remote.CommandResult
 import app.plumen.remote.RemoteControl
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import app.plumen.domain.MyPlace
 import app.plumen.domain.MyPlaces
