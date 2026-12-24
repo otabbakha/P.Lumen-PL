@@ -36,7 +36,7 @@ class TmpShotTest {
         c.setup()
         val a = c.get()
         coil.Coil.setImageLoader(coil.ImageLoader.Builder(a).components { add(coil.intercept.Interceptor { ch ->
-            val bm = Bitmap.createBitmap(500, 300, Bitmap.Config.ARGB_8888).apply { eraseColor(0xFF6688AA.toInt()) }
+            val bm = android.graphics.BitmapFactory.decodeFile("../images/" + ch.request.data.toString().substringAfterLast("/"))
             coil.request.SuccessResult(android.graphics.drawable.BitmapDrawable(a.resources, bm), ch.request, coil.decode.DataSource.NETWORK)
         }) }.build())
         val body = if (beta) "Beta 0.3.8-beta.2. Test version, built automatically from the latest changes.\n\nChanges since 0.3.7:\n\n- Charging stations: a broken-off run goes on where it stopped (#89)\n" else File("src/test/resources/notes.md").readText()
@@ -56,8 +56,6 @@ class TmpShotTest {
     private val all = mutableListOf<String>()
 
     @Test @Config(application = android.app.Application::class, sdk = [34], qualifiers = "en-w390dp-h800dp-xhdpi") fun en() { shot("en_card", ThemeMode.DARK, false); shot("en_sheet", ThemeMode.DARK, true); done("en") }
-    @Test @Config(application = android.app.Application::class, sdk = [34], qualifiers = "en-w390dp-h3600dp-mdpi") fun long() { shot("long", ThemeMode.DARK, true); done("long") }
-    @Test @Config(application = android.app.Application::class, sdk = [34], qualifiers = "de-w360dp-h740dp-xhdpi") fun de() { shot("de_card", ThemeMode.LIGHT, false, true); shot("de_sheet", ThemeMode.LIGHT, true, false, 0.4f); done("de") }
-    @Test @Config(application = android.app.Application::class, sdk = [34], qualifiers = "fr-w360dp-h740dp-xhdpi") fun fr() { shot("fr_card", ThemeMode.DARK, false); shot("fr_sheet", ThemeMode.LIGHT, true, true); done("fr") }
+    @Test @Config(application = android.app.Application::class, sdk = [34], qualifiers = "en-w390dp-h4600dp-mdpi") fun long() { shot("long", ThemeMode.DARK, true); done("long") }
     private fun done(n: String) { File("build/reports/shots/$n.txt").writeText(all.joinToString("\n")); fail("pictures ready") }
 }
