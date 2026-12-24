@@ -22,6 +22,6 @@ python3 smoke.py list home
 python3 smoke.py tour
 adb shell cmd jobscheduler run -f app.plumen 0; for i in $(adb shell dumpsys jobscheduler | grep -oE "JOB #u0a[0-9]+/[0-9]+.*app.plumen" | grep -oE "/[0-9]+" | tr -d / | sort -u); do adb shell cmd jobscheduler run -f app.plumen $i; done; sleep 8
 echo "== WIDGETS"; adb shell dumpsys appwidget | grep -A12 "app.plumen" | grep -iE "views=|provider=|Error" | head
-echo "== SELFTEST"; adb logcat -d -s SELFTEST | tail -30
-echo "== PROBLEMS"; adb logcat -d | grep -E "FATAL|AndroidRuntime|ClassNotFound|NoSuchMethod|NoClassDef|NoSuchField|Could not (create|instantiate)|SerializationException|UnsatisfiedLink|Resources.NotFound|WM-WorkerWrapper|MissingResource" | head -60
+echo "== SELFTEST"; adb logcat -d -s SELFTEST | tail -14 | cut -c30-
+echo "== PROBLEMS"; adb logcat -d --uid=$O | grep -E "FATAL|E AndroidRuntime|ClassNotFound|NoSuchMethod|NoClassDef|NoSuchField|Could not (create|instantiate)|SerializationException|UnsatisfiedLink|NotFoundException|Worker result (FAIL|RETRY)" | head -40; adb logcat -d | grep -c "FATAL EXCEPTION"; unzip -lv app/build/outputs/apk/release/*.apk | grep -E "dex|total|files"; ls -l app/build/outputs/apk/release/*.apk
 adb shell pidof app.plumen
