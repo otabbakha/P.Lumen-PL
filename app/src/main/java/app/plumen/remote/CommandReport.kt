@@ -106,6 +106,9 @@ data class CommandReport(val command: Command?, val atMs: Long, val problem: Com
     /** Kept by an older version, which took an interim answer for a refusal. Nothing failed there. */
     val onlyInterim: Boolean get() = steps.lastOrNull()?.detail?.removePrefix("code ") in Answers.INTERIM
 
+    /** Kept by an older version, which took the refusal of this one command for a refused access and switched remote control off. */
+    val onlyThisCommand: Boolean get() = command != null && problem == CommandProblem.SETUP && steps.lastOrNull()?.detail == "code 400"
+
     /** Setting up again can help. For everything else it would only cost an SMS and one of the six codes of the day. */
     val setupAtFault: Boolean get() = command == null || problem == CommandProblem.SIGN_IN || problem == CommandProblem.SETUP
 

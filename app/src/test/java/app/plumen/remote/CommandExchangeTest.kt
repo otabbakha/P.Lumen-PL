@@ -18,7 +18,6 @@ class CommandExchangeTest {
     private val forced = mutableListOf<Boolean>()
     private val used = mutableListOf<String>()
     private var closed = 0
-    private var rejected = false
     private val notes = mutableListOf<ReportStep>()
 
     /** [answers]: per request a return code, null for no answer, or an exception. */
@@ -28,7 +27,6 @@ class CommandExchangeTest {
             token = { force -> forced += force; if (force) RemoteToken("new", true) else RemoteToken("old", fresh) },
             request = { t -> used += t; when (val a = left.removeAt(0)) { is Exception -> throw a; else -> a as String? } },
             close = { closed++ },
-            markRejected = { rejected = true },
             mayRenew = { mayRenew },
             note = { s, _ -> notes += s },
         ).run()
@@ -111,8 +109,38 @@ class CommandExchangeTest {
 
     @Test fun refusedTokenIsRenewedOnce() {
         assertTrue(run("400", "0").ok)
-        assertEquals("rejected", run("400", "400").error)
-        assertTrue(rejected)
+        assertEquals(listOf("old", "new"), used)
+    }
+
+    /** Refused with a new access as well: only this command, remote control stays set up. */
+    @Test fun refusedCommandIsNoRefusedAccess() {
+        val r = run("400", "400")
+        assertEquals("refused", r.error)
+        assertEquals("400", r.code)
+        assertEquals(CommandProblem.REFUSED, CommandProblem.of(r))
+        assertFalse(r.notSupported)
+        assertFalse(CommandReport(Command.LIGHTS, 0, CommandProblem.of(r)!!, emptyList()).remoteDown)
+    }
+
+    @Test fun accessFromAMomentAgoIsNotRenewed() {
+        assertEquals("refused", run("400", mayRenew = false).error)
+        assertEquals(listOf("old"), used)
+        assertTrue(forced.none { it })
+    }
+
+    @Test fun functionOutsideTheServicesIsNotRepeated() {
+        val code = Answers.code("400", "[authorization.denied.cvs.response.no.matching.service.key]")
+        val r = run(code)
+        assertTrue(r.notSupported)
+        assertEquals("400", r.code)
+        assertEquals(1, used.size)
+        assertEquals("400", Answers.code("400", "[authorization.denied]"))
+        assertEquals("400", Answers.code("400", null))
+    }
+
+    @Test fun reasonHoldsNothingPersonal() {
+        assertEquals("authorization.denied.cvs.response.no.matching.service.key", Answers.plainReason("[authorization.denied.cvs.response.no.matching.service.key]"))
+        for (s in listOf(null, "", "customer 12345", "a@b.example", "x".repeat(200))) assertEquals(null, Answers.plainReason(s))
     }
 
     @Test fun answersOfTheCarAreNotRepeated() {

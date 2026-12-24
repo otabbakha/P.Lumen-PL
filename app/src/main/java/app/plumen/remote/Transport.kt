@@ -256,17 +256,20 @@ internal class MqttLink {
     private var client: MqttClient? = null
     private var clientToken: String? = null
     private var usedAt = 0L
-    private val waiters = ConcurrentHashMap<String, Channel<String>>()
+
+    private class Waiter(val inbox: Channel<String>, val onReason: (String?) -> Unit)
+    private val waiters = ConcurrentHashMap<String, Waiter>()
 
     /**
-     * Publishes [payload] and waits for the answer to [correlationId] (see [Answers.final]);
+     * Publishes [payload] and waits for the answer to [correlationId] (see [Answers.final]); [onReason] gets the
+     * reason of each answer, before the answer itself counts;
      * throws on transport errors.
      */
-    suspend fun request(customer: String, token: String, service: String, correlationId: String, payload: String, wait: AnswerWait, onStep: (String) -> Unit, onSent: () -> Unit): String? =
+    suspend fun request(customer: String, token: String, service: String, correlationId: String, payload: String, wait: AnswerWait, onStep: (String) -> Unit, onSent: () -> Unit, onReason: (String?) -> Unit): String? =
         withContext(Dispatchers.IO) {
             val c = connected(customer, token)
             val inbox = Channel<String>(Channel.UNLIMITED)
-            waiters[correlationId] = inbox
+            waiters[correlationId] = Waiter(inbox, onReason)
             try {
                 remoteStep("MQTT send") {
                     c.publish(TOPIC_FROM + customer + service, MqttMessage(payload.toByteArray(Charsets.UTF_8)).apply { qos = 0 })
@@ -292,7 +295,7 @@ internal class MqttLink {
         val callback = object : MqttCallback {
             override fun connectionLost(cause: Throwable?) {
                 val err = RemoteFault(RemoteFault.ANSWER, RemoteFault.reason(cause), cause)
-                waiters.values.forEach { it.close(err) }
+                waiters.values.forEach { it.inbox.close(err) }
             }
 
             override fun messageArrived(topic: String?, message: MqttMessage?) {
@@ -300,7 +303,8 @@ internal class MqttLink {
                 val json = runCatching { AppJson.parseToJsonElement(text) }.getOrNull() ?: return
                 val cid = json.str("correlation_id") ?: return
                 val code = json.str("return_code") ?: json.str("process_code") ?: return
-                waiters[cid]?.trySend(Answers.code(code, json.str("reason")))
+                val reason = json.str("reason")
+                waiters[cid]?.run { onReason(Answers.plainReason(reason)); inbox.trySend(Answers.code(code, reason)) }
             }
 
             override fun deliveryComplete(token: IMqttDeliveryToken?) {}

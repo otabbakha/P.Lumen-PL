@@ -97,7 +97,7 @@ private fun Screen.sendCommand(cmd: Command) {
         val msg = when {
             r == null -> R.string.cmd_err_connection
             r.ok -> R.string.aa_command_sent
-            r.code == "300" -> R.string.msg_not_supported
+            r.notSupported -> R.string.msg_not_supported
             else -> app.plumen.remote.CommandProblem.of(r)?.text ?: R.string.msg_command_not_ready
         }
         CarToast.makeText(ctx, msg, CarToast.LENGTH_LONG).show()

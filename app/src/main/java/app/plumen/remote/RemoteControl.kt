@@ -131,6 +131,9 @@ class RemoteControl(
         return check().also { if (it.error == "limit") store.put(SecureStore.REMOTE_REJECTED, refused) }
     }
 
+    /** Takes back a refusal that an older version noted although only one command was refused ([CommandReport.onlyThisCommand]). */
+    fun forgetRefusal() = store.clear(SecureStore.REMOTE_REJECTED)
+
     /** Keeps the remote access from running out while nobody uses it. Sends nothing to the car and uses no one-time code. */
     suspend fun keepAlive() {
         if (block != RemoteBlock.NONE) return
@@ -154,7 +157,7 @@ class RemoteControl(
         }
         val r = run(cmd, status, vin, background, note)
         if (r.ok) store.put(SecureStore.REMOTE_CHECKED, "1")
-        CommandProblem.lastStep(r)?.let { note(it, r.detail ?: r.code?.takeIf { c -> c != "0" && !r.underway }?.let { c -> "code $c" }) }
+        CommandProblem.lastStep(r)?.let { note(it, r.detail ?: r.code?.takeIf { c -> c != "0" && !r.underway }?.let { c -> listOfNotNull("code $c", r.reason).joinToString(" · ") }) }
         r.copy(steps = steps)
     }
 
@@ -189,8 +192,9 @@ class RemoteControl(
     private suspend fun fetchCustomerId(): String =
         api.customerId()?.takeIf { it.isNotBlank() } ?: throw NoCustomerException()
 
-    private suspend fun exchange(cmd: Command, status: VehicleStatus?, vin: String, customer: String, background: Boolean, note: (ReportStep, String?) -> Unit): CommandResult =
-        CommandExchange(
+    private suspend fun exchange(cmd: Command, status: VehicleStatus?, vin: String, customer: String, background: Boolean, note: (ReportStep, String?) -> Unit): CommandResult {
+        var reason: String? = null
+        val r = CommandExchange(
             token = { force ->
                 tokens.token(force, background).also { if (it.fresh) link.closeNow() } // the open connection uses the old password
             },
@@ -198,13 +202,14 @@ class RemoteControl(
                 val now = Instant.now()
                 val cid = UUID.randomUUID().toString().replace("-", "") + STAMP.format(now)
                 link.request(customer, token, cmd.service, cid, buildRequest(cmd, status, vin, customer, token, cid, now),
-                    if (background) AnswerWait.BACKGROUND else AnswerWait.USER, onStep = { note(ReportStep.of(it), "code $it") }) { note(ReportStep.SENT, null) }
+                    if (background) AnswerWait.BACKGROUND else AnswerWait.USER, onStep = { note(ReportStep.of(it), "code $it") }, onSent = { note(ReportStep.SENT, null) }, onReason = { reason = it })
             },
             close = { link.closeNow() },
-            markRejected = { tokens.markRejected() },
             mayRenew = { tokens.mayRenew() },
             note = note,
         ).run()
+        return if (r.ok || r.code == null) r else r.copy(reason = reason)
+    }
 
     internal companion object {
         val SMS_PATTERN = Regex("[A-Za-z0-9]{4,12}")
