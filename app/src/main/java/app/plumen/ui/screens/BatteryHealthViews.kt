@@ -2,8 +2,6 @@ package app.plumen.ui.screens
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.keyframes
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -27,7 +25,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -37,15 +37,22 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -61,20 +68,25 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.zIndex
 import app.plumen.R
 import app.plumen.domain.BatteryHealth
 import app.plumen.domain.HealthForAge
 import app.plumen.domain.Stats
 import app.plumen.ui.Chip
 import app.plumen.ui.Fmt
+import app.plumen.ui.HealthSound
 import app.plumen.ui.Ic
 import app.plumen.ui.P
 import app.plumen.ui.PButton
 import app.plumen.ui.Sheet
 import app.plumen.ui.Txt
 import app.plumen.ui.rememberAnimationsOff
-import kotlinx.coroutines.launch
+import kotlin.math.PI
+import kotlin.math.cos
 import kotlin.math.roundToInt
+import kotlin.math.sin
+import kotlin.random.Random
 
 private val Glide = CubicBezierEasing(0.2f, 0.8f, 0.2f, 1f)
 
@@ -101,12 +113,9 @@ internal fun HealthBadge(h: BatteryHealth, onClick: () -> Unit) {
     }
 }
 
-private const val BUBBLES = 7
-private const val BUBBLE_TIME = 1.8f
-
-/** A battery lying on its side, filled to [fill], with [content] in its middle. [bubbles]: seconds since they began to rise, 0 without them. */
+/** A battery lying on its side, filled to [fill], with [content] in its middle. [inside] draws in the filling. */
 @Composable
-private fun HealthCapsule(fill: Float, modifier: Modifier, line: Dp, gap: Dp, bubbles: () -> Float = { 0f }, content: @Composable () -> Unit) {
+private fun HealthCapsule(fill: Float, modifier: Modifier, line: Dp, gap: Dp, inside: DrawScope.(filling: Rect) -> Unit = {}, content: @Composable () -> Unit) {
     val p = P.c
     Box(modifier, contentAlignment = Alignment.Center) {
         Canvas(Modifier.matchParentSize()) {
@@ -116,17 +125,8 @@ private fun HealthCapsule(fill: Float, modifier: Modifier, line: Dp, gap: Dp, bu
             if (full <= 0f) return@Canvas
             val corner = CornerRadius(minOf(inner, full) / 2)
             drawRoundRect(p.active, Offset(inset, inset), Size(full, inner), corner)
-            val time = bubbles()
-            if (time > 0f) clipPath(Path().apply { addRoundRect(RoundRect(inset, inset, inset + full, inset + inner, corner)) }) {
-                val r = 3.dp.toPx()
-                repeat(BUBBLES) { i ->
-                    val since = time - i * 0.25f
-                    if (since <= 0f) return@repeat
-                    val t = since % BUBBLE_TIME / BUBBLE_TIME
-                    val x = inset + (size.width - 2 * inset) * (0.08f + i * 0.12f) + r
-                    drawCircle(p.background, r, Offset(x, size.height - inset + r - (inner + 2 * r) * t * t), alpha = 0.35f * (1 - t))
-                }
-            }
+            val filling = Rect(inset, inset, inset + full, inset + inner)
+            clipPath(Path().apply { addRoundRect(RoundRect(filling, corner)) }) { inside(filling) }
         }
         Row(verticalAlignment = Alignment.CenterVertically) { content() }
     }
@@ -189,34 +189,104 @@ internal fun HealthPopup(h: BatteryHealth, years: Int?, onYears: (Int) -> Unit, 
     }
 }
 
-/** The battery fills while the number counts up; then bubbles rise in it and the heart beats three times. */
+/** What happens in the first seconds of the popup; all times in seconds since it opened. */
+private object Show {
+    const val FILL = 1.1f
+    private const val BEAT = 1.2f
+
+    fun fill(t: Float) = Glide.transform((t / FILL).coerceIn(0f, 1f))
+    fun count(t: Float) = t.coerceIn(0f, 1f)
+
+    /** Size of the heart: three times a double beat. */
+    fun beat(t: Float): Float {
+        val since = t - FILL
+        if (since < 0f || since >= 3 * BEAT) return 1f
+        val at = since % BEAT / BEAT
+        fun peak(center: Float, by: Float) = by * (1 - (kotlin.math.abs(at - center) / 0.15f)).coerceAtLeast(0f)
+        return 1f + peak(0.15f, 0.35f) + peak(0.45f, 0.22f)
+    }
+
+    class Bubble(r: Random) {
+        val x = 0.02f + r.nextFloat() * 0.92f
+        val size = 4f + r.nextFloat() * 7f
+        val drift = r.nextFloat() * 16f - 8f
+        val rise = 30f + r.nextFloat() * 40f
+        val time = 1.2f + r.nextFloat() * 1.4f
+        val start = 1f + r.nextFloat() * 1.6f
+    }
+
+    class Heart(r: Random) {
+        private val angle = r.nextFloat() * 2 * PI.toFloat()
+        private val far = 1f + r.nextFloat() * 0.5f
+        val dx = cos(angle) * 95f * far
+        val dy = sin(angle) * 48f * far
+        val scale = 0.7f + r.nextFloat() * 0.8f
+        val start = 1.1f + r.nextFloat() * 1.4f
+    }
+
+    const val HEART_TIME = 1.6f
+
+    fun easeOut(t: Float) = 1 - (1 - t) * (1 - t)
+}
+
+/** The battery fills while the number counts up; then bubbles rise in it, the heart beats three times and small hearts fly out all around. */
 @Composable
 private fun BigBattery(pct: Double) {
     val p = P.c
     val still = rememberAnimationsOff()
-    val fill = remember { Animatable(if (still) 1f else 0f) }
-    val count = remember { Animatable(if (still) 1f else 0f) }
-    val beat = remember { Animatable(1f) }
-    val rising = remember { mutableFloatStateOf(0f) }
-    LaunchedEffect(still) {
-        if (still) return@LaunchedEffect
-        launch { count.animateTo(1f, tween(1000, easing = LinearEasing)) }
-        fill.animateTo(1f, tween(1100, easing = Glide))
-        launch {
+    val time = remember { mutableFloatStateOf(0f) }
+    val bubbles = remember { List(24) { Show.Bubble(Random) } }
+    val hearts = remember { List(14) { Show.Heart(Random) } }
+    if (!still) {
+        val context = LocalContext.current
+        val sound = remember { HealthSound(context.applicationContext) }
+        DisposableEffect(Unit) { onDispose { sound.stop() } }
+        LaunchedEffect(Unit) {
             val from = withFrameNanos { it }
-            while (true) withFrameNanos { rising.floatValue = (it - from) / 1e9f }
-        }
-        repeat(3) {
-            beat.animateTo(1f, keyframes { durationMillis = 1200; 1.35f at 180; 1f at 360; 1.22f at 540; 1f at 720 })
+            sound.play()
+            while (true) withFrameNanos { time.floatValue = (it - from) / 1e9f }
         }
     }
+    val fill by remember { derivedStateOf { if (still) 1f else Show.fill(time.floatValue) } }
+    val number by remember { derivedStateOf { if (still) pct.roundToInt() else (pct * Show.count(time.floatValue)).roundToInt() } }
+    val heart = rememberVectorPainter(Ic.heartFull)
     val said = Fmt.pct(pct)
-    HealthCapsule((pct / 100).toFloat() * fill.value, Modifier.size(150.dp, 64.dp).clearAndSetSemantics { contentDescription = said }, line = 2.dp, gap = 3.dp, bubbles = { rising.floatValue }) {
-        Icon(Ic.heartFull, null, tint = p.background, modifier = Modifier.size(22.dp).graphicsLayer { scaleX = beat.value; scaleY = beat.value })
-        Spacer(Modifier.width(6.dp))
-        Num(Fmt.n((pct * count.value).roundToInt().toDouble()), 28.dp, FontWeight.Bold)
-        Spacer(Modifier.width(4.dp))
-        Num("%", 15.dp, FontWeight.SemiBold)
+    Box(Modifier.zIndex(1f).drawWithContent {
+        drawContent()
+        val t = time.floatValue
+        hearts.forEach { h ->
+            val at = (t - h.start) / Show.HEART_TIME
+            if (at <= 0f || at >= 1f) return@forEach
+            val way = Show.easeOut(at)
+            val side = 10.dp.toPx() * (0.3f + (h.scale - 0.3f) * way)
+            translate(center.x + h.dx.dp.toPx() * way - side / 2, center.y + h.dy.dp.toPx() * way - side / 2) {
+                with(heart) { draw(Size(side, side), alpha = if (at < 0.25f) at / 0.25f else (1 - at) / 0.75f, colorFilter = ColorFilter.tint(p.active)) }
+            }
+        }
+    }) {
+        HealthCapsule(
+            (pct / 100).toFloat() * fill, Modifier.size(150.dp, 64.dp).clearAndSetSemantics { contentDescription = said }, line = 2.dp, gap = 3.dp,
+            inside = { filling ->
+                val t = time.floatValue
+                bubbles.forEach { b ->
+                    val since = t - b.start
+                    if (since <= 0f) return@forEach
+                    val at = since % b.time / b.time
+                    val way = Show.easeOut(at)
+                    val r = b.size.dp.toPx() / 2 * (0.6f + 0.5f * way)
+                    val c = Offset(filling.left + filling.width * b.x + b.drift.dp.toPx() * way, filling.bottom + 4.dp.toPx() - b.rise.dp.toPx() * way)
+                    val seen = if (at < 0.2f) at / 0.2f * 0.9f else 0.9f * (1 - at) / 0.8f
+                    drawCircle(p.background, r, c, alpha = 0.55f * seen, style = Stroke(1.2.dp.toPx()))
+                    drawCircle(Color.White, r * 0.3f, c - Offset(r * 0.3f, r * 0.3f), alpha = 0.55f * seen)
+                }
+            },
+        ) {
+            Icon(Ic.heartFull, null, tint = p.background, modifier = Modifier.size(22.dp).graphicsLayer { val s = Show.beat(time.floatValue); scaleX = s; scaleY = s })
+            Spacer(Modifier.width(6.dp))
+            Num(Fmt.n(number.toDouble()), 28.dp, FontWeight.Bold)
+            Spacer(Modifier.width(4.dp))
+            Num("%", 15.dp, FontWeight.SemiBold)
+        }
     }
 }
 
