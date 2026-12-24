@@ -46,7 +46,8 @@ Toute l'appli est open source. Tout ce qu'il faut pour lire le code, le vérifie
 - Contrôle à distance : clim, démarrage et arrêt de la recharge, réveil du véhicule, ainsi que klaxon, feux et verrouillage si votre voiture les prend en charge. Les fonctions que votre voiture ne propose pas sont masquées ; vous pouvez les réafficher dans *Réglages → Connexion au compte → Fonctions masquées* (ce qui est testé : voir [Contrôle à distance](#contrôle-à-distance))
 - Limite de charge : vous choisissez le niveau où la recharge doit s'arrêter (utilise le contrôle à distance). L'arrêt à ce niveau a fonctionné une fois sur une vraie voiture. Le fait que P.Lumen ne rende la main au réglage de votre voiture qu'après le trajet suivant n'est pas encore confirmé sur une voiture.
 - Programmes de climatisation et recharge différée, avec un sélecteur d'heure simple
-- Position sur une carte OpenStreetMap, rappel d'entretien, batterie 12 V, alertes et état de la batterie
+- Position sur une carte OpenStreetMap, rappel d'entretien, batterie 12 V et alertes
+- État de la batterie en haut de la page Véhicule, tel que votre voiture le transmet (toutes ne le font pas). Un appui l'affiche en grand, avec une comparaison approximative avec d'autres voitures électriques du même âge.
 - Météo d'un lieu de votre choix et température extérieure transmise par votre voiture
 - Vos propres images pour le stationnement, la recharge et la conduite (*Réglages → Véhicule*). En conduite, les roues tournent et une fumée légère glisse sur la voiture.
 
@@ -92,7 +93,7 @@ Marquez une seule fois la trappe de recharge dans l'assistant de configuration, 
 
 **Prix de l'électricité et du carburant**
 - Kilomètres ou miles (mi, mph, mi/kWh), euros ou livres ; avec un compte britannique, la configuration commence en miles et en £
-- Prix fixe, tarif heures pleines/heures creuses ou prix dynamique
+- Prix fixe, tarif heures pleines/heures creuses ou prix dynamique (aWATTar, en euros pour l'Allemagne et l'Autriche)
 - Ou connectez votre borne [evcc](https://evcc.io) pour utiliser son prix en direct et ses sessions de recharge
 - Choisissez électrique, hybride rechargeable ou thermique pour ne voir que les prix qui correspondent à votre voiture, avec un prix à part pour la recharge rapide DC
 - L'AC ou le DC est détecté quand votre voiture l'indique et peut être modifié, et vous pouvez saisir vous-même le prix d'une recharge (laissez le champ vide pour que l'appli le fixe)
@@ -105,6 +106,7 @@ Marquez une seule fois la trappe de recharge dans l'assistant de configuration, 
 **Carte et planificateur d'itinéraire**
 - Un onglet *Carte* avec une carte vectorielle nette, basée sur les données OpenStreetMap, aux couleurs propres pour les thèmes clair et sombre, votre voiture vue de dessus dans ses propres couleurs (ou sous forme de flèche), et les bornes à proximité, vos réseaux préférés mis en avant
 - Un bouton rond indiquant le nombre de bornes à proximité les ouvre sous forme de liste
+- Les bornes de 44 pays européens sont conservées sur le téléphone, un petit fichier par pays, et s'affichent donc aussi hors ligne. Elles sont mises à jour une fois par semaine depuis OpenStreetMap ; vous pouvez les voir et les supprimer dans *Réglages → Avancé → Données enregistrées*.
 - Mes lieux : enregistrez Domicile, Travail et vos propres lieux dans *Réglages → Carte → Mes lieux*. Le bouton rond *Mes lieux* sur la carte les affiche en liste, et un appui lance le calcul de l'itinéraire.
 - Appui long sur la carte pour poser une épingle, puis choisissez *Itinéraire vers ce point* ou *Enregistrer le lieu*. Pour Mes lieux, vous pouvez aussi choisir un point sur la carte ou utiliser la position de la voiture.
 - Partagez un lieu depuis une autre appli (liens geo, ou liens OpenStreetMap, Apple Plans et Google Maps) pour planifier un itinéraire vers ce lieu. Les coordonnées collées dans la recherche fonctionnent aussi. Pour les liens courts Google Maps, P.Lumen vous demande à chaque fois avant de contacter Google, et ne lit que l'adresse vers laquelle pointe le lien.
@@ -262,7 +264,7 @@ P.Lumen s'appuie sur ces bibliothèques open source. Chacune conserve sa propre 
 
 L'appli utilise aussi des données de ces services :
 
-- **Données cartographiques** © les contributeurs d'[OpenStreetMap](https://www.openstreetmap.org/copyright), disponibles sous licence Open Database License (ODbL). La carte est fournie par [OpenFreeMap](https://openfreemap.org) au format [OpenMapTiles](https://openmaptiles.org). Les noms de lieux viennent de [Nominatim](https://nominatim.org), la recherche de destination de [Photon](https://photon.komoot.io) de komoot, les bornes de recharge de l'[API Overpass](https://overpass-api.de) et les itinéraires du service [OSRM](https://project-osrm.org) de [FOSSGIS](https://www.fossgis.de) sur routing.openstreetmap.de.
+- **Données cartographiques** © les contributeurs d'[OpenStreetMap](https://www.openstreetmap.org/copyright), disponibles sous licence Open Database License (ODbL). La carte est fournie par [OpenFreeMap](https://openfreemap.org) au format [OpenMapTiles](https://openmaptiles.org). Les noms de lieux viennent de [Nominatim](https://nominatim.org), la recherche de destination de [Photon](https://photon.komoot.io) de komoot, les bornes de recharge d'OpenStreetMap, un fichier par pays sur GitHub (sinon de l'[API Overpass](https://overpass-api.de)), et les itinéraires du service [OSRM](https://project-osrm.org) de [FOSSGIS](https://www.fossgis.de) sur routing.openstreetmap.de.
 - **Données météo** fournies par [Open-Meteo](https://open-meteo.com), sous licence CC BY 4.0.
 - **Prix de l'électricité** fournis par [aWATTar](https://www.awattar.de), quand le prix dynamique est activé.
 - **Les logos de marque** que vous choisissez dans l'assistant de configuration viennent de [Wikimedia Commons](https://commons.wikimedia.org) et restent sous leur propre licence. Ils ne font pas partie de l'appli.

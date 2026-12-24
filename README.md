@@ -46,7 +46,8 @@ The whole app is open source. Everything you need to read, check or build it you
 - Remote control: climate, start and stop charging, wake up, and horn, lights and locks where your car supports them. Functions your car doesn't offer are hidden; you can show them again under *Settings → Account connection → Hidden functions* (see [Remote control](#remote-control) for what is tested)
 - Charge limit: you set the level where charging should stop (uses remote control). Stopping at that level has worked once on a real car. That P.Lumen gives charging back to your car's own setting only after the next trip is not yet confirmed on a car.
 - Climate schedules and delayed charging with a simple time picker
-- Location on an OpenStreetMap map, service reminder, 12 V battery, alerts and battery health
+- Location on an OpenStreetMap map, service reminder, 12 V battery and alerts
+- Battery health at the top of the vehicle page, as your car reports it (not every car does). A tap shows it large, with a rough comparison with other electric cars of the same age.
 - Weather for a place you choose, and the outside temperature your car reports
 - Your own pictures for parked, charging and driving (*Settings → Vehicle*). While driving, the wheels turn and soft smoke flows over the car.
 
@@ -92,7 +93,7 @@ Mark the charge flap once in the setup assistant with 4 to 8 points. P.Lumen the
 
 **Electricity and fuel prices**
 - Kilometres or miles (mi, mph, mi/kWh), euros or pounds; with a UK account the setup starts with miles and £
-- Fixed price, peak and off-peak tariff, or dynamic price
+- Fixed price, peak and off-peak tariff, or dynamic price (aWATTar, in euros for Germany and Austria)
 - Or connect your [evcc](https://evcc.io) charger to use its live price and charging sessions
 - Choose electric, plug-in hybrid or combustion to see only the prices that fit your car, with a separate price for DC fast charging
 - AC or DC is detected when your car reports it and can be changed, and you can enter the price of a single charge yourself (leave it empty to let the app set it)
@@ -105,6 +106,7 @@ Mark the charge flap once in the setup assistant with 4 to 8 points. P.Lumen the
 **Map and route planner**
 - A *Map* tab with a sharp vector map of OpenStreetMap data in its own light and dark colours, your car shown from above in its own colours (or as an arrow), and nearby chargers with your preferred networks highlighted
 - A round button with the number of nearby charging stations opens them as a list
+- Charging stations for 44 European countries are kept on the phone, one small file per country, so they also show up offline. They are updated once a week from OpenStreetMap; see and delete them under *Settings → Advanced → Saved data*.
 - My places: save Home, Work and your own places under *Settings → Map → My places*. The round *My places* button on the map lists them, and one tap plans the route.
 - Long-press the map to drop a pin, then choose *Route here* or *Save place*. For My places you can also pick a spot on the map or use your car's position.
 - Share a place from another app (geo links, or OpenStreetMap, Apple Maps and Google Maps links) to plan a route there. Coordinates pasted into the search work too. For short Google Maps links, P.Lumen asks you every time before it contacts Google, and only reads where the link points to.
@@ -260,7 +262,7 @@ P.Lumen is built on these open-source libraries. Each keeps its own licence.
 
 The app also uses data from these services:
 
-- **Map data** © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, available under the Open Database License (ODbL). The map is delivered by [OpenFreeMap](https://openfreemap.org) in the [OpenMapTiles](https://openmaptiles.org) format. Place names come from [Nominatim](https://nominatim.org), the destination search from [Photon](https://photon.komoot.io) by komoot, charging stations from the [Overpass API](https://overpass-api.de), and routes from the [OSRM](https://project-osrm.org) service of [FOSSGIS](https://www.fossgis.de) on routing.openstreetmap.de.
+- **Map data** © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, available under the Open Database License (ODbL). The map is delivered by [OpenFreeMap](https://openfreemap.org) in the [OpenMapTiles](https://openmaptiles.org) format. Place names come from [Nominatim](https://nominatim.org), the destination search from [Photon](https://photon.komoot.io) by komoot, charging stations from OpenStreetMap as one file per country on GitHub (otherwise from the [Overpass API](https://overpass-api.de)), and routes from the [OSRM](https://project-osrm.org) service of [FOSSGIS](https://www.fossgis.de) on routing.openstreetmap.de.
 - **Weather data** by [Open-Meteo](https://open-meteo.com), licensed under CC BY 4.0.
 - **Electricity prices** from [aWATTar](https://www.awattar.de), when dynamic pricing is turned on.
 - **Brand logos** you choose in the setup assistant come from [Wikimedia Commons](https://commons.wikimedia.org) and stay under their own licence. They are not part of the app.
