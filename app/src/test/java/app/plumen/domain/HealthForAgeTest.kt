@@ -12,6 +12,12 @@ class HealthForAgeTest {
         assertEquals(Verdict.BELOW, HealthForAge(1, 94.0).verdict)
     }
 
+    @Test fun theOldestIsNotCalledBelow() {
+        assertEquals(Verdict.UNKNOWN, HealthForAge(HealthForAge.OLDEST, 76.0).verdict)
+        assertEquals(Verdict.BETTER, HealthForAge(HealthForAge.OLDEST, 94.0).verdict)
+        assertEquals(Verdict.BELOW, HealthForAge(7, 76.0).verdict)
+    }
+
     @Test fun bothValuesFitOnTheScale() {
         val usual = HealthForAge(3, 94.0)
         assertEquals(85, usual.scaleFrom)

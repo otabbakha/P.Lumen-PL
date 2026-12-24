@@ -85,6 +85,7 @@
     <string name="soh_typical">Etwa wie üblich</string>
     <string name="soh_below">Unter dem Üblichen</string>
     <string name="soh_for_age">%1$s für ein Auto, das etwa %2$s alt ist. Üblich sind etwa %3$s.</string>
+    <string name="soh_oldest">Üblich sind bei einem Auto ab 8 Jahren etwa %1$s oder weniger.</string>
     <string name="soh_year">1 Jahr</string>
     <string name="soh_years">%1$s Jahre</string>
     <string name="soh_ask_age">Wie alt ist dein Auto? Dann kann dir die App sagen, ob %1$s für sein Alter gut sind.</string>

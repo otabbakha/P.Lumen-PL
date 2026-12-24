@@ -300,22 +300,26 @@ private fun Comparison(c: HealthForAge, byResistance: Boolean, onChange: () -> U
     val p = P.c
     HealthScale(c)
     Spacer(Modifier.height(8.dp))
-    val verdict = stringResource(when (c.verdict) {
-        HealthForAge.Verdict.BETTER -> R.string.soh_better
-        HealthForAge.Verdict.TYPICAL -> R.string.soh_typical
-        HealthForAge.Verdict.BELOW -> R.string.soh_below
-    })
-    val sentence = stringResource(R.string.soh_for_age, verdict, yearsText(c.years), Fmt.pct(c.typical))
+    val verdict = when (c.verdict) {
+        HealthForAge.Verdict.BETTER -> stringResource(R.string.soh_better)
+        HealthForAge.Verdict.TYPICAL -> stringResource(R.string.soh_typical)
+        HealthForAge.Verdict.BELOW -> stringResource(R.string.soh_below)
+        HealthForAge.Verdict.UNKNOWN -> ""
+    }
+    val sentence = if (verdict.isEmpty()) stringResource(R.string.soh_oldest, Fmt.pct(c.typical))
+        else stringResource(R.string.soh_for_age, verdict, yearsText(c.years), Fmt.pct(c.typical))
     Text(
         buildAnnotatedString {
             append(sentence)
             val at = sentence.indexOf(verdict)
-            if (at >= 0) addStyle(SpanStyle(color = p.active, fontWeight = FontWeight.SemiBold), at, at + verdict.length)
+            if (verdict.isNotEmpty() && at >= 0) addStyle(SpanStyle(color = p.active, fontWeight = FontWeight.SemiBold), at, at + verdict.length)
         },
         color = p.text, fontSize = 14.sp, lineHeight = 20.sp, letterSpacing = 0.sp, textAlign = TextAlign.Center,
     )
     Spacer(Modifier.height(8.dp))
-    Words(stringResource(if (byResistance) R.string.soh_source_resistance else R.string.soh_source), size = 11, color = p.dim)
+    // Easier to read where the comparison is weaker.
+    if (byResistance) Words(stringResource(R.string.soh_source_resistance), size = 12, color = p.muted)
+    else Words(stringResource(R.string.soh_source), size = 11, color = p.dim)
     Box(Modifier.clip(RoundedCornerShape(10.dp)).clickable(role = Role.Button, onClick = onChange).padding(horizontal = 12.dp, vertical = 8.dp)) {
         Txt(stringResource(R.string.soh_change_age), size = 12, color = p.muted, weight = FontWeight.SemiBold)
     }

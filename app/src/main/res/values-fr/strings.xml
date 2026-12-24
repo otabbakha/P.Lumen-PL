@@ -85,6 +85,7 @@
     <string name="soh_typical">Dans la moyenne</string>
     <string name="soh_below">En dessous de la moyenne</string>
     <string name="soh_for_age">%1$s pour une voiture d\'environ %2$s. La valeur habituelle est d\'environ %3$s.</string>
+    <string name="soh_oldest">Pour une voiture de 8 ans ou plus, la valeur habituelle est d\'environ %1$s ou moins.</string>
     <string name="soh_year">1 an</string>
     <string name="soh_years">%1$s ans</string>
     <string name="soh_ask_age">Quel âge a votre voiture ? L\'application pourra alors vous dire si %1$s est une bonne valeur pour son âge.</string>

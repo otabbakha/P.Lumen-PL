@@ -86,6 +86,7 @@ S = {
 "soh_typical": ('About typical', 'Etwa wie üblich'),
 "soh_below": ('Below typical', 'Unter dem Üblichen'),
 "soh_for_age": ('%1$s for a car about %2$s old. Typical is about %3$s.', '%1$s für ein Auto, das etwa %2$s alt ist. Üblich sind etwa %3$s.'),
+"soh_oldest": ('Typical for a car 8 years or older is about %1$s or less.', 'Üblich sind bei einem Auto ab 8 Jahren etwa %1$s oder weniger.'),
 "soh_year": ('1 year', '1 Jahr'),
 "soh_years": ('%1$s years', '%1$s Jahre'),
 "soh_ask_age": ('How old is your car? Then the app can tell you whether %1$s is good for its age.', 'Wie alt ist dein Auto? Dann kann dir die App sagen, ob %1$s für sein Alter gut sind.'),

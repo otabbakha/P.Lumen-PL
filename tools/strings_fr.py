@@ -85,6 +85,7 @@ FR = {
 'soh_typical': 'Dans la moyenne',
 'soh_below': 'En dessous de la moyenne',
 'soh_for_age': "%1$s pour une voiture d'environ %2$s. La valeur habituelle est d'environ %3$s.",
+'soh_oldest': "Pour une voiture de 8 ans ou plus, la valeur habituelle est d'environ %1$s ou moins.",
 'soh_year': '1 an',
 'soh_years': '%1$s ans',
 'soh_ask_age': "Quel âge a votre voiture\xa0? L'application pourra alors vous dire si %1$s est une bonne valeur pour son âge.",

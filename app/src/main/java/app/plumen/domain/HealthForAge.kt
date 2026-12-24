@@ -7,12 +7,14 @@ import kotlin.math.floor
  * on average they lose [LOSS_PER_YEAR] % per year (Geotab, 22,700 electric vehicles).
  */
 data class HealthForAge(val years: Int, val pct: Double) {
-    enum class Verdict { BETTER, TYPICAL, BELOW }
+    /** [UNKNOWN]: the oldest choice has no upper end, so a lower value may well be typical. */
+    enum class Verdict { BETTER, TYPICAL, BELOW, UNKNOWN }
 
     val typical: Double = 100 - LOSS_PER_YEAR * years
 
     val verdict: Verdict = when {
         pct - typical >= MARGIN -> Verdict.BETTER
+        years >= OLDEST -> Verdict.UNKNOWN
         pct - typical <= -MARGIN -> Verdict.BELOW
         else -> Verdict.TYPICAL
     }
