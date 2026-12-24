@@ -1236,6 +1236,10 @@
     <string name="st_e_none">Votre voiture est introuvable</string>
     <string name="st_e_none_text">Ouvrez l\'application officielle %1$s. Vérifiez que votre voiture y figure et que les services connectés sont activés. Touchez ensuite « Réessayer ».</string>
     <string name="st_e_none_other">Mauvais compte ou mauvaise marque ? Reconnectez-vous.</string>
+    <string name="log_signed_in">Connexion réussie</string>
+    <string name="log_sign_in_failed">Échec de la connexion</string>
+    <string name="log_cars_read">Voitures sur ce compte : %1$s</string>
+    <string name="log_cars_failed">Voitures non chargées</string>
     <string name="log_no_car">Aucune voiture sur ce compte</string>
     <string name="st_e_brand">Autre marque</string>
     <string name="st_e_address">Ce n\'est pas la bonne adresse</string>

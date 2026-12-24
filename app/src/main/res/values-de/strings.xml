@@ -1236,6 +1236,10 @@
     <string name="st_e_none">Wir finden dein Auto nicht</string>
     <string name="st_e_none_text">Öffne die offizielle %1$s-App. Prüfe, ob dein Auto dort ist und die vernetzten Dienste an sind. Tippe dann auf „Erneut versuchen“.</string>
     <string name="st_e_none_other">Falsches Konto oder falsche Marke? Melde dich neu an.</string>
+    <string name="log_signed_in">Angemeldet</string>
+    <string name="log_sign_in_failed">Anmeldung fehlgeschlagen</string>
+    <string name="log_cars_read">Autos in diesem Konto: %1$s</string>
+    <string name="log_cars_failed">Autos nicht geladen</string>
     <string name="log_no_car">Kein Auto in diesem Konto</string>
     <string name="st_e_brand">Andere Marke</string>
     <string name="st_e_address">Das ist nicht die richtige Adresse</string>

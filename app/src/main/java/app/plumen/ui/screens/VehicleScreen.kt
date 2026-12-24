@@ -684,10 +684,8 @@ internal fun NoCarCard(why: app.plumen.domain.CarLookup.Problem, brand: String, 
     val p = P.c
     val none = why == app.plumen.domain.CarLookup.Problem.NONE
     Card {
-        Box(Modifier.size(56.dp).clip(CircleShape).border(1.dp, p.border, CircleShape), contentAlignment = Alignment.Center) {
-            Icon(Ic.car, null, tint = p.active, modifier = Modifier.size(26.dp))
-        }
-        Spacer(Modifier.height(14.dp))
+        Icon(Ic.noCar, null, tint = p.active, modifier = Modifier.size(44.dp))
+        Spacer(Modifier.height(12.dp))
         Txt(stringResource(if (none) R.string.st_e_none else R.string.st_e_car), size = 18, weight = FontWeight.SemiBold)
         Spacer(Modifier.height(6.dp))
         Txt(if (none) stringResource(R.string.st_e_none_text, brand) else stringResource(R.string.st_e_car_text), size = 14, color = p.muted)
