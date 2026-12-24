@@ -370,7 +370,7 @@ internal fun SupportCard(mayBeat: Boolean, onBeat: () -> Unit) {
         Modifier.onGloballyPositioned { c ->
             val end = c.findRootCoordinates().size.height - with(density) { bar.toPx() }
             if (mayBeat && c.positionInRoot().y + c.size.height * 0.9f <= end) { seen++; onBeat() }
-        }.clickable(role = Role.Button) { open = true },
+        }.clip(RoundedCornerShape(18.dp)).clickable(role = Role.Button) { open = true },
         padding = 8.dp, background = p.active.copy(alpha = 0.16f).compositeOver(p.card), borderColor = p.active,
     ) {
         Row(Modifier.fillMaxWidth().padding(vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
