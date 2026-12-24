@@ -40,13 +40,15 @@ class PicturesTest {
     /** Refuses this many addresses, and like the real server gives each address the same answer for good. */
     @Volatile private var moody = 0
     private val remembered = mutableMapOf<String, Boolean>()
+    /** Width and height of a sharp picture; null = the server has none. */
+    @Volatile private var sharp: Pair<Int, Int>? = 180 to 108
     private val asked = java.util.Collections.synchronizedList(mutableListOf<String>())
     private lateinit var server: ServerSocket
     private val url get() = "http://127.0.0.1:${server.localPort}/V3DImage.ashx?view=1"
 
     @Before fun start() {
         Pictures.retry.reset(); Pictures.retry.pauseMs = 0; Pictures.clock = System::currentTimeMillis
-        val png = ByteArrayOutputStream().also { Bitmap.createBitmap(60, 36, Bitmap.Config.ARGB_8888).compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
+        fun png(w: Int, h: Int) = ByteArrayOutputStream().also { Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
         server = ServerSocket(0, 10, InetAddress.getByName("127.0.0.1"))
         thread(isDaemon = true) {
             while (!server.isClosed) runCatching {
@@ -56,7 +58,9 @@ class PicturesTest {
                     val out = c.getOutputStream()
                     val path = head.first().split(' ')[1].also { asked += it }
                     val no = remembered.getOrPut(path) { moody > 0 && moody-- > 0 }
-                    if (refuse || no) out.write("HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".toByteArray())
+                    val large = "width=1800" in path
+                    val png = if (large) sharp?.let { (w, h) -> png(w, h) } ?: ByteArray(0) else png(60, 36)
+                    if (refuse || no || (large && sharp == null)) out.write("HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".toByteArray())
                     else {
                         out.write("HTTP/1.1 200 OK\r\nContent-Type: image/png\r\nCache-Control: max-age=0, must-revalidate\r\nContent-Length: ${png.size}\r\nConnection: close\r\n\r\n".toByteArray())
                         out.write(png)
@@ -74,16 +78,7 @@ class PicturesTest {
         .diskCachePolicy(if (fresh) CachePolicy.WRITE_ONLY else CachePolicy.ENABLED).build()
 
     /** Coil hands its result back on the main thread, which is this one: keep it running meanwhile. */
-    private fun ImageLoader.load(r: ImageRequest): ImageResult {
-        val job = CoroutineScope(Dispatchers.IO).async { execute(r) }
-        val end = System.currentTimeMillis() + 20_000
-        while (!job.isCompleted) {
-            check(System.currentTimeMillis() < end) { "no result in 20 s" }
-            shadowOf(Looper.getMainLooper()).idle()
-            Thread.sleep(10)
-        }
-        return runBlocking { job.await() }
-    }
+    private fun ImageLoader.load(r: ImageRequest): ImageResult = wait { execute(r) }
 
     @Test fun aStoredPictureStaysWhenTheServerRefuses() {
         val loader = Pictures.loader(ctx)
@@ -152,6 +147,68 @@ class PicturesTest {
         assertTrue(Pictures.loader(ctx).load(request()) is SuccessResult)
         assertTrue(File(ctx.filesDir, "pictures").isDirectory)
         assertFalse(File(ctx.cacheDir, "image_cache").exists())
+    }
+
+    private fun <T> wait(block: suspend () -> T): T {
+        val job = CoroutineScope(Dispatchers.IO).async { block() }
+        val end = System.currentTimeMillis() + 20_000
+        while (!job.isCompleted) {
+            check(System.currentTimeMillis() < end) { "no result in 20 s" }
+            shadowOf(Looper.getMainLooper()).idle()
+            Thread.sleep(10)
+        }
+        return runBlocking { job.await() }
+    }
+    private val small get() = Bitmap.createBitmap(60, 36, Bitmap.Config.ARGB_8888)
+    private fun sharpAsked() = asked.count { "width=1800" in it }
+
+    @Test fun theSharpPictureIsAnAddressOfItsOwn() {
+        val u = "https://visuel3d.example/V3DImage.ashx?client=x&amp;Width=600&height=360&ratio=1&format=jpg&view=1"
+        val sharp = "https://visuel3d.example/V3DImage.ashx?client=x&view=1&width=1800&height=1080&format=png"
+        assertEquals(sharp, sharpPictureUrl(u))
+        assertEquals(sharp, carPictureUrl(sharp))
+        assertEquals(sharp.replace("1800", "1200").replace("1080", "720"), sharpPictureUrl(u, lowRam = true))
+        assertEquals(null, sharpPictureUrl("https://example.org/car.png?view=1"))
+    }
+
+    @Test fun aSharpPictureIsLoadedOnceAndKept() {
+        coil.Coil.setImageLoader(Pictures.loader(ctx))
+        assertEquals(180, wait { SharpPictures.load(ctx, url, small) }?.width)
+        assertEquals(1, sharpAsked())
+        refuse = true
+        assertEquals(180, wait { SharpPictures.load(ctx, url, small) }?.width)
+        // The button could not get a new one: the stored one stays.
+        assertFalse(wait { SharpPictures.renew(ctx, url) })
+        assertEquals(180, wait { SharpPictures.load(ctx, url, small) }?.width)
+    }
+
+    @Test fun withoutASharpPictureTheSmallOneStaysAndTheServerIsLeftAlone() {
+        coil.Coil.setImageLoader(Pictures.loader(ctx))
+        sharp = null
+        assertEquals(null, wait { SharpPictures.load(ctx, url, small) })
+        assertEquals(PictureRetry.TRIES, sharpAsked())
+        assertEquals(null, wait { SharpPictures.load(ctx, url, small) })
+        assertEquals(PictureRetry.TRIES, sharpAsked())
+        // The small pictures do not notice.
+        assertFalse(Pictures.retry.refusing())
+        assertTrue(coil.Coil.imageLoader(ctx).load(request()) is SuccessResult)
+        // The next day it is asked again.
+        val later = System.currentTimeMillis() + 25 * 3600_000L
+        Pictures.clock = { later }
+        sharp = 180 to 108
+        assertEquals(180, wait { SharpPictures.load(ctx, url, small) }?.width)
+    }
+
+    @Test fun aPictureWithAnotherFrameIsNotUsed() {
+        coil.Coil.setImageLoader(Pictures.loader(ctx))
+        sharp = 180 to 100
+        assertEquals(null, wait { SharpPictures.load(ctx, url, small) })
+        assertEquals(1, sharpAsked())
+        val later = System.currentTimeMillis() + 25 * 3600_000L
+        Pictures.clock = { later }
+        assertEquals(null, wait { SharpPictures.load(ctx, url, small) })
+        assertEquals(1, sharpAsked())
+        assertFalse(SharpPictures.fits(small, Bitmap.createBitmap(80, 48, Bitmap.Config.ARGB_8888)))
     }
 
     @Test fun logosNameTheApp() {

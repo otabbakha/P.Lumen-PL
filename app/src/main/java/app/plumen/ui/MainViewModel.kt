@@ -845,7 +845,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             Pictures.asked()?.let { appendLine("Picture server: $it") }
             Pictures.errorLines().forEach { appendLine("Picture not loaded: $it") }
             reloadError?.let { appendLine("Pictures downloaded again: failed · $it") }
-            largePicture?.let { appendLine("Larger picture: $it") }
+            shownPictures().takeIf { it.isNotEmpty() }?.let { list ->
+                appendLine("Shown pictures: " + list.joinToString(" · ") { (what, u) -> "$what ${SharpPictures.address(plumen, u)?.let(::pictureSize) ?: "small"}" })
+            }
             app.plumen.core.CrashLog.read(plumen)?.let { appendLine(); appendLine("Last crash:"); appendLine(app.plumen.domain.Redact.text(it).lines().take(25).joinToString("\n")) }
         }
     }
@@ -972,9 +974,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Why the download button failed the last time, whichever step it was. */
     private var reloadError: String? = null
 
-    /** What the server said to a larger picture, asked with the download button. */
-    private var largePicture: String? = null
-
     /** Downloads the car's pictures again. The old ones stay until the new ones are here. */
     @OptIn(coil.annotation.ExperimentalCoilApi::class)
     fun reloadPictures() = viewModelScope.launch {
@@ -1019,9 +1018,19 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         (700 - (System.currentTimeMillis() - started)).takeIf { it > 0 }?.let { kotlinx.coroutines.delay(it) }
         if (done > 0) CarPictures.version.intValue++
         _pictures.value = PicturesUi(done = done, refused = done == 0 && refused)
-        // Is there a larger picture? Only asked, for the problem report.
-        val first = vehicles.value.firstOrNull { it.id == settings.value.selectedVehicleId }?.pictures?.firstOrNull()?.let(::carPictureUrl)
-        if (first != null && '?' in first) largePicture = withContext(Dispatchers.IO) { Pictures.tryLarge(first) }
+        // Then the sharp ones, unnoticed: the small ones are there already.
+        if (done > 0 && shownPictures().map { (_, u) -> u }.distinct().map { SharpPictures.renew(plumen, it) }.any { it }) {
+            coil.Coil.imageLoader(plumen).memoryCache?.clear()
+            CarPictures.version.intValue++
+        }
+    }
+
+    /** The pictures of the large views on the vehicle page, by what they are for. */
+    private fun shownPictures(): List<Pair<String, String>> {
+        val s = settings.value
+        val all = vehicles.value.firstOrNull { it.id == s.selectedVehicleId }?.pictures.orEmpty()
+        if (all.isEmpty()) return emptyList()
+        return listOfNotNull("standard" to all[s.imageIndex.coerceIn(all.indices)], all.getOrNull(s.chargeImageIndex)?.let { "charging" to it }, all.getOrNull(s.driveImageIndex)?.let { "driving" to it })
     }
 
     /** The picture while charging together with its charging flap. */
