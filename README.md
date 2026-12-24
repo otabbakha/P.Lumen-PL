@@ -97,7 +97,7 @@ Mark the charge flap once in the setup assistant with 4 to 8 points. P.Lumen the
 - Or connect your [evcc](https://evcc.io) charger to use its live price and charging sessions
 - Choose electric, plug-in hybrid or combustion to see only the prices that fit your car, with a separate price for DC fast charging
 - AC or DC is detected when your car reports it and can be changed, and you can enter the price of a single charge yourself (leave it empty to let the app set it)
-- Once you set Home under *My places*, your home price and evcc apply only to charges within about 200 m of home. On the road, P.Lumen uses a default AC price (*Settings → Charging and prices → On the road*) or your DC price, and the charge list shows a house or a pin for where you charged.
+- Once you set Home under *My places*, your home price and evcc apply only to charges within about 200 m of home. On the road, P.Lumen uses a default AC price (*Settings → Units and prices → On the road*) or your DC price, and the charge list shows a house or a pin for where you charged.
 
 <p align="center">
   <img src="images/prices.png" width="260" alt="Prices by powertrain">
@@ -106,7 +106,7 @@ Mark the charge flap once in the setup assistant with 4 to 8 points. P.Lumen the
 **Map and route planner**
 - A *Map* tab with a sharp vector map of OpenStreetMap data in its own light and dark colours, your car shown from above in its own colours (or as an arrow), and nearby chargers with your preferred networks highlighted
 - A round button with the number of nearby charging stations opens them as a list
-- My places: save Home, Work and your own places under *Settings → Navigation and map*. The round *My places* button on the map lists them, and one tap plans the route.
+- My places: save Home, Work and your own places under *Settings → Map → My places*. The round *My places* button on the map lists them, and one tap plans the route.
 - Long-press the map to drop a pin, then choose *Route here* or *Save place*. For My places you can also pick a spot on the map or use your car's position.
 - Share a place from another app (geo links, or OpenStreetMap, Apple Maps and Google Maps links) to plan a route there. Coordinates pasted into the search work too. For short Google Maps links, P.Lumen asks you every time before it contacts Google, and only reads where the link points to.
 - Route planner with fast-charging stops: search a destination, set your arrival reserve and how far to charge at most
@@ -127,7 +127,7 @@ Mark the charge flap once in the setup assistant with 4 to 8 points. P.Lumen the
 - Battery, range, time to your charge limit and outside temperature on your car's screen
 - Start climate or charging from the car, with a confirmation first (on by default)
 - Nearby charging stations from OpenStreetMap, with your preferred networks first, handed over to your navigation app
-- Set it up under *Settings → Android Auto*
+- Set it up under *Settings → App settings → Android Auto*
 
 **Made for everyday use**
 
@@ -143,7 +143,7 @@ Mark the charge flap once in the setup assistant with 4 to 8 points. P.Lumen the
 - Notifications for charge limit, low battery, alerts and service
 - App shortcuts and Quick Settings tiles
 - App lock with fingerprint or face unlock
-- Backup and restore (*Settings → Security and data*). *Merge with this phone* fills in values that your existing trips lack.
+- Backup and restore (*Settings → Security and backup*). *Merge with this phone* fills in values that your existing trips lack.
 - Tools under *Settings → Advanced*: match old home charges with evcc, recalculate old estimated trips, clean up double trips. They are shown when they apply, and each shows a preview first.
 - English, German and French, with dark and light themes
 - Built-in update check, plus a *Report a problem* button that opens your own mail app with a ready-made report (no VIN, location or account data). Nothing is sent until you send it yourself, and you can also save the report as a ZIP file.
@@ -164,7 +164,7 @@ Mark the charge flap once in the setup assistant with 4 to 8 points. P.Lumen the
   <img src="images/setup-assistant.gif" width="300" alt="Setup assistant, step by step">
 </p>
 
-After that, P.Lumen checks this page for new versions and offers them to you; you confirm the install (*Settings → Help and about → Updates*).
+After that, P.Lumen checks this page for new versions and offers them to you; you confirm the install (*Settings → About → Updates*).
 
 Prefer to manage your apps in one place? Add P.Lumen to [Obtainium](https://github.com/ImranR98/Obtainium) with [one tap](https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/otabbakha/P.Lumen-PL), or paste `https://github.com/otabbakha/P.Lumen-PL` into it.
 
@@ -195,7 +195,7 @@ Waking the car and climate have been tested on a Peugeot e-2008. The charge limi
 
 ## Feedback
 
-Found a bug? Tap *Settings → Help and about → Report a problem* in the app, or open an [issue](https://github.com/otabbakha/P.Lumen-PL/issues). Please include your car model and app version.
+Found a bug? Tap *Settings → About → Report a problem* in the app, or open an [issue](https://github.com/otabbakha/P.Lumen-PL/issues). Please include your car model and app version.
 
 ## Support the project
 
@@ -203,7 +203,7 @@ If you like P.Lumen, you can buy me a coffee on [Ko-fi](https://ko-fi.com/omarta
 
 ## Beta versions
 
-Every change that is merged into the main branch is tested and published as the rolling [beta](https://github.com/otabbakha/P.Lumen-PL/releases/tag/beta) pre-release. To get betas in the app, choose *Settings → Help and about → Updates → Beta*. Betas install over the last stable version without uninstalling.
+Every change that is merged into the main branch is tested and published as the rolling [beta](https://github.com/otabbakha/P.Lumen-PL/releases/tag/beta) pre-release. To get betas in the app, choose *Settings → About → Updates → Beta*. Betas install over the last stable version without uninstalling.
 
 ## Build from source
 
@@ -223,7 +223,7 @@ A quick tour of the code:
 - `app/src/main/java/app/plumen/remote/` – remote control, written from scratch based on the protocol description in [docs/remote-protocol.md](docs/remote-protocol.md)
 - `tools/strings_src.py` (English and German) and `tools/strings_fr.py` (French) – all app texts. Edit them there and run `python3 -B tools/strings_src.py` to regenerate the `strings.xml` files.
 
-Official builds are signed in CI with a key that is not part of this repository. A build you make yourself has a different signature, so Android will not install it over the official app. Make a backup first (*Settings → Security and data*), then uninstall the official app.
+Official builds are signed in CI with a key that is not part of this repository. A build you make yourself has a different signature, so Android will not install it over the official app. Make a backup first (*Settings → Security and backup*), then uninstall the official app.
 
 ## Contributing
 
