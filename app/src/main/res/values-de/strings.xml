@@ -385,6 +385,14 @@
     <string name="pics_again">Bilder neu herunterladen</string>
     <string name="pics_loaded">%1$d Bilder heruntergeladen</string>
     <string name="pics_loaded_one">1 Bild heruntergeladen</string>
+    <string name="pics_exterior">Außen</string>
+    <string name="pics_views">%1$d Ansichten</string>
+    <string name="pics_one_view">1 Ansicht</string>
+    <string name="pics_interior">Innenraum</string>
+    <string name="pics_n">%1$d Bilder</string>
+    <string name="pics_one">1 Bild</string>
+    <string name="pics_interior_note">Nur zum Ansehen. Innenraumbilder werden nicht als Autobild verwendet.</string>
+    <string name="pics_hidden">%1$d ähnliche ausgeblendet</string>
     <string name="pics_failed">Die Bilder konnten nicht heruntergeladen werden. Die bisherigen bleiben erhalten.</string>
     <string name="pics_refused">Der Bildserver des Herstellers liefert gerade keine Bilder. Die bisherigen bleiben erhalten.</string>
     <string name="logo_fetch">Logo deiner Marke laden</string>

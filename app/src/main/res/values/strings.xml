@@ -386,6 +386,14 @@
     <string name="pics_again">Download pictures again</string>
     <string name="pics_loaded">%1$d pictures downloaded</string>
     <string name="pics_loaded_one">1 picture downloaded</string>
+    <string name="pics_exterior">Exterior</string>
+    <string name="pics_views">%1$d views</string>
+    <string name="pics_one_view">1 view</string>
+    <string name="pics_interior">Interior</string>
+    <string name="pics_n">%1$d pictures</string>
+    <string name="pics_one">1 picture</string>
+    <string name="pics_interior_note">Only to look at. Interior pictures are not used as vehicle image.</string>
+    <string name="pics_hidden">%1$d similar hidden</string>
     <string name="pics_failed">The pictures couldn\'t be downloaded. You keep the current ones.</string>
     <string name="pics_refused">The car maker\'s picture server isn\'t delivering any pictures right now. You keep the current ones.</string>
     <string name="logo_fetch">Fetch logo for your brand</string>

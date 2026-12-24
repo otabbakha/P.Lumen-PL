@@ -385,6 +385,14 @@
     <string name="pics_again">Télécharger à nouveau les images</string>
     <string name="pics_loaded">%1$d images téléchargées</string>
     <string name="pics_loaded_one">1 image téléchargée</string>
+    <string name="pics_exterior">Extérieur</string>
+    <string name="pics_views">%1$d vues</string>
+    <string name="pics_one_view">1 vue</string>
+    <string name="pics_interior">Intérieur</string>
+    <string name="pics_n">%1$d images</string>
+    <string name="pics_one">1 image</string>
+    <string name="pics_interior_note">Uniquement à regarder. Les images de l\'intérieur ne servent pas d\'image du véhicule.</string>
+    <string name="pics_hidden">%1$d similaires masquées</string>
     <string name="pics_failed">Les images n\'ont pas pu être téléchargées. Les images actuelles sont conservées.</string>
     <string name="pics_refused">Le serveur d\'images du constructeur ne fournit aucune image pour le moment. Les images actuelles sont conservées.</string>
     <string name="logo_fetch">Récupérer le logo de votre marque</string>

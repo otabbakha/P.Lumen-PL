@@ -32,6 +32,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
@@ -80,6 +81,10 @@ internal fun VehiclePage(vm: MainViewModel) {
     val wheels = remember(s.driveWheels) { Wheel.parse(s.driveWheels) }
     // Width to height of each view, known once it is loaded: long ones show the car from the side.
     val ratios = remember(pictures) { mutableStateMapOf<Int, Float>() }
+    fun number(views: app.plumen.domain.PictureViews, i: Int) = views.exterior.indexOf(i) + 1
+    val views = app.plumen.ui.rememberViews(pictures, standard).first
+    val chargeViews = app.plumen.ui.rememberViews(pictures, charging).first
+    val driveViews = app.plumen.ui.rememberViews(pictures, driving).first
     fun side(i: Int) = (ratios[i] ?: 0f) >= CarSide.RATIO
     var sheet by remember { mutableStateOf<CarSheet?>(null) }
     // The view chosen for charging; kept only together with its flap.
@@ -105,7 +110,12 @@ internal fun VehiclePage(vm: MainViewModel) {
     Card(padding = 8.dp) {
         ChangeRow(
             Ic.image, stringResource(R.string.vehicle_image),
-            if (standard < 0) stringResource(R.string.pic_none) else stringResource(R.string.pic_view_of, standard + 1, pictures.size),
+            when {
+                standard < 0 -> stringResource(R.string.pic_none)
+                // Chosen before pictures from inside were left out.
+                standard in views.interior -> stringResource(R.string.pics_interior)
+                else -> stringResource(R.string.pic_view_of, number(views, standard), views.exterior.size)
+            },
         ) { open(CarSheet.STANDARD) }
         app.plumen.ui.Divider()
         ChangeRow(
@@ -113,7 +123,7 @@ internal fun VehiclePage(vm: MainViewModel) {
             when {
                 standard < 0 -> stringResource(R.string.pic_none)
                 charging < 0 -> stringResource(R.string.pic_same)
-                else -> stringResource(R.string.pic_view, charging + 1) + if (flapSet) " · " + stringResource(R.string.pic_flap_set) else ""
+                else -> (if (charging in chargeViews.interior) stringResource(R.string.pics_interior) else stringResource(R.string.pic_view, number(chargeViews, charging))) + if (flapSet) " · " + stringResource(R.string.pic_flap_set) else ""
             },
         ) { open(CarSheet.CHARGING) }
         app.plumen.ui.Divider()
@@ -122,7 +132,7 @@ internal fun VehiclePage(vm: MainViewModel) {
             when {
                 standard < 0 -> stringResource(R.string.pic_none)
                 driving < 0 -> stringResource(R.string.pic_same)
-                else -> stringResource(R.string.pic_view, driving + 1) + " · " + stringResource(if (wheels.isEmpty()) R.string.pic_air_only else R.string.pic_wheels_set)
+                else -> (if (driving in driveViews.interior) stringResource(R.string.pics_interior) else stringResource(R.string.pic_view, number(driveViews, driving))) + " · " + stringResource(if (wheels.isEmpty()) R.string.pic_air_only else R.string.pic_wheels_set)
             },
         ) { open(CarSheet.DRIVING) }
     }
@@ -248,38 +258,91 @@ private fun PictureSheet(
         if (hint != null) { Txt(hint, size = 13, color = p.muted); Spacer(Modifier.height(10.dp)) }
         if (pictures.isEmpty()) Txt(stringResource(R.string.no_pictures), size = 14, color = p.muted)
         PictureGrid(pictures, selected, caption, onRatio, onPick)
-        load.done?.let { n ->
-            ResultLine(n > 0, when (n) { 0 -> stringResource(if (load.refused) R.string.pics_refused else R.string.pics_failed); 1 -> stringResource(R.string.pics_loaded_one); else -> stringResource(R.string.pics_loaded, n) })
+        if (pictures.isNotEmpty() && !vm.repo.demo) {
+            val (views, loaded) = app.plumen.ui.rememberViews(pictures, selected)
+            val n = load.done ?: loaded
+            if (load.done == 0) ResultLine(false, stringResource(if (load.refused) R.string.pics_refused else R.string.pics_failed))
+            else if (n > 0) ResultLine(
+                true, if (n == 1) stringResource(R.string.pics_loaded_one) else stringResource(R.string.pics_loaded, n),
+                more = if (views.hidden > 0) stringResource(R.string.pics_hidden, views.hidden) else null,
+            )
         }
         if (below != null) { Spacer(Modifier.height(8.dp)); below() }
     }
 }
 
-/** The views of the car in two columns, the chosen one framed, each with an optional [caption]. */
+/**
+ * The views of the car from outside in two columns, the chosen one framed, each with an optional
+ * [caption]. Below them the pictures from inside, only to look at. Of nearly equal ones only one is shown.
+ */
 @Composable
 internal fun PictureGrid(pictures: List<String>, selected: Int, caption: (@Composable (Int) -> String)? = null, onRatio: ((Int, Float) -> Unit)? = null, onPick: (Int) -> Unit) {
+    if (pictures.isEmpty()) return
     val p = P.c
     val shape = RoundedCornerShape(14.dp)
-    val here = remember(pictures) { mutableStateMapOf<Int, Boolean>() }
+    val (views, loaded) = app.plumen.ui.rememberViews(pictures, selected)
     var slow by remember(pictures) { mutableStateOf(false) }
     LaunchedEffect(pictures) { while (true) { kotlinx.coroutines.delay(4000); slow = app.plumen.ui.Pictures.retry.refusing() } }
-    if (slow && here.size < pictures.size) { Txt(stringResource(R.string.pics_slow), size = 13, color = p.muted); Spacer(Modifier.height(10.dp)) }
-    pictures.chunked(2).forEachIndexed { row, pair ->
+    if (slow && loaded < pictures.size) { Txt(stringResource(R.string.pics_slow), size = 13, color = p.muted); Spacer(Modifier.height(10.dp)) }
+    val shown = views.exterior
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        SectionLabel(stringResource(R.string.pics_exterior), Modifier.weight(1f))
+        Txt(if (shown.size == 1) stringResource(R.string.pics_one_view) else stringResource(R.string.pics_views, shown.size), size = 12, color = p.muted, modifier = Modifier.padding(end = 4.dp))
+    }
+    shown.chunked(2).forEachIndexed { row, pair ->
         Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            pair.forEachIndexed { col, url ->
-                val i = row * 2 + col
+            pair.forEachIndexed { col, i ->
                 Column(
                     Modifier.weight(1f).height(if (caption == null) 100.dp else 124.dp).clip(shape).background(p.surface)
                         .border(1.5.dp, if (i == selected) p.active else p.border, shape)
                         .selectable(i == selected, role = Role.Button) { onPick(i) }.padding(8.dp),
                 ) {
                     Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
-                        VehicleImage(url, stringResource(R.string.pic_view_of, i + 1, pictures.size), onRatio = onRatio?.let { f -> { r -> f(i, r) } }, small = true, onBitmap = { here[i] = true })
+                        // Each place belongs to its picture, also when others leave the list.
+                        androidx.compose.runtime.key(i) {
+                            VehicleImage(pictures[i], stringResource(R.string.pic_view_of, row * 2 + col + 1, shown.size), onRatio = onRatio?.let { f -> { r -> f(i, r) } }, small = true)
+                        }
                     }
                     if (caption != null) Txt(caption(i), size = 12, color = p.muted, maxLines = 1, modifier = Modifier.padding(top = 4.dp).align(Alignment.CenterHorizontally))
                 }
             }
             if (pair.size == 1) Spacer(Modifier.weight(1f))
+        }
+    }
+    if (views.interior.isNotEmpty()) Interior(views.interior.map { pictures[it] })
+}
+
+/** Pictures from inside the car, folded away. */
+@Composable
+private fun Interior(pictures: List<String>) {
+    val p = P.c
+    var open by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    val turn by androidx.compose.animation.core.animateFloatAsState(if (open) 180f else 0f, androidx.compose.animation.core.tween(300), label = "chevron")
+    val shape = RoundedCornerShape(14.dp)
+    Column(Modifier.fillMaxWidth().padding(bottom = 6.dp).clip(shape).border(1.dp, p.border, shape)) {
+        Row(
+            Modifier.fillMaxWidth().clickable(role = Role.Button) { open = !open }.heightIn(min = 48.dp).padding(horizontal = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Txt(stringResource(R.string.pics_interior), size = 15, modifier = Modifier.weight(1f))
+            Txt(if (pictures.size == 1) stringResource(R.string.pics_one) else stringResource(R.string.pics_n, pictures.size), size = 13, color = p.muted)
+            Spacer(Modifier.width(8.dp))
+            Icon(Ic.down, null, tint = p.muted, modifier = Modifier.size(18.dp).rotate(turn))
+        }
+        app.plumen.ui.Unfold(open) {
+            Column(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 12.dp)) {
+                pictures.chunked(3).forEach { row ->
+                    Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        row.forEach { url ->
+                            Box(Modifier.weight(1f).height(64.dp).clip(RoundedCornerShape(10.dp)).background(p.surface), contentAlignment = Alignment.Center) {
+                                VehicleImage(url, stringResource(R.string.pics_interior), small = true)
+                            }
+                        }
+                        repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+                    }
+                }
+                Txt(stringResource(R.string.pics_interior_note), size = 12, color = p.dim)
+            }
         }
     }
 }

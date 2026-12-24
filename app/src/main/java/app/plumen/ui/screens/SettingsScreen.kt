@@ -659,13 +659,19 @@ private fun SetupStep(label: String, done: Boolean, active: Boolean) {
 
 /** Green with a check or red with a warning; [onDetails] adds the red button that opens what happened. */
 @Composable
-internal fun ResultLine(ok: Boolean, text: String, onDetails: (() -> Unit)? = null) {
+internal fun ResultLine(ok: Boolean, text: String, onDetails: (() -> Unit)? = null, more: String? = null) {
     val p = P.c
     val color = if (ok) p.green else p.red
     Row(Modifier.fillMaxWidth().padding(top = 10.dp, start = 4.dp, end = 4.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
         Icon(if (ok) Ic.check else Ic.alert, null, tint = color, modifier = Modifier.size(16.dp))
         Spacer(Modifier.width(8.dp))
-        Txt(text, size = 13, color = color, modifier = Modifier.weight(1f))
+        androidx.compose.material3.Text(
+            androidx.compose.ui.text.buildAnnotatedString {
+                append(text)
+                if (more != null) { pushStyle(androidx.compose.ui.text.SpanStyle(p.muted)); append(" · $more"); pop() }
+            },
+            color = color, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.weight(1f),
+        )
         if (onDetails != null) {
             Spacer(Modifier.width(8.dp))
             app.plumen.ui.DetailsButton(onDetails)
