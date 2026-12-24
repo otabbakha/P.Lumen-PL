@@ -14,6 +14,8 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
@@ -34,6 +36,9 @@ import app.plumen.ui.MainViewModel
 import app.plumen.ui.P
 import app.plumen.ui.PButton
 import app.plumen.ui.SectionLabel
+import app.plumen.ui.Card
+import app.plumen.ui.Divider
+import app.plumen.ui.ListRow
 import app.plumen.ui.Segmented
 import app.plumen.ui.Sheet
 import app.plumen.ui.SheetCard
@@ -57,18 +62,25 @@ private fun perKwh(c: Currency) = c.cent + "/kWh"
 private fun MainViewModel.setDistance(d: DistanceUnit) = update { it.copy(distanceUnit = d, unitsChosen = true) }
 private fun MainViewModel.setCurrency(c: Currency) = update { it.withCurrency(c).copy(unitsChosen = true) }
 
-/** Distance and currency at the top of the prices page. */
+/** Distance and currency under Settings › Display and units. */
 @Composable
 internal fun UnitsChoice(vm: MainViewModel) {
     val s by vm.settings.collectAsStateWithLifecycle()
-    SectionLabel(stringResource(R.string.distance))
-    Segmented(DistanceUnit.entries.map { it to stringResource(distanceName(it)) }, s.distanceUnit) { vm.setDistance(it) }
-    SheetNote(stringResource(R.string.units_shown_as, s.distanceUnit.short, s.distanceUnit.speed, s.distanceUnit.useLong) + " " + stringResource(R.string.units_saved_km))
-    Spacer(Modifier.height(14.dp))
-    SectionLabel(stringResource(R.string.currency))
-    Segmented(Currency.entries.map { it to it.symbol + " " + stringResource(currencyName(it)) }, s.currency) { vm.setCurrency(it) }
-    SheetNote(stringResource(R.string.currency_note))
-    Spacer(Modifier.height(14.dp))
+    var currency by remember { mutableStateOf(false) }
+    Card(padding = 10.dp) {
+        Choice(stringResource(R.string.distance)) {
+            Segmented(DistanceUnit.entries.map { it to stringResource(distanceName(it)) }, s.distanceUnit) { vm.setDistance(it) }
+            SheetNote(stringResource(R.string.units_shown_as, s.distanceUnit.short, s.distanceUnit.speed, s.distanceUnit.useLong) + " " + stringResource(R.string.units_saved_km))
+        }
+        Divider()
+        ListRow(null, stringResource(R.string.currency), sub = s.currency.symbol + " " + stringResource(currencyName(s.currency))) { currency = true }
+    }
+    if (currency) Sheet(stringResource(R.string.currency), { currency = false }) {
+        SheetCard(Modifier.selectableGroup()) {
+            Currency.entries.forEach { c -> row { UnitRow(c.symbol + " " + stringResource(currencyName(c)), perKwh(c), c == s.currency) { vm.setCurrency(c) } } }
+        }
+        SheetNote(stringResource(R.string.currency_note))
+    }
 }
 
 /** During the setup the units come with the country of the account, until the user chooses. */

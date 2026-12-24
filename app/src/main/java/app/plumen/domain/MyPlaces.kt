@@ -7,7 +7,7 @@ import kotlinx.serialization.builtins.ListSerializer
 /** Home and Work are fixed entries (one each, name from the app); the user adds any number of own places. */
 enum class PlaceKind { HOME, WORK, CUSTOM }
 
-/** A place the user saved for the map (Settings › Map › My places). Stays on the phone and is part of the backup. */
+/** A place the user saved for the map (Settings › Navigation and map › My places). Stays on the phone and is part of the backup. */
 @Serializable
 data class MyPlace(
     val id: String,

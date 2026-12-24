@@ -46,7 +46,6 @@ import app.plumen.ui.MainViewModel
 import app.plumen.ui.P
 import app.plumen.ui.PButton
 import app.plumen.ui.RemoveButton
-import app.plumen.ui.SectionLabel
 import app.plumen.ui.Sheet
 import app.plumen.ui.Txt
 
@@ -65,7 +64,6 @@ internal fun TripSources(vm: MainViewModel) {
     // Phones name the type of a CSV file in many ways, so all files can be picked; the content decides.
     fun choose() = pick.launch(arrayOf("*/*"))
     val files = remember(trips) { trips.filter { it.source == TripFile.SOURCE && it.fileId != null }.groupBy { it.fileId!! }.map { (id, t) -> AddedFile(id, t.size) }.sortedByDescending { it.id } }
-    SectionLabel(stringResource(R.string.tab_trips))
     TripSourcesCard(files, onImport = { if (!busy) vm.importTrips() }, onFile = ::choose, onRemove = { remove = it })
     state?.let { s -> TripFileSheet(s, status?.powertrain, onAdd = vm::addTripFile, onOther = { vm.closeTripFile(); choose() }, onDismiss = vm::closeTripFile) }
     remove?.let { f ->
