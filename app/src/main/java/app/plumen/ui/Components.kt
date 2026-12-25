@@ -355,24 +355,7 @@ private fun WavePart(icon: ImageVector, tint: Color, phase: Float, delay: Float,
 @Composable
 fun PButton(
     text: String, modifier: Modifier = Modifier, icon: ImageVector? = null, selected: Boolean = false, enabled: Boolean = true, busy: Boolean = false,
-    /** Two buttons side by side, or one below the other when the longest of their [words] would be cut. [buttons] gets the width of each. */
-@Composable
-fun ButtonPair(words: List<String>, icons: Boolean = false, compact: Boolean = false, buttons: @Composable (Modifier) -> Unit) {
-    val measurer = androidx.compose.ui.text.rememberTextMeasurer()
-    val style = androidx.compose.material3.LocalTextStyle.current.merge(
-        androidx.compose.ui.text.TextStyle(fontSize = (if (compact) 13 else 14).sp, letterSpacing = 0.sp, fontWeight = FontWeight.SemiBold),
-    )
-    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val widest = words.maxOfOrNull { measurer.measure(it, style, softWrap = false, maxLines = 1).size.width } ?: 0
-        // Beside the words: the padding of PButton, its icon and two dp of air.
-        val around = (if (compact) 16.dp else 28.dp) + (if (!icons) 0.dp else if (compact) 22.dp else 26.dp) + 2.dp
-        val fits = with(androidx.compose.ui.platform.LocalDensity.current) { widest.toDp() } + around <= (maxWidth - 8.dp) / 2
-        if (fits) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { buttons(Modifier.weight(1f)) }
-        else Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { buttons(Modifier.fillMaxWidth()) }
-    }
-}
-
-/** Border, icon and text in this colour, for a moment after it worked. */
+    /** Border, icon and text in this colour, for a moment after it worked. */
     accent: Color? = null,
     /** Tighter, for two side by side with longer words. */
     compact: Boolean = false,
@@ -407,6 +390,23 @@ fun ButtonPair(words: List<String>, icons: Boolean = false, compact: Boolean = f
             Spacer(Modifier.width(if (compact) 6.dp else 8.dp))
         }
         Txt(text, size = if (compact) 13 else 14, weight = FontWeight.SemiBold, color = color, maxLines = lines)
+    }
+}
+
+/** Two buttons side by side, or one below the other when the longest of their [words] would be cut. [buttons] gets the width of each. */
+@Composable
+fun ButtonPair(words: List<String>, icons: Boolean = false, compact: Boolean = false, buttons: @Composable (Modifier) -> Unit) {
+    val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+    val style = androidx.compose.material3.LocalTextStyle.current.merge(
+        androidx.compose.ui.text.TextStyle(fontSize = (if (compact) 13 else 14).sp, letterSpacing = 0.sp, fontWeight = FontWeight.SemiBold),
+    )
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val widest = words.maxOfOrNull { measurer.measure(it, style, softWrap = false, maxLines = 1).size.width } ?: 0
+        // Beside the words: the padding of PButton, its icon and two dp of air.
+        val around = (if (compact) 16.dp else 28.dp) + (if (!icons) 0.dp else if (compact) 22.dp else 26.dp) + 2.dp
+        val fits = with(androidx.compose.ui.platform.LocalDensity.current) { widest.toDp() } + around <= (maxWidth - 8.dp) / 2
+        if (fits) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { buttons(Modifier.weight(1f)) }
+        else Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { buttons(Modifier.fillMaxWidth()) }
     }
 }
 
