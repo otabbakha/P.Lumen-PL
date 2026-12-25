@@ -1017,6 +1017,10 @@ class Repository(
         done
     }
 
+    /** The car has no service date: it was asked and said nothing, or the cloud has nothing for it (404). Not after other failures. */
+    suspend fun serviceNotReported(): Boolean =
+        app.plumen.domain.ServiceDue.notReported(kv("maintenance:$vehicleId") != null, kv("part_failed:${LogText.MAINTENANCE.name}:$vehicleId"))
+
     private suspend fun refreshMaintenance(now: Long) {
         val j = api.maintenance(vehicleId)
         keepRaw(RawKind.MAINTENANCE, vehicleId, j, now)

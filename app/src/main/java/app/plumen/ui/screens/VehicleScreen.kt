@@ -111,7 +111,7 @@ fun VehicleScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.
     val settings by vm.settings.collectAsStateWithLifecycle()
     val login by vm.loginState.collectAsStateWithLifecycle()
     val missing by vm.repo.missing.collectAsStateWithLifecycle()
-    val hidden = MainViewModel.hidden(settings, missing)
+    val hidden = app.plumen.domain.HiddenFunctions.hidden(settings, missing)
     val hold by vm.repo.limitHold.collectAsStateWithLifecycle()
     val charges by vm.charges.collectAsStateWithLifecycle()
     val busy by vm.busy.collectAsStateWithLifecycle()
@@ -377,7 +377,7 @@ fun VehicleScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.
             }
             ListRow(
                 Ic.wrench, stringResource(R.string.row_service),
-                value = maint?.let { m -> listOfNotNull(m.km?.let { Fmt.km(it) }, m.days?.let { daysText(it.toInt()) }).joinToString(" · ") } ?: "–",
+                value = maint?.let { m -> listOfNotNull(m.km?.let { Fmt.km(it) }, m.days?.let { daysText(it.toInt()) }).joinToString(" · ") }?.ifEmpty { null } ?: "–",
                 valueColor = serviceColor(due?.left),
             ) { sheet = VSheet.SERVICE }
             Divider()
@@ -520,6 +520,8 @@ fun VehicleScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.
                     stringResource(R.string.service_or, if (due.kmFirst) daysText(days, after = true) else Fmt.km(due.km)), size = 13, color = p.dim,
                 )
             }
+            val unknown by androidx.compose.runtime.produceState(false, maint) { value = vm.repo.serviceNotReported() }
+            if (due == null && unknown) Txt(stringResource(R.string.service_unknown), size = 14, color = p.muted, modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp))
             if (due != null) {
                 Spacer(Modifier.height(12.dp))
                 LevelBar(rememberFill((due.left / SERVICE_BAR_KM).toFloat().coerceIn(0f, 1f)), serviceColor(due.left, p.silver))

@@ -130,6 +130,8 @@ data class AppSettings(
     val termsAccepted: Int = 0,
     /** Commands this vehicle refused as not supported (horn, lights, doors). */
     val unsupported: Set<String> = emptySet(),
+    /** What [unsupported] was when the user had the hidden functions shown again. */
+    val unsupportedBefore: Set<String> = emptySet(),
     /** Functions the user wants to see although the car's connected services do not list them. */
     val keepShown: Set<String> = emptySet(),
     /** Ongoing charging notification (Android 16 Live Update / Samsung Now Bar). */
@@ -272,6 +274,7 @@ class Settings(context: Context) {
             lockGraceMin = prefs.getInt("lock_grace", d.lockGraceMin),
             keepShown = prefs.getStringSet("keep_shown", d.keepShown)!!.toSet(),
             unsupported = prefs.getStringSet("unsupported", d.unsupported)!!.toSet(),
+            unsupportedBefore = prefs.getStringSet("unsupported_before", d.unsupportedBefore)!!.toSet(),
             // Installations from before the assistant (a vehicle is already chosen) skip it.
             setupDone = prefs.getBoolean("setup_done", prefs.getString("vehicle", "").orEmpty().isNotEmpty()),
             routeWeather = prefs.getBoolean("route_weather", d.routeWeather),
@@ -346,6 +349,7 @@ class Settings(context: Context) {
             .putString("currency", s.currency.name)
             .putBoolean("units_chosen", s.unitsChosen)
             .putStringSet("unsupported", s.unsupported)
+            .putStringSet("unsupported_before", s.unsupportedBefore)
             .putStringSet("keep_shown", s.keepShown)
             .putBoolean("live_charging", s.liveCharging)
             .putBoolean("remind_low", s.remindLow)

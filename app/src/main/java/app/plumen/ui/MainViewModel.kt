@@ -1025,8 +1025,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Shows the hidden functions again (Settings › Account connection) and starts counting from zero. */
     fun showHidden() = viewModelScope.launch {
         HORN_LIGHTS.forEach { repo.putKv("noreply:$it", "0") }
-        update { it.copy(unsupported = emptySet(), keepShown = it.keepShown + repo.missing.value) }
+        update { app.plumen.domain.HiddenFunctions.show(it, repo.missing.value) }
     }
+
+    /** Takes [showHidden] back. */
+    fun hideAgain() = update { app.plumen.domain.HiddenFunctions.hide(it) }
 
     private val _pictures = MutableStateFlow(PicturesUi())
     /** The download started with the button in the picture sheets. */
@@ -1433,9 +1436,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 listOfNotNull(str("code"), str("name"), mqtt?.let { "[$it]" }).joinToString(" ")
             }.distinct().joinToString("\n  ", prefix = "\n  ").replace(VIN, "<vin>")
         }.getOrElse { "–" }
-
-        /** Functions without a button: the car refused them, or its connected services do not include them. */
-        fun hidden(st: AppSettings, missing: Set<String>): Set<String> = st.unsupported + (missing - st.keepShown)
 
         fun featureOf(cmd: Command): String? = when (cmd) {
             Command.HORN -> "HORN"

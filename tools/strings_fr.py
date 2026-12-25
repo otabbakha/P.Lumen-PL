@@ -1428,4 +1428,6 @@ FR = {
 'charge_pause': 'Pause, environ %1$s',
 'charge_sections': '%1$d périodes de recharge · environ %2$s de pause',
 'charge_now': 'maintenant',
+'service_unknown': "Votre voiture n'indique pas la date du prochain entretien.",
+'hide_again': 'Masquer à nouveau',
 }

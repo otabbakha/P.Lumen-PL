@@ -75,6 +75,7 @@
     <string name="service_next">Next service in</string>
     <string name="service_overdue">Service overdue by</string>
     <string name="service_or">or %1$s, whichever comes first</string>
+    <string name="service_unknown">Your car doesn\'t report when the next service is due.</string>
     <string name="service_also">Also</string>
     <string name="day_one">1 day</string>
     <string name="days_in">%1$d days</string>
@@ -402,6 +403,7 @@
     <string name="logo_fetch">Fetch logo for your brand</string>
     <string name="logo_own">Choose own image</string>
     <string name="est_from_battery">Calculated from the battery level</string>
+    <string name="hide_again">Hide again</string>
     <string name="show_hidden_functions">Show hidden functions again</string>
     <string name="delete_program">Delete program</string>
     <string name="add_program">Add program</string>
