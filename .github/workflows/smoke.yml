@@ -15,7 +15,7 @@ jobs:
           sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
           (S=$ANDROID_HOME/cmdline-tools/latest/bin; yes | $S/sdkmanager --licenses >/dev/null; $S/sdkmanager "emulator" "platform-tools" "system-images;android-34;google_apis;x86_64") > sdk.log 2>&1 &
           ./gradlew --no-daemon assembleRelease  -q
-          ls -l *.apk; wait; tail -3 sdk.log
+          wait; tail -3 sdk.log
           ls -l app/build/outputs/apk/release/
           unzip -lv app/build/outputs/apk/release/*.apk | sort -k3 -nr | head -8
       - run: bash smoke.sh
