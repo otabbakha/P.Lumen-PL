@@ -1309,7 +1309,8 @@ private fun DisplayPage(vm: MainViewModel) {
     // Read again after coming back from Android's settings, where it can be changed too.
     val configuration = androidx.compose.ui.platform.LocalConfiguration.current
     val language = remember(configuration) { MainActivity.language() }
-    val phone = remember(configuration) { MainActivity.phoneLanguage() }
+    val ctx = LocalContext.current
+    val phone = remember(configuration) { MainActivity.phoneLanguage(ctx) }
     var languages by remember { mutableStateOf(false) }
     if (languages) LanguageSheet(language, phone, { languages = false }) { v ->
         languages = false

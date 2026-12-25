@@ -287,7 +287,7 @@
     <string name="light">Claro</string>
     <string name="about_license">© 2026 Omar Tabbakha. Software livre sob a GNU GPL v3.</string>
     <string name="try_demo">Experimentar a demonstração</string>
-    <string name="demo">Demonstração</string>
+    <string name="demo">Demo</string>
     <string name="demo_mode">Modo de demonstração</string>
     <string name="demo_mode_sub">Carro e viagens de exemplo, sem precisar de conta</string>
     <string name="set_updates">Atualizações</string>
@@ -995,7 +995,7 @@
     <string name="log_too_short">menos de 100 m</string>
     <string name="expired">A sessão expirou</string>
     <string name="not_working">Sem funcionar</string>
-    <string name="range_display">Apresentação</string>
+    <string name="range_display">No painel</string>
     <string name="edit">Editar</string>
     <string name="details">Detalhes</string>
     <string name="soc_measured">A Stellantis enviou o valor medido, por isso o nível da bateria não altera a energia.</string>
