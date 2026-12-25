@@ -787,6 +787,10 @@ class Repository(
         // A trip that ended only just now is looked at again: it may have gone on, or its energy comes later.
         putKv("import_recheck:$vehicleId", r.runningEnd?.let { (it + TripImporter.RUNNING_SEC + 60).toString() }.orEmpty())
         putKv("import_result:$vehicleId", "${r.seen} read, ${r.added} added, ${r.filled} filled, ${r.extended} extended, ${r.timesFixed} times fixed, skipped ${r.skipped}, possible doubles ${r.possibleDoubles}, energy without correction ${r.uncorrected}, factor $factor, ${r.delivery}")
+        // Only sums for the problem report, nothing about a single trip.
+        if (fillAll) runCatching {
+            putKv("${app.plumen.domain.EnergyCheck.KEY}:$vid", (app.plumen.domain.EnergyCheck.trips(raw) + listOfNotNull("not read to the end".takeIf { !r.complete })).joinToString("\n"))
+        }
         return r
     }
 
