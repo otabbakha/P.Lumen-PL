@@ -7,12 +7,10 @@ timeout 240 adb wait-for-device; for i in $(seq 90); do [ "$(adb shell getprop s
 [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ] || { cat emu.log | tail -40; exit 1; }
 adb root; sleep 4; adb wait-for-device; adb logcat -G 8M
 adb shell svc wifi disable; adb shell svc data disable; sleep 2
-run(){ adb shell am start -W -n app.plumen/.MainActivity | tail -3; for i in $(seq 30); do adb logcat -d -s SELFTEST | grep -q "DONE $1" && break; sleep 2; done; }
-echo "== FIRST: old build"; adb install -g old.apk; run 0.3.9-beta.1; sleep 3; adb shell am force-stop app.plumen
-
-for t in ClimateTile ChargeTile; do adb shell cmd statusbar add-tile app.plumen/app.plumen.quick.$t; done; sleep 2
-adb logcat -d -s SELFTEST | tail -8
-adb shell cmd statusbar expand-settings; sleep 6; python3 smoke.py open tiles
-for t in ClimateTile ChargeTile; do adb shell cmd statusbar expand-settings; sleep 3; adb shell cmd statusbar click-tile app.plumen/app.plumen.quick.$t; sleep 6; python3 smoke.py open $t; adb shell dumpsys activity services app.plumen | grep -i "ServiceRecord" ; done
-echo "crashes:"; adb logcat -d | grep -c 'FATAL EXCEPTION'; adb logcat -d | grep -iE "app.plumen|plumen" | grep -E " [EF] |Exception|NoSuch|ClassNotFound" | tail -30
-adb logcat -d | grep -A25 "FATAL EXCEPTION" | head -60
+adb shell cmd uimode night yes; adb install -g old.apk; adb shell cmd locale set-app-locales app.plumen --locales en
+adb shell settings put global sysui_demo_allowed 1
+D="adb shell am broadcast -a com.android.systemui.demo -e command"
+$D enter; $D clock -e hhmm 1000; $D battery -e level 100 -e plugged false; $D network -e wifi show -e level 4 -e fully true; $D network -e mobile show -e level 4 -e datatype none; $D notifications -e visible false
+adb shell am start -W -n app.plumen/.MainActivity | tail -1; sleep 9
+python3 smoke.py open hello; adb exec-out screencap -p > hello.png; base64 -w 3000 hello.png | sed "s/^/B64hello /"
+adb logcat -d | grep -c 'FATAL EXCEPTION'

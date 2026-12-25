@@ -16,4 +16,6 @@ def tap(name,ns=None,last=False):
     if not hit: print('!! not found',name); return False
     b=hit[-1 if last else 0]; sh('input','tap',str((b[0]+b[2])//2),str((b[1]+b[3])//2)); time.sleep(3); return True
 def swipe(): sh('input','swipe','500','1700','500','600','300'); time.sleep(1.5)
-show(sys.argv[2])
+n=show('before')
+if not any(t.startswith('I agree') for t,_ in n): time.sleep(5); n=show('again')
+b=[b for t,b in n if t.startswith('I agree')][0]; sh('input','tap','1000',str((b[1]+b[3])//2)); time.sleep(2); show('after')
