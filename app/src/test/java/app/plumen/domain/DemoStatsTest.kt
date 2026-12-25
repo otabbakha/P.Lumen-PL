@@ -62,7 +62,13 @@ class DemoStatsTest {
         val solid = arrayOf(trip(20.0, 20.0), trip(20.0, 20.0), trip(20.0, 20.0))
         assertEquals(20.0, Stats.fullBar(use(*solid)), 1e-9)
         assertEquals(20.0, Stats.fullBar(use(*solid, trip(6.8, 40.0, temp = 15.0))), 1e-9)
-        assertEquals(40.0, Stats.fullBar(use(trip(6.8, 40.0, temp = 15.0), trip(10.0, 20.0))), 1e-9)
+        // Two trips with more than enough kilometres are still too few; three with 24 km as well, three with 25 km are not.
+        assertTrue(use(trip(15.0, 20.0), trip(15.0, 20.0))[1]!!.thin)
+        assertTrue(use(trip(8.0, 20.0), trip(8.0, 20.0), trip(8.0, 20.0))[1]!!.thin)
+        // Only bands with too few trips: the page says why there are no values. Without any trip it says nothing.
+        assertTrue(Stats.noAverageYet(use(trip(6.8, 40.0, temp = 15.0), trip(10.0, 20.0))))
+        assertTrue(!Stats.noAverageYet(use(*solid, trip(6.8, 40.0, temp = 15.0))))
+        assertTrue(!Stats.noAverageYet(use()))
         assertEquals(1.0, Stats.fullBar(emptyList()), 1e-9)
     }
 

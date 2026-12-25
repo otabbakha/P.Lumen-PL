@@ -42,6 +42,16 @@ class CommandProgressTest {
         assertEquals(listOf(OK, FAILED, NEXT), drawn(refused, 1, true))
     }
 
+    @Test fun climateOffOnlyWhenTheCarDidNotAnswerToOn() {
+        fun offers(cmd: Command, problem: CommandProblem?, error: Int? = 1) =
+            CommandProgress(1, cmd, error = error, report = problem?.let { CommandReport(cmd, 1, it, emptyList()) }).offersClimateOff
+        for (p in CommandProblem.entries) assertEquals(p.name, p == CommandProblem.UNCONFIRMED || p == CommandProblem.CAR, offers(Command.CLIMATE_ON, p))
+        for (cmd in Command.entries - Command.CLIMATE_ON) assertEquals(cmd.name, false, offers(cmd, CommandProblem.UNCONFIRMED))
+        // Still under way, or failed before anything was sent.
+        assertEquals(false, offers(Command.CLIMATE_ON, null, error = null))
+        assertEquals(false, offers(Command.CLIMATE_ON, null))
+    }
+
     @Test fun unconfirmedIsNoFailure() {
         val report = CommandReport(Command.CLIMATE_ON, 1, CommandProblem.UNCONFIRMED, emptyList())
         assertEquals(listOf(OK, StepState.WAITING, NEXT), states(c.copy(step = CommandStep.ACCEPTED, error = 1, report = report)))
