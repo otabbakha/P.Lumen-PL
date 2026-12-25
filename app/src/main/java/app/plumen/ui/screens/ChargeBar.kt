@@ -7,6 +7,7 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -80,29 +81,40 @@ private fun percent(v: Double) = Fmt.n(v) + "\u00a0%"
 private fun SectionList(sections: List<ChargeSections.Section>, running: Boolean) {
     val p = P.c
     val now = stringResource(R.string.charge_now)
-    val large = LocalDensity.current.fontScale > 1.15f
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        sections.forEachIndexed { i, s ->
-            if (i > 0) Row(verticalAlignment = Alignment.CenterVertically) {
-                Canvas(Modifier.width(8.dp).height(14.dp)) { dashes(p.muted, Offset(size.width / 2, 0f), Offset(size.width / 2, size.height)) }
-                Spacer(Modifier.width(10.dp))
-                Txt(stringResource(R.string.charge_pause, Fmt.about(s.from - sections[i - 1].to, 5)), size = 13, color = p.muted)
-            }
-            Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.CenterVertically) {
-                Canvas(Modifier.size(8.dp)) { drawCircle(p.green) }
-                Spacer(Modifier.width(10.dp))
-                val time = Fmt.time(s.from) + " – " + if (running && i == sections.lastIndex) now else Fmt.time(s.to)
-                // With one section the level stands right above.
-                val level = if (sections.size > 1) Fmt.n(s.levelFrom) + " → " + percent(s.levelTo) else null
-                if (large) Column(Modifier.weight(1f)) {
-                    Txt(time, size = 13, weight = FontWeight.SemiBold)
-                    if (level != null) Txt(level, size = 13, color = p.muted)
-                } else {
-                    Txt(time, size = 13, weight = FontWeight.SemiBold, modifier = Modifier.weight(1.1f), maxLines = 1)
-                    Txt(level.orEmpty(), size = 13, color = p.muted, modifier = Modifier.weight(1f), maxLines = 1)
+    val times = sections.mapIndexed { i, s -> Fmt.time(s.from) + " – " + if (running && i == sections.lastIndex) now else Fmt.time(s.to) }
+    // With one section the level stands right above.
+    val levels = sections.map { if (sections.size > 1) Fmt.n(it.levelFrom) + " → " + percent(it.levelTo) else null }
+    val powers = sections.map { s -> s.kw?.let(Fmt::aboutKw) }
+    val measurer = rememberTextMeasurer()
+    val style = LocalTextStyle.current.merge(TextStyle(fontSize = 13.sp, letterSpacing = 0.sp))
+    val density = LocalDensity.current
+    fun widest(texts: List<String?>, weight: FontWeight) = with(density) {
+        (texts.filterNotNull().maxOfOrNull { measurer.measure(it, style.merge(TextStyle(fontWeight = weight)), softWrap = false, maxLines = 1).size.width } ?: 0).toDp()
+    }
+    val time = widest(times, FontWeight.SemiBold) + 2.dp; val level = widest(levels, FontWeight.Normal) + 2.dp
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        // Where it is too narrow for all three, the levels stand below the times.
+        val below = 18.dp + time + 14.dp + level + 10.dp + widest(powers, FontWeight.Normal) > maxWidth
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            sections.forEachIndexed { i, s ->
+                if (i > 0) Row(verticalAlignment = Alignment.CenterVertically) {
+                    Canvas(Modifier.width(8.dp).height(14.dp)) { dashes(p.muted, Offset(size.width / 2, 0f), Offset(size.width / 2, size.height)) }
+                    Spacer(Modifier.width(10.dp))
+                    Txt(stringResource(R.string.charge_pause, Fmt.about(s.from - sections[i - 1].to, 5)), size = 13, color = p.muted)
                 }
-                Spacer(Modifier.width(8.dp))
-                s.kw?.let { Txt(Fmt.aboutKw(it), size = 13) }
+                Column(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Canvas(Modifier.size(8.dp)) { drawCircle(p.green) }
+                        Spacer(Modifier.width(10.dp))
+                        Txt(times[i], size = 13, weight = FontWeight.SemiBold, modifier = if (below) Modifier.weight(1f) else Modifier.width(time))
+                        if (!below) {
+                            Spacer(Modifier.width(14.dp))
+                            Txt(levels[i].orEmpty(), size = 13, color = p.muted, modifier = Modifier.weight(1f), maxLines = 1)
+                        }
+                        powers[i]?.let { Spacer(Modifier.width(8.dp)); Txt(it, size = 13, maxLines = 1) }
+                    }
+                    if (below) levels[i]?.let { Txt(it, size = 13, color = p.muted, modifier = Modifier.padding(start = 18.dp)) }
+                }
             }
         }
     }
@@ -116,7 +128,7 @@ private fun Bar(sections: List<ChargeSections.Section>, running: Boolean, limit:
     val p = P.c
     val from = sections.first().levelFrom; val to = sections.last().levelTo
     val measurer = rememberTextMeasurer()
-    val style = LocalTextStyle.current.merge(TextStyle(fontSize = 12.sp, letterSpacing = 0.sp))
+    val style = LocalTextStyle.current.merge(TextStyle(fontSize = 12.sp, lineHeight = 16.sp, letterSpacing = 0.sp))
     val strong = style.merge(TextStyle(fontWeight = FontWeight.SemiBold))
     val first = measurer.measure(percent(from), strong); val last = measurer.measure(percent(to), strong)
     val zero = measurer.measure("0", style); val full = measurer.measure("100\u00a0%", style)
@@ -124,7 +136,7 @@ private fun Bar(sections: List<ChargeSections.Section>, running: Boolean, limit:
     val pulse = if (running) rememberInfiniteTransition(label = "now").animateFloat(1f, 0.35f, infiniteRepeatable(tween(700), RepeatMode.Reverse), label = "now").let { { it.value } } else { { 1f } }
     val said = Fmt.n(from) + " → " + percent(to)
     val textHeight = with(LocalDensity.current) { first.size.height.toDp() }
-    Canvas(Modifier.fillMaxWidth().height(8.dp + 28.dp + 12.dp + textHeight).clearAndSetSemantics { contentDescription = said }) {
+    Canvas(Modifier.fillMaxWidth().height(8.dp + 28.dp + 10.dp + textHeight).clearAndSetSemantics { contentDescription = said }) {
         val top = 8.dp.toPx(); val h = 28.dp.toPx(); val w = size.width; val line = 2.dp.toPx()
         val inset = 4.dp.toPx(); val half = 2.5.dp.toPx()
         fun x(level: Double) = inset + (w - 2 * inset) * (level / 100).toFloat().coerceIn(0f, 1f)
@@ -150,7 +162,7 @@ private fun Bar(sections: List<ChargeSections.Section>, running: Boolean, limit:
         }
         drawCircle(p.green, 3.5.dp.toPx(), Offset(x(to), top + h / 2), alpha = pulse())
         // Start and end always; the others only where they do not touch them.
-        val y = top + h + 12.dp.toPx(); val gap = 8.dp.toPx()
+        val y = top + h + 10.dp.toPx(); val gap = 8.dp.toPx()
         fun centered(t: TextLayoutResult, level: Double) = (x(level) - t.size.width / 2f).coerceIn(0f, w - t.size.width)
         var a = centered(first, from); var b = centered(last, to)
         val missing = a + first.size.width + gap - b
@@ -171,7 +183,7 @@ private fun Bar(sections: List<ChargeSections.Section>, running: Boolean, limit:
 private fun PowerLine(steps: List<ChargeSections.Step>) {
     val p = P.c
     val measurer = rememberTextMeasurer()
-    val style = LocalTextStyle.current.merge(TextStyle(fontSize = 12.sp, letterSpacing = 0.sp))
+    val style = LocalTextStyle.current.merge(TextStyle(fontSize = 12.sp, lineHeight = 16.sp, letterSpacing = 0.sp))
     val strong = style.merge(TextStyle(fontWeight = FontWeight.SemiBold))
     val from = steps.first().levelFrom; val to = steps.last().levelTo
     val best = steps.maxBy { it.kw }
