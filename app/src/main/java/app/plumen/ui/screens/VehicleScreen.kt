@@ -190,7 +190,8 @@ fun VehicleScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.
             state = if (offline) stringResource(R.string.offline_since, (s?.fetchedAt ?: s?.updatedAt)?.let { Fmt.time(it) } ?: "–")
                 else if (noCar != null) ""
                 else if (refreshing) stringResource(R.string.updating)
-                else (if (settings.demo) stringResource(R.string.demo) + " · " else "") + state + " · " + Fmt.ago(s?.updatedAt ?: s?.fetchedAt, stringResource(R.string.just_now)),
+                else (if (settings.demo) stringResource(R.string.demo) + " · " else "") +
+                    listOfNotNull(state, Fmt.updated(s?.updatedAt ?: s?.fetchedAt, stringResource(R.string.updated_now)) { ctx.getString(R.string.updated_ago, it) }).joinToString(" · "),
             dot = dot.takeIf { !offline },
             health = badge,
             onVehicles = if (vehicles.size > 1) ({ sheet = VSheet.VEHICLES }) else null,
