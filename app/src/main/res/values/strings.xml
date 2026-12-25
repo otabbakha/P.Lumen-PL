@@ -446,6 +446,7 @@
     <string name="flap_edit">Edit</string>
     <string name="one_charge">1 charge</string>
     <string name="one_trip">1 trip</string>
+    <string name="update_failed_plain">Update check failed</string>
     <string name="toast_update_failed">Update check failed: %1$s</string>
     <string name="toast_no_update">No new version available</string>
     <string name="about_author">Developed by Omar Tabbakha</string>
@@ -582,7 +583,7 @@
     <string name="backup_replace_note">Merge keeps everything here and adds what is missing, including values that existing trips lack.</string>
     <string name="toast_backup_done">Backup saved · trips: %1$s</string>
     <string name="toast_restore_done">Backup restored · trips: %1$s</string>
-    <string name="toast_backup_failed">Backup failed: %1$s</string>
+    <string name="restore_failed">The backup couldn\'t be loaded.</string>
     <string name="toast_backup_invalid">This is not a P.Lumen backup.</string>
     <string name="shortcut_climate">Climate on</string>
     <string name="shortcut_charge">Start charging</string>

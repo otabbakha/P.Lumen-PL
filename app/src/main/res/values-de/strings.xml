@@ -445,6 +445,7 @@
     <string name="flap_edit">Bearbeiten</string>
     <string name="one_charge">1 Ladung</string>
     <string name="one_trip">1 Fahrt</string>
+    <string name="update_failed_plain">Update-Prüfung fehlgeschlagen</string>
     <string name="toast_update_failed">Update-Prüfung fehlgeschlagen: %1$s</string>
     <string name="toast_no_update">Keine neue Version verfügbar</string>
     <string name="about_author">Entwickelt von Omar Tabbakha</string>
@@ -581,7 +582,7 @@
     <string name="backup_replace_note">Zusammenführen behält alles hier und ergänzt, was fehlt, auch fehlende Werte in vorhandenen Fahrten.</string>
     <string name="toast_backup_done">Sicherung gespeichert · Fahrten: %1$s</string>
     <string name="toast_restore_done">Sicherung wiederhergestellt · Fahrten: %1$s</string>
-    <string name="toast_backup_failed">Sicherung fehlgeschlagen: %1$s</string>
+    <string name="restore_failed">Die Sicherung konnte nicht geladen werden.</string>
     <string name="toast_backup_invalid">Das ist keine P.Lumen-Sicherung.</string>
     <string name="shortcut_climate">Klima an</string>
     <string name="shortcut_charge">Laden starten</string>
