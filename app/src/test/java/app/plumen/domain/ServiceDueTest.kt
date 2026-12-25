@@ -45,11 +45,4 @@ class ServiceDueTest {
         assertEquals(ServiceDue.TYPICAL_KM_PER_DAY, ServiceDue.kmPerDay(emptyList(), now), 1e-9)
         assertEquals(ServiceDue.TYPICAL_KM_PER_DAY, ServiceDue.kmPerDay(listOf(trip(3, 400.0)), now), 1e-9)
     }
-
-    @Test fun onlyAnAnswerSaysThatNothingIsReported() {
-        assertTrue(ServiceDue.notReported(true, null)); assertTrue(ServiceDue.notReported(true, ""))
-        assertTrue(ServiceDue.notReported(false, "HTTP 404 · 40400"))
-        assertFalse(ServiceDue.notReported(false, null))
-        assertFalse(ServiceDue.notReported(true, "HTTP 503")); assertFalse(ServiceDue.notReported(true, "UnknownHostException"))
-    }
 }

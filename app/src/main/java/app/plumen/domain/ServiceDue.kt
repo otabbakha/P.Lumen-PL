@@ -27,10 +27,6 @@ object ServiceDue {
         return (trips.filter { it.startTs >= from }.sumOf { it.distanceKm } / span).coerceAtLeast(1.0)
     }
 
-    /** [answered]: there was an answer once. [failed]: how the last request ended ("HTTP 404 · …"), empty when it went well. */
-    fun notReported(answered: Boolean, failed: String?): Boolean =
-        if (failed.isNullOrEmpty()) answered else Regex("HTTP 404\\b").containsMatchIn(failed)
-
     /** Null when the car reports neither. */
     fun of(km: Double?, days: Double?, kmPerDay: Double): Due? {
         val byDays = days?.let { it * kmPerDay }

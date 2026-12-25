@@ -19,7 +19,6 @@
     <string name="state_parked">Parked</string>
     <string name="not_plugged">Not plugged in</string>
     <string name="updating">Updating…</string>
-    <string name="updated_now">updated just now</string>
     <string name="updated_ago">updated %1$s</string>
     <string name="vehicle_image">Vehicle image</string>
     <string name="range">Range</string>
@@ -76,7 +75,6 @@
     <string name="service_next">Next service in</string>
     <string name="service_overdue">Service overdue by</string>
     <string name="service_or">or %1$s, whichever comes first</string>
-    <string name="service_unknown">Your car doesn\'t report when the next service is due.</string>
     <string name="service_also">Also</string>
     <string name="day_one">1 day</string>
     <string name="days_in">%1$d days</string>
@@ -280,7 +278,6 @@
     <string name="battery_opt_off">Off · checks run at night too</string>
     <string name="battery_opt_on">On · charge limit not reliable</string>
     <string name="language">Language</string>
-    <string name="language_follows">Follows your phone. Now: %1$s</string>
     <string name="run_setup_again">Run setup again</string>
     <string name="design">Design</string>
     <string name="system">System</string>
@@ -405,7 +402,6 @@
     <string name="logo_fetch">Fetch logo for your brand</string>
     <string name="logo_own">Choose own image</string>
     <string name="est_from_battery">Calculated from the battery level</string>
-    <string name="hide_again">Hide again</string>
     <string name="show_hidden_functions">Show hidden functions again</string>
     <string name="delete_program">Delete program</string>
     <string name="add_program">Add program</string>
@@ -450,7 +446,6 @@
     <string name="flap_edit">Edit</string>
     <string name="one_charge">1 charge</string>
     <string name="one_trip">1 trip</string>
-    <string name="update_failed_plain">Update check failed</string>
     <string name="toast_update_failed">Update check failed: %1$s</string>
     <string name="toast_no_update">No new version available</string>
     <string name="about_author">Developed by Omar Tabbakha</string>
@@ -587,7 +582,7 @@
     <string name="backup_replace_note">Merge keeps everything here and adds what is missing, including values that existing trips lack.</string>
     <string name="toast_backup_done">Backup saved · trips: %1$s</string>
     <string name="toast_restore_done">Backup restored · trips: %1$s</string>
-    <string name="restore_failed">The backup couldn\'t be loaded.</string>
+    <string name="toast_backup_failed">Backup failed: %1$s</string>
     <string name="toast_backup_invalid">This is not a P.Lumen backup.</string>
     <string name="shortcut_climate">Climate on</string>
     <string name="shortcut_charge">Start charging</string>
@@ -1049,11 +1044,6 @@
     <string name="charge_share">%1$s at %2$s</string>
     <string name="charge_note_meter">Duration and average power count only the charging time. Costs come from the wallbox meter.</string>
     <string name="charge_note_level">Without a meter, energy and cost are estimated from the battery level (≈).</string>
-    <string name="charge_worked_out">P.Lumen worked this out from the battery level.</string>
-    <string name="charging_time">Charging time</string>
-    <string name="charge_pause">Pause, about %1$s</string>
-    <string name="charge_sections">%1$d charging periods · about %2$s of pauses</string>
-    <string name="charge_now">now</string>
     <string name="charge_note_provisional">Provisional until the evcc session has been read.</string>
     <string name="log_charge_energy">Battery energy of %1$s dropped, the wallbox measured only %2$s</string>
     <string name="battery_nominal">Nominal size</string>
@@ -1173,23 +1163,6 @@
     <string name="export_shown">Export what is shown</string>
     <string name="this_month">This month</string>
     <string name="this_year">This year</string>
-    <string name="level_title">Better consumption values for your car</string>
-    <string name="level_text">P.Lumen noticed that your car reports too little energy for many trips. From now on, P.Lumen works it out for you from the battery level. “≈” means “about”.</string>
-    <string name="level_older">Check older trips</string>
-    <string name="level_one_trip">One of your trips</string>
-    <string name="level_picture">One of your trips: the battery went from %1$s to %2$s. Your car reported %3$s, P.Lumen works out about %4$s.</string>
-    <string name="level_how_title">How P.Lumen worked this out</string>
-    <string name="level_how_text">Your car often reports too little energy. So P.Lumen looks at how far the battery level went down and works out the energy from your battery size (about %1$s). This is an estimate. Very short trips show “–”, but still count in the month.</string>
-    <string name="level_how_more">It gets more accurate after %1$s.</string>
-    <string name="level_more_one">1 more charge</string>
-    <string name="level_more">%1$d more charges</string>
-    <string name="level_learn_title">P.Lumen is getting to know your battery</string>
-    <string name="level_learn_text">Your car seems to report too little energy for many trips. P.Lumen learns your battery size while you charge and then corrects this by itself. You don\'t need to do anything.</string>
-    <string name="level_left_one">1 more charge</string>
-    <string name="level_left">%1$d more charges</string>
-    <string name="recalc_level_title">Recalculate older trips</string>
-    <string name="recalc_level_explain">Your car reported too little energy for many of these trips. P.Lumen can work them out from the battery level and your battery size (%1$s). Only the ticked months change.</string>
-    <string name="recalc_level_go">Recalculate</string>
     <string name="recalc_title">Recalculate old estimated trips</string>
     <string name="recalc_sub">Usable size %1$s</string>
     <string name="recalc_explain">These trips were estimated with another battery size, mostly %1$s. The usable size is %2$s. Only the ticked months change.</string>

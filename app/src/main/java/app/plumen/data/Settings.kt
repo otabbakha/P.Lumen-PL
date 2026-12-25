@@ -9,19 +9,7 @@ import kotlinx.coroutines.flow.asStateFlow
 enum class KwhCorrection { AUTOMATIC, ON, OFF }
 enum class ThemeMode { SYSTEM, DARK, LIGHT }
 enum class PriceMode { FIXED, TARIFF, DYNAMIC }
-/** [label]: the language in its own words, the same in every language of the app. */
-enum class Language(val tag: String, val label: String) {
-    SYSTEM("", ""), ENGLISH("en", "English"), GERMAN("de", "Deutsch"), FRENCH("fr", "Français"), PORTUGUESE("pt", "Português");
-
-    companion object {
-        /** What the app is set to, from its language tags ("pt-PT"); none means that it follows the phone. */
-        fun chosen(tags: List<String>): Language = if (tags.isEmpty()) SYSTEM else of(tags)
-
-        /** The first of the phone's languages that the app has, otherwise English. */
-        fun of(tags: List<String>): Language =
-            tags.firstNotNullOfOrNull { t -> entries.firstOrNull { it != SYSTEM && it.tag == t.substringBefore('-').lowercase() } } ?: ENGLISH
-    }
-}
+enum class Language(val tag: String) { SYSTEM(""), ENGLISH("en"), GERMAN("de"), FRENCH("fr") }
 
 /** User preferences. Nothing secret lives here (see [SecureStore]). */
 data class AppSettings(
@@ -142,8 +130,6 @@ data class AppSettings(
     val termsAccepted: Int = 0,
     /** Commands this vehicle refused as not supported (horn, lights, doors). */
     val unsupported: Set<String> = emptySet(),
-    /** What [unsupported] was when the user had the hidden functions shown again. */
-    val unsupportedBefore: Set<String> = emptySet(),
     /** Functions the user wants to see although the car's connected services do not list them. */
     val keepShown: Set<String> = emptySet(),
     /** Ongoing charging notification (Android 16 Live Update / Samsung Now Bar). */
@@ -286,7 +272,6 @@ class Settings(context: Context) {
             lockGraceMin = prefs.getInt("lock_grace", d.lockGraceMin),
             keepShown = prefs.getStringSet("keep_shown", d.keepShown)!!.toSet(),
             unsupported = prefs.getStringSet("unsupported", d.unsupported)!!.toSet(),
-            unsupportedBefore = prefs.getStringSet("unsupported_before", d.unsupportedBefore)!!.toSet(),
             // Installations from before the assistant (a vehicle is already chosen) skip it.
             setupDone = prefs.getBoolean("setup_done", prefs.getString("vehicle", "").orEmpty().isNotEmpty()),
             routeWeather = prefs.getBoolean("route_weather", d.routeWeather),
@@ -361,7 +346,6 @@ class Settings(context: Context) {
             .putString("currency", s.currency.name)
             .putBoolean("units_chosen", s.unitsChosen)
             .putStringSet("unsupported", s.unsupported)
-            .putStringSet("unsupported_before", s.unsupportedBefore)
             .putStringSet("keep_shown", s.keepShown)
             .putBoolean("live_charging", s.liveCharging)
             .putBoolean("remind_low", s.remindLow)

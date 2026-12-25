@@ -1,8 +1,5 @@
 package app.plumen.ui.screens
 
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.selection.selectable
 import androidx.activity.BackEventCompat
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.core.Animatable
@@ -597,7 +594,7 @@ private fun RemoteSection(vm: MainViewModel, account: @Composable () -> Unit) {
     val locked = used && !setup.busy && setup.phase != SetupPhase.WORKS
     val st by vm.settings.collectAsStateWithLifecycle()
     val missing by vm.repo.missing.collectAsStateWithLifecycle()
-    val hidden = app.plumen.domain.HiddenFunctions.hidden(st, missing)
+    val hidden = MainViewModel.hidden(st, missing)
     var hiddenOpen by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     Spacer(Modifier.height(16.dp))
     SectionLabel(stringResource(R.string.more))
@@ -648,11 +645,9 @@ private fun RemoteSection(vm: MainViewModel, account: @Composable () -> Unit) {
                 Spacer(Modifier.height(4.dp))
             }
         }
-        // What was brought back stays in the list, so that it can be hidden again.
-        val back = app.plumen.domain.HiddenFunctions.shownAgain(st, missing)
         val rows = listOf(
-            Triple(Ic.horn, R.string.horn_lights, (hidden + back) intersect MainViewModel.HORN_LIGHTS),
-            Triple(Ic.lock, R.string.door_locks, (hidden + back) - MainViewModel.HORN_LIGHTS),
+            Triple(Ic.horn, R.string.horn_lights, hidden intersect MainViewModel.HORN_LIGHTS),
+            Triple(Ic.lock, R.string.door_locks, hidden - MainViewModel.HORN_LIGHTS),
         ).filter { it.third.isNotEmpty() }
         if (login == LoginState.OK && rows.isNotEmpty()) {
             Spacer(Modifier.height(10.dp))
@@ -660,11 +655,10 @@ private fun RemoteSection(vm: MainViewModel, account: @Composable () -> Unit) {
             Unfold(hiddenOpen) {
                 Spacer(Modifier.height(10.dp))
                 rows.forEach { (icon, title, keys) ->
-                    ListRow(icon, stringResource(title), sub = stringResource(if ((st.unsupported + st.unsupportedBefore).none { it in keys }) R.string.hidden_missing else R.string.hidden_refused), chevron = false)
+                    ListRow(icon, stringResource(title), sub = stringResource(if (st.unsupported.none { it in keys }) R.string.hidden_missing else R.string.hidden_refused), chevron = false)
                 }
                 Spacer(Modifier.height(8.dp))
-                if (back.isEmpty()) PButton(stringResource(R.string.show_hidden_functions), Modifier.fillMaxWidth()) { vm.showHidden() }
-                else PButton(stringResource(R.string.hide_again), Modifier.fillMaxWidth()) { vm.hideAgain() }
+                PButton(stringResource(R.string.show_hidden_functions), Modifier.fillMaxWidth()) { vm.showHidden() }
             }
         }
     }
@@ -880,7 +874,7 @@ private fun PriceRow(icon: androidx.compose.ui.graphics.vector.ImageVector, titl
 
 /** The electricity price at home: typed in, by time of day, from the exchange or from evcc. */
 @Composable
-internal fun HomePrice(vm: MainViewModel, s: app.plumen.data.AppSettings, now: Double?, homeSet: Boolean, setHome: () -> Unit) {
+private fun HomePrice(vm: MainViewModel, s: app.plumen.data.AppSettings, now: Double?, homeSet: Boolean, setHome: () -> Unit) {
     val p = P.c
     var el by remember { mutableStateOf(Fmt.n(s.electricityPrice, 2)) }
     var low by remember { mutableStateOf(Fmt.n(s.lowPrice, 2)) }
@@ -914,11 +908,9 @@ internal fun HomePrice(vm: MainViewModel, s: app.plumen.data.AppSettings, now: D
                 Spacer(Modifier.height(10.dp))
                 Field(low, { v -> low = v; num(v)?.let { d -> vm.update { it.copy(lowPrice = d) } } }, stringResource(R.string.price_low, Fmt.priceUnit()), number = true)
                 Spacer(Modifier.height(10.dp))
-                val from = stringResource(R.string.low_from, hm(s.lowFrom))
-                val to = stringResource(R.string.low_to, hm(s.lowTo))
-                app.plumen.ui.ButtonPair(listOf(from, to), icons = true) { m ->
-                    PButton(from, m, icon = Ic.clock, lines = 2) { picking = Triple(fromTitle, s.lowFrom) { t: Int -> vm.update { it.copy(lowFrom = t) } } }
-                    PButton(to, m, icon = Ic.clock, lines = 2) { picking = Triple(toTitle, s.lowTo) { t: Int -> vm.update { it.copy(lowTo = t) } } }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    PButton(stringResource(R.string.low_from, hm(s.lowFrom)), Modifier.weight(1f), icon = Ic.clock) { picking = Triple(fromTitle, s.lowFrom) { m: Int -> vm.update { it.copy(lowFrom = m) } } }
+                    PButton(stringResource(R.string.low_to, hm(s.lowTo)), Modifier.weight(1f), icon = Ic.clock) { picking = Triple(toTitle, s.lowTo) { m: Int -> vm.update { it.copy(lowTo = m) } } }
                 }
             }
             PriceMode.DYNAMIC -> {
@@ -997,7 +989,7 @@ private fun AdvancedPage(vm: MainViewModel, open: (SettingsPage) -> Unit) {
     val recalculated by vm.recalculated.collectAsStateWithLifecycle()
     recalculated?.let { ResultLine(true, if (it == 1) stringResource(R.string.recalc_done_one) else stringResource(R.string.recalc_done, it)) }
     val recalc by vm.recalc.collectAsStateWithLifecycle()
-    recalc?.let { if (!it.plan.byLevel) RecalcSheet(it, vm) }
+    recalc?.let { RecalcSheet(it, vm) }
     val matched by vm.matched.collectAsStateWithLifecycle()
     matched?.let { ResultLine(true, if (it == 1) stringResource(R.string.match_done_one) else stringResource(R.string.match_done, it)) }
     androidx.compose.runtime.DisposableEffect(Unit) { onDispose { vm.leaveMatch(); vm.leaveRecalc() } }
@@ -1308,21 +1300,14 @@ private fun BackupPage(vm: MainViewModel) {
 @Composable
 private fun DisplayPage(vm: MainViewModel) {
     val s by vm.settings.collectAsStateWithLifecycle()
-    // Read again after coming back from Android's settings, where it can be changed too.
-    val configuration = androidx.compose.ui.platform.LocalConfiguration.current
-    val language = remember(configuration) { MainActivity.language() }
-    val ctx = LocalContext.current
-    val phone = remember(configuration) { MainActivity.phoneLanguage(ctx) }
-    var languages by remember { mutableStateOf(false) }
-    if (languages) LanguageSheet(language, phone, { languages = false }) { v ->
-        languages = false
-        vm.update { it.copy(language = v) }
-        if (v != language) MainActivity.applyLanguage(v)
-    }
     Part(stringResource(R.string.set_group_app)) {
         Card(padding = 10.dp) {
-            val system = stringResource(R.string.system) + " · " + phone.label
-            ListRow(null, stringResource(R.string.language), value = if (language == Language.SYSTEM) system else language.label) { languages = true }
+            Choice(stringResource(R.string.language)) {
+                Segmented(
+                    listOf(Language.SYSTEM to stringResource(R.string.system), Language.ENGLISH to "English", Language.GERMAN to "Deutsch", Language.FRENCH to "Français"),
+                    s.language, fit = true,
+                ) { v -> vm.update { it.copy(language = v) }; MainActivity.applyLanguage(v) }
+            }
             Divider()
             Choice(stringResource(R.string.design)) {
                 Segmented(
@@ -1351,33 +1336,6 @@ private fun DisplayPage(vm: MainViewModel) {
     if (place) Sheet(stringResource(R.string.weather_place), { place = false }) {
         WeatherPlace(vm, s) { place = false }
         SheetNote(stringResource(R.string.weather_hint))
-    }
-}
-
-@Composable
-private fun LanguageSheet(chosen: Language, phone: Language, onDismiss: () -> Unit, onPick: (Language) -> Unit) =
-    Sheet(stringResource(R.string.language), onDismiss) { LanguageList(chosen, phone, onPick) }
-
-/** Every language in its own words; the chosen one with a tick. */
-@Composable
-internal fun LanguageList(chosen: Language, phone: Language, onPick: (Language) -> Unit) {
-    val p = P.c
-    SheetCard(Modifier.selectableGroup()) {
-        Language.entries.forEach { l ->
-            row {
-                val on = l == chosen
-                Row(
-                    Modifier.fillMaxWidth().selectable(on, role = androidx.compose.ui.semantics.Role.RadioButton) { onPick(l) }.heightIn(min = 52.dp).padding(vertical = 8.dp, horizontal = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(Modifier.weight(1f)) {
-                        Txt(l.label.ifEmpty { stringResource(R.string.system) }, size = 15, weight = if (on) FontWeight.SemiBold else FontWeight.Normal)
-                        if (l == Language.SYSTEM) Txt(stringResource(R.string.language_follows, phone.label), size = 12, color = p.muted)
-                    }
-                    if (on) Icon(Ic.check, null, tint = p.active, modifier = Modifier.size(22.dp))
-                }
-            }
-        }
     }
 }
 

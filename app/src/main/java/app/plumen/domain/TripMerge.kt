@@ -51,11 +51,11 @@ object TripMerge {
         if (!sameKm(same, listOf(f))) return emptyList()
         // The other log detected the trip itself and calculated the energy from the battery level.
         val calculated = f.kwhEstimated || (f.source == "live" && f.startSoc != null && f.endSoc != null)
-        val open = same.filter { it.kwh == null && !it.byLevel }
+        val open = same.filter { it.kwh == null }
         val openKm = open.sumOf { it.distanceKm }
         val rest = f.kwh?.let { it - same.sumOf { t -> t.kwh ?: 0.0 } }?.takeIf { it > 0 && openKm > 0 }
         return same.mapIndexedNotNull { i, t ->
-            val share = if (t in open && rest != null) Math.round(rest * t.distanceKm / openKm * 100) / 100.0 else null
+            val share = if (t.kwh == null && rest != null) Math.round(rest * t.distanceKm / openKm * 100) / 100.0 else null
             val out = t.copy(
                 startSoc = t.startSoc ?: f.startSoc.takeIf { i == 0 },
                 endSoc = t.endSoc ?: f.endSoc.takeIf { i == same.lastIndex },

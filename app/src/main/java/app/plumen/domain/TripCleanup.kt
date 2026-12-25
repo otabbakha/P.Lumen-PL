@@ -109,12 +109,12 @@ object TripCleanup {
         val calculated = from.size > 1 || keep.size > 1 || from.any { it.kwhEstimated || it.source != "cloud" || (it.startSoc != null && it.endSoc != null) }
         // Only when all of them have a value: a part of the energy would be too little for the whole way.
         val total = from.takeIf { f -> f.all { it.kwh != null } }?.sumOf { it.kwh!! }
-        val open = keep.filter { it.kwh == null && !it.byLevel }
+        val open = keep.filter { it.kwh == null }
         val km = open.sumOf { it.distanceKm }
         val rest = total?.let { it - keep.sumOf { k -> k.kwh ?: 0.0 } }?.takeIf { it > 0 && km > 0 }
         val first = from.first(); val last = from.last()
         return keep.mapIndexed { i, k ->
-            val share = if (k in open && rest != null) Math.round(rest * k.distanceKm / km * 100) / 100.0 else null
+            val share = if (k.kwh == null && rest != null) Math.round(rest * k.distanceKm / km * 100) / 100.0 else null
             val start = i == 0 && k.startLat == null && first.startLat != null
             val end = i == keep.lastIndex && k.endLat == null && last.endLat != null
             k.copy(

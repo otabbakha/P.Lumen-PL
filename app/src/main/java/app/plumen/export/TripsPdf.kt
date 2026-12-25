@@ -120,7 +120,7 @@ internal class TripsPdf(
                 add(Figure(Ic.fuel, ctx.getString(R.string.fuel), Fmt.n(s.fuelL, 1), "L"))
                 add(Figure(Ic.gauge, ctx.getString(R.string.avg_consumption), Fmt.n(s.lPer100, 1), "L/100 km"))
             }
-            if (s.hasCost) Fmt.moneyParts(s.cost).let { (v, u) -> add(Figure(Ic.coins, ctx.getString(R.string.cost), Fmt.approx(s.kwhEstimated, v), u.orEmpty())) }
+            if (s.hasCost) Fmt.moneyParts(s.cost).let { (v, u) -> add(Figure(Ic.coins, ctx.getString(R.string.cost), v, u.orEmpty())) }
             r.charged?.let { add(Figure(Ic.plug, ctx.getString(R.string.pdf_charged), Fmt.n(it.kwh), "kWh" + (it.cost?.let { m -> " · " + Fmt.money(m) } ?: ""))) }
         }
         val gap = 8f
@@ -216,7 +216,7 @@ internal class TripsPdf(
                 add(Column(Fmt.fuelUse, true) { v(it.group.lPer100) { l -> Fmt.n(l, 1) } })
             }
             if (r.hasTemp) add(Column(s(R.string.pdf_temp), true) { v(it.group.temp) { t -> Fmt.n(t).replace("-0", "0") + "°" } })
-            if (r.stats.hasCost) add(Column(s(R.string.cost), true) { v(it.cost) { m -> Fmt.approx(it.group.kwhEstimated, Fmt.money(m)) } })
+            if (r.stats.hasCost) add(Column(s(R.string.cost), true) { v(it.cost) { m -> Fmt.money(m) } })
         }
         val rows = r.weeks.flatMap { it.rows }
         list.forEach { c -> c.width = maxOf(head.measureText(c.title), rows.maxOfOrNull { paint(c).measureText(c.cell(it)) } ?: 0f) }
