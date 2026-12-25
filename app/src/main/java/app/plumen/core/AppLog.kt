@@ -47,6 +47,7 @@ enum class LogEvent(val level: LogLevel, @StringRes val text: Int, val args: Int
     SMS_FAILED(LogLevel.ERROR, R.string.log_sms_failed),
     REMOTE_CHECK_FAILED(LogLevel.ERROR, R.string.log_remote_check_failed),
     BACKUP_FAILED(LogLevel.ERROR, R.string.log_backup_failed),
+    ACTION_FAILED(LogLevel.ERROR, R.string.log_action_failed),
 
     TRIP_SKIPPED(LogLevel.WARNING, R.string.log_trip_skipped),
     PART_FAILED(LogLevel.WARNING, R.string.log_part_failed, 1),
@@ -139,10 +140,14 @@ object AppLog {
     /** Like [reason], but never with the text of the error: around the sign-in and the cars it could hold account or car data. */
     fun kind(e: Throwable): String = reason(e).takeIf { "@text:" in it } ?: (e as? app.plumen.api.ApiException)?.short ?: e.javaClass.simpleName
 
-    /** The reason of a failed request in words where the app knows it. */
-    fun reason(e: Throwable): String {
+    /** What went wrong and where in the app, without the text of the error. */
+    fun place(e: Throwable): String =
+        listOfNotNull(e.javaClass.simpleName, e.stackTrace.firstOrNull { it.className.startsWith("app.plumen.") }?.let { "${it.fileName}:${it.lineNumber}" }).joinToString(" · ")
+
+    /** The words for a failed request to Stellantis; null when the app has none for it. */
+    fun known(e: Throwable): LogText? {
         val code = (e as? app.plumen.api.ApiException)?.code ?: 0
-        val known = when {
+        return when {
             code == 429 -> LogText.LIMIT
             code >= 500 -> LogText.SERVER
             code >= 400 -> LogText.REFUSED
@@ -150,6 +155,12 @@ object AppLog {
             e is java.net.SocketTimeoutException -> LogText.TIMEOUT
             else -> null
         }
+    }
+
+    /** The reason of a failed request in words where the app knows it. */
+    fun reason(e: Throwable): String {
+        val code = (e as? app.plumen.api.ApiException)?.code ?: 0
+        val known = known(e)
         return if (code > 0 && known != null) "${(e as app.plumen.api.ApiException).short} · ${known.arg}" else known?.arg ?: "${e.javaClass.simpleName} ${e.message.orEmpty()}".trim()
     }
 }

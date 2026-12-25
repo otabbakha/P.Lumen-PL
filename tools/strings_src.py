@@ -326,6 +326,7 @@ S = {
 "msg_command_limit": ("Daily limit for one-time codes reached. Please try again tomorrow.", "Tageslimit für Einmalcodes erreicht. Bitte morgen erneut versuchen."),
 "msg_command_not_ready": ("Remote control isn't ready yet", 'Die Fernsteuerung ist noch nicht bereit'),
 "msg_failed": ("Failed: %1$s", "Fehlgeschlagen: %1$s"),
+"msg_failed_plain": ("Failed", "Fehlgeschlagen"),
 "msg_import_done": ('Import complete · trips checked: %1$s · new: %2$s · completed: %3$s', 'Import abgeschlossen · Fahrten geprüft: %1$s · neu: %2$s · ergänzt: %3$s'),
 # notifications
 "channel_charging": ("Charging", "Laden"),
@@ -978,6 +979,7 @@ S = {
 "log_programs_changed": ('Active climate programs: %1$s before, %2$s now', 'Aktive Klima-Programme: vorher %1$s, jetzt %2$s'),
 "log_last_command": ('last climate command', 'letzter Klima-Befehl'),
 "log_backup_saved": ('Backup saved · %1$s', 'Sicherung gespeichert · %1$s'),
+"log_action_failed": ('Something in the app failed', 'In der App ist etwas fehlgeschlagen'),
 "log_backup_failed": ('Backup failed', 'Sicherung fehlgeschlagen'),
 "log_crash": ('Crash · %1$s', 'Absturz · %1$s'),
 "log_fetch_failed": ('Fetch failed', 'Abruf fehlgeschlagen'),

@@ -127,6 +127,9 @@ class Repository(
     val loginState: StateFlow<LoginState> = _loginState.asStateFlow()
     private val _lastError = MutableStateFlow<String?>(null)
     val lastError: StateFlow<String?> = _lastError.asStateFlow()
+    /** The error behind [lastError]. */
+    @Volatile var lastFailure: Exception? = null
+        private set
 
     val vehicleId: String get() = settings.value.selectedVehicleId
     val vehicle: StoredVehicle? get() = _vehicles.value.firstOrNull { it.id == vehicleId }
@@ -606,7 +609,7 @@ class Repository(
             throw e
         } catch (e: Exception) {
             markSync(false)
-            _lastError.value = e.message
+            _lastError.value = e.message; lastFailure = e
             AppLog.add(if ((e as? app.plumen.api.ApiException)?.code == 429) LogEvent.LIMITED else LogEvent.FETCH_FAILED, AppLog.reason(e))
             null
         }
@@ -977,7 +980,7 @@ class Repository(
             CarAlerts.NONE
         }
         putKv("alerts_note:$vehicleId", note)
-        if (note.isEmpty()) putKv("alerts_read:$vehicleId", "1")
+        putKv("alerts_read:$vehicleId", "1")
         keepRaw(RawKind.ALERTS, vehicleId, j, now)
         val u = CarAlerts.update(j, vehicleId, db.alerts().all(vehicleId), now)
         db.alerts().replace(vehicleId, u.alerts)

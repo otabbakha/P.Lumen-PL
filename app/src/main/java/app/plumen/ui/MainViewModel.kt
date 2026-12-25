@@ -60,7 +60,7 @@ import kotlinx.coroutines.withContext
 import java.io.File
 
 /** One-off message shown as a snackbar. */
-data class UiMessage(@StringRes val res: Int, val arg: String? = null, val arg2: String? = null, val more: List<String> = emptyList(), /** Stays longer: the end of something that took a while. */ val long: Boolean = false, val id: Long = System.nanoTime())
+data class UiMessage(@StringRes val res: Int, val arg: String? = null, val arg2: String? = null, val more: List<String> = emptyList(), /** Stays longer: the end of something that took a while. */ val long: Boolean = false, /** A text used as the first value instead of [arg]. */ @StringRes val argRes: Int? = null, val id: Long = System.nanoTime())
 
 /**
  * Shows [messages] one after another; a new one replaces the one on the screen. Taking a message
@@ -287,7 +287,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val file = plumen.updater.download(plumen, rel) { p -> _update.value = _update.value.copy(progress = p) }
             Updater.install(plumen, file)
         } catch (e: Exception) {
-            say(R.string.msg_failed, e.message)
+            requestFailed(e, R.string.msg_failed, R.string.msg_failed_plain)
         } finally { _update.value = _update.value.copy(progress = null) }
     }
 
@@ -295,6 +295,20 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun updateRemoteInfo() { _remote.value = remoteInfo() }
     fun consumeMessage(m: UiMessage) { if (_message.value?.id == m.id) _message.value = null }
     private fun say(@StringRes res: Int, arg: String? = null, arg2: String? = null) { _message.value = UiMessage(res, arg, arg2) }
+
+    /** Something on the phone did not work: says so without the raw text of the error; what it was goes into the app log. */
+    private fun failed(e: Throwable) {
+        if (e is kotlinx.coroutines.CancellationException) throw e
+        AppLog.add(LogEvent.ACTION_FAILED, AppLog.place(e))
+        say(R.string.msg_failed_plain)
+    }
+
+    /** A request failed: [res] with the reason in words, or [plain]. */
+    private fun requestFailed(e: Throwable, @StringRes res: Int, @StringRes plain: Int) {
+        val why = AppLog.known(e)
+        if (why == null) AppLog.add(LogEvent.ACTION_FAILED, AppLog.place(e))
+        _message.value = if (why != null) UiMessage(res, argRes = why.res) else UiMessage(plain)
+    }
 
     /** Whether the phone has internet; without it the app shows the last data with a note. */
     private val _online = MutableStateFlow(true)
@@ -372,8 +386,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 say(R.string.msg_connected)
             } catch (e: app.plumen.api.WrongBrandException) {
                 say(R.string.msg_login_wrong_brand, e.brand)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
-                say(R.string.msg_login_failed, e.message)
+                requestFailed(e, R.string.msg_login_failed, R.string.log_sign_in_failed)
             } finally { _refreshing.value = false; updateRemoteInfo() }
         }
     }
@@ -572,7 +588,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
-                say(R.string.msg_failed, e.message)
+                failed(e)
             } finally { _tripFile.value = null }
         }
     }
@@ -581,7 +597,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         try {
             val n = withContext(Dispatchers.IO) { repo.removeTripFile(id) }
             _toast.value = Toast(if (n == 1) R.string.file_removed_one else R.string.file_removed, n.toString(), good = true)
-        } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { say(R.string.msg_failed, e.message) }
+        } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { failed(e) }
     }
 
     private val _cleanup = MutableStateFlow<CleanupUi?>(null)
@@ -631,7 +647,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 throw e
             } catch (e: Exception) {
                 _cleanup.value = null
-                say(R.string.msg_failed, e.message)
+                failed(e)
             }
         }
     }
@@ -707,7 +723,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 throw e
             } catch (e: Exception) {
                 _match.value = null
-                say(R.string.msg_failed, e.message)
+                failed(e)
             }
         }
     }
@@ -763,7 +779,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 throw e
             } catch (e: Exception) {
                 _recalc.value = null
-                say(R.string.msg_failed, e.message)
+                failed(e)
             }
         }
     }
@@ -1224,7 +1240,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Battery levels (start, end) typed in for a shown trip; null lets the app calculate them again. */
     fun setTripSoc(ids: List<Long>, levels: Pair<Double, Double>?) = viewModelScope.launch {
         try { withContext(Dispatchers.IO) { repo.setTripSoc(ids, levels) } }
-        catch (e: Exception) { say(R.string.msg_failed, e.message) }
+        catch (e: Exception) { failed(e) }
     }
 
     fun importTrips() = viewModelScope.launch {
@@ -1235,7 +1251,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 repo.importHistory()
             }
             if (r == null && !repo.demo) {
-                repo.lastError.value?.let { say(R.string.msg_failed, it) } ?: say(R.string.msg_no_vehicle_data)
+                repo.lastFailure?.takeIf { repo.lastError.value != null }?.let { requestFailed(it, R.string.msg_failed, R.string.msg_failed_plain) } ?: say(R.string.msg_no_vehicle_data)
                 return@launch
             }
             // Also say so when there was nothing new, with the newest trip the history has.
@@ -1244,7 +1260,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 r == null || r.added + r.filled + r.extended > 0 || newest == null -> _message.value = UiMessage(R.string.msg_import_done, (r?.seen ?: 0).toString(), (r?.added ?: 0).toString(), listOf(((r?.filled ?: 0) + (r?.extended ?: 0)).toString()), long = true)
                 else -> _message.value = UiMessage(R.string.msg_import_nothing, r.seen.toString(), app.plumen.ui.Fmt.dateTime(newest), long = true)
             }
-        } catch (e: Exception) { say(R.string.msg_failed, e.message) } finally { _refreshing.value = false }
+        } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+        catch (e: Exception) { requestFailed(e, R.string.msg_failed, R.string.msg_failed_plain) } finally { _refreshing.value = false }
     }
 
     fun update(block: (AppSettings) -> AppSettings) {
@@ -1319,7 +1336,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 r.body!!.byteStream().use { input -> target.outputStream().use { input.copyTo(it) } }
             }
             update { it.copy(logoPath = target.absolutePath + "?" + System.currentTimeMillis()) }
-        }.onFailure { say(R.string.msg_failed, it.message) }
+        }.onFailure { requestFailed(it, R.string.msg_failed, R.string.msg_failed_plain) }
     }
 
     fun saveLogo(uri: Uri?) = viewModelScope.launch(Dispatchers.IO) {
@@ -1331,7 +1348,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         runCatching {
             ctx.contentResolver.openInputStream(uri)!!.use { input -> target.outputStream().use { input.copyTo(it) } }
             update { it.copy(logoPath = target.absolutePath + "?" + System.currentTimeMillis()) }
-        }.onFailure { say(R.string.msg_failed, it.message) }
+        }.onFailure { failed(it) }
     }
 
     companion object {

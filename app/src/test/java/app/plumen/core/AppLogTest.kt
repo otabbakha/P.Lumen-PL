@@ -31,6 +31,12 @@ class AppLogTest {
         assertEquals("HTTP 429 · @text:LIMIT", AppLog.reason(ApiException("http 429", 429)))
         assertEquals("@text:OFFLINE", AppLog.reason(java.net.UnknownHostException("x")))
         assertEquals("IllegalStateException odd", AppLog.reason(IllegalStateException("odd")))
+        assertEquals(LogText.OFFLINE, AppLog.known(java.net.UnknownHostException("Unable to resolve host \"example.org\"")))
+        assertEquals(LogText.REFUSED, AppLog.known(ApiException("http 404", 404)))
+        assertEquals(null, AppLog.known(IllegalStateException("odd")))
+        // Where it happened, but not the text of the error.
+        val place = AppLog.place(IllegalStateException("odd"))
+        assertTrue(place, Regex("IllegalStateException · AppLogTest.kt:\\d+").matches(place))
     }
 
     @Test fun `five taps within three seconds`() {

@@ -320,6 +320,7 @@
     <string name="msg_command_limit">Daily limit for one-time codes reached. Please try again tomorrow.</string>
     <string name="msg_command_not_ready">Remote control isn\'t ready yet</string>
     <string name="msg_failed">Failed: %1$s</string>
+    <string name="msg_failed_plain">Failed</string>
     <string name="msg_import_done">Import complete · trips checked: %1$s · new: %2$s · completed: %3$s</string>
     <string name="channel_charging">Charging</string>
     <string name="channel_alerts">Alerts</string>
@@ -964,6 +965,7 @@
     <string name="log_programs_changed">Active climate programs: %1$s before, %2$s now</string>
     <string name="log_last_command">last climate command</string>
     <string name="log_backup_saved">Backup saved · %1$s</string>
+    <string name="log_action_failed">Something in the app failed</string>
     <string name="log_backup_failed">Backup failed</string>
     <string name="log_crash">Crash · %1$s</string>
     <string name="log_fetch_failed">Fetch failed</string>

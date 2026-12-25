@@ -319,6 +319,7 @@
     <string name="msg_command_limit">Limite quotidienne de codes à usage unique atteinte. Réessayez demain.</string>
     <string name="msg_command_not_ready">Le contrôle à distance n\'est pas encore prêt</string>
     <string name="msg_failed">Échec : %1$s</string>
+    <string name="msg_failed_plain">Échec</string>
     <string name="msg_import_done">Import terminé · trajets vérifiés : %1$s · nouveaux : %2$s · complétés : %3$s</string>
     <string name="channel_charging">Recharge</string>
     <string name="channel_alerts">Alertes</string>
@@ -963,6 +964,7 @@
     <string name="log_programs_changed">Programmes de climatisation actifs : %1$s avant, %2$s maintenant</string>
     <string name="log_last_command">dernière commande de climatisation</string>
     <string name="log_backup_saved">Sauvegarde enregistrée · %1$s</string>
+    <string name="log_action_failed">Une action de l\'application a échoué</string>
     <string name="log_backup_failed">Échec de la sauvegarde</string>
     <string name="log_crash">Plantage · %1$s</string>
     <string name="log_fetch_failed">Échec de la récupération</string>

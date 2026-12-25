@@ -319,6 +319,7 @@
     <string name="msg_command_limit">Tageslimit für Einmalcodes erreicht. Bitte morgen erneut versuchen.</string>
     <string name="msg_command_not_ready">Die Fernsteuerung ist noch nicht bereit</string>
     <string name="msg_failed">Fehlgeschlagen: %1$s</string>
+    <string name="msg_failed_plain">Fehlgeschlagen</string>
     <string name="msg_import_done">Import abgeschlossen · Fahrten geprüft: %1$s · neu: %2$s · ergänzt: %3$s</string>
     <string name="channel_charging">Laden</string>
     <string name="channel_alerts">Meldungen</string>
@@ -963,6 +964,7 @@
     <string name="log_programs_changed">Aktive Klima-Programme: vorher %1$s, jetzt %2$s</string>
     <string name="log_last_command">letzter Klima-Befehl</string>
     <string name="log_backup_saved">Sicherung gespeichert · %1$s</string>
+    <string name="log_action_failed">In der App ist etwas fehlgeschlagen</string>
     <string name="log_backup_failed">Sicherung fehlgeschlagen</string>
     <string name="log_crash">Absturz · %1$s</string>
     <string name="log_fetch_failed">Abruf fehlgeschlagen</string>
