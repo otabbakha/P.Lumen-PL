@@ -19,6 +19,7 @@ S = {
 "state_parked": ("Parked", "Geparkt"),
 "not_plugged": ("Not plugged in", "Nicht angesteckt"),
 "updating": ("Updating…", "Wird aktualisiert\xa0…"),
+"updated_now": ("updated just now", "gerade aktualisiert"),
 "updated_ago": ('updated %1$s', 'aktualisiert %1$s'),
 "vehicle_image": ("Vehicle image", "Fahrzeugbild"),
 "range": ("Range", "Reichweite"),

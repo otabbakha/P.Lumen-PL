@@ -125,8 +125,13 @@ private fun Big(d: WidgetData, size: Int) = Row(verticalAlignment = Alignment.Bo
 @Composable
 private fun StateLine(ctx: Context, d: WidgetData) {
     val state = ctx.getString(d.state.text)
-    val parts = listOfNotNull(state, if (d.charging) d.fullAt?.let { ctx.getString(R.string.full_at_short, Fmt.time(it)) } else Fmt.ago(d.updatedAt, ctx.getString(R.string.just_now)))
-    Text(parts.joinToString(" · "), style = TextStyle(color = Muted, fontSize = 12.sp), maxLines = 1)
+    val updated = if (d.charging) null else Fmt.updated(d.updatedAt, ctx.getString(R.string.updated_now)) { ctx.getString(R.string.updated_ago, it) }
+    val line = listOfNotNull(state, if (d.charging) d.fullAt?.let { ctx.getString(R.string.full_at_short, Fmt.time(it)) } else updated).joinToString(" · ")
+    // Beside the level on the right; where both do not fit, only how old the report is.
+    val sp = android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_SP, 1f, ctx.resources.displayMetrics)
+    val room = (androidx.glance.LocalSize.current.width.value - 28) * ctx.resources.displayMetrics.density - 78 * sp
+    val fits = android.graphics.Paint().apply { textSize = 12 * sp }.measureText(line) <= room
+    Text(if (updated != null && !fits) updated else line, style = TextStyle(color = Muted, fontSize = 12.sp), maxLines = 1)
 }
 
 @Composable
