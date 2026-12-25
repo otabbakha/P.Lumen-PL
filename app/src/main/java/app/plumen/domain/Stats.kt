@@ -56,6 +56,7 @@ data class PeriodStats(
     val withoutUse: Int = 0,
 )
 
+/** Without a [charge] there is no beginning, and nothing is counted: imported trips are not one battery charge. */
 data class SinceLastCharge(
     val charge: Charge?, val drivenKm: Double, val socUsed: Double?, val kwhUsed: Double?, val kwhPer100: Double?,
     /** The energy is worked out from the battery level, see [Stats.energyUsed]. */
@@ -172,9 +173,10 @@ object Stats {
     /** The car does not move while plugged in, so the mileage at the plug-in is that at the end of charging. */
     fun sinceLastCharge(trips: List<Trip>, charges: List<Charge>, socNow: Double?, capacityKwh: Double?, odoNow: Double? = null): SinceLastCharge {
         val last = charges.filter { it.kind == "charge" && charged(it) }.maxByOrNull { it.startTs }
-        val after = last?.endTs ?: last?.startTs ?: 0
-        val km = kmBetween(last?.odometerKm, odoNow) { trips.filter { it.startTs >= after } }
-        val used = last?.socEnd?.let { e -> socNow?.let { (e - it).coerceAtLeast(0.0) } }
+            ?: return SinceLastCharge(null, 0.0, null, null, null)
+        val after = last.endTs ?: last.startTs
+        val km = kmBetween(last.odometerKm, odoNow) { trips.filter { it.startTs >= after } }
+        val used = last.socEnd?.let { e -> socNow?.let { (e - it).coerceAtLeast(0.0) } }
         val e = energyUsed(trips.filter { it.startTs >= after }, km, used, capacityKwh)
         return SinceLastCharge(last, km, used, e?.kwh, e?.per100, e?.rough == true)
     }

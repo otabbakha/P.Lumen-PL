@@ -100,7 +100,8 @@ object StatusParser {
             kwhCorrected = corrected,
             battery12v = j.obj("battery").num("voltage"),
             preconditioning = ac.str("status") in setOf("Enabled", "Running", "On"),
-            programsJson = programs(ac).toString(),
+            // A missing list says nothing: what is known stays, or it would look (and be sent back) as four empty slots.
+            programsJson = if (ac.arr("programs") != null) programs(ac).toString() else prev?.programsJson,
             adBlueKm = findAdBlue(j),
             doorsLocked = doorsLocked(j),
         )
@@ -219,6 +220,10 @@ object StatusParser {
         if (list.isEmpty()) return null
         return list.any { it == "Locked" || it == "SuperLocked" }
     }
+
+    /** Whether the answer names the programs at all; [programs] cannot tell a missing list from four empty slots. */
+    fun hasPrograms(raw: JsonElement?): Boolean =
+        raw.obj("preconditioning").obj("airConditioning").arr("programs") != null
 
     /** Number of active preconditioning programs (for display). */
     fun activePrograms(programsJson: String?): Int =

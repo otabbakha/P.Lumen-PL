@@ -118,17 +118,19 @@ fun StatsScreen(vm: MainViewModel, again: kotlinx.coroutines.flow.Flow<*>) {
             if (combustion) {
                 val last = charges.filter { it.kind == "refuel" }.maxByOrNull { it.startTs }
                 val from = last?.startTs ?: 0
-                val seg = trips.filter { it.startTs >= from }
+                // Without a refuel there is no beginning: nothing is counted.
+                val seg = if (last == null) emptyList() else trips.filter { it.startTs >= from }
                 val l = seg.mapNotNull { it.fuelL }.takeIf { it.isNotEmpty() }?.sum()
                 val km = Stats.kmBetween(last?.odometerKm, status?.odometerKm) { seg }
                 val usedPct = last?.socEnd?.let { e -> status?.fuelLevel?.let { (e - it).coerceAtLeast(0.0) } }
                 val per100 = l?.takeIf { km >= Stats.JUDGE_KM }?.let { it / km * 100 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    SinceFigure(Ic.route, stringResource(R.string.driven), distance(km), Units.distance.short, Modifier.weight(1f))
+                    SinceFigure(Ic.route, stringResource(R.string.driven), if (last == null) "–" else distance(km), Units.distance.short, Modifier.weight(1f))
                     SinceFigure(Ic.fuel, stringResource(R.string.fuel_used_short), Fmt.n(usedPct), "%", Modifier.weight(1f), sub = l?.let { Fmt.litres(it) })
                     SinceFigure(Ic.gauge, stringResource(R.string.consumption), Fmt.n(per100, 1), Fmt.fuelUse, Modifier.weight(1.25f))
                 }
-                VersusLine(km, null, per100, remember(trips, from, per100) { per100?.let { Stats.versusOwn(trips, from, it, status?.outsideTemp, fuel = true) } }, fuel = true)
+                if (last == null) NoteLine(stringResource(R.string.since_first_refuel))
+                else VersusLine(km, null, per100, remember(trips, from, per100) { per100?.let { Stats.versusOwn(trips, from, it, status?.outsideTemp, fuel = true) } }, fuel = true)
                 Spacer(Modifier.height(12.dp))
                 FoldButton(stringResource(if (moreSince) R.string.less else R.string.more), moreSince) { moreSince = !moreSince }
                 Unfold(moreSince) {
@@ -145,13 +147,14 @@ fun StatsScreen(vm: MainViewModel, again: kotlinx.coroutines.flow.Flow<*>) {
                 val since = remember(trips, charges, status?.soc, cap, status?.odometerKm) { Stats.sinceLastCharge(trips, charges, status?.soc, cap, status?.odometerKm) }
                 val from = since.charge?.let { it.endTs ?: it.startTs } ?: 0
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    SinceFigure(Ic.route, stringResource(R.string.driven), distance(since.drivenKm), Units.distance.short, Modifier.weight(1f))
+                    SinceFigure(Ic.route, stringResource(R.string.driven), if (since.charge == null) "–" else distance(since.drivenKm), Units.distance.short, Modifier.weight(1f))
                     SinceFigure(Ic.battery, stringResource(R.string.battery_used), Fmt.n(since.socUsed), "%", Modifier.weight(1f), sub = since.kwhUsed?.let { Fmt.approx(since.rough, Fmt.kwh(it)) })
                     SinceFigure(Ic.gauge, stringResource(useName()), since.kwhPer100?.let { Fmt.approx(since.rough, Fmt.use(it)) } ?: "–", Units.distance.use, Modifier.weight(1.25f))
                 }
                 // Compared only when both sides are measured, otherwise there is no line.
                 val versus = remember(trips, from, since) { since.kwhPer100?.takeIf { !since.rough }?.let { Stats.versusOwn(trips, from, it, status?.outsideTemp, fuel = false) } }
-                if (versus != null || since.kwhPer100 == null) VersusLine(since.drivenKm, since.socUsed, since.kwhPer100, versus)
+                if (since.charge == null) NoteLine(stringResource(R.string.since_first_charge))
+                else if (versus != null || since.kwhPer100 == null) VersusLine(since.drivenKm, since.socUsed, since.kwhPer100, versus)
                 Spacer(Modifier.height(12.dp))
                 FoldButton(stringResource(if (moreSince) R.string.less else R.string.more), moreSince) { moreSince = !moreSince }
                 Unfold(moreSince) {
@@ -166,7 +169,7 @@ fun StatsScreen(vm: MainViewModel, again: kotlinx.coroutines.flow.Flow<*>) {
                     // Which battery size the kWh are worked out with.
                     val measured by vm.repo.usable.collectAsStateWithLifecycle()
                     if (since.kwhUsed != null && !since.rough) Txt(stringResource(R.string.versus_note), size = 12, color = p.dim, modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp))
-                    else cap?.let {
+                    else if (since.charge != null) cap?.let {
                         val note = if (settings.batteryKwh > 0) R.string.size_note_own else if (measured != null && !settings.demo) R.string.size_note_measured else R.string.size_note_nominal
                         Txt(stringResource(note, Fmt.kwh(it)), size = 12, color = p.dim, modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp))
                     }
@@ -630,6 +633,11 @@ private fun VersusLine(km: Double, socUsed: Double?, per100: Double?, v: app.plu
             )
         }
     }
+    NoteLine(text, icon, color)
+}
+
+@Composable
+private fun NoteLine(text: String, icon: androidx.compose.ui.graphics.vector.ImageVector = Ic.info, color: androidx.compose.ui.graphics.Color = P.c.muted) {
     Row(Modifier.fillMaxWidth().padding(top = 10.dp, start = 2.dp, end = 2.dp), verticalAlignment = Alignment.CenterVertically) {
         Icon(icon, null, tint = color, modifier = Modifier.size(16.dp))
         Spacer(Modifier.width(8.dp))
