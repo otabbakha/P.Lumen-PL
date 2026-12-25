@@ -347,7 +347,7 @@ class TripImporter(private val trips: TripDao, private val page: suspend (vehicl
             var fuel: Double? = null
             (o.el("energyConsumptions") as? JsonArray)?.forEach { ec ->
                 when (ec.str("type")) {
-                    "Electric" -> kwh = { wh = ec.num("consumption")?.takeIf { it > 0 }; kwh = wh?.let { it / 1000 * kwhFactor } }
+                    "Electric" -> { wh = ec.num("consumption")?.takeIf { it > 0 }; kwh = wh?.let { it / 1000 * kwhFactor } }
                     "Fuel" -> fuel = ec.num("consumption")?.takeIf { it > 0 }?.let { it / 1000 }
                 }
             }
