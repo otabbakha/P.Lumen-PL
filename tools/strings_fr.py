@@ -682,6 +682,7 @@ FR = {
 'map_nearby_none': 'Aucune borne trouvée à proximité.',
 'map_no_position': "Votre voiture n'a pas encore envoyé sa position.",
 'route_plan_title': 'Planifier un itinéraire',
+'recent_dest': 'Récents',
 'route_destination': 'Destination',
 'route_search': 'Ville, adresse ou lieu',
 'route_no_results': 'Aucun résultat.',

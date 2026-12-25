@@ -24,7 +24,7 @@
 
 In short: P.Lumen has no server of its own and no ads, tracking or analytics. Your data stays on your phone. The app talks directly to the services listed below, and only when needed.
 
-What stays on your phone: sign-in tokens, remote control PIN and one-time codes (in encrypted storage); vehicle status, trips (those you add from a file with the addresses in it), charges, categories, prices and settings; the places you saved under My places; the last route you planned, for one day and not in backups; pictures and the logo you chose, and crash reports. Signing out in Settings removes your sign-in and the remote control set-up. To delete everything, uninstall the app or clear its storage in Android settings.
+What stays on your phone: sign-in tokens, remote control PIN and one-time codes (in encrypted storage); vehicle status, trips (those you add from a file with the addresses in it), charges, categories, prices and settings; the places you saved under My places; the last route you planned, for one day and not in backups; your last five destinations in the route planner, until you remove them and not in backups; pictures and the logo you chose, and crash reports. Signing out in Settings removes your sign-in and the remote control set-up. To delete everything, uninstall the app or clear its storage in Android settings.
 + Also only on your phone, for finding problems: the raw answers from Stellantis for 7 days, and an app log, crash reports and the battery readings of your car for 14 days. The raw answers, app log and crash reports are not part of backups. When you copy or share them, the VIN, account and location are removed; you can choose to keep the location in the app log.
 
 Services the app contacts:
