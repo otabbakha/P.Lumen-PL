@@ -1049,7 +1049,7 @@
     <string name="battery_usable_note">Worked out from the energy left and the battery level: %1$s</string>
     <string name="battery_charges_note">Worked out from %1$s: %2$s</string>
     <string name="usable_capacity">Usable capacity</string>
-    <string name="capacity_text">About this much energy your battery holds between 0 and 100 %%. Worked out from %1$s.</string>
+    <string name="capacity_text">About this much energy your battery holds between 0 and 100 %%. Worked out from %1$s.</string>
     <string name="capacity_note">An estimate, not a measurement. In winter it can be lower. It isn\'t the same as SOH, which your car reports itself.</string>
     <string name="capacity_none">Not enough charges yet. Longer charges help most.</string>
     <string name="not_checked">Not checked yet</string>

@@ -1048,14 +1048,14 @@
     <string name="battery_usable_note">Berechnet aus Restenergie und Akkustand: %1$s</string>
     <string name="battery_charges_note">Berechnet aus %1$s: %2$s</string>
     <string name="usable_capacity">Nutzbare Kapazität</string>
-    <string name="capacity_text">So viel Energie passt etwa zwischen 0 und 100 %% in deinen Akku. Berechnet aus %1$s.</string>
+    <string name="capacity_text">So viel Energie passt etwa zwischen 0 und 100 %% in deinen Akku. Berechnet aus %1$s.</string>
     <string name="capacity_note">Eine Schätzung, keine Messung. Im Winter kann der Wert niedriger sein. SOH ist etwas anderes, diesen Wert meldet dein Auto selbst.</string>
     <string name="capacity_none">Noch zu wenige Ladungen. Längere Ladungen helfen am meisten.</string>
     <string name="not_checked">Noch nicht geprüft</string>
     <string name="sms_requested">SMS angefordert. Das kann eine Minute dauern.</string>
     <string name="sms_again_in">Erneut anfordern in %1$s</string>
     <string name="sms_failed">Fehlgeschlagen. %1$s</string>
-    <string name="sms_no_remote">Stellantis hat die Anfrage abgelehnt. Die vernetzten Dienste deines Autos enthalten wohl keine Fernsteuerung. Das kannst du in der App %1$s prüfen.</string>
+    <string name="sms_no_remote">Stellantis hat die Anfrage abgelehnt. Die vernetzten Dienste deines Autos enthalten wohl keine Fernsteuerung. Das kannst du in der %1$s-App prüfen.</string>
     <string name="sms_refused">Stellantis hat die Anfrage abgelehnt.</string>
     <string name="sms_no_customer">Stellantis hat zu diesem Konto keine Kundennummer.</string>
     <string name="setup_activating">Wird aktiviert …</string>
