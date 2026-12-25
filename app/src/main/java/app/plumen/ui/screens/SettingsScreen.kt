@@ -1307,7 +1307,7 @@ private fun DisplayPage(vm: MainViewModel) {
         Card(padding = 10.dp) {
             Choice(stringResource(R.string.language)) {
                 Segmented(
-                    listOf(Language.SYSTEM to stringResource(R.string.system), Language.ENGLISH to "English", Language.GERMAN to "Deutsch", Language.FRENCH to "Français"),
+                    listOf(Language.SYSTEM to stringResource(R.string.system), Language.ENGLISH to "English", Language.GERMAN to "Deutsch", Language.FRENCH to "Français", Language.PORTUGUESE to "Português"),
                     s.language, fit = true,
                 ) { v -> vm.update { it.copy(language = v) }; MainActivity.applyLanguage(v) }
             }

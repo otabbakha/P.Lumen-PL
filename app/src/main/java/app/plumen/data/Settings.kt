@@ -9,7 +9,7 @@ import kotlinx.coroutines.flow.asStateFlow
 enum class KwhCorrection { AUTOMATIC, ON, OFF }
 enum class ThemeMode { SYSTEM, DARK, LIGHT }
 enum class PriceMode { FIXED, TARIFF, DYNAMIC }
-enum class Language(val tag: String) { SYSTEM(""), ENGLISH("en"), GERMAN("de"), FRENCH("fr") }
+enum class Language(val tag: String) { SYSTEM(""), ENGLISH("en"), GERMAN("de"), FRENCH("fr"), PORTUGUESE("pt") }
 
 /** User preferences. Nothing secret lives here (see [SecureStore]). */
 data class AppSettings(
