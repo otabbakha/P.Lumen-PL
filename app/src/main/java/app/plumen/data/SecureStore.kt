@@ -10,7 +10,13 @@ import androidx.security.crypto.MasterKey
  * including the PIN), the MQTT token and the customer id. Backed by the Android Keystore.
  */
 class SecureStore internal constructor(private val prefs: SharedPreferences) {
-    constructor(context: Context) : this(context.getSharedPreferences("secure", Context.MODE_PRIVATE))
+    constructor(context: Context) : this(EncryptedSharedPreferences.create(
+        context,
+        "secure",
+        MasterKey.Builder(context).setKeyScheme(MasterKey.KeyScheme.AES256_GCM).build(),
+        EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+        EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM,
+    ))
 
     fun get(key: String): String? = prefs.getString(key, null)
     fun put(key: String, value: String?) {

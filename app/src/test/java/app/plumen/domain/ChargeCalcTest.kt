@@ -181,19 +181,6 @@ class ChargeCalcTest {
         assertEquals(379 * 60L, ChargeCalc.seconds(c.copy(source = null), t(23, 0, 0))) // older app version
     }
 
-    @Test fun powerOfARunningChargeEndsWithTheLastLevel() {
-        val from = t(22, 3, 0)
-        val c = charge(1, from, null).copy(chargeStartTs = from, kwh = 3.0)
-        val s = VehicleStatus(fetchedAt = from + 3600, updatedAt = from + 3600, charging = true)
-        assertEquals(3.0, ChargeCalc.runningKw(c, s, from + 3600)!!, 1e-9)
-        // Nothing new from the car for an hour: the power stays.
-        assertEquals(3.0, ChargeCalc.runningKw(c, s, from + 7200)!!, 1e-9)
-        // The first six minutes, without a charge, and when it does not charge: nothing.
-        assertNull(ChargeCalc.runningKw(c.copy(kwh = 0.3), s.copy(updatedAt = from + 300), from + 300))
-        assertNull(ChargeCalc.runningKw(null, s, from + 3600))
-        assertNull(ChargeCalc.runningKw(c, s.copy(charging = false, plugged = true), from + 3600))
-    }
-
     // ---- energy
 
     @Test fun usableSizeComesFromTheEnergyLeft() {

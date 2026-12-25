@@ -452,7 +452,6 @@
     <string name="start_time">Heure de début</string>
     <string name="by_temperature">Consommation selon la température</string>
     <string name="temp_too_few">trop peu pour une moyenne</string>
-    <string name="by_temperature_few">Pas encore assez de trajets. Il faut au moins %1$d trajets et %2$s par plage de température.</string>
     <string name="by_temperature_hint">Moyenne en %1$s selon la température extérieure (°C), trajets de %2$s ou plus.</string>
     <string name="all_time">Tout</string>
     <string name="fuel_kind">Carburant</string>
@@ -682,7 +681,6 @@
     <string name="map_nearby_retry">Le serveur de carte est surchargé. Touchez pour réessayer.</string>
     <string name="map_no_position">Votre voiture n\'a pas encore envoyé sa position.</string>
     <string name="route_plan_title">Planifier un itinéraire</string>
-    <string name="recent_dest">Récents</string>
     <string name="route_destination">Destination</string>
     <string name="route_search">Ville, adresse ou lieu</string>
     <string name="route_no_results">Aucun résultat.</string>

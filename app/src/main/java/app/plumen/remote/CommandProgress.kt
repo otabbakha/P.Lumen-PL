@@ -30,13 +30,6 @@ data class CommandProgress(
 
     val unconfirmed: Boolean get() = error != null && report?.problem == CommandProblem.UNCONFIRMED
 
-    /**
-     * "Climate on" went out, but nothing came back from the car: it may run all the same, and the
-     * round button offers "off" only once the car reports it. The card then has a button for that.
-     */
-    val offersClimateOff: Boolean get() =
-        cmd == Command.CLIMATE_ON && error != null && (report?.problem == CommandProblem.UNCONFIRMED || report?.problem == CommandProblem.CAR)
-
     /** How many steps are confirmed. */
     val reached: Int get() = if (finished) CommandStep.entries.size else step.ordinal
 

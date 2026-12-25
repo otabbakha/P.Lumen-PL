@@ -460,7 +460,6 @@ S = {
 "start_time": ("Start time", "Startzeit"),
 "by_temperature": ("Consumption by temperature", "Verbrauch nach Temperatur"),
 "temp_too_few": ("too few for an average", "zu wenige Fahrten für einen Schnitt"),
-"by_temperature_few": ("Not enough trips yet. Each temperature range needs at least %1$d trips and %2$s.", "Noch zu wenige Fahrten. Jeder Temperaturbereich braucht mindestens %1$d Fahrten und %2$s."),
 "by_temperature_hint": ('Average %1$s by outside temperature (°C), trips of %2$s or more.', 'Ø %1$s nach Außentemperatur (°C), nur Fahrten ab %2$s.'),
 "all_time": ("All", "Gesamt"),
 # build 4: prices, statistics, since last charge
@@ -697,7 +696,6 @@ S = {
 "map_nearby_retry": ('The map server is busy. Tap to try again.', 'Der Kartenserver ist ausgelastet. Tippe, um es erneut zu versuchen.'),
 "map_no_position": ('Your car has not sent a position yet.', 'Dein Auto hat noch keine Position gesendet.'),
 "route_plan_title": ('Plan a route', 'Route planen'),
-"recent_dest": ("Recent", "Zuletzt"),
 "route_destination": ('Destination', 'Ziel'),
 "route_search": ('City, address or place', 'Ort, Adresse oder Ziel'),
 "route_no_results": ('Nothing found.', 'Nichts gefunden.'),

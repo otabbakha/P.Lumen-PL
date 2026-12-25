@@ -838,16 +838,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             }
             // Only counted: saved trips stay as they are.
             appendLine("Trips saved without energy correction, last import of the whole history: ${runCatching { repo.kv("import_uncorrected:${st.selectedVehicleId}") }.getOrNull() ?: "not done yet"}")
-            appendLine("kWh correction: ${st.kwhCorrection.name.lowercase()} · acting now: ${s?.let { if (it.kwhCorrected) "yes" else "no" } ?: "unknown"} · factor for trips ${runCatching { repo.tripFactor() }.getOrNull() ?: "–"} · battery size entered: ${st.batteryKwh.takeIf { it > 0 }?.let { "$it kWh" } ?: "none"}")
-            appendLine("Trip energy against battery level, as reported, last import of the whole history:\n  " +
-                (runCatching { repo.kv("${app.plumen.domain.EnergyCheck.KEY}:${st.selectedVehicleId}") }.getOrNull()?.replace("\n", "\n  ") ?: "not done yet"))
             runCatching { repo.kv("trip_file") }.getOrNull()?.let { appendLine("Trip file: $it") }
             // The battery's energy values as reported, to check capacity, health and correction.
             val soc = runCatching { repo.kv("${app.plumen.domain.SocLog.KEY}:${st.selectedVehicleId}") }.getOrNull()
-            val points = app.plumen.domain.SocLog.decode(soc)
-            appendLine("Residual per percent while charging, as reported, last 14 days:\n  " +
-                app.plumen.domain.EnergyCheck.charging(points, System.currentTimeMillis() / 1000 - app.plumen.domain.SocLog.KEEP_SEC).joinToString("\n  "))
-            app.plumen.domain.SocLog.summary(points).forEachIndexed { i, l -> appendLine("Battery ${i + 1}: $l") }
+            app.plumen.domain.SocLog.summary(app.plumen.domain.SocLog.decode(soc)).forEachIndexed { i, l -> appendLine("Battery ${i + 1}: $l") }
             // Picture links help with picture problems (background, shadow); anything that looks like a VIN is masked.
             vehicles.value.firstOrNull { it.id == st.selectedVehicleId }?.pictures.orEmpty().take(4).forEachIndexed { i, u ->
                 val link = carPictureUrl(u)

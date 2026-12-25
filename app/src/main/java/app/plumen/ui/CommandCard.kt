@@ -17,7 +17,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -29,7 +28,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LocalTextStyle
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -45,17 +43,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import app.plumen.R
 import app.plumen.remote.Command
 import app.plumen.remote.CommandProgress
@@ -90,9 +84,9 @@ val Command.label: Int get() = when (this) {
     Command.UNLOCK -> R.string.cmd_unlock
 }
 
-/** The command under the round buttons: what it is, how far it got, and why it failed. [canSend]: remote control is ready and the phone is online. */
+/** The command under the round buttons: what it is, how far it got, and why it failed. */
 @Composable
-fun CommandCard(c: CommandProgress, canSend: Boolean, onRetry: () -> Unit, onClimateOff: () -> Unit) {
+fun CommandCard(c: CommandProgress, canRetry: Boolean, onRetry: () -> Unit) {
     val p = P.c
     var details by remember(c.id) { mutableStateOf(false) }
     // Every confirmed step turns green at once; then the line runs to the next one, which starts after that.
@@ -111,7 +105,7 @@ fun CommandCard(c: CommandProgress, canSend: Boolean, onRetry: () -> Unit, onCli
         }
     }
     val settled = at == c.reached && full
-    c.report?.let { r -> if (details) CommandReportSheet(r, canSend, onRetry) { details = false } }
+    c.report?.let { r -> if (details) CommandReportSheet(r, canRetry, onRetry) { details = false } }
     Card(
         Modifier.semantics { liveRegion = LiveRegionMode.Polite }, padding = 14.dp,
         borderColor = if (c.finished && settled) p.green.copy(alpha = 0.35f) else p.border.copy(alpha = 0.6f),
@@ -144,42 +138,16 @@ fun CommandCard(c: CommandProgress, canSend: Boolean, onRetry: () -> Unit, onCli
         c.error?.takeIf { settled }?.let { e ->
             Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                 Txt(stringResource(e), size = 13, color = if (c.unconfirmed) p.active else p.red, modifier = Modifier.weight(1f))
-                if (c.report?.problem?.canRetry != false && !c.offersClimateOff) {
+                if (c.report?.problem?.canRetry != false) {
                     Spacer(Modifier.width(10.dp))
-                    SmallButton(stringResource(R.string.try_again), Ic.refresh, enabled = canSend, onClick = onRetry)
+                    SmallButton(stringResource(R.string.try_again), Ic.refresh, enabled = canRetry, onClick = onRetry)
                 }
                 if (c.report != null) {
                     Spacer(Modifier.width(8.dp))
                     DetailsButton { details = true }
                 }
             }
-            if (c.offersClimateOff) RetryOrOff(canSend, onRetry, onClimateOff)
         }
-    }
-}
-
-/** "Try again" and "Turn climate off", equally wide. Narrow screens leave out the icons, a very large font puts one below the other. */
-@Composable
-private fun RetryOrOff(enabled: Boolean, onRetry: () -> Unit, onOff: () -> Unit) {
-    val retry = stringResource(R.string.try_again)
-    val off = stringResource(R.string.cmd_climate_off)
-    val measurer = rememberTextMeasurer()
-    val style = LocalTextStyle.current
-    val density = LocalDensity.current
-    BoxWithConstraints(Modifier.fillMaxWidth().padding(top = 10.dp)) {
-        // What is left of half the width beside the longer text.
-        val rest = remember(retry, off, maxWidth, density, style) {
-            val text = listOf(retry, off).maxOf { measurer.measure(it, style.copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold), maxLines = 1, softWrap = false).size.width }
-            with(density) { ((constraints.maxWidth - 8.dp.toPx()) / 2 - text).toDp() }
-        }
-        val icons = rest >= 40.dp || rest < 14.dp
-        val side = if (rest < 14.dp) 12.dp else ((rest - if (icons) 24.dp else 2.dp) / 2).coerceAtMost(12.dp)
-        val buttons: @Composable (Modifier) -> Unit = { m ->
-            SmallButton(retry, Ic.refresh.takeIf { icons }, enabled, m, side, onRetry)
-            SmallButton(off, Ic.fan.takeIf { icons }, enabled, m, side, onOff)
-        }
-        if (rest < 14.dp) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { buttons(Modifier.fillMaxWidth()) }
-        else Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { buttons(Modifier.weight(1f)) }
     }
 }
 

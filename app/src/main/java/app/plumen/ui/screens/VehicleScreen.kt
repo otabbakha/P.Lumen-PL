@@ -113,7 +113,6 @@ fun VehicleScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.
     val missing by vm.repo.missing.collectAsStateWithLifecycle()
     val hidden = MainViewModel.hidden(settings, missing)
     val hold by vm.repo.limitHold.collectAsStateWithLifecycle()
-    val charges by vm.charges.collectAsStateWithLifecycle()
     val busy by vm.busy.collectAsStateWithLifecycle()
     val command by vm.command.collectAsStateWithLifecycle()
     val fault by vm.commandFault.collectAsStateWithLifecycle(null)
@@ -136,8 +135,6 @@ fun VehicleScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.
     }
     val vehicle = vehicles.firstOrNull { it.id == settings.selectedVehicleId } ?: vehicles.firstOrNull()
     val s = status
-    // Average power of the charge under way; nothing in its first minutes.
-    val kw = remember(charges, s) { s?.let { app.plumen.domain.ChargeCalc.runningKw(charges.firstOrNull { c -> c.endTs == null }, it, System.currentTimeMillis() / 1000) } }
     val electric = s?.powertrain != Powertrain.COMBUSTION
     // The last value the car sent, also when its newest answer has none.
     val kept by vm.repo.health.collectAsStateWithLifecycle()
@@ -292,7 +289,7 @@ fun VehicleScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.
             }
         }
 
-        if (s != null) LevelBlock(s, settings.chargeLimit, kw)
+        if (s != null) LevelBlock(s, settings.chargeLimit)
 
         // ---- round actions (kept separate, below the card)
         Spacer(Modifier.height(20.dp))
@@ -330,7 +327,7 @@ fun VehicleScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.
         // How far the last command is, so a tap never looks like nothing happened.
         command?.let { c ->
             Spacer(Modifier.height(16.dp))
-            CommandCard(c, canSend = ready && net, onRetry = { vm.retryCommand() }, onClimateOff = { vm.send(Command.CLIMATE_OFF) })
+            CommandCard(c, canRetry = ready && net) { vm.retryCommand() }
         }
         fault?.takeIf { command == null && ready }?.let { f ->
             Spacer(Modifier.height(16.dp))
@@ -461,9 +458,10 @@ fun VehicleScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.
                     // State, type and speed in one line. The car reports the speed as range per hour, not as power.
                     val on = s?.charging == true
                     val state = stringResource(if (on) R.string.state_charging else if (s?.plugged == true) R.string.state_plugged else R.string.not_plugged)
-                    ChargingRow(
-                        listOfNotNull(state, s?.chargingType.takeIf { on }).joinToString(" · "),
-                        listOfNotNull(s?.chargingRate?.takeIf { on }?.let { Fmt.speed(it) }, kw?.let { Fmt.aboutKw(it) }), dimmed = !on && s?.plugged != true,
+                    ListRow(
+                        Ic.plug, listOfNotNull(state, s?.chargingType.takeIf { on }).joinToString(" · "),
+                        value = s?.chargingRate?.takeIf { on }?.let { Fmt.speed(it) }, valueColor = p.green,
+                        chevron = false, dimmed = !on && s?.plugged != true,
                     )
                 }
                 row {
@@ -593,26 +591,6 @@ internal fun VehicleHeader(
 /** Distance to the service from which its bar is full. */
 private const val SERVICE_BAR_KM = 10_000.0
 
-/** State of the charge and, on the right, its speed and power: in one line, or one below the other when the state would be cut. */
-@Composable
-internal fun ChargingRow(title: String, values: List<String>, dimmed: Boolean) {
-    val measurer = rememberTextMeasurer()
-    val style = LocalTextStyle.current
-    val density = LocalDensity.current
-    BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val line = values.joinToString(" · ")
-        val fits = remember(title, line, maxWidth, density, style) {
-            fun px(text: String, sp: Int) = measurer.measure(text, style.copy(fontSize = sp.sp), maxLines = 1, softWrap = false).size.width
-            // Beside them: the icon with its gap and some room between the two texts.
-            px(title, 15) + px(line, 14) + with(density) { 46.dp.toPx() } <= constraints.maxWidth
-        }
-        ListRow(
-            Ic.plug, title, value = (if (fits) line else values.joinToString("\n")).ifEmpty { null }, valueColor = P.c.green, valueLines = values.size.coerceAtLeast(1),
-            chevron = false, dimmed = dimmed,
-        )
-    }
-}
-
 /** A time to read at a glance, with its name above. */
 @Composable
 private fun BigTime(label: String, time: String, color: Color, end: Boolean, modifier: Modifier) {
@@ -627,7 +605,7 @@ private fun BigTime(label: String, time: String, color: Color, end: Boolean, mod
  * level, outside temperature, state and the charge limit.
  */
 @Composable
-internal fun LevelBlock(s: VehicleStatus, limit: Int, kw: Double?) {
+private fun LevelBlock(s: VehicleStatus, limit: Int) {
     val p = P.c
     val state = stringResource(s.state().text)
     val temp = s.outsideTemp?.let { Fmt.n(it, 1) to "°C" }
@@ -637,12 +615,10 @@ internal fun LevelBlock(s: VehicleStatus, limit: Int, kw: Double?) {
         Spacer(Modifier.height(if (limit > 0) 5.dp else 10.dp))
         InfoRow(stringResource(R.string.battery), Fmt.n(s.soc), "%", color, temp, state, if (limit > 0) "$limit" else null)
         if (s.charging) {
-            // Breaks only between the values, never inside one.
             val line = buildList {
-                kw?.let { add(Fmt.aboutKw(it)) }
                 if (limit > 0) s.reachAt(limit)?.let { add(stringResource(R.string.limit_reached_at, limit, Fmt.time(it))) }
                 s.chargeDoneAt?.let { add(stringResource(R.string.full_at_short, Fmt.time(it))) }
-            }.joinToString("\u00a0· ") { it.replace(' ', '\u00a0') }
+            }.joinToString(" · ")
             if (line.isNotEmpty()) { Spacer(Modifier.height(4.dp)); Txt(line, size = 12, color = p.blue) }
         }
         Spacer(Modifier.height(12.dp))

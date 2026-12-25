@@ -453,7 +453,6 @@
     <string name="start_time">Start time</string>
     <string name="by_temperature">Consumption by temperature</string>
     <string name="temp_too_few">too few for an average</string>
-    <string name="by_temperature_few">Not enough trips yet. Each temperature range needs at least %1$d trips and %2$s.</string>
     <string name="by_temperature_hint">Average %1$s by outside temperature (°C), trips of %2$s or more.</string>
     <string name="all_time">All</string>
     <string name="fuel_kind">Fuel</string>
@@ -683,7 +682,6 @@
     <string name="map_nearby_retry">The map server is busy. Tap to try again.</string>
     <string name="map_no_position">Your car has not sent a position yet.</string>
     <string name="route_plan_title">Plan a route</string>
-    <string name="recent_dest">Recent</string>
     <string name="route_destination">Destination</string>
     <string name="route_search">City, address or place</string>
     <string name="route_no_results">Nothing found.</string>

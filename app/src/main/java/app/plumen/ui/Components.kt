@@ -433,20 +433,19 @@ fun RemoveButton(text: String, modifier: Modifier = Modifier, enabled: Boolean =
 
 /** Small header button (e.g. PDF / CSV), same border behaviour as [PButton]. */
 @Composable
-fun SmallButton(text: String, icon: ImageVector?, enabled: Boolean = true, modifier: Modifier = Modifier, side: Dp = 12.dp, onClick: () -> Unit) {
+fun SmallButton(text: String, icon: ImageVector?, enabled: Boolean = true, onClick: () -> Unit) {
     val p = P.c
     val interaction = remember { MutableInteractionSource() }
     val shape = RoundedCornerShape(10.dp)
     Row(
-        modifier
+        Modifier
             .heightIn(min = 36.dp)
             .plumenBorder(interaction, false, shape)
             .clip(shape)
             .background(p.surface)
             .clickable(interaction, null, enabled = enabled, role = Role.Button, onClick = onClick)
-            .padding(horizontal = side),
+            .padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.Center,
     ) {
         if (icon != null) {
             Icon(icon, null, tint = if (enabled) p.text else p.dim, modifier = Modifier.size(16.dp))
@@ -501,7 +500,7 @@ fun ListRow(
     /** Stands behind [sub] in its own colour. */
     subValue: Pair<String, Color>? = null, subColor: Color = P.c.dim,
     /** Title and icon in this colour, for something that removes. */
-    titleColor: Color? = null, valueLines: Int = 1, onClick: (() -> Unit)? = null,
+    titleColor: Color? = null, onClick: (() -> Unit)? = null,
 ) {
     val p = P.c
     Row(
@@ -526,7 +525,7 @@ fun ListRow(
                 Txt(subValue.first, size = 12, color = subValue.second, maxLines = 1)
             } else if (sub != null) Txt(sub, size = 12, color = subColor, maxLines = 3)
         }
-        if (value != null) Txt(value, size = 14, color = valueColor, maxLines = valueLines, align = if (valueLines > 1) androidx.compose.ui.text.style.TextAlign.End else null)
+        if (value != null) Txt(value, size = 14, color = valueColor, maxLines = 1)
         if (chevron && onClick != null) {
             Spacer(Modifier.width(6.dp))
             Icon(Ic.chevron, null, tint = p.dim, modifier = Modifier.size(18.dp))

@@ -341,8 +341,8 @@ object Stats {
     }
 
     /** From so many trips and kilometres on, their average says something; a single trip can be off by a third from whole battery percents alone. */
-    const val ENOUGH_TRIPS = 3
-    const val ENOUGH_KM = 25.0
+    private const val ENOUGH_TRIPS = 3
+    private const val ENOUGH_KM = 25.0
     fun tooFew(trips: Int, km: Double): Boolean = trips < ENOUGH_TRIPS || km < ENOUGH_KM
 
     /** Average consumption ([per100]) in a temperature band; [trips] as the user has them merged. */
@@ -356,7 +356,7 @@ object Stats {
     /**
      * Average consumption per outside-temperature band, from trips of at least 5 km since [from]
      * (null = all). kWh/100 km, or L/100 km when [fuel] is true. Null for a band without data; a band
-     * with few trips stays in, marked as [TempUse.thin], and is shown without its value.
+     * with few trips stays in, marked as [TempUse.thin].
      */
     fun byTemperature(groups: List<TripGroup>, from: Long?, fuel: Boolean): List<TempUse?> {
         val sel = groups.map { g -> g.trips.filter { it.distanceKm >= 5 && it.temp != null && (from == null || it.startTs >= from) && (if (fuel) it.fuelL != null else it.kwh != null) } }
@@ -368,12 +368,11 @@ object Stats {
         }
     }
 
-    /** The value of a full bar: the highest average, as [shown], that rests on enough trips. */
-    fun fullBar(bands: List<TempUse?>, shown: (Double) -> Double = { it }): Double =
-        bands.filterNotNull().filter { !it.thin }.maxOfOrNull { shown(it.per100) }?.takeIf { it > 0 } ?: 1.0
-
-    /** There are trips, but no band has enough of them for an average. */
-    fun noAverageYet(bands: List<TempUse?>): Boolean = bands.any { it != null } && bands.all { it == null || it.thin }
+    /** The value of a full bar: the highest average, as [shown], that rests on enough trips, or of all when none does. */
+    fun fullBar(bands: List<TempUse?>, shown: (Double) -> Double = { it }): Double {
+        val all = bands.filterNotNull()
+        return (all.filter { !it.thin }.ifEmpty { all }).maxOfOrNull { shown(it.per100) }?.takeIf { it > 0 } ?: 1.0
+    }
 
     /** The band with the lowest consumption, when at least two rest on enough trips. */
     fun bestBand(bands: List<TempUse?>): Int? {

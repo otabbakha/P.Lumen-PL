@@ -92,13 +92,6 @@ object ChargeCalc {
     }
 
     /**
-     * [averageKw] of the charge under way, as of the car's last level: the energy is only known up
-     * to then, and counting on to [now] would make the power sink until the next report.
-     */
-    fun runningKw(c: Charge?, s: VehicleStatus, now: Long): Double? =
-        if (c == null || !s.charging) null else averageKw(c, minOf(now, s.levelAt ?: now))
-
-    /**
      * Fits the time on the cable between the [trips] around it: it begins at the earliest at the end
      * of the trip before and ends at the latest at the start of the next one. When the car did not
      * move since the trip before, has the same level and never reported in between, it was plugged in

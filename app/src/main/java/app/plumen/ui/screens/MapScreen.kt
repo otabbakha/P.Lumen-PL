@@ -173,23 +173,6 @@ fun MapScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.flow
             runCatching { if (route == null) routeStore.clear() else routeStore.save(SavedRoute(route.at, settings.selectedVehicleId, route)) }
         }
     }
-    // The last destinations, below the empty search field of the planner. The demo neither shows nor keeps any.
-    val myPlaces by vm.places.collectAsStateWithLifecycle()
-    val recentStore = remember { RecentStore(ctx.applicationContext) }
-    var recent by remember { mutableStateOf<List<Found>?>(null) }
-    LaunchedEffect(Unit) {
-        val saved = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { recentStore.load() }
-        // A route planned while the file was read comes on top of it.
-        recent = recent.orEmpty().asReversed().fold(saved) { l, f -> RecentDest.add(l, f, myPlaces) }
-    }
-    LaunchedEffect(recent) {
-        val list = recent ?: return@LaunchedEffect
-        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { recentStore.save(list) } }
-    }
-    fun show(route: Planned) {
-        planned = route
-        if (!settings.demo) recent = RecentDest.add(recent.orEmpty(), route.dest, myPlaces)
-    }
     // A place chip: the place being planned, and destination/error to open the planner with.
     var quickBusy by remember { mutableStateOf<String?>(null) }
     var quickDest by remember { mutableStateOf<Found?>(null) }
@@ -230,7 +213,7 @@ fun MapScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.flow
             scope.launch {
                 val result = planTrip(lat, lon, d, planInput(vm, settings, s, 15, 80, own), electric, vm.useAt(on, own))
                 quickBusy = null
-                result.onSuccess(::show).onFailure {
+                result.onSuccess { planned = it }.onFailure {
                     quickDest = d
                     quickFailed = R.string.route_failed
                     planOpen = true
@@ -301,7 +284,7 @@ fun MapScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.flow
             modifier = Modifier.fillMaxSize(),
         )
 
-        val places = myPlaces
+        val places by vm.places.collectAsStateWithLifecycle()
         val names = places.associate { it.id to placeName(it) }
         Column(Modifier.align(Alignment.TopCenter).fillMaxWidth()) {
             // Search field floating at the top: opens the route planner.
@@ -429,13 +412,9 @@ fun MapScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.flow
     }
 
     if (planOpen) {
-        PlanSheet(
-            vm, electric, pure, ::withConditions, quickDest, quickFailed, shareQuery,
-            recent = if (settings.demo) emptyList() else RecentDest.shown(recent.orEmpty(), myPlaces), onRecent = { recent = it },
-            onDismiss = { planOpen = false; quickDest = null; quickFailed = null; shareQuery = null },
-        ) { result ->
+        PlanSheet(vm, electric, pure, ::withConditions, quickDest, quickFailed, shareQuery, onDismiss = { planOpen = false; quickDest = null; quickFailed = null; shareQuery = null }) { result ->
             planOpen = false; quickDest = null; quickFailed = null; shareQuery = null
-            show(result)
+            planned = result
         }
     }
     val pl = planned
@@ -707,7 +686,7 @@ private fun StopRow(i: Int, c: Charger, arrive: Double, depart: Double, minutes:
 @Composable
 private fun PlanSheet(
     vm: MainViewModel, electric: Boolean, pure: Boolean, withConditions: ((Boolean) -> Unit) -> Unit, initial: Found? = null, initialFailed: Int? = null, initialQuery: String? = null,
-    recent: List<Found>, onRecent: (List<Found>) -> Unit, onDismiss: () -> Unit, onPlanned: (Planned) -> Unit,
+    onDismiss: () -> Unit, onPlanned: (Planned) -> Unit,
 ) {
     val p = P.c
     val scope = rememberCoroutineScope()
@@ -732,9 +711,6 @@ private fun PlanSheet(
             near = s?.latitude?.let { la -> s.longitude?.let { lo -> la to lo } },
             shareHint = initialQuery != null && query == initialQuery,
         ) { f -> dest = f; query = f.name; failed = null }
-        if (query.isEmpty() && recent.isNotEmpty()) RecentList(
-            recent, onPick = { f -> dest = f; query = f.name; failed = null }, onRemove = { f -> onRecent(recent - f) }, onClear = { onRecent(emptyList()) },
-        )
         Spacer(Modifier.height(14.dp))
         SheetCard {
             row { SheetLine(stringResource(R.string.route_start), stringResource(R.string.route_current_location), icon = Ic.pin) }

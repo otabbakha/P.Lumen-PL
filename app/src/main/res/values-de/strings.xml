@@ -452,7 +452,6 @@
     <string name="start_time">Startzeit</string>
     <string name="by_temperature">Verbrauch nach Temperatur</string>
     <string name="temp_too_few">zu wenige Fahrten für einen Schnitt</string>
-    <string name="by_temperature_few">Noch zu wenige Fahrten. Jeder Temperaturbereich braucht mindestens %1$d Fahrten und %2$s.</string>
     <string name="by_temperature_hint">Ø %1$s nach Außentemperatur (°C), nur Fahrten ab %2$s.</string>
     <string name="all_time">Gesamt</string>
     <string name="fuel_kind">Kraftstoff</string>
@@ -682,7 +681,6 @@
     <string name="map_nearby_retry">Der Kartenserver ist ausgelastet. Tippe, um es erneut zu versuchen.</string>
     <string name="map_no_position">Dein Auto hat noch keine Position gesendet.</string>
     <string name="route_plan_title">Route planen</string>
-    <string name="recent_dest">Zuletzt</string>
     <string name="route_destination">Ziel</string>
     <string name="route_search">Ort, Adresse oder Ziel</string>
     <string name="route_no_results">Nichts gefunden.</string>
