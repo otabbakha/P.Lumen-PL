@@ -59,11 +59,12 @@ object Live {
             if (prev != null && (prev.plugged || prev.charging) && s.notifyCharging) {
                 val last = repo.db.charges().latest(repo.vehicleId)
                 if (last != null && last.kind == "charge" && last.endTs != null && (last.kwh ?: 0.0) > 0.2) {
+                    val pauses = repo.chargeCourse(last).pauses
                     Notifier.show(ctx, Notifier.CH_CHARGING, ID_LIVE + 1,
                         ctx.getString(R.string.notif_charge_done_title),
                         listOfNotNull(
                             "+" + Fmt.n(last.kwh, 1) + " kWh",
-                            app.plumen.domain.ChargeCalc.seconds(last, now)?.let { Fmt.duration(it) },
+                            app.plumen.domain.ChargeCalc.seconds(last, now, pauses)?.let { Fmt.approx(pauses > 0, Fmt.duration(it)) },
                             last.cost?.let { Fmt.money(it) },
                         ).joinToString(" · "))
                 }
@@ -78,7 +79,7 @@ object Live {
         val title = if (new.charging) ctx.getString(R.string.live_charging_title, name, soc) else ctx.getString(R.string.live_plugged_title, name, soc)
         val doneAt = new.reachAt(limit)
         val parts = listOfNotNull(
-            power(session, new, now)?.let { "Ø " + Fmt.n(it, 1) + " kW" },
+            power(session, new, now, session?.let { repo.chargeCourse(it).pauses } ?: 0)?.let { "Ø " + Fmt.n(it, 1) + " kW" },
             session?.kwh?.takeIf { it > 0.05 }?.let { "+" + Fmt.n(it, 1) + " kWh" },
             if (new.charging) doneAt?.let { ctx.getString(R.string.full_at_short, Fmt.time(it)) } else null,
             session?.cost?.takeIf { it > 0.01 }?.let { Fmt.money(it) },
@@ -107,8 +108,8 @@ object Live {
     }
 
     /** Average charging power of the running session (kWh added / hours). */
-    private fun power(c: Charge?, s: VehicleStatus, now: Long): Double? =
-        if (s.charging) app.plumen.domain.ChargeCalc.runningKw(c, s, now) else c?.let { app.plumen.domain.ChargeCalc.averageKw(it, now) }
+    private fun power(c: Charge?, s: VehicleStatus, now: Long, pauses: Long): Double? =
+        if (s.charging) app.plumen.domain.ChargeCalc.runningKw(c, s, now, pauses) else c?.let { app.plumen.domain.ChargeCalc.averageKw(it, now, pauses) }
 
     // ---------------- reminders ----------------
 

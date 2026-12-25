@@ -74,7 +74,7 @@ private suspend fun load(ctx: Context): WidgetData {
     val car = pics.getOrNull(st.imageIndex.coerceIn(0, (pics.size - 1).coerceAtLeast(0)))?.let { carBitmap(ctx, it) }
     // average charging power of the running session (kWh added / hours)
     val kw = if (s?.charging == true) runCatching {
-        repo.db.charges().running(repo.vehicleId)?.let { c -> ChargeCalc.runningKw(c, s, System.currentTimeMillis() / 1000) }
+        repo.db.charges().running(repo.vehicleId)?.let { c -> ChargeCalc.runningKw(c, s, System.currentTimeMillis() / 1000, repo.chargeCourse(c).pauses) }
     }.getOrNull() else null
     return WidgetData(
         name = repo.vehicle?.label ?: ctx.getString(R.string.app_name),

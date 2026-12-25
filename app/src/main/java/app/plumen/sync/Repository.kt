@@ -1510,9 +1510,17 @@ class Repository(
             if (t != null && v != null) t to v else null
         }
 
-    /** Whether the car said that it charges, at each reading of the last days during [c]. */
-    suspend fun chargingAt(c: app.plumen.db.Charge): Map<Long, Boolean> =
-        socLog(c.vehicleId).filter { it.ts >= c.startTs && it.ts <= (c.endTs ?: Long.MAX_VALUE) }.associate { it.ts to it.charging }
+    /** Sections and pauses of [c]; every place that shows its charging time or average power takes the pauses from here. */
+    suspend fun chargeCourse(c: app.plumen.db.Charge): app.plumen.domain.ChargeSections.Course {
+        if (c.kind != "charge") return app.plumen.domain.ChargeSections.Course()
+        val gain = (c.socEnd ?: 0.0) - (c.socStart ?: 0.0)
+        val capacity = c.batteryKwh?.takeIf { gain >= 5 }?.let { it / gain * 100 } ?: capacityKwh
+        // The energy of all sections adds up to that of the charge.
+        val energy = c.kwh ?: capacity?.let { it * gain / 100 }?.takeIf { it > 0 }
+        // What the car said about charging is only known for the last days.
+        val charging = socLog(c.vehicleId).associate { it.ts to it.charging }
+        return app.plumen.domain.ChargeSections.course(ChargeCalc.curve(chargeSamples(c), capacity, c.dc), charging, c.chargeStartTs, c.chargeEndTs, energy, c.dc == true)
+    }
 
     // ---------------- my places (Home, Work, own places; kv, so they are in the backup) ----------------
 

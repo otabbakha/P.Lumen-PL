@@ -1060,6 +1060,7 @@ S = {
 "charge_note_meter": ('Duration and average power count only the charging time. Costs come from the wallbox meter.', 'Dauer und Durchschnittsleistung zählen nur die Ladezeit. Die Kosten kommen vom Zähler der Wallbox.'),
 "charge_note_level": ('Without a meter, energy and cost are estimated from the battery level (≈).', 'Ohne Zähler sind Energie und Kosten aus dem Akkustand geschätzt (≈).'),
 "charge_worked_out": ("P.Lumen worked this out from the battery level.", "P.Lumen hat das aus dem Akkustand berechnet."),
+"charging_time": ("Charging time", "Ladezeit"),
 "charge_pause": ("Pause, about %1$s", "Pause, etwa %1$s"),
 "charge_sections": ("%1$d charging periods · about %2$s of pauses", "%1$d Ladeabschnitte · etwa %2$s Pause"),
 "charge_now": ("now", "jetzt"),

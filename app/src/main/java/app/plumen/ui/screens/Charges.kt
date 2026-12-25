@@ -56,8 +56,6 @@ fun ChargeSheet(shown: Charge, vm: app.plumen.ui.MainViewModel, onDismiss: () ->
     var c by remember(shown.id) { mutableStateOf(shown) }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     val charge = c.kind == "charge"
-    val samples by androidx.compose.runtime.produceState<List<Pair<Long, Double>>>(emptyList(), shown) { value = vm.repo.chargeSamples(shown) }
-    val charging by androidx.compose.runtime.produceState<Map<Long, Boolean>>(emptyMap(), shown) { value = vm.repo.chargingAt(shown) }
     var priceText by remember(shown.id) { mutableStateOf(c.pricePerKwh?.let { Fmt.n(it, 2) } ?: "") }
     // Where it was charged (plug-in position, seen from Home) and the price the app would use.
     val places by vm.places.collectAsStateWithLifecycle()
@@ -87,14 +85,8 @@ fun ChargeSheet(shown: Charge, vm: app.plumen.ui.MainViewModel, onDismiss: () ->
         Spacer(Modifier.height(12.dp))
         val status = vm.status.collectAsStateWithLifecycle().value
         val running = c.endTs == null && c.chargeEndTs == null && status?.charging == true
-        val gain = (c.socEnd ?: 0.0) - (c.socStart ?: 0.0)
-        val capacity = c.batteryKwh?.takeIf { gain >= 5 }?.let { it / gain * 100 } ?: vm.repo.capacityKwh
-        // The energy of all sections adds up to that of this charge.
-        val energy = c.kwh ?: capacity?.let { it * gain / 100 }?.takeIf { it > 0 }
-        val sections = remember(samples, charging, capacity, energy, c.dc, c.chargeStartTs, c.chargeEndTs) {
-            app.plumen.domain.ChargeSections.of(ChargeCalc.curve(samples, capacity, c.dc), charging, c.chargeStartTs, c.chargeEndTs, energy, c.dc == true)
-        }
-        ChargeValues(c, status, app.plumen.domain.ChargeSections.pauseSeconds(sections))
+        val course by androidx.compose.runtime.produceState(app.plumen.domain.ChargeSections.Course(), c, status) { value = vm.repo.chargeCourse(c) }
+        ChargeValues(c, status, course.pauses)
         val note = when {
             c.provisional -> R.string.charge_note_provisional
             c.source == ChargeCalc.EVCC -> R.string.charge_note_meter
@@ -103,9 +95,8 @@ fun ChargeSheet(shown: Charge, vm: app.plumen.ui.MainViewModel, onDismiss: () ->
         }
         if (note != null) Txt(stringResource(note), size = 12, color = p.dim, modifier = Modifier.padding(top = 10.dp, start = 4.dp))
         Spacer(Modifier.height(12.dp))
-        if (sections.isNotEmpty()) {
-            val steps = remember(sections, c.dc) { if (c.dc == true) app.plumen.domain.ChargeSections.steps(sections, energy) else emptyList() }
-            ChargeBar(sections, steps, running, settings.chargeLimit.takeIf { it > 0 })
+        if (course.sections.isNotEmpty()) {
+            ChargeBar(course.sections, course.steps, running, settings.chargeLimit.takeIf { it > 0 })
             Spacer(Modifier.height(12.dp))
         }
         app.plumen.ui.Segmented(listOf(false to stringResource(R.string.charge_ac), true to stringResource(R.string.charge_dc)), c.dc == true) { v ->
@@ -170,10 +161,11 @@ private fun ChargeValues(c: Charge, s: app.plumen.domain.VehicleStatus?, pauses:
     val parts = remember(c.priceParts) { ChargeCalc.decode(c.priceParts) }
     var open by remember(c.id) { mutableStateOf(false) }
     SheetCard {
-        ChargeCalc.seconds(c, now)?.minus(pauses)?.takeIf { it > 0 }?.let { sec -> row { SheetLine(stringResource(R.string.duration), Fmt.duration(sec), icon = Ic.clock) } }
+        // Pauses are only known roughly, because the app looks at the car now and then.
+        ChargeCalc.seconds(c, now, pauses)?.let { sec -> row { SheetLine(stringResource(if (pauses > 0) R.string.charging_time else R.string.duration), Fmt.approx(pauses > 0, Fmt.duration(sec)), icon = Ic.clock) } }
         // While it charges the same value as on Home.
         val running = s?.takeIf { c.endTs == null && it.charging }
-        (if (running != null) ChargeCalc.runningKw(c, running, now)?.let(Fmt::aboutKw) else ChargeCalc.averageKw(c, now, pauses)?.let { Fmt.n(it, 1) + " kW" })
+        (if (running != null) ChargeCalc.runningKw(c, running, now, pauses)?.let(Fmt::aboutKw) else ChargeCalc.averageKw(c, now, pauses)?.let { Fmt.approx(pauses > 0, Fmt.n(it, 1) + " kW") })
             ?.let { kw -> row { SheetLine(stringResource(R.string.avg_power), kw, icon = Ic.gauge) } }
         // Without its session, the meter may only know a part of the charge.
         c.meterKwh?.takeIf { c.source == ChargeCalc.EVCC }?.let { v -> row { SheetLine(stringResource(R.string.charge_from_wallbox), Fmt.kwh(v), icon = Ic.plug) } }

@@ -78,4 +78,31 @@ class ChargeSectionsTest {
         assertTrue(ChargeSections.steps(of(s(0 to 20, 5 to 30, 10 to 40, 16 to 50), dc = true), 15.0).isEmpty())
         assertEquals(100, ChargeSections.top(72.0)); assertEquals(350, ChargeSections.top(320.0))
     }
+
+    private fun charge(kwh: Double, end: Int?) = app.plumen.db.Charge(vehicleId = "v", startTs = at(0), endTs = end?.let(::at), kwh = kwh, chargeStartTs = at(0), chargeEndTs = end?.let(::at), source = ChargeCalc.LEVEL)
+    private fun course(samples: List<Pair<Long, Double>>, charging: Map<Long, Boolean> = emptyMap(), end: Int?) = ChargeSections.course(samples, charging, at(0), end?.let(::at), 13.6, false)
+
+    @Test fun pausesDoNotCountForTimeAndPower() {
+        // 52 min, a pause of 1 h 20 min, 60 min.
+        val c = charge(13.6, 192)
+        val withPause = course(s(0 to 46, 26 to 53, 52 to 61, 132 to 61, 162 to 70, 192 to 78), end = 192)
+        assertEquals(80 * 60L, withPause.pauses)
+        assertEquals(112 * 60L, ChargeCalc.seconds(c, at(192), withPause.pauses))
+        assertEquals(7.29, ChargeCalc.averageKw(c, at(192), withPause.pauses)!!, 0.01)
+        assertEquals(13.6, withPause.sections.sumOf { it.kw!! * it.seconds / 3600 }, 1e-9)
+        // Without a pause, with a short one, and without readings everything stays as it was.
+        for (same in listOf(s(0 to 46, 64 to 56, 128 to 67, 192 to 78), s(0 to 46, 90 to 60, 105 to 60, 192 to 78), emptyList()))
+            assertEquals(4.25, ChargeCalc.averageKw(c, at(192), course(same, end = 192).pauses)!!, 0.01)
+    }
+
+    @Test fun aPauseAtTheEndDoesNotCountEither() {
+        // Finished: the charge itself ends before it.
+        assertEquals(0L, course(s(0 to 46, 30 to 55, 60 to 64, 120 to 64), end = 60).pauses)
+        // Still on the cable, went on at 150, and the level has not risen yet.
+        val samples = s(0 to 46, 30 to 55, 60 to 64, 90 to 64, 150 to 64, 155 to 64)
+        val says = mapOf(at(0) to true, at(30) to true, at(60) to false, at(90) to false, at(150) to true, at(155) to true)
+        val running = course(samples, says, end = null)
+        assertEquals(1, running.sections.size); assertEquals(90 * 60L, running.pauses)
+        assertEquals(13.6 / 65 * 60, ChargeCalc.averageKw(charge(13.6, null), at(155), running.pauses)!!, 1e-9)
+    }
 }

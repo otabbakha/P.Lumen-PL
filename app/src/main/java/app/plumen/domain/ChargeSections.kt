@@ -21,6 +21,12 @@ object ChargeSections {
         val gain get() = levelTo - levelFrom
     }
 
+    /** A whole charge; [openPause] are the seconds of a pause after the last section, while it is still on the cable. */
+    data class Course(val sections: List<Section> = emptyList(), val openPause: Long = 0, val steps: List<Step> = emptyList()) {
+        /** All pauses together (seconds). They do not count for the charging time and the average power. */
+        val pauses get() = pauseSeconds(sections) + openPause
+    }
+
     /** One piece of the line for fast charging: the mean power between two levels. */
     data class Step(val levelFrom: Double, val levelTo: Double, val kw: Double)
 
@@ -70,7 +76,22 @@ object ChargeSections {
         }
     }
 
-    /** All pauses together. */
+    /** [of] with everything that belongs to it. Without readings there are no sections and no pauses. */
+    fun course(samples: List<Pair<Long, Double>>, charging: Map<Long, Boolean>, start: Long?, end: Long?, kwh: Double?, dc: Boolean): Course {
+        val sections = of(samples, charging, start, end, kwh, dc)
+        if (sections.isEmpty()) return Course()
+        return Course(sections, if (end == null) openPause(samples, charging, sections.last().to) else 0, if (dc) steps(sections, kwh) else emptyList())
+    }
+
+    /** The car stopped after the last rise, or went on just now and the level has not risen again yet. */
+    private fun openPause(samples: List<Pair<Long, Double>>, charging: Map<Long, Boolean>, last: Long): Long {
+        val after = samples.map { it.first }.filter { it >= last }.sorted()
+        val stopped = after.firstOrNull { charging[it] == false } ?: return 0
+        val idle = after.last { charging[it] == false }
+        return ((after.firstOrNull { it > idle } ?: idle) - stopped).takeIf { it >= PAUSE_SEC } ?: 0
+    }
+
+    /** Pauses between [sections]. */
     fun pauseSeconds(sections: List<Section>): Long = sections.zipWithNext { a, b -> b.from - a.to }.sum()
 
     /** For the line of a fast charge: pieces of at least 3 %. Fewer than four say too little for a line. */
