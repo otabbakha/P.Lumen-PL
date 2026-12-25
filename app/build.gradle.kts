@@ -51,9 +51,10 @@ android {
     buildTypes {
         release {
             signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
-            // No R8: the code is open source, and builds are faster without shrinking.
-            isMinifyEnabled = false
-            isShrinkResources = false
+            // R8 leaves out what the app does not use. Names stay readable, see proguard-rules.pro.
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
         // For Google Play (./gradlew bundlePlay -Pplay=true): the same app without its own updates. Android Auto only
         // shows apps of this kind when Google Play installed them, and an update from elsewhere would undo that.

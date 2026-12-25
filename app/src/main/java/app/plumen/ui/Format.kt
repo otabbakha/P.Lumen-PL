@@ -104,7 +104,7 @@ object Fmt {
         return when {
             sec < 3600 -> text(sec / 60, "minute")
             sec < 86400 -> text(sec / 3600, "hour")
-            sec < 7 * 86400 -> (day(now).toEpochDay() - day(ts).toEpochDay()).let { if (it == 1L) "Yesterday" else text(it, "day") }
+            sec < 7 * 86400 -> (day(now).toEpochDay() - day(ts).toEpochDay()).coerceAtLeast(1).let { if (it == 1L) "Yesterday" else text(it, "day") }
             else -> date(day(ts))
         }
     }
