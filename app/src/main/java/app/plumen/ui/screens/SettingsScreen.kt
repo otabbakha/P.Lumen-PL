@@ -594,7 +594,7 @@ private fun RemoteSection(vm: MainViewModel, account: @Composable () -> Unit) {
     val locked = used && !setup.busy && setup.phase != SetupPhase.WORKS
     val st by vm.settings.collectAsStateWithLifecycle()
     val missing by vm.repo.missing.collectAsStateWithLifecycle()
-    val hidden = MainViewModel.hidden(st, missing)
+    val hidden = app.plumen.domain.HiddenFunctions.hidden(st, missing)
     var hiddenOpen by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     Spacer(Modifier.height(16.dp))
     SectionLabel(stringResource(R.string.more))
@@ -645,9 +645,11 @@ private fun RemoteSection(vm: MainViewModel, account: @Composable () -> Unit) {
                 Spacer(Modifier.height(4.dp))
             }
         }
+        // What was brought back stays in the list, so that it can be hidden again.
+        val back = app.plumen.domain.HiddenFunctions.shownAgain(st, missing)
         val rows = listOf(
-            Triple(Ic.horn, R.string.horn_lights, hidden intersect MainViewModel.HORN_LIGHTS),
-            Triple(Ic.lock, R.string.door_locks, hidden - MainViewModel.HORN_LIGHTS),
+            Triple(Ic.horn, R.string.horn_lights, (hidden + back) intersect MainViewModel.HORN_LIGHTS),
+            Triple(Ic.lock, R.string.door_locks, (hidden + back) - MainViewModel.HORN_LIGHTS),
         ).filter { it.third.isNotEmpty() }
         if (login == LoginState.OK && rows.isNotEmpty()) {
             Spacer(Modifier.height(10.dp))
@@ -655,10 +657,11 @@ private fun RemoteSection(vm: MainViewModel, account: @Composable () -> Unit) {
             Unfold(hiddenOpen) {
                 Spacer(Modifier.height(10.dp))
                 rows.forEach { (icon, title, keys) ->
-                    ListRow(icon, stringResource(title), sub = stringResource(if (st.unsupported.none { it in keys }) R.string.hidden_missing else R.string.hidden_refused), chevron = false)
+                    ListRow(icon, stringResource(title), sub = stringResource(if ((st.unsupported + st.unsupportedBefore).none { it in keys }) R.string.hidden_missing else R.string.hidden_refused), chevron = false)
                 }
                 Spacer(Modifier.height(8.dp))
-                PButton(stringResource(R.string.show_hidden_functions), Modifier.fillMaxWidth()) { vm.showHidden() }
+                if (back.isEmpty()) PButton(stringResource(R.string.show_hidden_functions), Modifier.fillMaxWidth()) { vm.showHidden() }
+                else PButton(stringResource(R.string.hide_again), Modifier.fillMaxWidth()) { vm.hideAgain() }
             }
         }
     }

@@ -74,6 +74,7 @@
     <string name="service_next">Prochain entretien dans</string>
     <string name="service_overdue">Entretien dépassé de</string>
     <string name="service_or">ou dans %1$s, selon la première échéance</string>
+    <string name="service_unknown">Votre voiture n\'indique pas la date du prochain entretien.</string>
     <string name="service_also">Également</string>
     <string name="day_one">1 jour</string>
     <string name="days_in">%1$d jours</string>
@@ -401,6 +402,7 @@
     <string name="logo_fetch">Récupérer le logo de votre marque</string>
     <string name="logo_own">Choisir votre propre image</string>
     <string name="est_from_battery">Calculé à partir du niveau de batterie</string>
+    <string name="hide_again">Masquer à nouveau</string>
     <string name="show_hidden_functions">Réafficher les fonctions masquées</string>
     <string name="delete_program">Supprimer le programme</string>
     <string name="add_program">Ajouter un programme</string>

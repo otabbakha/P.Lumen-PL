@@ -74,6 +74,7 @@
     <string name="service_next">Nächste Wartung in</string>
     <string name="service_overdue">Wartung überfällig um</string>
     <string name="service_or">oder in %1$s, je nachdem, was zuerst kommt</string>
+    <string name="service_unknown">Dein Auto meldet nicht, wann die nächste Wartung fällig ist.</string>
     <string name="service_also">Außerdem</string>
     <string name="day_one">1 Tag</string>
     <string name="days_in">%1$d Tagen</string>
@@ -401,6 +402,7 @@
     <string name="logo_fetch">Logo deiner Marke laden</string>
     <string name="logo_own">Eigenes Bild wählen</string>
     <string name="est_from_battery">Aus dem Akkustand berechnet</string>
+    <string name="hide_again">Wieder ausblenden</string>
     <string name="show_hidden_functions">Ausgeblendete Funktionen wieder anzeigen</string>
     <string name="delete_program">Programm löschen</string>
     <string name="add_program">Programm hinzufügen</string>

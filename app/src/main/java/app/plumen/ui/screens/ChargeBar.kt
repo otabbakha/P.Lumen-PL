@@ -58,17 +58,19 @@ import kotlin.math.max
  * instead, because its power really sinks. [limit] only while the car [running] still charges.
  */
 @Composable
-internal fun ChargeBar(sections: List<ChargeSections.Section>, steps: List<ChargeSections.Step>, running: Boolean, limit: Int?) {
+internal fun ChargeBar(course: ChargeSections.Course, running: Boolean, limit: Int?) {
     val p = P.c
+    val sections = course.sections; val steps = course.steps
+    val resumed = course.resumed.takeIf { running }
     app.plumen.ui.Card(padding = 14.dp) {
         if (steps.isNotEmpty()) PowerLine(steps)
         else {
-            Bar(sections, running, limit?.takeIf { running && it > sections.last().levelTo && it < 100 })
+            Bar(sections, running && resumed == null, limit?.takeIf { running && it > sections.last().levelTo && it < 100 })
             Spacer(Modifier.height(10.dp))
             if (sections.size >= 5) {
-                val pauses = ChargeSections.pauseSeconds(sections)
+                val pauses = course.pauses
                 Txt(stringResource(R.string.charge_sections, sections.size, Fmt.about(pauses, if (pauses >= 3600) 30 else 5)), size = 13, weight = FontWeight.SemiBold)
-            } else SectionList(sections, running)
+            } else SectionList(sections, running, resumed)
         }
         Spacer(Modifier.height(10.dp))
         Txt(stringResource(R.string.charge_worked_out), size = 12, color = p.dim)
@@ -80,10 +82,11 @@ private fun clock(ts: Long) = Fmt.time(ts).replace(' ', '\u00a0')
 private fun percent(v: Double) = Fmt.n(v) + "\u00a0%"
 
 @Composable
-private fun SectionList(sections: List<ChargeSections.Section>, running: Boolean) {
+private fun SectionList(sections: List<ChargeSections.Section>, running: Boolean, resumed: Long?) {
     val p = P.c
     val now = stringResource(R.string.charge_now)
-    val times = sections.mapIndexed { i, s -> clock(s.from) + " – " + if (running && i == sections.lastIndex) now else clock(s.to) }
+    val times = sections.mapIndexed { i, s -> clock(s.from) + " – " + if (running && resumed == null && i == sections.lastIndex) now else clock(s.to) } +
+        listOfNotNull(resumed?.let { clock(it) + " – " + now })
     // With one section the level stands right above.
     val levels = sections.map { if (sections.size > 1) Fmt.n(it.levelFrom) + " → " + percent(it.levelTo) else null }
     val powers = sections.map { s -> s.kw?.let(Fmt::aboutKw) }
@@ -98,24 +101,24 @@ private fun SectionList(sections: List<ChargeSections.Section>, running: Boolean
         // Where it is too narrow for all three, the levels stand below the times.
         val below = 18.dp + time + 14.dp + level + 10.dp + widest(powers, FontWeight.Normal) > maxWidth
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            sections.forEachIndexed { i, s ->
+            times.forEachIndexed { i, text ->
                 if (i > 0) Row(verticalAlignment = Alignment.CenterVertically) {
                     Canvas(Modifier.width(8.dp).height(14.dp)) { dashes(p.muted, Offset(size.width / 2, 0f), Offset(size.width / 2, size.height)) }
                     Spacer(Modifier.width(10.dp))
-                    Txt(stringResource(R.string.charge_pause, Fmt.about(s.from - sections[i - 1].to, 5)), size = 13, color = p.muted)
+                    Txt(stringResource(R.string.charge_pause, Fmt.about((sections.getOrNull(i)?.from ?: resumed!!) - sections[i - 1].to, 5)), size = 13, color = p.muted)
                 }
                 Column(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Canvas(Modifier.size(8.dp)) { drawCircle(p.green) }
                         Spacer(Modifier.width(10.dp))
-                        Txt(times[i], size = 13, weight = FontWeight.SemiBold, modifier = if (below) Modifier.weight(1f) else Modifier.width(time))
+                        Txt(text, size = 13, weight = FontWeight.SemiBold, modifier = if (below) Modifier.weight(1f) else Modifier.width(time))
                         if (!below) {
                             Spacer(Modifier.width(14.dp))
-                            Txt(levels[i].orEmpty(), size = 13, color = p.muted, modifier = Modifier.weight(1f), maxLines = 1)
+                            Txt(levels.getOrNull(i).orEmpty(), size = 13, color = p.muted, modifier = Modifier.weight(1f), maxLines = 1)
                         }
-                        powers[i]?.let { Spacer(Modifier.width(8.dp)); Txt(it, size = 13, maxLines = 1) }
+                        powers.getOrNull(i)?.let { Spacer(Modifier.width(8.dp)); Txt(it, size = 13, maxLines = 1) }
                     }
-                    if (below) levels[i]?.let { Txt(it, size = 13, color = p.muted, modifier = Modifier.padding(start = 18.dp)) }
+                    if (below) levels.getOrNull(i)?.let { Txt(it, size = 13, color = p.muted, modifier = Modifier.padding(start = 18.dp)) }
                 }
             }
         }

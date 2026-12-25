@@ -9,8 +9,8 @@ class ChargeSectionsTest {
     private val t0 = 1_700_000_000L
     private fun at(min: Int) = t0 + min * 60L
     private fun s(vararg p: Pair<Int, Int>) = p.map { at(it.first) to it.second.toDouble() }
-    private fun of(samples: List<Pair<Long, Double>>, charging: Map<Long, Boolean> = emptyMap(), start: Int? = null, end: Int? = null, kwh: Double? = 10.0, dc: Boolean = false) =
-        ChargeSections.of(samples, charging, start?.let(::at), end?.let(::at), kwh, dc)
+    private fun of(samples: List<Pair<Long, Double>>, charging: Map<Long, Boolean> = emptyMap(), start: Int? = null, end: Int? = null, kwh: Double? = 10.0, dc: Boolean = false, running: Boolean = false) =
+        ChargeSections.of(samples, charging, start?.let(::at), end?.let(::at), kwh, dc, running)
     private fun levels(l: List<ChargeSections.Section>) = l.map { it.levelFrom.toInt() to it.levelTo.toInt() }
 
     @Test fun oneSectionHasTheMeanPowerOfTheCharge() {
@@ -60,10 +60,26 @@ class ChargeSectionsTest {
         assertEquals(emptyList<ChargeSections.Section>(), of(s(0 to 40), start = 0, end = 60))
     }
 
-    @Test fun whileChargingItEndsAtTheLastLevel() {
-        val l = of(s(0 to 12, 30 to 17, 60 to 22), start = 0, kwh = 4.0)
-        assertEquals(at(60), l.single().to); assertEquals(4.0, l.single().kw!!, 1e-9)
-        assertEquals(12.0, l.single().levelFrom, 0.0)
+    @Test fun whileChargingItCountsUpToTheLastReading() {
+        // One more percent takes a while: the same power as "Average power".
+        val c = course(s(0 to 12, 30 to 17, 60 to 22, 72 to 22), end = null)
+        val one = c.sections.single()
+        assertEquals(at(72), one.to); assertEquals(12.0, one.levelFrom, 0.0)
+        assertEquals(ChargeCalc.averageKw(charge(13.6, null), at(72), c.pauses)!!, one.kw!!, 1e-9)
+    }
+
+    @Test fun aLevelThatStandsStillAtTheEndIsStillCharging() {
+        val c = ChargeSections.course(s(0 to 90, 60 to 100, 100 to 100), emptyMap(), at(0), at(100), 5.0, false)
+        assertEquals(at(100), c.sections.single().to); assertEquals(3.0, c.sections.single().kw!!, 1e-9)
+        assertEquals(3.0, ChargeCalc.averageKw(charge(5.0, 100), at(100), c.pauses)!!, 1e-9)
+    }
+
+    @Test fun whatTheCarSaidIsKeptWithTheCharge() {
+        val said = mapOf(at(60) to false, at(155) to true)
+        assertEquals(said, ChargeSections.decode(ChargeSections.encode(said)))
+        assertEquals(emptyMap<Long, Boolean>(), ChargeSections.decode(null)); assertEquals(emptyMap<Long, Boolean>(), ChargeSections.decode(""))
+        val coarse = s(0 to 40, 30 to 45, 60 to 50, 155 to 55, 185 to 60)
+        assertEquals(of(coarse, said), of(coarse, ChargeSections.decode(ChargeSections.encode(said))))
     }
 
     @Test fun aLowerLevelInBetweenChangesNothing() {
@@ -80,7 +96,7 @@ class ChargeSectionsTest {
     }
 
     private fun charge(kwh: Double, end: Int?) = app.plumen.db.Charge(vehicleId = "v", startTs = at(0), endTs = end?.let(::at), kwh = kwh, chargeStartTs = at(0), chargeEndTs = end?.let(::at), source = ChargeCalc.LEVEL)
-    private fun course(samples: List<Pair<Long, Double>>, charging: Map<Long, Boolean> = emptyMap(), end: Int?) = ChargeSections.course(samples, charging, at(0), end?.let(::at), 13.6, false)
+    private fun course(samples: List<Pair<Long, Double>>, charging: Map<Long, Boolean> = emptyMap(), end: Int?) = ChargeSections.course(samples, charging, at(0), end?.let(::at), 13.6, false, running = end == null)
 
     @Test fun pausesDoNotCountForTimeAndPower() {
         // 52 min, a pause of 1 h 20 min, 60 min.
@@ -103,6 +119,8 @@ class ChargeSectionsTest {
         val says = mapOf(at(0) to true, at(30) to true, at(60) to false, at(90) to false, at(150) to true, at(155) to true)
         val running = course(samples, says, end = null)
         assertEquals(1, running.sections.size); assertEquals(90 * 60L, running.pauses)
+        assertEquals(at(60), running.sections[0].to); assertEquals(at(150), running.resumed)
+        assertNull(course(samples, emptyMap(), end = null).resumed)
         assertEquals(13.6 / 65 * 60, ChargeCalc.averageKw(charge(13.6, null), at(155), running.pauses)!!, 1e-9)
     }
 }

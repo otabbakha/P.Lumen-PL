@@ -21,8 +21,13 @@ object ChargeSections {
         val gain get() = levelTo - levelFrom
     }
 
-    /** A whole charge; [openPause] are the seconds of a pause after the last section, while it is still on the cable. */
+    /**
+     * A whole charge. [openPause] are the seconds of a pause after the last section of a charge that
+     * went on just now, so that the level has not risen again yet.
+     */
     data class Course(val sections: List<Section> = emptyList(), val openPause: Long = 0, val steps: List<Step> = emptyList()) {
+        /** When it went on after [openPause]. */
+        val resumed get() = if (openPause > 0) sections.last().to + openPause else null
         /** All pauses together (seconds). They do not count for the charging time and the average power. */
         val pauses get() = pauseSeconds(sections) + openPause
     }
@@ -33,10 +38,10 @@ object ChargeSections {
     /**
      * [samples] are the readings during the charge and [charging] what the car said at them, as far
      * as that is still known. Only the time from [start] to [end] counts, not the one on the cable
-     * before and after. The [kwh] of the whole charge are shared out by the rise of the level, so
+     * before and after. A [running] charge counts up to its last reading. The [kwh] of the whole charge are shared out by the rise of the level, so
      * that all sections together have the mean power of the charge.
      */
-    fun of(samples: List<Pair<Long, Double>>, charging: Map<Long, Boolean>, start: Long?, end: Long?, kwh: Double?, dc: Boolean): List<Section> {
+    fun of(samples: List<Pair<Long, Double>>, charging: Map<Long, Boolean>, start: Long?, end: Long?, kwh: Double?, dc: Boolean, running: Boolean = false): List<Section> {
         val p = points(samples, start, end)
         val rises = (1..p.lastIndex).filter { p[it].second > p[it - 1].second }
         if (rises.isEmpty()) return emptyList()
@@ -67,8 +72,8 @@ object ChargeSections {
             val before = pauses.getOrNull(i - 1); val after = pauses.getOrNull(i)
             val first = before?.next ?: rises.first(); val last = after?.last ?: rises.last()
             val from = before?.to ?: start ?: p[first - 1].first
-            // The level may stand still for a while at the end, that is still charging.
-            val to = after?.from ?: end?.takeIf { it - p[last].first < pauseSec } ?: p[last].first
+            // The level may stand still at the end (100 %, or one more percent takes a while): that is still charging.
+            val to = after?.from ?: end ?: if (running) openPause(p, charging, last)?.first ?: p.last().first else p[last].first
             val gain = p[last].second - p[first - 1].second
             val kw = if (kwh == null || gain < (if (dc) MIN_GAIN_DC else MIN_GAIN) || to - from < MIN_SEC) null
             else (kwh * gain / total * 3600 / (to - from)).takeIf { it in 0.5..350.0 }
@@ -77,18 +82,19 @@ object ChargeSections {
     }
 
     /** [of] with everything that belongs to it. Without readings there are no sections and no pauses. */
-    fun course(samples: List<Pair<Long, Double>>, charging: Map<Long, Boolean>, start: Long?, end: Long?, kwh: Double?, dc: Boolean): Course {
-        val sections = of(samples, charging, start, end, kwh, dc)
+    fun course(samples: List<Pair<Long, Double>>, charging: Map<Long, Boolean>, start: Long?, end: Long?, kwh: Double?, dc: Boolean, running: Boolean = false): Course {
+        val sections = of(samples, charging, start, end, kwh, dc, running)
         if (sections.isEmpty()) return Course()
-        return Course(sections, if (end == null) openPause(samples, charging, sections.last().to) else 0, if (dc) steps(sections, kwh) else emptyList())
+        val p = points(samples, start, end)
+        val open = if (running && end == null) openPause(p, charging, p.indexOfLast { it.second < p.last().second } + 1) else null
+        return Course(sections, open?.let { it.last - it.first } ?: 0, if (dc) steps(sections, kwh) else emptyList())
     }
 
-    /** The car stopped after the last rise, or went on just now and the level has not risen again yet. */
-    private fun openPause(samples: List<Pair<Long, Double>>, charging: Map<Long, Boolean>, last: Long): Long {
-        val after = samples.map { it.first }.filter { it >= last }.sorted()
-        val stopped = after.firstOrNull { charging[it] == false } ?: return 0
-        val idle = after.last { charging[it] == false }
-        return ((after.firstOrNull { it > idle } ?: idle) - stopped).takeIf { it >= PAUSE_SEC } ?: 0
+    /** From when to when the car stopped after the [last] rise, before it went on without a new rise so far. */
+    private fun openPause(p: List<Pair<Long, Double>>, charging: Map<Long, Boolean>, last: Int): LongRange? {
+        val idle = (last..p.lastIndex).filter { charging[p[it].first] == false }.ifEmpty { return null }
+        val from = p[idle.first()].first; val to = p[min(idle.last() + 1, p.lastIndex)].first
+        return (from..to).takeIf { to - from >= PAUSE_SEC }
     }
 
     /** Pauses between [sections]. */
@@ -105,6 +111,12 @@ object ChargeSections {
             cuts.zipWithNext { a, b -> Step(a.second, b.second, (b.second - a.second) * perPercent * 3600 / (b.first - a.first).coerceAtLeast(1)) }
         }.takeIf { it.size >= 4 && it.all { s -> s.kw <= 350 } }.orEmpty()
     }
+
+    /** What the car said at each reading, "ts:1;ts:0". */
+    fun encode(charging: Map<Long, Boolean>): String = charging.toSortedMap().entries.joinToString(";") { "${it.key}:${if (it.value) 1 else 0}" }
+    fun decode(text: String?): Map<Long, Boolean> = text.orEmpty().split(';').mapNotNull {
+        (it.substringBefore(':').toLongOrNull() ?: return@mapNotNull null) to (it.substringAfter(':', "") == "1")
+    }.toMap()
 
     /** A round top for the axis (kW). */
     fun top(kw: Double): Int = listOf(10, 25, 50, 100, 150, 200, 250, 300).firstOrNull { it >= kw } ?: 350

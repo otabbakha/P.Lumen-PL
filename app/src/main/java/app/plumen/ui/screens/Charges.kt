@@ -96,7 +96,7 @@ fun ChargeSheet(shown: Charge, vm: app.plumen.ui.MainViewModel, onDismiss: () ->
         if (note != null) Txt(stringResource(note), size = 12, color = p.dim, modifier = Modifier.padding(top = 10.dp, start = 4.dp))
         Spacer(Modifier.height(12.dp))
         if (course.sections.isNotEmpty()) {
-            ChargeBar(course.sections, course.steps, running, settings.chargeLimit.takeIf { it > 0 })
+            ChargeBar(course, running, settings.chargeLimit.takeIf { it > 0 })
             Spacer(Modifier.height(12.dp))
         }
         app.plumen.ui.Segmented(listOf(false to stringResource(R.string.charge_ac), true to stringResource(R.string.charge_dc)), c.dc == true) { v ->
