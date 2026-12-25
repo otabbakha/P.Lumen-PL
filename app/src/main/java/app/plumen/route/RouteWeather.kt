@@ -171,10 +171,11 @@ object RouteWeather {
     fun check(trips: List<Trip>): List<String> {
         val measured = trips.filter(Stats::measured)
         return measured.filter { it.distanceKm >= CHECK_KM }.sortedByDescending { it.startTs }.take(CHECK_TRIPS).map { t ->
-            val flat = Stats.consumptionAt(measured, t.temp, t.startTs)?.let { it * t.distanceKm / 100 }
+            val known = Stats.consumptionFrom(measured, t.temp, t.startTs)
+            val flat = known?.let { (use, _) -> use * t.distanceKm / 100 }
             val hill = t.altDiff?.let { it * if (it > 0) UP else DOWN }
             fun n(v: Double?, digits: Int) = v?.let { String.format(Locale.ROOT, "%.${digits}f", it) } ?: "–"
-            "${n(t.distanceKm, 1)} km · ${n(t.temp, 0)} °C · ${n(t.altDiff, 0)} m · measured ${n(t.kwh, 2)} kWh · expected ${n(flat, 2)} kWh, with height ${n(if (flat != null && hill != null) flat + hill else null, 2)} kWh"
+            "${n(t.distanceKm, 1)} km · ${n(t.temp, 0)} °C · ${n(t.altDiff, 0)} m · measured ${n(t.kwh, 2)} kWh · expected ${n(flat, 2)} kWh, with height ${n(if (flat != null && hill != null) flat + hill else null, 2)} kWh · from ${n(known?.second, 0)} km of earlier trips"
         }
     }
 
