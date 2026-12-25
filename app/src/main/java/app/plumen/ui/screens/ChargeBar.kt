@@ -75,13 +75,15 @@ internal fun ChargeBar(sections: List<ChargeSections.Section>, steps: List<Charg
     }
 }
 
+/** "12:05 AM" stays in one line. */
+private fun clock(ts: Long) = Fmt.time(ts).replace(' ', '\u00a0')
 private fun percent(v: Double) = Fmt.n(v) + "\u00a0%"
 
 @Composable
 private fun SectionList(sections: List<ChargeSections.Section>, running: Boolean) {
     val p = P.c
     val now = stringResource(R.string.charge_now)
-    val times = sections.mapIndexed { i, s -> Fmt.time(s.from) + " – " + if (running && i == sections.lastIndex) now else Fmt.time(s.to) }
+    val times = sections.mapIndexed { i, s -> clock(s.from) + " – " + if (running && i == sections.lastIndex) now else clock(s.to) }
     // With one section the level stands right above.
     val levels = sections.map { if (sections.size > 1) Fmt.n(it.levelFrom) + " → " + percent(it.levelTo) else null }
     val powers = sections.map { s -> s.kw?.let(Fmt::aboutKw) }
@@ -207,7 +209,10 @@ private fun PowerLine(steps: List<ChargeSections.Step>) {
         drawPath(Path().apply { addPath(path); lineTo(x(to), y(0.0)); lineTo(x(from), y(0.0)); close() }, p.green, alpha = 0.14f)
         drawPath(path, p.green, style = Stroke(2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
         drawCircle(p.green, 3.5.dp.toPx(), points.last())
-        drawText(most, p.text, Offset((x((best.levelFrom + best.levelTo) / 2) - most.size.width / 2f).coerceIn(0f, w - most.size.width), y(best.kw) - most.size.height - 5.dp.toPx()))
+        // Not across the dashed line, but above it.
+        var above = y(best.kw) - most.size.height - 5.dp.toPx()
+        if (above < t + 3.dp.toPx()) above = minOf(above, t - most.size.height - 3.dp.toPx())
+        drawText(most, p.text, Offset((x((best.levelFrom + best.levelTo) / 2) - most.size.width / 2f).coerceIn(0f, w - most.size.width), above))
         val a = (x(from) - first.size.width / 2f).coerceAtLeast(0f)
         val b = (x(to) - last.size.width / 2f).coerceAtMost(size.width - last.size.width)
         drawText(first, p.text, Offset(a, y(0.0) + 8.dp.toPx()))
