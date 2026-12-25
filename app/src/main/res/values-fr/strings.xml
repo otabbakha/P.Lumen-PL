@@ -682,6 +682,7 @@
     <string name="map_nearby_retry">Le serveur de carte est surchargé. Touchez pour réessayer.</string>
     <string name="map_no_position">Votre voiture n\'a pas encore envoyé sa position.</string>
     <string name="route_plan_title">Planifier un itinéraire</string>
+    <string name="recent_dest">Récents</string>
     <string name="route_destination">Destination</string>
     <string name="route_search">Ville, adresse ou lieu</string>
     <string name="route_no_results">Aucun résultat.</string>
