@@ -1050,9 +1050,9 @@
     <string name="battery_usable_note">Calculée à partir de l\'énergie restante et du niveau de batterie : %1$s</string>
     <string name="battery_charges_note">Calculée à partir de %1$s : %2$s</string>
     <string name="usable_capacity">Capacité utile</string>
-    <string name="capacity_text">Votre batterie contient environ cette énergie entre 0 et 100 %%. Valeur calculée à partir de %1$s.</string>
-    <string name="capacity_note">Une estimation, pas une mesure. En hiver, la valeur peut être plus basse. Le SOH est autre chose : c\'est votre voiture qui l\'indique.</string>
-    <string name="capacity_none">Pas encore assez de recharges. Les recharges longues sont les plus utiles.</string>
+    <string name="capacity_text">P.Lumen a calculé cette valeur à partir de %1$s. C\'est à peu près l\'énergie que votre batterie contient entre 0 et 100 %%.</string>
+    <string name="capacity_note">C\'est une estimation, et en hiver la valeur peut être un peu plus basse. Le SOH est autre chose : c\'est votre voiture qui l\'indique.</string>
+    <string name="capacity_none">P.Lumen a encore besoin de quelques recharges pour calculer cette valeur. Les recharges longues sont les plus utiles.</string>
     <string name="not_checked">Pas encore vérifié</string>
     <string name="sms_requested">SMS demandé. Cela peut prendre une minute.</string>
     <string name="sms_again_in">Redemander dans %1$s</string>

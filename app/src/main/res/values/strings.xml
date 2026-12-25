@@ -1051,9 +1051,9 @@
     <string name="battery_usable_note">Worked out from the energy left and the battery level: %1$s</string>
     <string name="battery_charges_note">Worked out from %1$s: %2$s</string>
     <string name="usable_capacity">Usable capacity</string>
-    <string name="capacity_text">About this much energy your battery holds between 0 and 100 %%. Worked out from %1$s.</string>
-    <string name="capacity_note">An estimate, not a measurement. In winter it can be lower. It isn\'t the same as SOH, which your car reports itself.</string>
-    <string name="capacity_none">Not enough charges yet. Longer charges help most.</string>
+    <string name="capacity_text">P.Lumen worked this out from %1$s. About this much energy fits into your battery from 0 to 100 %%.</string>
+    <string name="capacity_note">It\'s an estimate, and in winter it can be a bit lower. SOH is something different: your car reports it itself.</string>
+    <string name="capacity_none">P.Lumen needs a few more charges to work this out. Longer charges help most.</string>
     <string name="not_checked">Not checked yet</string>
     <string name="sms_requested">SMS requested. It can take a minute.</string>
     <string name="sms_again_in">Request again in %1$s</string>
