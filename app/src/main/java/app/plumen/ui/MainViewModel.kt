@@ -786,8 +786,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             try {
                 if (withContext(Dispatchers.IO) { repo.applyRecalc(changes) }) {
                     AppLog.add(LogEvent.TRIPS_RECALCULATED, changes.size.toString())
-                    _recalc.value = null
                     _recalculated.value = changes.size
+                    _recalc.value = null
+                    // Nothing is left to check.
+                    if (r.plan.byLevel && r.off.isEmpty()) repo.closeLevelNotice()
                 } else {
                     // A trip changed since the preview: new preview with the same ticks.
                     _recalc.value = recalcPlan(r.plan.byLevel)?.let { RecalcUi(it, error = R.string.recalc_changed, off = r.off) }

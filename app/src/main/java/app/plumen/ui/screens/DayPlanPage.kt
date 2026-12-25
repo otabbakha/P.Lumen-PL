@@ -280,6 +280,7 @@ private fun TripDetails(g: TripGroup, vm: MainViewModel, context: TripsContext, 
     val p = P.c
     val electric = vm.status.collectAsStateWithLifecycle().value?.powertrain == app.plumen.domain.Powertrain.ELECTRIC
     var levels by remember { mutableStateOf(false) }
+    var how by remember { mutableStateOf(false) }
     var cat by remember(g) { mutableStateOf(g.category) }
     val known = g.startSoc != null && g.endSoc != null
     val editable = electric && g.kwhOpen
@@ -334,9 +335,18 @@ private fun TripDetails(g: TripGroup, vm: MainViewModel, context: TripsContext, 
             when (n) { 0 -> source; 1 -> source + " · " + stringResource(R.string.raw_answer_one); else -> source + " · " + stringResource(R.string.raw_answers_n, n) },
             action = Ic.chevron.takeIf { n > 0 }, onClick = if (n > 0) ({ vm.openTripRaw(span); openRaw() }) else null,
         )
-        if (kwh != null && g.kwhEstimated) Txt(stringResource(R.string.est_from_battery), size = 12, color = p.dim, modifier = Modifier.padding(start = 24.dp, bottom = 6.dp))
+        val size = g.trips.firstOrNull { it.byLevel }?.packKwh
+        if (size != null) Row(
+            Modifier.fillMaxWidth().clickable(remember { MutableInteractionSource() }, null, role = androidx.compose.ui.semantics.Role.Button) { how = true }.padding(start = 24.dp, top = 4.dp, bottom = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Txt(stringResource(R.string.est_from_battery), size = 12, color = p.dim, modifier = Modifier.weight(1f, fill = false))
+            Spacer(Modifier.width(6.dp))
+            Icon(Ic.info, null, tint = p.dim, modifier = Modifier.size(14.dp))
+        } else if (kwh != null && g.kwhEstimated) Txt(stringResource(R.string.est_from_battery), size = 12, color = p.dim, modifier = Modifier.padding(start = 24.dp, bottom = 6.dp))
     }
     if (levels) SocSheet(g, vm) { levels = false }
+    if (how) LevelSheet(g.trips.firstNotNullOfOrNull { t -> t.packKwh.takeIf { t.byLevel } } ?: 0.0, vm.levelUse.collectAsStateWithLifecycle().value.chargesLeft) { how = false }
 }
 
 @Composable

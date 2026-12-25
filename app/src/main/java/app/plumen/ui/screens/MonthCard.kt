@@ -56,9 +56,9 @@ internal fun consumption(st: PeriodStats): Pair<String, String> = when {
     else -> "–" to Units.distance.use
 }
 
-/** One month: small calendar, kilometres and three tiles. Open, its weeks are shown inside. */
+/** One month: small calendar, kilometres and three tiles. Open, its weeks are shown inside. From [before], when it differs, consumption and cost count up. */
 @Composable
-internal fun MonthCard(month: YearMonth, groups: List<TripGroup>, st: PeriodStats, today: LocalDate, isOpen: Boolean, onToggle: () -> Unit, weeks: @Composable ColumnScope.() -> Unit) {
+internal fun MonthCard(month: YearMonth, groups: List<TripGroup>, st: PeriodStats, today: LocalDate, isOpen: Boolean, before: PeriodStats? = null, onToggle: () -> Unit, weeks: @Composable ColumnScope.() -> Unit) {
     val p = P.c
     val shape = RoundedCornerShape(18.dp)
     val none = remember { MutableInteractionSource() }
@@ -90,11 +90,25 @@ internal fun MonthCard(month: YearMonth, groups: List<TripGroup>, st: PeriodStat
             }
             Spacer(Modifier.height(16.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                val (use, unit) = consumption(st)
-                val (cost, costUnit) = Fmt.moneyParts(st.cost.takeIf { st.hasCost })
+                val moved = before != null && before.kwhPer100 != null && st.kwhPer100 != null && before.kwhPer100 != st.kwhPer100
+                val still = app.plumen.ui.rememberAnimationsOff()
+                val count = remember(moved) { androidx.compose.animation.core.Animatable(if (moved && !still) 0f else 1f) }
+                var lit by remember { androidx.compose.runtime.mutableStateOf(false) }
+                androidx.compose.runtime.LaunchedEffect(moved) {
+                    if (!moved || still) { lit = false; return@LaunchedEffect }
+                    lit = true
+                    count.animateTo(1f, tween(800, delayMillis = 350, easing = androidx.compose.animation.core.LinearOutSlowInEasing))
+                    kotlinx.coroutines.delay(700)
+                    lit = false
+                }
+                val shown = if (moved && count.value < 1f) st.copy(
+                    kwhPer100 = before!!.kwhPer100!! + (st.kwhPer100!! - before.kwhPer100) * count.value, cost = before.cost + (st.cost - before.cost) * count.value,
+                ) else st
+                val (use, unit) = consumption(shown)
+                val (cost, costUnit) = Fmt.moneyParts(shown.cost.takeIf { st.hasCost })
                 Tile(Ic.trips, tripsLabel(groups.size), groups.size.toString(), null, Modifier.weight(1f))
-                Tile(Ic.average, unit, use, null, Modifier.weight(1f))
-                Tile(Ic.money, stringResource(R.string.cost), cost, costUnit, Modifier.weight(1f))
+                Tile(Ic.average, unit, use, null, Modifier.weight(1f), lit)
+                Tile(Ic.money, stringResource(R.string.cost), if (st.hasCost) Fmt.approx(st.kwhEstimated, cost) else cost, costUnit, Modifier.weight(1f), lit)
             }
         }
         app.plumen.ui.Unfold(isOpen) { Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 14.dp)) { weeks() } }
@@ -122,10 +136,11 @@ private fun MiniCalendar(month: YearMonth, driven: Set<LocalDate>, today: LocalD
 
 /** Square tile: icon in the corner, label beside it, the number large. */
 @Composable
-private fun Tile(icon: ImageVector, label: String, value: String, unit: String?, modifier: Modifier) {
+private fun Tile(icon: ImageVector, label: String, value: String, unit: String?, modifier: Modifier, lit: Boolean = false) {
     val p = P.c
+    val edge by androidx.compose.animation.animateColorAsState(if (lit) p.active else p.border, tween(400), label = "edge")
     val shape = RoundedCornerShape(14.dp)
-    BoxWithConstraints(modifier.aspectRatio(1f).clip(shape).background(p.surface.copy(alpha = if (p.dark) 0.55f else 0.7f)).border(1.dp, p.border, shape)) {
+    BoxWithConstraints(modifier.aspectRatio(1f).clip(shape).background(p.surface.copy(alpha = if (p.dark) 0.55f else 0.7f)).border(1.dp, edge, shape)) {
         val corner = maxWidth * 0.34f
         Box(Modifier.size(corner).clip(RoundedCornerShape(bottomEnd = 14.dp)).background(p.text.copy(alpha = 0.09f)), contentAlignment = Alignment.Center) {
             Icon(icon, null, tint = p.active, modifier = Modifier.size(20.dp))
