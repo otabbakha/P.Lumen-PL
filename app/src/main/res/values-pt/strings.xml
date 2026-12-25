@@ -70,7 +70,7 @@
     <string name="remote_broken">Controlo remoto sem funcionar</string>
     <string name="conn_account">Conta e início de sessão</string>
     <string name="conn_hidden">Funções ocultas</string>
-    <string name="price_tariff_sub">Tarifa · vazio %1$s / cheia %2$s</string>
+    <string name="price_tariff_sub">Tarifa · vazio %1$s / fora de vazio %2$s</string>
     <string name="pref_networks_sub">Mostradas primeiro no Android Auto e nos percursos</string>
     <string name="service_next">Próxima revisão em</string>
     <string name="service_overdue">Revisão em atraso há</string>
@@ -435,7 +435,7 @@
     <string name="cancel">Cancelar</string>
     <string name="program_time">Programa de climatização</string>
     <string name="low_from_title">Vazio a partir das</string>
-    <string name="low_to_title">Cheia a partir das</string>
+    <string name="low_to_title">Fora de vazio a partir das</string>
     <string name="save_to_vehicle">Guardar no veículo</string>
     <string name="charge_image">Imagem durante o carregamento</string>
     <string name="flap_step1">Toca na tampa de carregamento na imagem, ou mantém premido e arrasta a moldura para cima dela. A zona aparece ampliada em baixo.</string>
@@ -465,10 +465,10 @@
     <string name="price_fixed">Fixo</string>
     <string name="price_tariff">Tarifa</string>
     <string name="price_dynamic">Dinâmico</string>
-    <string name="price_high">Preço de cheia (%1$s)</string>
+    <string name="price_high">Preço fora de vazio (%1$s)</string>
     <string name="price_low">Preço de vazio (%1$s)</string>
     <string name="low_from">Vazio a partir das %1$s</string>
-    <string name="low_to">Cheia a partir das %1$s</string>
+    <string name="low_to">Fora de vazio a partir das %1$s</string>
     <string name="price_markup">Margem (%1$s)</string>
     <string name="price_dynamic_note">Preço horário da bolsa (aWATTar) com IVA incluído, mais a tua margem.</string>
     <string name="price_now">Preço agora</string>
@@ -1093,11 +1093,11 @@
     <string name="setup_blocked">PINs errados em excesso. Pede um novo código SMS e tenta de novo.</string>
     <string name="setup_locked">A Stellantis bloqueou o controlo remoto da tua conta. Remove os telemóveis registados na app da marca do teu carro e tenta de novo.</string>
     <string name="setup_other">A Stellantis recusou a ativação.</string>
-    <string name="match_title">Corresponder carregamentos antigos em casa</string>
+    <string name="match_title">Associar carregamentos antigos em casa</string>
     <string name="match_sub">Só com a importação do evcc</string>
     <string name="match_explain">Lido do evcc. Só os carregamentos assinalados mudam. Nada é eliminado.</string>
     <string name="match_failed">Não foi possível ler o evcc.</string>
-    <string name="match_nothing">Nenhum carregamento antigo em casa precisa de correspondência.</string>
+    <string name="match_nothing">Nenhum carregamento antigo em casa precisa de ser associado.</string>
     <string name="match_own_price">Preço próprio</string>
     <string name="match_new">Novo do evcc</string>
     <string name="match_price_stays">%1$s · o teu preço mantém-se</string>
@@ -1108,9 +1108,9 @@
     <string name="match_changes">Altera %1$d carregamentos.</string>
     <string name="match_changes_one">Altera 1 carregamento.</string>
     <string name="match_apply">Aplicar</string>
-    <string name="match_done">%1$d carregamentos correspondidos</string>
-    <string name="match_done_one">1 carregamento correspondido</string>
-    <string name="log_charges_matched">Carregamentos antigos em casa correspondidos com o evcc · %1$s</string>
+    <string name="match_done">%1$d carregamentos associados</string>
+    <string name="match_done_one">1 carregamento associado</string>
+    <string name="log_charges_matched">Carregamentos antigos em casa associados com o evcc · %1$s</string>
     <string name="more">Mais</string>
     <string name="less">Menos</string>
     <string name="actual_vs_estimate">Real vs estimativa</string>
@@ -1341,7 +1341,7 @@
     <string name="st_own_logo">Logótipo próprio</string>
     <string name="st_logo_kinds">PNG ou WebP</string>
     <string name="st_pic_what">São imagens reais do teu carro, na sua cor, fornecidas pela marca. Toca numa imagem pequena para a escolheres.</string>
-    <string name="st_pic_why">Vês esta imagem sempre que abres a app. Deve parecer o teu carro.</string>
+    <string name="st_pic_why">Vês esta imagem sempre que abres a app. Tem de parecer o teu carro.</string>
     <string name="st_cable">Mostrar o cabo de carregamento</string>
     <string name="st_cable_pic">Imagem durante o carregamento</string>
     <string name="st_cable_pic_sub">A P.Lumen escolheu uma vista lateral. A tampa está do outro lado? Então toca noutra imagem.</string>

@@ -880,7 +880,7 @@ private fun PriceRow(icon: androidx.compose.ui.graphics.vector.ImageVector, titl
 
 /** The electricity price at home: typed in, by time of day, from the exchange or from evcc. */
 @Composable
-private fun HomePrice(vm: MainViewModel, s: app.plumen.data.AppSettings, now: Double?, homeSet: Boolean, setHome: () -> Unit) {
+internal fun HomePrice(vm: MainViewModel, s: app.plumen.data.AppSettings, now: Double?, homeSet: Boolean, setHome: () -> Unit) {
     val p = P.c
     var el by remember { mutableStateOf(Fmt.n(s.electricityPrice, 2)) }
     var low by remember { mutableStateOf(Fmt.n(s.lowPrice, 2)) }
@@ -914,9 +914,11 @@ private fun HomePrice(vm: MainViewModel, s: app.plumen.data.AppSettings, now: Do
                 Spacer(Modifier.height(10.dp))
                 Field(low, { v -> low = v; num(v)?.let { d -> vm.update { it.copy(lowPrice = d) } } }, stringResource(R.string.price_low, Fmt.priceUnit()), number = true)
                 Spacer(Modifier.height(10.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    PButton(stringResource(R.string.low_from, hm(s.lowFrom)), Modifier.weight(1f), icon = Ic.clock) { picking = Triple(fromTitle, s.lowFrom) { m: Int -> vm.update { it.copy(lowFrom = m) } } }
-                    PButton(stringResource(R.string.low_to, hm(s.lowTo)), Modifier.weight(1f), icon = Ic.clock) { picking = Triple(toTitle, s.lowTo) { m: Int -> vm.update { it.copy(lowTo = m) } } }
+                val from = stringResource(R.string.low_from, hm(s.lowFrom))
+                val to = stringResource(R.string.low_to, hm(s.lowTo))
+                app.plumen.ui.ButtonPair(listOf(from, to), icons = true) { m ->
+                    PButton(from, m, icon = Ic.clock, lines = 2) { picking = Triple(fromTitle, s.lowFrom) { t: Int -> vm.update { it.copy(lowFrom = t) } } }
+                    PButton(to, m, icon = Ic.clock, lines = 2) { picking = Triple(toTitle, s.lowTo) { t: Int -> vm.update { it.copy(lowTo = t) } } }
                 }
             }
             PriceMode.DYNAMIC -> {

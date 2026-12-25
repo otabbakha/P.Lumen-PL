@@ -6,7 +6,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -51,6 +50,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.plumen.R
 import app.plumen.domain.LevelUse
+import app.plumen.ui.ButtonPair
 import app.plumen.ui.Card
 import app.plumen.ui.Fmt
 import app.plumen.ui.P
@@ -68,18 +68,10 @@ internal fun LevelNotice(example: LevelUse.Example?, active: Boolean, older: (()
         Spacer(Modifier.height(4.dp))
         Txt(stringResource(R.string.level_text), size = 13, color = P.c.muted)
         Spacer(Modifier.height(12.dp))
-        val buttons: @Composable (Modifier) -> Unit = { m ->
-            if (older != null) PButton(stringResource(R.string.level_older), m, compact = true, onClick = older)
-            PButton(stringResource(R.string.ok), m, compact = true, main = true, onClick = onClose)
-        }
-        val measurer = rememberTextMeasurer()
-        val style = LocalTextStyle.current.merge(TextStyle(fontSize = 13.sp, letterSpacing = 0.sp, fontWeight = FontWeight.SemiBold))
         val words = stringResource(R.string.level_older)
-        BoxWithConstraints(Modifier.fillMaxWidth()) {
-            // Below each other when the words would be cut side by side.
-            val wide = with(LocalDensity.current) { measurer.measure(words, style, softWrap = false, maxLines = 1).size.width.toDp() } + 18.dp
-            if (older != null && wide > (maxWidth - 8.dp) / 2) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { buttons(Modifier.fillMaxWidth()) }
-            else Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { buttons(Modifier.weight(1f)) }
+        ButtonPair(if (older != null) listOf(words) else emptyList(), compact = true) { m ->
+            if (older != null) PButton(words, m, compact = true, onClick = older)
+            PButton(stringResource(R.string.ok), m, compact = true, main = true, onClick = onClose)
         }
     }
 }
