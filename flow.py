@@ -6,12 +6,13 @@ def find(name,n=6,contains=False):
         ns=nodes(); hit=[b for t,b in ns if t==name or contains and name in t]
         if hit: b=hit[0]; sh('input','tap',str((b[0]+b[2])//2),str((b[1]+b[3])//2)); time.sleep(3); return True
         swipe()
-    print('!! not found',name); show('missing '+name); return False
+    print('!! not found',name); show('missing '+name)
+    if name not in ('SAVE','Security and data'): sys.exit(1)
+    return False
 def prefs(done):
     sh('am','force-stop','app.plumen'); uid=sh('stat','-c','%u','/data/data/app.plumen').strip()
     x="<?xml version='1.0' encoding='utf-8' standalone='yes' ?><map><boolean name='setup_done' value='true'/><int name='terms_accepted' value='11'/><boolean name='notes_asked' value='true'/><string name='language'>ENGLISH</string></map>"
-    open('p.xml','w').write(x); sh('mkdir','-p','/data/data/app.plumen/shared_prefs'); adb('push','p.xml','/data/data/app.plumen/shared_prefs/settings.xml')
-    sh('chown','-R',uid+':'+uid,'/data/data/app.plumen/shared_prefs'); sh('restorecon','-R','/data/data/app.plumen')
+    open('p.xml','w').write(x); adb('push','p.xml','/data/local/tmp/p.xml'); print(sh('ls -lZ /data/data/app.plumen/shared_prefs; cat /data/local/tmp/p.xml > /data/data/app.plumen/shared_prefs/settings.xml; rm -f /data/data/app.plumen/shared_prefs/settings.xml.bak; chown '+uid+':'+uid+' /data/data/app.plumen/shared_prefs/settings.xml; ls -lZ /data/data/app.plumen/shared_prefs'))
 def start(): sh('am','start','-W','-n','app.plumen/.MainActivity'); time.sleep(6)
 def backup_page():
     find('Settings'); find('Security and data',contains=False); show('security')
@@ -38,7 +39,7 @@ def compare(a,b,name):
     ka={x['key']:x['value'] for x in a['kv']}; kb={x['key']:x['value'] for x in b['kv']}
     print('kv',len(ka),len(kb),'changed/missing:',[k for k in ka if ka[k]!=kb.get(k)],'new:',sorted(set(kb)-set(ka)))
 adb('push','seed.plumen','/sdcard/Download/seed.plumen'); sh('content','call','--uri','content://media','--method','scan_volume','--arg','external_primary')
-def version(): print(sh('dumpsys','package','app.plumen','|','grep','-E','versionName|versionCode|installerPackageName'))
+def version(): print('\n'.join(l.strip() for l in sh('dumpsys','package','app.plumen').split('\n') if 'versionName' in l or 'versionCode' in l or 'installerPackage' in l or 'signatures=' in l))
 print('##### GITHUB VERSION'); print(adb('install','-g','github.apk').stdout); version()
 start(); show('fresh'); prefs(True); start(); show('home'); backup_page(); pick('seed.plumen')
 f=save('a.plumen')
