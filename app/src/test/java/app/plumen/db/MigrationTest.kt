@@ -56,7 +56,7 @@ class MigrationTest {
                 assertEquals(22.9, c.kwh!!, 0.0); assertEquals(0.3, c.pricePerKwh!!, 0.0); assertTrue(c.priceManual); assertEquals(false, c.dc)
                 assertNull(c.source); assertNull(c.meterKwh); assertFalse(c.provisional)
             }
-            assertEquals(8, db.openHelper.readableDatabase.version)
+            assertEquals(7, db.openHelper.readableDatabase.version)
         } finally {
             db.close()
         }

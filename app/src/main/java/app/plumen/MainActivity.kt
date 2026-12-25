@@ -1,8 +1,6 @@
 package app.plumen
 
 import android.content.Intent
-import androidx.compose.foundation.layout.height
-import androidx.compose.ui.unit.dp
 import android.os.Bundle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -43,11 +41,7 @@ class MainActivity : AppCompatActivity() {
         if (savedInstanceState == null) vm.refresh(app.plumen.core.LogText.OPENED)
         setContent {
             val s by vm.settings.collectAsStateWithLifecycle()
-            PLumenTheme(s.theme) {
-                val old = android.content.res.Resources.getSystem().configuration.locales.toLanguageTags()
-                android.util.Log.i("LANGTEST", "resources=$old phone=${phoneLanguage(this@MainActivity)} app=${language()}")
-                androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier) { androidx.compose.foundation.layout.Spacer(androidx.compose.ui.Modifier.height(80.dp)); app.plumen.ui.screens.LanguageList(language(), phoneLanguage(this@MainActivity)) {} }
-            }
+            PLumenTheme(s.theme) { PLumenRoot(vm) }
         }
     }
 
@@ -104,13 +98,6 @@ class MainActivity : AppCompatActivity() {
     }
 
     companion object {
-        /** The language chosen for the app, here or in Android's own settings (Android 13 and newer). */
-        fun language(): Language = Language.chosen(AppCompatDelegate.getApplicationLocales().let { l -> (0 until l.size()).mapNotNull { l[it]?.toLanguageTag() } })
-
-        /** The language the app has when it follows the phone. Not from the resources: from Android 13 on they name the language chosen for the app. */
-        fun phoneLanguage(context: android.content.Context): Language =
-            androidx.core.app.LocaleManagerCompat.getSystemLocales(context).let { l -> Language.of((0 until l.size()).mapNotNull { l[it]?.toLanguageTag() }) }
-
         fun applyLanguage(lang: Language) {
             AppCompatDelegate.setApplicationLocales(
                 if (lang == Language.SYSTEM) LocaleListCompat.getEmptyLocaleList() else LocaleListCompat.forLanguageTags(lang.tag),
@@ -118,4 +105,3 @@ class MainActivity : AppCompatActivity() {
         }
     }
 }
-

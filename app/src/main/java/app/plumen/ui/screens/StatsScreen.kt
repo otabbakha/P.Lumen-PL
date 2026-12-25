@@ -214,7 +214,7 @@ fun StatsScreen(vm: MainViewModel, again: kotlinx.coroutines.flow.Flow<*>) {
             Spacer(Modifier.height(10.dp))
             Row(Modifier.fillMaxWidth()) {
                 val (cost, costUnit) = Fmt.moneyParts(st.cost.takeIf { st.hasCost })
-                BigFigure(Ic.money, stringResource(R.string.trip_costs), Fmt.approx(st.kwhEstimated && st.hasCost, cost), Modifier.weight(1f), unit = costUnit)
+                BigFigure(Ic.money, stringResource(R.string.trip_costs), cost, Modifier.weight(1f), unit = costUnit)
                 BigFigure(Ic.flag, stringResource(R.string.trips_count), st.trips.toString(), Modifier.weight(1f))
             }
             if (st.byCategory.values.any { it > 0 }) {
@@ -227,9 +227,9 @@ fun StatsScreen(vm: MainViewModel, again: kotlinx.coroutines.flow.Flow<*>) {
             Unfold(more) {
                 Spacer(Modifier.height(4.dp))
                 if (combustion) StatLine(Ic.fuel, stringResource(R.string.fuel_used), Fmt.litres(st.fuelL))
-                else StatLine(Ic.bolt, stringResource(R.string.kwh_used), Fmt.approx(st.kwhEstimated, Fmt.kwh(st.kwh, 0)))
+                else StatLine(Ic.bolt, stringResource(R.string.kwh_used), Fmt.kwh(st.kwh, 0))
                 Divider()
-                StatLine(Ic.coins, stringResource(R.string.avg_cost_100, Units.distance.short), Fmt.approx(st.kwhEstimated && st.costPer100 != null, Fmt.money(st.costPer100?.let { it / Units.distance.per })))
+                StatLine(Ic.coins, stringResource(R.string.avg_cost_100, Units.distance.short), Fmt.money(st.costPer100?.let { it / Units.distance.per }))
                 Divider()
                 StatLine(Ic.ruler, stringResource(R.string.avg_km_trip, Units.distance.short), Fmt.km(st.kmPerTrip, 1))
                 Divider()
@@ -250,9 +250,7 @@ fun StatsScreen(vm: MainViewModel, again: kotlinx.coroutines.flow.Flow<*>) {
             SectionLabel(stringResource(if (miles) R.string.by_temperature_eff else R.string.by_temperature), Modifier.weight(1f))
             Txt(stringResource(if (miles) R.string.higher_better else R.string.lower_better), size = 12, color = p.muted, maxLines = 1, modifier = Modifier.padding(start = 8.dp, end = 4.dp))
         }
-        // Old and new trips only side by side when their energy was worked out the same way.
-        val alike = remember(trips, groups, energy, settings.mergePauseMinutes) { if (energy.byLevel) Stats.merge(energy.comparable(trips), settings.mergePauseMinutes) else groups }
-        Card { TemperatureChart(alike, combustion, today) }
+        Card { TemperatureChart(groups, combustion, today) }
         BottomBarSpace()
     }
 
@@ -693,9 +691,7 @@ internal fun CategoryBar(byCategory: Map<TripCategory, Double>) {
         }
     }
     Spacer(Modifier.height(10.dp))
-    // Long words or large letters: the next entry goes below instead of breaking inside a word.
-    @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
-    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
         parts.forEach { (c, km) ->
             Row(Modifier.clickable { picked = if (picked == c) null else c }, verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(8.dp).clip(CircleShape).background(categoryColor(c)))

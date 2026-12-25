@@ -74,7 +74,7 @@ private suspend fun load(ctx: Context): WidgetData {
     val car = pics.getOrNull(st.imageIndex.coerceIn(0, (pics.size - 1).coerceAtLeast(0)))?.let { carBitmap(ctx, it) }
     // average charging power of the running session (kWh added / hours)
     val kw = if (s?.charging == true) runCatching {
-        repo.db.charges().running(repo.vehicleId)?.let { c -> ChargeCalc.runningKw(c, s, System.currentTimeMillis() / 1000, repo.chargeCourse(c).pauses) }
+        repo.db.charges().running(repo.vehicleId)?.let { c -> ChargeCalc.runningKw(c, s, System.currentTimeMillis() / 1000) }
     }.getOrNull() else null
     return WidgetData(
         name = repo.vehicle?.label ?: ctx.getString(R.string.app_name),
@@ -125,14 +125,8 @@ private fun Big(d: WidgetData, size: Int) = Row(verticalAlignment = Alignment.Bo
 @Composable
 private fun StateLine(ctx: Context, d: WidgetData) {
     val state = ctx.getString(d.state.text)
-    val updated = if (d.charging) null else Fmt.updated(d.updatedAt, ctx.getString(R.string.updated_now)) { ctx.getString(R.string.updated_ago, it) }
-    val line = listOfNotNull(state, if (d.charging) d.fullAt?.let { ctx.getString(R.string.full_at_short, Fmt.time(it)) } else updated).joinToString(" · ")
-    // Beside the level on the right. What does not fit is left out, never cut: first the state, then the word "updated".
-    val sp = android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_SP, 1f, ctx.resources.displayMetrics)
-    val room = (androidx.glance.LocalSize.current.width.value - 28) * ctx.resources.displayMetrics.density - 78 * sp
-    val paint = android.graphics.Paint().apply { textSize = 12 * sp }
-    val texts = if (updated == null) listOf(line) else listOf(line, updated, Fmt.ago(d.updatedAt, ctx.getString(R.string.just_now)))
-    Text(texts.firstOrNull { paint.measureText(it) <= room } ?: texts.last(), style = TextStyle(color = Muted, fontSize = 12.sp), maxLines = 1)
+    val parts = listOfNotNull(state, if (d.charging) d.fullAt?.let { ctx.getString(R.string.full_at_short, Fmt.time(it)) } else Fmt.ago(d.updatedAt, ctx.getString(R.string.just_now)))
+    Text(parts.joinToString(" · "), style = TextStyle(color = Muted, fontSize = 12.sp), maxLines = 1)
 }
 
 @Composable

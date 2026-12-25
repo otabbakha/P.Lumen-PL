@@ -39,13 +39,7 @@ data class Capacity(val kwh: Double, val charges: Int) {
 
         /** The middle one of the newest home charges that evcc measured. */
         fun fromMeter(charges: List<Charge>, rises: List<Rise>, nominalKwh: Double?): Capacity? {
-            val each = metered(charges, rises, nominalKwh).take(NEWEST).sorted()
-            return if (each.size < MIN_CHARGES) null else Capacity((each[(each.size - 1) / 2] + each[each.size / 2]) / 2, each.size)
-        }
-
-        /** The size each of them stands for, newest first. */
-        private fun metered(charges: List<Charge>, rises: List<Rise>, nominalKwh: Double?): List<Double> =
-            charges.filter { it.kind == "charge" && it.source == ChargeCalc.EVCC && it.dc != true && !it.provisional }
+            val each = charges.filter { it.kind == "charge" && it.source == ChargeCalc.EVCC && it.dc != true && !it.provisional }
                 .sortedByDescending { it.startTs }.mapNotNull { c ->
                     val percent = (c.socEnd ?: return@mapNotNull null) - (c.socStart ?: return@mapNotNull null)
                     val from = c.chargeStartTs ?: c.startTs; val to = c.chargeEndTs ?: c.endTs ?: return@mapNotNull null
@@ -53,21 +47,14 @@ data class Capacity(val kwh: Double, val charges: Int) {
                     val climate = rises.any { it.climate && it.start < to && it.end > from }
                     // Far off: evcc or the car missed a part of the charge.
                     kwh.takeIf { c.endTs != null && percent >= METER_MIN_PERCENT && !climate && plausible(it, nominalKwh, 1.5) }
-                }
-
-        /** How many more charges it takes, at least, until there is a [known] size. */
-        fun missing(charges: List<Charge>, rises: List<Rise>, known: Capacity?, nominalKwh: Double?): Int {
-            if (known != null) return 0
-            val have = maxOf(metered(charges, rises, nominalKwh).size, rises.count(::usable))
-            return (MIN_CHARGES - have).coerceAtLeast(1)
+                }.take(NEWEST).sorted()
+            return if (each.size < MIN_CHARGES) null else Capacity((each[(each.size - 1) / 2] + each[each.size / 2]) / 2, each.size)
         }
-
-        private fun usable(r: Rise) = !r.climate && r.percent >= CAR_MIN_PERCENT && r.wh > 0
 
         /** From the energy the car reports: the newest charges together, so that the rounding of the level weighs less. */
         fun fromCar(rises: List<Rise>, factor: Double, nominalKwh: Double?): Capacity? {
             var n = 0; var percent = 0.0; var wh = 0.0
-            for (r in rises.filter(::usable).sortedByDescending { it.start }) {
+            for (r in rises.filter { !it.climate && it.percent >= CAR_MIN_PERCENT && it.wh > 0 }.sortedByDescending { it.start }) {
                 if (n >= NEWEST && percent >= CAR_MIN_TOTAL) break
                 n++; percent += r.percent; wh += r.wh
             }

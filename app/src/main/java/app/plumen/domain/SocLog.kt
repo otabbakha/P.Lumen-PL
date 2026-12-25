@@ -166,10 +166,10 @@ object SocLog {
     private fun endOf(t: Trip) = maxOf(t.startTs + 1, t.endTs - END_TOLERANCE_SEC)
 
     /**
-     * Its energy came with another trip log (source "live"), from the level the history reports (LevelUse) or from levels the user typed in, which is not recalculated here.
+     * Its energy came with another trip log (source "live") or from levels the user typed in, which is not recalculated here.
      * A trip from a file never gets an estimate: it only has whole minutes and kilometres.
      */
-    private fun imported(t: Trip) = t.socEntry != null || t.byLevel || t.source == TripFile.SOURCE || (t.kwh != null && t.source == "live")
+    private fun imported(t: Trip) = t.socEntry != null || t.source == TripFile.SOURCE || (t.kwh != null && t.source == "live")
 
     private fun known(t: Trip) = t.kwh != null && (!t.kwhEstimated || imported(t))
 
