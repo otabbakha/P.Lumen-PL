@@ -210,11 +210,12 @@ jobs:
   # Switched on by the repository variable PLAY_ACCESS, the line tools/play_access.sh prints; any other
   # value, such as "off", stops it. Switch it off while changes that should not go to review yet are saved
   # in the Play Console: Google sends them along with the next upload.
+  # A release goes there only when it is made with the "Release" button from main, not from a pushed tag.
   # There is no key: Google trusts only this workflow on main (see tools/play_access.sh).
   play:
     if: >-
       github.ref == 'refs/heads/main' && startsWith(vars.PLAY_ACCESS, 'projects/')
-      && (github.event_name == 'push' || needs.build.outputs.release == 'true')
+      && (github.event_name == 'push' || (needs.build.outputs.release == 'true' && inputs.branch == 'main'))
       && needs.build.outputs.play == 'success'
     needs: [build, test]
     runs-on: ubuntu-latest
