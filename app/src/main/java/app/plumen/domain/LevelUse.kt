@@ -21,22 +21,22 @@ object LevelUse {
     const val MIN_PERCENT = 5.0
     const val MIN_TRIPS = 20
     const val MIN_TOTAL = 200.0
-    /** Reported ÷ expected energy below which the level is used: with a size learned from charges, or typed in ... */
+    /** Reported ÷ expected energy below which the level is used: with a size learned from charges ... */
     const val LIMIT = 0.8
-    /** ... and with the one the car reports, which can be 10 to 20 % too large. */
+    /** ... and with the one the car reports or the user typed in, which can be 10 to 20 % too large. */
     const val LIMIT_REPORTED = 0.7
     /** Back to the reported energy only from here on, so that it does not go to and fro. */
     const val BACK = 0.9
     /** More than this gained on the way: the car was charged between start and end. */
     private const val CHARGED = 2.0
-    /** A battery of an electric car smaller than this (kWh) does not exist here: the reported energy must be too low. */
-    private const val SMALLEST_KWH = 30.0
+    /** A battery of an electric car smaller than this (kWh) is not among these cars, the smallest has about 30: the reported energy must be too low. */
+    private const val SMALLEST_KWH = 28.0
 
     /** [ratio]: reported ÷ expected energy of [trips] that used [percent] together, with a battery of [sizeKwh]. */
-    data class Check(val ratio: Double, val trips: Int, val percent: Double, val sizeKwh: Double, val learned: Boolean) {
+    data class Check(val ratio: Double, val trips: Int, val percent: Double, val sizeKwh: Double, val learned: Boolean, val typed: Boolean = false) {
         val enough get() = trips >= MIN_TRIPS && percent >= MIN_TOTAL
         override fun toString() = String.format(
-            Locale.ROOT, "ratio %.2f · %d trips · %.0f %% · battery %.1f kWh, %s%s", ratio, trips, percent, sizeKwh, if (learned) "from charges or typed in" else "as reported",
+            Locale.ROOT, "ratio %.2f · %d trips · %.0f %% · battery %.1f kWh, %s%s", ratio, trips, percent, sizeKwh, if (learned) "from charges" else if (typed) "typed in" else "as reported",
             if (enough) "" else " · not enough yet",
         )
     }
@@ -58,11 +58,11 @@ object LevelUse {
     private fun telling(trips: List<Trip>) = trips.filter { it.source == "cloud" && (it.reportedWh ?: 0.0) > 0 && (drop(it) ?: 0.0) >= MIN_PERCENT }
 
     /** [factor]: see [StatusParser.KWH_FACTOR]. Null without a size, or without any trip that tells something. */
-    fun check(trips: List<Trip>, factor: Double, sizeKwh: Double?, learned: Boolean): Check? {
+    fun check(trips: List<Trip>, factor: Double, sizeKwh: Double?, learned: Boolean, typed: Boolean = false): Check? {
         if (sizeKwh == null || sizeKwh <= 0) return null
         val sel = telling(trips).ifEmpty { return null }
         val percent = sel.sumOf { drop(it)!! }
-        return Check(sel.sumOf { it.reportedWh!! } / 1000 * factor / (percent / 100 * sizeKwh), sel.size, percent, sizeKwh, learned)
+        return Check(sel.sumOf { it.reportedWh!! } / 1000 * factor / (percent / 100 * sizeKwh), sel.size, percent, sizeKwh, learned, typed)
     }
 
     /** Whether new trips use the level from now on; [before]: whether they did until now. */

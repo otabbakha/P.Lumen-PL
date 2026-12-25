@@ -276,7 +276,7 @@ private fun AllTripsSheet(months: Map<YearMonth, List<TripGroup>>, context: Trip
 private fun facts(groups: List<TripGroup>, st: app.plumen.domain.PeriodStats): String = listOfNotNull(
     tripsText(groups.size),
     consumption(st).takeIf { it.first != "–" }?.let { it.first + " " + it.second },
-    Fmt.money(st.cost).takeIf { st.hasCost },
+    Fmt.approx(st.kwhEstimated, Fmt.money(st.cost)).takeIf { st.hasCost },
 ).joinToString(" · ")
 
 /** The weeks of one month. */
@@ -384,7 +384,7 @@ private fun DayFacts(count: Int, st: app.plumen.domain.PeriodStats) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         DayFact(Ic.trips, count.toString(), null, tripsLabel(count), trips, Modifier.weight(1f))
         DayFact(Ic.average, use, null, unit, "$use $unit", Modifier.weight(1f))
-        DayFact(Ic.money, cost, costUnit, costLabel, costLabel + " " + Fmt.money(known), Modifier.weight(1f))
+        DayFact(Ic.money, Fmt.approx(st.kwhEstimated && known != null, cost), costUnit, costLabel, costLabel + " " + Fmt.approx(st.kwhEstimated && known != null, Fmt.money(known)), Modifier.weight(1f))
     }
 }
 
@@ -484,7 +484,7 @@ private fun WeekNumbers(st: app.plumen.domain.PeriodStats, trips: Int) {
             Box(Modifier.fillMaxWidth().padding(start = 26.dp).height(1.dp).background(line))
             WeekValue(Ic.average, use, unit)
             Box(Modifier.fillMaxWidth().padding(start = 26.dp).height(1.dp).background(line))
-            WeekValue(Ic.money, if (st.hasCost) Fmt.money(st.cost) else "–", stringResource(R.string.cost))
+            WeekValue(Ic.money, if (st.hasCost) Fmt.approx(st.kwhEstimated, Fmt.money(st.cost)) else "–", stringResource(R.string.cost))
         }
     }
 }

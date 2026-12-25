@@ -60,8 +60,8 @@ class TmpShotTest {
     }
     private val pics = (0 until 8).map { "https://example.org/$it" }
 
-    private fun shot(name: String, mode: ThemeMode = ThemeMode.DARK, load: Boolean = true, wait: Long = 300, act: (ComponentActivity) -> Unit = {}, content: @Composable () -> Unit) {
-        android.provider.Settings.Global.putFloat(org.robolectric.RuntimeEnvironment.getApplication().contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 0f)
+    private fun shot(name: String, mode: ThemeMode = ThemeMode.DARK, load: Boolean = true, wait: Long = 300, tail: Long = 600, scale: Float = 0f, act: (ComponentActivity) -> Unit = {}, content: @Composable () -> Unit) {
+        android.provider.Settings.Global.putFloat(org.robolectric.RuntimeEnvironment.getApplication().contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, scale)
         println("TMP $name"); org.robolectric.shadows.ShadowChoreographer.setFrameDelay(Duration.ofMillis(16))
         val a = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
         coil.Coil.setImageLoader(coil.ImageLoader.Builder(a).components { add(coil.intercept.Interceptor { ch ->
@@ -75,7 +75,7 @@ class TmpShotTest {
         fun run(ms: Long) { val end = System.nanoTime() + 20_000_000_000L; var t = 0L; while (t < ms && System.nanoTime() < end) { Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(Duration.ofMillis(50)); androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications(); Thread.sleep(12); t += 50 } }
         val v = a.window.decorView
         fun warm() { val w = Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888); v.draw(Canvas(w)) }
-        run(1500); warm(); run(600); act(a); run(wait); warm(); run(600)
+        run(1500); warm(); run(600); act(a); run(wait); if (tail > 0) { warm(); run(tail) }
         val b = Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888); val pic = android.graphics.Picture(); v.draw(pic.beginRecording(v.width, v.height)); pic.endRecording(); Canvas(b).drawPicture(pic)
         val o = java.io.ByteArrayOutputStream(); b.compress(Bitmap.CompressFormat.PNG, 100, o)
         Base64.getEncoder().encodeToString(o.toByteArray()).chunked(4000).forEachIndexed { i, s -> all += "SHOT|$name|$i|$s" }
@@ -100,12 +100,15 @@ class TmpShotTest {
             MonthCard(java.time.YearMonth.from(day), listOf(app.plumen.domain.TripGroup(listOf(app.plumen.db.Trip(vehicleId = "x", startTs = 1_797_760_000, endTs = 1_797_761_000, distanceKm = 5.0)))), st, day, false, onToggle = {}) {}
         }
     }
+    private val old = mutableStateOf<app.plumen.domain.PeriodStats?>(null)
+    private fun count(name: String, ms: Long) { old.value = null; shot(name, wait = ms, tail = 0, scale = 1f, act = { old.value = stats(11.6, 16.9, false) }) {
+        Column(Modifier.padding(12.dp)) { MonthCard(java.time.YearMonth.from(day), listOf(app.plumen.domain.TripGroup(listOf(app.plumen.db.Trip(vehicleId = "x", startTs = 1_797_760_000, endTs = 1_797_761_000, distanceKm = 5.0)))), stats(19.1, 27.7, true), day, false, old.value, onToggle = {}) {} }
+    } }
+    private fun stats(use: Double, cost: Double, est: Boolean) = app.plumen.domain.PeriodStats(540.0, 41, 100.0, 0.0, use, null, cost, 5.0, 10.0, 0.0, emptyMap(), kwhEstimated = est)
     @Test @Config(application = app.plumen.PLumenApp::class, sdk = [34], qualifiers = "en-w390dp-h1900dp-xhdpi") fun all() {
         try {
-            page("en", ThemeMode.DARK)
-            org.robolectric.RuntimeEnvironment.setQualifiers("de-w360dp-h1900dp-xhdpi"); page("de", ThemeMode.LIGHT)
-            org.robolectric.RuntimeEnvironment.setQualifiers("fr-w360dp-h1900dp-xhdpi"); page("fr", ThemeMode.DARK)
-            org.robolectric.RuntimeEnvironment.setFontScale(1.6f); page("frbig", ThemeMode.DARK)
+            org.robolectric.RuntimeEnvironment.setQualifiers("en-w390dp-h260dp-xhdpi"); listOf(200L, 600L, 900L, 1500L, 2600L).forEachIndexed { i, ms -> count("c$i", ms) }
+            org.robolectric.RuntimeEnvironment.setQualifiers("fr-w360dp-h3000dp-xhdpi"); org.robolectric.RuntimeEnvironment.setFontScale(1.6f); page("frbig", ThemeMode.DARK)
         } catch (e: Throwable) { val w = java.io.StringWriter(); e.printStackTrace(java.io.PrintWriter(w)); println(w); all += "ERR|" + w.toString().take(1500).replace("\n", " ~ ") }
         done("all")
     }

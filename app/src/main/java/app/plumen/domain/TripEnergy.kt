@@ -9,7 +9,11 @@ import app.plumen.db.Trip
  * comparisons go through here, unless they were worked out again and saved ([Trip.packKwh], see
  * [TripRecalc]). Nothing is saved here. [since] is 0 when the size never changed.
  */
-data class TripEnergy(val capacityKwh: Double?, val since: Long) {
+data class TripEnergy(
+    val capacityKwh: Double?, val since: Long,
+    /** New trips are worked out from the battery level (see [LevelUse]); the ones before have an energy that is too low. */
+    val byLevel: Boolean = false,
+) {
     /** From the battery level: marked as such, or saved by another trip log that worked it out that way (see [Trip.source]). */
     private fun byLevel(t: Trip) = t.kwh != null && (t.kwhEstimated || t.source == "live")
     fun old(t: Trip) = byLevel(t) && t.startTs < since && t.packKwh == null
@@ -19,7 +23,8 @@ data class TripEnergy(val capacityKwh: Double?, val since: Long) {
      * Where a level is missing (trips that share one reading), the energy is left out.
      */
     fun comparable(trips: List<Trip>): List<Trip> = trips.map { t ->
-        if (!old(t)) LevelUse.tiny(t)?.let { t.copy(kwh = it) } ?: t
+        if (byLevel && reported(t)) capacityKwh?.let { LevelUse.apply(t, it) }?.let { it.copy(kwh = it.sumKwh) } ?: t.copy(kwh = null)
+        else if (!old(t)) LevelUse.tiny(t)?.let { t.copy(kwh = it) } ?: t
         else {
             val drop = if (t.startSoc != null && t.endSoc != null) t.startSoc - t.endSoc else 0.0
             t.copy(kwh = if (drop > 0 && capacityKwh != null) drop / 100 * capacityKwh else null)
@@ -27,5 +32,9 @@ data class TripEnergy(val capacityKwh: Double?, val since: Long) {
     }
 
     /** Old values stand next to others in [trips]: their average is only rough and no reason for praise or blame. */
-    fun mixed(trips: List<Trip>): Boolean = trips.any(::old) && trips.any { it.kwh != null && !old(it) }
+    fun mixed(trips: List<Trip>): Boolean =
+        trips.any(::old) && trips.any { it.kwh != null && !old(it) } || trips.any { it.byLevel && it.sumKwh != null } && trips.any(::reported)
+
+    /** With the energy as the trip history reported it. */
+    private fun reported(t: Trip) = t.kwh != null && !t.kwhEstimated && !t.byLevel && t.source == "cloud" && t.socEntry == null
 }

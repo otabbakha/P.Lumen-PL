@@ -34,7 +34,6 @@ import app.plumen.remote.RemoteBlock
 import app.plumen.sync.Scheduler
 import app.plumen.data.SecureStore
 import app.plumen.update.AppRelease
-import app.plumen.update.UpdateException
 import app.plumen.update.Updater
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -87,7 +86,7 @@ sealed interface FileUi {
     data class Ready(val file: app.plumen.domain.TripFile.Rows, val plan: app.plumen.domain.TripFile.Plan, val id: Long, val vehicleId: String, val saving: Boolean = false) : FileUi
 }
 
-data class Toast(@StringRes val res: Int, val arg: String? = null, val good: Boolean? = null, val error: Boolean = false, val id: Long = System.nanoTime())
+data class Toast(@StringRes val res: Int, val arg: String? = null, val good: Boolean? = null, val error: Boolean = false, /** A text used instead of [arg]. */ @StringRes val argRes: Int? = null, val id: Long = System.nanoTime())
 
 /** [checked]: a connection check or a command has worked since the set-up. */
 data class RemoteInfo(val block: RemoteBlock, val codesToday: Int, val checked: Boolean, val canCheck: Boolean = false)
@@ -262,11 +261,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             _update.value = _update.value.copy(release = rel, upToDate = rel == null)
             if (!manual && announce && rel != null) _toast.value = Toast(R.string.toast_new_version, rel.version, good = true)
             if (manual) _toast.value = if (rel != null) Toast(R.string.toast_new_version, rel.version, good = true) else Toast(R.string.toast_no_update, good = false)
-        } catch (e: UpdateException) {
-            // Same pop-up as the result, so a failed check is never silent.
-            _toast.value = Toast(R.string.toast_update_failed, e.message, error = true)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
-            _toast.value = Toast(R.string.toast_update_failed, e.message ?: e.javaClass.simpleName, error = true)
+            // Same pop-up as the result, so a failed check is never silent. The words about Stellantis do not fit here.
+            val why = AppLog.known(e)?.takeIf { it == LogText.OFFLINE || it == LogText.TIMEOUT }
+            if (why == null) AppLog.add(LogEvent.ACTION_FAILED, AppLog.place(e))
+            _toast.value = if (why != null) Toast(R.string.toast_update_failed, argRes = why.res, error = true) else Toast(R.string.update_failed_plain, error = true)
         } finally {
             _update.value = _update.value.copy(checking = false)
             markChecked()
@@ -482,7 +483,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val i = backup.write(uri)
             _toast.value = Toast(R.string.toast_backup_done, i.trips.toString(), good = true)
         } catch (e: Exception) {
-            _toast.value = Toast(R.string.toast_backup_failed, e.message ?: e.javaClass.simpleName, error = true)
+            AppLog.add(LogEvent.BACKUP_FAILED, AppLog.place(e))
+            _toast.value = Toast(R.string.log_backup_failed, error = true)
         } finally { _backup.value = _backup.value.copy(busy = false); loadBackupUi() }
     }
 
@@ -501,7 +503,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             repo.load()
             _toast.value = Toast(R.string.toast_restore_done, i.trips.toString(), good = true)
         } catch (e: Exception) {
-            _toast.value = Toast(R.string.toast_backup_failed, e.message ?: e.javaClass.simpleName, error = true)
+            AppLog.add(LogEvent.ACTION_FAILED, AppLog.place(e))
+            _toast.value = Toast(R.string.restore_failed, error = true)
         } finally { _backup.value = _backup.value.copy(busy = false); loadBackupUi() }
     }
 

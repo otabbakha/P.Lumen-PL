@@ -31,6 +31,14 @@ class LevelUseTest {
         assertTrue(use(true, 0.89, learned = true)); assertTrue(use(true, 0.89, learned = false)); assertFalse(use(true, 0.91, learned = true))
     }
 
+    @Test fun aTypedInSizeCountsLikeTheReportedOne() {
+        // The gross size typed in for a car that fits: 0.82 with 45 kWh would be 0.74 with 50.
+        val all = List(24) { trip(it, 10.0, 4500 * 0.82) }
+        val typed = LevelUse.check(all, 1.0, 50.0, learned = false, typed = true)!!
+        assertFalse(LevelUse.use(false, typed)); assertTrue(typed.toString(), "typed in" in typed.toString())
+        assertTrue(LevelUse.use(false, LevelUse.check(all, 1.0, 50.0, learned = true)))
+    }
+
     @Test fun fewTripsChangeNothing() {
         assertFalse(use(false, 0.5, learned = true, n = 19)); assertTrue(use(true, 1.0, learned = true, n = 19))
         // 24 trips, but only 144 % together.
@@ -153,5 +161,23 @@ class LevelUseTest {
         assertEquals(LevelUse.Example(80.0, 70.0, 2.5, 5.0), e)
         assertNull(LevelUse.example(trips(0.95), 1.0, 50.0))
         assertNotNull(LevelUse.check(all, 1.0, 50.0, true).toString())
+    }
+
+    /** Right after the switch: the old trips report 12.5, a new one like them is worked out to 25 kWh/100 km. */
+    @Test fun oldAndNewTripsAreComparedFairly() {
+        val old = trips(0.5); val new = LevelUse.update(listOf(trip(30, 10.0, 2500.0)), 0, 50.0).single()
+        val energy = TripEnergy(50.0, 0, byLevel = true)
+        val history = energy.comparable(old + new)
+        assertEquals(0.0, Stats.ecoPct(TripGroup(listOf(new)), history)!!, 1e-6)
+        assertEquals(0.0, Stats.ecoPct(TripGroup(listOf(old.last())), history)!!, 1e-6)
+        // 80 % of 50 kWh at 25 kWh/100 km, not at 12.5.
+        assertEquals(160.0, Stats.ownRange(history, 80.0, 50.0, null, new.endTs + 60)!!.first, 1.0)
+        // Without reported levels an old value cannot be compared; saved values stay.
+        assertNull(energy.comparable(listOf(old[0].copy(reportedEndSoc = null))).single().kwh)
+        assertEquals(2.5, old[0].kwh!!, 0.0)
+        assertTrue(energy.mixed(old + new)); assertFalse(energy.mixed(old)); assertFalse(energy.mixed(listOf(new)))
+        // A trip worked out from the readings on the phone stays as it is.
+        val own = old[0].copy(kwh = 5.1, kwhEstimated = true)
+        assertEquals(own, energy.comparable(listOf(own)).single())
     }
 }

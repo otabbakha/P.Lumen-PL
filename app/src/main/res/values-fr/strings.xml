@@ -445,6 +445,7 @@
     <string name="flap_edit">Modifier</string>
     <string name="one_charge">1 recharge</string>
     <string name="one_trip">1 trajet</string>
+    <string name="update_failed_plain">Échec de la recherche de mises à jour</string>
     <string name="toast_update_failed">Échec de la recherche de mises à jour : %1$s</string>
     <string name="toast_no_update">Aucune nouvelle version disponible</string>
     <string name="about_author">Développé par Omar Tabbakha</string>
@@ -581,7 +582,7 @@
     <string name="backup_replace_note">La fusion conserve tout ce qui se trouve ici et ajoute ce qui manque, y compris les valeurs absentes des trajets existants.</string>
     <string name="toast_backup_done">Sauvegarde enregistrée · trajets : %1$s</string>
     <string name="toast_restore_done">Sauvegarde restaurée · trajets : %1$s</string>
-    <string name="toast_backup_failed">Échec de la sauvegarde : %1$s</string>
+    <string name="restore_failed">La sauvegarde n\'a pas pu être chargée.</string>
     <string name="toast_backup_invalid">Ce fichier n\'est pas une sauvegarde P.Lumen.</string>
     <string name="shortcut_climate">Allumer la clim</string>
     <string name="shortcut_charge">Lancer la recharge</string>
