@@ -693,7 +693,9 @@ internal fun CategoryBar(byCategory: Map<TripCategory, Double>) {
         }
     }
     Spacer(Modifier.height(10.dp))
-    Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+    // Long words or large letters: the next entry goes below instead of breaking inside a word.
+    @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         parts.forEach { (c, km) ->
             Row(Modifier.clickable { picked = if (picked == c) null else c }, verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(8.dp).clip(CircleShape).background(categoryColor(c)))

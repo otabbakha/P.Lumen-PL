@@ -100,6 +100,15 @@ object Fmt {
         else DateUtils.getRelativeTimeSpanString(it * 1000, now, DateUtils.MINUTE_IN_MILLIS).toString()
     } ?: "–"
 
+    /** How old the car's last report is: "updated 9 hours ago", so that it is not taken for the time it has been parked. Null without a report. */
+    fun updated(ts: Long?, justNow: String, now: Long = System.currentTimeMillis(), pattern: (String) -> String): String? {
+        if (ts == null) return null
+        if (now - ts * 1000 < DateUtils.MINUTE_IN_MILLIS) return justNow
+        // "Vor 9 Stunden", "Yesterday": here it stands inside a line. After a week it is a date.
+        val text = ago(ts, justNow, now)
+        return pattern(if (now - ts * 1000 < 7 * DateUtils.DAY_IN_MILLIS) text.replaceFirstChar { it.lowercase(words) } else text)
+    }
+
     /** Android writes "2 hours ago" only in the language of the phone. */
     private fun agoInEnglish(ts: Long, now: Long): String {
         fun day(t: Long) = Instant.ofEpochSecond(t).atZone(Stats.zone).toLocalDate()

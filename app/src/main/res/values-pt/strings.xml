@@ -18,6 +18,7 @@
     <string name="state_parked">Estacionado</string>
     <string name="not_plugged">Não ligado à ficha</string>
     <string name="updating">A atualizar…</string>
+    <string name="updated_now">atualizado agora mesmo</string>
     <string name="updated_ago">atualizado %1$s</string>
     <string name="vehicle_image">Imagem do veículo</string>
     <string name="range">Autonomia</string>
@@ -43,7 +44,7 @@
     <string name="row_odometer">Conta-quilómetros</string>
     <string name="row_outside">Temperatura exterior</string>
     <string name="show">Mostrar</string>
-    <string name="n_active">%1$d ativos</string>
+    <string name="n_active">Ativos: %1$d</string>
     <string name="limit_value">Limite %1$d %%</string>
     <string name="no_limit">Sem limite</string>
     <string name="days_n">%1$d dias</string>
@@ -636,7 +637,7 @@
     <string name="aa_climate_off">Desligar climatização</string>
     <string name="aa_remote">Remoto</string>
     <string name="aa_chargers">Carregadores</string>
-    <string name="pref_networks">Redes de carregamento preferidas</string>
+    <string name="pref_networks">Redes preferidas</string>
     <string name="pref_network_short">Preferida</string>
     <string name="aa_chargers_none">Nenhum posto de carregamento encontrado num raio de %1$s</string>
     <string name="aa_chargers_failed">Não foi possível carregar os postos de carregamento. Tenta mais tarde.</string>
@@ -1135,8 +1136,8 @@
     <string name="versus_note">Com base na energia que o teu carro indica para cada viagem.</string>
     <string name="last_7_days">Últimos 7 dias</string>
     <string name="total_7_days">%1$s em 7 dias</string>
-    <string name="one_driving_day">1 dia de condução</string>
-    <string name="n_driving_days">%1$d dias de condução</string>
+    <string name="one_driving_day">1 dia ao volante</string>
+    <string name="n_driving_days">%1$d dias ao volante</string>
     <string name="all_trips">Todas as viagens</string>
     <string name="by_year_month">%1$s · por ano e mês</string>
     <string name="no_trips_month">Sem viagens</string>

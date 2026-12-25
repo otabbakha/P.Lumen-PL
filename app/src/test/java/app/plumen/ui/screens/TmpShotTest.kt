@@ -126,11 +126,28 @@ class TmpShotTest {
     }
     @Test @Config(application = app.plumen.PLumenApp::class, sdk = [34], qualifiers = "en-w390dp-h2200dp-xhdpi") fun all() {
         try {
+            val ago = java.time.Instant.now().epochSecond - 9 * 3600
+            fun heads(n: String) = shot("heads$n") { Column(Modifier.padding(horizontal = 16.dp)) {
+                for (l in listOf("en-US", "de-DE", "fr-FR", "pt-PT")) for (demo in listOf(false, true)) {
+                    val cx = androidx.compose.ui.platform.LocalContext.current
+                    val c = cx.createConfigurationContext(android.content.res.Configuration(cx.resources.configuration).apply { setLocale(java.util.Locale.forLanguageTag(l)) })
+                    java.util.Locale.setDefault(java.util.Locale.forLanguageTag(l))
+                    val word = mapOf("en-US" to "9 hours ago", "de-DE" to "vor 9 Stunden", "fr-FR" to "il y a 9 heures", "pt-PT" to "há 9 horas")[l]!!
+                    VehicleHeader(null, "Peugeot", "e-2008", (if (demo) c.getString(R.string.demo) + " · " else "") + c.getString(R.string.state_parked) + " · " + c.getString(R.string.updated_ago, word), P.c.green, app.plumen.domain.BatteryHealth(95.0, ago), null) {}
+                }
+            } }
+            set("fr-rFR-w360dp-h800dp-xhdpi"); heads("")
+            for ((l, y) in listOf("en-US" to "9 hours ago", "de-DE" to "vor 9 Stunden", "fr-FR" to "il y a 9 heures", "pt-PT" to "há 9 horas")) {
+                val c = org.robolectric.RuntimeEnvironment.getApplication().let { it.createConfigurationContext(android.content.res.Configuration(it.resources.configuration).apply { setLocale(java.util.Locale.forLanguageTag(l)) }) }
+                val q = Paint().apply { textSize = 12f }; val u = c.getString(R.string.updated_ago, y)
+                all += "ERR|W $l " + listOf(c.getString(R.string.state_parked) + " · " + u, u, y).joinToString { it + "=" + q.measureText(it).toInt() }
+                java.util.Locale.setDefault(java.util.Locale.forLanguageTag(l)); set(l.replace("-", "-r") + "-w360dp-h800dp-xhdpi")
+                all += "ERR|R $l " + listOf(ago, ago - 86400, ago - 3 * 86400).map { t -> Fmt.updated(t, "now") { "u $it" } }
+            }
             set("pt-rPT-w360dp-h1500dp-xhdpi"); java.util.Locale.setDefault(java.util.Locale("pt", "PT"))
             model.setDemo(true); repeat(60) { Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(Duration.ofMillis(50)); Thread.sleep(50) }
             screens("")
-            shot("lang") { Column(Modifier.padding(12.dp)) { LanguageList(app.plumen.data.Language.SYSTEM, app.plumen.data.Language.PORTUGUESE) {}; LanguageList(app.plumen.data.Language.PORTUGUESE, app.plumen.data.Language.ENGLISH) {} } }
-            org.robolectric.RuntimeEnvironment.setFontScale(1.5f); set("pt-rPT-w360dp-h2200dp-xhdpi"); screens("big")
+            org.robolectric.RuntimeEnvironment.setFontScale(1.5f); set("pt-rPT-w360dp-h2200dp-xhdpi"); screens("big"); heads("big")
         } catch (e: Throwable) { val w = java.io.StringWriter(); e.printStackTrace(java.io.PrintWriter(w)); println(w); all += "ERR|" + w.toString().take(1500).replace("\n", " ~ ") }
         done("all")
     }

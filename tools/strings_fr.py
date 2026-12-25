@@ -18,6 +18,7 @@ FR = {
 'state_parked': 'Stationnée',
 'not_plugged': 'Non branchée',
 'updating': 'Mise à jour…',
+'updated_now': "mis à jour à l'instant",
 'updated_ago': 'mis à jour %1$s',
 'vehicle_image': 'Image du véhicule',
 'range': 'Autonomie',
