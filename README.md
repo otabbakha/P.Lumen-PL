@@ -145,7 +145,7 @@ Mark the charge flap once in the setup assistant with 4 to 8 points. P.Lumen the
 - App lock with fingerprint or face unlock
 - Backup and restore (*Settings → Security and data*). *Merge with this phone* fills in values that your existing trips lack.
 - Tools under *Settings → Advanced*: match old home charges with evcc, recalculate old estimated trips, clean up double trips. They are shown when they apply, and each shows a preview first.
-- English, German and French, with dark and light themes
+- English, German, French and Portuguese, with dark and light themes
 - Built-in update check, plus a *Report a problem* button that opens your own mail app with a ready-made report (no VIN, location or account data). Nothing is sent until you send it yourself, and you can also save the report as a ZIP file.
 
 ## Requirements
@@ -221,7 +221,7 @@ A quick tour of the code:
 
 - `app/src/main/java/app/plumen/` – the app, written in Kotlin with Jetpack Compose
 - `app/src/main/java/app/plumen/remote/` – remote control, written from scratch based on the protocol description in [docs/remote-protocol.md](docs/remote-protocol.md)
-- `tools/strings_src.py` (English and German) and `tools/strings_fr.py` (French) – all app texts. Edit them there and run `python3 -B tools/strings_src.py` to regenerate the `strings.xml` files.
+- `tools/strings_src.py` (English and German) and `tools/strings_fr.py` (French) and `tools/strings_pt.py` (Portuguese) – all app texts. Edit them there and run `python3 -B tools/strings_src.py` to regenerate the `strings.xml` files.
 
 Official builds are signed in CI with a key that is not part of this repository. A build you make yourself has a different signature, so Android will not install it over the official app. Make a backup first (*Settings → Security and data*), then uninstall the official app.
 
@@ -231,7 +231,7 @@ Bug reports, ideas and pull requests are welcome.
 
 - **Bugs and ideas:** open an [issue](https://github.com/otabbakha/P.Lumen-PL/issues). Your car model, powertrain and app version help a lot.
 - **Pull requests:** please keep them small and focused on one thing. Open an issue first for bigger changes, so we can agree on the approach before you spend time on it.
-- **Texts:** add or change texts in `tools/strings_src.py` and `tools/strings_fr.py`, always in all three languages. If you don't speak one of them, say so in the pull request and we will help.
+- **Texts:** add or change texts in `tools/strings_src.py`, `tools/strings_fr.py` and `tools/strings_pt.py`, always in all four languages. If you don't speak one of them, say so in the pull request and we will help.
 - **Your own work only:** please submit only code you wrote yourself, or code under a licence compatible with the GPL-3.0. Do not add brand logos, car pictures or other material owned by Stellantis.
 - **Keep your data private:** never post your VIN, tokens, PIN, SMS codes or full logs with account data in an issue.
 

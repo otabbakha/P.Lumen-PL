@@ -42,6 +42,7 @@ class WordLocaleTest {
     @Test fun ownLanguagesStayAsTheyAre() {
         assertEquals(Locale.GERMANY, wordLocale(Locale.GERMANY))
         assertEquals(Locale("fr", "BE"), wordLocale(Locale("fr", "BE")))
-        assertEquals(Locale.UK, wordLocale(Locale("pt", "PT")))
+        assertEquals(Locale("pt", "PT"), wordLocale(Locale("pt", "PT")))
+        assertEquals(Locale.UK, wordLocale(Locale("es", "ES")))
     }
 }
