@@ -62,7 +62,7 @@ object Fmt {
     } ?: "–"
 
     fun date(d: LocalDate): String = d.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(words))
-    fun shortDate(d: LocalDate): String = d.format(DateTimeFormatter.ofPattern(when (words.language) { "de" -> "d.M."; "fr" -> "d MMM"; else -> "MMM d" }, words))
+    fun shortDate(d: LocalDate): String = d.format(DateTimeFormatter.ofPattern(when (words.language) { "de" -> "d.M."; "fr", "pt" -> "d MMM"; else -> "MMM d" }, words))
     /** One day, with the year only when it is another one: "24 Dec", "24. Dez.", "24 déc.". */
     fun day(d: LocalDate, today: LocalDate = LocalDate.now(Stats.zone)): String =
         d.format(DateTimeFormatter.ofPattern((if (words.language == "de") "d. MMM" else "d MMM") + if (d.year == today.year) "" else " yyyy", words))

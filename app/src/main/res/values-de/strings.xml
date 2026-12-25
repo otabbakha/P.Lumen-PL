@@ -278,6 +278,7 @@
     <string name="battery_opt_off">Aus · prüft auch nachts</string>
     <string name="battery_opt_on">An · Ladelimit nicht zuverlässig</string>
     <string name="language">Sprache</string>
+    <string name="language_follows">Folgt deinem Handy. Jetzt: %1$s</string>
     <string name="run_setup_again">Einrichtung erneut starten</string>
     <string name="design">Design</string>
     <string name="system">System</string>

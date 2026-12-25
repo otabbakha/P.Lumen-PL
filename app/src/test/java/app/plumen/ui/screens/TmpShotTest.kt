@@ -114,25 +114,24 @@ class TmpShotTest {
     }
     private val bars = mutableListOf<@Composable () -> Unit>()
     private fun bars(name: String, m: ThemeMode) = shot(name, m) { Column(Modifier.padding(12.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp)) { bars.forEach { it() } } }
+    private val vm by lazy { MainViewModel(org.robolectric.RuntimeEnvironment.getApplication()) }
+    private val none = kotlinx.coroutines.flow.emptyFlow<Unit>()
+    private fun set(q: String) = org.robolectric.RuntimeEnvironment.setQualifiers(q)
+    private fun screens(x: String) {
+        shot("vehicle$x", wait = 1500) { VehicleScreen(vm, true, none) {} }
+        shot("trips$x", wait = 1500) { TripsScreen(vm, true, none) {} }
+        shot("stats$x", wait = 1500) { StatsScreen(vm, true, none) {} }
+        shot("menu$x", wait = 600) { SettingsScreen(vm, null, true, none) {} }
+        shot("display$x", wait = 600) { SettingsScreen(vm, SettingsPage.APP, true, none) {} }
+        shot("prices$x", wait = 600) { SettingsScreen(vm, SettingsPage.PRICES, true, none) {} }
+    }
     @Test @Config(application = app.plumen.PLumenApp::class, sdk = [34], qualifiers = "en-w390dp-h2200dp-xhdpi") fun all() {
         try {
-            bar(Triple(0, 104, 78), first = 46)
-            bar(Triple(0, 52, 61), Triple(132, 192, 78), first = 46)
-            bar(Triple(0, 38, 57), Triple(68, 106, 68), Triple(156, 191, 78), first = 46)
-            bar(Triple(0, 100, 75), Triple(140, 150, 78), first = 46)
-            bar(Triple(0, 40, 32), Triple(70, 110, 44), Triple(150, 185, 54), Triple(225, 260, 64), Triple(300, 330, 72), Triple(390, 410, 78), kwh = 25.5, first = 20)
-            bar(Triple(0, 55, 62), end = null, kwh = 6.9, run = true, limit = 80, first = 46)
-            val on = app.plumen.domain.ChargeSections.course(listOf(0 to 46, 30 to 55, 60 to 64, 90 to 64, 150 to 64).map { at(it.first) to it.second.toDouble() }, mapOf(at(60) to false, at(90) to false, at(150) to true), at(0), null, 7.6, false, true)
-            bars += { ChargeBar(on, true, 80) }
-            bar(Triple(0, 30, 52), kwh = 1.4, first = 49)
-            bar(Triple(0, 300, 100), kwh = 41.0, first = 3)
-            val dc = app.plumen.domain.ChargeSections.course(listOf(0 to 12, 4 to 22, 8 to 34, 13 to 47, 18 to 58, 24 to 69, 33 to 80).map { at(it.first) to it.second.toDouble() }, emptyMap(), at(0), at(33), 31.8, true)
-            bars.removeAt(3)
-            bars += { ChargeBar(dc, false, null) }
-            org.robolectric.RuntimeEnvironment.setQualifiers("en-w390dp-h2200dp-xhdpi"); bars("en", ThemeMode.DARK)
-            org.robolectric.RuntimeEnvironment.setQualifiers("de-w390dp-h2200dp-xhdpi"); bars("de", ThemeMode.LIGHT)
-            org.robolectric.RuntimeEnvironment.setQualifiers("fr-w360dp-h2200dp-xhdpi"); bars("fr", ThemeMode.DARK)
-            org.robolectric.RuntimeEnvironment.setQualifiers("fr-w360dp-h3300dp-xhdpi"); org.robolectric.RuntimeEnvironment.setFontScale(1.6f); bars("frbig", ThemeMode.DARK)
+            set("pt-rPT-w360dp-h1500dp-xhdpi"); java.util.Locale.setDefault(java.util.Locale("pt", "PT"))
+            vm.setDemo(true); repeat(60) { Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(Duration.ofMillis(50)); Thread.sleep(50) }
+            screens("")
+            shot("lang") { Column(Modifier.padding(12.dp)) { LanguageList(app.plumen.data.Language.SYSTEM, app.plumen.data.Language.PORTUGUESE) {}; LanguageList(app.plumen.data.Language.PORTUGUESE, app.plumen.data.Language.ENGLISH) {} } }
+            org.robolectric.RuntimeEnvironment.setFontScale(1.5f); set("pt-rPT-w360dp-h2200dp-xhdpi"); screens("big")
         } catch (e: Throwable) { val w = java.io.StringWriter(); e.printStackTrace(java.io.PrintWriter(w)); println(w); all += "ERR|" + w.toString().take(1500).replace("\n", " ~ ") }
         done("all")
     }

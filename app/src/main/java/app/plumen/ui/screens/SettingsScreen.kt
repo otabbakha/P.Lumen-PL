@@ -1,5 +1,8 @@
 package app.plumen.ui.screens
 
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.selectable
 import androidx.activity.BackEventCompat
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.core.Animatable
@@ -1303,14 +1306,20 @@ private fun BackupPage(vm: MainViewModel) {
 @Composable
 private fun DisplayPage(vm: MainViewModel) {
     val s by vm.settings.collectAsStateWithLifecycle()
+    // Read again after coming back from Android's settings, where it can be changed too.
+    val configuration = androidx.compose.ui.platform.LocalConfiguration.current
+    val language = remember(configuration) { MainActivity.language() }
+    val phone = remember(configuration) { MainActivity.phoneLanguage() }
+    var languages by remember { mutableStateOf(false) }
+    if (languages) LanguageSheet(language, phone, { languages = false }) { v ->
+        languages = false
+        vm.update { it.copy(language = v) }
+        if (v != language) MainActivity.applyLanguage(v)
+    }
     Part(stringResource(R.string.set_group_app)) {
         Card(padding = 10.dp) {
-            Choice(stringResource(R.string.language)) {
-                Segmented(
-                    listOf(Language.SYSTEM to stringResource(R.string.system), Language.ENGLISH to "English", Language.GERMAN to "Deutsch", Language.FRENCH to "Français"),
-                    s.language, fit = true,
-                ) { v -> vm.update { it.copy(language = v) }; MainActivity.applyLanguage(v) }
-            }
+            val system = stringResource(R.string.system) + " · " + phone.label
+            ListRow(null, stringResource(R.string.language), value = if (language == Language.SYSTEM) system else language.label) { languages = true }
             Divider()
             Choice(stringResource(R.string.design)) {
                 Segmented(
@@ -1339,6 +1348,33 @@ private fun DisplayPage(vm: MainViewModel) {
     if (place) Sheet(stringResource(R.string.weather_place), { place = false }) {
         WeatherPlace(vm, s) { place = false }
         SheetNote(stringResource(R.string.weather_hint))
+    }
+}
+
+@Composable
+private fun LanguageSheet(chosen: Language, phone: Language, onDismiss: () -> Unit, onPick: (Language) -> Unit) =
+    Sheet(stringResource(R.string.language), onDismiss) { LanguageList(chosen, phone, onPick) }
+
+/** Every language in its own words; the chosen one with a tick. */
+@Composable
+internal fun LanguageList(chosen: Language, phone: Language, onPick: (Language) -> Unit) {
+    val p = P.c
+    SheetCard(Modifier.selectableGroup()) {
+        Language.entries.forEach { l ->
+            row {
+                val on = l == chosen
+                Row(
+                    Modifier.fillMaxWidth().selectable(on, role = androidx.compose.ui.semantics.Role.RadioButton) { onPick(l) }.heightIn(min = 52.dp).padding(vertical = 8.dp, horizontal = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Txt(l.label.ifEmpty { stringResource(R.string.system) }, size = 15, weight = if (on) FontWeight.SemiBold else FontWeight.Normal)
+                        if (l == Language.SYSTEM) Txt(stringResource(R.string.language_follows, phone.label), size = 12, color = p.muted)
+                    }
+                    if (on) Icon(Ic.check, null, tint = p.active, modifier = Modifier.size(22.dp))
+                }
+            }
+        }
     }
 }
 
