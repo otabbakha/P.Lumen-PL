@@ -1,6 +1,8 @@
 package app.plumen.export
 
+import android.content.ActivityNotFoundException
 import android.content.ClipData
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import app.plumen.BuildConfig
@@ -50,11 +52,38 @@ object ReportMail {
             .putExtra(Intent.EXTRA_EMAIL, arrayOf(ADDRESS))
             .putExtra(Intent.EXTRA_SUBJECT, "P.Lumen ${BuildConfig.VERSION_NAME} · Problem report")
             .putExtra(Intent.EXTRA_TEXT, description.trim() + "\n\n— sent from P.Lumen")
-        i.selector = Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:"))
+        i.selector = mailApps()
         if (report != null) {
             i.putExtra(Intent.EXTRA_STREAM, report).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             i.clipData = ClipData.newRawUri(FILE, report)
         }
         return i
+    }
+
+    /** What every mail app answers to. */
+    private fun mailApps() = Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:"))
+
+    /**
+     * Opens the mail. On some phones the system finds no app for [intent] although there is one:
+     * then the mail apps are looked up and addressed by name. Throws [ActivityNotFoundException] without any.
+     */
+    fun open(ctx: Context, description: String, report: Uri?) {
+        val i = intent(description, report)
+        try { ctx.startActivity(i) } catch (e: ActivityNotFoundException) {
+            val found = named(ctx, i)
+            if (found.isEmpty()) throw e
+            ctx.startActivity(
+                if (found.size == 1) found.first()
+                else Intent.createChooser(found.first(), null).putExtra(Intent.EXTRA_INITIAL_INTENTS, found.drop(1).toTypedArray()),
+            )
+        }
+    }
+
+    /** [i] once for each mail app that takes it. */
+    internal fun named(ctx: Context, i: Intent): List<Intent> {
+        val pm = ctx.packageManager
+        return pm.queryIntentActivities(mailApps(), 0).map { it.activityInfo.packageName }.distinct()
+            .map { app -> Intent(i).apply { selector = null; setPackage(app) } }
+            .filter { it.resolveActivity(pm) != null }
     }
 }

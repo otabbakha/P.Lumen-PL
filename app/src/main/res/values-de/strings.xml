@@ -319,7 +319,7 @@
     <string name="msg_command_limit">Tageslimit für Einmalcodes erreicht. Bitte morgen erneut versuchen.</string>
     <string name="msg_command_not_ready">Die Fernsteuerung ist noch nicht bereit</string>
     <string name="msg_failed">Fehlgeschlagen: %1$s</string>
-    <string name="msg_import_done">Import abgeschlossen · neue Fahrten: %1$s · ergänzt: %2$s</string>
+    <string name="msg_import_done">Import abgeschlossen · Fahrten geprüft: %1$s · neu: %2$s · ergänzt: %3$s</string>
     <string name="channel_charging">Laden</string>
     <string name="channel_alerts">Meldungen</string>
     <string name="channel_service">Wartung</string>
@@ -328,7 +328,7 @@
     <string name="notif_service_title">Wartung bald fällig</string>
     <string name="notif_service_text">Dein Auto braucht bald eine Wartung.</string>
     <string name="notif_alert_title">Fahrzeugmeldung</string>
-    <string name="msg_import_nothing">Keine neuen Fahrten. Die letzte Fahrt im Verlauf ist vom %1$s.</string>
+    <string name="msg_import_nothing">Import abgeschlossen · Fahrten geprüft: %1$s · nichts Neues. Die letzte Fahrt im Verlauf ist vom %2$s.</string>
     <string name="notif_limit_title">Laden bei %1$d %% gestoppt</string>
     <string name="notif_limit_failed_title">Laden wurde nicht gestoppt</string>
     <string name="notif_limit_failed_text">Dein Auto lädt trotz Ladelimit von %1$d %% weiter. P.Lumen versucht es weiter. Hilft das nicht, zieh den Stecker.</string>

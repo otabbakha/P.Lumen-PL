@@ -320,7 +320,7 @@
     <string name="msg_command_limit">Daily limit for one-time codes reached. Please try again tomorrow.</string>
     <string name="msg_command_not_ready">Remote control isn\'t ready yet</string>
     <string name="msg_failed">Failed: %1$s</string>
-    <string name="msg_import_done">Import complete · new trips: %1$s · completed: %2$s</string>
+    <string name="msg_import_done">Import complete · trips checked: %1$s · new: %2$s · completed: %3$s</string>
     <string name="channel_charging">Charging</string>
     <string name="channel_alerts">Alerts</string>
     <string name="channel_service">Service</string>
@@ -329,7 +329,7 @@
     <string name="notif_service_title">Service due soon</string>
     <string name="notif_service_text">Your car needs a service soon.</string>
     <string name="notif_alert_title">Vehicle alert</string>
-    <string name="msg_import_nothing">No new trips. The latest trip in the history is from %1$s.</string>
+    <string name="msg_import_nothing">Import complete · trips checked: %1$s · nothing new. The latest trip in the history is from %2$s.</string>
     <string name="notif_limit_title">Charging stopped at %1$d %%</string>
     <string name="notif_limit_failed_title">Charging did not stop</string>
     <string name="notif_limit_failed_text">Your car is still charging above your limit of %1$d %%. P.Lumen keeps trying. If it goes on, unplug your car.</string>

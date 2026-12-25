@@ -319,7 +319,7 @@
     <string name="msg_command_limit">Limite quotidienne de codes à usage unique atteinte. Réessayez demain.</string>
     <string name="msg_command_not_ready">Le contrôle à distance n\'est pas encore prêt</string>
     <string name="msg_failed">Échec : %1$s</string>
-    <string name="msg_import_done">Import terminé · nouveaux trajets : %1$s · complétés : %2$s</string>
+    <string name="msg_import_done">Import terminé · trajets vérifiés : %1$s · nouveaux : %2$s · complétés : %3$s</string>
     <string name="channel_charging">Recharge</string>
     <string name="channel_alerts">Alertes</string>
     <string name="channel_service">Entretien</string>
@@ -328,7 +328,7 @@
     <string name="notif_service_title">Entretien bientôt nécessaire</string>
     <string name="notif_service_text">Votre voiture aura bientôt besoin d\'un entretien.</string>
     <string name="notif_alert_title">Alerte du véhicule</string>
-    <string name="msg_import_nothing">Aucun nouveau trajet. Le dernier trajet de l\'historique date du %1$s.</string>
+    <string name="msg_import_nothing">Import terminé · trajets vérifiés : %1$s · rien de nouveau. Le dernier trajet de l\'historique date du %2$s.</string>
     <string name="notif_limit_title">Recharge arrêtée à %1$d %%</string>
     <string name="notif_limit_failed_title">La recharge ne s\'est pas arrêtée</string>
     <string name="notif_limit_failed_text">Votre voiture continue de charger au-delà de votre limite de %1$d %%. P.Lumen réessaie. Si cela continue, débranchez votre voiture.</string>

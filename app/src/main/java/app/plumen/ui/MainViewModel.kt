@@ -46,7 +46,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
@@ -58,7 +60,15 @@ import kotlinx.coroutines.withContext
 import java.io.File
 
 /** One-off message shown as a snackbar. */
-data class UiMessage(@StringRes val res: Int, val arg: String? = null, val arg2: String? = null, val more: List<String> = emptyList(), val id: Long = System.nanoTime())
+data class UiMessage(@StringRes val res: Int, val arg: String? = null, val arg2: String? = null, val more: List<String> = emptyList(), /** Stays longer: the end of something that took a while. */ val long: Boolean = false, val id: Long = System.nanoTime())
+
+/**
+ * Shows [messages] one after another; a new one replaces the one on the screen. Taking a message
+ * out with [consume] must not end its [show]: with the message itself as the key of an effect it
+ * disappeared at once.
+ */
+internal suspend fun showMessages(messages: kotlinx.coroutines.flow.Flow<UiMessage?>, consume: (UiMessage) -> Unit, show: suspend (UiMessage) -> Unit) =
+    messages.filterNotNull().collectLatest { consume(it); show(it) }
 
 /** Which of the two requests before the SMS failed: for the customer number or for the SMS itself. */
 internal fun smsStep(e: Exception): String = when ((e as? app.plumen.api.ApiException)?.message?.substringBefore(' ')) {
@@ -1231,8 +1241,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             // Also say so when there was nothing new, with the newest trip the history has.
             val newest = r?.newestStart
             when {
-                r == null || r.added + r.filled + r.extended > 0 || newest == null -> say(R.string.msg_import_done, (r?.added ?: 0).toString(), ((r?.filled ?: 0) + (r?.extended ?: 0)).toString())
-                else -> say(R.string.msg_import_nothing, app.plumen.ui.Fmt.dateTime(newest))
+                r == null || r.added + r.filled + r.extended > 0 || newest == null -> _message.value = UiMessage(R.string.msg_import_done, (r?.seen ?: 0).toString(), (r?.added ?: 0).toString(), listOf(((r?.filled ?: 0) + (r?.extended ?: 0)).toString()), long = true)
+                else -> _message.value = UiMessage(R.string.msg_import_nothing, r.seen.toString(), app.plumen.ui.Fmt.dateTime(newest), long = true)
             }
         } catch (e: Exception) { say(R.string.msg_failed, e.message) } finally { _refreshing.value = false }
     }

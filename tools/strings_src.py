@@ -326,7 +326,7 @@ S = {
 "msg_command_limit": ("Daily limit for one-time codes reached. Please try again tomorrow.", "Tageslimit für Einmalcodes erreicht. Bitte morgen erneut versuchen."),
 "msg_command_not_ready": ("Remote control isn't ready yet", 'Die Fernsteuerung ist noch nicht bereit'),
 "msg_failed": ("Failed: %1$s", "Fehlgeschlagen: %1$s"),
-"msg_import_done": ('Import complete · new trips: %1$s · completed: %2$s', 'Import abgeschlossen · neue Fahrten: %1$s · ergänzt: %2$s'),
+"msg_import_done": ('Import complete · trips checked: %1$s · new: %2$s · completed: %3$s', 'Import abgeschlossen · Fahrten geprüft: %1$s · neu: %2$s · ergänzt: %3$s'),
 # notifications
 "channel_charging": ("Charging", "Laden"),
 "channel_alerts": ("Alerts", "Meldungen"),
@@ -336,7 +336,7 @@ S = {
 "notif_service_title": ("Service due soon", "Wartung bald fällig"),
 "notif_service_text": ('Your car needs a service soon.', 'Dein Auto braucht bald eine Wartung.'),
 "notif_alert_title": ("Vehicle alert", "Fahrzeugmeldung"),
-"msg_import_nothing": ("No new trips. The latest trip in the history is from %1$s.", "Keine neuen Fahrten. Die letzte Fahrt im Verlauf ist vom %1$s."),
+"msg_import_nothing": ("Import complete · trips checked: %1$s · nothing new. The latest trip in the history is from %2$s.", "Import abgeschlossen · Fahrten geprüft: %1$s · nichts Neues. Die letzte Fahrt im Verlauf ist vom %2$s."),
 "notif_limit_title": ('Charging stopped at %1$d %%', 'Laden bei %1$d %% gestoppt'),
 "notif_limit_failed_title": ("Charging did not stop", "Laden wurde nicht gestoppt"),
 "notif_limit_failed_text": ("Your car is still charging above your limit of %1$d %%. P.Lumen keeps trying. If it goes on, unplug your car.", "Dein Auto lädt trotz Ladelimit von %1$d %% weiter. P.Lumen versucht es weiter. Hilft das nicht, zieh den Stecker."),

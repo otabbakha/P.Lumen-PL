@@ -124,11 +124,13 @@ fun PLumenRoot(vm: MainViewModel) {
     val snack = remember { SnackbarHostState() }
     val haze = remember { HazeState() }
     val ctx = LocalContext.current
-    val msg by vm.message.collectAsStateWithLifecycle()
-    LaunchedEffect(msg) {
-        val m = msg ?: return@LaunchedEffect
-        vm.consumeMessage(m)
-        snack.showSnackbar(ctx.getString(m.res, m.arg ?: "", m.arg2 ?: "", *m.more.toTypedArray()))
+    LaunchedEffect(Unit) {
+        showMessages(vm.message, vm::consumeMessage) { m ->
+            snack.showSnackbar(
+                ctx.getString(m.res, m.arg ?: "", m.arg2 ?: "", *m.more.toTypedArray()),
+                duration = if (m.long) androidx.compose.material3.SnackbarDuration.Long else androidx.compose.material3.SnackbarDuration.Short,
+            )
+        }
     }
     // Status bar icons follow the app theme: white on dark, black on light.
     val view = LocalView.current
