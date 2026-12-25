@@ -125,11 +125,12 @@ class TmpShotTest {
             bar(Triple(0, 30, 52), kwh = 1.4, first = 49)
             bar(Triple(0, 300, 100), kwh = 41.0, first = 3)
             val dc = app.plumen.domain.ChargeSections.course(listOf(0 to 12, 4 to 22, 8 to 34, 13 to 47, 18 to 58, 24 to 69, 33 to 80).map { at(it.first) to it.second.toDouble() }, emptyMap(), at(0), at(33), 31.8, true)
+            bars.removeAt(3)
             bars += { ChargeBar(dc.sections, dc.steps, false, null) }
-            org.robolectric.RuntimeEnvironment.setQualifiers("en-w390dp-h1700dp-xhdpi"); bars("en", ThemeMode.DARK)
-            org.robolectric.RuntimeEnvironment.setQualifiers("de-w390dp-h1700dp-xhdpi"); bars("de", ThemeMode.LIGHT)
-            org.robolectric.RuntimeEnvironment.setQualifiers("fr-w360dp-h1700dp-xhdpi"); bars("fr", ThemeMode.DARK)
-            org.robolectric.RuntimeEnvironment.setQualifiers("fr-w360dp-h2300dp-xhdpi"); org.robolectric.RuntimeEnvironment.setFontScale(1.6f); bars("frbig", ThemeMode.DARK)
+            org.robolectric.RuntimeEnvironment.setQualifiers("en-w390dp-h1900dp-xhdpi"); bars("en", ThemeMode.DARK)
+            org.robolectric.RuntimeEnvironment.setQualifiers("de-w390dp-h1900dp-xhdpi"); bars("de", ThemeMode.LIGHT)
+            org.robolectric.RuntimeEnvironment.setQualifiers("fr-w360dp-h1900dp-xhdpi"); bars("fr", ThemeMode.DARK)
+            org.robolectric.RuntimeEnvironment.setQualifiers("fr-w360dp-h2900dp-xhdpi"); org.robolectric.RuntimeEnvironment.setFontScale(1.6f); bars("frbig", ThemeMode.DARK)
         } catch (e: Throwable) { val w = java.io.StringWriter(); e.printStackTrace(java.io.PrintWriter(w)); println(w); all += "ERR|" + w.toString().take(1500).replace("\n", " ~ ") }
         done("all")
     }
