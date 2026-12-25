@@ -131,6 +131,8 @@
     <string name="connect_text">Melde dich mit deinem %1$s-Konto an. Dein Passwort gibst du nur auf der Anmeldeseite von Stellantis ein, die App sieht es nie.</string>
     <string name="connect_button">Verbinden</string>
     <string name="since_charge">Seit letzter Ladung</string>
+    <string name="since_first_charge">Beginnt mit deiner ersten aufgezeichneten Ladung.</string>
+    <string name="since_first_refuel">Beginnt mit deiner ersten aufgezeichneten Tankung.</string>
     <string name="since_refuel">Seit letzter Tankung</string>
     <string name="no_charge_yet">Noch keine Ladung erfasst.</string>
     <string name="no_refuel_yet">Noch keine Tankung erfasst.</string>
@@ -956,6 +958,9 @@
     <string name="log_command_underway">Befehl weitergegeben, noch keine endgültige Antwort · %1$s</string>
     <string name="log_command_failed">Befehl fehlgeschlagen · %1$s</string>
     <string name="log_notification">Benachrichtigung · %1$s</string>
+    <string name="log_programs_changed">Aktive Klima-Programme: vorher %1$s, jetzt %2$s</string>
+    <string name="log_no_programs">das Auto hat keine Programme gesendet</string>
+    <string name="log_last_command">letzter Klima-Befehl</string>
     <string name="log_backup_saved">Sicherung gespeichert · %1$s</string>
     <string name="log_backup_failed">Sicherung fehlgeschlagen</string>
     <string name="log_crash">Absturz · %1$s</string>

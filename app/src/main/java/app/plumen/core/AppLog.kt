@@ -34,6 +34,7 @@ enum class LogEvent(val level: LogLevel, @StringRes val text: Int, val args: Int
     REMOTE_CHECKED(LogLevel.JOB, R.string.log_remote_checked),
     CHARGES_MATCHED(LogLevel.JOB, R.string.log_charges_matched, 1),
     TRIPS_RECALCULATED(LogLevel.JOB, R.string.log_trips_recalculated, 1),
+    PROGRAMS_CHANGED(LogLevel.JOB, R.string.log_programs_changed, 2),
     BACKUP_SAVED(LogLevel.JOB, R.string.log_backup_saved, 1),
 
     CRASH(LogLevel.ERROR, R.string.log_crash, 1),
@@ -63,6 +64,7 @@ enum class LogText(@StringRes val res: Int) {
     OFFLINE(R.string.log_offline), TIMEOUT(R.string.log_timeout), SERVER(R.string.log_server), REFUSED(R.string.log_refused), LIMIT(R.string.log_limit),
     NO_START(R.string.log_no_start), NO_DISTANCE(R.string.log_no_distance), TOO_SHORT(R.string.log_too_short),
     MAINTENANCE(R.string.cloud_maintenance), ALERTS(R.string.cloud_alerts),
+    NO_PROGRAMS(R.string.log_no_programs), LAST_COMMAND(R.string.log_last_command),
     NO_ANSWER(R.string.cmd_no_answer), NOT_READY(R.string.msg_command_not_ready), COMMAND_LIMIT(R.string.msg_command_limit), REJECTED(R.string.msg_command_rejected),
     ;
     val arg get() = "@text:$name"

@@ -131,6 +131,8 @@
     <string name="connect_text">Connectez-vous avec votre compte %1$s. Vous saisissez votre mot de passe uniquement sur la page de connexion de Stellantis ; il n\'arrive jamais dans cette application.</string>
     <string name="connect_button">Connecter</string>
     <string name="since_charge">Depuis la dernière recharge</string>
+    <string name="since_first_charge">Commence à votre première recharge enregistrée.</string>
+    <string name="since_first_refuel">Commence à votre premier plein enregistré.</string>
     <string name="since_refuel">Depuis le dernier plein</string>
     <string name="no_charge_yet">Aucune recharge enregistrée pour l\'instant.</string>
     <string name="no_refuel_yet">Aucun plein enregistré pour l\'instant.</string>
@@ -956,6 +958,9 @@
     <string name="log_command_underway">Commande transmise, pas encore de réponse finale · %1$s</string>
     <string name="log_command_failed">Échec de la commande · %1$s</string>
     <string name="log_notification">Notification · %1$s</string>
+    <string name="log_programs_changed">Programmes de climatisation actifs : %1$s avant, %2$s maintenant</string>
+    <string name="log_no_programs">la voiture n\'a envoyé aucun programme</string>
+    <string name="log_last_command">dernière commande de climatisation</string>
     <string name="log_backup_saved">Sauvegarde enregistrée · %1$s</string>
     <string name="log_backup_failed">Échec de la sauvegarde</string>
     <string name="log_crash">Plantage · %1$s</string>

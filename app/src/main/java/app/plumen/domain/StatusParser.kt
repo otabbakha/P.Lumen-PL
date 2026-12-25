@@ -220,6 +220,10 @@ object StatusParser {
         return list.any { it == "Locked" || it == "SuperLocked" }
     }
 
+    /** Whether the answer names the programs at all; [programs] cannot tell a missing list from four empty slots. */
+    fun hasPrograms(raw: JsonElement?): Boolean =
+        raw.obj("preconditioning").obj("airConditioning").arr("programs") != null
+
     /** Number of active preconditioning programs (for display). */
     fun activePrograms(programsJson: String?): Int =
         Regex(""""on"\s*:\s*1""").findAll(programsJson.orEmpty()).count()

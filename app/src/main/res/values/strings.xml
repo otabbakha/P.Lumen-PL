@@ -132,6 +132,8 @@
     <string name="connect_text">Sign in with your %1$s account. You enter your password only on the Stellantis sign-in page; it never reaches this app.</string>
     <string name="connect_button">Connect</string>
     <string name="since_charge">Since last charge</string>
+    <string name="since_first_charge">Starts with your first recorded charge.</string>
+    <string name="since_first_refuel">Starts with your first recorded refuel.</string>
     <string name="since_refuel">Since last refuel</string>
     <string name="no_charge_yet">No charging session recorded yet.</string>
     <string name="no_refuel_yet">No refuel recorded yet.</string>
@@ -957,6 +959,9 @@
     <string name="log_command_underway">Command passed on, no final answer yet · %1$s</string>
     <string name="log_command_failed">Command failed · %1$s</string>
     <string name="log_notification">Notification · %1$s</string>
+    <string name="log_programs_changed">Active climate programs: %1$s before, %2$s now</string>
+    <string name="log_no_programs">the car sent no programs</string>
+    <string name="log_last_command">last climate command</string>
     <string name="log_backup_saved">Backup saved · %1$s</string>
     <string name="log_backup_failed">Backup failed</string>
     <string name="log_crash">Crash · %1$s</string>

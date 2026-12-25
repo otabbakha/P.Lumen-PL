@@ -89,6 +89,8 @@ class CoreTest {
         val json = """{"program1":{"day":[1,1,1,1,1,0,0],"hour":7,"minute":15,"on":1},"program2":{"day":[0,0,0,0,0,0,0],"hour":34,"minute":7,"on":0}}"""
         assertEquals(1, StatusParser.activePrograms(json))
         assertEquals(0, StatusParser.activePrograms(null))
+        assertTrue(StatusParser.hasPrograms(AppJson.parseToJsonElement("""{"preconditioning":{"airConditioning":{"programs":[]}}}""")))
+        assertFalse(StatusParser.hasPrograms(AppJson.parseToJsonElement("""{"preconditioning":{"airConditioning":{"status":"Disabled"}}}""")))
     }
 
     private fun trip(start: Long, end: Long, km: Double, cat: TripCategory = TripCategory.PRIVATE) =
