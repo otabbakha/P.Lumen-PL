@@ -56,6 +56,7 @@ data class PeriodStats(
     val withoutUse: Int = 0,
 )
 
+/** Without a [charge] there is no beginning, and nothing is counted: imported trips are not one battery charge. */
 data class SinceLastCharge(
     val charge: Charge?, val drivenKm: Double, val socUsed: Double?, val kwhUsed: Double?, val kwhPer100: Double?,
     /** The energy is worked out from the battery level, see [Stats.energyUsed]. */
@@ -172,9 +173,10 @@ object Stats {
     /** The car does not move while plugged in, so the mileage at the plug-in is that at the end of charging. */
     fun sinceLastCharge(trips: List<Trip>, charges: List<Charge>, socNow: Double?, capacityKwh: Double?, odoNow: Double? = null): SinceLastCharge {
         val last = charges.filter { it.kind == "charge" && charged(it) }.maxByOrNull { it.startTs }
-        val after = last?.endTs ?: last?.startTs ?: 0
-        val km = kmBetween(last?.odometerKm, odoNow) { trips.filter { it.startTs >= after } }
-        val used = last?.socEnd?.let { e -> socNow?.let { (e - it).coerceAtLeast(0.0) } }
+            ?: return SinceLastCharge(null, 0.0, null, null, null)
+        val after = last.endTs ?: last.startTs
+        val km = kmBetween(last.odometerKm, odoNow) { trips.filter { it.startTs >= after } }
+        val used = last.socEnd?.let { e -> socNow?.let { (e - it).coerceAtLeast(0.0) } }
         val e = energyUsed(trips.filter { it.startTs >= after }, km, used, capacityKwh)
         return SinceLastCharge(last, km, used, e?.kwh, e?.per100, e?.rough == true)
     }
@@ -261,7 +263,10 @@ object Stats {
      * Own consumption (kWh/100 km) at [temp] from earlier trips of the last 12 months: weighted by
      * distance and softly by temperature distance (Gaussian, σ = 4 °C). Null below 25 km of data.
      */
-    fun consumptionAt(trips: List<Trip>, temp: Double?, before: Long): Double? {
+    fun consumptionAt(trips: List<Trip>, temp: Double?, before: Long): Double? = consumptionFrom(trips, temp, before)?.first
+
+    /** [consumptionAt], and the kilometres it rests on (those at other temperatures count for less). */
+    fun consumptionFrom(trips: List<Trip>, temp: Double?, before: Long): Pair<Double, Double>? {
         val sel = trips.filter { it.startTs in (before - 365 * 86400L) until before && (it.kwh ?: 0.0) > 0 && it.distanceKm >= 2 }
         if (temp != null) {
             var num = 0.0; var den = 0.0
@@ -269,10 +274,10 @@ object Stats {
                 val w = exp(-((t.temp!! - temp) / 4.0).let { it * it })
                 num += w * t.kwh!!; den += w * t.distanceKm
             }
-            if (den >= 25) return num / den * 100
+            if (den >= 25) return num / den * 100 to den
         }
         val km = sel.sumOf { it.distanceKm }
-        return if (km >= 25) sel.sumOf { it.kwh!! } / km * 100 else null
+        return if (km >= 25) sel.sumOf { it.kwh!! } / km * 100 to km else null
     }
 
     /** Own range estimate in km from the state of charge and the own consumption at the current temperature, see [ownUse]. */

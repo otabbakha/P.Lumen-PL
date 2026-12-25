@@ -16,7 +16,4 @@ def tap(name,ns=None,last=False):
     if not hit: print('!! not found',name); return False
     b=hit[-1 if last else 0]; sh('input','tap',str((b[0]+b[2])//2),str((b[1]+b[3])//2)); time.sleep(3); return True
 def swipe(): sh('input','swipe','500','1700','500','600','300'); time.sleep(1.5)
-if sys.argv[1]=='list': show(sys.argv[2])
-else:
-    for t in ['Map','Statistics','Trips','Vehicle']:
-        if tap(t,last=True): time.sleep(3); show(t); swipe(); show(t+' down')
+n=nodes(); tap({'en':'Statistics','de':'Statistik','fr':'Statistiques'}[sys.argv[2]],n,last=True); time.sleep(4); show(sys.argv[2])

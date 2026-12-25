@@ -19,6 +19,15 @@ class SinceChargeTest {
         assertEquals(0.8, Stats.sinceLastCharge(trips, listOf(charge.copy(odometerKm = null)), 60.0, 46.0, 58_992.4).drivenKm, 1e-9)
     }
 
+    /** Imported trips from before the first recorded charge are not one battery charge. */
+    @Test fun withoutAChargeNothingIsCounted() {
+        val old = listOf(Trip(vehicleId = "v", startTs = 100, endTs = 200, distanceKm = 300.0, kwh = 50.0), Trip(vehicleId = "v", startTs = 500, endTs = 700, distanceKm = 200.0, kwh = 30.0))
+        assertEquals(SinceLastCharge(null, 0.0, null, null, null), Stats.sinceLastCharge(old, emptyList(), 60.0, 46.0, 58_992.4))
+        // Then only what comes after it.
+        val s = Stats.sinceLastCharge(old + trips, listOf(charge.copy(odometerKm = null)), 60.0, 46.0, 58_992.4)
+        assertEquals(charge.id, s.charge?.id); assertEquals(0.8, s.drivenKm, 1e-9); assertEquals(30.0, s.socUsed!!, 1e-9)
+    }
+
     @Test fun startsAnewOnlyWhenItReallyCharged() {
         val plugged = charge.copy(id = 2, startTs = 5000, endTs = null, socStart = 60.0, socEnd = 60.0, odometerKm = 58_992.4)
         assertEquals(92.4, Stats.sinceLastCharge(trips, listOf(charge, plugged), 60.0, 46.0, 58_992.4).drivenKm, 1e-9)

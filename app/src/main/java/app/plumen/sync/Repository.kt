@@ -557,6 +557,8 @@ class Repository(
             _status.value = new
             lastRead = vehicleId to now
             logStatus(new, raw, changed)
+            logPrograms(prev, new)
+            putKv("programs_missing:$vehicleId", if (StatusParser.hasPrograms(raw)) "" else "1")
             if (new.energyCapacityKwh != null) putKv("kwh_corrected:$vehicleId", new.kwhCorrected.toString())
             _lastError.value = null
             runCatching { recordSoc(new, raw, now) }
@@ -606,6 +608,16 @@ class Repository(
             // For the problem report; only the kind of error, its text could name the car.
             putKv(key, (e as? app.plumen.api.ApiException)?.short ?: e.javaClass.simpleName)
         }
+    }
+
+    /** To find out who switched climate programs on or off. Only how many, never when they start. */
+    private suspend fun logPrograms(before: VehicleStatus?, now: VehicleStatus) {
+        val old = StatusParser.activePrograms(before?.programsJson ?: return)
+        val new = StatusParser.activePrograms(now.programsJson)
+        if (old == new) return
+        val last = kv("climate_command:$vehicleId")?.split(';')?.takeIf { it.size == 2 }
+            ?.let { (at, cmd) -> "${LogText.LAST_COMMAND.arg}: @command:$cmd, ${app.plumen.ui.Fmt.dateTime(at.toLongOrNull())}" }
+        AppLog.add(LogEvent.PROGRAMS_CHANGED, old.toString(), new.toString(), last)
     }
 
     private fun logStatus(s: VehicleStatus, raw: JsonElement, changed: Boolean) {
@@ -790,7 +802,11 @@ class Repository(
     /** The whole trip history, asked for by the user. Not at the same time as a poll or [cleanDoubles]. */
     suspend fun importHistory(): ImportResult? = lock.withLock {
         if (!demo) AppLog.add(LogEvent.FETCH_START, LogText.IMPORT.arg)
-        importTrips(days = 400, fillAll = true).also { if (it != null) logDone(it) }
+        importTrips(days = 400, fillAll = true).also {
+            if (it == null) return@also
+            logDone(it)
+            putKv("import_uncorrected:$vehicleId", "${it.uncorrected} of ${it.seen} read")
+        }
     }
 
     /** What the trips of a file would add; null when it belongs to another car. Nothing is changed. */
@@ -1271,6 +1287,7 @@ class Repository(
         val vin = vehicle?.vin ?: return CommandResult(false, error = "no_vehicle")
         val status = _status.value?.let(::applied)
         AppLog.add(LogEvent.COMMAND_SENT, AppLog.command(cmd))
+        if (cmd == Command.CLIMATE_ON || cmd == Command.CLIMATE_OFF || cmd == Command.PROGRAMS) putKv("climate_command:$vehicleId", "${nowSec()};${cmd.name}")
         val r = remote.send(cmd, status, vin, background, onStep)
         if (r.ok) AppLog.add(LogEvent.COMMAND_ACCEPTED, AppLog.command(cmd))
         else if (r.underway) AppLog.add(LogEvent.COMMAND_UNDERWAY, AppLog.command(cmd))
@@ -1284,7 +1301,9 @@ class Repository(
             put("accepted", r.ok); put("code", r.code); put("error", r.error); r.detail?.let { put("detail", it) }; r.reason?.let { put("reason", it) }
         }, nowSec())
         if (r.ok) {
+            val before = _status.value
             _status.value = _status.value?.let(::applied)
+            _status.value?.let { logPrograms(before, it) }
             when (cmd) {
                 Command.LOCK -> _status.value = _status.value?.copy(doorsLocked = true)
                 Command.UNLOCK -> _status.value = _status.value?.copy(doorsLocked = false)

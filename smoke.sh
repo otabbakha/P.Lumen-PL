@@ -9,10 +9,13 @@ adb root; sleep 4; adb wait-for-device; adb logcat -G 8M
 adb shell svc wifi disable; adb shell svc data disable; sleep 2
 run(){ adb shell am start -W -n app.plumen/.MainActivity | tail -3; for i in $(seq 30); do adb logcat -d -s SELFTEST | grep -q "DONE $1" && break; sleep 2; done; }
 echo "== FIRST: old build"; adb install -g old.apk; run 0.3.9-beta.1; sleep 3; adb shell am force-stop app.plumen
-echo "== UPDATE over it"; adb install -r new.apk; adb shell dumpsys package app.plumen | grep -E "versionName|versionCode"
-run 0.3.9-beta.2; sleep 2
-python3 smoke.py list home
-python3 smoke.py tabs
-echo "== second start"; adb shell am force-stop app.plumen; adb shell am start -W -n app.plumen/.MainActivity | tail -3; sleep 8; python3 smoke.py list again
-echo "== SELFTEST"; adb logcat -d -s SELFTEST | cut -c30-
-echo "== PROBLEMS"; O=$(adb shell stat -c %u /data/data/app.plumen | tr -d '\r'); adb logcat -d --uid=$O | grep -E "FATAL|E AndroidRuntime|ClassNotFound|NoSuchMethod|NoClassDef|NoSuchField|Could not (create|instantiate)|SerializationException|UnsatisfiedLink|NotFoundException|Worker result (FAIL|RETRY)" | head -40; echo "crashes: $(adb logcat -d | grep -c 'FATAL EXCEPTION')"
+for l in en de fr; do
+adb shell cmd locale set-app-locales app.plumen --locales $l; adb shell am force-stop app.plumen; adb shell am start -W -n app.plumen/.MainActivity | tail -1; sleep 6
+python3 smoke.py stats $l
+adb exec-out screencap -p > $l.png; python3 -c "
+import subprocess,sys
+subprocess.run(['pip','install','-q','pillow'])
+from PIL import Image
+i=Image.open('$l.png').convert('RGB').crop((0,0,1080,1500)); i.save('$l.jpg',quality=85)"
+echo "IMG $l"; base64 -w 3000 $l.jpg | sed "s/^/B64$l /"
+done; adb logcat -d | grep -c 'FATAL EXCEPTION'

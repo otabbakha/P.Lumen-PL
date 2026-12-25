@@ -43,7 +43,6 @@ object SelfTest {
         r.putKv("status:V1", AppJson.encodeToString(VehicleStatus.serializer(), VehicleStatus(fetchedAt = NOW, updatedAt = NOW, soc = 55.0, rangeElectricKm = 180.0, odometerKm = 2000.0, odometerAt = NOW)))
         r.putKv("test_note", "kept")
         r.db.trips().insert(Trip(vehicleId = "V1", startTs = NOW - 90000, endTs = NOW - 87000, distanceKm = 40.0, startOdo = 1900.0, endOdo = 1940.0, kwh = 7.5, temp = 9.0, startSoc = 80.0, endSoc = 63.0, category = TripCategory.BUSINESS))
-        r.db.charges().insert(Charge(vehicleId = "V1", startTs = NOW - 80000, endTs = NOW - 70000, socStart = 40.0, socEnd = 80.0, kwh = 20.0, pricePerKwh = 0.31))
         r.load()
         val f = File(app.filesDir, "old.plumen")
         log("backup written: " + app.backup.write(android.net.Uri.fromFile(f)))

@@ -65,13 +65,4 @@ object Pictures {
         ImageRequest.Builder(ctx).data(url).addHeader("User-Agent", USER_AGENT).crossfade(true).build()
 
     const val USER_AGENT = "P.Lumen Android app"
-
-    /** Asks once for a large picture and says what came back. Nothing of it is stored or shown. */
-    fun tryLarge(url: String): String = runCatching {
-        client.newCall(okhttp3.Request.Builder().url("$url&width=1920&ratio=1").build()).execute().use { r ->
-            val o = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
-            r.body?.byteStream()?.use { android.graphics.BitmapFactory.decodeStream(it, null, o) }
-            "HTTP ${r.code}" + if (o.outWidth > 0) " · ${o.outWidth}×${o.outHeight}" else " · no picture"
-        }
-    }.getOrElse { reason(it) }
 }

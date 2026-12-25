@@ -85,10 +85,25 @@ class CoreTest {
     }
 
     @Test
+    fun aMissingProgramListKeepsWhatIsKnown() {
+        fun read(ac: String, prev: app.plumen.domain.VehicleStatus?) =
+            StatusParser.parse(AppJson.parseToJsonElement("""{"preconditioning":{"airConditioning":$ac}}"""), 0, KwhCorrection.OFF, null, prev)
+        val known = read("""{"programs":[{"slot":1,"enabled":true,"start":"PT6H30M","occurence":{"day":["Mon"]}}]}""", null)
+        assertEquals(1, StatusParser.activePrograms(known.programsJson))
+        assertEquals(known.programsJson, read("""{"status":"Disabled"}""", known).programsJson)
+        assertNull(read("""{"status":"Disabled"}""", null).programsJson)
+        // An empty list is an answer: there are none.
+        assertEquals(0, StatusParser.activePrograms(read("""{"programs":[]}""", known).programsJson))
+        assertTrue(app.plumen.domain.Programs.parse(null).all { it.empty })
+    }
+
+    @Test
     fun countsActivePrograms() {
         val json = """{"program1":{"day":[1,1,1,1,1,0,0],"hour":7,"minute":15,"on":1},"program2":{"day":[0,0,0,0,0,0,0],"hour":34,"minute":7,"on":0}}"""
         assertEquals(1, StatusParser.activePrograms(json))
         assertEquals(0, StatusParser.activePrograms(null))
+        assertTrue(StatusParser.hasPrograms(AppJson.parseToJsonElement("""{"preconditioning":{"airConditioning":{"programs":[]}}}""")))
+        assertFalse(StatusParser.hasPrograms(AppJson.parseToJsonElement("""{"preconditioning":{"airConditioning":{"status":"Disabled"}}}""")))
     }
 
     private fun trip(start: Long, end: Long, km: Double, cat: TripCategory = TripCategory.PRIVATE) =

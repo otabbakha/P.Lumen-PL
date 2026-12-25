@@ -808,6 +808,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             appendLine("Remote: ${remote.value.block} · unsupported: ${st.unsupported.joinToString().ifEmpty { "–" }} · not in the services: ${repo.missing.value.joinToString().ifEmpty { "–" }} · shown anyway: ${st.keepShown.joinToString().ifEmpty { "–" }} · codes today: ${repo.remote.codesToday} · small packets: ${repo.remote.smallPackets ?: "–"} · set-up: ${repo.remote.setupSummary ?: "–"} · last one-time access: ${repo.remote.lastCode ?: "–"}")
             appendLine("Last SMS request: ${runCatching { repo.kv("sms_request") }.getOrNull() ?: "–"}")
             appendLine("Last command: ${last?.substringAfter(';') ?: "–"}")
+            val slots = s?.programsJson?.let { app.plumen.domain.Programs.parse(it) }
+            appendLine("Climate programs: " + (slots?.let { l -> "${l.count { !it.empty && it.days.any { d -> d } }} set, ${l.count { it.on }} active" } ?: "unknown") +
+                if (runCatching { repo.kv("programs_missing:${st.selectedVehicleId}") }.getOrNull() == "1") " · list missing in the last answer" else "")
             val exempt = plumen.getSystemService(android.os.PowerManager::class.java)?.isIgnoringBatteryOptimizations(plumen.packageName)
             appendLine("Background: battery optimisation ${if (exempt == true) "off" else "on"} · exact alarms ${if (app.plumen.sync.ChargeAlarm.exact(plumen)) "yes" else "no"} · limit ${st.chargeLimit} % · delayed charging ${st.delayedStart ?: "–"}${if (repo.limitHold.value != null) " (held)" else ""}")
             runCatching { repo.kv("watch:log:${st.selectedVehicleId}") }.getOrNull()?.takeIf { it.isNotBlank() }?.let { appendLine("Charge guard:\n  " + it.lines().joinToString("\n  ")) }
@@ -833,6 +836,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 val after = all.maxByOrNull { it.startTs }?.let { t -> s?.positionAt?.let { "${(it - t.endTs) / 60} min after the last trip" } } ?: "no time"
                 appendLine("Trip ends: " + TripEnds.Source.entries.joinToString(" · ") { "${it.name.lowercase().replace('_', ' ')} ${from[it] ?: 0}" } + " · position $after · direction ${if (s?.heading != null) "yes" else "no"}")
             }
+            // Only counted: saved trips stay as they are.
+            appendLine("Trips saved without energy correction, last import of the whole history: ${runCatching { repo.kv("import_uncorrected:${st.selectedVehicleId}") }.getOrNull() ?: "not done yet"}")
             runCatching { repo.kv("trip_file") }.getOrNull()?.let { appendLine("Trip file: $it") }
             // The battery's energy values as reported, to check capacity, health and correction.
             val soc = runCatching { repo.kv("${app.plumen.domain.SocLog.KEY}:${st.selectedVehicleId}") }.getOrNull()
@@ -845,7 +850,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             Pictures.asked()?.let { appendLine("Picture server: $it") }
             Pictures.errorLines().forEach { appendLine("Picture not loaded: $it") }
             reloadError?.let { appendLine("Pictures downloaded again: failed · $it") }
-            largePicture?.let { appendLine("Larger picture: $it") }
+            shownPictures().takeIf { it.isNotEmpty() }?.let { list ->
+                appendLine("Shown pictures: " + list.joinToString(" · ") { (what, u) -> "$what ${SharpPictures.address(plumen, u)?.let(::pictureSize) ?: "small"}" })
+            }
             app.plumen.core.CrashLog.read(plumen)?.let { appendLine(); appendLine("Last crash:"); appendLine(app.plumen.domain.Redact.text(it).lines().take(25).joinToString("\n")) }
         }
     }
@@ -972,9 +979,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Why the download button failed the last time, whichever step it was. */
     private var reloadError: String? = null
 
-    /** What the server said to a larger picture, asked with the download button. */
-    private var largePicture: String? = null
-
     /** Downloads the car's pictures again. The old ones stay until the new ones are here. */
     @OptIn(coil.annotation.ExperimentalCoilApi::class)
     fun reloadPictures() = viewModelScope.launch {
@@ -1019,9 +1023,19 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         (700 - (System.currentTimeMillis() - started)).takeIf { it > 0 }?.let { kotlinx.coroutines.delay(it) }
         if (done > 0) CarPictures.version.intValue++
         _pictures.value = PicturesUi(done = done, refused = done == 0 && refused)
-        // Is there a larger picture? Only asked, for the problem report.
-        val first = vehicles.value.firstOrNull { it.id == settings.value.selectedVehicleId }?.pictures?.firstOrNull()?.let(::carPictureUrl)
-        if (first != null && '?' in first) largePicture = withContext(Dispatchers.IO) { Pictures.tryLarge(first) }
+        // Then the sharp ones, unnoticed: the small ones are there already.
+        if (done > 0 && shownPictures().map { (_, u) -> u }.distinct().map { SharpPictures.renew(plumen, it) }.any { it }) {
+            coil.Coil.imageLoader(plumen).memoryCache?.clear()
+            CarPictures.version.intValue++
+        }
+    }
+
+    /** The pictures of the large views on the vehicle page, by what they are for. */
+    private fun shownPictures(): List<Pair<String, String>> {
+        val s = settings.value
+        val all = vehicles.value.firstOrNull { it.id == s.selectedVehicleId }?.pictures.orEmpty()
+        if (all.isEmpty()) return emptyList()
+        return listOfNotNull("standard" to all[s.imageIndex.coerceIn(all.indices)], all.getOrNull(s.chargeImageIndex)?.let { "charging" to it }, all.getOrNull(s.driveImageIndex)?.let { "driving" to it })
     }
 
     /** The picture while charging together with its charging flap. */
