@@ -1510,6 +1510,10 @@ class Repository(
             if (t != null && v != null) t to v else null
         }
 
+    /** Whether the car said that it charges, at each reading of the last days during [c]. */
+    suspend fun chargingAt(c: app.plumen.db.Charge): Map<Long, Boolean> =
+        socLog(c.vehicleId).filter { it.ts >= c.startTs && it.ts <= (c.endTs ?: Long.MAX_VALUE) }.associate { it.ts to it.charging }
+
     // ---------------- my places (Home, Work, own places; kv, so they are in the backup) ----------------
 
     /** Saved places, Home and Work first; follows restores of a backup too. */

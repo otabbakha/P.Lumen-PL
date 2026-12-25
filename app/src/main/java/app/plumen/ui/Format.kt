@@ -118,6 +118,12 @@ object Fmt {
         return if (m >= 60) "${m / 60} h ${m % 60} min" else "$m min"
     }
 
+    /** Rounded to [minutes], for times that are only known roughly: "1 h", "1 h 20 min". */
+    fun about(sec: Long, minutes: Int): String {
+        val m = (sec / 60.0 / minutes).roundToInt().coerceAtLeast(1) * minutes
+        return if (m >= 60) "${m / 60}\u00a0h" + (if (m % 60 > 0) "\u00a0${m % 60}\u00a0min" else "") else "$m\u00a0min"
+    }
+
     /** For narrow tiles: "1 h 48" instead of "1 h 48 min", "9 h 09" instead of "9 h 9 min". */
     fun durationShort(sec: Long): String {
         val m = (sec / 60.0).roundToInt()

@@ -84,9 +84,9 @@ object ChargeCalc {
         return (to - from).takeIf { it > 0 }
     }
 
-    /** Average power in kW while charging, or null when it cannot be told yet. */
-    fun averageKw(c: Charge, now: Long): Double? {
-        val h = (seconds(c, now) ?: return null) / 3600.0
+    /** Average power in kW while charging, without [pauses] (seconds), or null when it cannot be told yet. */
+    fun averageKw(c: Charge, now: Long, pauses: Long = 0): Double? {
+        val h = ((seconds(c, now) ?: return null) - pauses) / 3600.0
         val kwh = c.kwh ?: return null
         return if (h < 0.1 || kwh < 0.1) null else (kwh / h).takeIf { it in 0.5..350.0 }
     }

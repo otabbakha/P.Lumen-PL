@@ -1045,6 +1045,10 @@
     <string name="charge_share">%1$s at %2$s</string>
     <string name="charge_note_meter">Duration and average power count only the charging time. Costs come from the wallbox meter.</string>
     <string name="charge_note_level">Without a meter, energy and cost are estimated from the battery level (≈).</string>
+    <string name="charge_worked_out">P.Lumen worked this out from the battery level.</string>
+    <string name="charge_pause">Pause, about %1$s</string>
+    <string name="charge_sections">%1$d charging periods · about %2$s of pauses</string>
+    <string name="charge_now">now</string>
     <string name="charge_note_provisional">Provisional until the evcc session has been read.</string>
     <string name="log_charge_energy">Battery energy of %1$s dropped, the wallbox measured only %2$s</string>
     <string name="battery_nominal">Nominal size</string>
