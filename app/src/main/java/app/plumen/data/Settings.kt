@@ -9,7 +9,19 @@ import kotlinx.coroutines.flow.asStateFlow
 enum class KwhCorrection { AUTOMATIC, ON, OFF }
 enum class ThemeMode { SYSTEM, DARK, LIGHT }
 enum class PriceMode { FIXED, TARIFF, DYNAMIC }
-enum class Language(val tag: String) { SYSTEM(""), ENGLISH("en"), GERMAN("de"), FRENCH("fr"), PORTUGUESE("pt") }
+/** [label]: the language in its own words, the same in every language of the app. */
+enum class Language(val tag: String, val label: String) {
+    SYSTEM("", ""), ENGLISH("en", "English"), GERMAN("de", "Deutsch"), FRENCH("fr", "Français"), PORTUGUESE("pt", "Português");
+
+    companion object {
+        /** What the app is set to, from its language tags ("pt-PT"); none means that it follows the phone. */
+        fun chosen(tags: List<String>): Language = if (tags.isEmpty()) SYSTEM else of(tags)
+
+        /** The first of the phone's languages that the app has, otherwise English. */
+        fun of(tags: List<String>): Language =
+            tags.firstNotNullOfOrNull { t -> entries.firstOrNull { it != SYSTEM && it.tag == t.substringBefore('-').lowercase() } } ?: ENGLISH
+    }
+}
 
 /** User preferences. Nothing secret lives here (see [SecureStore]). */
 data class AppSettings(

@@ -1430,4 +1430,5 @@ FR = {
 'charge_now': 'maintenant',
 'service_unknown': "Votre voiture n'indique pas la date du prochain entretien.",
 'hide_again': 'Masquer à nouveau',
+'language_follows': 'Suit votre téléphone. Actuellement\xa0: %1$s',
 }

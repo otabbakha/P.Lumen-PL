@@ -278,6 +278,7 @@
     <string name="battery_opt_off">Désactivée · vérifie aussi la nuit</string>
     <string name="battery_opt_on">Activée · limite de charge peu fiable</string>
     <string name="language">Langue</string>
+    <string name="language_follows">Suit votre téléphone. Actuellement : %1$s</string>
     <string name="run_setup_again">Relancer la configuration</string>
     <string name="design">Apparence</string>
     <string name="system">Système</string>

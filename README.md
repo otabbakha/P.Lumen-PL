@@ -221,7 +221,7 @@ A quick tour of the code:
 
 - `app/src/main/java/app/plumen/` – the app, written in Kotlin with Jetpack Compose
 - `app/src/main/java/app/plumen/remote/` – remote control, written from scratch based on the protocol description in [docs/remote-protocol.md](docs/remote-protocol.md)
-- `tools/strings_src.py` (English and German) and `tools/strings_fr.py` (French) and `tools/strings_pt.py` (Portuguese) – all app texts. Edit them there and run `python3 -B tools/strings_src.py` to regenerate the `strings.xml` files.
+- `tools/strings_src.py` (English and German), `tools/strings_fr.py` (French) and `tools/strings_pt.py` (Portuguese) – all app texts. Edit them there and run `python3 -B tools/strings_src.py` to regenerate the `strings.xml` files.
 
 Official builds are signed in CI with a key that is not part of this repository. A build you make yourself has a different signature, so Android will not install it over the official app. Make a backup first (*Settings → Security and data*), then uninstall the official app.
 

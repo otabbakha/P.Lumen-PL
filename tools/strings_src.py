@@ -282,6 +282,7 @@ S = {
 "battery_opt_off": ("Off · checks run at night too", "Aus · prüft auch nachts"),
 "battery_opt_on": ("On · charge limit not reliable", "An · Ladelimit nicht zuverlässig"),
 "language": ("Language", "Sprache"),
+"language_follows": ("Follows your phone. Now: %1$s", "Folgt deinem Handy. Jetzt: %1$s"),
 "run_setup_again": ('Run setup again', 'Einrichtung erneut starten'),
 "design": ("Design", "Design"),
 "system": ("System", "System"),

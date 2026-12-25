@@ -98,6 +98,12 @@ class MainActivity : AppCompatActivity() {
     }
 
     companion object {
+        /** The language chosen for the app, here or in Android's own settings (Android 13 and newer). */
+        fun language(): Language = Language.chosen(AppCompatDelegate.getApplicationLocales().let { l -> (0 until l.size()).mapNotNull { l[it]?.toLanguageTag() } })
+
+        /** The language the app has when it follows the phone. */
+        fun phoneLanguage(): Language = android.content.res.Resources.getSystem().configuration.locales.let { l -> Language.of((0 until l.size()).map { l[it].toLanguageTag() }) }
+
         fun applyLanguage(lang: Language) {
             AppCompatDelegate.setApplicationLocales(
                 if (lang == Language.SYSTEM) LocaleListCompat.getEmptyLocaleList() else LocaleListCompat.forLanguageTags(lang.tag),

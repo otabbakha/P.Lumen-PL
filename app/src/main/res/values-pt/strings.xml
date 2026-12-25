@@ -74,6 +74,7 @@
     <string name="service_next">Próxima revisão em</string>
     <string name="service_overdue">Revisão em atraso há</string>
     <string name="service_or">ou %1$s, o que ocorrer primeiro</string>
+    <string name="service_unknown">O teu carro não indica quando é a próxima revisão.</string>
     <string name="service_also">Também</string>
     <string name="day_one">1 dia</string>
     <string name="days_in">%1$d dias</string>
@@ -115,7 +116,7 @@
     <string name="data_again">Carregados de novo quando necessário, por exemplo quando o teu carro está lá ou um percurso passa por lá.</string>
     <string name="data_map_again">Carregado de novo quando vires o mapa nesse local.</string>
     <string name="data_delete">Eliminar</string>
-    <string name="data_deleted">%1$s eliminado</string>
+    <string name="data_deleted">Eliminado: %1$s</string>
     <string name="data_not_deleted">Não foi possível eliminar o mapa. Tenta de novo.</string>
     <string name="report_days">Últimos 14 dias</string>
     <string name="report_size">Últimos 14 dias · cerca de %1$s</string>
@@ -277,6 +278,7 @@
     <string name="battery_opt_off">Desligada · as verificações correm também de noite</string>
     <string name="battery_opt_on">Ligada · o limite de carga não é fiável</string>
     <string name="language">Idioma</string>
+    <string name="language_follows">Segue o teu telemóvel. Agora: %1$s</string>
     <string name="run_setup_again">Executar a configuração de novo</string>
     <string name="design">Aspeto</string>
     <string name="system">Sistema</string>
@@ -319,7 +321,8 @@
     <string name="msg_command_limit">Limite diário de códigos de utilização única atingido. Tenta de novo amanhã.</string>
     <string name="msg_command_not_ready">O controlo remoto ainda não está pronto</string>
     <string name="msg_failed">Falhou: %1$s</string>
-    <string name="msg_import_done">Importação concluída · novas viagens: %1$s · completadas: %2$s</string>
+    <string name="msg_failed_plain">Falhou</string>
+    <string name="msg_import_done">Importação concluída · viagens verificadas: %1$s · novas: %2$s · completadas: %3$s</string>
     <string name="channel_charging">Carregamento</string>
     <string name="channel_alerts">Alertas</string>
     <string name="channel_service">Revisão</string>
@@ -328,7 +331,7 @@
     <string name="notif_service_title">Revisão em breve</string>
     <string name="notif_service_text">O teu carro precisa em breve de uma revisão.</string>
     <string name="notif_alert_title">Alerta do veículo</string>
-    <string name="msg_import_nothing">Sem novas viagens. A última viagem do histórico é de %1$s.</string>
+    <string name="msg_import_nothing">Importação concluída · viagens verificadas: %1$s · nada de novo. A última viagem do histórico é de %2$s.</string>
     <string name="notif_limit_title">Carregamento interrompido aos %1$d %%</string>
     <string name="notif_limit_failed_title">O carregamento não foi interrompido</string>
     <string name="notif_limit_failed_text">O teu carro continua a carregar acima do teu limite de %1$d %%. A P.Lumen continua a tentar. Se persistir, desliga o carro da ficha.</string>
@@ -400,6 +403,7 @@
     <string name="logo_fetch">Obter o logótipo da tua marca</string>
     <string name="logo_own">Escolher imagem própria</string>
     <string name="est_from_battery">Calculado a partir do nível da bateria</string>
+    <string name="hide_again">Ocultar de novo</string>
     <string name="show_hidden_functions">Mostrar de novo as funções ocultas</string>
     <string name="delete_program">Eliminar programa</string>
     <string name="add_program">Adicionar programa</string>
@@ -444,6 +448,7 @@
     <string name="flap_edit">Editar</string>
     <string name="one_charge">1 carregamento</string>
     <string name="one_trip">1 viagem</string>
+    <string name="update_failed_plain">Não foi possível procurar atualizações</string>
     <string name="toast_update_failed">Falha ao procurar atualizações: %1$s</string>
     <string name="toast_no_update">Nenhuma versão nova disponível</string>
     <string name="about_author">Desenvolvido por Omar Tabbakha</string>
@@ -512,7 +517,7 @@
     <string name="cycles_months_note" formatted="false">Estimativa: o que estava previsto de antemão para os carregamentos do mês (temperatura, o teu consumo). Real: o que realmente conduziste, convertido para 100 %; verde quando acima da estimativa.</string>
     <string name="cycles_year_note" formatted="false">Mosaicos: ano inteiro. As percentagens mostram a diferença em relação ao mesmo mês do outro ano; verde significa mais eficiente. Autonomia: o que realmente conduziste, convertido para 100 %.</string>
     <string name="all_years">Todos os anos</string>
-    <string name="action_climate_on">Climatização ligada</string>
+    <string name="action_climate_on">Ligar climatização</string>
     <string name="action_lock">Trancar</string>
     <string name="msg_sending">A enviar para o teu carro…</string>
     <string name="channel_live">Progresso do carregamento</string>
@@ -580,9 +585,9 @@
     <string name="backup_replace_note">Juntar mantém tudo o que está aqui e acrescenta o que falta, incluindo valores que faltam nas viagens existentes.</string>
     <string name="toast_backup_done">Cópia de segurança guardada · viagens: %1$s</string>
     <string name="toast_restore_done">Cópia de segurança restaurada · viagens: %1$s</string>
-    <string name="toast_backup_failed">Falha na cópia de segurança: %1$s</string>
+    <string name="restore_failed">Não foi possível carregar a cópia de segurança.</string>
     <string name="toast_backup_invalid">Isto não é uma cópia de segurança da P.Lumen.</string>
-    <string name="shortcut_climate">Climatização ligada</string>
+    <string name="shortcut_climate">Ligar climatização</string>
     <string name="shortcut_charge">Iniciar carregamento</string>
     <string name="shortcut_location">Onde está o meu carro?</string>
     <string name="widget_small_name">P.Lumen pequeno</string>
@@ -627,8 +632,8 @@
     <string name="aa_outside">Exterior</string>
     <string name="aa_start_charging">Iniciar carregamento</string>
     <string name="aa_stop_charging">Parar carregamento</string>
-    <string name="aa_climate_on">Climatização ligada</string>
-    <string name="aa_climate_off">Climatização desligada</string>
+    <string name="aa_climate_on">Ligar climatização</string>
+    <string name="aa_climate_off">Desligar climatização</string>
     <string name="aa_remote">Remoto</string>
     <string name="aa_chargers">Carregadores</string>
     <string name="pref_networks">Redes de carregamento preferidas</string>
@@ -861,7 +866,7 @@
     <string name="soc_start_more" formatted="false">Aumentar o nível inicial em 1 %</string>
     <string name="soc_end_less" formatted="false">Diminuir o nível final em 1 %</string>
     <string name="soc_end_more" formatted="false">Aumentar o nível final em 1 %</string>
-    <string name="est_unknown">Ainda desconhecido. O nível da bateria mudou pouco demais para o calcular.</string>
+    <string name="est_unknown">Ainda desconhecido. O nível da bateria mudou demasiado pouco para o calcular.</string>
     <string name="est_footnote">≈ calculado a partir do nível da bateria.</string>
     <string name="cmd_climate_on">Ligar a climatização</string>
     <string name="cmd_climate_off">Desligar a climatização</string>
@@ -963,6 +968,7 @@
     <string name="log_programs_changed">Programas de climatização ativos: %1$s antes, %2$s agora</string>
     <string name="log_last_command">último comando de climatização</string>
     <string name="log_backup_saved">Cópia de segurança guardada · %1$s</string>
+    <string name="log_action_failed">Algo falhou na app</string>
     <string name="log_backup_failed">Falha na cópia de segurança</string>
     <string name="log_crash">Falha · %1$s</string>
     <string name="log_fetch_failed">Falha na obtenção</string>
@@ -1026,7 +1032,7 @@
     <string name="cmd_err_battery">A bateria do teu carro está demasiado fraca.</string>
     <string name="cmd_err_quota">Demasiados comandos por agora.</string>
     <string name="cmd_err_running">Este comando já está em execução.</string>
-    <string name="cmd_err_too_often">Este comando foi enviado vezes demais.</string>
+    <string name="cmd_err_too_often">Este comando foi enviado demasiadas vezes.</string>
     <string name="why_privacy">O comando foi recusado porque o modo de privacidade está ativo no teu carro. Desativa-o no carro e tenta de novo. Nada foi alterado no teu carro.</string>
     <string name="why_battery">O comando foi recusado porque a bateria do teu carro está demasiado fraca. Carrega o carro ou conduz um pouco e depois envia o comando de novo. Nada foi alterado no teu carro.</string>
     <string name="why_quota">A Stellantis só aceita um número limitado de comandos, e esse número esgotou-se por agora. Tentar de novo logo a seguir não ajuda, por isso espera um pouco. Nada foi alterado no teu carro.</string>
@@ -1038,18 +1044,29 @@
     <string name="charge_level">Nível da bateria</string>
     <string name="charge_price_row">Preço</string>
     <string name="charge_source">Origem</string>
-    <string name="charge_share">%1$s às %2$s</string>
+    <string name="charge_share">%1$s a %2$s</string>
     <string name="charge_note_meter">A duração e a potência média contam apenas o tempo de carregamento. Os custos vêm do contador da wallbox.</string>
     <string name="charge_note_level">Sem contador, a energia e o custo são estimados a partir do nível da bateria (≈).</string>
+    <string name="charge_worked_out">A P.Lumen calculou isto a partir do nível da bateria.</string>
+    <string name="charging_time">Tempo de carregamento</string>
+    <string name="charge_pause">Pausa, cerca de %1$s</string>
+    <string name="charge_sections">%1$d períodos de carregamento · cerca de %2$s de pausa</string>
+    <string name="charge_now">agora</string>
     <string name="charge_note_provisional">Provisório até a sessão do evcc ser lida.</string>
     <string name="log_charge_energy">A energia da bateria de %1$s desceu, a wallbox mediu apenas %2$s</string>
     <string name="battery_nominal">Tamanho nominal</string>
     <string name="battery_usable">Útil agora</string>
-    <string name="battery_usable_note">Medido a partir da energia restante e do nível da bateria: %1$s</string>
+    <string name="battery_usable_note">Calculado a partir da energia restante e do nível da bateria: %1$s</string>
+    <string name="battery_charges_note">Calculado a partir de %1$s: %2$s</string>
+    <string name="usable_capacity">Capacidade útil</string>
+    <string name="capacity_text">A P.Lumen calculou este valor a partir de %1$s. É mais ou menos a energia que cabe na tua bateria, de 0 a 100 %%.</string>
+    <string name="capacity_note">É uma estimativa e no inverno o valor pode ser um pouco mais baixo. O SOH é outra coisa: é o próprio carro que o indica.</string>
+    <string name="capacity_none">A P.Lumen ainda precisa de mais alguns carregamentos para calcular isto. Os carregamentos mais longos são os que mais ajudam.</string>
     <string name="not_checked">Ainda não verificado</string>
     <string name="sms_requested">SMS pedido. Pode demorar um minuto.</string>
     <string name="sms_again_in">Pedir de novo em %1$s</string>
     <string name="sms_failed">Falhou. %1$s</string>
+    <string name="sms_no_remote">A Stellantis recusou o pedido. Os serviços ligados do teu carro não parecem incluir o controlo remoto. Podes verificá-lo na tua app %1$s.</string>
     <string name="sms_refused">A Stellantis recusou o pedido.</string>
     <string name="sms_no_customer">A Stellantis não tem número de cliente para esta conta.</string>
     <string name="setup_activating">A ativar…</string>
@@ -1112,9 +1129,9 @@
     <string name="versus_month_like">Como nos últimos 30 dias (Ø %1$s)</string>
     <string name="versus_too_short">Ainda não conduziste o suficiente para comparar</string>
     <string name="versus_no_data">Ainda não há viagens anteriores suficientes para comparar</string>
-    <string name="size_note_measured">Os kWh são calculados com o tamanho útil medido da bateria (%1$s).</string>
+    <string name="size_note_measured">Os kWh são calculados com o tamanho útil da bateria (%1$s).</string>
     <string name="size_note_own">Os kWh são calculados com o tamanho da bateria que introduziste (%1$s).</string>
-    <string name="size_note_nominal">Os kWh são calculados com o tamanho nominal da bateria (%1$s) até o tamanho útil ser medido.</string>
+    <string name="size_note_nominal">Os kWh são calculados com o tamanho nominal da bateria (%1$s) até o tamanho útil ser conhecido.</string>
     <string name="versus_note">Com base na energia que o teu carro indica para cada viagem.</string>
     <string name="last_7_days">Últimos 7 dias</string>
     <string name="total_7_days">%1$s em 7 dias</string>
@@ -1154,14 +1171,31 @@
     <string name="export_shown">Exportar o que é mostrado</string>
     <string name="this_month">Este mês</string>
     <string name="this_year">Este ano</string>
+    <string name="level_title">Consumos mais certos para o teu carro</string>
+    <string name="level_text">A P.Lumen reparou que o teu carro indica energia a menos em muitas viagens. A partir de agora, a P.Lumen calcula-a por ti com o nível da bateria. «≈» quer dizer «cerca de».</string>
+    <string name="level_older">Ver viagens antigas</string>
+    <string name="level_one_trip">Uma das tuas viagens</string>
+    <string name="level_picture">Uma das tuas viagens: a bateria passou de %1$s para %2$s. O teu carro indicou %3$s, a P.Lumen calcula cerca de %4$s.</string>
+    <string name="level_how_title">Como a P.Lumen calculou isto</string>
+    <string name="level_how_text">O teu carro indica muitas vezes energia a menos. Por isso, a P.Lumen vê quanto desceu o nível da bateria e calcula a energia com o tamanho da tua bateria (cerca de %1$s). É uma estimativa. As viagens muito curtas mostram «–», mas contam para o mês.</string>
+    <string name="level_how_more">Fica mais certo depois de %1$s.</string>
+    <string name="level_more_one">mais 1 carregamento</string>
+    <string name="level_more">mais %1$d carregamentos</string>
+    <string name="level_learn_title">A P.Lumen está a conhecer a tua bateria</string>
+    <string name="level_learn_text">O teu carro parece indicar energia a menos em muitas viagens. A P.Lumen aprende o tamanho da tua bateria enquanto carregas e depois corrige isto sozinha. Não precisas de fazer nada.</string>
+    <string name="level_left_one">Falta 1 carregamento</string>
+    <string name="level_left">Faltam %1$d carregamentos</string>
+    <string name="recalc_level_title">Recalcular viagens antigas</string>
+    <string name="recalc_level_explain">O teu carro indicou energia a menos em muitas destas viagens. A P.Lumen pode calculá-las com o nível e o tamanho da tua bateria (%1$s). Só os meses assinalados mudam.</string>
+    <string name="recalc_level_go">Recalcular</string>
     <string name="recalc_title">Recalcular viagens antigas estimadas</string>
-    <string name="recalc_sub">Tamanho útil medido %1$s</string>
-    <string name="recalc_explain">Estas viagens foram estimadas com outro tamanho de bateria, sobretudo %1$s. O tamanho útil medido é %2$s. Só os meses assinalados mudam.</string>
+    <string name="recalc_sub">Tamanho útil %1$s</string>
+    <string name="recalc_explain">Estas viagens foram estimadas com outro tamanho de bateria, sobretudo %1$s. O tamanho útil é %2$s. Só os meses assinalados mudam.</string>
     <string name="recalc_scaled">≈ = viagens sem valor da Stellantis; usam o tamanho útil ÷ nominal.</string>
     <string name="recalc_stays">Fica sem alterações</string>
     <string name="recalc_measured">Medido pela Stellantis</string>
     <string name="recalc_no_level">Falta o nível da bateria no início ou no fim, por exemplo em viagens importadas</string>
-    <string name="recalc_note">Primeiro é guardada uma cópia de segurança. O tamanho medido é um valor de inverno; para viagens de verão é uma aproximação. As distâncias, as horas e os níveis da bateria mantêm-se; só os kWh mudam e, com eles, o consumo e o custo.</string>
+    <string name="recalc_note">Primeiro é guardada uma cópia de segurança. O tamanho útil é uma estimativa e pode ser mais baixo no inverno. As distâncias, as horas e os níveis da bateria mantêm-se; só os kWh mudam e, com eles, o consumo e o custo.</string>
     <string name="recalc_done">%1$d viagens recalculadas</string>
     <string name="recalc_done_one">1 viagem recalculada</string>
     <string name="recalc_changed">Algumas viagens mudaram entretanto. Nada foi guardado. Verifica a nova pré-visualização.</string>
@@ -1318,7 +1352,7 @@
     <string name="st_cable_why">Assim a P.Lumen desenha um cabo nessa tampa sempre que o teu carro está a carregar. Vês logo que está ligado.</string>
     <string name="st_pop_cable">Esse é o teu cabo</string>
     <string name="st_pop_cable_text">A partir de agora vês o cabo sempre que o teu carro está a carregar. Corre uma luz ao longo dele enquanto passa corrente.</string>
-    <string name="st_nice">Bonito</string>
+    <string name="st_nice">Boa!</string>
     <string name="st_wheels">Fazer as rodas rodar</string>
     <string name="st_wheels_pic">Imagem durante a condução</string>
     <string name="st_wheels_pic_sub">A P.Lumen escolheu uma vista lateral, porque aí as duas rodas se veem bem. Toca noutra para mudar.</string>
