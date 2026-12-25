@@ -114,7 +114,6 @@ class TmpShotTest {
     }
     private val bars = mutableListOf<@Composable () -> Unit>()
     private fun bars(name: String, m: ThemeMode) = shot(name, m) { Column(Modifier.padding(12.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp)) { bars.forEach { it() } } }
-    private val model by lazy { MainViewModel(org.robolectric.RuntimeEnvironment.getApplication()) }
     private val none = kotlinx.coroutines.flow.emptyFlow<Unit>()
     private fun set(q: String) = org.robolectric.RuntimeEnvironment.setQualifiers(q)
     private fun screens(x: String) {
