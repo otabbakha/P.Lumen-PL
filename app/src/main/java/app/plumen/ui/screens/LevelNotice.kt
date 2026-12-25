@@ -68,10 +68,13 @@ internal fun LevelNotice(example: LevelUse.Example?, active: Boolean, older: (()
         Spacer(Modifier.height(4.dp))
         Txt(stringResource(R.string.level_text), size = 13, color = P.c.muted)
         Spacer(Modifier.height(12.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (older != null) PButton(stringResource(R.string.level_older), Modifier.weight(1f), compact = true, onClick = older)
-            PButton(stringResource(R.string.ok), Modifier.weight(1f), compact = true, main = true, onClick = onClose)
+        val buttons: @Composable (Modifier) -> Unit = { m ->
+            if (older != null) PButton(stringResource(R.string.level_older), m, compact = true, onClick = older)
+            PButton(stringResource(R.string.ok), m, compact = true, main = true, onClick = onClose)
         }
+        // Side by side the words would be cut with a large font.
+        if (LocalDensity.current.fontScale > 1.3f) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { buttons(Modifier.fillMaxWidth()) }
+        else Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { buttons(Modifier.weight(1f)) }
     }
 }
 
