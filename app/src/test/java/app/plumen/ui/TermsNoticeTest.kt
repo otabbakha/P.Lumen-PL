@@ -24,4 +24,12 @@ class TermsNoticeTest {
         assertTrue(termsNews(TERMS_VERSION - 1).isNotEmpty())
         assertTrue(termsNews(TERMS_VERSION).isEmpty())
     }
+
+    /** The page on GitHub, linked from Google Play, says the same as the policy in the app. */
+    @Test fun privacyPageMatchesTheApp() {
+        fun lines(s: String) = s.lines().map { it.removePrefix("- ").removePrefix("+ ").trim() }.filter { it.isNotEmpty() }
+        val app = lines(File("src/main/res/raw/legal.txt").readText().substringAfter("# Privacy Policy"))
+        val page = lines(File("../docs/privacy.md").readText())
+        assertEquals(app, page.dropWhile { it != app.first() })
+    }
 }

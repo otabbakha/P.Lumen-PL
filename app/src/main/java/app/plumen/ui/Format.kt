@@ -22,6 +22,10 @@ object Fmt {
     private val words: Locale get() = wordLocale()
 
     fun n(v: Double?, digits: Int = 0): String = v?.let { String.format(loc, "%,.${digits}f", it) } ?: "–"
+    /** Charging power worked out from the battery level: "≈ 2.8 kW", from 20 kW on without a decimal. Never broken in two. */
+    fun aboutKw(kw: Double) = "\u2248\u00a0" + n(kw, if (kw < 19.95) 1 else 0) + "\u00a0kW"
+    /** A battery size worked out from the charges: "\u2248 38 kWh", only whole ones. Never broken in two. */
+    fun aboutKwh(kwh: Double) = "\u2248\u00a0" + n(kwh) + "\u00a0kWh"
     /** Kilometres in the chosen unit: "12.4 km", "7.7 mi"; [dist] is the number alone. */
     fun km(v: Double?, digits: Int = 0) = if (v == null) "–" else dist(v, digits) + " " + Units.distance.short
     fun dist(km: Double?, digits: Int = 0) = n(km?.let { Units.dist(it) }, digits)

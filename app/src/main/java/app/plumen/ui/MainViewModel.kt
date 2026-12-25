@@ -82,7 +82,8 @@ data class Toast(@StringRes val res: Int, val arg: String? = null, val good: Boo
 data class RemoteInfo(val block: RemoteBlock, val codesToday: Int, val checked: Boolean, val canCheck: Boolean = false)
 
 /** The SMS request under Settings › Account connection. [okAt]: elapsed time (ms) of the last one that went through. */
-data class SmsUi(val busy: Boolean = false, val okAt: Long? = null, @StringRes val error: Int? = null)
+/** [brand]: whose app [error] may name. */
+data class SmsUi(val busy: Boolean = false, val okAt: Long? = null, @StringRes val error: Int? = null, val brand: String = "")
 
 /** Downloading the car's pictures again. [done]: how many came, 0 = it failed, null = not tried. [refused]: the server had none of them. */
 data class PicturesUi(val busy: Boolean = false, val done: Int? = null, val refused: Boolean = false)
@@ -818,6 +819,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val alerts = runCatching { listOf("alerts_note", "alerts_link").map { repo.kv("$it:${st.selectedVehicleId}")?.ifEmpty { null } ?: "–" } }.getOrNull()
             appendLine("Alerts: ${alerts?.get(0) ?: "–"} · offered for this car: ${alerts?.get(1) ?: "–"}")
             appendLine("Not read: alerts ${part?.get(0)?.ifEmpty { null } ?: "–"} · maintenance ${part?.get(1)?.ifEmpty { null } ?: "–"} · ignition ${s?.ignition?.ifEmpty { null } ?: "–"} · state ${s?.state() ?: "–"}")
+            appendLine("Usable capacity: " + (repo.capacity.value?.let { "%.1f kWh from %d charges".format(java.util.Locale.ROOT, it.kwh, it.charges) } ?: "–"))
             appendLine("Last error: ${repo.lastError.value ?: "–"}")
             // Services of the car's contract (which remote functions it has); no VIN, see the mask below.
             val rights = runCatching { repo.kv("raw:rights:${st.selectedVehicleId}") }.getOrNull()
@@ -838,10 +840,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             }
             // Only counted: saved trips stay as they are.
             appendLine("Trips saved without energy correction, last import of the whole history: ${runCatching { repo.kv("import_uncorrected:${st.selectedVehicleId}") }.getOrNull() ?: "not done yet"}")
+            appendLine("kWh correction: ${st.kwhCorrection.name.lowercase()} · acting now: ${s?.let { if (it.kwhCorrected) "yes" else "no" } ?: "unknown"} · factor for trips ${runCatching { repo.tripFactor() }.getOrNull() ?: "–"} · battery size entered: ${st.batteryKwh.takeIf { it > 0 }?.let { "$it kWh" } ?: "none"}")
+            appendLine("Trip energy against battery level, as reported, last import of the whole history:\n  " +
+                (runCatching { repo.kv("${app.plumen.domain.EnergyCheck.KEY}:${st.selectedVehicleId}") }.getOrNull()?.replace("\n", "\n  ") ?: "not done yet"))
             runCatching { repo.kv("trip_file") }.getOrNull()?.let { appendLine("Trip file: $it") }
             // The battery's energy values as reported, to check capacity, health and correction.
             val soc = runCatching { repo.kv("${app.plumen.domain.SocLog.KEY}:${st.selectedVehicleId}") }.getOrNull()
-            app.plumen.domain.SocLog.summary(app.plumen.domain.SocLog.decode(soc)).forEachIndexed { i, l -> appendLine("Battery ${i + 1}: $l") }
+            val points = app.plumen.domain.SocLog.decode(soc)
+            appendLine("Residual per percent while charging, as reported, last 14 days:\n  " +
+                app.plumen.domain.EnergyCheck.charging(points, System.currentTimeMillis() / 1000 - app.plumen.domain.SocLog.KEEP_SEC).joinToString("\n  "))
+            app.plumen.domain.SocLog.summary(points).forEachIndexed { i, l -> appendLine("Battery ${i + 1}: $l") }
             // Picture links help with picture problems (background, shadow); anything that looks like a VIN is masked.
             vehicles.value.firstOrNull { it.id == st.selectedVehicleId }?.pictures.orEmpty().take(4).forEachIndexed { i, u ->
                 val link = carPictureUrl(u)
@@ -1135,7 +1143,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 SmsUi(okAt = android.os.SystemClock.elapsedRealtime())
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
-            } catch (e: Exception) { noteSms(e); SmsUi(error = reason(e)) }
+            } catch (e: Exception) {
+                noteSms(e)
+                // Only a hint: the car may still have remote control.
+                val without = (e as? app.plumen.api.ApiException)?.code == 400 && runCatching { withContext(Dispatchers.IO) { repo.withoutRemote() } }.getOrDefault(false)
+                SmsUi(error = if (without) R.string.sms_no_remote else reason(e), brand = repo.auth.brand.label)
+            }
         }
     }
 

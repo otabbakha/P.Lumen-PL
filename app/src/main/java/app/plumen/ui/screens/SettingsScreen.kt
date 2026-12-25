@@ -684,7 +684,7 @@ private fun SmsButton(s: SmsUi, locked: Boolean, onClick: () -> Unit) {
         Modifier.fillMaxWidth(), enabled = s.busy || wait <= 0 && !locked, busy = s.busy, onClick = onClick,
     )
     if (s.okAt != null) ResultLine(true, stringResource(R.string.sms_requested))
-    s.error?.let { ResultLine(false, stringResource(R.string.sms_failed, stringResource(it))) }
+    s.error?.let { ResultLine(false, stringResource(R.string.sms_failed, stringResource(it, s.brand))) }
 }
 
 internal const val CODES_PER_DAY = app.plumen.remote.DAILY_CODES
@@ -949,7 +949,9 @@ private fun AdvancedPage(vm: MainViewModel, open: (SettingsPage) -> Unit) {
     val busy by vm.refreshing.collectAsStateWithLifecycle()
     var sheet by remember { mutableStateOf<AdvSheet?>(null) }
     val measured by vm.repo.usable.collectAsStateWithLifecycle()
+    val fromCharges by vm.repo.capacity.collectAsStateWithLifecycle()
     val usable = measured.takeIf { !s.demo }
+    val capacity = fromCharges.takeIf { !s.demo }
 
     SectionLabel(stringResource(R.string.energy))
     Card(padding = 8.dp) {
@@ -957,7 +959,7 @@ private fun AdvancedPage(vm: MainViewModel, open: (SettingsPage) -> Unit) {
             KwhCorrection.AUTOMATIC -> R.string.automatic; KwhCorrection.ON -> R.string.on; KwhCorrection.OFF -> R.string.off
         })) { sheet = AdvSheet.KWH }
         Divider()
-        ListRow(Ic.battery, stringResource(R.string.battery_size), value = Fmt.kwh(s.batteryKwh.takeIf { it > 0 } ?: usable?.kwh ?: status?.energyCapacityKwh)) { sheet = AdvSheet.BATTERY }
+        ListRow(Ic.battery, stringResource(R.string.battery_size), value = capacity?.takeIf { s.batteryKwh <= 0 }?.let { Fmt.aboutKwh(it.kwh) } ?: Fmt.kwh(s.batteryKwh.takeIf { it > 0 } ?: usable?.kwh ?: status?.energyCapacityKwh)) { sheet = AdvSheet.BATTERY }
         Divider()
         ListRow(Ic.trips, stringResource(R.string.merge_trips), value = if (s.mergePauseMinutes == 0) stringResource(R.string.off) else stringResource(R.string.minutes_n, s.mergePauseMinutes)) { sheet = AdvSheet.MERGE }
     }
@@ -1022,7 +1024,8 @@ private fun AdvancedPage(vm: MainViewModel, open: (SettingsPage) -> Unit) {
             var kwh by remember { mutableStateOf(if (s.batteryKwh > 0) Fmt.n(s.batteryKwh, 1) else "") }
             Field(kwh, { v -> kwh = v; vm.update { it.copy(batteryKwh = num(v) ?: 0.0) } }, stringResource(R.string.battery_size_field), number = true)
             SheetNote(stringResource(R.string.battery_size_note, Fmt.kwh(status?.energyCapacityKwh)))
-            usable?.let { SheetNote(stringResource(R.string.battery_usable_note, Fmt.kwh(it.kwh))) }
+            if (capacity != null) SheetNote(stringResource(R.string.battery_charges_note, chargesText(capacity.charges), Fmt.aboutKwh(capacity.kwh)))
+            else usable?.let { SheetNote(stringResource(R.string.battery_usable_note, Fmt.kwh(it.kwh))) }
         }
         AdvSheet.MERGE -> Sheet(stringResource(R.string.merge_trips), { sheet = null }) {
             Segmented(listOf(0 to stringResource(R.string.off), 5 to "5", 15 to "15", 30 to "30", 45 to "45"), s.mergePauseMinutes, fit = true) { v -> vm.update { it.copy(mergePauseMinutes = v) } }
