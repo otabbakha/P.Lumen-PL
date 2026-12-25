@@ -14,6 +14,7 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 @org.junit.runner.RunWith(org.robolectric.RobolectricTestRunner::class)
+@org.robolectric.annotation.Config(application = android.app.Application::class)
 class ShowMessagesTest {
     /** A message stays on the screen after it was taken out, until the next one comes. */
     @Test fun aMessageStaysAfterItWasTaken() = runBlocking {
