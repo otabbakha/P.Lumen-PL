@@ -1045,11 +1045,17 @@
     <string name="log_charge_energy">Akku-Energie von %1$s verworfen, die Wallbox hat nur %2$s gemessen</string>
     <string name="battery_nominal">Nenngröße</string>
     <string name="battery_usable">Nutzbar jetzt</string>
-    <string name="battery_usable_note">Gemessen aus Restenergie und Akkustand: %1$s</string>
+    <string name="battery_usable_note">Berechnet aus Restenergie und Akkustand: %1$s</string>
+    <string name="battery_charges_note">Berechnet aus %1$s: %2$s</string>
+    <string name="usable_capacity">Nutzbare Kapazität</string>
+    <string name="capacity_text">So viel Energie passt etwa zwischen 0 und 100 %% in deinen Akku. Berechnet aus %1$s.</string>
+    <string name="capacity_note">Eine Schätzung, keine Messung. Im Winter kann der Wert niedriger sein. SOH ist etwas anderes, diesen Wert meldet dein Auto selbst.</string>
+    <string name="capacity_none">Noch zu wenige Ladungen. Längere Ladungen helfen am meisten.</string>
     <string name="not_checked">Noch nicht geprüft</string>
     <string name="sms_requested">SMS angefordert. Das kann eine Minute dauern.</string>
     <string name="sms_again_in">Erneut anfordern in %1$s</string>
     <string name="sms_failed">Fehlgeschlagen. %1$s</string>
+    <string name="sms_no_remote">Stellantis hat die Anfrage abgelehnt. Die vernetzten Dienste deines Autos enthalten wohl keine Fernsteuerung. Das kannst du in der App %1$s prüfen.</string>
     <string name="sms_refused">Stellantis hat die Anfrage abgelehnt.</string>
     <string name="sms_no_customer">Stellantis hat zu diesem Konto keine Kundennummer.</string>
     <string name="setup_activating">Wird aktiviert …</string>
@@ -1112,9 +1118,9 @@
     <string name="versus_month_like">Wie in den letzten 30 Tagen (Ø %1$s)</string>
     <string name="versus_too_short">Noch zu wenig gefahren für einen Vergleich</string>
     <string name="versus_no_data">Noch zu wenige frühere Fahrten zum Vergleichen</string>
-    <string name="size_note_measured">Die kWh sind mit der gemessenen nutzbaren Akkugröße berechnet (%1$s).</string>
+    <string name="size_note_measured">Die kWh sind mit der nutzbaren Akkugröße berechnet (%1$s).</string>
     <string name="size_note_own">Die kWh sind mit der von dir eingetragenen Akkugröße berechnet (%1$s).</string>
-    <string name="size_note_nominal">Die kWh sind mit der Nenngröße des Akkus berechnet (%1$s), bis die nutzbare Größe gemessen ist.</string>
+    <string name="size_note_nominal">Die kWh sind mit der Nenngröße des Akkus berechnet (%1$s), bis die nutzbare Größe bekannt ist.</string>
     <string name="versus_note">Grundlage ist die Energie, die dein Auto für jede Fahrt meldet.</string>
     <string name="last_7_days">Letzte 7 Tage</string>
     <string name="total_7_days">%1$s in 7 Tagen</string>
@@ -1155,13 +1161,13 @@
     <string name="this_month">Dieser Monat</string>
     <string name="this_year">Dieses Jahr</string>
     <string name="recalc_title">Alte geschätzte Fahrten umrechnen</string>
-    <string name="recalc_sub">Gemessene nutzbare Größe %1$s</string>
-    <string name="recalc_explain">Diese Fahrten wurden mit einer anderen Akkugröße geschätzt, meist mit %1$s. Die gemessene nutzbare Größe beträgt %2$s. Nur die Monate mit Haken ändern sich.</string>
+    <string name="recalc_sub">Nutzbare Größe %1$s</string>
+    <string name="recalc_explain">Diese Fahrten wurden mit einer anderen Akkugröße geschätzt, meist mit %1$s. Die nutzbare Größe beträgt %2$s. Nur die Monate mit Haken ändern sich.</string>
     <string name="recalc_scaled">≈ = Fahrten ohne Wert von Stellantis; für sie gilt nutzbare Größe ÷ Nenngröße.</string>
     <string name="recalc_stays">Bleibt unverändert</string>
     <string name="recalc_measured">Von Stellantis gemessen</string>
     <string name="recalc_no_level">Akkustand am Start oder am Ende fehlt, z. B. bei importierten Fahrten</string>
-    <string name="recalc_note">Vorher wird eine Sicherung gespeichert. Die gemessene Größe ist ein Winterwert; für Sommerfahrten ist sie eine Näherung. Strecken, Zeiten und Akkustände bleiben; nur die kWh ändern sich und damit Verbrauch und Kosten.</string>
+    <string name="recalc_note">Vorher wird eine Sicherung gespeichert. Die nutzbare Größe ist eine Schätzung und kann im Winter niedriger sein. Strecken, Zeiten und Akkustände bleiben; nur die kWh ändern sich und damit Verbrauch und Kosten.</string>
     <string name="recalc_done">%1$d Fahrten umgerechnet</string>
     <string name="recalc_done_one">1 Fahrt umgerechnet</string>
     <string name="recalc_changed">Einige Fahrten haben sich inzwischen geändert. Es wurde nichts gespeichert. Bitte prüfe die neue Vorschau.</string>

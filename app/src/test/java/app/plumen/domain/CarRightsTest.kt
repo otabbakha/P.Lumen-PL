@@ -14,4 +14,10 @@ class CarRightsTest {
     @Test fun unknownAnswersHideNothing() {
         for (s in listOf(null, "", "[]", "{}", rights(), rights("NAO01"), """{"services":{"BTA":null}}""")) assertEquals(emptySet<String>(), CarRights.missing(s))
     }
+
+    @Test fun servicesWithoutAnyRemoteFunction() {
+        org.junit.Assert.assertTrue(CarRights.withoutRemote(rights("NAE01", "NAO01")))
+        // No answer or no services say nothing.
+        for (r in listOf(null, "", "[]", "{}", """{"services":{}}""", rights(), rights("NAE01", "NAS01"))) org.junit.Assert.assertFalse(CarRights.withoutRemote(r))
+    }
 }

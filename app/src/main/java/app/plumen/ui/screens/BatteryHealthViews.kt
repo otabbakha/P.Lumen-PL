@@ -70,15 +70,18 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.zIndex
 import app.plumen.R
 import app.plumen.domain.BatteryHealth
+import app.plumen.domain.Capacity
 import app.plumen.domain.HealthForAge
 import app.plumen.domain.Stats
 import app.plumen.ui.Chip
+import app.plumen.ui.FitTxt
 import app.plumen.ui.Fmt
 import app.plumen.ui.HealthSound
 import app.plumen.ui.Ic
 import app.plumen.ui.P
 import app.plumen.ui.PButton
 import app.plumen.ui.Sheet
+import app.plumen.ui.SheetLine
 import app.plumen.ui.Txt
 import app.plumen.ui.rememberAnimationsOff
 import kotlin.math.PI
@@ -371,3 +374,38 @@ private fun AgeQuestion(pct: Double, onYears: (Int) -> Unit) {
 @Composable
 private fun yearsText(years: Int): String =
     if (years == 1) stringResource(R.string.soh_year) else stringResource(R.string.soh_years, if (years >= HealthForAge.OLDEST) "$years+" else "$years")
+
+/** What the battery holds, in the service sheet. [own]: the size typed in under Settings, 0 without one. */
+@Composable
+internal fun CapacityRow(own: Double, capacity: Capacity?, onOpen: () -> Unit) =
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(onClick = onOpen), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.weight(1f)) { SheetLine(stringResource(R.string.usable_capacity), capacityText(own, capacity) ?: "–", icon = Ic.battery) }
+        Spacer(Modifier.width(6.dp))
+        Icon(Ic.chevron, null, tint = P.c.dim, modifier = Modifier.size(18.dp))
+    }
+
+private fun capacityText(own: Double, capacity: Capacity?): String? =
+    if (own > 0) Fmt.kwh(own, if (own % 1 == 0.0) 0 else 1) else capacity?.let { Fmt.aboutKwh(it.kwh) }
+
+/** Where the usable capacity comes from, or what is missing for it. */
+@Composable
+internal fun CapacitySheet(own: Double, capacity: Capacity?, onDismiss: () -> Unit) {
+    val p = P.c
+    Sheet(stringResource(R.string.usable_capacity), onDismiss) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
+            capacityText(own, capacity)?.let {
+                FitTxt(it, size = 34, weight = FontWeight.SemiBold, at = Alignment.CenterStart, modifier = Modifier.fillMaxWidth())
+                Spacer(Modifier.height(8.dp))
+            }
+            if (own > 0) Txt(stringResource(R.string.size_note_own, Fmt.kwh(own)), size = 14, color = p.muted)
+            else if (capacity == null) Txt(stringResource(R.string.capacity_none), size = 14, color = p.muted)
+            else {
+                Txt(stringResource(R.string.capacity_text, chargesText(capacity.charges)), size = 14, color = p.muted)
+                Spacer(Modifier.height(10.dp))
+                Txt(stringResource(R.string.capacity_note), size = 14, color = p.muted)
+            }
+        }
+        Spacer(Modifier.height(18.dp))
+        PButton(stringResource(R.string.ok), Modifier.fillMaxWidth(), onClick = onDismiss)
+    }
+}

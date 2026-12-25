@@ -22,6 +22,7 @@ import app.plumen.db.AppDatabase
 import app.plumen.db.Charge
 import app.plumen.db.KeyValue
 import app.plumen.db.Trip
+import app.plumen.domain.Capacity
 import app.plumen.domain.CarLookup
 import app.plumen.domain.CarAlerts
 import app.plumen.domain.ChargeCalc
@@ -29,6 +30,7 @@ import app.plumen.domain.ChargeDedupe
 import app.plumen.domain.ChargeGuard
 import app.plumen.domain.DemoData
 import app.plumen.domain.ImportResult
+import app.plumen.domain.NotFound
 import app.plumen.domain.RawKind
 import app.plumen.domain.RawStore
 import app.plumen.domain.Stats
@@ -131,12 +133,17 @@ class Repository(
     private val _usable = MutableStateFlow<ChargeCalc.Usable?>(null)
     /** What the battery really holds, from the last readings; null before there are enough of them. */
     val usable: StateFlow<ChargeCalc.Usable?> = _usable.asStateFlow()
+    private val _capacity = MutableStateFlow<Capacity?>(null)
+    /** What the battery holds between 0 and 100 %, worked out from the charges; null before there are enough of them. */
+    val capacity: StateFlow<Capacity?> = _capacity.asStateFlow()
     private val _health = MutableStateFlow<BatteryHealth?>(null)
     /** The last battery health (SOH) the car reported. */
     val health: StateFlow<BatteryHealth?> = _health.asStateFlow()
 
-    /** Usable battery size: the value the user typed in, otherwise the measured one, otherwise the nominal size the car reports. */
-    val capacityKwh: Double? get() = settings.value.batteryKwh.takeIf { it > 0 } ?: _usable.value?.kwh?.takeIf { !demo } ?: _status.value?.energyCapacityKwh
+    /** Usable battery size: the value the user typed in, otherwise from the charges, from the last readings or, without them, the nominal size the car reports. */
+    val capacityKwh: Double? get() = settings.value.batteryKwh.takeIf { it > 0 } ?: _capacity.value?.kwh?.takeIf { !demo } ?: reportedKwh
+    /** The size before [capacity] is known. */
+    private val reportedKwh: Double? get() = _usable.value?.kwh?.takeIf { !demo } ?: _status.value?.energyCapacityKwh
 
     /** What values of older app versions were calculated with. */
     val nominalKwh: Double? get() = settings.value.batteryKwh.takeIf { it > 0 } ?: _status.value?.energyCapacityKwh
@@ -271,9 +278,9 @@ class Repository(
     private val _since = MutableStateFlow(0L)
 
     /** How the energy of older trips compares with that of newer ones. With a size the user typed in, or none measured, all have the same. */
-    val tripEnergy: Flow<app.plumen.domain.TripEnergy> = kotlinx.coroutines.flow.combine(_since, _usable, settings.state, _status) { since, usable, st, s ->
+    val tripEnergy: Flow<app.plumen.domain.TripEnergy> = kotlinx.coroutines.flow.combine(_since, combine(_capacity, _usable) { c, u -> c?.kwh ?: u?.kwh }, settings.state, _status) { since, usable, st, s ->
         if (st.demo || st.batteryKwh > 0 || usable == null) app.plumen.domain.TripEnergy(st.batteryKwh.takeIf { it > 0 } ?: s?.energyCapacityKwh, 0)
-        else app.plumen.domain.TripEnergy(usable.kwh, since)
+        else app.plumen.domain.TripEnergy(usable, since)
     }
 
     /** The range everywhere outside the vehicle page, with the same number as there: from the own consumption, without one what the car shows. */
@@ -441,7 +448,7 @@ class Repository(
     val loaded: StateFlow<Boolean> = _loaded.asStateFlow()
 
     suspend fun load() {
-        if (demo) { applyDemo(); loadClimateQuiet(); _loginState.value = auth.state; return }
+        if (demo) { applyDemo(); updateCapacity(); loadClimateQuiet(); _loginState.value = auth.state; return }
         _carLookup.value = CarLookup.decode(kv(CarLookup.KEY))
         kv("vehicles")?.let { _vehicles.value = decode(ListSerializer(StoredVehicle.serializer()), it).orEmpty() }
         kv("status:$vehicleId")?.let { _status.value = decode(VehicleStatus.serializer(), it) }
@@ -449,7 +456,7 @@ class Repository(
         // Older versions kept only the last answer of each kind here.
         listOf("raw:status:", "raw:maintenance:", "raw:alerts:").forEach { k -> db.kv().startingWith(k).forEach { db.kv().delete(it.key) } }
         retireDepartures()
-        loadMissing(); loadAlertsUnread(); loadHold(); loadFault(); loadUsable(); loadHealth(); loadClimateQuiet(); chargesSince()
+        loadMissing(); loadAlertsUnread(); loadHold(); loadFault(); loadUsable(); updateCapacity(); loadHealth(); loadClimateQuiet(); chargesSince()
         _loginState.value = auth.state
         kv("weather")?.let { _weather.value = decode(WeatherNow.serializer(), it) }
         _loaded.value = true
@@ -470,6 +477,7 @@ class Repository(
         }
         AppLog.add(LogEvent.SIGNED_IN)
         putKv(CarLookup.KEY, ""); _carLookup.value = null // of the account before
+        db.kv().startingWith("${NotFound.KEY}:").forEach { db.kv().delete(it.key) }
         _loginState.value = auth.state
     }
 
@@ -527,7 +535,7 @@ class Repository(
     suspend fun selectVehicle(id: String) {
         settings.update { it.copy(selectedVehicleId = id) }
         _status.value = kv("status:$id")?.let { decode(VehicleStatus.serializer(), it) }
-        loadMissing(); loadAlertsUnread(); loadHold(); loadUsable(); loadHealth(); loadClimateQuiet()
+        loadMissing(); loadAlertsUnread(); loadHold(); loadUsable(); updateCapacity(); loadHealth(); loadClimateQuiet()
         _maintenance.value = kv("maintenance:$id")?.let { decode(Maintenance.serializer(), it) }
     }
 
@@ -564,6 +572,7 @@ class Repository(
             runCatching { recordSoc(new, raw, now) }
             runCatching { recordHealth(new) }
             trackCharging(prev, new, now)
+            updateCapacity()
             if (prev?.inUse == true && !new.inUse) putKv("park_at:$vehicleId", now.toString())
             runCatching { rightsIfStale() }
             Live.after(ctx, this, prev, new, now)
@@ -574,7 +583,9 @@ class Repository(
             suspend fun lastEnd() = db.trips().since(vehicleId, now - 7 * 86400).filter { it.source != app.plumen.domain.TripFile.SOURCE }.mapNotNull { it.endOdo }.maxOrNull()
             var trips: ImportResult? = null
             // Right after parking, then again until the history has caught up with the mileage.
-            if (withTrips && (parkAt > lastImport || TripImporter.importDue(now, lastImport,
+            // Only a car whose history never had a trip can wait: with others one could be missed.
+            val wait = !due(LogText.TRIPS) && db.trips().all(vehicleId).none { it.source == "cloud" }
+            if (withTrips && !wait && (parkAt > lastImport || TripImporter.importDue(now, lastImport,
                     kv("import_recheck:$vehicleId")?.toLongOrNull(), new.odometerKm, new.odometerAt, lastEnd()))) runCatching { trips = importTrips() }
             runCatching { estimateTrips(now) }
             runCatching { fitCharges(now) }
@@ -599,15 +610,29 @@ class Repository(
     /** One of the smaller requests; the rest of the fetch goes on without it. */
     private suspend fun part(what: LogText, block: suspend () -> Unit) {
         val key = "part_failed:${what.name}:$vehicleId"
+        if (!due(what)) return
         try {
             block()
             if (!kv(key).isNullOrEmpty()) putKv(key, "")
+            found(what)
         } catch (e: kotlinx.coroutines.CancellationException) { throw e }
         catch (e: Exception) {
-            AppLog.add(LogEvent.PART_FAILED, what.arg, AppLog.reason(e))
+            if (keepNotFound(what, e)) AppLog.add(LogEvent.PART_FAILED, what.arg, AppLog.reason(e))
             // For the problem report; only the kind of error, its text could name the car.
             putKv(key, (e as? app.plumen.api.ApiException)?.short ?: e.javaClass.simpleName)
         }
+    }
+
+    // What the cloud does not have for this car (404) is not asked for with every fetch, see [NotFound].
+    private fun notFoundKey(what: LogText) = "${NotFound.KEY}:${what.name}:$vehicleId"
+    private suspend fun due(what: LogText) = NotFound.due(NotFound.decode(kv(notFoundKey(what))), nowSec())
+    private suspend fun found(what: LogText) { if (!kv(notFoundKey(what)).isNullOrEmpty()) putKv(notFoundKey(what), "") }
+    /** True when the failure [e] is to be logged. */
+    private suspend fun keepNotFound(what: LogText, e: Exception): Boolean {
+        val api = (e as? app.plumen.api.ApiException)?.takeIf { it.code == 404 } ?: return true
+        val (next, log) = NotFound.after(NotFound.decode(kv(notFoundKey(what))), api.short, nowSec())
+        putKv(notFoundKey(what), next.encode())
+        return log
     }
 
     /** To find out who switched climate programs on or off. Only how many, never when they start. */
@@ -700,10 +725,28 @@ class Repository(
         val p = SocPoint(ts, soc, s.charging, s.preconditioning, SocLog.mileageAt(ts, s.odometerKm, s.odometerAt), StatusParser.batteryLoad(raw))
         val log = SocLog.add(SocLog.decode(kv(key)), p, now)
         putKv(key, SocLog.encode(log))
+        // Not only the part the app calculates with: a charge of the time without the app open counts too.
+        val rises = "${Capacity.KEY}:$vehicleId"
+        val kept = Capacity.decode(kv(rises))
+        Capacity.merge(kept, Capacity.rises(log)).takeIf { it != kept }?.let { putKv(rises, Capacity.encode(it)) }
         ChargeCalc.usable(SocLog.recent(log, now), if (s.kwhCorrected) StatusParser.KWH_FACTOR else 1.0, s.energyCapacityKwh)?.let {
             _usable.value = it
             putKv("usable:$vehicleId", "${it.kwh};${it.at};${it.leftKwh};${it.level}")
         }
+    }
+
+    /** Works out [capacity] again; the first time it is known is remembered, so that older estimates keep the size they were made with. */
+    private suspend fun updateCapacity() {
+        val id = vehicleId; val s = _status.value
+        _capacity.value = when {
+            id.isEmpty() -> null
+            // The sample car has no wallbox: its battery size is given.
+            demo -> s?.energyCapacityKwh?.let { Capacity(it, db.charges().all(id).size) }
+            else -> runCatching {
+                Capacity.of(db.charges().all(id), Capacity.decode(kv("${Capacity.KEY}:$id")), if (s?.kwhCorrected == true) StatusParser.KWH_FACTOR else 1.0, s?.energyCapacityKwh)
+            }.getOrNull()
+        }
+        if (!demo && _capacity.value != null && kv("capacity_since:$id") == null) putKv("capacity_since:$id", nowSec().toString())
     }
 
     /**
@@ -719,11 +762,14 @@ class Repository(
         // One day more than the log reaches back, so a chain is never cut at its start.
         val trips = db.trips().since(vehicleId, minOf(now - SocLog.USE_SEC, log.first().ts) - 86400)
         val est = SocLog.estimateAll(log, trips, cap)
+        // Trips from before the size was worked out from the charges keep what they were estimated with.
+        val from = kv("capacity_since:$vehicleId")?.toLongOrNull() ?: 0
+        val earlier = if (from > trips.minOfOrNull { it.startTs } ?: from && settings.value.batteryKwh <= 0) SocLog.estimateAll(log, trips, reportedKwh) else est
         // A trip that may still go on has no level at its end yet.
         // Trips of an older app version keep what was calculated with the nominal battery size.
         val since = chargesSince()
         val changed = trips.filter { it.endTs <= now - TripImporter.RUNNING_SEC && (it.startTs >= since || !it.kwhEstimated) }
-            .mapNotNull { t -> SocLog.apply(t, est[t.id])?.let { if (it.startTs < since && it.kwhEstimated) it.copy(packKwh = cap) else it } }
+            .mapNotNull { t -> SocLog.apply(t, (if (t.startTs < from) earlier else est)[t.id])?.let { if (it.startTs < since && it.kwhEstimated) it.copy(packKwh = cap) else it } }
         updateTrips(changed)
     }
 
@@ -758,12 +804,15 @@ class Repository(
         val raw = mutableListOf<JsonElement>()
         val before = kv("raw:trips:$vid")
         val r = try {
-            TripImporter(api, db.trips()).import(vid, since, factor, fillAll, now, keepBefore) { raw += it }.also { markSync(true) }
+            TripImporter(api, db.trips()).import(vid, since, factor, fillAll, now, keepBefore) { raw += it }.also { markSync(true); found(LogText.TRIPS) }
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Exception) {
             markSync(false)
-            AppLog.add(LogEvent.TRIPS_FAILED, AppLog.reason(e))
+            val gone = (e as? app.plumen.api.ApiException)?.code == 404
+            if (keepNotFound(LogText.TRIPS, e)) {
+                if (gone) AppLog.add(LogEvent.PART_FAILED, LogText.TRIPS.arg, AppLog.reason(e)) else AppLog.add(LogEvent.TRIPS_FAILED, AppLog.reason(e))
+            }
             throw e
         } finally {
             // What was read is kept too when a later page failed.
@@ -1397,6 +1446,9 @@ class Repository(
     suspend fun deletePlace(id: String) =
         putKv(MyPlaces.KEY, MyPlaces.encode(MyPlaces.remove(MyPlaces.decode(kv(MyPlaces.KEY)), id)))
 
+    /** The car's connected services are known and hold nothing for remote control. */
+    suspend fun withoutRemote(): Boolean = app.plumen.domain.CarRights.withoutRemote(kv("raw:rights:$vehicleId"))
+
     suspend fun kv(key: String): String? = db.kv().get(key)
     suspend fun putKv(key: String, value: String) = db.kv().put(KeyValue(key, value, nowSec()))
 
@@ -1416,13 +1468,14 @@ class Repository(
         }
         applyDemo()
         settings.update { it.copy(demo = true, selectedVehicleId = DemoData.VEHICLE_ID) }
+        updateCapacity()
         putKv("climate_quiet:$vehicleId", ""); loadClimateQuiet()
     }
 
     /** Back to the real account (the sample data stays stored under its own vehicle id). */
     suspend fun exitDemo() {
         settings.update { it.copy(demo = false, selectedVehicleId = "") }
-        _status.value = null; _maintenance.value = null
+        _status.value = null; _maintenance.value = null; _capacity.value = null
         _vehicles.value = kv("vehicles")?.let { decode(ListSerializer(StoredVehicle.serializer()), it) }.orEmpty()
         _vehicles.value.firstOrNull()?.let { selectVehicle(it.id) }
     }
