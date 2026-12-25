@@ -75,12 +75,14 @@ class TripImporter(private val trips: TripDao, private val page: suspend (vehicl
         // Saves the gaps that a later answer for the same trip can fill.
         suspend fun fill(hit: Trip, fresh: Trip) {
             if (lacksFactor(hit, fresh, kwhFactor)) uncorrected += hit.id
-            if (hit.endTs < fillFrom || hit.endTs < keepBefore) return
-            val merged = fillGaps(hit, fresh) ?: return
-            trips.update(merged)
+            // What the history reports is noted for every trip, its energy in the list stays.
+            val noted = LevelUse.noted(hit, fresh)
+            val merged = if (hit.endTs < fillFrom || hit.endTs < keepBefore) null else fillGaps(noted ?: hit, fresh)
+            val out = merged ?: noted ?: return
+            trips.update(out)
             val i = existing.indexOfFirst { it.id == hit.id }
-            if (i >= 0) existing[i] = merged
-            filled++
+            if (i >= 0) existing[i] = out
+            if (merged != null) filled++
         }
         suspend fun take(raw: JsonElement) {
             seen++
@@ -208,7 +210,9 @@ class TripImporter(private val trips: TripDao, private val page: suspend (vehicl
             if (fresh.distanceKm > saved.distanceKm + 0.3) return extend(saved, fresh)
             return saved.copy(
                 endTs = fresh.endTs, distanceKm = fresh.distanceKm, endOdo = fresh.endOdo ?: saved.endOdo, avgSpeed = fresh.avgSpeed ?: saved.avgSpeed,
-                kwh = fresh.kwh ?: saved.kwh, kwhEstimated = fresh.kwh == null && saved.kwhEstimated, fuelL = fresh.fuelL ?: saved.fuelL,
+                kwh = fresh.kwh ?: saved.kwh, kwhEstimated = fresh.kwh == null && saved.kwhEstimated,
+                reportedStartSoc = fresh.reportedStartSoc, reportedEndSoc = fresh.reportedEndSoc, reportedWh = fresh.reportedWh,
+                byLevel = false, packKwh = saved.packKwh.takeIf { !saved.byLevel }, fuelL = fresh.fuelL ?: saved.fuelL,
                 endLat = fresh.endLat ?: saved.endLat, endLon = fresh.endLon ?: saved.endLon, endAlt = fresh.endAlt ?: saved.endAlt,
             )
         }
@@ -229,7 +233,8 @@ class TripImporter(private val trips: TripDao, private val page: suspend (vehicl
          */
         fun extend(saved: Trip, fresh: Trip): Trip = saved.copy(
             endTs = fresh.endTs, distanceKm = fresh.distanceKm, endOdo = fresh.endOdo, avgSpeed = fresh.avgSpeed,
-            kwh = fresh.kwh, kwhEstimated = false, fuelL = fresh.fuelL, endSoc = null, socEntry = null,
+            kwh = fresh.kwh, kwhEstimated = false, reportedStartSoc = fresh.reportedStartSoc, reportedEndSoc = fresh.reportedEndSoc, reportedWh = fresh.reportedWh,
+            byLevel = false, packKwh = saved.packKwh.takeIf { !saved.byLevel }, fuelL = fresh.fuelL, endSoc = null, socEntry = null,
             endLat = fresh.endLat, endLon = fresh.endLon, endAlt = fresh.endAlt,
         )
 
@@ -280,7 +285,7 @@ class TripImporter(private val trips: TripDao, private val page: suspend (vehicl
 
         /** A saved trip that still lacks its energy use (or positions) and is long enough to have one. */
         fun hasGaps(t: Trip): Boolean =
-            t.source != TripFile.SOURCE && t.distanceKm >= MIN_FILL_KM && (((t.kwh == null || t.kwhEstimated) && t.fuelL == null) || t.startLat == null || t.endLat == null)
+            t.source != TripFile.SOURCE && t.distanceKm >= MIN_FILL_KM && (((t.kwh == null || t.kwhEstimated) && !t.byLevel && t.fuelL == null) || t.startLat == null || t.endLat == null)
 
         /**
          * [saved] with the gaps that [fresh] can fill: energy use and positions, only where [saved]
@@ -293,7 +298,8 @@ class TripImporter(private val trips: TripDao, private val page: suspend (vehicl
             // Electricity and fuel separately, so a plug-in hybrid gets the part that was missing.
             // A value calculated from the battery level counts as a gap: the measured one replaces it.
             val measuredKwh = saved.kwh.takeIf { !saved.kwhEstimated }
-            val freshKwh = fresh.kwh?.takeIf { it > 0 }
+            // The value from the level stays when the reported energy is known not to fit it (LevelUse).
+            val freshKwh = fresh.kwh?.takeIf { it > 0 && !saved.byLevel }
             val kwh = measuredKwh ?: freshKwh ?: saved.kwh
             val estimated = measuredKwh == null && freshKwh == null && saved.kwhEstimated
             val fuel = saved.fuelL ?: fresh.fuelL?.takeIf { it > 0 }
@@ -337,13 +343,15 @@ class TripImporter(private val trips: TripDao, private val page: suspend (vehicl
             val dist = o.num("distance") ?: return null
             if (dist < 0.1) return null
             var kwh: Double? = null
+            var wh: Double? = null
             var fuel: Double? = null
             (o.el("energyConsumptions") as? JsonArray)?.forEach { ec ->
                 when (ec.str("type")) {
-                    "Electric" -> kwh = ec.num("consumption")?.takeIf { it > 0 }?.let { it / 1000 * kwhFactor }
+                    "Electric" -> kwh = { wh = ec.num("consumption")?.takeIf { it > 0 }; kwh = wh?.let { it / 1000 * kwhFactor } }
                     "Fuel" -> fuel = ec.num("consumption")?.takeIf { it > 0 }?.let { it / 1000 }
                 }
             }
+            fun level(field: String) = o.arr(field)?.firstOrNull { it.str("type") == "Electric" }?.num("level")?.takeIf { it in 0.0..100.0 }
             val sp = o.obj("startPosition").obj("geometry").arr("coordinates")
             val ep = (o.obj("stopPosition") ?: o.obj("endPosition")).obj("geometry").arr("coordinates")
             fun c(a: JsonArray?, i: Int) = (a?.getOrNull(i) as? JsonPrimitive)?.contentOrNull?.toDoubleOrNull()
@@ -362,6 +370,7 @@ class TripImporter(private val trips: TripDao, private val page: suspend (vehicl
                 startLat = c(sp, 1), startLon = c(sp, 0), startAlt = c(sp, 2),
                 endLat = c(ep, 1), endLon = c(ep, 0), endAlt = c(ep, 2),
                 source = "cloud",
+                reportedStartSoc = level("startEnergies"), reportedEndSoc = level("endEnergies"), reportedWh = wh,
             )
         }
 

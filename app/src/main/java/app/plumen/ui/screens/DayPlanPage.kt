@@ -317,7 +317,7 @@ private fun TripDetails(g: TripGroup, vm: MainViewModel, context: TripsContext, 
             action = Ic.pen, actionLabel = stringResource(R.string.edit),
         ) { levels = true }
         else if (level != null) Detail(Ic.battery, stringResource(R.string.battery), level)
-        if (electric && g.socManual && !editable) Txt(stringResource(R.string.soc_replaced), size = 12, color = p.dim, modifier = Modifier.padding(start = 24.dp, bottom = 6.dp))
+        if (electric && g.socManual && !editable && !g.byLevel) Txt(stringResource(R.string.soc_replaced), size = 12, color = p.dim, modifier = Modifier.padding(start = 24.dp, bottom = 6.dp))
         g.temp?.let { Detail(Ic.cloudSun, stringResource(R.string.outside), Fmt.n(it) + " °C") }
         g.altDiff?.let { Detail(Ic.mountain, stringResource(R.string.elevation), (if (it >= 0) "+" else "−") + Fmt.n(kotlin.math.abs(it)) + " m") }
         // Where the values come from, with the stored answers for this trip while they are kept.

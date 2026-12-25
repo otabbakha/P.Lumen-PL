@@ -51,7 +51,15 @@ data class Trip(
     val endAddress: String? = null,
     /** The file this trip came with: when it was added (seconds). */
     val fileId: Long? = null,
+    /** What the trip history itself says, whatever [kwh] is: battery level (%) at start and end, and the electric energy (Wh, not corrected). */
+    val reportedStartSoc: Double? = null,
+    val reportedEndSoc: Double? = null,
+    val reportedWh: Double? = null,
+    /** The reported energy does not fit the battery level: [kwh] comes from the level and [packKwh] (see LevelUse). None when the drop is too small. */
+    val byLevel: Boolean = false,
 ) {
+    /** For sums and averages: also the small energy that a trip on its own does not show. */
+    val sumKwh: Double? get() = kwh ?: app.plumen.domain.LevelUse.tiny(this)
     val durationSec get() = (endTs - startTs).coerceAtLeast(0)
     val kwhPer100: Double? get() = kwh?.takeIf { distanceKm > 0 }?.let { it / distanceKm * 100 }
     val altDiff: Double? get() = if (startAlt != null && endAlt != null) endAlt - startAlt else null

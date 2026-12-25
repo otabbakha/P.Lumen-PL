@@ -19,7 +19,7 @@ data class TripEnergy(val capacityKwh: Double?, val since: Long) {
      * Where a level is missing (trips that share one reading), the energy is left out.
      */
     fun comparable(trips: List<Trip>): List<Trip> = trips.map { t ->
-        if (!old(t)) t
+        if (!old(t)) LevelUse.tiny(t)?.let { t.copy(kwh = it) } ?: t
         else {
             val drop = if (t.startSoc != null && t.endSoc != null) t.startSoc - t.endSoc else 0.0
             t.copy(kwh = if (drop > 0 && capacityKwh != null) drop / 100 * capacityKwh else null)

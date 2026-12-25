@@ -1,6 +1,7 @@
 package app.plumen.ui
 
 import app.plumen.BuildConfig
+import app.plumen.domain.LevelUse
 import app.plumen.domain.TripEnds
 import kotlinx.coroutines.flow.flowOn
 import android.app.Application
@@ -345,6 +346,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 repo.refresh(force = true, why = why)
                 runCatching { repo.refreshWeather(force = true) }
             }
+            // Takes a while, so it goes on without this refresh.
+            plumen.appScope.launch(Dispatchers.IO) { repo.readLevels() }
             (700 - (System.currentTimeMillis() - started)).takeIf { it > 0 }?.let { kotlinx.coroutines.delay(it) }
             if (repo.status.value?.let { it.plugged || it.charging || it.inUse } == true) Scheduler.startChargeWatch(getApplication(), 60)
         } finally { _refreshing.value = false; updateRemoteInfo() }
@@ -734,13 +737,27 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val _recalculated = MutableStateFlow<Int?>(null)
     val recalculated = _recalculated.asStateFlow()
 
-    private suspend fun recalcPlan() = withContext(Dispatchers.Default) { app.plumen.domain.TripRecalc.plan(savedTrips.value, tripEnergy.value, repo.nominalKwh) }
+    private suspend fun recalcPlan(byLevel: Boolean) = withContext(Dispatchers.Default) {
+        if (byLevel) LevelUse.plan(savedTrips.value, levelUse.value.since, repo.capacityKwh)
+        else app.plumen.domain.TripRecalc.plan(savedTrips.value, tripEnergy.value, repo.nominalKwh)
+    }
 
-    /** Shows what would change. Nothing is changed yet. */
-    fun startRecalc() {
+    val levelUse = repo.levelUse
+    /** Whether trips from before could be worked out from the battery level too. */
+    val olderByLevel: StateFlow<Boolean> = kotlinx.coroutines.flow.combine(savedTrips, levelUse) { trips, u -> u.on && LevelUse.plan(trips, u.since, repo.capacityKwh) != null }
+        .flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
+    /** A trip of the user for the notice about it. */
+    val levelExample: StateFlow<LevelUse.Example?> = kotlinx.coroutines.flow.combine(savedTrips, levelUse) { trips, u ->
+        if (u.on && !u.told) repo.capacityKwh?.let { LevelUse.example(trips, repo.tripFactor(), it) } else null
+    }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+
+    fun closeLevelNotice() = viewModelScope.launch { repo.closeLevelNotice() }
+
+    /** Shows what would change. Nothing is changed yet. [byLevel]: older trips from the battery level instead of the reported energy. */
+    fun startRecalc(byLevel: Boolean = false) {
         if (_recalc.value != null) return
         _recalculated.value = null
-        viewModelScope.launch { _recalc.value = recalcPlan()?.let { RecalcUi(it) } }
+        viewModelScope.launch { _recalc.value = recalcPlan(byLevel)?.let { RecalcUi(it) } }
     }
 
     fun closeRecalc() { if (_recalc.value?.busy != true) _recalc.value = null }
@@ -773,7 +790,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     _recalculated.value = changes.size
                 } else {
                     // A trip changed since the preview: new preview with the same ticks.
-                    _recalc.value = recalcPlan()?.let { RecalcUi(it, error = R.string.recalc_changed, off = r.off) }
+                    _recalc.value = recalcPlan(r.plan.byLevel)?.let { RecalcUi(it, error = R.string.recalc_changed, off = r.off) }
                 }
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
@@ -866,6 +883,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             }
             // Only counted: saved trips stay as they are.
             appendLine("Trips saved without energy correction, last import of the whole history: ${runCatching { repo.kv("import_uncorrected:${st.selectedVehicleId}") }.getOrNull() ?: "not done yet"}")
+            appendLine("Trips from the battery level: " + repo.levelUse.value.let { u -> (if (u.on) "yes" else "no") + " · " + (u.check ?: if (u.learning) "no battery size yet, energy looks too low" else "nothing to compare") })
             appendLine("kWh correction: ${st.kwhCorrection.name.lowercase()} · acting now: ${s?.let { if (it.kwhCorrected) "yes" else "no" } ?: "unknown"} · factor for trips ${runCatching { repo.tripFactor() }.getOrNull() ?: "–"} · battery size entered: ${st.batteryKwh.takeIf { it > 0 }?.let { "$it kWh" } ?: "none"}")
             appendLine("Trip energy against battery level, as reported, last import of the whole history:\n  " +
                 (runCatching { repo.kv("${app.plumen.domain.EnergyCheck.KEY}:${st.selectedVehicleId}") }.getOrNull()?.replace("\n", "\n  ") ?: "not done yet"))
