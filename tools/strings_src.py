@@ -133,8 +133,8 @@ S = {
 "connect_button": ("Connect", "Verbinden"),
 # stats
 "since_charge": ("Since last charge", "Seit letzter Ladung"),
-"since_first_charge": ("Starts with your first recorded charge.", "Beginnt mit deiner ersten aufgezeichneten Ladung."),
-"since_first_refuel": ("Starts with your first recorded refuel.", "Beginnt mit deiner ersten aufgezeichneten Tankung."),
+"since_first_charge": ("Starts with your first recorded charge.", "Beginnt mit deiner ersten erfassten Ladung."),
+"since_first_refuel": ("Starts with your first recorded refuel.", "Beginnt mit deiner ersten erfassten Tankung."),
 "since_refuel": ("Since last refuel", "Seit letzter Tankung"),
 "no_charge_yet": ("No charging session recorded yet.", "Noch keine Ladung erfasst."),
 "no_refuel_yet": ("No refuel recorded yet.", "Noch keine Tankung erfasst."),
@@ -974,7 +974,6 @@ S = {
 "log_command_failed": ('Command failed · %1$s', 'Befehl fehlgeschlagen · %1$s'),
 "log_notification": ('Notification · %1$s', 'Benachrichtigung · %1$s'),
 "log_programs_changed": ('Active climate programs: %1$s before, %2$s now', 'Aktive Klima-Programme: vorher %1$s, jetzt %2$s'),
-"log_no_programs": ('the car sent no programs', 'das Auto hat keine Programme gesendet'),
 "log_last_command": ('last climate command', 'letzter Klima-Befehl'),
 "log_backup_saved": ('Backup saved · %1$s', 'Sicherung gespeichert · %1$s'),
 "log_backup_failed": ('Backup failed', 'Sicherung fehlgeschlagen'),

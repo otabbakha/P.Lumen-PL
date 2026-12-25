@@ -960,7 +960,6 @@
     <string name="log_command_failed">Command failed · %1$s</string>
     <string name="log_notification">Notification · %1$s</string>
     <string name="log_programs_changed">Active climate programs: %1$s before, %2$s now</string>
-    <string name="log_no_programs">the car sent no programs</string>
     <string name="log_last_command">last climate command</string>
     <string name="log_backup_saved">Backup saved · %1$s</string>
     <string name="log_backup_failed">Backup failed</string>

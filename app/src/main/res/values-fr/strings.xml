@@ -959,7 +959,6 @@
     <string name="log_command_failed">Échec de la commande · %1$s</string>
     <string name="log_notification">Notification · %1$s</string>
     <string name="log_programs_changed">Programmes de climatisation actifs : %1$s avant, %2$s maintenant</string>
-    <string name="log_no_programs">la voiture n\'a envoyé aucun programme</string>
     <string name="log_last_command">dernière commande de climatisation</string>
     <string name="log_backup_saved">Sauvegarde enregistrée · %1$s</string>
     <string name="log_backup_failed">Échec de la sauvegarde</string>

@@ -960,7 +960,6 @@ FR = {
 'log_command_failed': 'Échec de la commande · %1$s',
 'log_notification': 'Notification · %1$s',
 'log_programs_changed': 'Programmes de climatisation actifs\xa0: %1$s avant, %2$s maintenant',
-'log_no_programs': "la voiture n'a envoyé aucun programme",
 'log_last_command': 'dernière commande de climatisation',
 'log_backup_saved': 'Sauvegarde enregistrée · %1$s',
 'log_backup_failed': 'Échec de la sauvegarde',

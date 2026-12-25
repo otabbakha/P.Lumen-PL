@@ -808,7 +808,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             appendLine("Remote: ${remote.value.block} · unsupported: ${st.unsupported.joinToString().ifEmpty { "–" }} · not in the services: ${repo.missing.value.joinToString().ifEmpty { "–" }} · shown anyway: ${st.keepShown.joinToString().ifEmpty { "–" }} · codes today: ${repo.remote.codesToday} · small packets: ${repo.remote.smallPackets ?: "–"} · set-up: ${repo.remote.setupSummary ?: "–"} · last one-time access: ${repo.remote.lastCode ?: "–"}")
             appendLine("Last SMS request: ${runCatching { repo.kv("sms_request") }.getOrNull() ?: "–"}")
             appendLine("Last command: ${last?.substringAfter(';') ?: "–"}")
-            app.plumen.domain.Programs.parse(s?.programsJson).let { l -> appendLine("Climate programs: ${l.count { !it.empty && it.days.any { d -> d } }} set, ${l.count { it.on }} active") }
+            val slots = s?.programsJson?.let { app.plumen.domain.Programs.parse(it) }
+            appendLine("Climate programs: " + (slots?.let { l -> "${l.count { !it.empty && it.days.any { d -> d } }} set, ${l.count { it.on }} active" } ?: "unknown") +
+                if (runCatching { repo.kv("programs_missing:${st.selectedVehicleId}") }.getOrNull() == "1") " · list missing in the last answer" else "")
             val exempt = plumen.getSystemService(android.os.PowerManager::class.java)?.isIgnoringBatteryOptimizations(plumen.packageName)
             appendLine("Background: battery optimisation ${if (exempt == true) "off" else "on"} · exact alarms ${if (app.plumen.sync.ChargeAlarm.exact(plumen)) "yes" else "no"} · limit ${st.chargeLimit} % · delayed charging ${st.delayedStart ?: "–"}${if (repo.limitHold.value != null) " (held)" else ""}")
             runCatching { repo.kv("watch:log:${st.selectedVehicleId}") }.getOrNull()?.takeIf { it.isNotBlank() }?.let { appendLine("Charge guard:\n  " + it.lines().joinToString("\n  ")) }

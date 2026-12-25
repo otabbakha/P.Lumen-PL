@@ -100,7 +100,8 @@ object StatusParser {
             kwhCorrected = corrected,
             battery12v = j.obj("battery").num("voltage"),
             preconditioning = ac.str("status") in setOf("Enabled", "Running", "On"),
-            programsJson = programs(ac).toString(),
+            // A missing list says nothing: what is known stays, or it would look (and be sent back) as four empty slots.
+            programsJson = if (ac.arr("programs") != null) programs(ac).toString() else prev?.programsJson,
             adBlueKm = findAdBlue(j),
             doorsLocked = doorsLocked(j),
         )

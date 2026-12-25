@@ -557,7 +557,8 @@ class Repository(
             _status.value = new
             lastRead = vehicleId to now
             logStatus(new, raw, changed)
-            logPrograms(prev, new, StatusParser.hasPrograms(raw))
+            logPrograms(prev, new)
+            putKv("programs_missing:$vehicleId", if (StatusParser.hasPrograms(raw)) "" else "1")
             if (new.energyCapacityKwh != null) putKv("kwh_corrected:$vehicleId", new.kwhCorrected.toString())
             _lastError.value = null
             runCatching { recordSoc(new, raw, now) }
@@ -610,13 +611,13 @@ class Repository(
     }
 
     /** To find out who switched climate programs on or off. Only how many, never when they start. */
-    private suspend fun logPrograms(before: VehicleStatus?, now: VehicleStatus, sent: Boolean) {
+    private suspend fun logPrograms(before: VehicleStatus?, now: VehicleStatus) {
         val old = StatusParser.activePrograms(before?.programsJson ?: return)
         val new = StatusParser.activePrograms(now.programsJson)
         if (old == new) return
         val last = kv("climate_command:$vehicleId")?.split(';')?.takeIf { it.size == 2 }
             ?.let { (at, cmd) -> "${LogText.LAST_COMMAND.arg}: @command:$cmd, ${app.plumen.ui.Fmt.dateTime(at.toLongOrNull())}" }
-        AppLog.add(LogEvent.PROGRAMS_CHANGED, old.toString(), new.toString(), listOfNotNull(LogText.NO_PROGRAMS.arg.takeIf { !sent }, last).joinToString(" · "))
+        AppLog.add(LogEvent.PROGRAMS_CHANGED, old.toString(), new.toString(), last)
     }
 
     private fun logStatus(s: VehicleStatus, raw: JsonElement, changed: Boolean) {
@@ -1302,7 +1303,7 @@ class Repository(
         if (r.ok) {
             val before = _status.value
             _status.value = _status.value?.let(::applied)
-            _status.value?.let { logPrograms(before, it, sent = true) }
+            _status.value?.let { logPrograms(before, it) }
             when (cmd) {
                 Command.LOCK -> _status.value = _status.value?.copy(doorsLocked = true)
                 Command.UNLOCK -> _status.value = _status.value?.copy(doorsLocked = false)
