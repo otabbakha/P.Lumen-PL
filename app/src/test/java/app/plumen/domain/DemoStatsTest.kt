@@ -1,6 +1,7 @@
 package app.plumen.domain
 
 import app.plumen.db.TripCategory
+import app.plumen.remote.Command
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -106,5 +107,14 @@ class DemoEveryDayTest {
     @Test fun everyDay() {
         var d = LocalDate.of(2026, 1, 1)
         repeat(400) { DemoData.history(ZoneId.of("Europe/Berlin"), d, 0.3); d = d.plusDays(1) }
+    }
+
+    /** The lock button went away with the first charge, because the car then reported no doors any more. */
+    @Test fun chargingKeepsDoorsAndSchedule() {
+        val start = DemoData.status(1_000_000, 57.0, charging = false, plugged = true, climate = false, odometer = 1_000.0).copy(doorsLocked = true, programsJson = "{}")
+        val charging = DemoData.after(Command.CHARGE_START, start, 1_000_600)
+        assertEquals(listOf(true, true, "{}"), listOf(charging.charging, charging.doorsLocked, charging.programsJson))
+        val stopped = DemoData.after(Command.CHARGE_STOP, DemoData.after(Command.UNLOCK, charging, 1_000_900), 1_001_200)
+        assertEquals(listOf(false, false, "{}"), listOf(stopped.charging, stopped.doorsLocked, stopped.programsJson))
     }
 }

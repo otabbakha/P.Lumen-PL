@@ -1499,16 +1499,7 @@ class Repository(
     private suspend fun sendDemo(cmd: Command): CommandResult {
         kotlinx.coroutines.delay(1500)
         val s = _status.value ?: return CommandResult(false, error = "not_ready")
-        _status.value = when (cmd) {
-            Command.CLIMATE_ON -> s.copy(preconditioning = true)
-            Command.CLIMATE_OFF -> s.copy(preconditioning = false)
-            Command.CHARGE_START -> DemoData.status(nowSec(), s.soc ?: 64.0, charging = true, plugged = true, climate = s.preconditioning, odometer = s.odometerKm ?: 0.0).copy(nextDelayedTime = s.nextDelayedTime)
-            Command.CHARGE_STOP -> DemoData.status(nowSec(), s.soc ?: 64.0, charging = false, plugged = true, climate = s.preconditioning, odometer = s.odometerKm ?: 0.0).copy(nextDelayedTime = s.nextDelayedTime)
-            Command.WAKE -> s.copy(updatedAt = nowSec())
-            Command.LOCK -> s.copy(doorsLocked = true)
-            Command.UNLOCK -> s.copy(doorsLocked = false)
-            Command.PROGRAMS, Command.HORN, Command.LIGHTS -> s
-        }
+        _status.value = DemoData.after(cmd, s, nowSec())
         return CommandResult(true, "0")
     }
 }
