@@ -26,15 +26,21 @@ def pick(name):
         show('downloads')
     find(name); show('before restore'); find('Replace data on this phone'); time.sleep(3); show('after restore')
 def save(to):
-    before=set(sh('ls','/sdcard/Download').split())
+    before=set(sh('ls','/sdcard/Download').split('\n'))
     find('Create backup'); show('save dialog'); find('SAVE',2) or find('Save',2); time.sleep(4); show('saved')
-    new=[f for f in sh('ls','/sdcard/Download').split() if f not in before]; print('files',new)
+    new=[f for f in sh('ls','/sdcard/Download').split('\n') if f.strip() and f not in before]; print('files',new)
     if new: adb('pull','/sdcard/Download/'+new[0],to)
     return new[0] if new else None
 def load(f): return json.load(gzip.open(f))
 def compare(a,b,name):
     print('==',name)
-    for k in ('trips','charges'): print(k,len(a[k]),len(b[k]),'identical' if a[k]==b[k] else 'DIFFERENT')
+    for k in ('trips','charges'):
+        key=lambda t:(t.get('start') or t.get('startedAt') or 0,json.dumps(t,sort_keys=True))
+        x,y=sorted(a[k],key=key),sorted(b[k],key=key); d={}
+        for p,q in zip(x,y):
+            for f in set(p)|set(q):
+                if p.get(f)!=q.get(f): d.setdefault(f,(p.get(f),q.get(f)))
+        print(k,len(x),len(y),'identical' if x==y else 'fields that differ (first example): %s'%d)
     sa,sb=a['settings'],b['settings']; print('settings',len(sa),len(sb),'changed/missing:',{k:(sa[k],sb.get(k)) for k in sa if sa[k]!=sb.get(k)},'new:',sorted(set(sb)-set(sa)))
     ka={x['key']:x['value'] for x in a['kv']}; kb={x['key']:x['value'] for x in b['kv']}
     print('kv',len(ka),len(kb),'changed/missing:',[k for k in ka if ka[k]!=kb.get(k)],'new:',sorted(set(kb)-set(ka)))
@@ -46,7 +52,8 @@ f=save('a.plumen')
 if f:
     a=load('a.plumen'); compare(load('seed.plumen'),a,'seed -> GitHub version')
     sh('am','force-stop','app.plumen')
-    print('##### OVER IT'); print(adb('install','-r','-g','play.apk').stdout); version(); start(); show('after update')
+    print('##### OVER IT'); print(adb('install','-r','-g','play.apk').stdout); version(); start(); show('after update'); backup_page(); c=save('c.plumen')
+    if c: compare(a,load('c.plumen'),'GitHub version -> Play version over it')
     print('##### UNINSTALL'); print(adb('uninstall','app.plumen').stdout, sh('ls','/sdcard/Download'))
     print('##### PLAY VERSION'); print(adb('install','-g','play.apk').stdout); version(); start(); show('fresh play')
     prefs(True); start(); backup_page(); pick(f); g=save('b.plumen')
