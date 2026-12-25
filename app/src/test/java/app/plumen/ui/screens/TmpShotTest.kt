@@ -85,7 +85,7 @@ class TmpShotTest {
         v.dispatchTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, x * d, y * d, 0)); v.dispatchTouchEvent(MotionEvent.obtain(t, t + 40, MotionEvent.ACTION_UP, x * d, y * d, 0))
     }
     @Composable private fun with(s: AppSettings, c: @Composable (AppSettings, ((AppSettings) -> AppSettings) -> Unit) -> Unit) { var now by remember { mutableStateOf(s) }; c(now) { now = it(now) } }
-    private val vm by lazy { app.plumen.ui.MainViewModel(org.robolectric.RuntimeEnvironment.getApplication()).also { v -> v.update { it.copy(setupDone = true, termsAccepted = 11, evccOn = false) } } }
+    private val model by lazy { app.plumen.ui.MainViewModel(org.robolectric.RuntimeEnvironment.getApplication()).also { v -> v.update { it.copy(setupDone = true, termsAccepted = 11, evccOn = false) } } }
     private val ex = app.plumen.domain.LevelUse.Example(80.0, 62.0, 5.0, 8.3)
     private val day = java.time.LocalDate.of(2026, 12, 20)
     private fun page(name: String, m: ThemeMode) = shot(name, m) {
@@ -114,21 +114,21 @@ class TmpShotTest {
     }
     private val bars = mutableListOf<@Composable () -> Unit>()
     private fun bars(name: String, m: ThemeMode) = shot(name, m) { Column(Modifier.padding(12.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp)) { bars.forEach { it() } } }
-    private val vm by lazy { MainViewModel(org.robolectric.RuntimeEnvironment.getApplication()) }
+    private val model by lazy { MainViewModel(org.robolectric.RuntimeEnvironment.getApplication()) }
     private val none = kotlinx.coroutines.flow.emptyFlow<Unit>()
     private fun set(q: String) = org.robolectric.RuntimeEnvironment.setQualifiers(q)
     private fun screens(x: String) {
-        shot("vehicle$x", wait = 1500) { VehicleScreen(vm, true, none) {} }
-        shot("trips$x", wait = 1500) { TripsScreen(vm, true, none) {} }
-        shot("stats$x", wait = 1500) { StatsScreen(vm, true, none) {} }
-        shot("menu$x", wait = 600) { SettingsScreen(vm, null, true, none) {} }
-        shot("display$x", wait = 600) { SettingsScreen(vm, SettingsPage.APP, true, none) {} }
-        shot("prices$x", wait = 600) { SettingsScreen(vm, SettingsPage.PRICES, true, none) {} }
+        shot("vehicle$x", wait = 1500) { VehicleScreen(model, true, none) {} }
+        shot("trips$x", wait = 1500) { TripsScreen(model, true, none) {} }
+        shot("stats$x", wait = 1500) { StatsScreen(model, none) }
+        shot("menu$x", wait = 600) { SettingsScreen(model, null, true, none) {} }
+        shot("display$x", wait = 600) { SettingsScreen(model, SettingsPage.APP, true, none) {} }
+        shot("prices$x", wait = 600) { SettingsScreen(model, SettingsPage.PRICES, true, none) {} }
     }
     @Test @Config(application = app.plumen.PLumenApp::class, sdk = [34], qualifiers = "en-w390dp-h2200dp-xhdpi") fun all() {
         try {
             set("pt-rPT-w360dp-h1500dp-xhdpi"); java.util.Locale.setDefault(java.util.Locale("pt", "PT"))
-            vm.setDemo(true); repeat(60) { Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(Duration.ofMillis(50)); Thread.sleep(50) }
+            model.setDemo(true); repeat(60) { Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(Duration.ofMillis(50)); Thread.sleep(50) }
             screens("")
             shot("lang") { Column(Modifier.padding(12.dp)) { LanguageList(app.plumen.data.Language.SYSTEM, app.plumen.data.Language.PORTUGUESE) {}; LanguageList(app.plumen.data.Language.PORTUGUESE, app.plumen.data.Language.ENGLISH) {} } }
             org.robolectric.RuntimeEnvironment.setFontScale(1.5f); set("pt-rPT-w360dp-h2200dp-xhdpi"); screens("big")
