@@ -319,7 +319,8 @@
     <string name="msg_command_limit">Limite quotidienne de codes à usage unique atteinte. Réessayez demain.</string>
     <string name="msg_command_not_ready">Le contrôle à distance n\'est pas encore prêt</string>
     <string name="msg_failed">Échec : %1$s</string>
-    <string name="msg_import_done">Import terminé · nouveaux trajets : %1$s · complétés : %2$s</string>
+    <string name="msg_failed_plain">Échec</string>
+    <string name="msg_import_done">Import terminé · trajets vérifiés : %1$s · nouveaux : %2$s · complétés : %3$s</string>
     <string name="channel_charging">Recharge</string>
     <string name="channel_alerts">Alertes</string>
     <string name="channel_service">Entretien</string>
@@ -328,7 +329,7 @@
     <string name="notif_service_title">Entretien bientôt nécessaire</string>
     <string name="notif_service_text">Votre voiture aura bientôt besoin d\'un entretien.</string>
     <string name="notif_alert_title">Alerte du véhicule</string>
-    <string name="msg_import_nothing">Aucun nouveau trajet. Le dernier trajet de l\'historique date du %1$s.</string>
+    <string name="msg_import_nothing">Import terminé · trajets vérifiés : %1$s · rien de nouveau. Le dernier trajet de l\'historique date du %2$s.</string>
     <string name="notif_limit_title">Recharge arrêtée à %1$d %%</string>
     <string name="notif_limit_failed_title">La recharge ne s\'est pas arrêtée</string>
     <string name="notif_limit_failed_text">Votre voiture continue de charger au-delà de votre limite de %1$d %%. P.Lumen réessaie. Si cela continue, débranchez votre voiture.</string>
@@ -963,6 +964,7 @@
     <string name="log_programs_changed">Programmes de climatisation actifs : %1$s avant, %2$s maintenant</string>
     <string name="log_last_command">dernière commande de climatisation</string>
     <string name="log_backup_saved">Sauvegarde enregistrée · %1$s</string>
+    <string name="log_action_failed">Une action de l\'application a échoué</string>
     <string name="log_backup_failed">Échec de la sauvegarde</string>
     <string name="log_crash">Plantage · %1$s</string>
     <string name="log_fetch_failed">Échec de la récupération</string>
@@ -1045,11 +1047,17 @@
     <string name="log_charge_energy">Énergie de la batterie de %1$s écartée, la wallbox n\'a mesuré que %2$s</string>
     <string name="battery_nominal">Capacité nominale</string>
     <string name="battery_usable">Utile actuellement</string>
-    <string name="battery_usable_note">Mesurée à partir de l\'énergie restante et du niveau de batterie : %1$s</string>
+    <string name="battery_usable_note">Calculée à partir de l\'énergie restante et du niveau de batterie : %1$s</string>
+    <string name="battery_charges_note">Calculée à partir de %1$s : %2$s</string>
+    <string name="usable_capacity">Capacité utile</string>
+    <string name="capacity_text">P.Lumen a calculé cette valeur à partir de %1$s. C\'est à peu près l\'énergie que votre batterie contient entre 0 et 100 %%.</string>
+    <string name="capacity_note">C\'est une estimation, et en hiver la valeur peut être un peu plus basse. Le SOH est autre chose : c\'est votre voiture qui l\'indique.</string>
+    <string name="capacity_none">P.Lumen a encore besoin de quelques recharges pour calculer cette valeur. Les recharges longues sont les plus utiles.</string>
     <string name="not_checked">Pas encore vérifié</string>
     <string name="sms_requested">SMS demandé. Cela peut prendre une minute.</string>
     <string name="sms_again_in">Redemander dans %1$s</string>
     <string name="sms_failed">Échec. %1$s</string>
+    <string name="sms_no_remote">Stellantis a refusé la demande. Les services connectés de votre voiture ne semblent pas inclure le contrôle à distance. Vous pouvez le vérifier dans l\'application %1$s.</string>
     <string name="sms_refused">Stellantis a refusé la demande.</string>
     <string name="sms_no_customer">Stellantis n\'a pas de numéro client pour ce compte.</string>
     <string name="setup_activating">Activation…</string>
@@ -1112,9 +1120,9 @@
     <string name="versus_month_like">Comme sur les 30 derniers jours (Ø %1$s)</string>
     <string name="versus_too_short">Distance encore trop courte pour comparer</string>
     <string name="versus_no_data">Pas encore assez de trajets antérieurs pour comparer</string>
-    <string name="size_note_measured">Les kWh sont calculés avec la capacité utile mesurée de la batterie (%1$s).</string>
+    <string name="size_note_measured">Les kWh sont calculés avec la capacité utile de la batterie (%1$s).</string>
     <string name="size_note_own">Les kWh sont calculés avec la capacité de batterie que vous avez saisie (%1$s).</string>
-    <string name="size_note_nominal">Les kWh sont calculés avec la capacité nominale de la batterie (%1$s) tant que la capacité utile n\'est pas mesurée.</string>
+    <string name="size_note_nominal">Les kWh sont calculés avec la capacité nominale de la batterie (%1$s) tant que la capacité utile n\'est pas connue.</string>
     <string name="versus_note">Calculé à partir de l\'énergie que votre voiture indique pour chaque trajet.</string>
     <string name="last_7_days">7 derniers jours</string>
     <string name="total_7_days">%1$s en 7 jours</string>
@@ -1155,13 +1163,13 @@
     <string name="this_month">Ce mois-ci</string>
     <string name="this_year">Cette année</string>
     <string name="recalc_title">Recalculer les anciens trajets estimés</string>
-    <string name="recalc_sub">Capacité utile mesurée : %1$s</string>
-    <string name="recalc_explain">Ces trajets ont été estimés avec une autre capacité de batterie, le plus souvent %1$s. La capacité utile mesurée est de %2$s. Seuls les mois cochés sont modifiés.</string>
+    <string name="recalc_sub">Capacité utile : %1$s</string>
+    <string name="recalc_explain">Ces trajets ont été estimés avec une autre capacité de batterie, le plus souvent %1$s. La capacité utile est de %2$s. Seuls les mois cochés sont modifiés.</string>
     <string name="recalc_scaled">≈ = trajets sans valeur de Stellantis ; le calcul utilise le rapport capacité utile ÷ capacité nominale.</string>
     <string name="recalc_stays">Reste inchangé</string>
     <string name="recalc_measured">Valeur mesurée par Stellantis</string>
     <string name="recalc_no_level">Niveau de batterie manquant au départ ou à l\'arrivée, par exemple pour des trajets importés</string>
-    <string name="recalc_note">Une sauvegarde est d\'abord enregistrée. La capacité mesurée est une valeur d\'hiver ; pour les trajets d\'été, c\'est une approximation. Les distances, les heures et les niveaux de batterie sont conservés ; seuls les kWh changent, et avec eux la consommation et le coût.</string>
+    <string name="recalc_note">Une sauvegarde est d\'abord enregistrée. La capacité utile est une estimation et peut être plus basse en hiver. Les distances, les heures et les niveaux de batterie sont conservés ; seuls les kWh changent, et avec eux la consommation et le coût.</string>
     <string name="recalc_done">%1$d trajets recalculés</string>
     <string name="recalc_done_one">1 trajet recalculé</string>
     <string name="recalc_changed">Certains trajets ont changé entre-temps. Rien n\'a été enregistré. Veuillez vérifier le nouvel aperçu.</string>

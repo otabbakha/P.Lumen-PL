@@ -47,7 +47,7 @@ internal fun RecalcSheet(r: RecalcUi, vm: MainViewModel) {
         r.plan.months.associate { m -> m.month to (cost(m.changes.map { it.before }) to cost(m.changes.map { it.after })) }
     }
     Sheet(stringResource(R.string.recalc_title), { vm.closeRecalc() }) {
-        Txt(stringResource(R.string.recalc_explain, Fmt.kwh(r.plan.nominalKwh), Fmt.kwh(r.plan.usableKwh)), size = 13, color = p.muted, modifier = Modifier.padding(horizontal = 4.dp))
+        Txt(stringResource(R.string.recalc_explain, Fmt.kwh(r.plan.nominalKwh), Fmt.aboutKwh(r.plan.usableKwh)), size = 13, color = p.muted, modifier = Modifier.padding(horizontal = 4.dp))
         Spacer(Modifier.height(12.dp))
         SheetCard {
             r.plan.months.forEach { m ->

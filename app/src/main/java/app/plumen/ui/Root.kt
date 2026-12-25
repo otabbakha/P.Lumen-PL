@@ -89,6 +89,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.flowWithLifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.plumen.R
 import app.plumen.ui.screens.SettingsPage
@@ -124,11 +125,15 @@ fun PLumenRoot(vm: MainViewModel) {
     val snack = remember { SnackbarHostState() }
     val haze = remember { HazeState() }
     val ctx = LocalContext.current
-    val msg by vm.message.collectAsStateWithLifecycle()
-    LaunchedEffect(msg) {
-        val m = msg ?: return@LaunchedEffect
-        vm.consumeMessage(m)
-        snack.showSnackbar(ctx.getString(m.res, m.arg ?: "", m.arg2 ?: "", *m.more.toTypedArray()))
+    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(lifecycle) {
+        // With another app in front a message waits until the user is back.
+        showMessages(vm.message.flowWithLifecycle(lifecycle), vm::consumeMessage) { m ->
+            snack.showSnackbar(
+                ctx.getString(m.res, m.argRes?.let(ctx::getString) ?: m.arg ?: "", m.arg2 ?: "", *m.more.toTypedArray()),
+                duration = if (m.long) androidx.compose.material3.SnackbarDuration.Long else androidx.compose.material3.SnackbarDuration.Short,
+            )
+        }
     }
     // Status bar icons follow the app theme: white on dark, black on light.
     val view = LocalView.current

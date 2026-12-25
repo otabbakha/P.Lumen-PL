@@ -59,4 +59,26 @@ class ReportMailTest {
         assertFalse(ReportMail.ready("   ab  "))
         assertTrue(ReportMail.ready("No map"))
     }
+
+    @Test fun mailAppsAreAddressedByNameWhenTheSystemFindsNone() {
+        val ctx = org.robolectric.RuntimeEnvironment.getApplication()
+        val pm = org.robolectric.Shadows.shadowOf(ctx.packageManager)
+        fun app(name: String, vararg filters: android.content.IntentFilter) {
+            val c = android.content.ComponentName(name, "$name.Compose")
+            pm.addActivityIfNotPresent(c)
+            filters.forEach { it.addCategory(Intent.CATEGORY_DEFAULT); pm.addIntentFilterForActivity(c, it) }
+        }
+        fun mailto() = android.content.IntentFilter(Intent.ACTION_SENDTO).apply { addDataScheme("mailto") }
+        fun send() = android.content.IntentFilter(Intent.ACTION_SEND).apply { addDataType("*/*") }
+        val i = ReportMail.intent("No map", file)
+        assertTrue(ReportMail.named(ctx, i).isEmpty())
+        app("org.example.mail", mailto(), send())
+        app("org.example.links", mailto()) // takes no attachment
+        app("org.example.notes", send())   // no mail app
+        val found = ReportMail.named(ctx, i).single()
+        assertEquals("org.example.mail", found.`package`)
+        assertNull(found.selector)
+        assertEquals(file, found.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java))
+        assertTrue(found.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION != 0)
+    }
 }

@@ -320,7 +320,8 @@
     <string name="msg_command_limit">Daily limit for one-time codes reached. Please try again tomorrow.</string>
     <string name="msg_command_not_ready">Remote control isn\'t ready yet</string>
     <string name="msg_failed">Failed: %1$s</string>
-    <string name="msg_import_done">Import complete · new trips: %1$s · completed: %2$s</string>
+    <string name="msg_failed_plain">Failed</string>
+    <string name="msg_import_done">Import complete · trips checked: %1$s · new: %2$s · completed: %3$s</string>
     <string name="channel_charging">Charging</string>
     <string name="channel_alerts">Alerts</string>
     <string name="channel_service">Service</string>
@@ -329,7 +330,7 @@
     <string name="notif_service_title">Service due soon</string>
     <string name="notif_service_text">Your car needs a service soon.</string>
     <string name="notif_alert_title">Vehicle alert</string>
-    <string name="msg_import_nothing">No new trips. The latest trip in the history is from %1$s.</string>
+    <string name="msg_import_nothing">Import complete · trips checked: %1$s · nothing new. The latest trip in the history is from %2$s.</string>
     <string name="notif_limit_title">Charging stopped at %1$d %%</string>
     <string name="notif_limit_failed_title">Charging did not stop</string>
     <string name="notif_limit_failed_text">Your car is still charging above your limit of %1$d %%. P.Lumen keeps trying. If it goes on, unplug your car.</string>
@@ -964,6 +965,7 @@
     <string name="log_programs_changed">Active climate programs: %1$s before, %2$s now</string>
     <string name="log_last_command">last climate command</string>
     <string name="log_backup_saved">Backup saved · %1$s</string>
+    <string name="log_action_failed">Something in the app failed</string>
     <string name="log_backup_failed">Backup failed</string>
     <string name="log_crash">Crash · %1$s</string>
     <string name="log_fetch_failed">Fetch failed</string>
@@ -1046,11 +1048,17 @@
     <string name="log_charge_energy">Battery energy of %1$s dropped, the wallbox measured only %2$s</string>
     <string name="battery_nominal">Nominal size</string>
     <string name="battery_usable">Usable now</string>
-    <string name="battery_usable_note">Measured from the energy left and the battery level: %1$s</string>
+    <string name="battery_usable_note">Worked out from the energy left and the battery level: %1$s</string>
+    <string name="battery_charges_note">Worked out from %1$s: %2$s</string>
+    <string name="usable_capacity">Usable capacity</string>
+    <string name="capacity_text">P.Lumen worked this out from %1$s. About this much energy fits into your battery from 0 to 100 %%.</string>
+    <string name="capacity_note">It\'s an estimate, and in winter it can be a bit lower. SOH is something different: your car reports it itself.</string>
+    <string name="capacity_none">P.Lumen needs a few more charges to work this out. Longer charges help most.</string>
     <string name="not_checked">Not checked yet</string>
     <string name="sms_requested">SMS requested. It can take a minute.</string>
     <string name="sms_again_in">Request again in %1$s</string>
     <string name="sms_failed">Failed. %1$s</string>
+    <string name="sms_no_remote">Stellantis refused the request. Your car\'s connected services don\'t seem to include remote control. You can check this in your %1$s app.</string>
     <string name="sms_refused">Stellantis refused the request.</string>
     <string name="sms_no_customer">Stellantis has no customer number for this account.</string>
     <string name="setup_activating">Activating…</string>
@@ -1113,9 +1121,9 @@
     <string name="versus_month_like">As in the last 30 days (Ø %1$s)</string>
     <string name="versus_too_short">Not driven enough yet for a comparison</string>
     <string name="versus_no_data">Not enough earlier trips to compare with yet</string>
-    <string name="size_note_measured">kWh are worked out with the measured usable battery size (%1$s).</string>
+    <string name="size_note_measured">kWh are worked out with the usable battery size (%1$s).</string>
     <string name="size_note_own">kWh are worked out with the battery size you entered (%1$s).</string>
-    <string name="size_note_nominal">kWh are worked out with the nominal battery size (%1$s) until the usable size is measured.</string>
+    <string name="size_note_nominal">kWh are worked out with the nominal battery size (%1$s) until the usable size is known.</string>
     <string name="versus_note">Based on the energy your car reports for each trip.</string>
     <string name="last_7_days">Last 7 days</string>
     <string name="total_7_days">%1$s in 7 days</string>
@@ -1156,13 +1164,13 @@
     <string name="this_month">This month</string>
     <string name="this_year">This year</string>
     <string name="recalc_title">Recalculate old estimated trips</string>
-    <string name="recalc_sub">Measured usable size %1$s</string>
-    <string name="recalc_explain">These trips were estimated with another battery size, mostly %1$s. The measured usable size is %2$s. Only the ticked months change.</string>
+    <string name="recalc_sub">Usable size %1$s</string>
+    <string name="recalc_explain">These trips were estimated with another battery size, mostly %1$s. The usable size is %2$s. Only the ticked months change.</string>
     <string name="recalc_scaled">≈ = trips without a value from Stellantis; they use usable ÷ nominal size.</string>
     <string name="recalc_stays">Stays unchanged</string>
     <string name="recalc_measured">Measured by Stellantis</string>
     <string name="recalc_no_level">Battery level at start or end missing, e.g. for imported trips</string>
-    <string name="recalc_note">A backup is saved first. The measured size is a winter value; for summer trips it is an approximation. Distances, times and battery levels stay; only kWh change, and with them consumption and cost.</string>
+    <string name="recalc_note">A backup is saved first. The usable size is an estimate and can be lower in winter. Distances, times and battery levels stay; only kWh change, and with them consumption and cost.</string>
     <string name="recalc_done">%1$d trips recalculated</string>
     <string name="recalc_done_one">1 trip recalculated</string>
     <string name="recalc_changed">Some trips have changed in the meantime. Nothing was saved. Please check the new preview.</string>

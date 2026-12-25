@@ -168,10 +168,11 @@ fun StatsScreen(vm: MainViewModel, again: kotlinx.coroutines.flow.Flow<*>) {
                     StatLine(Ic.money, stringResource(R.string.battery_price), Fmt.cents(since.charge?.pricePerKwh ?: Pricing.typical(settings)))
                     // Which battery size the kWh are worked out with.
                     val measured by vm.repo.usable.collectAsStateWithLifecycle()
+                    val capacity by vm.repo.capacity.collectAsStateWithLifecycle()
                     if (since.kwhUsed != null && !since.rough) Txt(stringResource(R.string.versus_note), size = 12, color = p.dim, modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp))
                     else if (since.charge != null) cap?.let {
-                        val note = if (settings.batteryKwh > 0) R.string.size_note_own else if (measured != null && !settings.demo) R.string.size_note_measured else R.string.size_note_nominal
-                        Txt(stringResource(note, Fmt.kwh(it)), size = 12, color = p.dim, modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp))
+                        val note = if (settings.batteryKwh > 0) R.string.size_note_own else if ((capacity ?: measured) != null && !settings.demo) R.string.size_note_measured else R.string.size_note_nominal
+                        Txt(stringResource(note, if (note == R.string.size_note_measured && capacity != null) Fmt.aboutKwh(it) else Fmt.kwh(it)), size = 12, color = p.dim, modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp))
                     }
                 }
             }

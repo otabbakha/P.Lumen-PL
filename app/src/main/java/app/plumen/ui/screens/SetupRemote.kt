@@ -136,7 +136,7 @@ internal fun RemotePage(
                     request.busy -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
                         DotSpinner(20.dp, p.gold); Spacer(Modifier.width(10.dp)); Txt(stringResource(R.string.st_rc_sending), size = 14, color = p.muted)
                     }
-                    else -> request.error?.let { ResultLine(false, stringResource(R.string.sms_failed, stringResource(it))) }
+                    else -> request.error?.let { ResultLine(false, stringResource(R.string.sms_failed, stringResource(it, request.brand))) }
                 }
                 Resend(request.okAt, request.busy) { onSms() }
             }

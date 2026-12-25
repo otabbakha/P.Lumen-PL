@@ -499,6 +499,8 @@ fun VehicleScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.
             }
         }
         VSheet.SERVICE -> Sheet(stringResource(R.string.row_service), { sheet = null }) {
+            val capacity by vm.repo.capacity.collectAsStateWithLifecycle()
+            var capacityOpen by remember { mutableStateOf(false) }
             Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
                 Txt(stringResource(if (due?.overdue == true) R.string.service_overdue else R.string.service_next), size = 13, color = p.muted)
                 val days = due?.days?.toInt()
@@ -519,16 +521,17 @@ fun VehicleScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.
                 Spacer(Modifier.height(12.dp))
                 LevelBar(rememberFill((due.left / SERVICE_BAR_KM).toFloat().coerceIn(0f, 1f)), serviceColor(due.left, p.silver))
             }
-            val soh = health?.pct?.takeIf { electric }; val b12 = s?.battery12v; val adBlue = s?.adBlueKm
-            if (soh != null || b12 != null || adBlue != null) {
+            val b12 = s?.battery12v; val adBlue = s?.adBlueKm
+            if (electric || b12 != null || adBlue != null) {
                 Spacer(Modifier.height(16.dp))
                 SectionLabel(stringResource(R.string.service_also))
                 SheetCard {
-                    if (soh != null) row { SheetLine(stringResource(R.string.soh), Fmt.pct(soh), icon = Ic.batteryHeart) }
+                    if (electric) row { CapacityRow(settings.batteryKwh, capacity) { capacityOpen = true } }
                     if (b12 != null) row { SheetLine(stringResource(R.string.battery_12v), if (s.volts12v) Fmt.n(b12, 1) + " V" else Fmt.pct(b12), icon = Ic.battery12v) }
                     if (adBlue != null) row { SheetLine(stringResource(R.string.adblue), Fmt.km(adBlue), icon = Ic.fuel) }
                 }
             }
+            if (capacityOpen) CapacitySheet(settings.batteryKwh, capacity) { capacityOpen = false }
         }
         VSheet.HEALTH -> {
             val shown = health

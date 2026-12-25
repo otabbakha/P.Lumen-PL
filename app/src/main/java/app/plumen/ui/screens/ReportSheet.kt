@@ -121,7 +121,7 @@ internal fun ReportSheet(vm: MainViewModel, onDismiss: () -> Unit) {
                         val f = withContext(Dispatchers.IO) { Exporter.file(ctx, ReportMail.zipName(LocalDate.now(Stats.zone))).apply { writeBytes(ReportMail.zip(ReportMail.text(words, text))) } }
                         FileProvider.getUriForFile(ctx, ctx.packageName + ".files", f)
                     }
-                    ctx.startActivity(ReportMail.intent(words, uri))
+                    ReportMail.open(ctx, words, uri)
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: ActivityNotFoundException) {
