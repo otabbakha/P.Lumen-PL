@@ -451,7 +451,7 @@ FR = {
 'start_time': 'Heure de début',
 'by_temperature': 'Consommation selon la température',
 'temp_too_few': 'trop peu pour une moyenne',
-'by_temperature_few': 'Pas encore assez de trajets sur cette période. Il faut au moins %1$d trajets et %2$s pour afficher une valeur.',
+'by_temperature_few': 'Pas encore assez de trajets. Il faut au moins %1$d trajets et %2$s par plage de température.',
 'by_temperature_hint': 'Moyenne en %1$s selon la température extérieure (°C), trajets de %2$s ou plus.',
 'all_time': 'Tout',
 'fuel_kind': 'Carburant',

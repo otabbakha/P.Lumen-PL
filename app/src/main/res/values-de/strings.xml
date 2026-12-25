@@ -452,7 +452,7 @@
     <string name="start_time">Startzeit</string>
     <string name="by_temperature">Verbrauch nach Temperatur</string>
     <string name="temp_too_few">zu wenige Fahrten für einen Schnitt</string>
-    <string name="by_temperature_few">In diesem Zeitraum gibt es noch zu wenige Fahrten. Ein Wert braucht mindestens %1$d Fahrten und %2$s.</string>
+    <string name="by_temperature_few">Noch zu wenige Fahrten. Jeder Temperaturbereich braucht mindestens %1$d Fahrten und %2$s.</string>
     <string name="by_temperature_hint">Ø %1$s nach Außentemperatur (°C), nur Fahrten ab %2$s.</string>
     <string name="all_time">Gesamt</string>
     <string name="fuel_kind">Kraftstoff</string>

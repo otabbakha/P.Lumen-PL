@@ -85,7 +85,7 @@ fun ChargeSheet(shown: Charge, vm: app.plumen.ui.MainViewModel, onDismiss: () ->
         }
         ChargeTimes(c)
         Spacer(Modifier.height(12.dp))
-        ChargeValues(c)
+        ChargeValues(c, vm.status.collectAsStateWithLifecycle().value)
         val note = when {
             c.provisional -> R.string.charge_note_provisional
             c.source == ChargeCalc.EVCC -> R.string.charge_note_meter
@@ -156,7 +156,7 @@ private fun ChargeTimes(c: Charge) {
 }
 
 @Composable
-private fun ChargeValues(c: Charge) {
+private fun ChargeValues(c: Charge, s: app.plumen.domain.VehicleStatus?) {
     val p = P.c
     // Without a meter, energy and cost are only as good as the battery level.
     val estimated = c.source == ChargeCalc.LEVEL
@@ -165,7 +165,10 @@ private fun ChargeValues(c: Charge) {
     var open by remember(c.id) { mutableStateOf(false) }
     SheetCard {
         ChargeCalc.seconds(c, now)?.let { sec -> row { SheetLine(stringResource(R.string.duration), Fmt.duration(sec), icon = Ic.clock) } }
-        ChargeCalc.averageKw(c, now)?.let { kw -> row { SheetLine(stringResource(R.string.avg_power), Fmt.n(kw, 1) + " kW", icon = Ic.gauge) } }
+        // While it charges the same value as on Home.
+        val running = s?.takeIf { c.endTs == null && it.charging }
+        (if (running != null) ChargeCalc.runningKw(c, running, now)?.let(Fmt::aboutKw) else ChargeCalc.averageKw(c, now)?.let { Fmt.n(it, 1) + " kW" })
+            ?.let { kw -> row { SheetLine(stringResource(R.string.avg_power), kw, icon = Ic.gauge) } }
         // Without its session, the meter may only know a part of the charge.
         c.meterKwh?.takeIf { c.source == ChargeCalc.EVCC }?.let { v -> row { SheetLine(stringResource(R.string.charge_from_wallbox), Fmt.kwh(v), icon = Ic.plug) } }
         if (c.source == null) row { SheetLine(stringResource(R.string.energy), Fmt.kwh(c.kwh), icon = Ic.bolt) }
