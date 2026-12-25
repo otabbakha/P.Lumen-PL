@@ -277,11 +277,11 @@ fun VehicleScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.
                     val name = stringResource(R.string.vehicle_image)
                     when (scene) {
                         Scene.CHARGING -> VehicleImage(
-                            url, name, plugged = true, charging = s?.charging == true, dc = s?.dcCharging == true, rate = s?.chargingRate,
+                            url, name, sharp = true, plugged = true, charging = s?.charging == true, dc = s?.dcCharging == true, rate = s?.chargingRate,
                             portX = settings.chargePortX, portY = settings.chargePortY, flap = remember(settings.chargeFlap) { app.plumen.ui.parseFlap(settings.chargeFlap) },
                         )
-                        Scene.DRIVING -> VehicleImage(url, name, driving = driving, wheels = remember(settings.driveWheels) { app.plumen.domain.Wheel.parse(settings.driveWheels) }, visible = active, turned = settings.driveTurned)
-                        Scene.STANDARD -> VehicleImage(url, name)
+                        Scene.DRIVING -> VehicleImage(url, name, sharp = true, driving = driving, wheels = remember(settings.driveWheels) { app.plumen.domain.Wheel.parse(settings.driveWheels) }, visible = active, turned = settings.driveTurned)
+                        Scene.STANDARD -> VehicleImage(url, name, sharp = true)
                     }
                 }
             } else {

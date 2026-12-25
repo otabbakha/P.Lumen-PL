@@ -23,6 +23,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
@@ -261,6 +262,8 @@ fun VehicleImage(
     onBitmap: ((Bitmap) -> Unit)? = null,
     /** Turning dots until the picture is there; off where something else says so. */
     spinner: Boolean = true,
+    /** Large on the screen: a sharper picture softly replaces this one once it is there. */
+    sharp: Boolean = false,
 ) {
     val p = P.c
     val ctx = LocalContext.current
@@ -289,7 +292,9 @@ fun VehicleImage(
         waiting = false
         if (bitmap == null) { kotlinx.coroutines.delay(400); waiting = true }
     }
-    // The picture is measured once (car outline, ground, flap outline), then the cable is laid out from it.
+    var large by remember(url) { androidx.compose.runtime.mutableStateOf<Bitmap?>(null) }
+    if (sharp) androidx.compose.runtime.LaunchedEffect(url, version, bitmap != null) { bitmap?.let { b -> SharpPictures.load(ctx, url, b)?.let { large = it } } }
+    // The small picture is measured once (car outline, ground, flap outline; the search counts in its pixels), then the cable is laid out from it.
     val geo by androidx.compose.runtime.produceState<CarGeometry?>(null, bitmap, portX, portY, cable, outline) {
         val b = bitmap
         value = if (cable && b != null) kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
@@ -307,12 +312,15 @@ fun VehicleImage(
             if (windy && motion != null) DriveAir(shape, frontLeft, motion, still, Modifier.matchParentSize())
             // Where the car stands is known once its front is; until then it is not shown, so it never jumps.
             val seen by androidx.compose.animation.core.animateFloatAsState(if (driving != null && air && shape == null) 0f else 1f, tween(200), label = "car")
+            val swap by androidx.compose.animation.core.animateFloatAsState(if (large != null) 1f else 0f, tween(if (still) 0 else 400), label = "sharp")
             Box(Modifier.fillMaxSize().graphicsLayer {
                 alpha = seen
+                // Both pictures add up to one while they change, so neither the car nor its shadow flickers.
+                if (swap > 0f && swap < 1f) compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen
                 if (windy) { scaleX = CAR_SCALE; scaleY = CAR_SCALE; transformOrigin = TransformOrigin(carPivot(frontLeft), 1f) }
             }) {
                 AsyncImage(
-                    request, contentDescription, Modifier.fillMaxSize(), contentScale = ContentScale.Fit,
+                    request, contentDescription, Modifier.fillMaxSize(), contentScale = ContentScale.Fit, alpha = 1f - swap,
                     onSuccess = { st ->
                         val s = st.painter.intrinsicSize
                         if (s.width > 0 && s.height > 0) { ratio = (s.width / s.height).coerceIn(1.1f, 4f); onRatio?.invoke(ratio) }
@@ -321,7 +329,17 @@ fun VehicleImage(
                     },
                     onError = { failures++ },
                 )
-                val shown = bitmap
+                large?.let { b ->
+                    val image = remember(b) { b.asImageBitmap() }
+                    Canvas(Modifier.fillMaxSize()) {
+                        drawImage(
+                            image, dstSize = androidx.compose.ui.unit.IntSize(size.width.toInt(), size.height.toInt()), alpha = swap,
+                            blendMode = if (swap < 1f) androidx.compose.ui.graphics.BlendMode.Plus else androidx.compose.ui.graphics.BlendMode.SrcOver,
+                            filterQuality = androidx.compose.ui.graphics.FilterQuality.Medium,
+                        )
+                    }
+                }
+                val shown = large?.takeIf { swap == 1f } ?: bitmap
                 if (shown != null && motion != null && shape != null) DriveWheels(shown, wheels, frontLeft, motion, Modifier.matchParentSize())
             }
             if (spinner && waiting && bitmap == null) DotSpinner(if (small) 18.dp else 24.dp, p.muted, Modifier.align(androidx.compose.ui.Alignment.Center))

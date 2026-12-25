@@ -14,6 +14,7 @@ import kotlin.random.Random
  * written), and that answer is then kept for eight days under the same address: asking again brings the
  * same refusal. With a number added, as the server's own page does it ("Inc"), it is asked anew. The app
  * keeps the picture under the address without that number, so a stored picture is found as before.
+ * Refused sharp pictures ([Sharp]) do not count towards "the server is down": the small ones must not wait for them.
  */
 class PictureRetry(private val now: () -> Long = System::currentTimeMillis) : Interceptor {
     /** Between two tries. */
@@ -43,6 +44,7 @@ class PictureRetry(private val now: () -> Long = System::currentTimeMillis) : In
         val request = chain.request()
         val url = request.url
         if (request.method != "GET" || !url.encodedPath.contains("V3DImage", ignoreCase = true)) return chain.proceed(request)
+        val sharp = request.tag(Sharp::class.java) != null
         var tries = 0
         var timeouts = 0
         while (true) {
@@ -62,8 +64,8 @@ class PictureRetry(private val now: () -> Long = System::currentTimeMillis) : In
             if (answer != null) {
                 if (from == url) spoiled += url
                 refused.incrementAndGet()
-                lastRefused = now()
-                if (refusedInRow.incrementAndGet() == DOWN_AFTER) downSince = now()
+                if (!sharp) lastRefused = now()
+                if (!sharp && refusedInRow.incrementAndGet() == DOWN_AFTER) downSince = now()
             }
             // Other answers than "not found" and trouble on the server's side would stay the same.
             if (answer != null && (tries >= allowed() || (answer.code != 404 && answer.code < 500))) return answer
