@@ -4,6 +4,9 @@ import android.util.Log
 import app.plumen.core.AppJson
 import app.plumen.db.Charge
 import app.plumen.db.Trip
+import app.plumen.data.PlugFilter
+import app.plumen.db.TripCategory
+import app.plumen.domain.Stats
 import app.plumen.domain.TripFile
 import app.plumen.domain.VehicleStatus
 import app.plumen.sync.StoredVehicle
@@ -35,11 +38,11 @@ object SelfTest {
         val r = app.repository
         if (r.kv("test_note") != null) return
         app.store.put("access_token", "invented"); app.store.put("otp_state", "{\"a\":1}"); app.store.putLong("otp_count", 3)
-        r.settings.update { it.copy(selectedVehicleId = "V1", setupDone = true, notesAsked = true, termsAccepted = 11, homePrice = 0.31, aaPlug = app.plumen.data.PlugFilter.entries.last()) }
+        r.settings.update { it.copy(selectedVehicleId = "V1", setupDone = true, notesAsked = true, termsAccepted = 11, remindLowPct = 23, aaPlug = PlugFilter.entries.last()) }
         r.putKv("vehicles", AppJson.encodeToString(ListSerializer(StoredVehicle.serializer()), listOf(StoredVehicle("V1", "TESTVIN", "Test car", emptyList()))))
         r.putKv("status:V1", AppJson.encodeToString(VehicleStatus.serializer(), VehicleStatus(fetchedAt = NOW, updatedAt = NOW, soc = 55.0, rangeElectricKm = 180.0, odometerKm = 2000.0, odometerAt = NOW)))
         r.putKv("test_note", "kept")
-        r.db.trips().insert(Trip(vehicleId = "V1", startTs = NOW - 90000, endTs = NOW - 87000, distanceKm = 40.0, startOdo = 1900.0, endOdo = 1940.0, kwh = 7.5, temp = 9.0, startSoc = 80.0, endSoc = 63.0, category = app.plumen.db.TripCategory.BUSINESS))
+        r.db.trips().insert(Trip(vehicleId = "V1", startTs = NOW - 90000, endTs = NOW - 87000, distanceKm = 40.0, startOdo = 1900.0, endOdo = 1940.0, kwh = 7.5, temp = 9.0, startSoc = 80.0, endSoc = 63.0, category = TripCategory.BUSINESS))
         r.db.charges().insert(Charge(vehicleId = "V1", startTs = NOW - 80000, endTs = NOW - 70000, socStart = 40.0, socEnd = 80.0, kwh = 20.0, pricePerKwh = 0.31))
         r.load()
         val f = File(app.filesDir, "old.plumen")
@@ -63,8 +66,8 @@ object SelfTest {
         app.backup.restore(f, true); r.load()
         compare("backup replaced,", old, snap(app))
         val csv = "Date;Départ;Arrivée;Trajet (km);Compteur (km)\n2026-06-05;13:05;13:20;7;107\n2026-06-15;13:05;13:20;8;115\n"
-        val rows = TripFile.read(csv.toByteArray(), app.plumen.domain.Stats.zone, NOW)
+        val rows = TripFile.read(csv.toByteArray(), Stats.zone, NOW)
         log("trip file: " + if (rows is TripFile.Rows) "added ${r.addTripFile("V1", rows, NOW)}, trips now ${r.db.trips().all("V1").size}, removed ${r.removeTripFile(NOW)}" else rows.toString())
-        log("stats: ${app.plumen.domain.Stats.consumptionFrom(r.db.trips().all("V1"), 9.0, NOW)}")
+        log("stats: ${Stats.consumptionFrom(r.db.trips().all("V1"), 9.0, NOW)}")
     }
 }
