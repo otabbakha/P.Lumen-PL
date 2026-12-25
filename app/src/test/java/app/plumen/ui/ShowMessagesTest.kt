@@ -14,7 +14,7 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 @org.junit.runner.RunWith(org.robolectric.RobolectricTestRunner::class)
-@org.robolectric.annotation.Config(application = android.app.Application::class)
+@org.robolectric.annotation.Config(sdk = [34], application = android.app.Application::class)
 class ShowMessagesTest {
     /** A message stays on the screen after it was taken out, until the next one comes. */
     @Test fun aMessageStaysAfterItWasTaken() = runBlocking {
@@ -38,7 +38,7 @@ class ShowMessagesTest {
 
     /** With another app in front a message waits, and one on the screen is not taken away. */
     @Test fun aMessageWaitsUntilTheAppIsVisible() = runBlocking {
-        val owner = object : LifecycleOwner { override val lifecycle = LifecycleRegistry(this) }
+        val owner = object : LifecycleOwner { override val lifecycle = LifecycleRegistry.createUnsafe(this) }
         val state = owner.lifecycle
         state.currentState = Lifecycle.State.CREATED
         val messages = MutableStateFlow<UiMessage?>(null)
