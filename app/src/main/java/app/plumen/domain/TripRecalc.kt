@@ -16,13 +16,14 @@ object TripRecalc {
         val per100Before get() = per100 { it.before }
         val per100After get() = per100 { it.after }
         private fun per100(of: (Change) -> Trip): Double? {
-            val km = changes.sumOf { it.before.distanceKm }
-            return if (km > 0) changes.sumOf { of(it).kwh ?: 0.0 } / km * 100 else null
+            val known = changes.map(of).filter { it.sumKwh != null }
+            val km = known.sumOf { it.distanceKm }
+            return if (km > 0) known.sumOf { it.sumKwh!! } / km * 100 else null
         }
     }
 
-    /** [months] newest first; [measured] and [noLevel]: older trips that stay as they are, with the reason. */
-    data class Plan(val nominalKwh: Double, val usableKwh: Double, val months: List<Month>, val measured: Int, val noLevel: Int)
+    /** [byLevel]: the reported energy is replaced, see [LevelUse]. [months] newest first; [measured] and [noLevel]: older trips that stay as they are, with the reason. */
+    data class Plan(val nominalKwh: Double, val usableKwh: Double, val months: List<Month>, val measured: Int, val noLevel: Int, val byLevel: Boolean = false)
 
     /** Null when there is nothing to do, or no measured size to do it with ([energy] then has no time from which it applies). */
     fun plan(trips: List<Trip>, energy: TripEnergy, nominalKwh: Double?): Plan? {

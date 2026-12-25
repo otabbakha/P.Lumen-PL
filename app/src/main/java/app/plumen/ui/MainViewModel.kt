@@ -1,6 +1,7 @@
 package app.plumen.ui
 
 import app.plumen.BuildConfig
+import app.plumen.domain.LevelUse
 import app.plumen.domain.TripEnds
 import kotlinx.coroutines.flow.flowOn
 import android.app.Application
@@ -33,7 +34,6 @@ import app.plumen.remote.RemoteBlock
 import app.plumen.sync.Scheduler
 import app.plumen.data.SecureStore
 import app.plumen.update.AppRelease
-import app.plumen.update.UpdateException
 import app.plumen.update.Updater
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -86,7 +86,7 @@ sealed interface FileUi {
     data class Ready(val file: app.plumen.domain.TripFile.Rows, val plan: app.plumen.domain.TripFile.Plan, val id: Long, val vehicleId: String, val saving: Boolean = false) : FileUi
 }
 
-data class Toast(@StringRes val res: Int, val arg: String? = null, val good: Boolean? = null, val error: Boolean = false, val id: Long = System.nanoTime())
+data class Toast(@StringRes val res: Int, val arg: String? = null, val good: Boolean? = null, val error: Boolean = false, /** A text used instead of [arg]. */ @StringRes val argRes: Int? = null, val id: Long = System.nanoTime())
 
 /** [checked]: a connection check or a command has worked since the set-up. */
 data class RemoteInfo(val block: RemoteBlock, val codesToday: Int, val checked: Boolean, val canCheck: Boolean = false)
@@ -261,11 +261,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             _update.value = _update.value.copy(release = rel, upToDate = rel == null)
             if (!manual && announce && rel != null) _toast.value = Toast(R.string.toast_new_version, rel.version, good = true)
             if (manual) _toast.value = if (rel != null) Toast(R.string.toast_new_version, rel.version, good = true) else Toast(R.string.toast_no_update, good = false)
-        } catch (e: UpdateException) {
-            // Same pop-up as the result, so a failed check is never silent.
-            _toast.value = Toast(R.string.toast_update_failed, e.message, error = true)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
-            _toast.value = Toast(R.string.toast_update_failed, e.message ?: e.javaClass.simpleName, error = true)
+            // Same pop-up as the result, so a failed check is never silent. The words about Stellantis do not fit here.
+            val why = AppLog.known(e)?.takeIf { it == LogText.OFFLINE || it == LogText.TIMEOUT }
+            if (why == null) AppLog.add(LogEvent.ACTION_FAILED, AppLog.place(e))
+            _toast.value = if (why != null) Toast(R.string.toast_update_failed, argRes = why.res, error = true) else Toast(R.string.update_failed_plain, error = true)
         } finally {
             _update.value = _update.value.copy(checking = false)
             markChecked()
@@ -345,6 +347,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 repo.refresh(force = true, why = why)
                 runCatching { repo.refreshWeather(force = true) }
             }
+            // Takes a while, so it goes on without this refresh.
+            plumen.appScope.launch(Dispatchers.IO) { repo.readLevels() }
             (700 - (System.currentTimeMillis() - started)).takeIf { it > 0 }?.let { kotlinx.coroutines.delay(it) }
             if (repo.status.value?.let { it.plugged || it.charging || it.inUse } == true) Scheduler.startChargeWatch(getApplication(), 60)
         } finally { _refreshing.value = false; updateRemoteInfo() }
@@ -479,7 +483,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val i = backup.write(uri)
             _toast.value = Toast(R.string.toast_backup_done, i.trips.toString(), good = true)
         } catch (e: Exception) {
-            _toast.value = Toast(R.string.toast_backup_failed, e.message ?: e.javaClass.simpleName, error = true)
+            AppLog.add(LogEvent.BACKUP_FAILED, AppLog.place(e))
+            _toast.value = Toast(R.string.log_backup_failed, error = true)
         } finally { _backup.value = _backup.value.copy(busy = false); loadBackupUi() }
     }
 
@@ -498,7 +503,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             repo.load()
             _toast.value = Toast(R.string.toast_restore_done, i.trips.toString(), good = true)
         } catch (e: Exception) {
-            _toast.value = Toast(R.string.toast_backup_failed, e.message ?: e.javaClass.simpleName, error = true)
+            AppLog.add(LogEvent.ACTION_FAILED, AppLog.place(e))
+            _toast.value = Toast(R.string.restore_failed, error = true)
         } finally { _backup.value = _backup.value.copy(busy = false); loadBackupUi() }
     }
 
@@ -734,13 +740,27 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val _recalculated = MutableStateFlow<Int?>(null)
     val recalculated = _recalculated.asStateFlow()
 
-    private suspend fun recalcPlan() = withContext(Dispatchers.Default) { app.plumen.domain.TripRecalc.plan(savedTrips.value, tripEnergy.value, repo.nominalKwh) }
+    private suspend fun recalcPlan(byLevel: Boolean) = withContext(Dispatchers.Default) {
+        if (byLevel) LevelUse.plan(savedTrips.value, levelUse.value.since, repo.capacityKwh)
+        else app.plumen.domain.TripRecalc.plan(savedTrips.value, tripEnergy.value, repo.nominalKwh)
+    }
 
-    /** Shows what would change. Nothing is changed yet. */
-    fun startRecalc() {
+    val levelUse = repo.levelUse
+    /** Whether trips from before could be worked out from the battery level too. */
+    val olderByLevel: StateFlow<Boolean> = kotlinx.coroutines.flow.combine(savedTrips, levelUse) { trips, u -> u.on && LevelUse.plan(trips, u.since, repo.capacityKwh) != null }
+        .flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
+    /** A trip of the user for the notice about it. */
+    val levelExample: StateFlow<LevelUse.Example?> = kotlinx.coroutines.flow.combine(savedTrips, levelUse) { trips, u ->
+        if (u.on && !u.told) repo.capacityKwh?.let { LevelUse.example(trips, repo.tripFactor(), it) } else null
+    }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+
+    fun closeLevelNotice() = viewModelScope.launch { repo.closeLevelNotice() }
+
+    /** Shows what would change. Nothing is changed yet. [byLevel]: older trips from the battery level instead of the reported energy. */
+    fun startRecalc(byLevel: Boolean = false) {
         if (_recalc.value != null) return
         _recalculated.value = null
-        viewModelScope.launch { _recalc.value = recalcPlan()?.let { RecalcUi(it) } }
+        viewModelScope.launch { _recalc.value = recalcPlan(byLevel)?.let { RecalcUi(it) } }
     }
 
     fun closeRecalc() { if (_recalc.value?.busy != true) _recalc.value = null }
@@ -769,11 +789,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             try {
                 if (withContext(Dispatchers.IO) { repo.applyRecalc(changes) }) {
                     AppLog.add(LogEvent.TRIPS_RECALCULATED, changes.size.toString())
-                    _recalc.value = null
                     _recalculated.value = changes.size
+                    _recalc.value = null
+                    // Nothing is left to check.
+                    if (r.plan.byLevel && r.off.isEmpty()) repo.closeLevelNotice()
                 } else {
                     // A trip changed since the preview: new preview with the same ticks.
-                    _recalc.value = recalcPlan()?.let { RecalcUi(it, error = R.string.recalc_changed, off = r.off) }
+                    _recalc.value = recalcPlan(r.plan.byLevel)?.let { RecalcUi(it, error = R.string.recalc_changed, off = r.off) }
                 }
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
@@ -866,6 +888,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             }
             // Only counted: saved trips stay as they are.
             appendLine("Trips saved without energy correction, last import of the whole history: ${runCatching { repo.kv("import_uncorrected:${st.selectedVehicleId}") }.getOrNull() ?: "not done yet"}")
+            appendLine("Trips from the battery level: " + repo.levelUse.value.let { u -> (if (u.on) "yes" else "no") + " · " + (u.check ?: if (u.learning) "no battery size yet, energy looks too low" else "nothing to compare") })
             appendLine("kWh correction: ${st.kwhCorrection.name.lowercase()} · acting now: ${s?.let { if (it.kwhCorrected) "yes" else "no" } ?: "unknown"} · factor for trips ${runCatching { repo.tripFactor() }.getOrNull() ?: "–"} · battery size entered: ${st.batteryKwh.takeIf { it > 0 }?.let { "$it kWh" } ?: "none"}")
             appendLine("Trip energy against battery level, as reported, last import of the whole history:\n  " +
                 (runCatching { repo.kv("${app.plumen.domain.EnergyCheck.KEY}:${st.selectedVehicleId}") }.getOrNull()?.replace("\n", "\n  ") ?: "not done yet"))
@@ -1002,8 +1025,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Shows the hidden functions again (Settings › Account connection) and starts counting from zero. */
     fun showHidden() = viewModelScope.launch {
         HORN_LIGHTS.forEach { repo.putKv("noreply:$it", "0") }
-        update { it.copy(unsupported = emptySet(), keepShown = it.keepShown + repo.missing.value) }
+        update { app.plumen.domain.HiddenFunctions.show(it, repo.missing.value) }
     }
+
+    /** Takes [showHidden] back. */
+    fun hideAgain() = update { app.plumen.domain.HiddenFunctions.hide(it) }
 
     private val _pictures = MutableStateFlow(PicturesUi())
     /** The download started with the button in the picture sheets. */
@@ -1410,9 +1436,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 listOfNotNull(str("code"), str("name"), mqtt?.let { "[$it]" }).joinToString(" ")
             }.distinct().joinToString("\n  ", prefix = "\n  ").replace(VIN, "<vin>")
         }.getOrElse { "–" }
-
-        /** Functions without a button: the car refused them, or its connected services do not include them. */
-        fun hidden(st: AppSettings, missing: Set<String>): Set<String> = st.unsupported + (missing - st.keepShown)
 
         fun featureOf(cmd: Command): String? = when (cmd) {
             Command.HORN -> "HORN"

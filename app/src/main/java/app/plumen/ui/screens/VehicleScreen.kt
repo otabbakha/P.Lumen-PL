@@ -111,7 +111,7 @@ fun VehicleScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.
     val settings by vm.settings.collectAsStateWithLifecycle()
     val login by vm.loginState.collectAsStateWithLifecycle()
     val missing by vm.repo.missing.collectAsStateWithLifecycle()
-    val hidden = MainViewModel.hidden(settings, missing)
+    val hidden = app.plumen.domain.HiddenFunctions.hidden(settings, missing)
     val hold by vm.repo.limitHold.collectAsStateWithLifecycle()
     val charges by vm.charges.collectAsStateWithLifecycle()
     val busy by vm.busy.collectAsStateWithLifecycle()
@@ -137,7 +137,10 @@ fun VehicleScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.
     val vehicle = vehicles.firstOrNull { it.id == settings.selectedVehicleId } ?: vehicles.firstOrNull()
     val s = status
     // Average power of the charge under way; nothing in its first minutes.
-    val kw = remember(charges, s) { s?.let { app.plumen.domain.ChargeCalc.runningKw(charges.firstOrNull { c -> c.endTs == null }, it, System.currentTimeMillis() / 1000) } }
+    val kw by androidx.compose.runtime.produceState<Double?>(null, charges, s) {
+        val c = charges.firstOrNull { it.endTs == null }
+        value = if (s == null || c == null || !s.charging) null else app.plumen.domain.ChargeCalc.runningKw(c, s, System.currentTimeMillis() / 1000, vm.repo.chargeCourse(c).pauses)
+    }
     val electric = s?.powertrain != Powertrain.COMBUSTION
     // The last value the car sent, also when its newest answer has none.
     val kept by vm.repo.health.collectAsStateWithLifecycle()
@@ -181,14 +184,14 @@ fun VehicleScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.
         val lookup by vm.repo.carLookup.collectAsStateWithLifecycle()
         val noCar = if (settings.demo || login != LoginState.OK || s != null || vehicles.isNotEmpty()) null else app.plumen.domain.CarLookup.problem(lookup, refreshing)
         VehicleHeader(
-            // The demo is nobody's car: no brand above it, also when a logo is kept from a real account.
-            logo = settings.logoPath.takeIf { it.isNotEmpty() && !settings.demo }?.let { File(it.substringBefore("?")) },
-            brand = if (settings.demo) "" else vm.repo.auth.brand.label,
+            logo = settings.logoPath.takeIf { it.isNotEmpty() }?.let { File(it.substringBefore("?")) },
+            brand = vm.repo.auth.brand.label,
             name = vehicle?.label ?: stringResource(R.string.app_name),
             state = if (offline) stringResource(R.string.offline_since, (s?.fetchedAt ?: s?.updatedAt)?.let { Fmt.time(it) } ?: "–")
                 else if (noCar != null) ""
                 else if (refreshing) stringResource(R.string.updating)
-                else (if (settings.demo) stringResource(R.string.demo) + " · " else "") + state + " · " + Fmt.ago(s?.updatedAt ?: s?.fetchedAt, stringResource(R.string.just_now)),
+                else (if (settings.demo) stringResource(R.string.demo) + " · " else "") +
+                    listOfNotNull(state, Fmt.updated(s?.updatedAt ?: s?.fetchedAt, stringResource(R.string.updated_now)) { ctx.getString(R.string.updated_ago, it) }).joinToString(" · "),
             dot = dot.takeIf { !offline },
             health = badge,
             onVehicles = if (vehicles.size > 1) ({ sheet = VSheet.VEHICLES }) else null,
@@ -375,7 +378,7 @@ fun VehicleScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.
             }
             ListRow(
                 Ic.wrench, stringResource(R.string.row_service),
-                value = maint?.let { m -> listOfNotNull(m.km?.let { Fmt.km(it) }, m.days?.let { daysText(it.toInt()) }).joinToString(" · ") } ?: "–",
+                value = maint?.let { m -> listOfNotNull(m.km?.let { Fmt.km(it) }, m.days?.let { daysText(it.toInt()) }).joinToString(" · ") }?.ifEmpty { null } ?: "–",
                 valueColor = serviceColor(due?.left),
             ) { sheet = VSheet.SERVICE }
             Divider()
@@ -518,6 +521,8 @@ fun VehicleScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.
                     stringResource(R.string.service_or, if (due.kmFirst) daysText(days, after = true) else Fmt.km(due.km)), size = 13, color = p.dim,
                 )
             }
+            val unknown by androidx.compose.runtime.produceState(false, maint) { value = vm.repo.serviceNotReported() }
+            if (due == null && unknown) Txt(stringResource(R.string.service_unknown), size = 14, color = p.muted, modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp))
             if (due != null) {
                 Spacer(Modifier.height(12.dp))
                 LevelBar(rememberFill((due.left / SERVICE_BAR_KM).toFloat().coerceIn(0f, 1f)), serviceColor(due.left, p.silver))
@@ -572,7 +577,7 @@ internal fun VehicleHeader(
             Spacer(Modifier.width(10.dp))
         }
         Column(Modifier.weight(1f).then(if (onVehicles != null) Modifier.clickable(onClick = onVehicles) else Modifier)) {
-            if (logo == null && brand.isNotEmpty()) Txt(brand.uppercase(), size = 11, color = p.dim, weight = FontWeight.SemiBold, letter = 2f, maxLines = 1)
+            if (logo == null) Txt(brand.uppercase(), size = 11, color = p.dim, weight = FontWeight.SemiBold, letter = 2f, maxLines = 1)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Txt(name, size = 26, weight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.weight(1f, fill = false))
                 if (onVehicles != null) {

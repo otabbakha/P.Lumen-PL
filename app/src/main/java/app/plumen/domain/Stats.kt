@@ -17,15 +17,18 @@ data class TripGroup(val trips: List<Trip>) {
     val startTs get() = trips.first().startTs
     val endTs get() = trips.last().endTs
     val distanceKm get() = trips.sumOf { it.distanceKm }
-    val kwh: Double? get() = trips.mapNotNull { it.kwh }.takeIf { it.isNotEmpty() }?.sum()
+    /** Several trips can use enough together to show it, although each on its own does not. */
+    val kwh: Double? get() = if (trips.any { it.kwh != null } || trips.sumOf(::tinyDrop) >= SocLog.MIN_DROP) trips.mapNotNull { it.sumKwh }.sum() else null
     val fuelL: Double? get() = trips.mapNotNull { it.fuelL }.takeIf { it.isNotEmpty() }?.sum()
     /** Over the trips with a known energy use only, so a trip without one does not lower the average. */
-    val kwhPer100: Double? get() = per100(trips.filter { it.kwh != null }) { it.kwh!! }
+    val kwhPer100: Double? get() = if (kwh == null) null else per100(trips.filter { it.sumKwh != null }) { it.sumKwh!! }
     val lPer100: Double? get() = per100(trips.filter { it.fuelL != null }) { it.fuelL!! }
     /** At least one energy value in it was calculated from the battery level (shown with "≈"). */
-    val kwhEstimated: Boolean get() = trips.any { it.kwh != null && it.kwhEstimated }
-    /** At least one trip in it has no measured electric energy. */
-    val kwhOpen: Boolean get() = trips.any { !ManualSoc.measured(it) }
+    val kwhEstimated: Boolean get() = trips.any { it.kwhEstimated || it.byLevel }
+    /** Worked out from the level because the reported energy does not fit it, see [LevelUse]. */
+    val byLevel: Boolean get() = trips.any { it.byLevel }
+    /** At least one trip in it has no electric energy of its own: neither measured nor from the reported levels. */
+    val kwhOpen: Boolean get() = trips.any { !ManualSoc.measured(it) && !it.byLevel }
     /** The user typed in the battery levels. */
     val socManual: Boolean get() = trips.any { it.socEntry != null }
     val drivingSec get() = trips.sumOf { it.durationSec }
@@ -36,6 +39,8 @@ data class TripGroup(val trips: List<Trip>) {
     val category get() = trips.first().category
     val count get() = trips.size
     val ids get() = trips.map { it.id }
+
+    private fun tinyDrop(t: Trip) = LevelUse.tiny(t)?.let { it / t.packKwh!! * 100 } ?: 0.0
 
     private fun per100(with: List<Trip>, amount: (Trip) -> Double): Double? {
         val km = with.sumOf { it.distanceKm }
@@ -124,9 +129,9 @@ object Stats {
     fun summary(sel: List<Trip>, count: Int, charges: List<Charge>, fallbackKwh: Double, pricePerL: Double): PeriodStats {
         val homeCharges = charges.filter { it.kind == "charge" && it.pricePerKwh != null }.sortedBy { it.startTs }
         val km = sel.sumOf { it.distanceKm }
-        val withKwh = sel.filter { it.kwh != null && it.distanceKm > 0 }
+        val withKwh = sel.filter { it.sumKwh != null && it.distanceKm > 0 }
         val withFuel = sel.filter { it.fuelL != null && it.distanceKm > 0 }
-        val kwh = withKwh.sumOf { it.kwh!! }
+        val kwh = withKwh.sumOf { it.sumKwh!! }
         val fuel = withFuel.sumOf { it.fuelL!! }
         val kmKwh = withKwh.sumOf { it.distanceKm }
         val kmFuel = withFuel.sumOf { it.distanceKm }
@@ -143,16 +148,17 @@ object Stats {
             elevationGain = sel.sumOf { (it.altDiff ?: 0.0).coerceAtLeast(0.0) },
             byCategory = TripCategory.entries.associateWith { c -> sel.filter { it.category == c }.sumOf { it.distanceKm } },
             hasCost = kmCost > 0,
-            kwhEstimated = withKwh.any { it.kwhEstimated },
+            kwhEstimated = withKwh.any { it.kwhEstimated || it.byLevel },
             withoutUse = sel.count { it.source == TripFile.SOURCE && it.kwh == null && it.fuelL == null },
         )
     }
 
     /** Cost of one trip, or null when its energy use is unknown. [homeCharges] sorted by start, oldest first. */
     fun tripCost(t: Trip, homeCharges: List<Charge>, fallbackKwh: Double, pricePerL: Double): Double? {
-        if (t.kwh == null && t.fuelL == null) return null
+        val kwh = t.sumKwh
+        if (kwh == null && t.fuelL == null) return null
         val price = homeCharges.lastOrNull { it.startTs <= t.startTs }?.pricePerKwh ?: fallbackKwh
-        return (t.kwh ?: 0.0) * price + (t.fuelL ?: 0.0) * pricePerL
+        return (kwh ?: 0.0) * price + (t.fuelL ?: 0.0) * pricePerL
     }
 
     fun monthRange(year: Int, month: Int): Pair<LocalDate, LocalDate> {
@@ -267,7 +273,7 @@ object Stats {
 
     /** [consumptionAt], and the kilometres it rests on (those at other temperatures count for less). */
     fun consumptionFrom(trips: List<Trip>, temp: Double?, before: Long): Pair<Double, Double>? {
-        val sel = trips.filter { it.startTs in (before - 365 * 86400L) until before && (it.kwh ?: 0.0) > 0 && it.distanceKm >= 2 }
+        val sel = trips.filter { it.startTs in (before - 365 * 86400L) until before && ((it.kwh ?: 0.0) > 0 || it.byLevel && it.kwh != null) && it.distanceKm >= 2 }
         if (temp != null) {
             var num = 0.0; var den = 0.0
             sel.filter { it.temp != null }.forEach { t ->

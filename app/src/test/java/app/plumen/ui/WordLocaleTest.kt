@@ -34,6 +34,15 @@ class WordLocaleTest {
         assertEquals("14 Oct 2030", ago(10 * 86400))
     }
 
+    @Test fun howOldTheReportIsReadsAsPartOfALine() {
+        fun updated(sec: Long) = Fmt.updated(now - sec, "updated just now", now * 1000) { "updated $it" }
+        assertEquals("updated just now", updated(30))
+        assertEquals("updated 9 hours ago", updated(9 * 3600))
+        assertEquals("updated yesterday", updated(26 * 3600))
+        assertEquals("updated 14 Oct 2030", updated(10 * 86400))
+        assertEquals(null, Fmt.updated(null, "updated just now", now * 1000) { it })
+    }
+
     @Test fun daysAreInEnglishAndNumbersStayDutch() {
         assertEquals("Thursday 24 Oct", Fmt.dayTitle(LocalDate.of(2030, 10, 24)))
         assertEquals("16.720,5", Fmt.n(16720.5, 1))
@@ -42,6 +51,7 @@ class WordLocaleTest {
     @Test fun ownLanguagesStayAsTheyAre() {
         assertEquals(Locale.GERMANY, wordLocale(Locale.GERMANY))
         assertEquals(Locale("fr", "BE"), wordLocale(Locale("fr", "BE")))
-        assertEquals(Locale.UK, wordLocale(Locale("pt", "PT")))
+        assertEquals(Locale("pt", "PT"), wordLocale(Locale("pt", "PT")))
+        assertEquals(Locale.UK, wordLocale(Locale("es", "ES")))
     }
 }

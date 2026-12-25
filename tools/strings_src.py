@@ -1,4 +1,4 @@
-# Source of app/src/main/res/values*/strings.xml (EN, DE; French in strings_fr.py). Run: python3 tools/strings_src.py
+# Source of app/src/main/res/values*/strings.xml (EN, DE; French in strings_fr.py, Portuguese in strings_pt.py). Run: python3 tools/strings_src.py
 S = {
 "app_name": ("P.Lumen", None),
 "tab_vehicle": ("Vehicle", "Auto"),
@@ -19,6 +19,7 @@ S = {
 "state_parked": ("Parked", "Geparkt"),
 "not_plugged": ("Not plugged in", "Nicht angesteckt"),
 "updating": ("Updating…", "Wird aktualisiert\xa0…"),
+"updated_now": ("updated just now", "gerade aktualisiert"),
 "updated_ago": ('updated %1$s', 'aktualisiert %1$s'),
 "vehicle_image": ("Vehicle image", "Fahrzeugbild"),
 "range": ("Range", "Reichweite"),
@@ -75,6 +76,7 @@ S = {
 "service_next": ("Next service in", "Nächste Wartung in"),
 "service_overdue": ("Service overdue by", "Wartung überfällig um"),
 "service_or": ("or %1$s, whichever comes first", "oder in %1$s, je nachdem, was zuerst kommt"),
+"service_unknown": ("Your car doesn't report when the next service is due.", "Dein Auto meldet nicht, wann die nächste Wartung fällig ist."),
 "service_also": ("Also", "Außerdem"),
 "day_one": ("1 day", "1 Tag"),
 "days_in": ("%1$d days", "%1$d Tagen"),
@@ -281,6 +283,7 @@ S = {
 "battery_opt_off": ("Off · checks run at night too", "Aus · prüft auch nachts"),
 "battery_opt_on": ("On · charge limit not reliable", "An · Ladelimit nicht zuverlässig"),
 "language": ("Language", "Sprache"),
+"language_follows": ("Follows your phone. Now: %1$s", "Folgt deinem Handy. Jetzt: %1$s"),
 "run_setup_again": ('Run setup again', 'Einrichtung erneut starten'),
 "design": ("Design", "Design"),
 "system": ("System", "System"),
@@ -409,6 +412,7 @@ S = {
 "logo_fetch": ('Fetch logo for your brand', 'Logo deiner Marke laden'),
 "logo_own": ('Choose own image', 'Eigenes Bild wählen'),
 "est_from_battery": ('Calculated from the battery level', 'Aus dem Akkustand berechnet'),
+"hide_again": ("Hide again", "Wieder ausblenden"),
 "show_hidden_functions": ("Show hidden functions again", "Ausgeblendete Funktionen wieder anzeigen"),
 "delete_program": ("Delete program", "Programm löschen"),
 "add_program": ("Add program", "Programm hinzufügen"),
@@ -453,6 +457,7 @@ S = {
 "flap_edit": ("Edit", "Bearbeiten"),
 "one_charge": ("1 charge", "1 Ladung"),
 "one_trip": ("1 trip", "1 Fahrt"),
+"update_failed_plain": ('Update check failed', 'Update-Prüfung fehlgeschlagen'),
 "toast_update_failed": ('Update check failed: %1$s', 'Update-Prüfung fehlgeschlagen: %1$s'),
 "toast_no_update": ("No new version available", "Keine neue Version verfügbar"),
 "about_author": ("Developed by Omar Tabbakha", "Entwickelt von Omar Tabbakha"),
@@ -592,7 +597,7 @@ S = {
 "backup_replace_note": ("Merge keeps everything here and adds what is missing, including values that existing trips lack.", "Zusammenführen behält alles hier und ergänzt, was fehlt, auch fehlende Werte in vorhandenen Fahrten."),
 "toast_backup_done": ('Backup saved · trips: %1$s', 'Sicherung gespeichert · Fahrten: %1$s'),
 "toast_restore_done": ('Backup restored · trips: %1$s', 'Sicherung wiederhergestellt · Fahrten: %1$s'),
-"toast_backup_failed": ("Backup failed: %1$s", "Sicherung fehlgeschlagen: %1$s"),
+"restore_failed": ("The backup couldn't be loaded.", "Die Sicherung konnte nicht geladen werden."),
 "toast_backup_invalid": ("This is not a P.Lumen backup.", "Das ist keine P.Lumen-Sicherung."),
 "shortcut_climate": ("Climate on", "Klima an"),
 "shortcut_charge": ("Start charging", "Laden starten"),
@@ -1058,6 +1063,11 @@ S = {
 "charge_share": ('%1$s at %2$s', '%1$s zu %2$s'),
 "charge_note_meter": ('Duration and average power count only the charging time. Costs come from the wallbox meter.', 'Dauer und Durchschnittsleistung zählen nur die Ladezeit. Die Kosten kommen vom Zähler der Wallbox.'),
 "charge_note_level": ('Without a meter, energy and cost are estimated from the battery level (≈).', 'Ohne Zähler sind Energie und Kosten aus dem Akkustand geschätzt (≈).'),
+"charge_worked_out": ("P.Lumen worked this out from the battery level.", "P.Lumen hat das aus dem Akkustand berechnet."),
+"charging_time": ("Charging time", "Ladezeit"),
+"charge_pause": ("Pause, about %1$s", "Pause, etwa %1$s"),
+"charge_sections": ("%1$d charging periods · about %2$s of pauses", "%1$d Ladeabschnitte · etwa %2$s Pause"),
+"charge_now": ("now", "jetzt"),
 "charge_note_provisional": ('Provisional until the evcc session has been read.', 'Vorläufig, bis die Ladung aus evcc gelesen ist.'),
 "log_charge_energy": ('Battery energy of %1$s dropped, the wallbox measured only %2$s', 'Akku-Energie von %1$s verworfen, die Wallbox hat nur %2$s gemessen'),
 "battery_nominal": ('Nominal size', 'Nenngröße'),
@@ -1177,6 +1187,23 @@ S = {
 "export_shown": ('Export what is shown', 'Angezeigtes exportieren'),
 "this_month": ('This month', 'Dieser Monat'),
 "this_year": ('This year', 'Dieses Jahr'),
+"level_title": ("Better consumption values for your car", "Bessere Verbrauchswerte für dein Auto"),
+"level_text": ("P.Lumen noticed that your car reports too little energy for many trips. From now on, P.Lumen works it out for you from the battery level. “≈” means “about”.", "P.Lumen hat bemerkt, dass dein Auto für viele Fahrten zu wenig Energie meldet. Ab jetzt berechnet P.Lumen sie für dich aus dem Akkustand. „≈“ heißt „ungefähr“."),
+"level_older": ("Check older trips", "Alte Fahrten prüfen"),
+"level_one_trip": ("One of your trips", "Eine deiner Fahrten"),
+"level_picture": ("One of your trips: the battery went from %1$s to %2$s. Your car reported %3$s, P.Lumen works out about %4$s.", "Eine deiner Fahrten: Der Akku ging von %1$s auf %2$s. Dein Auto hat %3$s gemeldet, P.Lumen berechnet etwa %4$s."),
+"level_how_title": ("How P.Lumen worked this out", "So hat P.Lumen gerechnet"),
+"level_how_text": ("Your car often reports too little energy. So P.Lumen looks at how far the battery level went down and works out the energy from your battery size (about %1$s). This is an estimate. Very short trips show “–”, but still count in the month.", "Dein Auto meldet oft zu wenig Energie. P.Lumen schaut deshalb, wie weit der Akkustand gesunken ist, und berechnet die Energie mit deiner Akkugröße (etwa %1$s). Das ist eine Schätzung. Sehr kurze Fahrten zeigen „–“, zählen im Monat aber mit."),
+"level_how_more": ("It gets more accurate after %1$s.", "Nach %1$s wird es genauer."),
+"level_more_one": ("1 more charge", "einer weiteren Ladung"),
+"level_more": ("%1$d more charges", "%1$d weiteren Ladungen"),
+"level_learn_title": ("P.Lumen is getting to know your battery", "P.Lumen lernt deinen Akku kennen"),
+"level_learn_text": ("Your car seems to report too little energy for many trips. P.Lumen learns your battery size while you charge and then corrects this by itself. You don't need to do anything.", "Dein Auto meldet wohl für viele Fahrten zu wenig Energie. P.Lumen lernt beim Laden, wie groß dein Akku ist, und korrigiert das dann von selbst. Du musst nichts tun."),
+"level_left_one": ("1 more charge", "Noch 1 Ladung"),
+"level_left": ("%1$d more charges", "Noch %1$d Ladungen"),
+"recalc_level_title": ("Recalculate older trips", "Ältere Fahrten neu berechnen"),
+"recalc_level_explain": ("Your car reported too little energy for many of these trips. P.Lumen can work them out from the battery level and your battery size (%1$s). Only the ticked months change.", "Für viele dieser Fahrten hat dein Auto zu wenig Energie gemeldet. P.Lumen kann sie aus dem Akkustand und deiner Akkugröße (%1$s) berechnen. Nur die Monate mit Haken ändern sich."),
+"recalc_level_go": ("Recalculate", "Neu berechnen"),
 "recalc_title": ('Recalculate old estimated trips', 'Alte geschätzte Fahrten umrechnen'),
 "recalc_sub": ('Usable size %1$s', 'Nutzbare Größe %1$s'),
 "recalc_explain": ('These trips were estimated with another battery size, mostly %1$s. The usable size is %2$s. Only the ticked months change.', 'Diese Fahrten wurden mit einer anderen Akkugröße geschätzt, meist mit %1$s. Die nutzbare Größe beträgt %2$s. Nur die Monate mit Haken ändern sich.'),
@@ -1429,11 +1456,15 @@ import os, sys
 root = os.path.join(os.path.dirname(__file__), "..", "app", "src", "main", "res")
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from strings_fr import FR
+from strings_pt import PT
 missing = [k for k, v in S.items() if v[1] is not None and k not in FR]
 if missing:
     sys.exit("French text missing for: " + ", ".join(missing))
-S_FR = {k: (v[0], v[1], FR.get(k)) for k, v in S.items()}
-for folder, i in (("values", 0), ("values-de", 1), ("values-fr", 2)):
+missing = [k for k, v in S.items() if v[1] is not None and k not in PT]
+if missing:
+    sys.exit("Portuguese text missing for: " + ", ".join(missing))
+S_FR = {k: (v[0], v[1], FR.get(k), PT.get(k)) for k, v in S.items()}
+for folder, i in (("values", 0), ("values-de", 1), ("values-fr", 2), ("values-pt", 3)):
     os.makedirs(os.path.join(root, folder), exist_ok=True)
     lines = ['<?xml version="1.0" encoding="utf-8"?>', "<!-- Generated by tools/strings_src.py -->", "<resources>"]
     for k, v in S_FR.items():

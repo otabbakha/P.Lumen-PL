@@ -116,6 +116,11 @@ fun TripsScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.fl
     }
     var menu by remember { mutableStateOf(false) }
     var all by remember { mutableStateOf(false) }
+    val level by vm.levelUse.collectAsStateWithLifecycle()
+    val recalc by vm.recalc.collectAsStateWithLifecycle()
+    val recalculated by vm.recalculated.collectAsStateWithLifecycle()
+    /** The months as they were before older trips were worked out again: their tiles count up from there. */
+    var before by remember { mutableStateOf(emptyMap<YearMonth, app.plumen.domain.PeriodStats>()) }
     var sheetMonth by remember { mutableStateOf<YearMonth?>(null) }
 
     val today = LocalDate.now(Stats.zone)
@@ -125,6 +130,17 @@ fun TripsScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.fl
     val cards = listOf(YearMonth.from(today), YearMonth.from(today).minusMonths(1)).filter { it in months }
     val actions = DayActions(places, folds) { open = it }
     val suffix = filter?.let { " · " + categoryLabel(it) }.orEmpty()
+
+    LaunchedEffect(recalc?.busy) {
+        val r = recalc
+        if (r == null) { if (vm.recalculated.value == null) before = emptyMap() }
+        else if (r.busy && r.plan.byLevel) before = cards.associateWith { context.stats(months.getValue(it)) }
+    }
+    LaunchedEffect(recalculated) {
+        if (recalculated == null || before.isEmpty()) return@LaunchedEffect
+        kotlinx.coroutines.delay(4000)
+        before = emptyMap(); vm.leaveRecalc()
+    }
 
     val list = androidx.compose.foundation.lazy.rememberLazyListState()
     // A tap on the open tab first leaves the day, the next one goes to the top.
@@ -140,6 +156,12 @@ fun TripsScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.fl
                 Txt(stringResource(if (trips.isEmpty()) R.string.no_trips else R.string.no_trips_filter), color = p.muted, modifier = Modifier.padding(vertical = 24.dp))
                 if (trips.isEmpty()) PButton(stringResource(R.string.import_history), Modifier.fillMaxWidth(), icon = Ic.cloud) { vm.importTrips() }
             } else {
+                if (level.on && !level.told) {
+                    val example by vm.levelExample.collectAsStateWithLifecycle()
+                    val older by vm.olderByLevel.collectAsStateWithLifecycle()
+                    LevelNotice(example, active, if (older) ({ vm.startRecalc(byLevel = true) }) else null) { vm.closeLevelNotice() }
+                    Spacer(Modifier.height(14.dp))
+                } else if (level.learning) { LevelLearning(level.chargesLeft); Spacer(Modifier.height(14.dp)) }
                 SectionLabel(stringResource(R.string.last_7_days) + suffix)
                 Card(padding = 14.dp) { DayBars(groups, context) }
                 Spacer(Modifier.height(14.dp))
@@ -151,7 +173,7 @@ fun TripsScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.fl
                 val of = months.getValue(m)
                 val isOpen = openMonths[m] == true
                 val st = remember(of, context) { context.stats(of) }
-                MonthCard(m, of, st, today, isOpen, onToggle = { openMonths[m] = !isOpen }) {
+                MonthCard(m, of, st, today, isOpen, before[m], onToggle = { openMonths[m] = !isOpen }) {
                     MonthWeeks(m, of, context, pickedWeeks, actions)
                 }
             }
@@ -166,6 +188,7 @@ fun TripsScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.fl
         DayPlanPage(vm, shown, ofDay, context, places, openRaw = { open = null; sheetMonth = null; all = false; openSettings(SettingsPage.RAW) }) { open = null }
     }
 
+    recalc?.let { if (it.plan.byLevel) RecalcSheet(it, vm) }
     if (menu) FilterSheet(filter, groups, context, places, car, onFilter = { filter = it }) { menu = false }
     // Out of the way while a day is open, and back with it.
     if (open == null && all && months.isNotEmpty()) AllTripsSheet(months, context, onMonth = { sheetMonth = it }) { all = false }
@@ -253,7 +276,7 @@ private fun AllTripsSheet(months: Map<YearMonth, List<TripGroup>>, context: Trip
 private fun facts(groups: List<TripGroup>, st: app.plumen.domain.PeriodStats): String = listOfNotNull(
     tripsText(groups.size),
     consumption(st).takeIf { it.first != "–" }?.let { it.first + " " + it.second },
-    Fmt.money(st.cost).takeIf { st.hasCost },
+    Fmt.approx(st.kwhEstimated, Fmt.money(st.cost)).takeIf { st.hasCost },
 ).joinToString(" · ")
 
 /** The weeks of one month. */
@@ -361,7 +384,7 @@ private fun DayFacts(count: Int, st: app.plumen.domain.PeriodStats) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         DayFact(Ic.trips, count.toString(), null, tripsLabel(count), trips, Modifier.weight(1f))
         DayFact(Ic.average, use, null, unit, "$use $unit", Modifier.weight(1f))
-        DayFact(Ic.money, cost, costUnit, costLabel, costLabel + " " + Fmt.money(known), Modifier.weight(1f))
+        DayFact(Ic.money, Fmt.approx(st.kwhEstimated && known != null, cost), costUnit, costLabel, costLabel + " " + Fmt.approx(st.kwhEstimated && known != null, Fmt.money(known)), Modifier.weight(1f))
     }
 }
 
@@ -461,7 +484,7 @@ private fun WeekNumbers(st: app.plumen.domain.PeriodStats, trips: Int) {
             Box(Modifier.fillMaxWidth().padding(start = 26.dp).height(1.dp).background(line))
             WeekValue(Ic.average, use, unit)
             Box(Modifier.fillMaxWidth().padding(start = 26.dp).height(1.dp).background(line))
-            WeekValue(Ic.money, if (st.hasCost) Fmt.money(st.cost) else "–", stringResource(R.string.cost))
+            WeekValue(Ic.money, if (st.hasCost) Fmt.approx(st.kwhEstimated, Fmt.money(st.cost)) else "–", stringResource(R.string.cost))
         }
     }
 }
