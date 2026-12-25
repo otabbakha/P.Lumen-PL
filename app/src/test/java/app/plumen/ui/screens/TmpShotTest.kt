@@ -87,19 +87,20 @@ class TmpShotTest {
     @Composable private fun with(s: AppSettings, c: @Composable (AppSettings, ((AppSettings) -> AppSettings) -> Unit) -> Unit) { var now by remember { mutableStateOf(s) }; c(now) { now = it(now) } }
     private val vm by lazy { app.plumen.ui.MainViewModel(org.robolectric.RuntimeEnvironment.getApplication()).also { v -> v.update { it.copy(setupDone = true, termsAccepted = 11, evccOn = false) } } }
     private fun page(name: String, m: ThemeMode) = shot(name, m) {
-        val l = listOf("Rosenau, Am Markt" to "Rosenau", "Eichental Ladepark" to "Eichental", "Birkenhof" to "", "Sankt Wendelin an der Lindenau, Place du Vieux Marché" to "Wendelin-Tal").mapIndexed { i, (n, d) -> Found(n, d, i.toDouble(), 1.0) }
-        fun g(km: Double, per: Double, t: Double) = app.plumen.domain.TripGroup(listOf(app.plumen.db.Trip(vehicleId = "v", startTs = System.currentTimeMillis() / 1000, endTs = System.currentTimeMillis() / 1000 + 600, distanceKm = km, kwh = km * per / 100, temp = t)))
-        Column(Modifier.padding(16.dp)) {
-            SectionLabel(stringResource(R.string.route_destination)); Field("", {}, stringResource(R.string.route_search))
-            RecentList(l, {}, {}, {})
-            Box(Modifier.padding(top = 30.dp)) { Card(padding = 14.dp) { TemperatureChart(listOf(g(8.0, 5.6, 15.0)), false, java.time.LocalDate.now()) } }
+        fun cmd(problem: app.plumen.remote.CommandProblem) = app.plumen.remote.CommandProgress(problem.ordinal + 0L, app.plumen.remote.Command.CLIMATE_ON, step = app.plumen.remote.CommandStep.ACCEPTED, error = problem.text, report = app.plumen.remote.CommandReport(app.plumen.remote.Command.CLIMATE_ON, 1, problem, emptyList()))
+        val on = stringResource(R.string.state_charging); val now = System.currentTimeMillis() / 1000
+        fun g(km: Double, per: Double, t: Double) = app.plumen.domain.TripGroup(listOf(app.plumen.db.Trip(vehicleId = "v", startTs = now, endTs = now + 600, distanceKm = km, kwh = km * per / 100, temp = t)))
+        Column(Modifier.padding(16.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(14.dp)) {
+            Card(padding = 14.dp) { ChargingRow("$on · AC", listOf("20 km/h", Fmt.aboutKw(2.84)), false); ChargingRow("$on · DC", listOf("560 km/h", Fmt.aboutKw(85.2)), false) }
+            CommandCard(cmd(app.plumen.remote.CommandProblem.UNCONFIRMED), true, {}, {}); CommandCard(cmd(app.plumen.remote.CommandProblem.CAR), true, {}, {})
+            Card(padding = 14.dp) { TemperatureChart(listOf(g(8.0, 5.6, 15.0)), false, java.time.LocalDate.now()) }
         }
     }
-    @Test @Config(application = app.plumen.PLumenApp::class, sdk = [34], qualifiers = "en-w390dp-h900dp-xhdpi") fun all() {
+    @Test @Config(application = app.plumen.PLumenApp::class, sdk = [34], qualifiers = "en-w390dp-h1500dp-xhdpi") fun all() {
         try {
             page("en", ThemeMode.DARK)
-            org.robolectric.RuntimeEnvironment.setQualifiers("de-w360dp-h900dp-xhdpi"); page("de", ThemeMode.LIGHT)
-            org.robolectric.RuntimeEnvironment.setQualifiers("fr-w360dp-h900dp-xhdpi"); page("fr", ThemeMode.DARK)
+            org.robolectric.RuntimeEnvironment.setQualifiers("de-w360dp-h1500dp-xhdpi"); page("de", ThemeMode.LIGHT)
+            org.robolectric.RuntimeEnvironment.setQualifiers("fr-w360dp-h1500dp-xhdpi"); page("fr", ThemeMode.DARK)
             org.robolectric.RuntimeEnvironment.setFontScale(1.6f); page("frbig", ThemeMode.DARK)
         } catch (e: Throwable) { val w = java.io.StringWriter(); e.printStackTrace(java.io.PrintWriter(w)); println(w); all += "ERR|" + w.toString().take(1500).replace("\n", " ~ ") }
         done("all")
