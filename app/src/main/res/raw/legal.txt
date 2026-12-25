@@ -28,7 +28,7 @@ What stays on your phone: sign-in tokens, remote control PIN and one-time codes 
 + Also only on your phone, for finding problems: the raw answers from Stellantis for 7 days, and an app log, crash reports and the battery readings of your car for 14 days. The raw answers, app log and crash reports are not part of backups. When you copy or share them, the VIN, account and location are removed; you can choose to keep the location in the app log.
 
 Services the app contacts:
-- Stellantis (sign-in, vehicle data, remote control): your sign-in and the vehicle requests needed for these functions.
+- Stellantis (sign-in, vehicle data, remote control): your sign-in, your car's VIN and the vehicle requests needed for these functions.
 + OpenFreeMap on tiles.openfreemap.org (all maps in the app): the map area shown and your IP address. The service runs on servers in Germany and Finland and is delivered through Cloudflare; by its own account it keeps no IP addresses, except in error logs for up to 7 days and, after a security incident, for up to 30 days. Map parts already loaded are kept on your phone, up to 50 MB.
 - Nominatim, OpenStreetMap (place names): the start and end positions of your trips (also when you export them with addresses), your car's position when you save it as one of your places, and the points you choose on a map. Each position is looked up only once and then kept on your phone.
 - Photon by komoot, OpenStreetMap search (only when you search a destination on the map): the text you type and the rough area around your car, to show nearby places first.
@@ -41,16 +41,19 @@ Services the app contacts:
 + Open-Meteo in the route planner (only when you turned on "Include height and weather"): for each route you plan, up to 100 points along it, rounded to about 100 m, for the height, and up to 20 points, rounded to about 1 km, for the forecast, and your IP address. Points within 1 km of the start and destination are left out. By its own account Open-Meteo may keep them in log files for up to 90 days.
 - aWATTar (only with dynamic pricing): no personal data, only the price request.
 + GitHub, on raw.githubusercontent.com (charging stations, made from OpenStreetMap data): which countries your car is in or your planned route goes through, by the files that are downloaded, and your IP address; not your car's position. The stations are kept on your phone and renewed at most once a week.
-+ GitHub (update checks): a request to the public download page. When you open all changes of a new version, its pictures come from raw.githubusercontent.com, which sees your IP address and which pictures are loaded.
++ GitHub (update checks, only in the version from GitHub, not in the one from Google Play): a request to the public download page. When you open all changes of a new version, its pictures come from raw.githubusercontent.com, which sees your IP address and which pictures are loaded.
+- evcc (only when you entered its address): your own evcc at home, which P.Lumen only reads from. This connection stays in your home network when evcc runs there, and is encrypted only when the address starts with https.
 - Wikimedia Commons (only when you search a logo): the brand name.
-- Ko-fi (only when you tap Support): opens Ko-fi in your browser.
+- Ko-fi (only in the version from GitHub, and only when you tap Support): opens Ko-fi in your browser.
 
 Every request also reveals your device's IP address to that service, as with any internet connection. Each service handles data under its own privacy policy.
+
+Security. All connections to these services are encrypted (HTTPS or TLS). The only exception is evcc when you enter an address without https.
 
 Backups and problem reports. A backup file is created only when you choose to, and saved where you choose. It never contains your sign-in, PIN or tokens. A problem report opens your own email app, addressed to the developer; nothing is sent until you tap Send there. You can also save it as a ZIP file where you choose. It contains what you wrote and, unless you leave it out, the app version, phone and car model, technical values of your car, and its battery readings and the app log of the last 14 days, but no VIN, location or account data. The developer then also sees your email address, and uses it and the report only to look into the problem and to answer you. The app takes no part in Android's own backup, so nothing is copied to your Google account.
 
 App lock. The app lock uses Android's own fingerprint, face or PIN unlock. P.Lumen never sees or stores your biometric data.
 
-Your rights. The developer receives no data from the app, except the problem reports you send. Write to the address below to have a report and your email address deleted. For data held by Stellantis or the services above, contact them directly.
+Your rights. The developer receives no data from the app, except the problem reports you send. In the version from Google Play, Google also shows the developer crash reports and statistics from phones whose owners share usage and diagnostics data with Google. The app itself does not send them. Write to the address below to have a report and your email address deleted. For data held by Stellantis or the services above, contact them directly.
 
 Contact. Omar Tabbakha, omar.tabbakha@proton.me.
