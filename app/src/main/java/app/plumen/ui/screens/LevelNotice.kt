@@ -205,9 +205,10 @@ internal fun LevelPicture(e: LevelUse.Example, time: () -> Float) {
                     val dropX = textX + label.toPx() + d(10f)
                     drawText(dropText, p.active, Offset(dropX, mid - dropText.size.height / 2), alpha = shown)
                     val go = soft(part(t, 2.2f, 2.5f))
+                    // Only when the energy stands to the right of it.
                     val arrowX = dropX + minus.toPx() + d(12f); val arrowEnd = arrowX + d(36f)
-                    if (go > 0) drawLine(p.active, Offset(arrowX, mid), Offset(arrowX + d(36f) * go, mid), line, StrokeCap.Round)
-                    if (go >= 1) drawPath(Path().apply { moveTo(arrowEnd - d(5f), mid - d(5f)); lineTo(arrowEnd, mid); lineTo(arrowEnd - d(5f), mid + d(5f)) }, p.active, style = Stroke(line, cap = StrokeCap.Round, join = StrokeJoin.Round))
+                    if (!below && go > 0) drawLine(p.active, Offset(arrowX, mid), Offset(arrowX + d(36f) * go, mid), line, StrokeCap.Round)
+                    if (!below && go >= 1) drawPath(Path().apply { moveTo(arrowEnd - d(5f), mid - d(5f)); lineTo(arrowEnd, mid); lineTo(arrowEnd - d(5f), mid + d(5f)) }, p.active, style = Stroke(line, cap = StrokeCap.Round, join = StrokeJoin.Round))
                 }
             }
             val energy: @Composable (Modifier) -> Unit = { modifier ->

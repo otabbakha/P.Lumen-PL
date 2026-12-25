@@ -137,7 +137,10 @@ fun VehicleScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.
     val vehicle = vehicles.firstOrNull { it.id == settings.selectedVehicleId } ?: vehicles.firstOrNull()
     val s = status
     // Average power of the charge under way; nothing in its first minutes.
-    val kw = remember(charges, s) { s?.let { app.plumen.domain.ChargeCalc.runningKw(charges.firstOrNull { c -> c.endTs == null }, it, System.currentTimeMillis() / 1000) } }
+    val kw by androidx.compose.runtime.produceState<Double?>(null, charges, s) {
+        val c = charges.firstOrNull { it.endTs == null }
+        value = if (s == null || c == null || !s.charging) null else app.plumen.domain.ChargeCalc.runningKw(c, s, System.currentTimeMillis() / 1000, vm.repo.chargeCourse(c).pauses)
+    }
     val electric = s?.powertrain != Powertrain.COMBUSTION
     // The last value the car sent, also when its newest answer has none.
     val kept by vm.repo.health.collectAsStateWithLifecycle()

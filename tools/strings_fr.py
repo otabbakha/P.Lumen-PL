@@ -1423,4 +1423,9 @@ FR = {
 'st_notes_no': 'Pas maintenant',
 'notes_off': 'Les notifications sont désactivées',
 'notes_off_sub': 'Touchez ici pour les autoriser sur ce téléphone.',
+'charge_worked_out': 'P.Lumen a calculé cela avec le niveau de batterie.',
+'charging_time': 'Temps de recharge',
+'charge_pause': 'Pause, environ %1$s',
+'charge_sections': '%1$d périodes de recharge · environ %2$s de pause',
+'charge_now': 'maintenant',
 }

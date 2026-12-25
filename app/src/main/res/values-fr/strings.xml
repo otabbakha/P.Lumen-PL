@@ -1044,6 +1044,11 @@
     <string name="charge_share">%1$s à %2$s</string>
     <string name="charge_note_meter">La durée et la puissance moyenne ne comptent que le temps de charge. Les coûts viennent du compteur de la wallbox.</string>
     <string name="charge_note_level">Sans compteur, l\'énergie et le coût sont estimés à partir du niveau de batterie (≈).</string>
+    <string name="charge_worked_out">P.Lumen a calculé cela avec le niveau de batterie.</string>
+    <string name="charging_time">Temps de recharge</string>
+    <string name="charge_pause">Pause, environ %1$s</string>
+    <string name="charge_sections">%1$d périodes de recharge · environ %2$s de pause</string>
+    <string name="charge_now">maintenant</string>
     <string name="charge_note_provisional">Provisoire jusqu\'à la lecture de la session evcc.</string>
     <string name="log_charge_energy">Énergie de la batterie de %1$s écartée, la wallbox n\'a mesuré que %2$s</string>
     <string name="battery_nominal">Capacité nominale</string>

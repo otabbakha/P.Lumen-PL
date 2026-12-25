@@ -1044,6 +1044,11 @@
     <string name="charge_share">%1$s zu %2$s</string>
     <string name="charge_note_meter">Dauer und Durchschnittsleistung zählen nur die Ladezeit. Die Kosten kommen vom Zähler der Wallbox.</string>
     <string name="charge_note_level">Ohne Zähler sind Energie und Kosten aus dem Akkustand geschätzt (≈).</string>
+    <string name="charge_worked_out">P.Lumen hat das aus dem Akkustand berechnet.</string>
+    <string name="charging_time">Ladezeit</string>
+    <string name="charge_pause">Pause, etwa %1$s</string>
+    <string name="charge_sections">%1$d Ladeabschnitte · etwa %2$s Pause</string>
+    <string name="charge_now">jetzt</string>
     <string name="charge_note_provisional">Vorläufig, bis die Ladung aus evcc gelesen ist.</string>
     <string name="log_charge_energy">Akku-Energie von %1$s verworfen, die Wallbox hat nur %2$s gemessen</string>
     <string name="battery_nominal">Nenngröße</string>

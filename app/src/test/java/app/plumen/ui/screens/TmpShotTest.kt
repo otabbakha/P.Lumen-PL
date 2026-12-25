@@ -105,10 +105,31 @@ class TmpShotTest {
         Column(Modifier.padding(12.dp)) { MonthCard(java.time.YearMonth.from(day), listOf(app.plumen.domain.TripGroup(listOf(app.plumen.db.Trip(vehicleId = "x", startTs = 1_797_760_000, endTs = 1_797_761_000, distanceKm = 5.0)))), stats(19.1, 27.7, true), day, false, old.value, onToggle = {}) {} }
     } }
     private fun stats(use: Double, cost: Double, est: Boolean) = app.plumen.domain.PeriodStats(540.0, 41, 100.0, 0.0, use, null, cost, 5.0, 10.0, 0.0, emptyMap(), kwhEstimated = est)
+    private fun at(m: Int) = 1_797_800_000L + m * 60L
+    private fun bar(vararg q: Triple<Int, Int, Int>, end: Int? = q.last().second, kwh: Double = 13.6, run: Boolean = false, limit: Int? = null, first: Int) {
+        val l = mutableListOf(at(q[0].first) to first.toDouble()); var lv = first
+        q.forEach { (a, b, to) -> if (a != q[0].first) l += at(a) to lv.toDouble(); val m = (a + b) / 2; l += at(m) to ((lv + to) / 2).toDouble(); l += at(b) to to.toDouble(); lv = to }
+        val c = app.plumen.domain.ChargeSections.course(l, emptyMap(), at(q[0].first), end?.let(::at), kwh, false)
+        bars += { ChargeBar(c.sections, c.steps, run, limit) }
+    }
+    private val bars = mutableListOf<@Composable () -> Unit>()
+    private fun bars(name: String, m: ThemeMode) = shot(name, m) { Column(Modifier.padding(12.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp)) { bars.forEach { it() } } }
     @Test @Config(application = app.plumen.PLumenApp::class, sdk = [34], qualifiers = "en-w390dp-h1900dp-xhdpi") fun all() {
         try {
-            org.robolectric.RuntimeEnvironment.setQualifiers("en-w390dp-h260dp-xhdpi"); listOf(200L, 600L, 850L, 1500L, 3400L).forEachIndexed { i, ms -> count("c$i", ms) }
-            org.robolectric.RuntimeEnvironment.setQualifiers("fr-w360dp-h3000dp-xhdpi"); org.robolectric.RuntimeEnvironment.setFontScale(1.6f)
+            bar(Triple(0, 104, 78), first = 46)
+            bar(Triple(0, 52, 61), Triple(132, 192, 78), first = 46)
+            bar(Triple(0, 38, 57), Triple(68, 106, 68), Triple(156, 191, 78), first = 46)
+            bar(Triple(0, 100, 75), Triple(140, 150, 78), first = 46)
+            bar(Triple(0, 40, 32), Triple(70, 110, 44), Triple(150, 185, 54), Triple(225, 260, 64), Triple(300, 330, 72), Triple(390, 410, 78), kwh = 25.5, first = 20)
+            bar(Triple(0, 55, 62), end = null, kwh = 6.9, run = true, limit = 80, first = 46)
+            bar(Triple(0, 30, 52), kwh = 1.4, first = 49)
+            bar(Triple(0, 300, 100), kwh = 41.0, first = 3)
+            val dc = app.plumen.domain.ChargeSections.course(listOf(0 to 12, 4 to 22, 8 to 34, 13 to 47, 18 to 58, 24 to 69, 33 to 80).map { at(it.first) to it.second.toDouble() }, emptyMap(), at(0), at(33), 31.8, true)
+            bars += { ChargeBar(dc.sections, dc.steps, false, null) }
+            org.robolectric.RuntimeEnvironment.setQualifiers("en-w390dp-h1700dp-xhdpi"); bars("en", ThemeMode.DARK)
+            org.robolectric.RuntimeEnvironment.setQualifiers("de-w390dp-h1700dp-xhdpi"); bars("de", ThemeMode.LIGHT)
+            org.robolectric.RuntimeEnvironment.setQualifiers("fr-w360dp-h1700dp-xhdpi"); bars("fr", ThemeMode.DARK)
+            org.robolectric.RuntimeEnvironment.setQualifiers("fr-w360dp-h2300dp-xhdpi"); org.robolectric.RuntimeEnvironment.setFontScale(1.6f); bars("frbig", ThemeMode.DARK)
         } catch (e: Throwable) { val w = java.io.StringWriter(); e.printStackTrace(java.io.PrintWriter(w)); println(w); all += "ERR|" + w.toString().take(1500).replace("\n", " ~ ") }
         done("all")
     }

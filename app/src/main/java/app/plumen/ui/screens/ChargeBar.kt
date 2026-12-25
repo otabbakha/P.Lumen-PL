@@ -1,0 +1,204 @@
+package app.plumen.ui.screens
+
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.LocalTextStyle
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import app.plumen.R
+import app.plumen.domain.ChargeSections
+import app.plumen.ui.Fmt
+import app.plumen.ui.P
+import app.plumen.ui.Txt
+import kotlin.math.ceil
+import kotlin.math.floor
+import kotlin.math.max
+
+/**
+ * How a charge went: the battery with a green field for each part in which energy went in and a gap
+ * for each pause, and below it the same with times and power. A fast charge is a line over the level
+ * instead, because its power really sinks. [limit] only while the car [running] still charges.
+ */
+@Composable
+internal fun ChargeBar(sections: List<ChargeSections.Section>, steps: List<ChargeSections.Step>, running: Boolean, limit: Int?) {
+    val p = P.c
+    app.plumen.ui.Card(padding = 14.dp) {
+        if (steps.isNotEmpty()) PowerLine(steps)
+        else {
+            Bar(sections, running, limit?.takeIf { running && it > sections.last().levelTo && it < 100 })
+            Spacer(Modifier.height(10.dp))
+            if (sections.size >= 5) {
+                val pauses = ChargeSections.pauseSeconds(sections)
+                Txt(stringResource(R.string.charge_sections, sections.size, Fmt.about(pauses, if (pauses >= 3600) 30 else 5)), size = 13, weight = FontWeight.SemiBold)
+            } else SectionList(sections, running)
+        }
+        Spacer(Modifier.height(10.dp))
+        Txt(stringResource(R.string.charge_worked_out), size = 12, color = p.dim)
+    }
+}
+
+private fun percent(v: Double) = Fmt.n(v) + "\u00a0%"
+
+@Composable
+private fun SectionList(sections: List<ChargeSections.Section>, running: Boolean) {
+    val p = P.c
+    val now = stringResource(R.string.charge_now)
+    val large = LocalDensity.current.fontScale > 1.15f
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        sections.forEachIndexed { i, s ->
+            if (i > 0) Row(verticalAlignment = Alignment.CenterVertically) {
+                Canvas(Modifier.width(8.dp).height(14.dp)) { dashes(p.muted, Offset(size.width / 2, 0f), Offset(size.width / 2, size.height)) }
+                Spacer(Modifier.width(10.dp))
+                Txt(stringResource(R.string.charge_pause, Fmt.about(s.from - sections[i - 1].to, 5)), size = 13, color = p.muted)
+            }
+            Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.CenterVertically) {
+                Canvas(Modifier.size(8.dp)) { drawCircle(p.green) }
+                Spacer(Modifier.width(10.dp))
+                val time = Fmt.time(s.from) + " – " + if (running && i == sections.lastIndex) now else Fmt.time(s.to)
+                // With one section the level stands right above.
+                val level = if (sections.size > 1) Fmt.n(s.levelFrom) + " → " + percent(s.levelTo) else null
+                if (large) Column(Modifier.weight(1f)) {
+                    Txt(time, size = 13, weight = FontWeight.SemiBold)
+                    if (level != null) Txt(level, size = 13, color = p.muted)
+                } else {
+                    Txt(time, size = 13, weight = FontWeight.SemiBold, modifier = Modifier.weight(1.1f), maxLines = 1)
+                    Txt(level.orEmpty(), size = 13, color = p.muted, modifier = Modifier.weight(1f), maxLines = 1)
+                }
+                Spacer(Modifier.width(8.dp))
+                s.kw?.let { Txt(Fmt.aboutKw(it), size = 13) }
+            }
+        }
+    }
+}
+
+private fun DrawScope.dashes(color: Color, from: Offset, to: Offset) =
+    drawLine(color, from, to, 1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(2.dp.toPx(), 2.dp.toPx())))
+
+@Composable
+private fun Bar(sections: List<ChargeSections.Section>, running: Boolean, limit: Int?) {
+    val p = P.c
+    val from = sections.first().levelFrom; val to = sections.last().levelTo
+    val measurer = rememberTextMeasurer()
+    val style = LocalTextStyle.current.merge(TextStyle(fontSize = 12.sp, letterSpacing = 0.sp))
+    val strong = style.merge(TextStyle(fontWeight = FontWeight.SemiBold))
+    val first = measurer.measure(percent(from), strong); val last = measurer.measure(percent(to), strong)
+    val zero = measurer.measure("0", style); val full = measurer.measure("100\u00a0%", style)
+    val stop = limit?.let { measurer.measure("$it\u00a0%", style) }
+    val pulse = if (running) rememberInfiniteTransition(label = "now").animateFloat(1f, 0.35f, infiniteRepeatable(tween(700), RepeatMode.Reverse), label = "now").let { { it.value } } else { { 1f } }
+    val said = Fmt.n(from) + " → " + percent(to)
+    val textHeight = with(LocalDensity.current) { first.size.height.toDp() }
+    Canvas(Modifier.fillMaxWidth().height(8.dp + 28.dp + 12.dp + textHeight).clearAndSetSemantics { contentDescription = said }) {
+        val top = 8.dp.toPx(); val h = 28.dp.toPx(); val w = size.width; val line = 2.dp.toPx()
+        val inset = 4.dp.toPx(); val half = 2.5.dp.toPx()
+        fun x(level: Double) = inset + (w - 2 * inset) * (level / 100).toFloat().coerceIn(0f, 1f)
+        fun field(a: Float, b: Float, color: Color, alpha: Float) {
+            val r = CornerRadius(5.dp.toPx())
+            drawRoundRect(color, Offset(a, top + inset), Size(b - a, h - 2 * inset), r, alpha = alpha)
+        }
+        drawRoundRect(p.border, Offset(line / 2, top + line / 2), Size(w - line, h - line), CornerRadius(9.dp.toPx()), Stroke(line))
+        if (x(from) - half > inset) field(inset, x(from) - half, p.muted, 0.22f)
+        sections.forEachIndexed { i, s ->
+            val a = x(s.levelFrom) + (if (i > 0) half else 0f)
+            val b = max(x(s.levelTo) - (if (i < sections.lastIndex) half else 0f), a + 3.dp.toPx())
+            field(a, b, p.green, 0.3f)
+            // The border lies inside the field, so that the gaps stay as wide as they are.
+            val edge = minOf(line, (b - a) / 2)
+            drawRoundRect(p.green, Offset(a + edge / 2, top + inset + edge / 2), Size(b - a - edge, h - 2 * inset - edge), CornerRadius(4.dp.toPx()), Stroke(edge))
+            if (i < sections.lastIndex) dashes(p.muted, Offset(x(s.levelTo), top - 5.dp.toPx()), Offset(x(s.levelTo), top + h + 5.dp.toPx()))
+        }
+        if (limit != null) {
+            val dash = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 4.dp.toPx()))
+            drawRoundRect(p.green, Offset(x(to), top + inset), Size(x(limit.toDouble()) - x(to), h - 2 * inset), CornerRadius(5.dp.toPx()), Stroke(1.5.dp.toPx(), pathEffect = dash), alpha = 0.5f)
+            drawLine(p.active, Offset(x(limit.toDouble()), top - 7.dp.toPx()), Offset(x(limit.toDouble()), top + h + 7.dp.toPx()), 1.5.dp.toPx(), pathEffect = dash)
+        }
+        drawCircle(p.green, 3.5.dp.toPx(), Offset(x(to), top + h / 2), alpha = pulse())
+        // Start and end always; the others only where they do not touch them.
+        val y = top + h + 12.dp.toPx(); val gap = 8.dp.toPx()
+        fun centered(t: TextLayoutResult, level: Double) = (x(level) - t.size.width / 2f).coerceIn(0f, w - t.size.width)
+        var a = centered(first, from); var b = centered(last, to)
+        val missing = a + first.size.width + gap - b
+        if (missing > 0) { a = (a - missing / 2).coerceAtLeast(0f); b = (a + first.size.width + gap).coerceAtMost(w - last.size.width); a = minOf(a, b - gap - first.size.width) }
+        drawText(first, p.text, Offset(a, y)); drawText(last, p.text, Offset(b, y))
+        var right = b + last.size.width
+        if (stop != null) {
+            val l = max(centered(stop, limit.toDouble()), right + gap)
+            if (l + stop.size.width <= w) { drawText(stop, p.active, Offset(l, y)); right = l + stop.size.width }
+        }
+        if (zero.size.width + gap <= a) drawText(zero, p.muted, Offset(0f, y))
+        if (right + gap <= w - full.size.width) drawText(full, p.muted, Offset(w - full.size.width, y))
+    }
+}
+
+/** Power over the level, each piece in the middle of its levels. */
+@Composable
+private fun PowerLine(steps: List<ChargeSections.Step>) {
+    val p = P.c
+    val measurer = rememberTextMeasurer()
+    val style = LocalTextStyle.current.merge(TextStyle(fontSize = 12.sp, letterSpacing = 0.sp))
+    val strong = style.merge(TextStyle(fontWeight = FontWeight.SemiBold))
+    val from = steps.first().levelFrom; val to = steps.last().levelTo
+    val best = steps.maxBy { it.kw }
+    val top = ChargeSections.top(best.kw)
+    val low = floor(from / 10) * 10; val high = max(ceil(to / 10) * 10, low + 10)
+    val zero = measurer.measure("0", style); val max = measurer.measure("$top\u00a0kW", style)
+    val first = measurer.measure(percent(from), strong); val last = measurer.measure(percent(to), strong)
+    val most = measurer.measure(Fmt.aboutKw(best.kw), strong)
+    val said = Fmt.n(from) + " → " + percent(to) + ", " + Fmt.aboutKw(best.kw)
+    val textHeight = with(LocalDensity.current) { first.size.height.toDp() }
+    Canvas(Modifier.fillMaxWidth().height(textHeight * 2 + 118.dp).clearAndSetSemantics { contentDescription = said }) {
+        val t = most.size.height + 8.dp.toPx(); val h = 100.dp.toPx(); val w = size.width - max.size.width - 8.dp.toPx()
+        fun x(level: Double) = 4.dp.toPx() + (w - 8.dp.toPx()) * ((level - low) / (high - low)).toFloat()
+        fun y(kw: Double) = t + h * (1 - kw / top).toFloat()
+        drawLine(p.border, Offset(0f, y(0.0)), Offset(w, y(0.0)), 1.dp.toPx())
+        drawLine(p.border, Offset(0f, y(top.toDouble())), Offset(w, y(top.toDouble())), 1.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(2.dp.toPx(), 4.dp.toPx())))
+        drawText(zero, p.muted, Offset(size.width - max.size.width, y(0.0) - zero.size.height / 2f))
+        drawText(max, p.muted, Offset(size.width - max.size.width, y(top.toDouble()) - max.size.height / 2f))
+        val points = listOf(Offset(x(from), y(steps.first().kw))) + steps.map { Offset(x((it.levelFrom + it.levelTo) / 2), y(it.kw)) } + Offset(x(to), y(steps.last().kw))
+        val path = Path().apply { points.forEachIndexed { i, o -> if (i == 0) moveTo(o.x, o.y) else lineTo(o.x, o.y) } }
+        drawPath(Path().apply { addPath(path); lineTo(x(to), y(0.0)); lineTo(x(from), y(0.0)); close() }, p.green, alpha = 0.14f)
+        drawPath(path, p.green, style = Stroke(2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+        drawCircle(p.green, 3.5.dp.toPx(), points.last())
+        drawText(most, p.text, Offset((x((best.levelFrom + best.levelTo) / 2) - most.size.width / 2f).coerceIn(0f, w - most.size.width), y(best.kw) - most.size.height - 5.dp.toPx()))
+        val a = (x(from) - first.size.width / 2f).coerceAtLeast(0f)
+        val b = (x(to) - last.size.width / 2f).coerceAtMost(size.width - last.size.width)
+        drawText(first, p.text, Offset(a, y(0.0) + 8.dp.toPx()))
+        if (b >= a + first.size.width + 8.dp.toPx()) drawText(last, p.text, Offset(b, y(0.0) + 8.dp.toPx()))
+    }
+}
