@@ -403,6 +403,8 @@ class Repository(
         if (old.startTs == new.startTs) return
         kv("samples:${old.vehicleId}:${old.startTs}")?.takeIf { it.isNotEmpty() }?.let { putKv("samples:${new.vehicleId}:${new.startTs}", it) }
         db.kv().delete("samples:${old.vehicleId}:${old.startTs}")
+        kv("charging:${old.vehicleId}:${old.startTs}")?.takeIf { it.isNotEmpty() }?.let { putKv("charging:${new.vehicleId}:${new.startTs}", it) }
+        db.kv().delete("charging:${old.vehicleId}:${old.startTs}")
     }
 
     /** Once trips are known, the time on the cable is fitted between them (see [ChargeCalc.fit]). */
@@ -1158,7 +1160,7 @@ class Repository(
                     MyPlaces.Source.HOME -> homePrice(at, now)(at)
                 }, latitude = new.latitude, longitude = new.longitude, dc = dc, chargeStartTs = at.takeIf { new.charging },
                 source = ChargeCalc.LEVEL, provisional = source == MyPlaces.Source.HOME && evccMeters()))
-            addChargeSample(at, at, new.soc)
+            addChargeSample(at, at, new.soc, new.charging)
         } else if (running != null) {
             val before = dao.lastFinished(vehicleId, running.startTs)
             if (before != null && before.endTs != null && running.startTs - before.endTs!! < 86400 &&
@@ -1172,7 +1174,7 @@ class Repository(
             // AC/DC is only known while charging; once known (or set by the user) it stays.
             val dc = running.dc ?: chargeKind(new)
             val source = MyPlaces.priceSource(dc, chargeAtHome(running))
-            if (connected && new.levelAt == new.updatedAt) addChargeSample(running.startTs, at, new.soc)
+            if (connected && new.levelAt == new.updatedAt) addChargeSample(running.startTs, at, new.soc, new.charging)
             val end = if (connected) null else maxOf(at, running.startTs)
             val points = readings(running.copy(endTs = end))
             val window = ChargeCalc.window(points)
@@ -1498,8 +1500,12 @@ class Repository(
     private fun <T> decode(type: kotlinx.serialization.DeserializationStrategy<T>, text: String): T? = runCatching { AppJson.decodeFromString(type, text) }.getOrNull()
 
     /** Battery level at each poll during a charge ("ts:soc;ts:soc…"), for the charge curve. */
-    private suspend fun addChargeSample(startTs: Long, ts: Long, soc: Double?) {
+    private suspend fun addChargeSample(startTs: Long, ts: Long, soc: Double?, charging: Boolean) {
         if (soc == null) return
+        // Whether it charged at each of them, kept with the charge because the log only knows the last days.
+        val said = socLog().filter { it.ts in startTs..ts }.associate { it.ts to it.charging } +
+            app.plumen.domain.ChargeSections.decode(kv("charging:$vehicleId:$startTs")) + (ts to charging)
+        putKv("charging:$vehicleId:$startTs", app.plumen.domain.ChargeSections.encode(said))
         val key = "samples:$vehicleId:$startTs"
         val old = kv(key).orEmpty()
         val last = old.substringAfterLast(';').substringAfter(':', "").toDoubleOrNull()
@@ -1521,9 +1527,8 @@ class Repository(
         val capacity = c.batteryKwh?.takeIf { gain >= 5 }?.let { it / gain * 100 } ?: capacityKwh
         // The energy of all sections adds up to that of the charge.
         val energy = c.kwh ?: capacity?.let { it * gain / 100 }?.takeIf { it > 0 }
-        // What the car said about charging is only known for the last days.
-        val charging = socLog(c.vehicleId).associate { it.ts to it.charging }
-        return app.plumen.domain.ChargeSections.course(ChargeCalc.curve(chargeSamples(c), capacity, c.dc), charging, c.chargeStartTs, c.chargeEndTs, energy, c.dc == true)
+        val charging = app.plumen.domain.ChargeSections.decode(kv("charging:${c.vehicleId}:${c.startTs}"))
+        return app.plumen.domain.ChargeSections.course(ChargeCalc.curve(chargeSamples(c), capacity, c.dc), charging, c.chargeStartTs, c.chargeEndTs, energy, c.dc == true, running = c.endTs == null)
     }
 
     // ---------------- my places (Home, Work, own places; kv, so they are in the backup) ----------------
