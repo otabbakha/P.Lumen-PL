@@ -9,12 +9,10 @@ adb root; sleep 4; adb wait-for-device; adb logcat -G 8M
 adb shell svc wifi disable; adb shell svc data disable; sleep 2
 run(){ adb shell am start -W -n app.plumen/.MainActivity | tail -3; for i in $(seq 30); do adb logcat -d -s SELFTEST | grep -q "DONE $1" && break; sleep 2; done; }
 echo "== FIRST: old build"; adb install -g old.apk; run 0.3.9-beta.1; sleep 3; adb shell am force-stop app.plumen
-pip install -q pillow
-for l in en de fr; do
-adb shell cmd locale set-app-locales app.plumen --locales $l; adb shell am force-stop app.plumen; adb shell am start -W -n app.plumen/.MainActivity | tail -1; sleep 6
-python3 smoke.py stats $l
-adb exec-out screencap -p > $l.png; python3 -c "
-from PIL import Image
-i=Image.open('$l.png').convert('RGB').crop((0,0,1080,1500)); i.save('$l.jpg',quality=85)"
-echo "IMG $l"; base64 -w 3000 $l.jpg | sed "s/^/B64$l /"
-done; adb logcat -d | grep -c 'FATAL EXCEPTION'
+
+for t in ClimateTile ChargeTile; do adb shell cmd statusbar add-tile app.plumen/app.plumen.quick.$t; done; sleep 2
+adb logcat -d -s SELFTEST | tail -8
+adb shell cmd statusbar expand-settings; sleep 6; python3 smoke.py open tiles
+for t in ClimateTile ChargeTile; do adb shell cmd statusbar expand-settings; sleep 3; adb shell cmd statusbar click-tile app.plumen/app.plumen.quick.$t; sleep 6; python3 smoke.py open $t; adb shell dumpsys activity services app.plumen | grep -i "ServiceRecord" ; done
+echo "crashes:"; adb logcat -d | grep -c 'FATAL EXCEPTION'; adb logcat -d | grep -iE "app.plumen|plumen" | grep -E " [EF] |Exception|NoSuch|ClassNotFound" | tail -30
+adb logcat -d | grep -A25 "FATAL EXCEPTION" | head -60

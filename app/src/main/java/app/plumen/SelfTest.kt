@@ -11,6 +11,7 @@ import app.plumen.domain.TripFile
 import app.plumen.domain.VehicleStatus
 import app.plumen.sync.StoredVehicle
 import kotlinx.serialization.builtins.ListSerializer
+import app.plumen.car.PlumenCarService
 import java.io.File
 
 /** Invented data only: the old build writes it, the new one reads it. */
@@ -21,6 +22,7 @@ object SelfTest {
         Thread.sleep(3000)
         runCatching { kotlinx.coroutines.runBlocking { if (BuildConfig.VERSION_NAME.endsWith(".1")) write(app) else read(app) } }
             .onFailure { log("FAIL " + Log.getStackTraceString(it)) }
+        runCatching { car(app) }.onFailure { log("CAR FAIL " + Log.getStackTraceString(it)) }
         log("DONE " + BuildConfig.VERSION_NAME)
     }.start()
 
@@ -68,5 +70,16 @@ object SelfTest {
         val rows = TripFile.read(csv.toByteArray(), Stats.zone, NOW)
         log("trip file: " + if (rows is TripFile.Rows) "added ${r.addTripFile("V1", rows, NOW)}, trips now ${r.db.trips().all("V1").size}, removed ${r.removeTripFile(NOW)}" else rows.toString())
         log("stats: ${Stats.consumptionAt(r.db.trips().all("V1"), 9.0, NOW)}")
+    }
+
+    /** The car service starts and answers, as when Android Auto binds to it. */
+    private fun car(app: PLumenApp) {
+        val done = java.util.concurrent.CountDownLatch(1)
+        val c = object : android.content.ServiceConnection {
+            override fun onServiceConnected(n: android.content.ComponentName, b: android.os.IBinder) { log("car bound: " + b.interfaceDescriptor); done.countDown() }
+            override fun onServiceDisconnected(n: android.content.ComponentName) = Unit
+        }
+        val i = android.content.Intent("androidx.car.app.CarAppService").setClass(app, PlumenCarService::class.java)
+        log("car bind " + app.bindService(i, c, android.content.Context.BIND_AUTO_CREATE) + " answered " + done.await(20, java.util.concurrent.TimeUnit.SECONDS))
     }
 }
