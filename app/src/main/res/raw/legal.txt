@@ -41,9 +41,10 @@ Services the app contacts:
 + Open-Meteo in the route planner (only when you turned on "Include height and weather"): for each route you plan, up to 100 points along it, rounded to about 100 m, for the height, and up to 20 points, rounded to about 1 km, for the forecast, and your IP address. Points within 1 km of the start and destination are left out. By its own account Open-Meteo may keep them in log files for up to 90 days.
 - aWATTar (only with dynamic pricing): no personal data, only the price request.
 + GitHub, on raw.githubusercontent.com (charging stations, made from OpenStreetMap data): which countries your car is in or your planned route goes through, by the files that are downloaded, and your IP address; not your car's position. The stations are kept on your phone and renewed at most once a week.
-+ GitHub (update checks): a request to the public download page. When you open all changes of a new version, its pictures come from raw.githubusercontent.com, which sees your IP address and which pictures are loaded.
++ GitHub (update checks, only in the version from GitHub, not in the one from Google Play): a request to the public download page. When you open all changes of a new version, its pictures come from raw.githubusercontent.com, which sees your IP address and which pictures are loaded.
+- evcc (only when you entered its address): your own evcc at home, which P.Lumen only reads from. This connection stays in your home network when evcc runs there, and is encrypted only when the address starts with https.
 - Wikimedia Commons (only when you search a logo): the brand name.
-- Ko-fi (only when you tap Support): opens Ko-fi in your browser.
+- Ko-fi (only in the version from GitHub, and only when you tap Support): opens Ko-fi in your browser.
 
 Every request also reveals your device's IP address to that service, as with any internet connection. Each service handles data under its own privacy policy.
 
