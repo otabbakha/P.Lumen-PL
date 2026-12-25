@@ -86,22 +86,25 @@ class TmpShotTest {
     }
     @Composable private fun with(s: AppSettings, c: @Composable (AppSettings, ((AppSettings) -> AppSettings) -> Unit) -> Unit) { var now by remember { mutableStateOf(s) }; c(now) { now = it(now) } }
     private val vm by lazy { app.plumen.ui.MainViewModel(org.robolectric.RuntimeEnvironment.getApplication()).also { v -> v.update { it.copy(setupDone = true, termsAccepted = 11, evccOn = false) } } }
+    private val ex = app.plumen.domain.LevelUse.Example(80.0, 62.0, 5.0, 8.3)
+    private val day = java.time.LocalDate.of(2026, 12, 20)
     private fun page(name: String, m: ThemeMode) = shot(name, m) {
-        val c = app.plumen.domain.Capacity(38.3, 8)
-        Column(Modifier.padding(16.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(14.dp)) {
-            listOf(0.0 to c, 0.0 to null, 45.5 to c).forEach { (own, cap) ->
-                SheetCard { row { CapacityRow(own, cap) {} }; row { SheetLine(stringResource(R.string.battery_12v), Fmt.pct(85.0), icon = Ic.battery12v) } }
-                Card(padding = 14.dp) { Txt(stringResource(R.string.usable_capacity), size = 20); CapacityInfo(own, cap) {} }
-            }
-            ResultLine(false, stringResource(R.string.sms_failed, stringResource(R.string.sms_no_remote, "Peugeot")))
-            SheetNote(stringResource(R.string.battery_charges_note, chargesText(8), Fmt.aboutKwh(38.3)))
+        Column(Modifier.padding(12.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp)) {
+            LevelNotice(ex, true, {}) {}
+            Card(padding = 14.dp) { LevelPicture(ex) { 0.7f } }
+            Card(padding = 14.dp) { LevelPicture(app.plumen.domain.LevelUse.Example(100.0, 94.0, 1.2, 2.6)) { 2.8f } }
+            Card(padding = 14.dp) { LevelPicture(app.plumen.domain.LevelUse.Example(12.0, 4.0, 1.2, 3.6)) { 1.95f } }
+            LevelLearning(2)
+            Card(padding = 14.dp) { Txt(stringResource(R.string.level_how_title), size = 20); LevelHow(42.6, 2) {} }
+            val st = app.plumen.domain.PeriodStats(540.0, 41, 100.0, 0.0, 19.1, null, 127.7, 5.0, 10.0, 0.0, emptyMap(), kwhEstimated = true)
+            MonthCard(java.time.YearMonth.from(day), listOf(app.plumen.domain.TripGroup(listOf(app.plumen.db.Trip(vehicleId = "x", startTs = 1_797_760_000, endTs = 1_797_761_000, distanceKm = 5.0)))), st, day, false, onToggle = {}) {}
         }
     }
-    @Test @Config(application = app.plumen.PLumenApp::class, sdk = [34], qualifiers = "en-w390dp-h1500dp-xhdpi") fun all() {
+    @Test @Config(application = app.plumen.PLumenApp::class, sdk = [34], qualifiers = "en-w390dp-h1900dp-xhdpi") fun all() {
         try {
             page("en", ThemeMode.DARK)
-            org.robolectric.RuntimeEnvironment.setQualifiers("de-w360dp-h1500dp-xhdpi"); page("de", ThemeMode.LIGHT)
-            org.robolectric.RuntimeEnvironment.setQualifiers("fr-w360dp-h1500dp-xhdpi"); page("fr", ThemeMode.DARK)
+            org.robolectric.RuntimeEnvironment.setQualifiers("de-w360dp-h1900dp-xhdpi"); page("de", ThemeMode.LIGHT)
+            org.robolectric.RuntimeEnvironment.setQualifiers("fr-w360dp-h1900dp-xhdpi"); page("fr", ThemeMode.DARK)
             org.robolectric.RuntimeEnvironment.setFontScale(1.6f); page("frbig", ThemeMode.DARK)
         } catch (e: Throwable) { val w = java.io.StringWriter(); e.printStackTrace(java.io.PrintWriter(w)); println(w); all += "ERR|" + w.toString().take(1500).replace("\n", " ~ ") }
         done("all")

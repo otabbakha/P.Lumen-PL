@@ -396,7 +396,7 @@ internal fun CapacitySheet(own: Double, capacity: Capacity?, onDismiss: () -> Un
 internal fun CapacityInfo(own: Double, capacity: Capacity?, onDismiss: () -> Unit) {
     val p = P.c
     Column {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
+        Column(Modifier.fillMaxWidth()) {
             capacityText(own, capacity)?.let {
                 FitTxt(it, size = 34, weight = FontWeight.SemiBold, at = Alignment.CenterStart, modifier = Modifier.fillMaxWidth())
                 Spacer(Modifier.height(8.dp))

@@ -46,8 +46,9 @@ internal fun RecalcSheet(r: RecalcUi, vm: MainViewModel) {
     val costs = remember(r.plan, charges, settings) {
         r.plan.months.associate { m -> m.month to (cost(m.changes.map { it.before }) to cost(m.changes.map { it.after })) }
     }
-    Sheet(stringResource(R.string.recalc_title), { vm.closeRecalc() }) {
-        Txt(stringResource(R.string.recalc_explain, Fmt.kwh(r.plan.nominalKwh), Fmt.kwh(r.plan.usableKwh)), size = 13, color = p.muted, modifier = Modifier.padding(horizontal = 4.dp))
+    val level = r.plan.byLevel
+    Sheet(stringResource(if (level) R.string.recalc_level_title else R.string.recalc_title), { vm.closeRecalc() }) {
+        Txt(if (level) stringResource(R.string.recalc_level_explain, Fmt.aboutKwh(r.plan.usableKwh)) else stringResource(R.string.recalc_explain, Fmt.kwh(r.plan.nominalKwh), Fmt.aboutKwh(r.plan.usableKwh)), size = 13, color = p.muted, modifier = Modifier.padding(horizontal = 4.dp))
         Spacer(Modifier.height(12.dp))
         SheetCard {
             r.plan.months.forEach { m ->
@@ -63,7 +64,7 @@ internal fun RecalcSheet(r: RecalcUi, vm: MainViewModel) {
                             val name = if (m.month.year == LocalDate.now().year) Fmt.monthName(m.month.monthValue) else Fmt.month(m.month.year, m.month.monthValue)
                             Txt(name + " · " + tripsText(m.changes.size), size = 14)
                             Spacer(Modifier.height(3.dp))
-                            Txt(change(rough(m, m.per100Before), rough(m, m.per100After), Units.distance.use), size = 13, color = p.muted)
+                            Txt(change(rough(m, m.per100Before), if (level) Fmt.approx(true, Fmt.use(m.per100After)) else rough(m, m.per100After), Units.distance.use), size = 13, color = p.muted)
                             val (before, after) = costs.getValue(m.month)
                             Txt(changeMoney(before, after), size = 13, color = p.muted)
                         }
@@ -99,7 +100,7 @@ internal fun RecalcSheet(r: RecalcUi, vm: MainViewModel) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             PButton(stringResource(R.string.cancel), Modifier.weight(1f), enabled = !r.busy) { vm.closeRecalc() }
             val any = r.chosen.isNotEmpty()
-            PButton(stringResource(R.string.match_apply), Modifier.weight(1f), selected = any, enabled = any && !r.busy, busy = r.busy) { vm.confirmRecalc() }
+            PButton(stringResource(if (level) R.string.recalc_level_go else R.string.match_apply), Modifier.weight(1f), selected = any, enabled = any && !r.busy, busy = r.busy) { vm.confirmRecalc() }
         }
     }
 }

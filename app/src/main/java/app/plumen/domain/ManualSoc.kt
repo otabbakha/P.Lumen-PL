@@ -29,7 +29,7 @@ object ManualSoc {
     /** Hands the levels back to the app: what was typed in and calculated from it is removed, measured energy stays. */
     fun clear(trips: List<Trip>): List<Trip> = trips.map { t ->
         if (t.socEntry == null) t
-        else t.copy(startSoc = null, endSoc = null, socEntry = null, kwh = t.kwh.takeIf { measured(t) }, kwhEstimated = false, packKwh = null)
+        else t.copy(startSoc = null, endSoc = null, socEntry = null, kwh = t.kwh.takeIf { measured(t) }, kwhEstimated = false, packKwh = t.packKwh.takeIf { t.byLevel })
     }
 
     /**
@@ -45,6 +45,11 @@ object ManualSoc {
             val total = kwh(start, end, capacityKwh) ?: return@flatMap emptyList()
             share(trips, total).filterIndexed { i, t -> t != trips[i] }
         }
+
+    /** The same with the size each entry was worked out with: the saved one ([Trip.packKwh]), otherwise [sizeAt] the start of the entry. */
+    fun reshare(all: List<Trip>, sizeAt: (Long) -> Double?): List<Trip> =
+        all.filter { it.socEntry != null }.groupBy { it.vehicleId to it.socEntry }.values
+            .flatMap { g -> reshare(g, g.firstNotNullOfOrNull { it.packKwh } ?: sizeAt(g.first().socEntry!!)) }
 
     /** The [trips] of one entry with their energy worked out for [capacityKwh]; empty when the levels do not allow it. */
     fun recalculate(trips: List<Trip>, capacityKwh: Double): List<Trip> {
