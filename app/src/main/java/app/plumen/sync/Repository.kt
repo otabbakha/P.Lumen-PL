@@ -286,10 +286,14 @@ class Repository(
 
     private val _since = MutableStateFlow(0L)
 
+    private val _levelUse = MutableStateFlow(LevelUse.State())
+    /** Whether new trips are worked out from the battery level, because the car reports too little energy for them. */
+    val levelUse: StateFlow<LevelUse.State> = _levelUse.asStateFlow()
+
     /** How the energy of older trips compares with that of newer ones. With a size the user typed in, or none measured, all have the same. */
-    val tripEnergy: Flow<app.plumen.domain.TripEnergy> = kotlinx.coroutines.flow.combine(_since, kotlinx.coroutines.flow.combine(_capacity, _usable) { c, u -> c?.kwh ?: u?.kwh }, settings.state, _status) { since, usable, st, s ->
-        if (st.demo || st.batteryKwh > 0 || usable == null) app.plumen.domain.TripEnergy(st.batteryKwh.takeIf { it > 0 } ?: s?.energyCapacityKwh, 0)
-        else app.plumen.domain.TripEnergy(usable, since)
+    val tripEnergy: Flow<app.plumen.domain.TripEnergy> = kotlinx.coroutines.flow.combine(_since, kotlinx.coroutines.flow.combine(_capacity, _usable) { c, u -> c?.kwh ?: u?.kwh }, settings.state, _status, _levelUse) { since, usable, st, s, level ->
+        if (st.demo || st.batteryKwh > 0 || usable == null) app.plumen.domain.TripEnergy(st.batteryKwh.takeIf { it > 0 } ?: s?.energyCapacityKwh, 0, level.on)
+        else app.plumen.domain.TripEnergy(usable, since, level.on)
     }
 
     /** The range everywhere outside the vehicle page, with the same number as there: from the own consumption, without one what the car shows. */
@@ -785,22 +789,20 @@ class Repository(
         updateTrips(changed)
     }
 
-    private val _levelUse = MutableStateFlow(LevelUse.State())
-    /** Whether new trips are worked out from the battery level, because the car reports too little energy for them. */
-    val levelUse: StateFlow<LevelUse.State> = _levelUse.asStateFlow()
-
     /** Decides for the selected car whether its trips use the battery level, and does so for the new ones. */
     private suspend fun updateLevelUse() {
         val id = vehicleId; val s = _status.value
-        // With a correction chosen by hand the reported energy is what the user wants to see.
-        if (demo || id.isEmpty() || s?.powertrain != app.plumen.domain.Powertrain.ELECTRIC || settings.value.kwhCorrection != app.plumen.data.KwhCorrection.AUTOMATIC) {
+        val key = "${LevelUse.SINCE}:$id"
+        if (demo || id.isEmpty() || s?.powertrain != app.plumen.domain.Powertrain.ELECTRIC) { _levelUse.value = LevelUse.State(); return }
+        // With a correction chosen by hand the reported energy is what the user wants to see. Back on automatic it starts anew, for the trips from then on.
+        if (settings.value.kwhCorrection != app.plumen.data.KwhCorrection.AUTOMATIC) {
+            if (!kv(key).isNullOrEmpty()) putKv(key, "")
             _levelUse.value = LevelUse.State(); return
         }
-        val key = "${LevelUse.SINCE}:$id"
         val before = kv(key)?.toLongOrNull()
         val trips = db.trips().all(id)
         val factor = tripFactor(); val size = capacityKwh
-        val check = LevelUse.check(trips, factor, size, learned = settings.value.batteryKwh > 0 || _capacity.value != null)
+        val check = LevelUse.check(trips, factor, size, learned = settings.value.batteryKwh <= 0 && _capacity.value != null, typed = settings.value.batteryKwh > 0)
         val since = if (LevelUse.use(before != null, check)) before ?: nowSec() else null
         if (since != before) putKv(key, since?.toString().orEmpty())
         updateTrips(LevelUse.update(trips, since, size))

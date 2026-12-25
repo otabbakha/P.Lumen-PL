@@ -72,9 +72,15 @@ internal fun LevelNotice(example: LevelUse.Example?, active: Boolean, older: (()
             if (older != null) PButton(stringResource(R.string.level_older), m, compact = true, onClick = older)
             PButton(stringResource(R.string.ok), m, compact = true, main = true, onClick = onClose)
         }
-        // Side by side the words would be cut with a large font.
-        if (LocalDensity.current.fontScale > 1.3f) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { buttons(Modifier.fillMaxWidth()) }
-        else Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { buttons(Modifier.weight(1f)) }
+        val measurer = rememberTextMeasurer()
+        val style = LocalTextStyle.current.merge(TextStyle(fontSize = 13.sp, letterSpacing = 0.sp, fontWeight = FontWeight.SemiBold))
+        val words = stringResource(R.string.level_older)
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            // Below each other when the words would be cut side by side.
+            val wide = with(LocalDensity.current) { measurer.measure(words, style, softWrap = false, maxLines = 1).size.width.toDp() } + 18.dp
+            if (older != null && wide > (maxWidth - 8.dp) / 2) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { buttons(Modifier.fillMaxWidth()) }
+            else Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { buttons(Modifier.weight(1f)) }
+        }
     }
 }
 
