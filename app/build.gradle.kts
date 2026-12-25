@@ -87,6 +87,11 @@ android {
     }
 }
 
+// A failed test shows where and why in the log, not only the line of the test.
+tasks.withType<Test>().configureEach {
+    testLogging { exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }
+}
+
 ksp {
     arg("room.schemaLocation", "$projectDir/schemas")
 }
