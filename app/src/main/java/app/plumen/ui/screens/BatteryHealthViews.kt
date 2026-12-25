@@ -389,9 +389,13 @@ private fun capacityText(own: Double, capacity: Capacity?): String? =
 
 /** Where the usable capacity comes from, or what is missing for it. */
 @Composable
-internal fun CapacitySheet(own: Double, capacity: Capacity?, onDismiss: () -> Unit) {
+internal fun CapacitySheet(own: Double, capacity: Capacity?, onDismiss: () -> Unit) =
+    Sheet(stringResource(R.string.usable_capacity), onDismiss) { CapacityInfo(own, capacity, onDismiss) }
+
+@Composable
+internal fun CapacityInfo(own: Double, capacity: Capacity?, onDismiss: () -> Unit) {
     val p = P.c
-    Sheet(stringResource(R.string.usable_capacity), onDismiss) {
+    Column {
         Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
             capacityText(own, capacity)?.let {
                 FitTxt(it, size = 34, weight = FontWeight.SemiBold, at = Alignment.CenterStart, modifier = Modifier.fillMaxWidth())
