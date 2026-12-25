@@ -14,8 +14,13 @@ def part(t):
 def tab(t): return tap(t,last=True)
 def start(): sh('am','start','-W','-n','app.plumen/.MainActivity'); time.sleep(8)
 part('Just look around'); time.sleep(4)
-def step(name,expect):
-    if not part(name): return
-    time.sleep(9); n=[t for t,_ in nodes()]; print('-- tapped',name,'| expect',expect,'|',expect in n,'| lock:',[t for t in n if t.startswith(('Locked','Unlocked'))][:1],'|',n[1]); pic('s_'+expect.replace(' ','_')+str(len(n)))
-for a,b in [('Charge','Charging'),('Charging','Charge'),('Locked','Unlocked'),('Charge','Charging'),('Charging','Charge'),('Unlocked','Locked'),('Climate','Climate on'),('Climate on','Climate')]: step(a,b)
-show('end')
+def button(name):
+    # The round button carries its name twice, icon and words, right below each other; the state above and the row below only once.
+    hit=[b for t,b in nodes() if t==name]
+    for i in range(len(hit)-1):
+        if abs((hit[i][0]+hit[i][2])-(hit[i+1][0]+hit[i+1][2]))<60 and hit[i+1][1]-hit[i][1]<260:
+            b=hit[i]; sh('input','tap',str((b[0]+b[2])//2),str((b[1]+b[3])//2)); return True
+    print('!! no button',name,hit); return False
+for a,b in [('Charge','Charging'),('Charging','Charge'),('Locked','Unlocked'),('Charge','Charging'),('Charging','Charge'),('Unlocked','Locked')]:
+    ok=button(a); time.sleep(6); n=[t for t,_ in nodes()]; print('-- tapped',a,ok,'| expect',b,'|',n.count(b)>=2,'| lock:',[t for t in n if t in('Locked','Unlocked')][:1],'|',n[1])
+pic('end2')
