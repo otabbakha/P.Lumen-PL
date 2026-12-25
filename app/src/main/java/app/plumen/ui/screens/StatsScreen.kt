@@ -707,7 +707,7 @@ private enum class TempSpan { MONTH, YEAR, ALL }
 
 /** Average consumption per outside-temperature band (trips of 5 km and more). */
 @Composable
-private fun TemperatureChart(groups: List<app.plumen.domain.TripGroup>, fuel: Boolean, today: LocalDate) {
+internal fun TemperatureChart(groups: List<app.plumen.domain.TripGroup>, fuel: Boolean, today: LocalDate) {
     val p = P.c
     var span by rememberSaveable { mutableStateOf(TempSpan.MONTH) }
     Segmented(
@@ -727,18 +727,22 @@ private fun TemperatureChart(groups: List<app.plumen.domain.TripGroup>, fuel: Bo
     // At most one band is open; another period closes it.
     var open by remember(span) { mutableStateOf<Int?>(null) }
     Stats.tempBands.forEachIndexed { i, (label, _) ->
-        TemperatureRow("$label °C", values[i], values[i]?.let { shown(it.per100) }, max, best == i, open == i) { open = if (open == i) null else i }
+        TemperatureRow("$label °C", values[i], values[i]?.takeIf { !it.thin }?.let { shown(it.per100) }, max, best == i, open == i) { open = if (open == i) null else i }
     }
     Spacer(Modifier.height(8.dp))
+    if (Stats.noAverageYet(values)) Txt(
+        stringResource(R.string.by_temperature_few, Stats.ENOUGH_TRIPS, Fmt.km(Stats.ENOUGH_KM)),
+        size = 12, color = p.muted, modifier = Modifier.padding(bottom = 6.dp),
+    )
     Txt(stringResource(R.string.by_temperature_hint, if (fuel) "L/100 km" else Units.distance.useLong, Fmt.km(5.0)), size = 11, color = p.dim)
 }
 
-/** One temperature band; [value] is the average as shown, the [best] band is green. The bar glides to a new value; opened, it grows, calibrates once and tells which trips it rests on. */
+/** One temperature band; [value] is the average as shown, null with too few trips for one; the [best] band is green. The bar glides to a new value; opened, it grows, calibrates once and tells which trips it rests on. */
 @Composable
 private fun TemperatureRow(label: String, use: Stats.TempUse?, value: Double?, max: Double, best: Boolean, open: Boolean, onClick: () -> Unit) {
     val p = P.c
     val still = app.plumen.ui.rememberAnimationsOff()
-    val target = if (use == null || value == null) 0f else ((value / max).toFloat().coerceIn(0.04f, 1f) * BAR_ROOM)
+    val target = if (value == null) 0f else ((value / max).toFloat().coerceIn(0.04f, 1f) * BAR_ROOM)
     val length = remember { Animatable(target) }
     var calibrated by remember(open) { mutableStateOf(false) }
     LaunchedEffect(target, open, still) {
@@ -755,7 +759,7 @@ private fun TemperatureRow(label: String, use: Stats.TempUse?, value: Double?, m
         } else length.animateTo(target, tween(400, easing = FastOutSlowInEasing))
     }
     val thick by animateDpAsState(if (open) 12.dp else 6.dp, tween(250), label = "thick")
-    val color by animateColorAsState(if (use?.thin == true) p.dim else if (best) p.green else p.active, tween(400), label = "bar")
+    val color by animateColorAsState(if (best) p.green else p.active, tween(400), label = "bar")
     Column(
         Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(10.dp)).clickable(enabled = use != null, role = androidx.compose.ui.semantics.Role.Button, onClick = onClick),
         verticalArrangement = Arrangement.Center,
@@ -767,13 +771,13 @@ private fun TemperatureRow(label: String, use: Stats.TempUse?, value: Double?, m
                 val w = size.width * length.value.coerceIn(0f, 1f - 7.dp.toPx() / size.width)
                 if (w > 0f) drawRoundRect(color, Offset(0f, (size.height - h) / 2), Size(w, h), CornerRadius(minOf(h, w) / 2))
                 // The end mark; a band without a value has none.
-                if (use != null) {
+                if (value != null) {
                     val m = h + 8.dp.toPx()
                     drawRoundRect(color, Offset(w + 3.dp.toPx(), (size.height - m) / 2), Size(4.dp.toPx(), m), CornerRadius(2.dp.toPx()))
                 }
             }
             Txt(
-                use?.let { (if (it.thin) "≈ " else "") + Fmt.n(value, 1) } ?: "–", size = 13, color = if (use == null) p.dim else if (use.thin) p.muted else p.text,
+                Fmt.n(value, 1), size = 13, color = if (value == null) p.dim else p.text,
                 weight = FontWeight.SemiBold, maxLines = 1, align = androidx.compose.ui.text.style.TextAlign.End, modifier = Modifier.width(54.dp),
             )
         }

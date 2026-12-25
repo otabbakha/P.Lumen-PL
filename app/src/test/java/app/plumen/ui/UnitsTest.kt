@@ -35,6 +35,13 @@ class UnitsTest {
 
     private fun uk() = Units.set(DistanceUnit.MILES, Currency.GBP)
 
+    @Test fun chargingPowerHasADecimalOnlyWhenSmall() {
+        fun kw(v: Double) = Fmt.aboutKw(v).replace('\u00a0', ' ')
+        assertEquals("≈ 2.8 kW", kw(2.84)); assertEquals("≈ 19.9 kW", kw(19.94)); assertEquals("≈ 20 kW", kw(19.96)); assertEquals("≈ 85 kW", kw(85.2))
+        Locale.setDefault(Locale.GERMANY); assertEquals("≈ 2,8 kW", kw(2.84))
+        Locale.setDefault(Locale.FRANCE); assertEquals("≈ 2,8 kW", kw(2.84))
+    }
+
     @Test fun kilometresAndEurosStayAsTheyWere() {
         assertEquals("19,870 km", Fmt.km(19870.0))
         assertEquals("60 km/h", Fmt.speed(60.0))

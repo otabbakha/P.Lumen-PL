@@ -460,6 +460,7 @@ S = {
 "start_time": ("Start time", "Startzeit"),
 "by_temperature": ("Consumption by temperature", "Verbrauch nach Temperatur"),
 "temp_too_few": ("too few for an average", "zu wenige Fahrten für einen Schnitt"),
+"by_temperature_few": ("Not enough trips in this period yet. A value needs at least %1$d trips and %2$s.", "In diesem Zeitraum gibt es noch zu wenige Fahrten. Ein Wert braucht mindestens %1$d Fahrten und %2$s."),
 "by_temperature_hint": ('Average %1$s by outside temperature (°C), trips of %2$s or more.', 'Ø %1$s nach Außentemperatur (°C), nur Fahrten ab %2$s.'),
 "all_time": ("All", "Gesamt"),
 # build 4: prices, statistics, since last charge

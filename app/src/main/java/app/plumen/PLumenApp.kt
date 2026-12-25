@@ -31,7 +31,6 @@ class PLumenApp : Application(), coil.ImageLoaderFactory {
     override fun onCreate() {
         super.onCreate()
         app.plumen.core.AppLog.init(this)
-        app.plumen.core.CrashLog.install(this)
         val settings = Settings(this)
         store = SecureStore(this)
         val auth = StellantisAuth(settings, store)
@@ -39,9 +38,6 @@ class PLumenApp : Application(), coil.ImageLoaderFactory {
         val remote = RemoteControl(auth, api, store, Http.client)
         repository = Repository(this, settings, store, AppDatabase.create(this), auth, api, remote)
         Notifier.createChannels(this)
-        Scheduler.schedulePolling(this)
-        Scheduler.scheduleUpdates(this, settings.value.autoUpdate && !BuildConfig.PLAY)
-        Scheduler.scheduleBackup(this, backup.auto)
         appScope.launch { runCatching { app.plumen.ui.screens.RouteStore(this@PLumenApp).expire(System.currentTimeMillis()) }; repository.load() }
     }
 }
