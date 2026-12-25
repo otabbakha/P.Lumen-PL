@@ -68,6 +68,6 @@ object SelfTest {
         val csv = "Date;Départ;Arrivée;Trajet (km);Compteur (km)\n2026-06-05;13:05;13:20;7;107\n2026-06-15;13:05;13:20;8;115\n"
         val rows = TripFile.read(csv.toByteArray(), Stats.zone, NOW)
         log("trip file: " + if (rows is TripFile.Rows) "added ${r.addTripFile("V1", rows, NOW)}, trips now ${r.db.trips().all("V1").size}, removed ${r.removeTripFile(NOW)}" else rows.toString())
-        log("stats: ${Stats.consumptionFrom(r.db.trips().all("V1"), 9.0, NOW)}")
+        log("stats: ${Stats.consumptionAt(r.db.trips().all("V1"), 9.0, NOW)}")
     }
 }
