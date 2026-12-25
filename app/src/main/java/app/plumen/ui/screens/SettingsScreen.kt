@@ -983,7 +983,7 @@ private fun AdvancedPage(vm: MainViewModel, open: (SettingsPage) -> Unit) {
         val again = remember(trips, energy, status) { app.plumen.domain.TripRecalc.plan(trips, energy, vm.repo.nominalKwh) }
         if (again != null) {
             Divider()
-            ListRow(Ic.trips, stringResource(R.string.recalc_title), sub = stringResource(R.string.recalc_sub, Fmt.kwh(again.usableKwh))) { vm.startRecalc() }
+            ListRow(Ic.trips, stringResource(R.string.recalc_title), sub = stringResource(R.string.recalc_sub, Fmt.aboutKwh(again.usableKwh))) { vm.startRecalc() }
         }
     }
     val recalculated by vm.recalculated.collectAsStateWithLifecycle()

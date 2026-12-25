@@ -46,6 +46,11 @@ object ManualSoc {
             share(trips, total).filterIndexed { i, t -> t != trips[i] }
         }
 
+    /** The same with the size each entry was worked out with: the saved one ([Trip.packKwh]), otherwise [sizeAt] the start of the entry. */
+    fun reshare(all: List<Trip>, sizeAt: (Long) -> Double?): List<Trip> =
+        all.filter { it.socEntry != null }.groupBy { it.vehicleId to it.socEntry }.values
+            .flatMap { g -> reshare(g, g.firstNotNullOfOrNull { it.packKwh } ?: sizeAt(g.first().socEntry!!)) }
+
     /** The [trips] of one entry with their energy worked out for [capacityKwh]; empty when the levels do not allow it. */
     fun recalculate(trips: List<Trip>, capacityKwh: Double): List<Trip> {
         val sorted = trips.sortedBy { it.startTs }
