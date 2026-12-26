@@ -184,8 +184,9 @@ fun VehicleScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.
         val lookup by vm.repo.carLookup.collectAsStateWithLifecycle()
         val noCar = if (settings.demo || login != LoginState.OK || s != null || vehicles.isNotEmpty()) null else app.plumen.domain.CarLookup.problem(lookup, refreshing)
         VehicleHeader(
-            logo = settings.logoPath.takeIf { it.isNotEmpty() }?.let { File(it.substringBefore("?")) },
-            brand = vm.repo.auth.brand.label,
+            // The demo is nobody's car: no brand above it, also when a logo is kept from a real account.
+            logo = settings.logoPath.takeIf { it.isNotEmpty() && !settings.demo }?.let { File(it.substringBefore("?")) },
+            brand = if (settings.demo) "" else vm.repo.auth.brand.label,
             name = vehicle?.label ?: stringResource(R.string.app_name),
             state = if (offline) stringResource(R.string.offline_since, (s?.fetchedAt ?: s?.updatedAt)?.let { Fmt.time(it) } ?: "–")
                 else if (noCar != null) ""
@@ -577,7 +578,7 @@ internal fun VehicleHeader(
             Spacer(Modifier.width(10.dp))
         }
         Column(Modifier.weight(1f).then(if (onVehicles != null) Modifier.clickable(onClick = onVehicles) else Modifier)) {
-            if (logo == null) Txt(brand.uppercase(), size = 11, color = p.dim, weight = FontWeight.SemiBold, letter = 2f, maxLines = 1)
+            if (logo == null && brand.isNotEmpty()) Txt(brand.uppercase(), size = 11, color = p.dim, weight = FontWeight.SemiBold, letter = 2f, maxLines = 1)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Txt(name, size = 26, weight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.weight(1f, fill = false))
                 if (onVehicles != null) {

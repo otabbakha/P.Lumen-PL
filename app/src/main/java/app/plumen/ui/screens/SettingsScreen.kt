@@ -306,7 +306,7 @@ private fun SettingsMenu(vm: MainViewModel, active: Boolean, navigate: (Settings
         Card(padding = 8.dp) {
             ListRow(Ic.nav, stringResource(R.string.set_map), sub = stringResource(R.string.set_map_sub), value = navAppName(ctx, s.navApp)) { navigate(SettingsPage.MAP) }
             Divider()
-            ListRow(Ic.car, stringResource(R.string.set_android_auto), sub = stringResource(R.string.aa_sub)) { navigate(SettingsPage.ANDROID_AUTO) }
+            ListRow(Ic.car, stringResource(R.string.set_android_auto), sub = stringResource(R.string.aa_chargers_section)) { navigate(SettingsPage.ANDROID_AUTO) }
         }
     }
     Part(stringResource(R.string.set_group_app)) {
@@ -1154,15 +1154,6 @@ private fun AndroidAutoPage(vm: MainViewModel, open: (SettingsPage) -> Unit) {
     val all = stringResource(R.string.aa_all)
     fun power(kw: Int) = if (kw == 0) all else "$kw kW"
     val plugs = listOf(PlugFilter.ANY to stringResource(R.string.aa_plug_any), PlugFilter.CCS to "CCS", PlugFilter.TYPE2 to stringResource(R.string.plug_type2))
-    Part(stringResource(R.string.set_remote)) {
-        Card(padding = 8.dp) {
-            ToggleRow(stringResource(R.string.aa_remote_on), stringResource(R.string.aa_remote_on_sub), s.aaRemote) { v -> vm.update { it.copy(aaRemote = v) } }
-            if (s.aaRemote) {
-                Divider()
-                ToggleRow(stringResource(R.string.aa_confirm), stringResource(R.string.aa_confirm_sub), s.aaConfirm) { v -> vm.update { it.copy(aaConfirm = v) } }
-            }
-        }
-    }
     Part(stringResource(R.string.aa_chargers_section)) {
         Card(padding = 8.dp) {
             ListRow(Ic.locate, stringResource(R.string.aa_radius), sub = Fmt.km(s.aaRadiusKm.toDouble())) { sheet = AutoSheet.RADIUS }
