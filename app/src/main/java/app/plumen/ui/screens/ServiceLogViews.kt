@@ -40,10 +40,13 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -318,11 +321,11 @@ private fun DetailsLine(open: Boolean, onClick: () -> Unit) {
 
 /** Framed line with its name on the left and the value on the right. */
 @Composable
-private fun EntryLine(label: String, icon: ImageVector? = null, active: Boolean = false, onClick: () -> Unit, value: @Composable () -> Unit) {
+private fun EntryLine(label: String, icon: ImageVector? = null, active: Boolean = false, modifier: Modifier = Modifier, onClick: () -> Unit, value: @Composable () -> Unit) {
     val p = P.c
     val shape = RoundedCornerShape(14.dp)
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(shape).border(1.5.dp, if (active) p.active else p.border, shape).clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 10.dp),
+        modifier.fillMaxWidth().heightIn(min = 48.dp).clip(shape).border(1.5.dp, if (active) p.active else p.border, shape).clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (icon != null) { Icon(icon, null, tint = p.muted, modifier = Modifier.size(20.dp)); Spacer(Modifier.width(12.dp)) }
@@ -341,12 +344,15 @@ private fun EntryField(
     val p = P.c
     val focus = remember { FocusRequester() }
     var typing by remember { mutableStateOf(false) }
-    EntryLine(label, icon, typing, onClick = { focus.requestFocus() }) {
+    // Only after a touch: an opening sheet would give the focus to its first field, and the keyboard would cover the choices.
+    var touched by remember { mutableStateOf(false) }
+    val touch = Modifier.pointerInput(Unit) { awaitPointerEventScope { while (true) { awaitPointerEvent(PointerEventPass.Initial); touched = true } } }
+    EntryLine(label, icon, typing, touch, onClick = { touched = true; focus.requestFocus() }) {
         val covered = shown != null && !typing
         Row(verticalAlignment = Alignment.CenterVertically) {
             BasicTextField(
                 value, onChange,
-                Modifier.weight(1f).focusRequester(focus).onFocusChanged { typing = it.isFocused }.alpha(if (covered) 0f else 1f).semantics { contentDescription = label },
+                Modifier.weight(1f).focusProperties { canFocus = touched }.focusRequester(focus).onFocusChanged { typing = it.isFocused }.alpha(if (covered) 0f else 1f).semantics { contentDescription = label },
                 textStyle = TextStyle(color = p.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.End),
                 keyboardOptions = KeyboardOptions(keyboardType = keyboard, capitalization = if (keyboard == KeyboardType.Text) KeyboardCapitalization.Sentences else KeyboardCapitalization.None),
                 singleLine = lines == 1, maxLines = lines, cursorBrush = SolidColor(p.active),

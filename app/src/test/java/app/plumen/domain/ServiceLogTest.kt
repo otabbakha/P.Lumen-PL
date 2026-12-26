@@ -86,6 +86,9 @@ class ServiceLogTest {
         assertNull(ServiceReset.open(seen, emptyList()))
         val sure = step(seen, high, 24_990.0 to 365.0)!!
         assertEquals(ServiceReset.Found("2026-03-20", 20_000.0, confirmed = true), ServiceReset.open(sure, emptyList()))
+        // An answer without values neither confirms nor ends it.
+        assertEquals(seen, step(seen, high, null to null))
+        assertNull(step(null, low, null to null))
         // It fell back: a wrong reading.
         assertNull(step(seen, high, low))
         // Stays, also after more readings, until it is answered.

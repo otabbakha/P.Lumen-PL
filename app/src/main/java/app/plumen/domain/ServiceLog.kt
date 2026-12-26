@@ -132,6 +132,8 @@ object ServiceReset {
 
     /** [before] after a new reading: a jump counts once the next reading does not fall back again. */
     fun next(before: Found?, oldKm: Double?, oldDays: Double?, newKm: Double?, newDays: Double?, today: LocalDate, odometer: Double?): Found? = when {
+        // An answer without values says nothing.
+        newKm == null && newDays == null -> before
         jumped(oldKm, oldDays, newKm, newDays) -> Found(today.toString(), odometer)
         before == null || before.confirmed || before.answered -> before
         jumped(newKm, newDays, oldKm, oldDays) -> null

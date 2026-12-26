@@ -1595,7 +1595,7 @@ class Repository(
                 val due = e.due ?: continue
                 val what = ServiceLog.open(e, all).joinToString(", ") { ctx.getString(it.label) }
                 val text = ctx.getString(R.string.svc_notif_text, what, app.plumen.ui.Fmt.monthYear(due))
-                Notifier.show(ctx, Notifier.CH_SERVICE, 2000 + (e.id.hashCode() and 0xfff), ctx.getString(R.string.svc_notif_title), listOfNotNull(car, text).joinToString(" · "))
+                Notifier.show(ctx, Notifier.CH_SERVICE, 10_000 + (e.id.hashCode() and 0xfff), ctx.getString(R.string.svc_notif_title), listOfNotNull(car, text).joinToString(" · "))
                 changeLog(vid) { l -> l.map { if (it.id == e.id) it.copy(reminded = due.toString()) else it } }
             }
         }
