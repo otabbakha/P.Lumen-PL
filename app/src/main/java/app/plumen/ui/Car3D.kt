@@ -124,13 +124,15 @@ internal object Car3D {
     /**
      * The car as [size] by [size] pixels (ARGB), its place on the ground in the middle; one metre is [scale]
      * pixels. [turn]: degrees to the right of "away from the viewer". [tilt]: 0 is from above, 90 from the side.
+     * [rough]: four times as quick, with hard edges.
      */
-    fun draw(size: Int, scale: Double, turn: Double, tilt: Double, body: Int, roof: Int): IntArray {
-        // Drawn at twice the size, so that the edges are smooth.
-        val n = size * 2
+    fun draw(size: Int, scale: Double, turn: Double, tilt: Double, body: Int, roof: Int, rough: Boolean = false): IntArray {
+        // Else drawn at twice the size, so that the edges are smooth.
+        val fine = if (rough) 1 else 2
+        val n = size * fine
         val color = IntArray(n * n); val depth = FloatArray(n * n) { Float.NEGATIVE_INFINITY }
         val a = turn * PI / 180; val t = tilt * PI / 180
-        val ca = cos(a); val sa = sin(a); val ct = cos(t); val st = sin(t); val s = scale * 2
+        val ca = cos(a); val sa = sin(a); val ct = cos(t); val st = sin(t); val s = scale * fine
         fun right(v: V) = v.x * sa + v.z * ca
         fun away(v: V) = v.x * ca - v.z * sa
         for (f in faces) {
@@ -158,6 +160,7 @@ internal object Car3D {
                 }
             }
         }
+        if (rough) return color
         return IntArray(size * size) { i ->
             val at = i / size * 2 * n + i % size * 2
             mean(color[at], color[at + 1], color[at + n], color[at + n + 1])

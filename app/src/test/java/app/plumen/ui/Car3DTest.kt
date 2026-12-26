@@ -36,6 +36,12 @@ class Car3DTest {
         assertEquals(h.toDouble(), 3.7 * 22, 4.0)
     }
 
+    @Test fun theRoughPictureShowsTheSameCar() {
+        val fine = solid(car(40.0, 55.0)).toSet()
+        val rough = solid(Car3D.draw(size, 22.0, 40.0, 55.0, red, blue, rough = true)).toSet()
+        assertTrue((fine - rough).size < fine.size / 50); assertTrue((rough - fine).size < fine.size / 10)
+    }
+
     @Test fun neverReachesTheEdgeOfItsPicture() {
         // 80 dp wide and 15 dp per metre on the map.
         for (turn in 0 until 360 step 15) for (tilt in 0..60 step 10) {
