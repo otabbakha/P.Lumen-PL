@@ -1489,6 +1489,8 @@ class Repository(
         _status.value = null; _maintenance.value = null; _capacity.value = null
         _vehicles.value = kv("vehicles")?.let { decode(ListSerializer(StoredVehicle.serializer()), it) }.orEmpty()
         _vehicles.value.firstOrNull()?.let { selectVehicle(it.id) }
+        // Started in the demo, [load] did not get this far.
+        _loaded.value = true
     }
 
     private suspend fun applyDemo() {
