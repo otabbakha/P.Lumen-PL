@@ -90,9 +90,9 @@ val Command.label: Int get() = when (this) {
     Command.UNLOCK -> R.string.cmd_unlock
 }
 
-/** The command under the round buttons: what it is, how far it got, and why it failed. [canSend]: remote control is ready and the phone is online. */
+/** The command under the round buttons: what it is, how far it got, and why it failed. [canSend]: remote control is ready and the phone is online. A failed one can be put away. */
 @Composable
-fun CommandCard(c: CommandProgress, canSend: Boolean, onRetry: () -> Unit, onClimateOff: () -> Unit) {
+fun CommandCard(c: CommandProgress, canSend: Boolean, onRetry: () -> Unit, onClimateOff: () -> Unit, onClose: () -> Unit) {
     val p = P.c
     var details by remember(c.id) { mutableStateOf(false) }
     // Every confirmed step turns green at once; then the line runs to the next one, which starts after that.
@@ -112,14 +112,19 @@ fun CommandCard(c: CommandProgress, canSend: Boolean, onRetry: () -> Unit, onCli
     }
     val settled = at == c.reached && full
     c.report?.let { r -> if (details) CommandReportSheet(r, canSend, onRetry) { details = false } }
-    Card(
-        Modifier.semantics { liveRegion = LiveRegionMode.Polite }, padding = 14.dp,
+    val failed = c.error != null && settled
+    Dismissible(c.id, failed, onClose) { close -> Card(
+        Modifier.padding(top = CARD_GAP).semantics { liveRegion = LiveRegionMode.Polite }, padding = 14.dp,
         borderColor = if (c.finished && settled) p.green.copy(alpha = 0.35f) else p.border.copy(alpha = 0.6f),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(icon(c.cmd), null, tint = p.active, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(10.dp))
-            Txt(stringResource(title(c)), size = 15, maxLines = 1)
+            Txt(stringResource(title(c)), size = 15, maxLines = 1, modifier = Modifier.weight(1f))
+            if (failed) {
+                Spacer(Modifier.width(10.dp))
+                CloseButton(close)
+            }
         }
         Spacer(Modifier.height(10.dp))
         fun lineAt(i: Int): Float = if (i < at - 1) 1f else if (i == at - 1) line.value else 0f
@@ -155,7 +160,7 @@ fun CommandCard(c: CommandProgress, canSend: Boolean, onRetry: () -> Unit, onCli
             }
             if (c.offersClimateOff) RetryOrOff(canSend, onRetry, onClimateOff)
         }
-    }
+    } }
 }
 
 /** "Try again" and "Turn climate off", equally wide. Narrow screens leave out the icons, a very large font puts one below the other. */
@@ -183,13 +188,13 @@ private fun RetryOrOff(enabled: Boolean, onRetry: () -> Unit, onOff: () -> Unit)
     }
 }
 
-/** One line while the last command has failed and no newer one is shown; a tap opens what happened. The buttons stay as they are. */
+/** One line while the last command has failed and no newer one is shown; a tap opens what happened, and it can be put away. The buttons stay as they are. */
 @Composable
-fun LastCommandFailed(r: CommandReport) {
+fun LastCommandFailed(r: CommandReport, onClose: () -> Unit) {
     val p = P.c
     var details by remember(r) { mutableStateOf(false) }
     if (details) CommandReportSheet(r, canRetry = false, onRetry = null) { details = false }
-    Card(Modifier.clip(RoundedCornerShape(18.dp)).clickable(role = Role.Button) { details = true }, padding = 14.dp) {
+    Dismissible(r.atMs, true, onClose) { close -> Card(Modifier.padding(top = CARD_GAP).clip(RoundedCornerShape(18.dp)).clickable(role = Role.Button) { details = true }, padding = 14.dp) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(Ic.alert, null, tint = p.red, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(10.dp))
@@ -201,8 +206,10 @@ fun LastCommandFailed(r: CommandReport) {
             }
             Spacer(Modifier.width(10.dp))
             Icon(Ic.chevron, null, tint = p.dim, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(14.dp))
+            CloseButton(close)
         }
-    }
+    } }
 }
 
 /** The small red button that opens "What happened". */
@@ -266,3 +273,6 @@ private fun StepLine(full: () -> Float, modifier: Modifier) {
 }
 
 private const val LINE_MS = 400
+
+/** Between the round buttons and the card; it closes together with the card. */
+private val CARD_GAP = 16.dp

@@ -1480,6 +1480,16 @@ class Repository(
     /** The last command when it failed; null again as soon as one works. */
     val commandFault: StateFlow<CommandReport?> = _commandFault.asStateFlow()
 
+    private val FAULT_SEEN = "command:fault_seen"
+    private val _faultSeen = MutableStateFlow<Long?>(null)
+    /** Which failure ([CommandReport.atMs]) was put away on the vehicle page. The report itself stays, Settings still shows it. */
+    val faultSeen: StateFlow<Long?> = _faultSeen.asStateFlow()
+
+    suspend fun seeFault(f: CommandReport) {
+        _faultSeen.value = f.atMs
+        putKv(FAULT_SEEN, f.atMs.toString())
+    }
+
     private fun report(cmd: Command, r: CommandResult): CommandReport? =
         CommandProblem.of(r)?.let { CommandReport(cmd, r.steps.firstOrNull()?.atMs ?: System.currentTimeMillis(), it, r.steps) }
 
@@ -1513,6 +1523,7 @@ class Repository(
         val stale = f != null && (f.onlyInterim || f.onlyThisCommand)
         if (f?.onlyThisCommand == true) remote.forgetRefusal()
         if (stale) putKv(FAULT, "")
+        _faultSeen.value = kv(FAULT_SEEN)?.toLongOrNull()
         _commandFault.value = f?.takeIf { !stale }
     }
 

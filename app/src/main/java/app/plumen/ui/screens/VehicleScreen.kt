@@ -117,6 +117,7 @@ fun VehicleScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.
     val busy by vm.busy.collectAsStateWithLifecycle()
     val command by vm.command.collectAsStateWithLifecycle()
     val fault by vm.commandFault.collectAsStateWithLifecycle(null)
+    val faultSeen by vm.repo.faultSeen.collectAsStateWithLifecycle()
     val refreshing by vm.refreshing.collectAsStateWithLifecycle()
     val remote by vm.remote.collectAsStateWithLifecycle()
     val maint by vm.maintenance.collectAsStateWithLifecycle()
@@ -334,12 +335,10 @@ fun VehicleScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.
         }
         // How far the last command is, so a tap never looks like nothing happened.
         command?.let { c ->
-            Spacer(Modifier.height(16.dp))
-            CommandCard(c, canSend = ready && net, onRetry = { vm.retryCommand() }, onClimateOff = { vm.send(Command.CLIMATE_OFF) })
+            CommandCard(c, canSend = ready && net, onRetry = { vm.retryCommand() }, onClimateOff = { vm.send(Command.CLIMATE_OFF) }, onClose = { vm.closeCommand(c.id) })
         }
-        fault?.takeIf { command == null && ready }?.let { f ->
-            Spacer(Modifier.height(16.dp))
-            LastCommandFailed(f)
+        fault?.takeIf { command == null && ready && it.atMs != faultSeen }?.let { f ->
+            LastCommandFailed(f, onClose = { vm.closeFault(f) })
         }
         if (remote.block != RemoteBlock.NONE && login == LoginState.OK) {
             Spacer(Modifier.height(8.dp))

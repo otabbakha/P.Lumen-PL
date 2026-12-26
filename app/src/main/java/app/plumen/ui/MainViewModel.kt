@@ -1136,6 +1136,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private var retry: (() -> Unit)? = null
     fun retryCommand() { retry?.invoke() }
 
+    /** Puts a failed command away; the line about the last failure then stays away as well. */
+    fun closeCommand(id: Long) {
+        if (_command.value?.let { it.id == id && !it.running } != true) return
+        repo.commandFault.value?.let(::closeFault)
+        _command.value = null
+    }
+
+    fun closeFault(f: CommandReport) { viewModelScope.launch { repo.seeFault(f) } }
+
     /**
      * Polls the car's status until it shows the command: the expected state (climate, charging,
      * locks, delayed time) or, for commands without a state (horn, lights, wake), any report
