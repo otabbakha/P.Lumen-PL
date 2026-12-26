@@ -92,7 +92,7 @@ internal fun carColors(vm: MainViewModel): CarColors {
  * [bearing] and tilted by [tilt] degrees.
  */
 @Composable
-internal fun carMark(vm: MainViewModel, heading: Double?, bearing: Double, tilt: Double): Pair<String, Bitmap> {
+internal fun carMark(vm: MainViewModel, heading: Double?, bearing: Double = 0.0, tilt: Double = 0.0): Pair<String, Bitmap> {
     val p = P.c
     val ctx = LocalContext.current
     val s by vm.settings.collectAsStateWithLifecycle()
