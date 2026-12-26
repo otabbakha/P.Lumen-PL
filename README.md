@@ -123,7 +123,13 @@ Mark the charge flap once in the setup assistant with 4 to 8 points. P.Lumen the
 
 **Android Auto**
 
-> **Known issue:** Android Auto shows P.Lumen in the car only when the app was installed from Google Play, and it isn't there yet. The *Unknown sources* setting doesn't change that. We're working on it.
+> **Help test Android Auto (early test):** Android Auto shows P.Lumen only when the app comes from Google Play. A closed test is getting ready there, and anyone can join.
+>
+> 1. Join the tester group with the Google account you use on your phone: https://groups.google.com/g/plumen-testers
+> 2. Once Google has opened the test, the install link will be here.
+> 3. Save a backup in P.Lumen before you switch. Google Play should update the version from GitHub without uninstalling it. If it offers no update, please don't uninstall P.Lumen, wait for the next test version instead.
+>
+> Android Auto has only been tried in one car so far. Please keep the app installed for 14 days and tell us what works and what doesn't.
 
 - Battery level, range and last trip on the car's screen. While you drive, it shows the current trip, and while the car charges, the power and the time it needs
 - The route you planned on your phone with its charging stops, one tap opens a stop in your navigation app
@@ -175,7 +181,7 @@ Prefer to manage your apps in one place? Add P.Lumen to [Obtainium](https://gith
 2. Sign in with your MyPeugeot, MyCitroën, MyDS, myOpel or myVauxhall account on the Stellantis page. Your password goes only to Stellantis.
 3. The browser passes the sign-in back to P.Lumen. If your brand's official app is installed it may catch this step. Turn it off for a moment, or copy the address of the error page (it contains `code=…`) and paste it into P.Lumen.
 
-Want to look around first? Choose **Try the demo** to see the app with sample data, without an account.
+Want to look around first? Choose **Just look around (demo)** to see the app with sample data, without an account.
 
 ## Remote control
 
