@@ -5,6 +5,13 @@
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
     </style>
+    <!-- Colours of Android Auto: the main button and the lines between two values. Gold at night, blue by day, as in the app. The car picks the one that can be read. -->
+    <style name="Theme.PLumen.Car" parent="">
+        <item name="carColorPrimary">#3D8FE0</item>
+        <item name="carColorPrimaryDark">#F0C04A</item>
+        <item name="carColorSecondary">#5D636D</item>
+        <item name="carColorSecondaryDark">#A5ABB3</item>
+    </style>
     <color name="background">#F3F4F6</color>
     <color name="launcher_bg">#121418</color>
 </resources>

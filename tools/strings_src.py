@@ -643,6 +643,7 @@ S = {
 # ---- Android Auto
 "aa_range": ('Range', 'Reichweite'),
 "aa_last_trip": ("Last trip", "Letzte Fahrt"),
+"aa_trip": ("Trip", "Fahrt"),
 "aa_route_planner": ("Route planner", "Routenplaner"),
 "aa_nearest": ("Nearest chargers", "Laden in der Nähe"),
 "aa_less": ("%1$s less", "−%1$s"),

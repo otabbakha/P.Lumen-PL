@@ -31,6 +31,7 @@ import app.plumen.domain.ChargeDedupe
 import app.plumen.domain.ChargeGuard
 import app.plumen.domain.DemoData
 import app.plumen.domain.DriveCheck
+import app.plumen.domain.LiveTrip
 import app.plumen.domain.ImportResult
 import app.plumen.domain.NotFound
 import app.plumen.domain.RawKind
@@ -582,6 +583,13 @@ class Repository(
             val new = StatusParser.parse(raw, now, s.kwhCorrection, s.batteryKwh.takeIf { it > 0 }, prev)
             val changed = keepRaw(RawKind.STATUS, vehicleId, raw, now)
             putKv("status:$vehicleId", AppJson.encodeToString(VehicleStatus.serializer(), new))
+            suspend fun lastEnd() = db.trips().since(vehicleId, now - 7 * 86400).filter { it.source != app.plumen.domain.TripFile.SOURCE }.mapNotNull { it.endOdo }.maxOrNull()
+            // Before the status is shown: the car display reads both together.
+            runCatching {
+                val run = liveTrip()
+                LiveTrip.next(run, prev, new, if (new.inUse && run?.running(now) != true) lastEnd() else null)?.takeIf { it != run }
+                    ?.let { putKv(LiveTrip.KEY + vehicleId, AppJson.encodeToString(LiveTrip.serializer(), it)) }
+            }
             _status.value = new
             lastRead = vehicleId to now
             logStatus(new, raw, changed)
@@ -603,7 +611,6 @@ class Repository(
             if (force || now - (kv("alerts_at:$vehicleId")?.toLongOrNull() ?: 0) > 600) { part(LogText.ALERTS) { refreshAlerts(now) }; loadAlertsUnread() }
             val parkAt = kv("park_at:$vehicleId")?.toLongOrNull() ?: 0
             val lastImport = kv("import_at:$vehicleId")?.toLongOrNull() ?: 0
-            suspend fun lastEnd() = db.trips().since(vehicleId, now - 7 * 86400).filter { it.source != app.plumen.domain.TripFile.SOURCE }.mapNotNull { it.endOdo }.maxOrNull()
             var trips: ImportResult? = null
             // Right after parking, then again until the history has caught up with the mileage.
             // Only a car whose history never had a trip can wait: with others one could be missed.
@@ -629,6 +636,9 @@ class Repository(
             null
         }
     }
+
+    /** The drive under way or the last one, see [LiveTrip]. */
+    suspend fun liveTrip(): LiveTrip? = kv(LiveTrip.KEY + vehicleId)?.let { runCatching { AppJson.decodeFromString(LiveTrip.serializer(), it) }.getOrNull() }
 
     /** One of the smaller requests; the rest of the fetch goes on without it. */
     private suspend fun part(what: LogText, block: suspend () -> Unit) {

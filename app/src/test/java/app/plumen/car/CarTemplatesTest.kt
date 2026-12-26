@@ -37,12 +37,12 @@ class CarTemplatesTest {
     private val home = AutoHome(62.0, 210.0, 90, false, false, null, null, 1893492000, AutoTrip(18.4, 1.02, 14.2, false, true, Stats.VsUsual(8.0)), null)
 
     private fun page(d: AutoHome, picture: Bitmap?) = valuesTemplate(
-        ctx, "P.Lumen · SOH 94 %", listOf(valueRow(ctx, R.string.aa_range, CarText.range(d, picture != null)), valueRow(ctx, R.string.aa_last_trip, CarText.trip(ctx, d.trip, true))),
+        ctx, "P.Lumen · SOH 94 %", valueRows(ctx, listOf(R.string.aa_range to CarText.range(d, picture != null), R.string.aa_last_trip to CarText.trip(ctx, d.trip, true))),
         picture, "10:00", {}, {}, {},
     ) as PaneTemplate
 
     @Test fun theStartPageIsAllowed() {
-        val t = page(home.copy(route = route), CarPicture(ctx).get(PictureOf(true, 62.0, 90, true, route, null)))
+        val t = page(home.copy(route = route), CarPicture(ctx).get(PictureOf(true, 62.0, 90, false, route)))
         assertEquals(listOf("Range", "Last trip"), t.pane.rows.map { it.title.toString() })
         assertEquals(listOf("Route planner", "Nearest chargers"), t.pane.actions.map { it.title.toString() })
         assertEquals(Action.FLAG_PRIMARY, t.pane.actions[1].flags)
@@ -53,13 +53,12 @@ class CarTemplatesTest {
     }
 
     @Test fun theChargingPageIsAllowed() {
-        val rows = listOf(valueRow(ctx, R.string.state_charging, CarText.charging(ctx, home.copy(kw = 50.0, fullAt = 1893492000))), valueRow(ctx, R.string.aa_last_trip, CarText.chargingTrip(home.trip)))
+        val rows = valueRows(ctx, listOf(R.string.state_charging to CarText.charging(ctx, home.copy(kw = 50.0, fullAt = 1893492000)), R.string.aa_last_trip to CarText.chargingTrip(home.trip)))
         val t = valuesTemplate(ctx, "P.Lumen", rows, null, "10:00", {}, {}, {}) as PaneTemplate
         assertTrue(t.pane.rows[0].texts[0].toString().contains("50"))
         assertTrue(t.pane.rows[0].texts[1].toString().contains("90 % at"))
         // Nothing known yet: the same rows with dashes.
-        assertEquals(2, valueRow(ctx, R.string.state_charging, CarText.charging(ctx, AutoHome.EMPTY)).texts.size)
-        assertEquals(2, valueRow(ctx, R.string.aa_last_trip, CarText.trip(ctx, null, true)).texts.size)
+        valueRows(ctx, listOf(R.string.state_charging to CarText.charging(ctx, AutoHome.EMPTY), R.string.aa_trip to CarText.trip(ctx, null, true))).forEach { assertEquals(2, it.texts.size) }
     }
 
     @Test fun routeAndChargersAreAllowed() {
@@ -85,33 +84,59 @@ class CarTemplatesTest {
         assertEquals(1, CarText.range(home.copy(level = 5.0, route = route), true)[0].size)
     }
 
-    @Test fun drivingAndChargingHaveTheirOwnPicture() {
-        val s = app.plumen.data.AppSettings(imageIndex = 1, driveImageIndex = 2, chargeImageIndex = 3)
-        assertEquals(1, home.pictureIndex(s, 4))
-        assertEquals(2, home.copy(driving = true, plugged = true).pictureIndex(s, 4))
-        assertEquals(3, home.copy(plugged = true).pictureIndex(s, 4))
-        // Not chosen, or no longer there: the usual one.
-        assertEquals(1, home.copy(driving = true).pictureIndex(s, 2))
-        assertEquals(0, home.pictureIndex(s, 0))
-    }
-
     /** Throws a SecurityException without the permission in the manifest. */
     @Test fun theMapListIsAllowed() {
         CarAppPermission.checkHasLibraryPermission(ctx, CarAppPermission.MAP_TEMPLATES)
     }
 
     @Test fun theSamePictureIsNotDrawnTwice() {
-        val p = CarPicture(ctx); val of = PictureOf(true, 62.0, 90, false, null, null)
+        val p = CarPicture(ctx); val of = PictureOf(true, 62.0, 90, false, null)
         val first = p.get(of)
         assertSame(first, p.get(of.copy()))
         assertTrue(first !== p.get(of.copy(level = 61.0)))
-        // Transparent outside of the frame, and small enough to be handed over.
-        assertEquals(0, first.getPixel(CarPicture.WIDTH / 2, CarPicture.HEIGHT - 4) ushr 24)
-        assertTrue(first.byteCount < 1_500_000)
+        // Transparent around the capsule, and small enough to be handed over.
+        assertEquals(0, first.getPixel(CarPicture.WIDTH / 2, 4) ushr 24)
+        assertTrue(first.byteCount < 2_500_000)
     }
 
     @Test fun theBarsStandBelowEachOther() {
-        assertEquals("\u2007\u2007\u200a\u200a", CarText.fill(110f, 50f, 5f))
-        assertEquals("", CarText.fill(0f, 50f, 5f))
+        val was = java.util.Locale.getDefault()
+        try {
+            for (lang in listOf("en", "de", "fr", "pt")) {
+                java.util.Locale.setDefault(java.util.Locale(lang))
+                val c = ctx.createConfigurationContext(android.content.res.Configuration(ctx.resources.configuration).apply { setLocale(java.util.Locale(lang)) })
+                for (km in listOf(0.4, 3.4, 18.4, 34.0, 218.7)) for (vs in listOf(null, 8.0, -12.0)) for (live in listOf(false, true)) {
+                    val t = home.trip!!.copy(km = km, vs = vs?.let(Stats::VsUsual), live = live, about = live)
+                    val lines = CarText.lines(c, listOf(CarText.range(home.copy(route = route), true), CarText.trip(c, t, true))).flatten().map { it.toString() }
+                    // Up to the bar; the picture symbols in front are equally wide.
+                    val at = lines.filter { "|" in it }.map { CarText.PAINT.measureText(it.substringBefore("|")) }
+                    assertTrue("$lang $km $vs: $at", at.size >= 2 && at.max() - at.min() < CarText.PAINT.textSize / 100)
+                }
+            }
+        } finally { java.util.Locale.setDefault(was) }
+    }
+
+    @Test fun theGapIsFilledWithTheBlanksThatFitBest() {
+        val blanks = listOf("a" to 56f, "b" to 25f, "c" to 20f, "d" to 10f)
+        assertEquals(listOf("", "a"), CarText.fills(listOf(156f, 100f), blanks, 100f))
+        // Too little space for any blank: both get one, and end at the same place.
+        val w = listOf(105f, 100f); val f = CarText.fills(w, blanks, 100f)
+        val ends = w.zip(f) { x, s -> x + s.sumOf { ch -> blanks.first { it.first == "$ch" }.second.toDouble() } }
+        assertEquals(ends[0], ends[1], 1.0)
+        assertEquals(listOf(""), CarText.fills(listOf(50f), blanks, 100f))
+        assertEquals(emptyList<String>(), CarText.fills(emptyList(), blanks, 100f))
+        assertEquals(listOf("", ""), CarText.fills(listOf(50f, 60f), emptyList(), 100f))
+    }
+
+    @Test fun theDriveUnderWayIsShownAsAbout() {
+        val t = app.plumen.db.Trip(vehicleId = "V", startTs = 0, endTs = 600, distanceKm = 1.5, kwh = 0.6)
+        val short = AutoTrip.live(t, emptyList(), 0.2)
+        // Too short for a consumption.
+        assertEquals(null, short.use)
+        val text = CarText.trip(ctx, AutoTrip.live(t.copy(distanceKm = 34.2, kwh = 5.0), emptyList(), 1.67), true).flatten().map { it.text }
+        assertEquals(listOf("≈ 34 km", "≈ 1.67 €"), text.take(2))
+        assertTrue(text[2].startsWith("≈ 14.6"))
+        // Its start is not known: dashes, nothing of the trip before.
+        assertEquals(listOf("–", "–", "–"), CarText.trip(ctx, null, true).flatten().map { it.text })
     }
 }

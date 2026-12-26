@@ -629,6 +629,7 @@
     <string name="setup_sum_remote">Fernsteuerung</string>
     <string name="aa_range">Reichweite</string>
     <string name="aa_last_trip">Letzte Fahrt</string>
+    <string name="aa_trip">Fahrt</string>
     <string name="aa_route_planner">Routenplaner</string>
     <string name="aa_nearest">Laden in der Nähe</string>
     <string name="aa_less">−%1$s</string>

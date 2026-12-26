@@ -629,6 +629,7 @@
     <string name="setup_sum_remote">Contrôle à distance</string>
     <string name="aa_range">Autonomie</string>
     <string name="aa_last_trip">Dernier trajet</string>
+    <string name="aa_trip">Trajet</string>
     <string name="aa_route_planner">Itinéraire</string>
     <string name="aa_nearest">Bornes à proximité</string>
     <string name="aa_less">−%1$s</string>

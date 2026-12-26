@@ -125,7 +125,7 @@ Mark the charge flap once in the setup assistant with 4 to 8 points. P.Lumen the
 
 > **Known issue:** Android Auto shows P.Lumen in the car only when the app was installed from Google Play, and it isn't there yet. The *Unknown sources* setting doesn't change that. We're working on it.
 
-- Your car with battery level, range and last trip on the car's screen, and the charging power and time while it charges
+- Battery level, range and last trip on the car's screen. While you drive, it shows the current trip, and while the car charges, the power and the time it needs
 - The route you planned on your phone with its charging stops, one tap opens a stop in your navigation app
 - Charging stations from OpenStreetMap around the place where your car was parked last, nearest first
 - Set it up under *Settings → Android Auto*
