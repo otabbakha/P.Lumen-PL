@@ -100,32 +100,37 @@ class CarTemplatesTest {
     }
 
     @Test fun theBarsStandBelowEachOther() {
-        val was = java.util.Locale.getDefault()
+        val was = java.util.Locale.getDefault(); val off = mutableListOf<String>()
         try {
             for (lang in listOf("en", "de", "fr", "pt")) {
                 java.util.Locale.setDefault(java.util.Locale(lang))
                 val c = ctx.createConfigurationContext(android.content.res.Configuration(ctx.resources.configuration).apply { setLocale(java.util.Locale(lang)) })
                 for (km in listOf(0.4, 3.4, 18.4, 34.0, 218.7)) for (vs in listOf(null, 8.0, -12.0)) for (live in listOf(false, true)) {
                     val t = home.trip!!.copy(km = km, vs = vs?.let(Stats::VsUsual), live = live, about = live)
-                    val lines = CarText.lines(c, listOf(CarText.range(home.copy(route = route), true), CarText.trip(c, t, true))).flatten().map { it.toString() }
-                    // Up to the bar; the picture symbols in front are equally wide.
-                    val at = lines.filter { "|" in it }.map { CarText.PAINT.measureText(it.substringBefore("|")) }
-                    assertTrue("$lang $km $vs: $at", at.size >= 2 && at.max() - at.min() < CarText.PAINT.textSize / 100)
+                    for (px in listOf(24f, 32f, 36f, 48f)) {
+                        val lines = CarText.lines(c, listOf(CarText.range(home.copy(route = route), true), CarText.trip(c, t, true)), px).flatten().map { it.toString() }
+                        // Up to the bar; the symbols in front are equally wide. Whether the car rounds every letter to whole pixels or not.
+                        val at = lines.filter { "|" in it }.map { CarText.width(it.substringBefore("|"), px) }
+                        assertTrue(at.size >= 2)
+                        for (w in listOf(at.map { it.exact }, at.map { it.whole })) if (w.max() - w.min() > 1f) off += "$lang $km $vs $live $px: $at"
+                    }
                 }
             }
         } finally { java.util.Locale.setDefault(was) }
+        assertEquals("${off.size} off", "", off.take(8).joinToString("\n"))
     }
 
     @Test fun theGapIsFilledWithTheBlanksThatFitBest() {
-        val blanks = listOf("a" to 56f, "b" to 25f, "c" to 20f, "d" to 10f)
-        assertEquals(listOf("", "a"), CarText.fills(listOf(156f, 100f), blanks, 100f))
-        // Too little space for any blank: both get one, and end at the same place.
-        val w = listOf(105f, 100f); val f = CarText.fills(w, blanks, 100f)
-        val ends = w.zip(f) { x, s -> x + s.sumOf { ch -> blanks.first { it.first == "$ch" }.second.toDouble() } }
-        assertEquals(ends[0], ends[1], 1.0)
-        assertEquals(listOf(""), CarText.fills(listOf(50f), blanks, 100f))
-        assertEquals(emptyList<String>(), CarText.fills(emptyList(), blanks, 100f))
-        assertEquals(listOf("", ""), CarText.fills(listOf(50f, 60f), emptyList(), 100f))
+        fun w(exact: Float, whole: Float = exact) = CarText.Width(exact, whole)
+        val blanks = listOf("a" to w(20.2f, 20f), "b" to w(8.9f, 9f), "c" to w(7.3f, 7f), "d" to w(3.7f, 4f))
+        assertEquals(listOf("", "a"), CarText.fills(listOf(w(120.2f, 120f), w(100f)), blanks))
+        // Too little space for any blank: all get some, and end at the same place in both ways to draw.
+        val texts = listOf(w(102f), w(100f)); val f = CarText.fills(texts, blanks)
+        val ends = texts.zip(f) { x, s -> s.fold(x) { sum, ch -> sum + blanks.first { it.first == "$ch" }.second } }
+        assertTrue("$ends", ends[0].off(ends[1]) <= 0.5f)
+        assertEquals(listOf(""), CarText.fills(listOf(w(50f)), blanks))
+        assertEquals(emptyList<String>(), CarText.fills(emptyList(), blanks))
+        assertEquals(listOf("", ""), CarText.fills(listOf(w(50f), w(60f)), emptyList()))
     }
 
     @Test fun theDriveUnderWayIsShownAsAbout() {

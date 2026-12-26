@@ -65,13 +65,12 @@ internal object CarText {
     fun chargingTrip(t: AutoTrip?): List<List<Part>> = listOf(listOf(Part(R.drawable.ic_a_road, Fmt.km(t?.km, 1)), cost(t)))
 
     /**
-     * The lines of all rows of a page; the bars between two values stand exactly below each other.
-     * The car offers no columns, so blanks of different widths fill up the space.
+     * The lines of all rows of a page; the bars between two values stand below each other.
+     * The car offers no columns, so blanks of different widths fill up the space. [px]: height of the letters.
      */
-    fun lines(ctx: Context, rows: List<List<List<Part>>>, paint: Paint = PAINT): List<List<CharSequence>> {
-        val pairs = rows.flatten().filter { it.size > 1 }
-        val fill = fills(pairs.map { paint.measureText(it[0].text) }, BLANKS.map { it to paint.measureText(it) }, paint.textSize)
-        val before = pairs.zip(fill).associate { it.first[0].text to it.second }
+    fun lines(ctx: Context, rows: List<List<List<Part>>>, px: Float = size(ctx)): List<List<CharSequence>> {
+        val pairs = rows.flatten().filter { it.size > 1 }.map { it[0].text }.distinct()
+        val before = pairs.zip(fills(pairs.map { width(it, px) }, BLANKS.map { it to width(it, px) })).toMap()
         return rows.map { lines ->
             lines.map { parts ->
                 SpannableStringBuilder().apply {
@@ -87,34 +86,58 @@ internal object CarText {
     }
 
     /**
-     * The blanks behind texts of these [widths], so that all end at the same place. [blanks] with their
-     * widths; [size] is that of the letters. A few pixels can not be filled, so all may end a little later.
+     * How wide a text is, in pixels. Not known: whether the car puts every letter on a whole pixel
+     * ([whole]) or not ([exact]). Many narrow blanks add up to a clear difference, so it has to fit both.
      */
-    fun fills(widths: List<Float>, blanks: List<Pair<String, Float>>, size: Float): List<String> {
-        val usable = blanks.filter { it.second > 0 }.ifEmpty { return widths.map { "" } }
-        val widest = widths.maxOrNull() ?: return emptyList()
-        // Every length up to the longest gap with a few blanks: one kind of the wide ones, a handful of the narrow.
-        val (wide, narrow) = usable.sortedByDescending { it.second }.let { it.first() to it.drop(1) }
-        val small = narrow.fold(listOf("" to 0f)) { all, b -> all.flatMap { (t, w) -> (0..4).map { n -> t + b.first.repeat(n) to w + n * b.second } } }
-        fun best(gap: Float): Pair<String, Float> = small.map { (t, w) ->
-            val n = Math.round((gap - w) / wide.second).coerceAtLeast(0)
-            wide.first.repeat(n) + t to kotlin.math.abs(gap - w - n * wide.second)
-        }.minWith(compareBy({ Math.round(it.second / size * 400) }, { it.first.length }))
-        val ends = (0..150).asSequence().map { step -> widths.map { best(widest + step * size / 200 - it) } }
-        fun rest(all: List<Pair<String, Float>>) = all.maxOf { it.second }
-        return (ends.firstOrNull { rest(it) < size / 250 } ?: ends.minBy(::rest)).map { it.first }
+    data class Width(val exact: Float, val whole: Float) {
+        operator fun plus(o: Width) = Width(exact + o.exact, whole + o.whole)
+        operator fun times(n: Int) = Width(exact * n, whole * n)
+        fun off(o: Width) = maxOf(kotlin.math.abs(exact - o.exact), kotlin.math.abs(whole - o.whole))
     }
 
-    /** Digit, normal, thin and hair space. None of them allows a line break except the thin ones, which stand behind. */
+    /**
+     * The blanks behind texts of these [widths], so that all end at the same place; [blanks] with
+     * their widths. All may end a little later than the longest text, where the blanks fit better.
+     */
+    fun fills(widths: List<Width>, blanks: List<Pair<String, Width>>): List<String> {
+        val widest = widths.maxByOrNull { it.exact } ?: return emptyList()
+        val sorted = blanks.filter { it.second.exact > 0 }.sortedByDescending { it.second.exact }.ifEmpty { return widths.map { "" } }
+        // The wide blank as often as needed, a handful of the narrow ones.
+        val wide = sorted.first()
+        val narrow = sorted.drop(1).fold(listOf("" to Width(0f, 0f))) { all, b -> all.flatMap { (t, w) -> (0..4).map { n -> t + b.first.repeat(n) to w + b.second * n } } }
+        fun best(from: Width, to: Width) = narrow.map { (t, w) ->
+            val n = Math.round((to.exact - from.exact - w.exact) / wide.second.exact).coerceAtLeast(0)
+            wide.first.repeat(n) + t to (from + w + wide.second * n).off(to)
+        }.minWith(compareBy({ Math.round(it.second * 10) }, { it.first.length }))
+        var found: List<Pair<String, Float>> = emptyList(); var rest = Float.MAX_VALUE
+        for ((_, extra) in narrow.sortedBy { it.second.exact }) {
+            val all = widths.map { best(it, widest + extra) }
+            val off = all.maxOf { it.second }
+            if (off < rest) { rest = off; found = all }
+            if (rest <= FINE) break
+        }
+        return found.map { it.first }
+    }
+
+    fun width(text: String, px: Float): Width = Width(EXACT.measureText(text) * px / EXACT.textSize, Paint(WHOLE).apply { textSize = px }.measureText(text))
+
+    /** Letters of the values in the car: 24 sp, measured there. */
+    private fun size(ctx: Context) = android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_SP, 24f, ctx.resources.displayMetrics)
+
+    /** Digit, normal, thin and hair space. */
     private val BLANKS = listOf("\u2007", "\u00a0", "\u2009", "\u200a")
     private const val GAP = "\u2007"
+    /** Good enough: nobody sees half a pixel. */
+    private const val FINE = 0.4f
 
     private val file = java.io.File("/system/fonts/Roboto-Regular.ttf")
     private val roboto: Typeface? = runCatching { file.takeIf { it.canRead() }?.let(Typeface::createFromFile) }.getOrNull()
     /** For the problem report: whether the letters of the car could be measured, or only those of the phone. */
     val font: String get() = if (roboto != null) "Roboto" else "phone font"
-    /** The car writes in Roboto, whatever font the phone is set to. Large, because a width always comes in whole pixels. */
-    val PAINT = Paint(Paint.SUBPIXEL_TEXT_FLAG or Paint.LINEAR_TEXT_FLAG).apply { textSize = 1000f; typeface = roboto ?: Typeface.DEFAULT }
+    /** The car writes in Roboto, whatever font the phone is set to. */
+    private val WHOLE = Paint(0).apply { typeface = roboto ?: Typeface.DEFAULT }
+    /** Large, because the width of a text always comes in whole pixels. */
+    private val EXACT = Paint(Paint.SUBPIXEL_TEXT_FLAG or Paint.LINEAR_TEXT_FLAG).apply { textSize = 1000f; typeface = roboto ?: Typeface.DEFAULT }
 
     private fun SpannableStringBuilder.span(text: String, what: Any) {
         val from = length
