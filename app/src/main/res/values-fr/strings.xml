@@ -626,8 +626,8 @@
     <string name="aa_last_trip">Dernier trajet</string>
     <string name="aa_route_planner">Itinéraire</string>
     <string name="aa_nearest">Bornes à proximité</string>
-    <string name="aa_less">%1$s de moins</string>
-    <string name="aa_more">%1$s de plus</string>
+    <string name="aa_less">−%1$s</string>
+    <string name="aa_more">+%1$s</string>
     <string name="aa_at">%1$s à ≈ %2$s</string>
     <string name="aa_no_new_data">Votre voiture n\'a pas encore envoyé de nouvelles données</string>
     <string name="aa_route_title">Votre itinéraire · %1$s depuis le départ</string>

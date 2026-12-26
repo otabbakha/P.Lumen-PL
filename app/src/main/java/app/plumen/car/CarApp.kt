@@ -124,10 +124,11 @@ internal abstract class ValuesScreen(ctx: CarContext, protected val asked: State
     init {
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
-                combine(repo.status, asked) { s, a -> s to a }.collect { (s, a) ->
-                    if (s == null && !a) return@collect
+                combine(repo.status, asked, repo.loaded) { s, a, l -> Triple(s, a, l) }.collect { (s, a, loaded) ->
+                    // The title is fixed with the first page, so the stored battery health has to be there. The demo has its own.
+                    if (!loaded && !repo.settings.value.demo || s == null && !a) return@collect
                     val d = s?.let { AutoHome.load(ctx.plumen, it) } ?: AutoHome.EMPTY
-                    loadCar()
+                    loadCar(d)
                     data = d
                     invalidate()
                     onData(d)
@@ -140,9 +141,9 @@ internal abstract class ValuesScreen(ctx: CarContext, protected val asked: State
 
     protected abstract fun rows(d: AutoHome, picture: Boolean): List<Row>
 
-    private suspend fun loadCar() {
+    private suspend fun loadCar(d: AutoHome) {
         val pics = repo.vehicle?.pictures.orEmpty()
-        val url = pics.getOrNull(repo.settings.value.imageIndex.coerceIn(0, (pics.size - 1).coerceAtLeast(0))) ?: return
+        val url = pics.getOrNull(d.pictureIndex(repo.settings.value, pics.size)) ?: return
         if (car?.first != url) withContext(Dispatchers.IO) { app.plumen.widget.carBitmap(carContext, url) }?.let { car = url to it }
     }
 
