@@ -291,8 +291,8 @@ fun MapScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.flow
     fun tilt(animate: Boolean) {
         val at = if (lat != null && lon != null) MapPoint(lat, lon).takeIf { map.shows(it) } else null
         val middle = map.center
-        if (at != null) map.look(at, planned?.plan?.road?.startsToward() ?: s?.heading, animate = animate)
-        else if (middle != null) map.look(middle, null, maxOf(map.zoom, 15.5), animate)
+        if (at != null) map.look(at, planned?.plan?.road?.startsToward() ?: s?.heading, if (planned == null) LOW else ABOVE_PANEL, animate = animate)
+        else if (middle != null) map.look(middle, null, 0.5f, maxOf(map.zoom, 15.5), animate)
     }
 
     Box(Modifier.fillMaxSize().background(p.background)) {
@@ -960,6 +960,10 @@ private fun StopSheet(pl: Planned, index: Int, onDismiss: () -> Unit, onPick: (C
     }
 }
 
+/** Where the car lies on the tilted map, as a fraction of its height: low, but above the panel of a planned route. */
+private const val LOW = 0.68f
+private const val ABOVE_PANEL = 0.34f
+
 /** Switches between the map from above and the tilted one; it names the view it leads to. */
 @Composable
 private fun DepthButton(deep: Boolean, onClick: () -> Unit) {
@@ -1005,16 +1009,16 @@ private fun CarMap(
     val ctx = LocalContext.current
     // Centre on the car once it is known; fit the whole route once for each planning run, not again when the stops arrive.
     var centred by remember { mutableStateOf(false) }
-    LaunchedEffect(car, centred, map.ready) { if (map.ready && car != null && !centred) { map.show(car, 12.0); if (deep) map.look(car, toward); centred = true } }
+    LaunchedEffect(car, centred, map.ready) { if (map.ready && car != null && !centred) { map.show(car, 12.0); if (deep) map.look(car, toward, LOW); centred = true } }
     // Map tab tapped again: back to the car, a planned route stays.
     val carNow = androidx.compose.runtime.rememberUpdatedState(car)
     val towardNow = androidx.compose.runtime.rememberUpdatedState(toward)
     val still = app.plumen.ui.rememberAnimationsOff()
-    LaunchedEffect(again, still) {
-        again.collect { carNow.value?.let { if (map.deep) map.look(it, towardNow.value, animate = !still) else map.show(it, animate = !still) } }
+    LaunchedEffect(again, still, planned == null) {
+        again.collect { carNow.value?.let { if (map.deep) map.look(it, towardNow.value, if (planned == null) LOW else ABOVE_PANEL, animate = !still) else map.show(it, animate = !still) } }
     }
     // Its round button also comes close again.
-    LaunchedEffect(toCar) { if (toCar > 0) carNow.value?.let { if (map.deep) map.look(it, towardNow.value, animate = !still) else map.show(it, 14.0, animate = !still) } }
+    LaunchedEffect(toCar) { if (toCar > 0) carNow.value?.let { if (map.deep) map.look(it, towardNow.value, if (planned == null) LOW else ABOVE_PANEL, animate = !still) else map.show(it, 14.0, animate = !still) } }
     LaunchedEffect(toPicked) { if (toPicked > 0) picked?.let { map.bring(MapPoint(it.lat, it.lon), 0.28f, animate = !still) } }
     LaunchedEffect(planned?.run, map.ready, overview) {
         val road = planned?.plan?.road?.points?.takeIf { map.ready } ?: return@LaunchedEffect

@@ -221,8 +221,8 @@ internal class MapState(internal val density: Float) {
     /** The zoom from before the tilted view, to go back to. */
     private var flatZoom: Double? = null
 
-    /** Where the camera looks at, as a fraction of the height: lower when tilted, there is more to see ahead. */
-    private val focus get() = if ((map?.cameraPosition?.padding?.getOrNull(1) ?: 0.0) > 0) 0.5f + AHEAD / 2 else 0.5f
+    /** Where the camera looks at, as a fraction of the height. */
+    private var focus = 0.5f
 
     /** True once the camera can be moved. */
     val ready get() = map != null && size.width > 0 && size.height > 0
@@ -235,17 +235,21 @@ internal class MapState(internal val density: Float) {
         go(position.build(), animate)
     }
 
-    /** From above at a slant, looking to [toward] degrees (null: as it is), with [at] in the lower part of the map. */
-    fun look(at: MapPoint, toward: Double?, zoom: Double = NEAR, animate: Boolean = false) {
+    /** From above at a slant, looking to [toward] degrees (null: as it is), with [at] at [y], a fraction of the height. */
+    fun look(at: MapPoint, toward: Double?, y: Float, zoom: Double = NEAR, animate: Boolean = false) {
         if (!deep) flatZoom = map?.cameraPosition?.zoom
         deep = true
-        val position = CameraPosition.Builder().target(LatLng(at.lat, at.lon)).zoom(zoom).tilt(SLANT).padding(0.0, size.height * AHEAD.toDouble(), 0.0, 0.0)
+        focus = y
+        // What is kept free on one side moves the place to the other.
+        val free = size.height * (2.0 * y - 1)
+        val position = CameraPosition.Builder().target(LatLng(at.lat, at.lon)).zoom(zoom).tilt(SLANT).padding(0.0, free.coerceAtLeast(0.0), 0.0, (-free).coerceAtLeast(0.0))
         go(position.bearing(toward ?: bearing).build(), animate, GLIDE)
     }
 
     /** Back to the view from above with north at the top. */
     fun flat(animate: Boolean = false) {
         deep = false
+        focus = 0.5f
         val position = CameraPosition.Builder().bearing(0.0).tilt(0.0).padding(0.0, 0.0, 0.0, 0.0)
         flatZoom?.let { position.zoom(it) }
         center?.let { position.target(LatLng(it.lat, it.lon)) }
@@ -267,6 +271,7 @@ internal class MapState(internal val density: Float) {
         val bounds = LatLngBounds.Builder().includes(points.map { LatLng(it.lat, it.lon) }).build()
         val found = map?.getCameraForLatLngBounds(bounds, intArrayOf(side, top, side, top), 0.0, 0.0) ?: return
         deep = false
+        focus = 0.5f
         val position = CameraPosition.Builder(found).bearing(0.0).tilt(0.0).padding(0.0, 0.0, 0.0, 0.0)
         go(if (found.zoom > CLOSE) position.zoom(CLOSE).build() else position.build(), animate)
     }
@@ -298,8 +303,6 @@ internal class MapState(internal val density: Float) {
         /** Close enough for buildings. */
         const val NEAR = 17.3
         const val SLANT = 55.0
-        /** The part of the height kept free above the place that is looked at. */
-        const val AHEAD = 0.36f
         const val GLIDE = 900
     }
 }
