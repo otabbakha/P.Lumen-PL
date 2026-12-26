@@ -203,10 +203,10 @@ fun DayMap(routes: List<DayRoute>, stops: List<DayStop>, selected: Long?, modifi
 /**
  * Required credit for the map and its data. With [links] it opens their pages, and "Fix the map"
  * the page to report a mistake, as the OpenStreetMap services ask for. No position is sent.
- * It lies faint on the map, with a soft edge in the colour of the ground. [plain]: on a card instead.
+ * It lies [faint] on the map, with a soft edge in the colour of the ground. [plain]: on a card instead.
  */
 @Composable
-internal fun MapCredit(modifier: Modifier = Modifier, links: Boolean = true, plain: Boolean = false) {
+internal fun MapCredit(modifier: Modifier = Modifier, links: Boolean = true, plain: Boolean = false, faint: Float = 0.55f) {
     val p = P.c
     val ctx = LocalContext.current
     fun open(url: String) { runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } }
@@ -215,7 +215,7 @@ internal fun MapCredit(modifier: Modifier = Modifier, links: Boolean = true, pla
         val space = if (links) Modifier.padding(horizontal = 6.dp, vertical = 6.dp) else Modifier.padding(horizontal = 3.dp, vertical = 1.dp)
         Text(text, fontSize = 9.sp, lineHeight = 13.sp, color = if (plain) p.muted else p.text, maxLines = 1, style = LocalTextStyle.current.merge(TextStyle(shadow = edge)), modifier = (if (links) Modifier.clickable(role = Role.Button) { open(url) } else Modifier).then(space))
     }
-    Row(if (plain) modifier else modifier.alpha(0.55f)) {
+    Row(if (plain) modifier else modifier.alpha(faint)) {
         Part("© OpenMapTiles", "https://openmaptiles.org/")
         Part("© OpenStreetMap", "https://www.openstreetmap.org/copyright")
         if (links) Part(stringResource(R.string.fix_map), "https://www.openstreetmap.org/fixthemap")

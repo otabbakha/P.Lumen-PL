@@ -379,7 +379,7 @@ fun MapScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.flow
                 }
                 Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.Bottom) {
                     // Required for the map data.
-                    Box(Modifier.weight(1f).padding(end = 12.dp)) { app.plumen.ui.MapCredit() }
+                    Box(Modifier.weight(1f).padding(end = 12.dp)) { app.plumen.ui.MapCredit(faint = if (map.deep) 0.85f else 0.55f) }
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         // An open list needs its room.
                         if (open == null || pl != null) DepthButton(map.deep) {
