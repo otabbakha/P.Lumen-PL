@@ -6,6 +6,8 @@ import android.graphics.Canvas
 import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.RadialGradient
+import android.graphics.Rect
 import android.graphics.Shader
 import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
@@ -22,6 +24,8 @@ import app.plumen.domain.CarColors
 import coil.request.SuccessResult
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlin.math.PI
+import kotlin.math.cos
 import kotlin.math.roundToInt
 
 /** Colours to choose from for the car on the map. */
@@ -83,27 +87,60 @@ internal fun carColors(vm: MainViewModel): CarColors {
     return CarColors(body?.argb ?: picture?.body ?: CarPaint.GREY.argb, roof?.argb ?: picture?.roof ?: CarPaint.GREY.argb)
 }
 
-/** What marks the car on the map, with a name that is the same for the same picture. */
+/**
+ * What marks the car on the map, with a name that is the same for the same picture. The map is turned by
+ * [bearing] and tilted by [tilt] degrees; while it is [moving] a rougher picture has to do.
+ */
 @Composable
-internal fun carMark(vm: MainViewModel, heading: Double?): Pair<String, Bitmap> {
+internal fun carMark(vm: MainViewModel, heading: Double?, bearing: Double = 0.0, tilt: Double = 0.0, moving: Boolean = false): Pair<String, Bitmap> {
     val p = P.c
     val ctx = LocalContext.current
     val s by vm.settings.collectAsStateWithLifecycle()
     val colors = carColors(vm)
     val active = p.active.toArgb()
     val ground = mapGround(p.dark)
-    // In steps of five degrees, so that few pictures are needed.
-    val turn = heading?.let { (it / 5).roundToInt() * 5 % 360 }
-    return remember(s.mapArrow, colors, active, ground, turn) {
-        if (s.mapArrow) "arrow.$active.$ground.$turn" to arrowMark(ctx, active, ground, turn)
-        else "car.$active.$ground.${colors.body}.${colors.roof}.$turn" to carTop(ctx, colors, active, p.dark, turn ?: 0)
+    // In small steps, so that few pictures are needed. An unknown direction is drawn as north, the arrow as a dot.
+    val turn = if (heading == null && s.mapArrow) null else (((heading ?: 0.0) - bearing) / STEP).roundToInt().mod(360 / STEP) * STEP
+    val slant = (tilt / STEP).roundToInt() * STEP
+    val rough = moving && !s.mapArrow && slant >= FROM_ABOVE
+    return remember(s.mapArrow, colors, active, ground, turn, slant, rough) {
+        val name = "$active.$ground.$turn.$slant"
+        if (s.mapArrow) "arrow.$name" to arrowMark(ctx, active, ground, turn, slant)
+        else "car.$name.${colors.body}.${colors.roof}.$rough" to
+            if (slant < FROM_ABOVE) carTop(ctx, colors, active, p.dark, turn ?: 0) else carTilted(ctx, colors, active, turn ?: 0, slant, rough)
     }
 }
 
+/** Degrees between two pictures of the car. */
+private const val STEP = 3
+/** Up to this tilt the car is seen from above. */
+private const val FROM_ABOVE = 9
+
+/** The car on the tilted map, as long as the one seen from above. */
+private fun carTilted(ctx: Context, colors: CarColors, active: Int, turn: Int, tilt: Int, rough: Boolean) = mapBitmap(ctx, 80f, 80f) { c ->
+    val dp = c.width / 80f
+    val r = c.width / 2f
+    val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    c.save()
+    // On the ground, so as flat as the map.
+    c.translate(r, r); c.scale(1f, flatness(tilt))
+    paint.color = active; paint.alpha = 36; c.drawCircle(0f, 0f, 27 * dp, paint); paint.alpha = 255
+    c.rotate(turn.toFloat()); c.scale(0.55f, 1f)
+    paint.color = 0xFF000000.toInt()
+    paint.shader = RadialGradient(0f, 0f, 34 * dp, intArrayOf(0x99000000.toInt(), 0x80000000.toInt(), 0), floatArrayOf(0f, 0.6f, 1f), Shader.TileMode.CLAMP)
+    c.drawCircle(0f, 0f, 34 * dp, paint)
+    c.restore()
+    val car = Car3D.draw(c.width, 15.0 * dp, turn.toDouble(), tilt.toDouble(), colors.body, colors.roof, rough)
+    c.drawBitmap(Bitmap.createBitmap(car, c.width, c.width, Bitmap.Config.ARGB_8888), null, Rect(0, 0, c.width, c.width), null)
+}
+
+/** How much shorter the ground looks from bottom to top. */
+private fun flatness(tilt: Int) = cos(tilt * PI / 180).toFloat()
+
 /** Draws around the middle with the front up; one unit is 0.9 dp. */
-private fun mark(ctx: Context, active: Int, turn: Int, draw: (Canvas, Paint) -> Unit) = mapBitmap(ctx, SIZE * UNIT, SIZE * UNIT) { c ->
+private fun mark(ctx: Context, active: Int, turn: Int, tilt: Int = 0, draw: (Canvas, Paint) -> Unit) = mapBitmap(ctx, SIZE * UNIT, SIZE * UNIT) { c ->
     c.translate(c.width / 2f, c.height / 2f)
-    c.scale(c.width / SIZE, c.width / SIZE)
+    c.scale(c.width / SIZE, c.width / SIZE * flatness(tilt))
     val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND }
     paint.color = active; paint.alpha = 36; c.drawCircle(0f, 0f, 30f, paint); paint.alpha = 255
     c.rotate(turn.toFloat())
@@ -111,7 +148,7 @@ private fun mark(ctx: Context, active: Int, turn: Int, draw: (Canvas, Paint) -> 
 }
 
 /** An arrow in the direction of the car, or a dot when it is not known. */
-private fun arrowMark(ctx: Context, active: Int, ground: Int, turn: Int?) = mark(ctx, active, turn ?: 0) { c, paint ->
+private fun arrowMark(ctx: Context, active: Int, ground: Int, turn: Int?, tilt: Int) = mark(ctx, active, turn ?: 0, tilt) { c, paint ->
     val shape = if (turn == null) Path().apply { addCircle(0f, 0f, 10f, Path.Direction.CW) } else path("M0 -20 L13 16 L0 9 L-13 16Z")
     paint.color = ground; paint.style = Paint.Style.STROKE; paint.strokeWidth = 5f; c.drawPath(shape, paint)
     paint.color = active; paint.style = Paint.Style.FILL; c.drawPath(shape, paint)

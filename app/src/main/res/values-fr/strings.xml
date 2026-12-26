@@ -677,6 +677,9 @@
     <string name="charge_price_note">Laissez vide pour que l\'application fixe le prix.</string>
     <string name="tab_map">Carte</string>
     <string name="map_where_to">Où allez-vous ?</string>
+    <string name="map_to_3d">Afficher la carte en 3D</string>
+    <string name="map_to_2d">Afficher la carte vue du dessus</string>
+    <string name="map_north">Remettre la carte vers le nord</string>
     <string name="map_to_car">Aller à ma voiture</string>
     <string name="map_nearby">Bornes à proximité</string>
     <string name="charger_unnamed">Borne de recharge</string>

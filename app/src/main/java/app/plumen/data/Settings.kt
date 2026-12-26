@@ -68,6 +68,8 @@ data class AppSettings(
     val dayRoadsAsked: Boolean = false,
     /** Map: an arrow instead of the car. */
     val mapArrow: Boolean = false,
+    /** The map tab opens tilted: the last choice with its 3D button. */
+    val map3d: Boolean = false,
     /** Colours of the car on the map, a name of CarPaint; empty = as on its picture. */
     val carBody: String = "",
     val carRoof: String = "",
@@ -238,6 +240,7 @@ class Settings(context: Context) {
             dayRoads = prefs.getBoolean("day_roads", d.dayRoads),
             dayRoadsAsked = prefs.getBoolean("day_roads_asked", d.dayRoadsAsked),
             mapArrow = prefs.getBoolean("map_arrow", d.mapArrow),
+            map3d = prefs.getBoolean("map_3d", d.map3d),
             carBody = prefs.getString("car_body", d.carBody) ?: "",
             carRoof = prefs.getString("car_roof", d.carRoof) ?: "",
             preferredNetworks = prefs.getStringSet("pref_networks", d.preferredNetworks)!!.toSet(),
@@ -325,6 +328,7 @@ class Settings(context: Context) {
             .putBoolean("day_roads", s.dayRoads)
             .putBoolean("day_roads_asked", s.dayRoadsAsked)
             .putBoolean("map_arrow", s.mapArrow)
+            .putBoolean("map_3d", s.map3d)
             .putString("car_body", s.carBody)
             .putString("car_roof", s.carRoof)
             .putStringSet("pref_networks", s.preferredNetworks)

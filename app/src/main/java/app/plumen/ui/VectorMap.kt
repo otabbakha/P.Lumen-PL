@@ -11,7 +11,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableDoubleStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -53,11 +55,17 @@ import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.Style
 import org.maplibre.android.module.http.HttpRequestUtil
 import org.maplibre.android.offline.OfflineManager
+import org.maplibre.android.style.layers.Property
+import org.maplibre.android.style.layers.PropertyFactory
 import org.maplibre.android.style.sources.GeoJsonSource
 import java.io.File
 import java.util.Locale
 import kotlin.concurrent.thread
+import kotlin.math.IEEErem
+import kotlin.math.abs
 import kotlin.math.hypot
+
+private const val MAX_PICTURES = 60
 
 /** A place on a map. */
 typealias MapPoint = DayPlan.Point
@@ -194,6 +202,32 @@ internal class MapState(internal val density: Float) {
     var rests by mutableIntStateOf(0)
         internal set
 
+    /** The direction at the top of the map (0 is north) and how far it is tilted (0 is from above), in degrees. */
+    var bearing by mutableDoubleStateOf(0.0)
+        internal set
+    var tilt by mutableDoubleStateOf(0.0)
+        internal set
+
+    /** The camera is on its way. */
+    var moving by mutableStateOf(false)
+        internal set
+
+    /** Turned away from north so far that it can be seen. */
+    val turned by derivedStateOf { abs(bearing.IEEErem(360.0)) >= 1 }
+
+    /** Buildings rise from the ground. */
+    internal val raised by derivedStateOf { tilt >= 1 }
+
+    /** The tilted view; already true while the camera is still on its way there. */
+    var deep by mutableStateOf(false)
+        internal set
+
+    /** The zoom from before the tilted view, to go back to. */
+    private var flatZoom: Double? = null
+
+    /** Where the camera looks at, as a fraction of the height. */
+    private var focus = 0.5f
+
     /** True once the camera can be moved. */
     val ready get() = map != null && size.width > 0 && size.height > 0
 
@@ -205,31 +239,76 @@ internal class MapState(internal val density: Float) {
         go(position.build(), animate)
     }
 
-    /** All [points] in view, with [side] and [top] pixels free around them. */
+    /** From above at a slant, looking to [toward] degrees (null: as it is), with [at] at [y], a fraction of the height. */
+    fun look(at: MapPoint, toward: Double?, y: Float, zoom: Double = NEAR, animate: Boolean = false) {
+        if (!deep) flatZoom = map?.cameraPosition?.zoom
+        deep = true
+        focus = y
+        // What is kept free on one side moves the place to the other.
+        val free = size.height * (2.0 * y - 1)
+        val position = CameraPosition.Builder().target(LatLng(at.lat, at.lon)).zoom(zoom).tilt(SLANT).padding(0.0, free.coerceAtLeast(0.0), 0.0, (-free).coerceAtLeast(0.0))
+        go(position.bearing(toward ?: bearing).build(), animate, GLIDE)
+    }
+
+    /** Back to the view from above with north at the top. */
+    fun flat(animate: Boolean = false) {
+        deep = false
+        focus = 0.5f
+        val position = CameraPosition.Builder().bearing(0.0).tilt(0.0).padding(0.0, 0.0, 0.0, 0.0)
+        flatZoom?.let { position.zoom(it) }
+        center?.let { position.target(LatLng(it.lat, it.lon)) }
+        go(position.build(), animate, GLIDE)
+    }
+
+    fun north(animate: Boolean = false) {
+        center?.let { go(CameraPosition.Builder().target(LatLng(it.lat, it.lon)).bearing(0.0).build(), animate) }
+    }
+
+    val zoom: Double get() = map?.cameraPosition?.zoom ?: 0.0
+
+    /** Whether [at] can be seen now. */
+    fun shows(at: MapPoint): Boolean = pixel(at)?.let { it.x in 0f..size.width.toFloat() && it.y in 0f..size.height.toFloat() } == true
+
+    /** All [points] in view from above, with [side] and [top] pixels free around them. */
     fun fit(points: List<MapPoint>, side: Int, top: Int, animate: Boolean = false) {
         if (points.size < 2) return
         val bounds = LatLngBounds.Builder().includes(points.map { LatLng(it.lat, it.lon) }).build()
-        val position = map?.getCameraForLatLngBounds(bounds, intArrayOf(side, top, side, top)) ?: return
-        go(if (position.zoom > CLOSE) CameraPosition.Builder(position).zoom(CLOSE).build() else position, animate)
+        val found = map?.getCameraForLatLngBounds(bounds, intArrayOf(side, top, side, top), 0.0, 0.0) ?: return
+        deep = false
+        focus = 0.5f
+        val position = CameraPosition.Builder(found).bearing(0.0).tilt(0.0).padding(0.0, 0.0, 0.0, 0.0)
+        go(if (found.zoom > CLOSE) position.zoom(CLOSE).build() else position.build(), animate)
     }
 
-    private fun go(position: CameraPosition, animate: Boolean) {
+    private fun go(position: CameraPosition, animate: Boolean, ms: Int = 500) {
         val update = CameraUpdateFactory.newCameraPosition(position)
-        if (animate) map?.easeCamera(update, 500) else map?.moveCamera(update)
+        if (animate) map?.easeCamera(update, ms) else map?.moveCamera(update)
     }
 
     /** Moves the map so that [at] lies at [y], a fraction of its height, in the middle from left to right. */
     fun bring(at: MapPoint, y: Float, animate: Boolean = false) {
         val m = map ?: return
         val p = pixel(at) ?: return
-        val target = m.projection.fromScreenLocation(PointF(p.x, p.y + size.height * (0.5f - y)))
+        val target = m.projection.fromScreenLocation(PointF(p.x, p.y + size.height * (focus - y)))
         go(CameraPosition.Builder().target(target).build(), animate)
     }
 
     /** Where a place is on the map, in pixels. */
     fun pixel(at: MapPoint): PointF? = map?.projection?.toScreenLocation(LatLng(at.lat, at.lon))
 
-    private companion object { const val CLOSE = 16.0 }
+    /** Follows the camera, also when the user moves it. */
+    internal fun follow(position: CameraPosition) { moving = true; bearing = position.bearing; tilt = position.tilt }
+
+    /** At rest: the view may have been tilted by hand. */
+    internal fun rest() { map?.cameraPosition?.let(::follow); (tilt >= SLANT / 2).let { if (it && !deep) flatZoom = null; deep = it }; moving = false; rests++ }
+
+    private companion object {
+        const val CLOSE = 16.0
+        /** Close enough for buildings. */
+        const val NEAR = 17.3
+        const val SLANT = 55.0
+        const val GLIDE = 900
+    }
 }
 
 @Composable
@@ -240,10 +319,11 @@ internal fun rememberMapState(): MapState {
 
 /**
  * The map in the app's own colours, drawn from map data and so sharp at any size, with [lines] below
- * and [pins] above its names. Turning and tilting are off. [onTap]: a tap beside every pin. Not [interactive]: it does not move at all.
+ * and [pins] above its names. [onTap]: a tap beside every pin. Not [interactive]: it does not move at all.
+ * It can be turned and tilted only when it is [deep].
  */
 @Composable
-internal fun VectorMap(state: MapState, lines: List<MapLine>, pins: List<MapPin>, modifier: Modifier = Modifier, interactive: Boolean = true, onLongPress: ((MapPoint) -> Unit)? = null, onTap: (() -> Unit)? = null) {
+internal fun VectorMap(state: MapState, lines: List<MapLine>, pins: List<MapPin>, modifier: Modifier = Modifier, interactive: Boolean = true, deep: Boolean = false, onLongPress: ((MapPoint) -> Unit)? = null, onTap: (() -> Unit)? = null) {
     val ctx = LocalContext.current
     val dark = P.c.dark
     val press = rememberUpdatedState(onLongPress)
@@ -254,7 +334,7 @@ internal fun VectorMap(state: MapState, lines: List<MapLine>, pins: List<MapPin>
         // As a texture, so that it is clipped and moved with the page around it.
         MapView(ctx, MapLibreMapOptions.createFromAttributes(ctx).textureMode(true).foregroundLoadColor(mapGround(dark))
             .logoEnabled(false).attributionEnabled(false).compassEnabled(false)
-            .rotateGesturesEnabled(false).tiltGesturesEnabled(false)
+            .rotateGesturesEnabled(interactive && deep).tiltGesturesEnabled(interactive && deep).maxPitchPreference(60.0)
             .scrollGesturesEnabled(interactive).zoomGesturesEnabled(interactive).doubleTapGesturesEnabled(interactive).quickZoomGesturesEnabled(interactive)
             .minZoomPreference(2.0).maxZoomPreference(19.0)).apply { onCreate(null) }
     }
@@ -262,7 +342,8 @@ internal fun VectorMap(state: MapState, lines: List<MapLine>, pins: List<MapPin>
         var gone = false
         view.getMapAsync { m ->
             if (gone) return@getMapAsync
-            m.addOnCameraIdleListener { state.rests++ }
+            m.addOnCameraIdleListener { state.rest() }
+            m.addOnCameraMoveListener { state.follow(m.cameraPosition) }
             m.addOnMapLongClickListener { at -> press.value?.invoke(MapPoint(at.latitude, at.longitude)); press.value != null }
             m.addOnMapClickListener { at ->
                 val tap = m.projection.toScreenLocation(at)
@@ -308,10 +389,17 @@ internal fun VectorMap(state: MapState, lines: List<MapLine>, pins: List<MapPin>
     LaunchedEffect(style, lines) {
         style?.takeIf { it.isFullyLoaded }?.getSourceAs<GeoJsonSource>("lines")?.setGeoJson(linesJson(lines))
     }
-    val known = remember(style) { mutableSetOf<String>() }
+    val raised = state.raised
+    LaunchedEffect(style, raised) {
+        style?.takeIf { it.isFullyLoaded }?.getLayer("building_3d")?.setProperties(PropertyFactory.visibility(if (raised) Property.VISIBLE else Property.NONE))
+    }
+    // The pictures the style has, the longest unused one first.
+    val known = remember(style) { linkedSetOf<String>() }
     LaunchedEffect(style, pins) {
         val s = style?.takeIf { it.isFullyLoaded } ?: return@LaunchedEffect
-        pins.forEach { if (known.add(it.icon)) s.addImage(it.icon, it.bitmap) }
+        pins.forEach { if (!known.remove(it.icon)) s.addImage(it.icon, it.bitmap); known += it.icon }
+        // A turning car needs a new picture for each step.
+        while (known.size > MAX_PICTURES) known.first().let { known -= it; s.removeImage(it) }
         s.getSourceAs<GeoJsonSource>("pins")?.setGeoJson(pinsJson(pins, state.density))
     }
     AndroidView({ view }, modifier.onSizeChanged { state.size = it })

@@ -677,6 +677,9 @@
     <string name="charge_price_note">Leer lassen, dann setzt die App den Preis.</string>
     <string name="tab_map">Karte</string>
     <string name="map_where_to">Wohin?</string>
+    <string name="map_to_3d">Karte in 3D zeigen</string>
+    <string name="map_to_2d">Karte von oben zeigen</string>
+    <string name="map_north">Karte wieder nach Norden drehen</string>
     <string name="map_to_car">Zu meinem Auto</string>
     <string name="map_nearby">Ladestationen in der Nähe</string>
     <string name="charger_unnamed">Ladestation</string>
