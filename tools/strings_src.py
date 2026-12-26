@@ -1445,6 +1445,7 @@ S = {
 "svc_reset_add": ('Add', 'Eintragen'),
 "svc_remind": ('Remind me again', 'Wieder erinnern'),
 "svc_remind_hint": ("You'll find the intervals in your car's maintenance plan.", 'Die Abstände stehen im Wartungsplan deines Autos.'),
+"svc_off": ('Off', 'Aus'),
 "svc_year": ('1 year', '1 Jahr'),
 "svc_years": ('%1$d years', '%1$d Jahre'),
 "svc_due": ('%1$s · due %2$s', '%1$s · fällig %2$s'),

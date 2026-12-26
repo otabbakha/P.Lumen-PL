@@ -1429,6 +1429,7 @@
     <string name="svc_reset_add">Add</string>
     <string name="svc_remind">Remind me again</string>
     <string name="svc_remind_hint">You\'ll find the intervals in your car\'s maintenance plan.</string>
+    <string name="svc_off">Off</string>
     <string name="svc_year">1 year</string>
     <string name="svc_years">%1$d years</string>
     <string name="svc_due">%1$s · due %2$s</string>

@@ -92,7 +92,7 @@ object Fmt {
     /** A day of any year: "19 Dec 2026", "19. Dez. 2026". */
     fun fullDay(d: LocalDate): String = d.format(DateTimeFormatter.ofPattern(if (words.language == "de") "d. MMM yyyy" else "d MMM yyyy", words))
     /** "Jun 2028" */
-    fun monthYear(d: LocalDate): String = d.format(DateTimeFormatter.ofPattern("LLL yyyy", words))
+    fun monthYear(d: LocalDate): String = d.format(DateTimeFormatter.ofPattern("MMM yyyy", words))
     /** A month below a bar: "Dec 26". */
     fun monthShort(d: LocalDate): String = d.format(DateTimeFormatter.ofPattern("LLL yy", words))
     fun monthName(month: Int): String = LocalDate.of(2000, month, 1).format(DateTimeFormatter.ofPattern("LLLL", words))

@@ -1429,6 +1429,7 @@ FR = {
 'svc_reset_add': 'Ajouter',
 'svc_remind': 'Me le rappeler',
 'svc_remind_hint': "Les intervalles figurent dans le plan d'entretien de votre voiture.",
+'svc_off': 'Non',
 'svc_year': '1 an',
 'svc_years': '%1$d ans',
 'svc_due': '%1$s · à refaire en %2$s',

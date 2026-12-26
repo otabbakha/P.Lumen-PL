@@ -1428,6 +1428,7 @@
     <string name="svc_reset_add">Eintragen</string>
     <string name="svc_remind">Wieder erinnern</string>
     <string name="svc_remind_hint">Die Abstände stehen im Wartungsplan deines Autos.</string>
+    <string name="svc_off">Aus</string>
     <string name="svc_year">1 Jahr</string>
     <string name="svc_years">%1$d Jahre</string>
     <string name="svc_due">%1$s · fällig %2$s</string>

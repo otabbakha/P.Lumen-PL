@@ -1428,6 +1428,7 @@
     <string name="svc_reset_add">Ajouter</string>
     <string name="svc_remind">Me le rappeler</string>
     <string name="svc_remind_hint">Les intervalles figurent dans le plan d\'entretien de votre voiture.</string>
+    <string name="svc_off">Non</string>
     <string name="svc_year">1 an</string>
     <string name="svc_years">%1$d ans</string>
     <string name="svc_due">%1$s · à refaire en %2$s</string>
