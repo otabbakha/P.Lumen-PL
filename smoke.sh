@@ -6,6 +6,6 @@ up(){ timeout 240 adb wait-for-device; for i in $(seq 90); do [ "$(adb shell get
 up; adb root; sleep 4; adb wait-for-device; adb install -g $(ls app/build/outputs/apk/release/*.apk)
 pip install -q pillow 2>&1 | tail -1
 adb shell am start -W -n app.plumen/.MainActivity | tail -2; sleep 10; adb logcat -c
-timeout 900 python3 smoke3d.py
+timeout 900 python3 smokenat.py
 adb logcat -d | grep -iE "mbgl|maplibre|GLES|emulglGLES" | sort | uniq -c | sort -nr | cut -c1-250 | head -30
 echo "crashes: $(adb logcat -d | grep -c 'FATAL EXCEPTION') anr: $(adb logcat -d | grep -c 'ANR in app.plumen')"; adb logcat -d | grep -A25 "FATAL EXCEPTION" | head -60
