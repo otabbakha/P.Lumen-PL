@@ -1,11 +1,15 @@
 package app.plumen.car
 
 import android.content.Intent
+import android.content.res.Configuration
 import android.net.Uri
+import android.text.SpannableStringBuilder
+import android.text.Spanned
 import androidx.car.app.CarAppService
 import androidx.car.app.CarContext
 import androidx.car.app.CarToast
 import androidx.car.app.Screen
+import androidx.car.app.ScreenManager
 import androidx.car.app.Session
 import androidx.car.app.constraints.ConstraintManager
 import androidx.car.app.model.Action
@@ -15,10 +19,9 @@ import androidx.car.app.model.CarIcon
 import androidx.car.app.model.CarLocation
 import androidx.car.app.model.Distance
 import androidx.car.app.model.DistanceSpan
-import androidx.car.app.model.GridItem
-import androidx.car.app.model.GridTemplate
+import androidx.car.app.model.ForegroundCarColorSpan
 import androidx.car.app.model.ItemList
-import androidx.car.app.model.MessageTemplate
+import androidx.car.app.model.ListTemplate
 import androidx.car.app.model.Metadata
 import androidx.car.app.model.Pane
 import androidx.car.app.model.PaneTemplate
@@ -32,15 +35,20 @@ import androidx.core.graphics.drawable.IconCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
-import android.text.SpannableString
-import android.text.Spanned
 import app.plumen.PLumenApp
 import app.plumen.R
+import app.plumen.core.LogText
 import app.plumen.data.Units
-import app.plumen.remote.Command
-import app.plumen.remote.RemoteBlock
+import app.plumen.domain.MyPlaces
+import app.plumen.domain.PlaceKind
 import app.plumen.ui.Fmt
+import app.plumen.ui.screens.RecentDest
+import app.plumen.ui.screens.RecentStore
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -51,163 +59,248 @@ class PlumenCarService : CarAppService() {
             .addAllowedHosts(androidx.car.app.R.array.hosts_allowlist_sample)
             .build()
 
-    override fun onCreateSession(): Session = object : Session() {
-        override fun onCreateScreen(intent: Intent): Screen = StatusScreen(carContext)
+    override fun onCreateSession(): Session = CarSession()
+}
+
+private class CarSession : Session() {
+    /** The first answer is there, also when it was none. */
+    private val asked = MutableStateFlow(false)
+
+    override fun onCreateScreen(intent: Intent): Screen {
+        val repo = carContext.plumen.repository
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                launch(Dispatchers.IO) { runCatching { repo.putKv(CAR_KEY, describe(carContext)) } }
+                while (true) {
+                    // In the car it is on the road or charging: every minute, as in the background while driving.
+                    val age = repo.status.value?.let { System.currentTimeMillis() / 1000 - it.fetchedAt }
+                    if (age == null || age !in 0 until EVERY_SEC - 5) withContext(Dispatchers.IO) { runCatching { repo.refresh(why = LogText.CAR) } }
+                    asked.value = true
+                    delay(EVERY_SEC * 1000)
+                }
+            }
+        }
+        return HomeScreen(carContext, asked)
+    }
+
+    /** Day and night have their own picture. */
+    override fun onCarConfigurationChanged(newConfiguration: Configuration) {
+        runCatching { carContext.getCarService(ScreenManager::class.java).top.invalidate() }
+    }
+
+    companion object {
+        const val EVERY_SEC = 60L
+        /** For the problem report: what this car can show. Not part of backups. */
+        const val CAR_KEY = "raw:car_display"
+
+        private fun describe(c: CarContext): String {
+            val limits = c.getCarService(ConstraintManager::class.java)
+            fun limit(type: Int) = runCatching { limits.getContentLimit(type) }.getOrNull() ?: "–"
+            val size = c.resources.configuration
+            return "level ${c.carAppApiLevel} · rows ${limit(ConstraintManager.CONTENT_LIMIT_TYPE_PANE)} · list ${limit(ConstraintManager.CONTENT_LIMIT_TYPE_LIST)}" +
+                " · places ${limit(ConstraintManager.CONTENT_LIMIT_TYPE_PLACE_LIST)} · ${size.screenWidthDp}×${size.screenHeightDp} dp, ${size.densityDpi} dpi · ${if (c.isDarkMode) "night" else "day"}"
+        }
     }
 }
 
 private val CarContext.plumen get() = applicationContext as PLumenApp
 
-private fun CarContext.icon(res: Int, tint: CarColor = CarColor.DEFAULT) =
-    CarIcon.Builder(IconCompat.createWithResource(this, res)).setTint(tint).build()
+/** How many places or lines fit differs from car to car; more than that is refused. */
+private fun CarContext.most(type: Int): Int = runCatching { getCarService(ConstraintManager::class.java).getContentLimit(type) }.getOrDefault(6)
 
 /**
- * Runs [cmd] from a button labelled [label]: asks first when "Ask before sending" is on
- * (Settings › Android Auto), then sends it.
+ * The start page and the charging page: values on the left, the drawn picture on the right, two buttons.
+ * Android Auto closes an app after five new pages in a row. New values on the same page do not count as
+ * long as the title, the names of the rows and their number stay, so they never change here.
  */
-private fun Screen.runCommand(cmd: Command, label: String) {
-    if (carContext.plumen.repository.settings.value.aaConfirm) {
-        screenManager.push(ConfirmScreen(carContext, label) { sendCommand(cmd) })
-    } else sendCommand(cmd)
-}
-
-/** "Climate on?" with Send / Cancel. [onSend] runs in the calling screen, which stays alive meanwhile. */
-class ConfirmScreen(ctx: CarContext, private val label: String, private val onSend: () -> Unit) : Screen(ctx) {
-    override fun onGetTemplate(): Template {
-        val c = carContext
-        return MessageTemplate.Builder(c.getString(R.string.aa_confirm_question, label))
-            .setTitle(label).setHeaderAction(Action.BACK)
-            .addAction(Action.Builder().setTitle(c.getString(R.string.aa_send)).setBackgroundColor(CarColor.PRIMARY)
-                .setOnClickListener { screenManager.pop(); onSend() }.build())
-            .addAction(Action.Builder().setTitle(c.getString(R.string.cancel)).setOnClickListener { screenManager.pop() }.build())
-            .build()
-    }
-}
-
-/** Sends [cmd] and shows the outcome as a short message on the car display. */
-private fun Screen.sendCommand(cmd: Command) {
-    val ctx = carContext
-    val repo = ctx.plumen.repository
-    if (repo.remote.block != RemoteBlock.NONE) {
-        CarToast.makeText(ctx, R.string.aa_remote_not_ready, CarToast.LENGTH_LONG).show(); return
-    }
-    CarToast.makeText(ctx, R.string.cmd_phase_sending, CarToast.LENGTH_SHORT).show()
-    lifecycleScope.launch {
-        val r = withContext(Dispatchers.IO) { runCatching { repo.send(cmd) }.getOrNull() }
-        val msg = when {
-            r == null -> R.string.cmd_err_connection
-            r.ok -> R.string.aa_command_sent
-            r.notSupported -> R.string.msg_not_supported
-            else -> app.plumen.remote.CommandProblem.of(r)?.text ?: R.string.msg_command_not_ready
-        }
-        CarToast.makeText(ctx, msg, CarToast.LENGTH_LONG).show()
-        // Look again a little later, when the car has had time to act.
-        kotlinx.coroutines.delay(20_000)
-        withContext(Dispatchers.IO) { runCatching { repo.refresh(force = true, why = app.plumen.core.LogText.COMMAND) } }
-    }
-}
-
-/** Home screen in the car: battery, range, charging and outside temperature. */
-class StatusScreen(ctx: CarContext) : Screen(ctx) {
-    private val repo = ctx.plumen.repository
-    /** As on the vehicle page; [ranged] once it is worked out, so the number never jumps. */
-    private var range: Double? = null
-    private var ranged = false
+internal abstract class ValuesScreen(ctx: CarContext, protected val asked: StateFlow<Boolean>, protected var data: AutoHome?) : Screen(ctx) {
+    protected val repo = ctx.plumen.repository
+    private val picture = CarPicture(ctx)
+    private var title: String? = null
 
     init {
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
-                repo.status.collect { s -> range = s?.let { withContext(Dispatchers.IO) { repo.rangeKm(it) } }; ranged = s != null; invalidate() }
+                combine(repo.status, asked) { s, a -> s to a }.collect { (s, a) ->
+                    if (s == null && !a) return@collect
+                    val d = s?.let { AutoHome.load(ctx.plumen, it) } ?: AutoHome.EMPTY
+                    loadCar()
+                    data = d
+                    invalidate()
+                    onData(d)
+                }
             }
         }
-        lifecycleScope.launch { withContext(Dispatchers.IO) { runCatching { repo.refresh(why = app.plumen.core.LogText.CAR) } } }
+    }
+
+    protected open fun onData(d: AutoHome) {}
+
+    protected abstract fun rows(d: AutoHome, picture: Boolean): List<Row>
+
+    private suspend fun loadCar() {
+        val pics = repo.vehicle?.pictures.orEmpty()
+        val url = pics.getOrNull(repo.settings.value.imageIndex.coerceIn(0, (pics.size - 1).coerceAtLeast(0))) ?: return
+        if (car?.first != url) withContext(Dispatchers.IO) { app.plumen.widget.carBitmap(carContext, url) }?.let { car = url to it }
     }
 
     override fun onGetTemplate(): Template {
         val c = carContext
-        val s = repo.status.value
-        val title = repo.vehicle?.label?.takeIf { it.isNotBlank() } ?: c.getString(R.string.app_name)
-        val pane = Pane.Builder()
-        if (s == null || !ranged) pane.setLoading(true) else {
-            val limit = repo.settings.value.chargeLimit
-            val state = c.getString(s.state().text)
-            pane.addRow(Row.Builder().setTitle(c.getString(R.string.aa_battery))
-                .addText(listOf(Fmt.pct(s.soc), state, if (limit > 0) c.getString(R.string.limit_value, limit) else null).filterNotNull().joinToString(" · "))
-                .setImage(c.icon(R.drawable.ic_q_bolt, if (s.charging) CarColor.GREEN else CarColor.DEFAULT)).build())
-            pane.addRow(Row.Builder().setTitle(c.getString(R.string.aa_range))
-                .addText(Fmt.km(range))
-                .setImage(c.icon(R.drawable.ic_q_route)).build())
-            s.remainingChargeSec?.takeIf { s.charging && it > 0 }?.let { sec ->
-                pane.addRow(Row.Builder().setTitle(c.getString(R.string.aa_full_in))
-                    .addText(Fmt.duration(sec)).build())
-            }
-            s.outsideTemp?.let { t ->
-                pane.addRow(Row.Builder().setTitle(c.getString(R.string.aa_outside))
-                    .addText(Fmt.n(t, 1) + " °C" + " · " + c.getString(R.string.updated_ago, Fmt.ago(s.updatedAt, c.getString(R.string.just_now)))).build())
-            }
-            if (repo.settings.value.aaRemote) {
-                if (s.charging || s.plugged) {
-                    val t = c.getString(if (s.charging) R.string.aa_stop_charging else R.string.aa_start_charging)
-                    pane.addAction(Action.Builder().setTitle(t)
-                        .setOnClickListener { runCommand(if (s.charging) Command.CHARGE_STOP else Command.CHARGE_START, t) }.build())
-                }
-                val t = c.getString(if (s.preconditioning) R.string.aa_climate_off else R.string.aa_climate_on)
-                pane.addAction(Action.Builder().setTitle(t)
-                    .setOnClickListener { runCommand(if (s.preconditioning) Command.CLIMATE_OFF else Command.CLIMATE_ON, t) }.build())
-            }
+        val d = data ?: return PaneTemplate.Builder(Pane.Builder().setLoading(true).build())
+            .setTitle(c.getString(R.string.app_name)).setHeaderAction(Action.APP_ICON).build()
+        val drawn = c.carAppApiLevel >= 4
+        val image = if (drawn) picture.get(PictureOf(c.isDarkMode, d.level, d.limit, d.driving, d.route.takeIf { !d.charging }, car?.second)) else null
+        // Read once: a battery health that arrives later would change the title.
+        val name = title ?: (c.getString(R.string.app_name) + (soh()?.let { " · SOH " + Fmt.pct(it) } ?: "")).also { title = it }
+        return valuesTemplate(c, name, rows(d, drawn), image, Fmt.time(d.updatedAt), ::refresh, { openRoute(d.route) }) { screenManager.push(ChargersScreen(c)) }
+    }
+
+    private companion object {
+        /** The last car picture, for all pages: the next one shows it at once. */
+        var car: Pair<String, android.graphics.Bitmap>? = null
+    }
+
+    private fun soh() = if (repo.settings.value.demo) repo.status.value?.soh else repo.health.value?.pct
+
+    private fun openRoute(route: AutoRoute?) = screenManager.push(if (route != null) RouteScreen(carContext, route) else WhereToScreen(carContext))
+
+    private fun refresh() {
+        val before = repo.status.value?.updatedAt
+        lifecycleScope.launch {
+            val s = withContext(Dispatchers.IO) { runCatching { repo.refresh(force = true, why = LogText.CAR) }.getOrNull() }
+            val text = if (s == null) R.string.cmd_err_connection else if (s.updatedAt == before) R.string.aa_no_new_data else return@launch
+            CarToast.makeText(carContext, text, CarToast.LENGTH_SHORT).show()
         }
-        val strip = statusActions(
-            c, if (repo.settings.value.aaRemote) ({ screenManager.push(RemoteScreen(c)) }) else null,
-        ) { screenManager.push(ChargersScreen(c)) }
-        return PaneTemplate.Builder(pane.build()).setTitle(title).setHeaderAction(Action.APP_ICON).setActionStrip(strip).build()
     }
 }
 
-/** The buttons above the status. Android Auto allows only one with text here, so [onRemote] is a symbol; null leaves it out. */
-internal fun statusActions(c: CarContext, onRemote: (() -> Unit)?, onChargers: () -> Unit): ActionStrip {
-    val strip = ActionStrip.Builder()
-    if (onRemote != null) strip.addAction(Action.Builder().setIcon(c.icon(R.drawable.ic_q_remote)).setOnClickListener { onRemote() }.build())
-    return strip.addAction(Action.Builder().setTitle(c.getString(R.string.aa_chargers)).setOnClickListener { onChargers() }.build()).build()
+/** One row: its fixed name and up to two lines of values. */
+internal fun valueRow(c: CarContext, name: Int, lines: List<List<Part>>): Row =
+    Row.Builder().setTitle(c.getString(name)).apply { CarText.lines(c, lines).forEach { addText(it) } }.build()
+
+internal fun valuesTemplate(
+    c: CarContext, title: String, rows: List<Row>, picture: android.graphics.Bitmap?, time: String,
+    onRefresh: () -> Unit, onRoute: () -> Unit, onChargers: () -> Unit,
+): Template {
+    val pane = Pane.Builder()
+    rows.forEach { pane.addRow(it) }
+    if (picture != null) pane.setImage(CarIcon.Builder(IconCompat.createWithBitmap(picture)).build())
+    pane.addAction(Action.Builder().setTitle(c.getString(R.string.aa_route_planner)).setOnClickListener { onRoute() }.build())
+    pane.addAction(Action.Builder().setTitle(c.getString(R.string.aa_nearest)).setBackgroundColor(ACCENT)
+        .apply { if (c.carAppApiLevel >= 4) setFlags(Action.FLAG_PRIMARY) }.setOnClickListener { onChargers() }.build())
+    val strip = ActionStrip.Builder().addAction(Action.Builder().setIcon(carIcon(c, R.drawable.ic_a_refresh)).setTitle(time).setOnClickListener { onRefresh() }.build()).build()
+    return PaneTemplate.Builder(pane.build()).setTitle(title).setHeaderAction(Action.APP_ICON).setActionStrip(strip).build()
 }
 
-/** Large buttons for the remote commands that make sense while driving. */
-class RemoteScreen(ctx: CarContext) : Screen(ctx) {
-    private val repo = ctx.plumen.repository
+/** Start page: range and last trip. While charging, the charging page lies on top of it. */
+internal class HomeScreen(ctx: CarContext, asked: StateFlow<Boolean>) : ValuesScreen(ctx, asked, null) {
+    /** Opened once per charge, so going back from it works. */
+    private var opened = false
+
+    override fun rows(d: AutoHome, picture: Boolean) = listOf(
+        valueRow(carContext, R.string.aa_range, CarText.range(d, picture)),
+        valueRow(carContext, R.string.aa_last_trip, CarText.trip(carContext, d.trip, carContext.isDarkMode)),
+    )
+
+    override fun onData(d: AutoHome) {
+        if (!d.charging) opened = false
+        else if (!opened && screenManager.top === this) { opened = true; screenManager.push(ChargingScreen(carContext, asked, d)) }
+    }
+}
+
+/** While charging. Closing it goes back a page, so any number of charges stays within the limit of Android Auto. */
+internal class ChargingScreen(ctx: CarContext, asked: StateFlow<Boolean>, first: AutoHome) : ValuesScreen(ctx, asked, first) {
+    override fun rows(d: AutoHome, picture: Boolean) = listOf(
+        valueRow(carContext, R.string.state_charging, CarText.charging(carContext, d)),
+        valueRow(carContext, R.string.aa_last_trip, CarText.chargingTrip(d.trip)),
+    )
+
+    override fun onData(d: AutoHome) { if (!d.charging) finish() }
+}
+
+private fun distance(km: Double): DistanceSpan {
+    val v = Units.dist(km)
+    val unit = if (v < 9.95) if (Units.miles) Distance.UNIT_MILES_P1 else Distance.UNIT_KILOMETERS_P1 else if (Units.miles) Distance.UNIT_MILES else Distance.UNIT_KILOMETERS
+    return DistanceSpan.create(Distance.create(v, unit))
+}
+
+/** A place in a list beside the map: its marker, the name, the way there with [after] behind it, and a last line. */
+internal fun placeRow(c: CarContext, name: String, lat: Double, lon: Double, pin: android.graphics.Bitmap, km: Double, before: String, after: String, detail: CharSequence?, onClick: () -> Unit): Row {
+    val way = SpannableStringBuilder(before).append(" ").append(after)
+    way.setSpan(distance(km), before.length, before.length + 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+    val marker = PlaceMarker.Builder().setIcon(CarIcon.Builder(IconCompat.createWithBitmap(pin)).build(), PlaceMarker.TYPE_IMAGE).build()
+    return Row.Builder().setTitle(name.ifEmpty { c.getString(R.string.charger_unnamed) }).addText(way)
+        .apply { if (!detail.isNullOrEmpty()) addText(detail) }
+        .setMetadata(Metadata.Builder().setPlace(Place.Builder(CarLocation.create(lat, lon)).setMarker(marker).build()).build())
+        .setOnClickListener { onClick() }.build()
+}
+
+private fun chargersStrip(s: Screen) = ActionStrip.Builder().addAction(
+    Action.Builder().setTitle(s.carContext.getString(R.string.aa_chargers)).setOnClickListener { s.screenManager.push(ChargersScreen(s.carContext)) }.build(),
+).build()
+
+/** The route planned on the phone with its charging stops. */
+internal class RouteScreen(ctx: CarContext, private val route: AutoRoute) : Screen(ctx) {
+    override fun onGetTemplate(): Template {
+        val items = ItemList.Builder()
+        routeRows(carContext, route, carContext.most(ConstraintManager.CONTENT_LIMIT_TYPE_PLACE_LIST)) { lat, lon, name -> navigate(lat, lon, name) }.forEach { items.addItem(it) }
+        return PlaceListMapTemplate.Builder().setTitle(carContext.getString(R.string.aa_route_title, Units.distance.short)).setHeaderAction(Action.BACK)
+            .setActionStrip(chargersStrip(this)).setItemList(items.build()).build()
+    }
+}
+
+internal fun routeRows(c: CarContext, r: AutoRoute, most: Int, open: (Double, Double, String) -> Unit): List<Row> {
+    val dark = c.isDarkMode
+    fun arrive(soc: Double?) = soc?.let { " · " + c.getString(R.string.aa_arrive_with, Fmt.pct(it)) }.orEmpty()
+    return shownStops(r.stops.size + 1, r.target, most).map { i ->
+        val next = i == r.target
+        val s = r.stops.getOrNull(i)
+        if (s == null) placeRow(c, r.name.ifEmpty { c.getString(R.string.destination) }, r.lat, r.lon, CarPicture.pin(c, null, next, dark), r.km, "", arrive(r.arriveSoc),
+            c.getString(if (r.arriveSoc == null) R.string.route_stops_missing else R.string.destination)) { open(r.lat, r.lon, r.name) }
+        else {
+            val charge = SpannableStringBuilder(c.getString(R.string.aa_charge_to, Fmt.pct(s.departSoc), Fmt.duration(s.chargeMin * 60L)))
+            charge.setSpan(ForegroundCarColorSpan.create(CarColor.GREEN), 0, charge.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            placeRow(c, s.name, s.lat, s.lon, CarPicture.pin(c, "${i + 1}", next, dark), s.km, "", arrive(s.arriveSoc), charge) { open(s.lat, s.lon, s.name) }
+        }
+    }
+}
+
+/** Without a planned route: My places and the last destinations, to open in the navigation app. */
+internal class WhereToScreen(ctx: CarContext) : Screen(ctx) {
+    private class Goal(val icon: Int, val name: String, val kind: Int, val lat: Double, val lon: Double)
+    private var goals: List<Goal>? = null
 
     init {
-        lifecycleScope.launch { repeatOnLifecycle(Lifecycle.State.STARTED) { repo.status.collect { invalidate() } } }
+        lifecycleScope.launch {
+            val list = withContext(Dispatchers.IO) {
+                val places = runCatching { MyPlaces.decode(ctx.plumen.repository.kv(MyPlaces.KEY)) }.getOrDefault(emptyList())
+                MyPlaces.sorted(places).map { p ->
+                    when (p.kind) {
+                        PlaceKind.HOME -> Goal(R.drawable.ic_a_home, ctx.getString(R.string.place_home), R.string.set_places, p.lat, p.lon)
+                        PlaceKind.WORK -> Goal(R.drawable.ic_a_work, ctx.getString(R.string.place_work), R.string.set_places, p.lat, p.lon)
+                        PlaceKind.CUSTOM -> Goal(R.drawable.ic_q_pin, p.name, R.string.set_places, p.lat, p.lon)
+                    }
+                } + RecentDest.shown(RecentStore(ctx).load(), places).map { Goal(R.drawable.ic_a_clock, it.name, R.string.recent_dest, it.lat, it.lon) }
+            }
+            goals = list.filter { it.name.isNotBlank() }
+            invalidate()
+        }
     }
 
     override fun onGetTemplate(): Template {
         val c = carContext
-        val s = repo.status.value
+        val b = ListTemplate.Builder().setTitle(c.getString(R.string.aa_where_to)).setHeaderAction(Action.BACK).setActionStrip(chargersStrip(this))
+        val l = goals ?: return b.setLoading(true).build()
         val items = ItemList.Builder()
-        val climateOn = s?.preconditioning == true
-        val climate = c.getString(if (climateOn) R.string.aa_climate_off else R.string.aa_climate_on)
-        items.addItem(GridItem.Builder().setTitle(climate)
-            .setImage(c.icon(R.drawable.ic_q_fan, if (climateOn) CarColor.YELLOW else CarColor.DEFAULT))
-            .setOnClickListener { runCommand(if (climateOn) Command.CLIMATE_OFF else Command.CLIMATE_ON, climate) }.build())
-        if (s?.plugged == true || s?.charging == true) {
-            val charging = s.charging
-            val t = c.getString(if (charging) R.string.aa_stop_charging else R.string.aa_start_charging)
-            items.addItem(GridItem.Builder().setTitle(t)
-                .setImage(c.icon(R.drawable.ic_q_bolt, if (charging) CarColor.GREEN else CarColor.DEFAULT))
-                .setOnClickListener { runCommand(if (charging) Command.CHARGE_STOP else Command.CHARGE_START, t) }.build())
+        if (l.isEmpty()) items.setNoItemsMessage(c.getString(R.string.aa_where_to_empty))
+        l.take(c.most(ConstraintManager.CONTENT_LIMIT_TYPE_LIST)).forEach { g ->
+            items.addItem(Row.Builder().setTitle(g.name).addText(c.getString(g.kind)).setImage(carIcon(c, g.icon)).setOnClickListener { navigate(g.lat, g.lon, g.name) }.build())
         }
-        val wake = c.getString(R.string.action_wake)
-        items.addItem(GridItem.Builder().setTitle(wake)
-            .setImage(c.icon(R.drawable.ic_q_remote))
-            .setOnClickListener { runCommand(Command.WAKE, wake) }.build())
-        items.addItem(GridItem.Builder().setTitle(c.getString(R.string.aa_chargers))
-            .setImage(c.icon(R.drawable.ic_q_pin))
-            .setOnClickListener { screenManager.push(ChargersScreen(c)) }.build())
-        return GridTemplate.Builder().setTitle(c.getString(R.string.aa_remote)).setHeaderAction(Action.BACK)
-            .setSingleList(items.build()).build()
+        return b.setSingleList(items.build()).build()
     }
 }
 
-/** Charging stations near the car (OpenStreetMap); a tap hands the place to the navigation app. */
-class ChargersScreen(ctx: CarContext) : Screen(ctx) {
+/** Charging stations around the place the car reported last (OpenStreetMap), the nearest first. */
+internal class ChargersScreen(ctx: CarContext) : Screen(ctx) {
     private val repo = ctx.plumen.repository
     private var list: List<Charger>? = null
     private var failed = false
@@ -217,11 +310,11 @@ class ChargersScreen(ctx: CarContext) : Screen(ctx) {
             val s = repo.status.value
             val lat = s?.latitude; val lon = s?.longitude
             val st = repo.settings.value
-            // How many places fit differs from car to car; more than that is refused.
-            val most = runCatching { ctx.getCarService(ConstraintManager::class.java).getContentLimit(ConstraintManager.CONTENT_LIMIT_TYPE_PLACE_LIST) }.getOrDefault(6)
+            val most = ctx.most(ConstraintManager.CONTENT_LIMIT_TYPE_PLACE_LIST)
             list = if (lat == null || lon == null) emptyList()
             else runCatching {
-                Chargers(app.plumen.api.Http.client, repo.chargerFiles).near(lat, lon, st.preferredNetworks, st.aaRadiusKm, minOf(st.aaCount, most), st.aaMinKw, st.aaPlug)
+                Chargers(app.plumen.api.Http.client, repo.chargerFiles).near(lat, lon, emptySet(), st.aaRadiusKm, minOf(st.aaCount, most), st.aaMinKw, st.aaPlug)
+                    .map { it.copy(preferred = Chargers.matches(it.operator, st.preferredNetworks)) }
             }.getOrElse { failed = true; emptyList() }
             invalidate()
         }
@@ -229,39 +322,32 @@ class ChargersScreen(ctx: CarContext) : Screen(ctx) {
 
     override fun onGetTemplate(): Template {
         val c = carContext
-        val b = PlaceListMapTemplate.Builder().setTitle(c.getString(R.string.aa_chargers)).setHeaderAction(Action.BACK)
-        val l = list
-        if (l == null) return b.setLoading(true).build()
+        val b = PlaceListMapTemplate.Builder().setTitle(c.getString(R.string.aa_from_parking)).setHeaderAction(Action.BACK)
+        val l = list ?: return b.setLoading(true).build()
         val items = ItemList.Builder()
         if (l.isEmpty()) items.setNoItemsMessage(
             if (failed) c.getString(R.string.aa_chargers_failed) else c.getString(R.string.aa_chargers_none, Fmt.km(repo.settings.value.aaRadiusKm.toDouble())))
-        l.forEachIndexed { i, ch ->
-            val dist = SpannableString("  ").apply {
-                setSpan(DistanceSpan.create(Distance.create(Units.dist(ch.distanceKm), if (Units.miles) Distance.UNIT_MILES else Distance.UNIT_KILOMETERS)), 0, 1, Spanned.SPAN_INCLUSIVE_INCLUSIVE)
-            }
-            val detail = listOfNotNull(
-                c.getString(R.string.pref_network_short).takeIf { ch.preferred },
-                ch.points?.let { p -> ch.maxKw?.let { "$p × ${Fmt.n(it)} kW" } ?: "$p ×" } ?: ch.maxKw?.let { "${Fmt.n(it)} kW" },
-                listOfNotNull("CCS".takeIf { ch.ccs }, "Type 2".takeIf { ch.type2 }).joinToString(" / ").ifEmpty { null },
-            ).joinToString(" · ")
-            items.addItem(Row.Builder().setTitle(ch.name.ifEmpty { c.getString(R.string.charger_unnamed) })
-                .addText(dist).apply { if (detail.isNotEmpty()) addText(detail) }
-                .setMetadata(Metadata.Builder().setPlace(Place.Builder(CarLocation.create(ch.lat, ch.lon))
-                    .setMarker(PlaceMarker.Builder().setLabel("${i + 1}").build()).build()).build())
-                .setOnClickListener { navigate(ch) }
-                .build())
-        }
+        l.forEachIndexed { i, ch -> items.addItem(chargerRow(c, i, ch) { navigate(ch.lat, ch.lon, ch.name) }) }
         return b.setItemList(items.build()).build()
     }
+}
 
-    /** Hands the place to the chosen navigation app (Settings › Navigation and map), else to the car's default. */
-    private fun navigate(ch: Charger) {
-        val uri = Uri.parse("geo:${ch.lat},${ch.lon}?q=${ch.lat},${ch.lon}(${Uri.encode(ch.name.ifEmpty { carContext.getString(R.string.charger_unnamed) })})")
-        val pkg = repo.settings.value.navApp
-        val chosen = pkg.isNotEmpty() && runCatching {
-            carContext.startCarApp(Intent(CarContext.ACTION_NAVIGATE, uri).setPackage(pkg))
-        }.isSuccess
-        if (!chosen) runCatching { carContext.startCarApp(Intent(CarContext.ACTION_NAVIGATE, uri)) }
-            .onFailure { CarToast.makeText(carContext, R.string.aa_no_nav_app, CarToast.LENGTH_LONG).show() }
-    }
+internal fun chargerRow(c: CarContext, i: Int, ch: Charger, open: () -> Unit): Row = placeRow(
+    c, ch.name, ch.lat, ch.lon, CarPicture.pin(c, "${i + 1}", i == 0, c.isDarkMode), ch.distanceKm, "\u2248 ", "",
+    listOfNotNull(
+        ch.points?.let { p -> ch.maxKw?.let { "$p × ${Fmt.n(it)} kW" } ?: "$p ×" } ?: ch.maxKw?.let { "${Fmt.n(it)} kW" },
+        listOfNotNull("CCS".takeIf { ch.ccs }, c.getString(R.string.plug_type2).takeIf { ch.type2 }).joinToString(" / ").ifEmpty { null },
+        c.getString(R.string.pref_network_short).takeIf { ch.preferred },
+    ).joinToString(" · "), open,
+)
+
+/** Hands the place to the chosen navigation app (Settings › Navigation and map), else to the car's default. */
+private fun Screen.navigate(lat: Double, lon: Double, name: String) {
+    val uri = Uri.parse("geo:$lat,$lon?q=$lat,$lon(${Uri.encode(name.ifEmpty { carContext.getString(R.string.charger_unnamed) })})")
+    val pkg = carContext.plumen.repository.settings.value.navApp
+    val chosen = pkg.isNotEmpty() && runCatching {
+        carContext.startCarApp(Intent(CarContext.ACTION_NAVIGATE, uri).setPackage(pkg))
+    }.isSuccess
+    if (!chosen) runCatching { carContext.startCarApp(Intent(CarContext.ACTION_NAVIGATE, uri)) }
+        .onFailure { CarToast.makeText(carContext, R.string.aa_no_nav_app, CarToast.LENGTH_LONG).show() }
 }
