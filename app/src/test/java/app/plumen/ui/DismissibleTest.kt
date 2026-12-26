@@ -42,6 +42,7 @@ class DismissibleTest {
     private fun show(enabled: Boolean = true) {
         // Robolectric starts with animations switched off.
         android.provider.Settings.Global.putFloat(org.robolectric.RuntimeEnvironment.getApplication().contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
+        org.robolectric.shadows.ShadowChoreographer.setFrameDelay(Duration.ofMillis(16))
         activity = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
         activity.setContent {
             PLumenTheme(ThemeMode.DARK) {
@@ -83,7 +84,7 @@ class DismissibleTest {
         assertEquals(100, height)
         tap(390f, 10f)
         run(200)
-        assertEquals(100, height); assertEquals(0, gone) // still fading
+        assertEquals("still fading", "100 0", "$height $gone")
         tap(390f, 10f)
         run(900)
         assertEquals(0, height); assertEquals(1, gone)
