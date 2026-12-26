@@ -1,5 +1,7 @@
 package app.plumen.ui
 
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.os.Looper
 import android.os.SystemClock
 import android.view.MotionEvent
@@ -27,10 +29,13 @@ import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowChoreographer
 import java.time.Duration
 
 /** The card can be put away with its × or a swipe to the right; a swipe to the left still turns the page. */
 @RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], application = android.app.Application::class, qualifiers = "w400dp-h800dp-mdpi")
 class DismissibleTest {
     private var gone = 0
@@ -40,9 +45,9 @@ class DismissibleTest {
 
     /** A card of 400 × 100 dp on the first of two pages, its × at 370, 24. */
     private fun show(enabled: Boolean = true) {
-        // Robolectric starts with animations switched off.
         android.provider.Settings.Global.putFloat(org.robolectric.RuntimeEnvironment.getApplication().contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
-        org.robolectric.shadows.ShadowChoreographer.setFrameDelay(Duration.ofMillis(16))
+        ShadowChoreographer.setFrameDelay(Duration.ofMillis(16))
+        ShadowChoreographer.setPaused(true) // otherwise every frame moves the clock on by itself
         activity = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
         activity.setContent {
             PLumenTheme(ThemeMode.DARK) {
@@ -60,7 +65,13 @@ class DismissibleTest {
         run(500)
     }
 
-    private fun run(ms: Int) = repeat(ms / 16 + 1) { shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(16)); Snapshot.sendApplyNotifications() }
+    private val screen = Bitmap.createBitmap(400, 800, Bitmap.Config.ARGB_8888)
+
+    /** Lets time pass; drawing makes Compose lay out again. */
+    private fun run(ms: Int) = repeat(ms / 16 + 1) {
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(16)); Snapshot.sendApplyNotifications()
+        activity.window.decorView.draw(Canvas(screen))
+    }
 
     private fun swipe(fromX: Float, toX: Float, ms: Int, holdMs: Int = 0) {
         val v = activity.window.decorView
