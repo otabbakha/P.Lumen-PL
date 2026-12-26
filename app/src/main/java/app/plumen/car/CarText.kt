@@ -112,8 +112,8 @@ internal object CarText {
     private val roboto: Typeface? = runCatching { file.takeIf { it.canRead() }?.let(Typeface::createFromFile) }.getOrNull()
     /** For the problem report: whether the letters of the car could be measured, or only those of the phone. */
     val font: String get() = if (roboto != null) "Roboto" else "phone font"
-    /** The car writes in Roboto, whatever font the phone is set to. */
-    val PAINT = Paint(Paint.SUBPIXEL_TEXT_FLAG or Paint.LINEAR_TEXT_FLAG).apply { textSize = 200f; typeface = roboto ?: Typeface.DEFAULT }
+    /** The car writes in Roboto, whatever font the phone is set to. Large, because a width always comes in whole pixels. */
+    val PAINT = Paint(Paint.SUBPIXEL_TEXT_FLAG or Paint.LINEAR_TEXT_FLAG).apply { textSize = 1000f; typeface = roboto ?: Typeface.DEFAULT }
 
     private fun SpannableStringBuilder.span(text: String, what: Any) {
         val from = length
