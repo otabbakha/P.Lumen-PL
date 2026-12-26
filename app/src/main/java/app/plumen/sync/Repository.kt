@@ -29,6 +29,7 @@ import app.plumen.domain.ChargeCalc
 import app.plumen.domain.ChargeDedupe
 import app.plumen.domain.ChargeGuard
 import app.plumen.domain.DemoData
+import app.plumen.domain.DriveCheck
 import app.plumen.domain.ImportResult
 import app.plumen.domain.NotFound
 import app.plumen.domain.RawKind
@@ -463,6 +464,7 @@ class Repository(
         kv("maintenance:$vehicleId")?.let { _maintenance.value = decode(Maintenance.serializer(), it) }
         // Older versions kept only the last answer of each kind here.
         listOf("raw:status:", "raw:maintenance:", "raw:alerts:").forEach { k -> db.kv().startingWith(k).forEach { db.kv().delete(it.key) } }
+        db.kv().startingWith(DriveCheck.KEY).forEach { putKv(it.key, DriveCheck.recent(it.value, nowSec())) }
         retireDepartures()
         loadMissing(); loadAlertsUnread(); loadHold(); loadFault(); loadUsable(); updateCapacity(); loadHealth(); loadClimateQuiet(); chargesSince()
         _loginState.value = auth.state
@@ -574,6 +576,8 @@ class Repository(
             lastRead = vehicleId to now
             logStatus(new, raw, changed)
             logPrograms(prev, new)
+            // On the road, just off it, or with P.Lumen open in the car: how often the car reports there.
+            if (new.inUse || prev?.inUse == true || why == LogText.CAR) "${DriveCheck.KEY}:$vehicleId".let { putKv(it, DriveCheck.add(kv(it), prev, new)) }
             putKv("programs_missing:$vehicleId", if (StatusParser.hasPrograms(raw)) "" else "1")
             if (new.energyCapacityKwh != null) putKv("kwh_corrected:$vehicleId", new.kwhCorrected.toString())
             _lastError.value = null
@@ -1485,6 +1489,8 @@ class Repository(
         _status.value = null; _maintenance.value = null; _capacity.value = null
         _vehicles.value = kv("vehicles")?.let { decode(ListSerializer(StoredVehicle.serializer()), it) }.orEmpty()
         _vehicles.value.firstOrNull()?.let { selectVehicle(it.id) }
+        // Started in the demo, [load] did not get this far.
+        _loaded.value = true
     }
 
     private suspend fun applyDemo() {

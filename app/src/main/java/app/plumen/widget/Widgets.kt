@@ -86,8 +86,8 @@ private suspend fun load(ctx: Context): WidgetData {
     )
 }
 
-/** The vehicle picture as in the app (transparent PNG, neutral shadow, trimmed), small enough for a widget. */
-private suspend fun carBitmap(ctx: Context, url: String): android.graphics.Bitmap? = runCatching {
+/** The vehicle picture as in the app (transparent PNG, neutral shadow, trimmed), small enough for a widget or the car display. */
+internal suspend fun carBitmap(ctx: Context, url: String): android.graphics.Bitmap? = runCatching {
     val req = app.plumen.ui.carRequest(ctx, url, app.plumen.ui.CAR_PX_SMALL).build()
     val d = (coil.Coil.imageLoader(ctx).execute(req) as? coil.request.SuccessResult)?.drawable ?: return@runCatching null
     val b = (d as? android.graphics.drawable.BitmapDrawable)?.bitmap ?: d.toBitmap()
