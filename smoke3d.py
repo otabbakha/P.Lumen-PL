@@ -5,7 +5,7 @@ import base64,io
 def pic(n):
     d=subprocess.run(['adb','exec-out','screencap','-p'],capture_output=True).stdout
     im=Image.open(io.BytesIO(d)).convert('RGB').resize((720,1600)); o=io.BytesIO(); im.save(o,'JPEG',quality=85); s=base64.b64encode(o.getvalue()).decode()
-    for i in range(0,len(s),4000): print(f'SHOT|m_{n}|{i//4000}|{s[i:i+4000]}')
+    for i in range(0,len(s),4000): print(f'\nSHOT|m_{n}|{i//4000}|{s[i:i+4000]}')
 def part(t):
     for x,b in nodes():
         if x.startswith(t): sh('input','tap',str((b[0]+b[2])//2),str((b[1]+b[3])//2)); return True
@@ -23,8 +23,8 @@ mem('after switching'); show('switched')
 sh('am','force-stop','app.plumen'); sh('am','start','-W','-n','app.plumen/.MainActivity'); time.sleep(8); tab('Map'); time.sleep(12); show('reopened'); pic('reopened')
 sh('cmd','uimode','night','no'); time.sleep(12); pic('3d_light')
 part('Show the map from above'); time.sleep(6); pic('2d_light')
-sh('input','swipe','760','620','760','620','1200'); time.sleep(4); show('pin'); pic('pin')
-part('Route here'); time.sleep(20); show('route'); pic('route_2d')
+sh('input','swipe','760','900','760','900','1200'); time.sleep(4); show('pin'); pic('pin')
+part('Route here'); time.sleep(4); part('Not now'); time.sleep(20); show('route'); pic('route_2d')
 part('Show the map in 3D'); time.sleep(14); pic('route_3d'); show('route3d')
 sh('cmd','uimode','night','yes'); time.sleep(12); pic('route_3d_dark')
 part('Show the map from above'); time.sleep(6); pic('route_back')

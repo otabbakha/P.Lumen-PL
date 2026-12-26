@@ -296,7 +296,7 @@ internal class MapState(internal val density: Float) {
     private companion object {
         const val CLOSE = 16.0
         /** Close enough for buildings. */
-        const val NEAR = 16.5
+        const val NEAR = 17.3
         const val SLANT = 55.0
         /** The part of the height kept free above the place that is looked at. */
         const val AHEAD = 0.36f
