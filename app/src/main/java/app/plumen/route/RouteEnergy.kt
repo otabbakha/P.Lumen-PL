@@ -24,8 +24,13 @@ class RouteEnergy(private val km: DoubleArray, private val kwh: DoubleArray) {
 
     /** What has to be in the battery at [from] to get to [to]: more than [between] when a hill lies in the way. */
     fun needed(from: Double, to: Double): Double {
-        val start = at(from)
-        return (km.indices.filter { km[it] > from && km[it] < to }.map { kwh[it] } + at(to)).maxOf { it - start }.coerceAtLeast(0.0)
+        var top = at(to)
+        // Plain loop: the route planner asks this for every station again and again.
+        for (i in km.indices) {
+            if (km[i] >= to) break
+            if (km[i] > from && kwh[i] > top) top = kwh[i]
+        }
+        return (top - at(from)).coerceAtLeast(0.0)
     }
 
     /** The point (km from the start of the route) where [budget] kWh from [from] on are used up; past [end] when it lasts longer. */

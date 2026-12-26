@@ -55,4 +55,75 @@ class RoutePlannerTest {
         assertEquals(40.2, p.stops.single().departSoc, 0.01)
         assertEquals(20.0, p.arriveSoc, 0.01)
     }
+
+    private val ionity = input.copy(preferred = setOf("Ionity"))
+    private fun liked(name: String, along: Double, kw: Double = 150.0) = cand(name, along, kw, "Ionity")
+    private fun names(p: TripPlan) = p.stops.map { it.at.charger.name }
+
+    @Test fun chargesEarlierForAPreferredNetwork() {
+        // Reach 162 km: "Near" lies in its first half, and from there the car still gets to the destination.
+        val cands = listOf(liked("Near", 75.0), cand("Late", 150.0))
+        val p = RoutePlanner.plan(road(230.0), cands, ionity)
+        assertTrue(p.reachable)
+        assertEquals(listOf("Near"), names(p))
+        assertEquals("Late", p.stops.single().alternatives.single().charger.name)
+        // Without a preferred network nothing changes.
+        assertEquals(listOf("Late"), names(RoutePlanner.plan(road(230.0), cands, input)))
+        assertEquals(RoutePlanner.plan(road(230.0), cands, input), RoutePlanner.plan(road(230.0), cands, input.copy(preferred = setOf("Tesla"))))
+    }
+
+    @Test fun preferredNetworkNeverCostsAnotherStop() {
+        val cands = listOf(liked("Near", 75.0), cand("Late", 150.0), cand("Later", 230.0))
+        assertEquals(listOf("Late"), names(RoutePlanner.plan(road(300.0), cands, ionity)))
+    }
+
+    @Test fun preferredStopDoesNotPushOutALaterOne() {
+        // By "Near" the second stop would have to be "Between" instead of the preferred "Far".
+        val cands = listOf(liked("Near", 70.0), cand("Late", 150.0), cand("Between", 225.0), liked("Far", 300.0))
+        assertEquals(listOf("Late", "Far"), names(RoutePlanner.plan(road(380.0), cands, ionity)))
+    }
+
+    @Test fun preferredStopMayTakeAQuarterOfAnHourLonger() {
+        fun first(kw: Double) = names(RoutePlanner.plan(road(230.0), listOf(liked("Near", 75.0, kw), cand("Late", 150.0)), ionity))
+        assertEquals(listOf("Near"), first(50.0))
+        assertEquals(listOf("Late"), first(22.0))
+    }
+
+    @Test fun noStopForAFewPercent() {
+        // 5 km after the start the battery is nearly as full as it may get.
+        val p = RoutePlanner.plan(road(165.0), listOf(liked("Start", 5.0), cand("Late", 150.0)), ionity)
+        assertEquals(listOf("Late"), names(p))
+    }
+
+    @Test fun unreachableDestinationKeepsTheFirstPlan() {
+        val p = RoutePlanner.plan(road(600.0), listOf(liked("Near", 75.0), cand("Late", 150.0)), ionity)
+        assertFalse(p.reachable)
+        assertEquals(listOf("Late"), names(p))
+    }
+
+    @Test fun aPreferredStationIsAlwaysAmongTheOthers() {
+        val late = (0..5).map { cand("Late $it", 140.0 + it) }
+        val p = RoutePlanner.plan(road(300.0), late + liked("Nearer", 40.0) + liked("Near", 60.0), ionity)
+        val others = p.stops.first().alternatives.map { it.charger.name }
+        assertEquals(listOf("Late 4", "Late 3", "Late 2", "Near"), others)
+        val plain = RoutePlanner.plan(road(300.0), late + liked("Near", 60.0), input)
+        assertEquals(listOf("Late 4", "Late 3", "Late 2", "Late 1"), plain.stops.first().alternatives.map { it.charger.name })
+    }
+
+    @Test fun chosenStopIsNeverSwapped() {
+        val cands = listOf(liked("Near", 75.0), cand("Late", 150.0))
+        assertEquals(listOf("Late"), names(RoutePlanner.plan(road(230.0), cands, ionity, mapOf(0 to cands[1]))))
+    }
+
+    @Test fun longRouteWithManyStationsIsPlannedQuickly() {
+        val km = DoubleArray(1001) { it.toDouble() }
+        val energy = RouteEnergy(km, DoubleArray(1001) { it * 0.2 + kotlin.math.sin(it / 9.0) * 0.4 })
+        val cands = (0 until 600).map { if (it % 12 == 0) liked("P$it", 1.0 + it * 1.66) else cand("S$it", 1.0 + it * 1.66) }
+        val from = System.nanoTime()
+        val p = RoutePlanner.plan(road(1000.0), cands, ionity.copy(energy = energy))
+        val ms = (System.nanoTime() - from) / 1_000_000
+        println("1000 km, 600 stations: $ms ms")
+        assertTrue(p.reachable)
+        assertTrue("took $ms ms", ms < 3000)
+    }
 }

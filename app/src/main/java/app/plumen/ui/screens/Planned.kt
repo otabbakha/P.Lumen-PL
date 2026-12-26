@@ -64,6 +64,12 @@ internal data class Planned(
     fun withStations(found: List<Candidate>) =
         copy(plan = RoutePlanner.plan(plan.road, found, input), candidates = found, stations = Stations.LOADED, chosen = emptyMap())
 
+    /** [pick] for the stop [index]: the stops before it stay as they are shown, the rest is planned again. */
+    fun withStop(index: Int, pick: Candidate): Planned {
+        val chosen = plan.stops.take(index).mapIndexed { i, s -> i to s.at }.toMap() + (index to pick)
+        return copy(plan = RoutePlanner.plan(plan.road, candidates, input, chosen), chosen = chosen, next = minOf(next, index))
+    }
+
     /**
      * Without a stop: how much more or less is in the battery on arrival. With stops the level on arrival
      * depends on the charging, so there it is how much more or less the car uses.
