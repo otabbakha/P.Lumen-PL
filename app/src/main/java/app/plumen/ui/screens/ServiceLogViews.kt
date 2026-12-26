@@ -385,7 +385,7 @@ private fun PastDayDialog(day: LocalDate, today: LocalDate, onDismiss: () -> Uni
                 PButton(stringResource(R.string.done), main = true, enabled = picked != null) { if (picked != null) onPick(Instant.ofEpochMilli(picked).atZone(ZoneOffset.UTC).toLocalDate()) }
             }
         },
-    ) { DatePicker(state, title = null, showModeToggle = false, colors = colors) }
+    ) { DatePicker(state, title = { Spacer(Modifier.height(16.dp)) }, showModeToggle = false, colors = colors) }
 }
 
 /** A short question before something is lost. */
