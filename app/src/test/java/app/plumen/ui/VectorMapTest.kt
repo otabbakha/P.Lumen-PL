@@ -48,6 +48,9 @@ class VectorMapTest {
         // Roads of the map, then the way, then the names, then the pins.
         assertTrue(ids.indexOf("road_motorway") < ids.indexOf("lines_solid"))
         assertTrue(ids.indexOf("lines_solid") < ids.indexOf("name_road"))
+        // No house hides the way.
+        assertTrue(ids.indexOf("road_motorway") < ids.indexOf("building_3d"))
+        assertTrue(ids.indexOf("building_3d") < ids.indexOf("lines_dotted"))
         assertEquals("pins", ids.last())
     }
 
