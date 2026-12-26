@@ -62,7 +62,7 @@ internal object CarText {
         listOf(Part(R.drawable.ic_a_clock, d.fullAt?.let { ctx.getString(R.string.aa_at, (d.limit.takeIf { l -> l > 0 } ?: 100).toString() + " %", Fmt.time(it)) } ?: "–", CarColor.GREEN)),
     )
 
-    fun chargingTrip(t: AutoTrip?): List<List<Part>> = listOf(listOf(Part(R.drawable.ic_a_road, Fmt.km(t?.km, 1))), listOf(cost(t)))
+    fun chargingTrip(t: AutoTrip?): List<List<Part>> = listOf(listOf(Part(R.drawable.ic_a_road, Fmt.km(t?.km, 1)), cost(t)))
 
     /**
      * The lines of all rows of a page; the bars between two values stand exactly below each other.
@@ -95,13 +95,14 @@ internal object CarText {
         val widest = widths.maxOrNull() ?: return emptyList()
         // Every length up to the longest gap with a few blanks: one kind of the wide ones, a handful of the narrow.
         val (wide, narrow) = usable.sortedByDescending { it.second }.let { it.first() to it.drop(1) }
-        val small = narrow.fold(listOf("" to 0f)) { all, b -> all.flatMap { (t, w) -> (0..3).map { n -> t + b.first.repeat(n) to w + n * b.second } } }
+        val small = narrow.fold(listOf("" to 0f)) { all, b -> all.flatMap { (t, w) -> (0..4).map { n -> t + b.first.repeat(n) to w + n * b.second } } }
         fun best(gap: Float): Pair<String, Float> = small.map { (t, w) ->
             val n = Math.round((gap - w) / wide.second).coerceAtLeast(0)
             wide.first.repeat(n) + t to kotlin.math.abs(gap - w - n * wide.second)
         }.minWith(compareBy({ Math.round(it.second / size * 400) }, { it.first.length }))
-        return (0..60).map { step -> widths.map { best(widest + step * size / 100 - it) } }
-            .minBy { all -> all.maxOf { it.second } }.map { it.first }
+        val ends = (0..150).asSequence().map { step -> widths.map { best(widest + step * size / 200 - it) } }
+        fun rest(all: List<Pair<String, Float>>) = all.maxOf { it.second }
+        return (ends.firstOrNull { rest(it) < size / 250 } ?: ends.minBy(::rest)).map { it.first }
     }
 
     /** Digit, normal, thin and hair space. None of them allows a line break except the thin ones, which stand behind. */
