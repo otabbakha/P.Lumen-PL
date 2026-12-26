@@ -380,9 +380,21 @@ internal fun VectorMap(state: MapState, lines: List<MapLine>, pins: List<MapPin>
         onDispose { lifecycle.removeObserver(watch); follow(Lifecycle.State.CREATED) }
     }
     val map = state.map
-    LaunchedEffect(map, dark) {
+    var nature by remember { mutableStateOf("") }
+    LaunchedEffect(map) {
+        var last = ""
+        fun prop(n: String) = Runtime.getRuntime().exec(arrayOf("getprop", n)).inputStream.bufferedReader().readText().trim()
+        while (true) {
+            val (n, cam) = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { prop("debug.nature") to prop("debug.cam") }
+            nature = n
+            if (cam != last && cam.isNotEmpty() && map != null) { last = cam; val v = cam.split("_").map { it.toDouble() }
+                map.moveCamera(CameraUpdateFactory.newCameraPosition(CameraPosition.Builder().target(LatLng(v[0], v[1])).zoom(v[2]).tilt(v[3]).bearing(v[4]).build())) }
+            kotlinx.coroutines.delay(700)
+        }
+    }
+    LaunchedEffect(map, dark, nature) {
         state.style = null
-        map?.setStyle(Style.Builder().fromJson(mapStyle(asset(ctx, "map_style.json"), asset(ctx, "map_colors.json"), dark))) { state.style = it }
+        map?.setStyle(Style.Builder().fromJson(mapStyle(asset(ctx, if (nature == "1") "nature_style.json" else "map_style.json"), asset(ctx, if (nature == "1") "nature_colors.json" else "map_colors.json"), dark))) { state.style = it }
     }
     // A style that is being replaced can not be changed any more.
     val style = state.style
