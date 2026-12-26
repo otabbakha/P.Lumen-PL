@@ -38,14 +38,14 @@ class TmpShotTest {
         if (flap) { q.color = 0xFF2A3038.toInt(); q.style = Paint.Style.STROKE; q.strokeWidth = 3f; c.drawRoundRect(845f, 185f, 890f, 232f, 10f, 10f, q) }
         return b
     }
-    private val app get() = RuntimeEnvironment.getApplication()
+    private val ap get() = RuntimeEnvironment.getApplication()
     private fun save(name: String, b: Bitmap) {
         val o = java.io.ByteArrayOutputStream(); b.compress(Bitmap.CompressFormat.PNG, 100, o)
         Base64.getEncoder().encodeToString(o.toByteArray()).chunked(4000).forEachIndexed { i, s -> all += "SHOT|$name|$i|$s" }
     }
     /** About what Android Auto makes of it: its own layout, with the real lines and the real picture. */
     private fun page(c: Canvas, x: Float, y: Float, dark: Boolean, names: List<Int>, rows: List<List<List<Part>>>, pic: Bitmap) {
-        val ctx = app; val p = if (dark) DarkPalette else LightPalette
+        val ctx = ap; val p = if (dark) DarkPalette else LightPalette
         c.save(); c.translate(x, y)
         val q = Paint(1); q.color = if (dark) 0xFF202328.toInt() else 0xFFF4F5F7.toInt(); c.drawRoundRect(0f, 0f, 1500f, 760f, 40f, 40f, q)
         val t = TextPaint(1); t.color = p.text.toArgb(); t.textSize = 38f; c.drawText("P.Lumen · SOH 94 %", 110f, 70f, t); c.drawText("22:40", 1350f, 70f, t)
@@ -87,14 +87,14 @@ class TmpShotTest {
                 val home2 = home.copy(trip = trip.copy(vs = Stats.VsUsual(-8.0), about = true, use = 12.6), route = route.copy(target = 1, drivenKm = 99.0))
                 val last = home.copy(level = 31.0, trip = trip.copy(vs = null), route = route.copy(target = 2, drivenKm = 251.0))
                 val load = home.copy(level = 54.0, limit = 80, charging = true, kw = 50.0, fullAt = 1893538800)
-                val ps = CarPicture(app); val cars = Bitmap.createScaledBitmap(car(true, false), 620, 260, true)
+                val ps = CarPicture(ap); val cars = Bitmap.createScaledBitmap(car(true, false), 620, 260, true)
                 fun one(i: Int, d: AutoHome, dark: Boolean, driving: Boolean = false) {
                     val pic = ps.get(PictureOf(dark, d.level, d.limit, driving, d.route.takeIf { !d.charging }, cars))
-                    if (d.charging) page(c, 20f + 1540 * (i % 2), 20f + 780 * (i / 2), dark, listOf(R.string.state_charging, R.string.aa_last_trip), listOf(CarText.charging(app, d), CarText.chargingTrip(d.trip)), pic)
-                    else page(c, 20f + 1540 * (i % 2), 20f + 780 * (i / 2), dark, listOf(R.string.aa_range, R.string.aa_last_trip), listOf(CarText.range(d, true), CarText.trip(app, d.trip, dark)), pic)
+                    if (d.charging) page(c, 20f + 1540 * (i % 2), 20f + 780 * (i / 2), dark, listOf(R.string.state_charging, R.string.aa_last_trip), listOf(CarText.charging(ap, d), CarText.chargingTrip(d.trip)), pic)
+                    else page(c, 20f + 1540 * (i % 2), 20f + 780 * (i / 2), dark, listOf(R.string.aa_range, R.string.aa_last_trip), listOf(CarText.range(d, true), CarText.trip(ap, d.trip, dark)), pic)
                 }
                 one(0, home, true); one(1, home, false); one(2, home2, true, true); one(3, last, false, true); one(4, load, true); one(5, home.copy(level = 5.0, limit = 0, route = route), true)
-                c.drawBitmap(CarPicture.pin(app, "1", true, true), 1500f, 700f, null); c.drawBitmap(CarPicture.pin(app, "2", false, true), 1580f, 700f, null); c.drawBitmap(CarPicture.pin(app, null, false, true), 1660f, 700f, null); c.drawBitmap(CarPicture.pin(app, "3", false, false), 1740f, 700f, null)
+                c.drawBitmap(CarPicture.pin(ap, "1", true, true), 1500f, 700f, null); c.drawBitmap(CarPicture.pin(ap, "2", false, true), 1580f, 700f, null); c.drawBitmap(CarPicture.pin(ap, null, false, true), 1660f, 700f, null); c.drawBitmap(CarPicture.pin(ap, "3", false, false), 1740f, 700f, null)
                 save("aa_$l", b)
             }
         } catch (e: Throwable) { val w = java.io.StringWriter(); e.printStackTrace(java.io.PrintWriter(w)); println(w); all += "ERR|" + w.toString().take(1500).replace("\n", " ~ ") }
@@ -103,7 +103,7 @@ class TmpShotTest {
     }
 
     private fun walk() = try {
-        val a = app as app.plumen.PLumenApp; val repo = a.repository
+        val a = ap as app.plumen.PLumenApp; val repo = a.repository
         repo.settings.update { it.copy(demo = true, setupDone = true, termsAccepted = 11) }
         val ctx = androidx.car.app.testing.TestCarContext.createCarContext(a)
         androidx.car.app.CarContext::class.java.declaredMethods.first { it.name == "updateHandshakeInfo" }.apply { isAccessible = true }.invoke(ctx, androidx.car.app.HandshakeInfo("host", 7))
