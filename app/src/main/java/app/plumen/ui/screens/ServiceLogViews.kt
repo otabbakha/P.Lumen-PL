@@ -280,7 +280,7 @@ internal fun ServiceEntrySheet(
 @Composable
 private fun WorkGrid(chosen: Set<String>, drive: Powertrain?, onTap: (ServiceWork) -> Unit) {
     val p = P.c
-    val engine = drive == Powertrain.HYBRID || drive == Powertrain.COMBUSTION
+    val engine = drive != null && drive != Powertrain.ELECTRIC
     val offered = ServiceWork.entries.filter { it != ServiceWork.OIL || engine || it.name in chosen }
     val shape = RoundedCornerShape(14.dp)
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
