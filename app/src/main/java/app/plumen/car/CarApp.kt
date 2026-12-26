@@ -97,13 +97,16 @@ private class CarSession : Session() {
             val limits = c.getCarService(ConstraintManager::class.java)
             fun limit(type: Int) = runCatching { limits.getContentLimit(type) }.getOrNull() ?: "–"
             val size = c.resources.configuration
-            return "level ${c.carAppApiLevel} · rows ${limit(ConstraintManager.CONTENT_LIMIT_TYPE_PANE)} · list ${limit(ConstraintManager.CONTENT_LIMIT_TYPE_LIST)}" +
+            return "level ${c.level} · rows ${limit(ConstraintManager.CONTENT_LIMIT_TYPE_PANE)} · list ${limit(ConstraintManager.CONTENT_LIMIT_TYPE_LIST)}" +
                 " · places ${limit(ConstraintManager.CONTENT_LIMIT_TYPE_PLACE_LIST)} · ${size.screenWidthDp}×${size.screenHeightDp} dp, ${size.densityDpi} dpi · ${if (c.isDarkMode) "night" else "day"}"
         }
     }
 }
 
 private val CarContext.plumen get() = applicationContext as PLumenApp
+
+/** What the car display understands; 1 until it has said so. */
+internal val CarContext.level get() = runCatching { carAppApiLevel }.getOrDefault(1)
 
 /** How many places or lines fit differs from car to car; more than that is refused. */
 private fun CarContext.most(type: Int): Int = runCatching { getCarService(ConstraintManager::class.java).getContentLimit(type) }.getOrDefault(6)
@@ -147,7 +150,7 @@ internal abstract class ValuesScreen(ctx: CarContext, protected val asked: State
         val c = carContext
         val d = data ?: return PaneTemplate.Builder(Pane.Builder().setLoading(true).build())
             .setTitle(c.getString(R.string.app_name)).setHeaderAction(Action.APP_ICON).build()
-        val drawn = c.carAppApiLevel >= 4
+        val drawn = c.level >= 4
         val image = if (drawn) picture.get(PictureOf(c.isDarkMode, d.level, d.limit, d.driving, d.route.takeIf { !d.charging }, car?.second)) else null
         // Read once: a battery health that arrives later would change the title.
         val name = title ?: (c.getString(R.string.app_name) + (soh()?.let { " · SOH " + Fmt.pct(it) } ?: "")).also { title = it }
@@ -186,7 +189,7 @@ internal fun valuesTemplate(
     if (picture != null) pane.setImage(CarIcon.Builder(IconCompat.createWithBitmap(picture)).build())
     pane.addAction(Action.Builder().setTitle(c.getString(R.string.aa_route_planner)).setOnClickListener { onRoute() }.build())
     pane.addAction(Action.Builder().setTitle(c.getString(R.string.aa_nearest)).setBackgroundColor(ACCENT)
-        .apply { if (c.carAppApiLevel >= 4) setFlags(Action.FLAG_PRIMARY) }.setOnClickListener { onChargers() }.build())
+        .apply { if (c.level >= 4) setFlags(Action.FLAG_PRIMARY) }.setOnClickListener { onChargers() }.build())
     val strip = ActionStrip.Builder().addAction(Action.Builder().setIcon(carIcon(c, R.drawable.ic_a_refresh)).setTitle(time).setOnClickListener { onRefresh() }.build()).build()
     return PaneTemplate.Builder(pane.build()).setTitle(title).setHeaderAction(Action.APP_ICON).setActionStrip(strip).build()
 }

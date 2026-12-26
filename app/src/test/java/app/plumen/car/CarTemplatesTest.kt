@@ -27,6 +27,11 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class CarTemplatesTest {
     private val ctx = TestCarContext.createCarContext(RuntimeEnvironment.getApplication())
+    init {
+        // What the car says when it connects; the library has no public way to set it in a test.
+        val info = androidx.car.app.HandshakeInfo("host", 7)
+        androidx.car.app.CarContext::class.java.declaredMethods.first { it.name == "updateHandshakeInfo" }.apply { isAccessible = true }.invoke(ctx, info)
+    }
     private val stops = List(7) { AutoStop("Stop $it", 1.0, 1.0 + it, 80.0 * (it + 1), 18.0, 70.0, 25) }
     private val route = AutoRoute(stops, "Destination", 1.0, 9.0, 640.0, 34.0, 0, 20.0)
     private val home = AutoHome(62.0, 210.0, 90, false, false, null, null, 1893492000, AutoTrip(18.4, 1.02, 14.2, false, true, Stats.VsUsual(8.0)), null)
@@ -84,7 +89,7 @@ class CarTemplatesTest {
         assertSame(first, p.get(of.copy()))
         assertTrue(first !== p.get(of.copy(level = 61.0)))
         // Transparent outside of the frame, and small enough to be handed over.
-        assertEquals(0, first.getPixel(CarPicture.WIDTH / 2, 390) ushr 24)
+        assertEquals(0, first.getPixel(CarPicture.WIDTH / 2, CarPicture.HEIGHT - 4) ushr 24)
         assertTrue(first.byteCount < 1_500_000)
     }
 
