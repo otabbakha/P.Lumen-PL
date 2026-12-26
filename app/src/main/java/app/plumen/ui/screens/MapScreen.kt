@@ -197,6 +197,7 @@ fun MapScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.flow
     val trips by vm.comparableTrips.collectAsStateWithLifecycle()
     val own = remember(trips, s?.outsideTemp, vm.repo.capacityKwh) { Stats.ownUse(trips, vm.repo.capacityKwh, s?.outsideTemp, System.currentTimeMillis() / 1000 + 1) }
     var stopOpen by remember { mutableStateOf<Int?>(null) }
+    var changing by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
     BackHandler(enabled = active && planned != null) { planned = null }
     // The route is shown at once; the stations along it follow. Closing the route or planning another one ends this.
     LaunchedEffect(planned?.run, planned?.stations == Stations.LOADING) {
@@ -453,8 +454,13 @@ fun MapScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.flow
     }
     if (pl != null && idx != null && idx < pl.plan.stops.size) {
         StopSheet(pl, idx, onDismiss = { stopOpen = null }) { pick ->
-            planned = pl.withStop(idx, pick)
             stopOpen = null
+            // A long route takes a moment. Only the last choice counts, and none once the route is closed.
+            changing?.cancel()
+            changing = scope.launch {
+                val next = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { pl.withStop(idx, pick) }
+                planned = planned.replacedBy(next)
+            }
         }
     }
 }
