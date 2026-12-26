@@ -24,7 +24,7 @@ class TmpShotTest {
         val route = AutoRoute(stops, "D", 1.0, 9.0, 100.0, 34.0, 0, 3.0)
         val last = AutoTrip(18.4, 1.02, 14.2, false, false, Stats.VsUsual(8.0))
         val run = AutoTrip(34.2, 1.67, 12.6, false, true, Stats.VsUsual(-8.0), true)
-        val home = AutoHome(62.0, 210.0, 90, false, false, 50.0, 1893492000, 1893492000, last, null, run, false)
+        val home = AutoHome(62.0, 210.0, 90, false, 50.0, 1893492000, 1893492000, last, null, run, false)
         for (lang in listOf("en", "de", "fr", "pt")) for (whole in listOf(true, false)) { val dark = true
             java.util.Locale.setDefault(java.util.Locale(lang))
             val c = base.createConfigurationContext(android.content.res.Configuration(base.resources.configuration).apply { setLocale(java.util.Locale(lang)) })
