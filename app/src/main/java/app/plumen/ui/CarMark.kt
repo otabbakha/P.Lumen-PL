@@ -89,10 +89,10 @@ internal fun carColors(vm: MainViewModel): CarColors {
 
 /**
  * What marks the car on the map, with a name that is the same for the same picture. The map is turned by
- * [bearing] and tilted by [tilt] degrees.
+ * [bearing] and tilted by [tilt] degrees; while it is [moving] a rougher picture has to do.
  */
 @Composable
-internal fun carMark(vm: MainViewModel, heading: Double?, bearing: Double = 0.0, tilt: Double = 0.0): Pair<String, Bitmap> {
+internal fun carMark(vm: MainViewModel, heading: Double?, bearing: Double = 0.0, tilt: Double = 0.0, moving: Boolean = false): Pair<String, Bitmap> {
     val p = P.c
     val ctx = LocalContext.current
     val s by vm.settings.collectAsStateWithLifecycle()
@@ -102,11 +102,12 @@ internal fun carMark(vm: MainViewModel, heading: Double?, bearing: Double = 0.0,
     // In small steps, so that few pictures are needed. An unknown direction is drawn as north, the arrow as a dot.
     val turn = if (heading == null && s.mapArrow) null else (((heading ?: 0.0) - bearing) / STEP).roundToInt().mod(360 / STEP) * STEP
     val slant = (tilt / STEP).roundToInt() * STEP
-    return remember(s.mapArrow, colors, active, ground, turn, slant) {
+    val rough = moving && !s.mapArrow && slant >= FROM_ABOVE
+    return remember(s.mapArrow, colors, active, ground, turn, slant, rough) {
         val name = "$active.$ground.$turn.$slant"
         if (s.mapArrow) "arrow.$name" to arrowMark(ctx, active, ground, turn, slant)
-        else "car.$name.${colors.body}.${colors.roof}" to
-            if (slant < FROM_ABOVE) carTop(ctx, colors, active, p.dark, turn ?: 0) else carTilted(ctx, colors, active, turn ?: 0, slant)
+        else "car.$name.${colors.body}.${colors.roof}.$rough" to
+            if (slant < FROM_ABOVE) carTop(ctx, colors, active, p.dark, turn ?: 0) else carTilted(ctx, colors, active, turn ?: 0, slant, rough)
     }
 }
 
@@ -116,7 +117,7 @@ private const val STEP = 3
 private const val FROM_ABOVE = 9
 
 /** The car on the tilted map, as long as the one seen from above. */
-private fun carTilted(ctx: Context, colors: CarColors, active: Int, turn: Int, tilt: Int) = mapBitmap(ctx, 80f, 80f) { c ->
+private fun carTilted(ctx: Context, colors: CarColors, active: Int, turn: Int, tilt: Int, rough: Boolean) = mapBitmap(ctx, 80f, 80f) { c ->
     val dp = c.width / 80f
     val r = c.width / 2f
     val paint = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -129,7 +130,7 @@ private fun carTilted(ctx: Context, colors: CarColors, active: Int, turn: Int, t
     paint.shader = RadialGradient(0f, 0f, 34 * dp, intArrayOf(0x99000000.toInt(), 0x80000000.toInt(), 0), floatArrayOf(0f, 0.6f, 1f), Shader.TileMode.CLAMP)
     c.drawCircle(0f, 0f, 34 * dp, paint)
     c.restore()
-    val car = Car3D.draw(c.width, 15.0 * dp, turn.toDouble(), tilt.toDouble(), colors.body, colors.roof)
+    val car = Car3D.draw(c.width, 15.0 * dp, turn.toDouble(), tilt.toDouble(), colors.body, colors.roof, rough)
     c.drawBitmap(Bitmap.createBitmap(car, c.width, c.width, Bitmap.Config.ARGB_8888), null, Rect(0, 0, c.width, c.width), null)
 }
 

@@ -208,6 +208,10 @@ internal class MapState(internal val density: Float) {
     var tilt by mutableDoubleStateOf(0.0)
         internal set
 
+    /** The camera is on its way. */
+    var moving by mutableStateOf(false)
+        internal set
+
     /** Turned away from north so far that it can be seen. */
     val turned by derivedStateOf { abs(bearing.IEEErem(360.0)) >= 1 }
 
@@ -293,10 +297,10 @@ internal class MapState(internal val density: Float) {
     fun pixel(at: MapPoint): PointF? = map?.projection?.toScreenLocation(LatLng(at.lat, at.lon))
 
     /** Follows the camera, also when the user moves it. */
-    internal fun follow(position: CameraPosition) { bearing = position.bearing; tilt = position.tilt }
+    internal fun follow(position: CameraPosition) { moving = true; bearing = position.bearing; tilt = position.tilt }
 
     /** At rest: the view may have been tilted by hand. */
-    internal fun rest() { map?.cameraPosition?.let(::follow); (tilt >= SLANT / 2).let { if (it && !deep) flatZoom = null; deep = it }; rests++ }
+    internal fun rest() { map?.cameraPosition?.let(::follow); (tilt >= SLANT / 2).let { if (it && !deep) flatZoom = null; deep = it }; moving = false; rests++ }
 
     private companion object {
         const val CLOSE = 16.0

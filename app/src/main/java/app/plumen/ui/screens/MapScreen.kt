@@ -308,7 +308,7 @@ fun MapScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.flow
             toCar = toCar,
             toPicked = toPicked,
             overview = overview,
-            mark = { bearing, tilt -> carMark(vm, s?.heading, bearing, tilt) },
+            mark = { bearing, tilt, moving -> carMark(vm, s?.heading, bearing, tilt, moving) },
             deep = settings.map3d,
             toward = planned?.plan?.road?.startsToward() ?: s?.heading,
             onStop = { i -> stopOpen = i },
@@ -1002,7 +1002,7 @@ private fun Compass(map: app.plumen.ui.MapState, modifier: Modifier, onClick: ()
 @Composable
 private fun CarMap(
     map: app.plumen.ui.MapState, again: kotlinx.coroutines.flow.Flow<*>, car: MapPoint?, chargers: List<Charger>, planned: Planned?,
-    picked: Charger?, onCharger: (Charger) -> Unit, onTap: () -> Unit, toCar: Int, toPicked: Int, overview: Int, mark: @Composable (bearing: Double, tilt: Double) -> Pair<String, Bitmap>, deep: Boolean, toward: Double?, onStop: (Int) -> Unit,
+    picked: Charger?, onCharger: (Charger) -> Unit, onTap: () -> Unit, toCar: Int, toPicked: Int, overview: Int, mark: @Composable (bearing: Double, tilt: Double, moving: Boolean) -> Pair<String, Bitmap>, deep: Boolean, toward: Double?, onStop: (Int) -> Unit,
     dropped: MapPoint?, onLongPress: (MapPoint) -> Unit, modifier: Modifier,
 ) {
     val p = P.c
@@ -1044,10 +1044,7 @@ private fun CarMap(
     // Later ones lie on top. The colours are part of the names: another theme needs new pictures.
     val stop = androidx.compose.runtime.rememberUpdatedState(onStop)
     val charger = androidx.compose.runtime.rememberUpdatedState(onCharger)
-    // The car looks the way it stands while the map turns below it.
-    val step by remember(map) { androidx.compose.runtime.derivedStateOf { Math.round(map.bearing) to Math.round(map.tilt) } }
-    val mark = mark(step.first.toDouble(), step.second.toDouble())
-    val pins = remember(plan, chargers, picked, grown.value, car, mark, dropped, ring, gold, paper, ink, ground) {
+    val others = remember(plan, chargers, picked, grown.value, ring, gold, paper, ink, ground) {
         val look = "$ring.$gold.$paper.$ink.$ground"
         val pictures = mutableMapOf<String, Bitmap>()
         fun pin(at: MapPoint, name: String, y: Float = 0.5f, size: Float = 1f, onClick: (() -> Unit)? = null, draw: () -> Bitmap) =
@@ -1066,10 +1063,13 @@ private fun CarMap(
                 add(pin(at, "picked", size = grown.value, onClick = { charger.value(c) }) { spot(ctx, 20f, ring, ground, ground, BOLT) })
                 c.maxKw?.let { kw -> Fmt.n(kw) + " kW" }?.let { text -> add(pin(at, "kw.$text", y = 2.3f) { label(ctx, text, ring, ground) }) }
             }
-            if (car != null) add(MapPin(car, mark.first, mark.second))
-            if (dropped != null) add(pin(dropped, "dropped", y = DROP_TIP) { dropPin(ctx, gold, pinDark) })
         }
     }
+    val drop = remember(dropped, gold) { dropped?.let { MapPin(it, "dropped.$gold", dropPin(ctx, gold, pinDark), y = DROP_TIP) } }
+    // The car looks the way it stands while the map turns below it. A new picture for each step, so apart from the others.
+    val step by remember(map) { androidx.compose.runtime.derivedStateOf { Math.round(map.bearing) to Math.round(map.tilt) } }
+    val sign = mark(step.first.toDouble(), step.second.toDouble(), map.moving)
+    val pins = remember(others, car, sign, drop) { others + listOfNotNull(car?.let { MapPin(it, sign.first, sign.second) }, drop) }
     VectorMap(map, lines, pins, modifier, deep = true, onLongPress = onLongPress, onTap = onTap)
 }
 
