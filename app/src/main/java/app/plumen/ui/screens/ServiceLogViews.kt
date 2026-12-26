@@ -251,7 +251,7 @@ internal fun ServiceEntrySheet(
             Spacer(Modifier.height(14.dp))
             Txt(stringResource(R.string.svc_remind), size = 15, weight = FontWeight.SemiBold, modifier = Modifier.padding(start = 4.dp, bottom = 8.dp))
             Segmented(
-                ServiceLog.YEARS.map { n -> n to if (n == 0) stringResource(R.string.off) else if (n == 1) stringResource(R.string.svc_year) else stringResource(R.string.svc_years, n) },
+                ServiceLog.YEARS.map { n -> n to if (n == 0) stringResource(R.string.svc_off) else if (n == 1) stringResource(R.string.svc_year) else stringResource(R.string.svc_years, n) },
                 remind,
             ) { remind = it }
             Txt(stringResource(R.string.svc_remind_hint), size = 12, color = p.muted, modifier = Modifier.padding(start = 4.dp, top = 6.dp, end = 4.dp))

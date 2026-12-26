@@ -63,7 +63,7 @@ object Fmt {
     } ?: "–"
 
     fun date(d: LocalDate): String = d.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(words))
-    fun shortDate(d: LocalDate): String = d.format(DateTimeFormatter.ofPattern(when (words.language) { "de" -> "d.M."; "fr" -> "d MMM"; else -> "MMM d" }, words))
+    fun shortDate(d: LocalDate): String = d.format(DateTimeFormatter.ofPattern(when (words.language) { "de" -> "d.M."; "fr", "pt" -> "d MMM"; else -> "MMM d" }, words))
     /** One day, with the year only when it is another one: "24 Dec", "24. Dez.", "24 déc.". */
     fun day(d: LocalDate, today: LocalDate = LocalDate.now(Stats.zone)): String =
         d.format(DateTimeFormatter.ofPattern((if (words.language == "de") "d. MMM" else "d MMM") + if (d.year == today.year) "" else " yyyy", words))
@@ -92,7 +92,7 @@ object Fmt {
     /** A day of any year: "19 Dec 2026", "19. Dez. 2026". */
     fun fullDay(d: LocalDate): String = d.format(DateTimeFormatter.ofPattern(if (words.language == "de") "d. MMM yyyy" else "d MMM yyyy", words))
     /** "Jun 2028" */
-    fun monthYear(d: LocalDate): String = d.format(DateTimeFormatter.ofPattern("LLL yyyy", words))
+    fun monthYear(d: LocalDate): String = d.format(DateTimeFormatter.ofPattern("MMM yyyy", words))
     /** A month below a bar: "Dec 26". */
     fun monthShort(d: LocalDate): String = d.format(DateTimeFormatter.ofPattern("LLL yy", words))
     fun monthName(month: Int): String = LocalDate.of(2000, month, 1).format(DateTimeFormatter.ofPattern("LLLL", words))
@@ -104,6 +104,15 @@ object Fmt {
         else if (words != loc) agoInEnglish(it, now / 1000)
         else DateUtils.getRelativeTimeSpanString(it * 1000, now, DateUtils.MINUTE_IN_MILLIS).toString()
     } ?: "–"
+
+    /** How old the car's last report is: "updated 9 hours ago", so that it is not taken for the time it has been parked. Null without a report. */
+    fun updated(ts: Long?, justNow: String, now: Long = System.currentTimeMillis(), pattern: (String) -> String): String? {
+        if (ts == null) return null
+        if (now - ts * 1000 < DateUtils.MINUTE_IN_MILLIS) return justNow
+        // "Vor 9 Stunden", "Yesterday": here it stands inside a line. After a week it is a date.
+        val text = ago(ts, justNow, now)
+        return pattern(if (now - ts * 1000 < 7 * DateUtils.DAY_IN_MILLIS) text.replaceFirstChar { it.lowercase(words) } else text)
+    }
 
     /** Android writes "2 hours ago" only in the language of the phone. */
     private fun agoInEnglish(ts: Long, now: Long): String {
@@ -121,6 +130,12 @@ object Fmt {
     fun duration(sec: Long): String {
         val m = (sec / 60.0).roundToInt()
         return if (m >= 60) "${m / 60} h ${m % 60} min" else "$m min"
+    }
+
+    /** Rounded to [minutes], for times that are only known roughly: "1 h", "1 h 20 min". */
+    fun about(sec: Long, minutes: Int): String {
+        val m = (sec / 60.0 / minutes).roundToInt().coerceAtLeast(1) * minutes
+        return if (m >= 60) "${m / 60}\u00a0h" + (if (m % 60 > 0) "\u00a0${m % 60}\u00a0min" else "") else "$m\u00a0min"
     }
 
     /** For narrow tiles: "1 h 48" instead of "1 h 48 min", "9 h 09" instead of "9 h 9 min". */

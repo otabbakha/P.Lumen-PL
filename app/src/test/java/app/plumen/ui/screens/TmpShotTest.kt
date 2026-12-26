@@ -103,12 +103,25 @@ class TmpShotTest {
     private fun edit(n: String, m: ThemeMode, x: app.plumen.domain.ServiceEntry, new: Boolean, drive: app.plumen.domain.Powertrain = app.plumen.domain.Powertrain.ELECTRIC) = shot(n, m) { ServiceEntrySheet(x, new, drive, 23620.0, emptyList(), {}, {}, {}) }
     @Test @Config(application = app.plumen.PLumenApp::class, sdk = [34], qualifiers = "en-w390dp-h844dp-xhdpi") fun all() {
         try {
-            for ((l, m) in listOf("en" to ThemeMode.DARK, "de" to ThemeMode.LIGHT, "fr" to ThemeMode.DARK)) {
-                set("$l-w${if (l == "fr") 360 else 390}dp-h844dp-xhdpi"); java.util.Locale.setDefault(java.util.Locale(l))
+            for ((l, m) in listOf("pt" to ThemeMode.DARK, "fr" to ThemeMode.LIGHT)) {
+                set("$l-w${360}dp-h844dp-xhdpi"); java.util.Locale.setDefault(java.util.Locale(l))
                 part("log_$l", m, if (l == "de") many else two); part("empty_$l", m, emptyList()); part("reset_$l", m, two.drop(1), gone)
                 edit("add_$l", m, e("n", "2026-12-26", null, "BRAKES", "TYRES"), true, if (l == "fr") app.plumen.domain.Powertrain.PLUGIN_HYBRID else app.plumen.domain.Powertrain.ELECTRIC)
                 edit("edit_$l", m, two[0], false)
             }
+            fun chip(a: ComponentActivity) { val r = roots().last(); val t = SystemClock.uptimeMillis(); val d = a.resources.displayMetrics.density
+                r.dispatchTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, 90 * d, (r.height / d - 150) * d, 0)); r.dispatchTouchEvent(MotionEvent.obtain(t, t + 40, MotionEvent.ACTION_UP, 90 * d, (r.height / d - 150) * d, 0)) }
+            fun idle() { repeat(20) { Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(Duration.ofMillis(50)); androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications(); Thread.sleep(10) } }
+            fun back() { roots().last().let { r -> r.dispatchKeyEvent(android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, android.view.KeyEvent.KEYCODE_BACK)); r.dispatchKeyEvent(android.view.KeyEvent(android.view.KeyEvent.ACTION_UP, android.view.KeyEvent.KEYCODE_BACK)) } }
+            set("en-w390dp-h844dp-xhdpi"); java.util.Locale.setDefault(java.util.Locale.ENGLISH)
+            var closed = 0
+            val add: @Composable () -> Unit = { ServiceEntrySheet(e("n", "2026-12-26", null, "BRAKES"), true, app.plumen.domain.Powertrain.ELECTRIC, 23620.0, emptyList(), { closed++ }, {}, {}) }
+            shot("chip", act = { chip(it) }, content = add)
+            shot("back", act = { chip(it); idle(); back(); idle(); println("WALK closed after back with changes: $closed, windows ${roots().size}") }, content = add)
+            shot("backkeep", act = { chip(it); idle(); back(); idle(); back(); idle(); println("WALK closed after keeping: $closed, windows ${roots().size}") }, content = add)
+            shot("backclean", act = { back(); idle(); println("WALK closed after back without changes: $closed, windows ${roots().size}") }, content = add)
+            shot("date", act = { a -> val r = roots().last(); val t = SystemClock.uptimeMillis(); val d = a.resources.displayMetrics.density; val y = r.height - 470 * d
+                r.dispatchTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, 90 * d, y, 0)); r.dispatchTouchEvent(MotionEvent.obtain(t, t + 40, MotionEvent.ACTION_UP, 90 * d, y, 0)) }, content = add)
         } catch (e: Throwable) { val w = java.io.StringWriter(); e.printStackTrace(java.io.PrintWriter(w)); println(w); all += "ERR|" + w.toString().take(1500).replace("\n", " ~ ") }
         done("all")
     }

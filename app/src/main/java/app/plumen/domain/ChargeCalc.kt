@@ -77,16 +77,16 @@ object ChargeCalc {
         return out
     }
 
-    /** Seconds in which energy went in; null when unknown. Charges of older app versions only know the time on the cable. */
-    fun seconds(c: Charge, now: Long): Long? {
+    /** Seconds in which energy went in, without [pauses] (see [ChargeSections]); null when unknown. Charges of older app versions only know the time on the cable. */
+    fun seconds(c: Charge, now: Long, pauses: Long = 0): Long? {
         val from = if (c.source == null) c.startTs else c.chargeStartTs ?: return null
         val to = c.chargeEndTs.takeIf { c.source != null } ?: c.endTs ?: now
-        return (to - from).takeIf { it > 0 }
+        return (to - from - pauses).takeIf { it > 0 }
     }
 
-    /** Average power in kW while charging, or null when it cannot be told yet. */
-    fun averageKw(c: Charge, now: Long): Double? {
-        val h = (seconds(c, now) ?: return null) / 3600.0
+    /** Average power in kW while charging, without [pauses] (seconds), or null when it cannot be told yet. */
+    fun averageKw(c: Charge, now: Long, pauses: Long = 0): Double? {
+        val h = (seconds(c, now, pauses) ?: return null) / 3600.0
         val kwh = c.kwh ?: return null
         return if (h < 0.1 || kwh < 0.1) null else (kwh / h).takeIf { it in 0.5..350.0 }
     }
@@ -95,8 +95,8 @@ object ChargeCalc {
      * [averageKw] of the charge under way, as of the car's last level: the energy is only known up
      * to then, and counting on to [now] would make the power sink until the next report.
      */
-    fun runningKw(c: Charge?, s: VehicleStatus, now: Long): Double? =
-        if (c == null || !s.charging) null else averageKw(c, minOf(now, s.levelAt ?: now))
+    fun runningKw(c: Charge?, s: VehicleStatus, now: Long, pauses: Long = 0): Double? =
+        if (c == null || !s.charging) null else averageKw(c, minOf(now, s.levelAt ?: now), pauses)
 
     /**
      * Fits the time on the cable between the [trips] around it: it begins at the earliest at the end

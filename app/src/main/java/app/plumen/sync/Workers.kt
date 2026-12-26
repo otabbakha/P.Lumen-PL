@@ -27,6 +27,7 @@ class PollWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, 
         Scheduler.chargeWatchNext(applicationContext, repo.chargeWatchTick())
         runCatching { repo.remindService() }
         if (!repo.demo) try { repo.remote.keepAlive() } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { /* the next run tries again */ }
+        runCatching { repo.readLevels() }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }
         val s = repo.status.value
         val at = s?.latitude?.let { la -> s.longitude?.let { lo -> la to lo } }
         if (!repo.demo && at != null && s.powertrain != app.plumen.domain.Powertrain.COMBUSTION) repo.chargerFiles.keep(at.first, at.second)
