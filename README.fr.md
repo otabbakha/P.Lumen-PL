@@ -97,16 +97,17 @@ Marquez une seule fois la trappe de recharge dans l'assistant de configuration, 
 - Ou connectez votre borne [evcc](https://evcc.io) pour utiliser son prix en direct et ses sessions de recharge
 - Choisissez électrique, hybride rechargeable ou thermique pour ne voir que les prix qui correspondent à votre voiture, avec un prix à part pour la recharge rapide DC
 - L'AC ou le DC est détecté quand votre voiture l'indique et peut être modifié, et vous pouvez saisir vous-même le prix d'une recharge (laissez le champ vide pour que l'appli le fixe)
-- Une fois le Domicile défini dans *Mes lieux*, votre prix à domicile et evcc ne s'appliquent qu'aux recharges à environ 200 m de chez vous. En déplacement, P.Lumen utilise un prix AC par défaut (*Réglages → Unités et prix → En déplacement*) ou votre prix DC, et la liste des recharges indique par une maison ou une épingle où vous avez rechargé.
+- Une fois le Domicile défini dans *Mes lieux*, votre prix à domicile et evcc ne s'appliquent qu'aux recharges à environ 200 m de chez vous. En déplacement, P.Lumen utilise un prix AC par défaut (*Réglages → Recharge et prix → En déplacement*) ou votre prix DC, et la liste des recharges indique par une maison ou une épingle où vous avez rechargé.
 
 <p align="center">
   <img src="images/prices.png" width="260" alt="Prix selon la motorisation">
 </p>
 
 **Carte et planificateur d'itinéraire**
-- Un onglet *Carte* avec une carte vectorielle nette, basée sur les données OpenStreetMap, aux couleurs propres pour les thèmes clair et sombre, votre voiture vue de dessus dans ses propres couleurs (ou sous forme de flèche), et les bornes à proximité, vos réseaux préférés mis en avant
+- Un onglet *Carte* avec une carte vectorielle nette, basée sur les données OpenStreetMap, aux couleurs propres pour les thèmes clair et sombre, votre voiture dans ses propres couleurs (ou sous forme de flèche), et les bornes à proximité, vos réseaux préférés mis en avant
+- Un bouton *3D* incline la carte : les bâtiments apparaissent en volume, et votre voiture se trouve là où elle a été signalée pour la dernière fois. Tournez la carte avec deux doigts, la boussole la remet au nord.
 - Un bouton rond indiquant le nombre de bornes à proximité les ouvre sous forme de liste
-- Mes lieux : enregistrez Domicile, Travail et vos propres lieux dans *Réglages → Carte → Mes lieux*. Le bouton rond *Mes lieux* sur la carte les affiche en liste, et un appui lance le calcul de l'itinéraire.
+- Mes lieux : enregistrez Domicile, Travail et vos propres lieux dans *Réglages → Navigation et carte*. Le bouton rond *Mes lieux* sur la carte les affiche en liste, et un appui lance le calcul de l'itinéraire.
 - Appui long sur la carte pour poser une épingle, puis choisissez *Itinéraire vers ce point* ou *Enregistrer le lieu*. Pour Mes lieux, vous pouvez aussi choisir un point sur la carte ou utiliser la position de la voiture.
 - Partagez un lieu depuis une autre appli (liens geo, ou liens OpenStreetMap, Apple Plans et Google Maps) pour planifier un itinéraire vers ce lieu. Les coordonnées collées dans la recherche fonctionnent aussi. Pour les liens courts Google Maps, P.Lumen vous demande à chaque fois avant de contacter Google, et ne lit que l'adresse vers laquelle pointe le lien.
 - Planificateur d'itinéraire avec arrêts de recharge rapide : cherchez une destination, réglez la réserve à l'arrivée et le niveau de charge maximal
@@ -122,12 +123,18 @@ Marquez une seule fois la trappe de recharge dans l'assistant de configuration, 
 
 **Android Auto**
 
-> **Problème connu :** Android Auto n'affiche P.Lumen dans la voiture que si l'appli a été installée depuis Google Play, et elle n'y est pas encore. Le réglage *Sources inconnues* n'y change rien. Nous y travaillons.
+> **Tester Android Auto (test précoce) :** Android Auto n'affiche P.Lumen que si l'appli vient de Google Play. Un test fermé s'y prépare, et tout le monde peut y participer.
+>
+> 1. Rejoignez le groupe de testeurs avec le compte Google de votre téléphone : https://groups.google.com/g/plumen-testers
+> 2. Dès que Google aura ouvert le test, le lien d'installation sera ici.
+> 3. Avant de changer, faites une sauvegarde dans P.Lumen. Google Play devrait mettre à jour la version de GitHub sans la désinstaller. Si aucune mise à jour ne vous est proposée, ne désinstallez pas P.Lumen, attendez plutôt la prochaine version de test.
+>
+> Android Auto n'a encore été essayé que dans une seule voiture. Gardez l'appli installée 14 jours et dites-nous ce qui marche et ce qui ne marche pas.
 
-- Batterie, autonomie, temps restant jusqu'à la limite de charge et température extérieure sur l'écran de votre voiture
-- Lancer la clim ou la recharge depuis la voiture, avec confirmation (activée par défaut)
-- Bornes de recharge à proximité depuis OpenStreetMap, vos réseaux préférés en premier, transmises à votre appli de navigation
-- À configurer dans *Réglages → Réglages de l'application → Android Auto*
+- Niveau de batterie, autonomie et dernier trajet sur l'écran de votre voiture. En conduite, le trajet en cours ; pendant la recharge, la puissance et le temps nécessaire
+- L'itinéraire préparé sur votre téléphone avec ses arrêts de recharge ; un appui ouvre un arrêt dans votre appli de navigation
+- Bornes de recharge d'OpenStreetMap autour du dernier endroit où votre voiture était garée, la plus proche en premier
+- À configurer dans *Réglages → Android Auto*
 
 **Pensée pour le quotidien**
 
@@ -143,9 +150,9 @@ Marquez une seule fois la trappe de recharge dans l'assistant de configuration, 
 - Notifications pour la limite de charge, la batterie faible, les alertes et l'entretien
 - Raccourcis de l'appli et tuiles des réglages rapides
 - Verrouillage de l'appli par empreinte digitale ou reconnaissance faciale
-- Sauvegarde et restauration (*Réglages → Sécurité et sauvegarde*). *Fusionner avec ce téléphone* complète les valeurs qui manquent à vos trajets existants.
+- Sauvegarde et restauration (*Réglages → Sécurité et données*). *Fusionner avec ce téléphone* complète les valeurs qui manquent à vos trajets existants.
 - Outils dans *Réglages → Avancé* : rapprocher les anciennes recharges avec evcc, recalculer les anciens trajets estimés, nettoyer les trajets en double. Ils n'apparaissent que lorsqu'ils sont utiles, et chacun affiche d'abord un aperçu.
-- Anglais, allemand et français, avec thème sombre et clair
+- Anglais, allemand, français et portugais, avec thème sombre et clair. Traduction portugaise par [mclaudiopt](https://github.com/mclaudiopt).
 - Recherche de mises à jour intégrée, et un bouton *Signaler un problème* qui ouvre votre propre appli de messagerie avec un rapport tout prêt (sans VIN, position ni données de compte). Rien n'est envoyé avant que vous l'envoyiez vous-même, et vous pouvez aussi enregistrer le rapport dans un fichier ZIP.
 
 ## Configuration requise
@@ -164,7 +171,7 @@ Marquez une seule fois la trappe de recharge dans l'assistant de configuration, 
   <img src="images/setup-assistant.gif" width="300" alt="L'assistant de configuration, étape par étape">
 </p>
 
-Ensuite, l'appli vérifie elle-même cette page et vous propose les nouvelles versions ; c'est vous qui confirmez l'installation (*Réglages → À propos → Mises à jour*).
+Ensuite, l'appli vérifie elle-même cette page et vous propose les nouvelles versions ; c'est vous qui confirmez l'installation (*Réglages → Aide et infos → Mises à jour*).
 
 Vous préférez gérer vos applis au même endroit ? Ajoutez P.Lumen à [Obtainium](https://github.com/ImranR98/Obtainium) [en un geste](https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/otabbakha/P.Lumen-PL), ou collez-y `https://github.com/otabbakha/P.Lumen-PL`.
 
@@ -174,7 +181,7 @@ Vous préférez gérer vos applis au même endroit ? Ajoutez P.Lumen à [Obtain
 2. Connectez-vous avec votre compte MyPeugeot, MyCitroën, MyDS, myOpel ou myVauxhall sur la page de Stellantis. Votre mot de passe n'est transmis qu'à Stellantis.
 3. Le navigateur renvoie la connexion à P.Lumen. Si l'appli officielle de votre marque est installée, elle peut intercepter cette étape. Désactivez-la un instant, ou copiez l'adresse de la page d'erreur (elle contient `code=…`) et collez-la dans P.Lumen.
 
-Envie de jeter un œil d'abord ? Choisissez **Essayer la démo** pour découvrir l'appli avec des données d'exemple, sans compte.
+Envie de jeter un œil d'abord ? Choisissez **Juste jeter un œil (démo)** pour découvrir l'appli avec des données d'exemple, sans compte.
 
 ## Contrôle à distance
 
@@ -195,7 +202,7 @@ Le réveil et la clim ont été testés sur une Peugeot e-2008. La limite de cha
 
 ## Retours
 
-Vous avez trouvé un bug ? Appuyez sur *Réglages → À propos → Signaler un problème* dans l'appli, ou ouvrez une [issue](https://github.com/otabbakha/P.Lumen-PL/issues). Indiquez si possible le modèle de votre voiture et la version de l'appli.
+Vous avez trouvé un bug ? Appuyez sur *Réglages → Aide et infos → Signaler un problème* dans l'appli, ou ouvrez une [issue](https://github.com/otabbakha/P.Lumen-PL/issues). Indiquez si possible le modèle de votre voiture et la version de l'appli.
 
 ## Soutenir le projet
 
@@ -203,7 +210,7 @@ Si P.Lumen vous plaît, vous pouvez m'offrir un café sur [Ko-fi](https://ko-fi.
 
 ## Versions bêta
 
-Chaque modification intégrée à la branche principale est testée puis publiée dans la [bêta](https://github.com/otabbakha/P.Lumen-PL/releases/tag/beta) continue. Pour recevoir les bêtas dans l'appli, choisissez *Réglages → À propos → Mises à jour → Bêta*. Les bêtas s'installent par-dessus la dernière version stable, sans désinstallation.
+Chaque modification intégrée à la branche principale est testée puis publiée dans la [bêta](https://github.com/otabbakha/P.Lumen-PL/releases/tag/beta) continue. Pour recevoir les bêtas dans l'appli, choisissez *Réglages → Aide et infos → Mises à jour → Bêta*. Les bêtas s'installent par-dessus la dernière version stable, sans désinstallation.
 
 ## Compiler soi-même
 
@@ -221,9 +228,9 @@ Petit tour du code :
 
 - `app/src/main/java/app/plumen/` – l'appli, écrite en Kotlin avec Jetpack Compose
 - `app/src/main/java/app/plumen/remote/` – le contrôle à distance, écrit de zéro à partir de la description du protocole dans [docs/remote-protocol.md](docs/remote-protocol.md)
-- `tools/strings_src.py` (anglais et allemand) et `tools/strings_fr.py` (français) – tous les textes de l'appli. Modifiez-les là, puis lancez `python3 -B tools/strings_src.py` pour régénérer les fichiers `strings.xml`.
+- `tools/strings_src.py` (anglais et allemand), `tools/strings_fr.py` (français) et `tools/strings_pt.py` (portugais) – tous les textes de l'appli. Modifiez-les là, puis lancez `python3 -B tools/strings_src.py` pour régénérer les fichiers `strings.xml`.
 
-Les versions officielles sont signées dans la CI avec une clé qui ne fait pas partie de ce dépôt. Une version que vous compilez vous-même a une autre signature, et Android refusera de l'installer par-dessus l'appli officielle. Faites d'abord une sauvegarde (*Réglages → Sécurité et sauvegarde*), puis désinstallez l'appli officielle.
+Les versions officielles sont signées dans la CI avec une clé qui ne fait pas partie de ce dépôt. Une version que vous compilez vous-même a une autre signature, et Android refusera de l'installer par-dessus l'appli officielle. Faites d'abord une sauvegarde (*Réglages → Sécurité et données*), puis désinstallez l'appli officielle.
 
 ## Contribuer
 
@@ -231,7 +238,7 @@ Les signalements de bugs, les idées et les pull requests sont les bienvenus.
 
 - **Bugs et idées :** ouvrez une [issue](https://github.com/otabbakha/P.Lumen-PL/issues). Le modèle de votre voiture, sa motorisation et la version de l'appli aident beaucoup.
 - **Pull requests :** gardez-les courtes et centrées sur un seul sujet. Pour les changements plus importants, ouvrez d'abord une issue, pour qu'on se mette d'accord avant que vous y passiez du temps.
-- **Textes :** ajoutez ou modifiez les textes dans `tools/strings_src.py` et `tools/strings_fr.py`, toujours dans les trois langues. Si vous ne parlez pas l'une d'elles, dites-le dans la pull request et nous vous aiderons.
+- **Textes :** ajoutez ou modifiez les textes dans `tools/strings_src.py`, `tools/strings_fr.py` et `tools/strings_pt.py`, toujours dans les quatre langues. Si vous ne parlez pas l'une d'elles, dites-le dans la pull request et nous vous aiderons.
 - **Uniquement votre propre travail :** proposez seulement du code que vous avez écrit vous-même, ou du code sous une licence compatible avec la GPL-3.0. N'ajoutez pas de logos de marque, de photos de voitures ni d'autres contenus appartenant à Stellantis.
 - **Protégez vos données :** ne publiez jamais votre VIN, vos jetons, votre code PIN, vos codes SMS ou des journaux complets contenant des données de compte dans une issue.
 
@@ -264,7 +271,7 @@ P.Lumen s'appuie sur ces bibliothèques open source. Chacune conserve sa propre 
 L'appli utilise aussi des données de ces services :
 
 - **Données cartographiques** © les contributeurs d'[OpenStreetMap](https://www.openstreetmap.org/copyright), disponibles sous licence Open Database License (ODbL). La carte est fournie par [OpenFreeMap](https://openfreemap.org) au format [OpenMapTiles](https://openmaptiles.org). Les noms de lieux viennent de [Nominatim](https://nominatim.org), la recherche de destination de [Photon](https://photon.komoot.io) de komoot, les bornes de recharge de l'[API Overpass](https://overpass-api.de) et les itinéraires du service [OSRM](https://project-osrm.org) de [FOSSGIS](https://www.fossgis.de) sur routing.openstreetmap.de.
-- **Données météo** fournies par [Open-Meteo](https://open-meteo.com), sous licence CC BY 4.0.
+- **Données météo et altitudes** fournies par [Open-Meteo](https://open-meteo.com), sous licence CC BY 4.0. Les altitudes proviennent du Copernicus DEM GLO-90 (© DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018, provided under COPERNICUS by the European Union and ESA; all rights reserved).
 - **Prix de l'électricité** fournis par [aWATTar](https://www.awattar.de), quand le prix dynamique est activé.
 - **Les logos de marque** que vous choisissez dans l'assistant de configuration viennent de [Wikimedia Commons](https://commons.wikimedia.org) et restent sous leur propre licence. Ils ne font pas partie de l'appli.
 - **Les photos de la voiture** sont chargées pendant l'utilisation depuis le serveur d'images du constructeur, pour votre propre voiture. Elles ne font partie ni de l'appli ni de ce dépôt.

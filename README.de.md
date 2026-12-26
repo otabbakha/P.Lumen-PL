@@ -97,16 +97,17 @@ Markiere die Ladeklappe einmal im Einrichtungsassistenten mit 4 bis 8 Punkten. D
 - Oder verbinde deine [evcc](https://evcc.io)-Wallbox, um ihren Live-Preis und ihre Ladevorgänge zu nutzen
 - Wähle Elektro, Plug-in-Hybrid oder Verbrenner, dann siehst du nur die Preise, die zu deinem Auto passen, mit eigenem Preis fürs DC-Schnellladen
 - AC oder DC wird erkannt, wenn dein Auto es meldet, und lässt sich ändern, und den Preis einer einzelnen Ladung kannst du selbst eintragen (leer lassen, dann setzt die App ihn)
-- Sobald du unter *Meine Orte* Zuhause gesetzt hast, gelten Heimpreis und evcc nur für Ladungen bis etwa 200 m von Zuhause. Unterwegs nimmt P.Lumen einen Standardpreis für AC (*Einstellungen → Einheiten und Preise → Unterwegs*) oder deinen DC-Preis, und in der Ladungsliste zeigt ein Haus oder ein Pin, wo geladen wurde.
+- Sobald du unter *Meine Orte* Zuhause gesetzt hast, gelten Heimpreis und evcc nur für Ladungen bis etwa 200 m von Zuhause. Unterwegs nimmt P.Lumen einen Standardpreis für AC (*Einstellungen → Laden und Preise → Unterwegs*) oder deinen DC-Preis, und in der Ladungsliste zeigt ein Haus oder ein Pin, wo geladen wurde.
 
 <p align="center">
   <img src="images/prices.png" width="260" alt="Preise je Antrieb">
 </p>
 
 **Karte und Routenplaner**
-- Ein Reiter *Karte* mit einer scharfen Vektorkarte aus OpenStreetMap-Daten in eigenen Farben für hell und dunkel, deinem Auto von oben in seinen eigenen Farben (oder als Pfeil) und Ladestationen in der Nähe, deine bevorzugten Ladenetze hervorgehoben
+- Ein Reiter *Karte* mit einer scharfen Vektorkarte aus OpenStreetMap-Daten in eigenen Farben für hell und dunkel, deinem Auto in seinen eigenen Farben (oder als Pfeil) und Ladestationen in der Nähe, deine bevorzugten Ladenetze hervorgehoben
+- Ein *3D*-Knopf neigt die Karte: Gebäude stehen auf, und dein Auto steht dort, wo es zuletzt gemeldet wurde. Drehe die Karte mit zwei Fingern, der Kompass stellt sie wieder nach Norden.
 - Ein runder Knopf mit der Zahl der Ladestationen in der Nähe öffnet sie als Liste
-- Meine Orte: Lege Zuhause, Arbeit und eigene Orte unter *Einstellungen → Karte → Meine Orte* an. Der runde Knopf *Meine Orte* auf der Karte listet sie auf, und ein Tipp plant die Route.
+- Meine Orte: Lege Zuhause, Arbeit und eigene Orte unter *Einstellungen → Navigation und Karte* an. Der runde Knopf *Meine Orte* auf der Karte listet sie auf, und ein Tipp plant die Route.
 - Halte die Karte gedrückt, um eine Stecknadel zu setzen, und wähle dann *Route hierher* oder *Ort speichern*. Für Meine Orte kannst du auch einen Punkt auf der Karte wählen oder die Autoposition nehmen.
 - Teile einen Ort aus einer anderen App (geo-Links oder Links von OpenStreetMap, Apple Maps und Google Maps), um eine Route dorthin zu planen. In die Suche eingefügte Koordinaten funktionieren auch. Bei kurzen Google-Maps-Links fragt P.Lumen jedes Mal nach, bevor es Google kontaktiert, und liest nur aus, wohin der Link führt.
 - Routenplaner mit Schnellladestopps: Ziel suchen, Reserve bei Ankunft und maximales Laden einstellen
@@ -122,12 +123,18 @@ Markiere die Ladeklappe einmal im Einrichtungsassistenten mit 4 bis 8 Punkten. D
 
 **Android Auto**
 
-> **Bekanntes Problem:** Android Auto zeigt P.Lumen im Auto nur, wenn die App aus Google Play installiert wurde, und dort gibt es sie noch nicht. Die Einstellung *Unbekannte Quellen* ändert das nicht. Wir arbeiten daran.
+> **Android Auto mittesten (früher Test):** Android Auto zeigt P.Lumen nur, wenn die App aus Google Play kommt. Dort wird gerade ein geschlossener Test vorbereitet, bei dem jeder mitmachen kann.
+>
+> 1. Tritt der Testergruppe mit dem Google-Konto bei, das du auf dem Handy nutzt: https://groups.google.com/g/plumen-testers
+> 2. Sobald Google den Test freigegeben hat, steht hier der Link zum Installieren.
+> 3. Speichere vor dem Wechsel eine Sicherung in P.Lumen. Google Play sollte die Version von GitHub ohne Deinstallieren aktualisieren. Wird dir kein Update angeboten, deinstalliere P.Lumen bitte nicht, sondern warte auf die nächste Testversion.
+>
+> Android Auto lief bisher erst in einem Auto. Bitte lass die App 14 Tage installiert und sag uns, was geht und was nicht.
 
-- Akku, Reichweite, Restzeit bis zum Ladelimit und Außentemperatur auf dem Display deines Autos
-- Klima oder Laden vom Auto aus starten, standardmäßig mit Rückfrage
-- Ladestationen in der Nähe aus OpenStreetMap, deine bevorzugten Ladenetze zuerst, mit Übergabe an deine Navi-App
-- Einrichten unter *Einstellungen → App-Einstellungen → Android Auto*
+- Akkustand, Reichweite und letzte Fahrt auf dem Display deines Autos. Beim Fahren siehst du die laufende Fahrt, beim Laden die Leistung und die nötige Zeit
+- Die Route, die du am Handy geplant hast, mit ihren Ladestopps. Ein Tipp öffnet einen Stopp in deiner Navi-App
+- Ladestationen aus OpenStreetMap rund um den Ort, an dem dein Auto zuletzt geparkt war, die nächste zuerst
+- Einrichten unter *Einstellungen → Android Auto*
 
 **Für jeden Tag gemacht**
 
@@ -143,9 +150,9 @@ Markiere die Ladeklappe einmal im Einrichtungsassistenten mit 4 bis 8 Punkten. D
 - Benachrichtigungen bei Ladelimit, niedrigem Akku, Warnungen und Wartung
 - App-Verknüpfungen und Kacheln für die Schnelleinstellungen
 - App-Sperre mit Fingerabdruck oder Gesichtserkennung
-- Sicherung und Wiederherstellung (*Einstellungen → Sicherheit und Sicherung*). *Mit diesem Handy zusammenführen* ergänzt Werte, die deinen vorhandenen Fahrten fehlen.
+- Sicherung und Wiederherstellung (*Einstellungen → Sicherheit und Daten*). *Mit diesem Handy zusammenführen* ergänzt Werte, die deinen vorhandenen Fahrten fehlen.
 - Werkzeuge unter *Einstellungen → Erweitert*: alte Heimladungen mit evcc abgleichen, alte geschätzte Fahrten umrechnen, doppelte Fahrten bereinigen. Sie erscheinen nur, wenn es etwas zu tun gibt, und zeigen vorher eine Vorschau.
-- Englisch, Deutsch und Französisch, mit dunklem und hellem Design
+- Englisch, Deutsch, Französisch und Portugiesisch, mit dunklem und hellem Design. Portugiesische Übersetzung von [mclaudiopt](https://github.com/mclaudiopt).
 - Eingebaute Update-Suche und ein Knopf *Fehler melden*, der deine eigene Mail-App mit einem fertigen Bericht öffnet (ohne FIN, Standort oder Kontodaten). Es geht nichts raus, bevor du selbst sendest, und du kannst den Bericht auch als ZIP-Datei speichern.
 
 ## Voraussetzungen
@@ -164,7 +171,7 @@ Markiere die Ladeklappe einmal im Einrichtungsassistenten mit 4 bis 8 Punkten. D
   <img src="images/setup-assistant.gif" width="300" alt="Der Einrichtungsassistent Schritt für Schritt">
 </p>
 
-Danach sucht P.Lumen auf dieser Seite selbst nach neuen Versionen und bietet sie dir an; die Installation bestätigst du selbst (*Einstellungen → Über → Updates*).
+Danach sucht P.Lumen auf dieser Seite selbst nach neuen Versionen und bietet sie dir an; die Installation bestätigst du selbst (*Einstellungen → Hilfe und Info → Updates*).
 
 Du verwaltest deine Apps lieber an einem Ort? Füge P.Lumen mit [einem Tipp](https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/otabbakha/P.Lumen-PL) zu [Obtainium](https://github.com/ImranR98/Obtainium) hinzu, oder füge dort `https://github.com/otabbakha/P.Lumen-PL` ein.
 
@@ -174,7 +181,7 @@ Du verwaltest deine Apps lieber an einem Ort? Füge P.Lumen mit [einem Tipp](htt
 2. Melde dich auf der Seite von Stellantis mit deinem Konto von MyPeugeot, MyCitroën, MyDS, myOpel oder myVauxhall an. Dein Passwort geht nur an Stellantis.
 3. Der Browser gibt die Anmeldung an P.Lumen zurück. Ist die offizielle App deiner Marke installiert, fängt sie diesen Schritt eventuell ab. Deaktiviere sie dann kurz, oder kopiere die Adresse der Fehlerseite (sie enthält `code=…`) und füge sie in P.Lumen ein.
 
-Erst mal umschauen? Wähle **Demo ansehen**, um die App ohne Konto mit Beispieldaten zu sehen.
+Erst mal umschauen? Wähle **Nur umsehen (Demo)**, um die App ohne Konto mit Beispieldaten zu sehen.
 
 ## Fernsteuerung
 
@@ -195,7 +202,7 @@ Aufwecken und Klima sind an einem Peugeot e-2008 getestet. Das Ladelimit hat an 
 
 ## Feedback
 
-Einen Fehler gefunden? Tippe in der App auf *Einstellungen → Über → Fehler melden*, oder eröffne ein [Issue](https://github.com/otabbakha/P.Lumen-PL/issues). Bitte nenne dein Automodell und die App-Version.
+Einen Fehler gefunden? Tippe in der App auf *Einstellungen → Hilfe und Info → Fehler melden*, oder eröffne ein [Issue](https://github.com/otabbakha/P.Lumen-PL/issues). Bitte nenne dein Automodell und die App-Version.
 
 ## Das Projekt unterstützen
 
@@ -203,7 +210,7 @@ Wenn dir P.Lumen gefällt, kannst du mir auf [Ko-fi](https://ko-fi.com/omartabba
 
 ## Beta-Versionen
 
-Jede Änderung im Hauptzweig wird getestet und als laufende [Beta](https://github.com/otabbakha/P.Lumen-PL/releases/tag/beta) veröffentlicht. Um Betas in der App zu bekommen, wähle *Einstellungen → Über → Updates → Beta*. Betas installieren sich ohne Deinstallieren über die letzte stabile Version.
+Jede Änderung im Hauptzweig wird getestet und als laufende [Beta](https://github.com/otabbakha/P.Lumen-PL/releases/tag/beta) veröffentlicht. Um Betas in der App zu bekommen, wähle *Einstellungen → Hilfe und Info → Updates → Beta*. Betas installieren sich ohne Deinstallieren über die letzte stabile Version.
 
 ## Selbst bauen
 
@@ -221,9 +228,9 @@ Ein kurzer Überblick über den Code:
 
 - `app/src/main/java/app/plumen/` – die App, geschrieben in Kotlin mit Jetpack Compose
 - `app/src/main/java/app/plumen/remote/` – die Fernsteuerung, von Grund auf neu geschrieben nach der Protokollbeschreibung in [docs/remote-protocol.md](docs/remote-protocol.md)
-- `tools/strings_src.py` (Englisch und Deutsch) und `tools/strings_fr.py` (Französisch) – alle App-Texte. Ändere sie dort und führe `python3 -B tools/strings_src.py` aus, um die `strings.xml`-Dateien neu zu erzeugen.
+- `tools/strings_src.py` (Englisch und Deutsch), `tools/strings_fr.py` (Französisch) und `tools/strings_pt.py` (Portugiesisch) – alle App-Texte. Ändere sie dort und führe `python3 -B tools/strings_src.py` aus, um die `strings.xml`-Dateien neu zu erzeugen.
 
-Offizielle Builds werden in der CI mit einem Schlüssel signiert, der nicht in diesem Repository liegt. Ein selbst gebauter Build hat eine andere Signatur, deshalb installiert Android ihn nicht über die offizielle App. Erstelle zuerst eine Sicherung (*Einstellungen → Sicherheit und Sicherung*) und deinstalliere dann die offizielle App.
+Offizielle Builds werden in der CI mit einem Schlüssel signiert, der nicht in diesem Repository liegt. Ein selbst gebauter Build hat eine andere Signatur, deshalb installiert Android ihn nicht über die offizielle App. Erstelle zuerst eine Sicherung (*Einstellungen → Sicherheit und Daten*) und deinstalliere dann die offizielle App.
 
 ## Mitmachen
 
@@ -231,7 +238,7 @@ Fehlermeldungen, Ideen und Pull Requests sind willkommen.
 
 - **Fehler und Ideen:** Eröffne ein [Issue](https://github.com/otabbakha/P.Lumen-PL/issues). Automodell, Antrieb und App-Version helfen sehr.
 - **Pull Requests:** Bitte klein halten und auf eine Sache beschränken. Eröffne bei größeren Änderungen zuerst ein Issue, damit wir den Weg absprechen, bevor du Zeit investierst.
-- **Texte:** Neue oder geänderte Texte gehören in `tools/strings_src.py` und `tools/strings_fr.py`, immer in allen drei Sprachen. Wenn du eine davon nicht sprichst, schreib es in den Pull Request, dann helfen wir.
+- **Texte:** Neue oder geänderte Texte gehören in `tools/strings_src.py`, `tools/strings_fr.py` und `tools/strings_pt.py`, immer in allen vier Sprachen. Wenn du eine davon nicht sprichst, schreib es in den Pull Request, dann helfen wir.
 - **Nur eigene Arbeit:** Reiche bitte nur Code ein, den du selbst geschrieben hast oder der unter einer mit der GPL-3.0 vereinbaren Lizenz steht. Füge keine Markenlogos, Autobilder oder anderes Material von Stellantis hinzu.
 - **Deine Daten bleiben privat:** Poste nie deine FIN, Tokens, PIN, SMS-Codes oder vollständige Logs mit Kontodaten in einem Issue.
 
@@ -264,7 +271,7 @@ P.Lumen baut auf diesen Open-Source-Bibliotheken auf. Jede behält ihre eigene L
 Die App nutzt außerdem Daten dieser Dienste:
 
 - **Kartendaten** © [OpenStreetMap](https://www.openstreetmap.org/copyright)-Mitwirkende, verfügbar unter der Open Database License (ODbL). Die Karte liefert [OpenFreeMap](https://openfreemap.org) im Format von [OpenMapTiles](https://openmaptiles.org). Ortsnamen kommen von [Nominatim](https://nominatim.org), die Zielsuche von [Photon](https://photon.komoot.io) von komoot, Ladestationen von der [Overpass API](https://overpass-api.de) und Routen vom [OSRM](https://project-osrm.org)-Dienst der [FOSSGIS](https://www.fossgis.de) auf routing.openstreetmap.de.
-- **Wetterdaten** von [Open-Meteo](https://open-meteo.com), lizenziert unter CC BY 4.0.
+- **Wetter- und Höhendaten** von [Open-Meteo](https://open-meteo.com), lizenziert unter CC BY 4.0. Die Höhen stammen aus dem Copernicus DEM GLO-90 (© DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018, provided under COPERNICUS by the European Union and ESA; all rights reserved).
 - **Strompreise** von [aWATTar](https://www.awattar.de), wenn der dynamische Preis eingeschaltet ist.
 - **Markenlogos**, die du im Einrichtungsassistenten auswählst, kommen von [Wikimedia Commons](https://commons.wikimedia.org) und stehen unter ihrer eigenen Lizenz. Sie sind nicht Teil der App.
 - **Autobilder** werden während der Nutzung vom Bildserver des Herstellers für dein eigenes Auto geladen. Sie sind weder Teil der App noch dieses Repositorys.
