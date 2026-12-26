@@ -45,7 +45,8 @@ internal object CarText {
         val use = Part(R.drawable.ic_a_average, when {
             t?.use == null -> "–"
             t.fuel -> Fmt.n(t.use, 1) + " " + Fmt.fuelUse
-            else -> Fmt.approx(t.about, Fmt.useUnit(t.use))
+            // Room for the unit in full.
+            else -> Fmt.approx(t.about, if (Units.miles) Fmt.useUnit(t.use) else Fmt.use(t.use) + " kWh/100 km")
         })
         val vs = t?.vs?.let { v ->
             val pct = Fmt.pct(kotlin.math.abs(v.pct))

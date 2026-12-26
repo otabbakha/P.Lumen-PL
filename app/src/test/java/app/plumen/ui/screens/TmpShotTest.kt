@@ -75,7 +75,7 @@ class TmpShotTest {
         t.textSize = 32f; t.textAlign = Paint.Align.CENTER; t.color = p.text.toArgb(); c.drawText(ctx.getString(R.string.aa_route_planner), 390f, 692f, t); t.color = if (dark) 0xFF16181C.toInt() else -1; c.drawText(ctx.getString(R.string.aa_nearest), 1110f, 692f, t); t.textAlign = Paint.Align.LEFT
         c.restore()
     }
-    @Test @Config(application = android.app.Application::class, sdk = [34], qualifiers = "en-w390dp-h800dp-xhdpi") fun all() {
+    @Test @Config(application = app.plumen.PLumenApp::class, sdk = [34], qualifiers = "en-w390dp-h800dp-xhdpi") fun all() {
         try {
             val stops = listOf(AutoStop("A", 1.0, 1.0, 98.0, 38.0, 70.0, 25), AutoStop("B", 1.0, 2.0, 250.0, 21.0, 55.0, 18))
             val route = AutoRoute(stops, "Z", 1.0, 3.0, 412.0, 44.0, 0, 0.0)
@@ -98,6 +98,35 @@ class TmpShotTest {
                 save("aa_$l", b)
             }
         } catch (e: Throwable) { val w = java.io.StringWriter(); e.printStackTrace(java.io.PrintWriter(w)); println(w); all += "ERR|" + w.toString().take(1500).replace("\n", " ~ ") }
+        walk()
         File("build/reports/shots").mkdirs(); File("build/reports/shots/all.txt").writeText(all.joinToString("\n")); fail("pictures ready")
     }
+
+    private fun walk() = try {
+        val a = app as app.plumen.PLumenApp; val repo = a.repository
+        repo.settings.update { it.copy(demo = true, setupDone = true, termsAccepted = 11) }
+        val ctx = androidx.car.app.testing.TestCarContext.createCarContext(a)
+        androidx.car.app.CarContext::class.java.declaredMethods.first { it.name == "updateHandshakeInfo" }.apply { isAccessible = true }.invoke(ctx, androidx.car.app.HandshakeInfo("host", 7))
+        fun idle(ms: Int = 1500) { val end = System.currentTimeMillis() + ms; while (System.currentTimeMillis() < end) { org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle(); Thread.sleep(20) } }
+        kotlinx.coroutines.runBlocking { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { repo.load() } }
+        fun tell(n: String, t: Any?) { all += "WALK|$n|" + when (t) {
+            is androidx.car.app.model.PaneTemplate -> "pane loading=${t.pane.isLoading} title=${t.title} strip=${t.actionStrip?.actions?.map { it.title }} rows=" + t.pane.rows.map { r -> r.title.toString() + r.texts.map { it.toString() } } + " image=${t.pane.image != null}"
+            is androidx.car.app.model.PlaceListMapTemplate -> "map loading=${t.isLoading} title=${t.title} rows=" + t.itemList?.items?.map { r -> (r as androidx.car.app.model.Row).title.toString() + r.texts.map { it.toString() } } + " none=${t.itemList?.noItemsMessage}"
+            is androidx.car.app.model.ListTemplate -> "list loading=${t.isLoading} title=${t.title} rows=" + t.singleList?.items?.map { r -> (r as androidx.car.app.model.Row).title.toString() } + " none=${t.singleList?.noItemsMessage}"
+            else -> "$t" } }
+        val sm = ctx.getCarService(androidx.car.app.testing.TestScreenManager::class.java)
+        fun run(n: String, s: androidx.car.app.Screen) = androidx.car.app.testing.ScreenController(s).also { k -> k.moveToState(androidx.lifecycle.Lifecycle.State.RESUMED); idle(); tell(n, s.onGetTemplate()) }
+        val asked = kotlinx.coroutines.flow.MutableStateFlow(true)
+        val h = run("home", HomeScreen(ctx, asked)); val hs = h.screen as HomeScreen
+        kotlinx.coroutines.runBlocking { repo.send(app.plumen.remote.Command.CHARGE_START) }; idle(); tell("home charging", hs.onGetTemplate())
+        all += "WALK|charging=${repo.status.value?.charging} pushed=${sm.screensPushed.map { it.javaClass.simpleName }} top=${runCatching { sm.top.javaClass.simpleName }}"
+        val d = kotlinx.coroutines.runBlocking { AutoHome.load(a, repo.status.value!!) }
+        run("charging", ChargingScreen(ctx, asked, d))
+        kotlinx.coroutines.runBlocking { repo.send(app.plumen.remote.Command.CHARGE_STOP) }; idle()
+        all += "WALK|after stop removed=${sm.screensRemoved.map { it.javaClass.simpleName }}"
+        run("chargers", ChargersScreen(ctx)); run("where", WhereToScreen(ctx))
+        val st = List(2) { AutoStop("S$it", 1.0, 1.0 + it, 80.0 * (it + 1), 18.0, 70.0, 25) }
+        run("route", RouteScreen(ctx, AutoRoute(st, "Z", 1.0, 3.0, 300.0, 34.0, 1, 81.0)))
+        Unit
+    } catch (e: Throwable) { val w = java.io.StringWriter(); e.printStackTrace(java.io.PrintWriter(w)); println(w); all += "ERR|" + w.toString().take(2500).replace("\n", " ~ ") }
 }
