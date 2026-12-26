@@ -95,7 +95,7 @@ class TmpShotTest {
     @Composable private fun page(top: @Composable () -> Unit) { Column(Modifier.padding(16.dp)) { Txt("My car", size = 22); top(); androidx.compose.foundation.layout.Spacer(Modifier.padding(9.dp)); Card(padding = 8.dp) { ListRow(Ic.pin, "Location", value = "Home") {}; Divider(); ListRow(Ic.wrench, "Service", value = "24 000 km") {} } } }
     private fun drag(to: Float, up: Boolean = false): (ComponentActivity) -> Unit = { a -> val v = a.window.decorView; val d = a.resources.displayMetrics.density; val t = SystemClock.uptimeMillis()
         v.dispatchTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, 60 * d, 90 * d, 0)); for (i in 1..12) v.dispatchTouchEvent(MotionEvent.obtain(t, t + i * 40L, MotionEvent.ACTION_MOVE, (60 + (to - 60) * i / 12) * d, 90 * d, 0)) }
-    @Test @Config(application = app.plumen.PLumenApp::class, sdk = [34], qualifiers = "en-w390dp-h400dp-xhdpi") fun all() {
+    @Test @Config(application = android.app.Application::class, sdk = [34], qualifiers = "en-w390dp-h400dp-xhdpi") fun all() {
         try {
             val W = app.plumen.remote.Command.WAKE; val C = app.plumen.remote.Command.CLIMATE_ON; val X = app.plumen.remote.CommandProblem.CAR; val U = app.plumen.remote.CommandProblem.UNCONFIRMED
             val wake: @Composable () -> Unit = { page { CommandCard(prog(W, X), true, {}, {}, {}) } }
@@ -104,6 +104,7 @@ class TmpShotTest {
                 shot("wake_$t", m, content = wake); shot("row_$t", m, content = row)
                 shot("clim_$t", m) { page { CommandCard(prog(C, U), true, {}, {}, {}) } }
             }
+            for (i in 0..7) shot("x$i", scale = 1f, wait = 50L + i * 100, tail = 0L, act = tap(350f, 78f), content = wake)
             shot("run_d") { page { CommandCard(app.plumen.remote.CommandProgress(2, W), true, {}, {}, {}) } }
             shot("half_d", act = drag(200f), content = wake)
             shot("rowhalf_d", act = drag(200f), content = row)
