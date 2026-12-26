@@ -54,7 +54,7 @@ internal class CarPicture(private val ctx: Context) {
         }
         if (of.driving) {
             line(p.silver.toArgb(), 5f)
-            listOf(Triple(28f, 84f, -18f), Triple(42f, 98f, 0f), Triple(28f, 78f, 18f)).forEach { (from, to, y) -> c.drawLine(FRAME.left + from, FRAME.centerY() + y, FRAME.left + to, FRAME.centerY() + y, q) }
+            listOf(Triple(18f, 58f, -18f), Triple(28f, 68f, 0f), Triple(18f, 54f, 18f)).forEach { (from, to, y) -> c.drawLine(FRAME.left + from, FRAME.centerY() + y, FRAME.left + to, FRAME.centerY() + y, q) }
         }
 
         // Battery: a round capsule and the level, the same with and without a route.
