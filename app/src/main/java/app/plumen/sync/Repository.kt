@@ -39,6 +39,9 @@ import app.plumen.domain.StatusParser
 import app.plumen.domain.BatteryHealth
 import app.plumen.domain.BatterySizes
 import app.plumen.domain.HealthForAge
+import app.plumen.domain.ServiceEntry
+import app.plumen.domain.ServiceLog
+import app.plumen.domain.ServiceReset
 import app.plumen.domain.SocLog
 import app.plumen.domain.SocPoint
 import app.plumen.domain.TripImporter
@@ -956,6 +959,11 @@ class Repository(
         val j = api.maintenance(vehicleId)
         keepRaw(RawKind.MAINTENANCE, vehicleId, j, now)
         val m = Maintenance(j.num("mileageBeforeMaintenance"), j.num("daysBeforeMaintenance"), now)
+        val reset = ServiceReset.KEY + vehicleId
+        val found = ServiceReset.decode(kv(reset))
+        val old = kv("maintenance:$vehicleId")?.let { decode(Maintenance.serializer(), it) }
+        val next = ServiceReset.next(found, old?.km, old?.days, m.km, m.days, Stats.date(now), _status.value?.odometerKm)
+        if (next == null) db.kv().delete(reset) else if (next != found) putKv(reset, ServiceReset.encode(next))
         _maintenance.value = m
         putKv("maintenance:$vehicleId", AppJson.encodeToString(Maintenance.serializer(), m))
         putKv("maint_at:$vehicleId", now.toString())
@@ -1457,6 +1465,52 @@ class Repository(
     suspend fun deletePlace(id: String) =
         putKv(MyPlaces.KEY, MyPlaces.encode(MyPlaces.remove(MyPlaces.decode(kv(MyPlaces.KEY)), id)))
 
+    // ---------------- service log (own entries per car; kv, so they are in the backup) ----------------
+
+    private val logLock = Mutex()
+
+    /** Newest first; follows restores of a backup too. The demo car starts with two made-up entries. */
+    fun serviceLog(vid: String): Flow<List<ServiceEntry>> = db.kv().observe(ServiceLog.KEY + vid).map { stored(vid, it) }
+
+    private fun stored(vid: String, json: String?) =
+        if (json == null && vid == DemoData.VEHICLE_ID) DemoData.serviceLog(java.time.LocalDate.now(Stats.zone)) else ServiceLog.sorted(ServiceLog.decode(json))
+
+    private suspend fun changeLog(vid: String, change: (List<ServiceEntry>) -> List<ServiceEntry>) = logLock.withLock {
+        val key = ServiceLog.KEY + vid
+        val now = kv(key)
+        if (ServiceLog.readable(now)) putKv(key, ServiceLog.encode(change(stored(vid, now))))
+    }
+
+    suspend fun saveService(vid: String, e: ServiceEntry) = changeLog(vid) { ServiceLog.put(it, e.copy(changed = nowSec())) }
+    suspend fun deleteService(vid: String, id: String) = changeLog(vid) { ServiceLog.remove(it, id) }
+
+    /** The car's service counter was set back, and nobody answered yet. */
+    fun serviceReset(vid: String): Flow<ServiceReset.Found?> = db.kv().observe(ServiceReset.KEY + vid).map { ServiceReset.decode(it) }
+
+    suspend fun answerServiceReset(vid: String) {
+        val key = ServiceReset.KEY + vid
+        ServiceReset.decode(kv(key))?.let { putKv(key, ServiceReset.encode(it.copy(answered = true))) }
+    }
+
+    /** "Remind me again" of the service logs: once per entry, 30 days before. Needs no answer from the car. */
+    suspend fun remindService() {
+        if (demo || !settings.value.notifyService) return
+        val today = java.time.LocalDate.now(Stats.zone)
+        for (row in db.kv().startingWith(ServiceLog.KEY)) {
+            val vid = row.key.removePrefix(ServiceLog.KEY)
+            if (vid == DemoData.VEHICLE_ID) continue
+            val all = ServiceLog.decode(row.value)
+            val car = _vehicles.value.takeIf { it.size > 1 }?.firstOrNull { it.id == vid }?.label
+            for (e in ServiceLog.toRemind(all, today)) {
+                val due = e.due ?: continue
+                val what = ServiceLog.open(e, all).joinToString(", ") { ctx.getString(it.label) }
+                val text = ctx.getString(R.string.svc_notif_text, what, app.plumen.ui.Fmt.monthYear(due))
+                Notifier.show(ctx, Notifier.CH_SERVICE, 2000 + (e.id.hashCode() and 0xfff), ctx.getString(R.string.svc_notif_title), listOfNotNull(car, text).joinToString(" · "))
+                changeLog(vid) { l -> l.map { if (it.id == e.id) it.copy(reminded = due.toString()) else it } }
+            }
+        }
+    }
+
     /** The car's connected services are known and hold nothing for remote control. */
     suspend fun withoutRemote(): Boolean = app.plumen.domain.CarRights.withoutRemote(kv("raw:rights:$vehicleId"))
 
@@ -1489,6 +1543,8 @@ class Repository(
         _status.value = null; _maintenance.value = null; _capacity.value = null
         _vehicles.value = kv("vehicles")?.let { decode(ListSerializer(StoredVehicle.serializer()), it) }.orEmpty()
         _vehicles.value.firstOrNull()?.let { selectVehicle(it.id) }
+        // Started in the demo, [load] did not get this far.
+        _loaded.value = true
     }
 
     private suspend fun applyDemo() {
