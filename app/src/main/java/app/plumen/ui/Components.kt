@@ -361,6 +361,8 @@ fun PButton(
     compact: Boolean = false,
     /** The one main button of a sheet: also filled lightly in the active colour while [enabled]. */
     main: Boolean = false,
+    /** Two for words that can be too long for a whole line with a large system font. */
+    lines: Int = 1,
     onClick: () -> Unit,
 ) {
     val p = P.c
@@ -387,7 +389,24 @@ fun PButton(
             Icon(icon, null, tint = if (strong) p.active else color, modifier = Modifier.size(if (compact) 16.dp else 18.dp))
             Spacer(Modifier.width(if (compact) 6.dp else 8.dp))
         }
-        Txt(text, size = if (compact) 13 else 14, weight = FontWeight.SemiBold, color = color, maxLines = 1)
+        Txt(text, size = if (compact) 13 else 14, weight = FontWeight.SemiBold, color = color, maxLines = lines)
+    }
+}
+
+/** Two buttons side by side, or one below the other when the longest of their [words] would be cut. [buttons] gets the width of each. */
+@Composable
+fun ButtonPair(words: List<String>, icons: Boolean = false, compact: Boolean = false, buttons: @Composable (Modifier) -> Unit) {
+    val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+    val style = androidx.compose.material3.LocalTextStyle.current.merge(
+        androidx.compose.ui.text.TextStyle(fontSize = (if (compact) 13 else 14).sp, letterSpacing = 0.sp, fontWeight = FontWeight.SemiBold),
+    )
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val widest = words.maxOfOrNull { measurer.measure(it, style, softWrap = false, maxLines = 1).size.width } ?: 0
+        // Beside the words: the padding of PButton, its icon and two dp of air.
+        val around = (if (compact) 16.dp else 28.dp) + (if (!icons) 0.dp else if (compact) 22.dp else 26.dp) + 2.dp
+        val fits = with(androidx.compose.ui.platform.LocalDensity.current) { widest.toDp() } + around <= (maxWidth - 8.dp) / 2
+        if (fits) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { buttons(Modifier.weight(1f)) }
+        else Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { buttons(Modifier.fillMaxWidth()) }
     }
 }
 
@@ -663,11 +682,18 @@ fun TileGrid(vararg tiles: @Composable (Modifier) -> Unit) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun Sheet(title: String, onDismiss: () -> Unit, scroll: androidx.compose.foundation.ScrollState = rememberScrollState(), action: (@Composable () -> Unit)? = null, icon: ImageVector? = null, content: @Composable ColumnScope.() -> Unit) {
+fun Sheet(title: String, onDismiss: () -> Unit, scroll: androidx.compose.foundation.ScrollState = rememberScrollState(), action: (@Composable () -> Unit)? = null, icon: ImageVector? = null,
+    /** Asked before the sheet closes by itself (swipe, back, tap beside it); false keeps it open. */
+    mayClose: () -> Boolean = { true },
+    content: @Composable ColumnScope.() -> Unit,
+) {
     val p = P.c
-    val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val may by androidx.compose.runtime.rememberUpdatedState(mayClose)
+    val state = rememberModalBottomSheetState(skipPartiallyExpanded = true, confirmValueChange = { it != androidx.compose.material3.SheetValue.Hidden || may() })
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
     ModalBottomSheet(
-        onDismissRequest = onDismiss, sheetState = state, containerColor = p.card, contentColor = p.text,
+        // Going back hides the sheet without asking first; then it comes up again.
+        onDismissRequest = { if (may()) onDismiss() else scope.launch { state.show() } }, sheetState = state, containerColor = p.card, contentColor = p.text,
         // Own handle: grows with the drag down (wider, thicker, silver to gold) and shrinks back up again.
         dragHandle = { SheetHandle(state) },
     ) {

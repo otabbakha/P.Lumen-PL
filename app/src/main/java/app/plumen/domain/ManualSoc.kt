@@ -29,7 +29,7 @@ object ManualSoc {
     /** Hands the levels back to the app: what was typed in and calculated from it is removed, measured energy stays. */
     fun clear(trips: List<Trip>): List<Trip> = trips.map { t ->
         if (t.socEntry == null) t
-        else t.copy(startSoc = null, endSoc = null, socEntry = null, kwh = t.kwh.takeIf { measured(t) }, kwhEstimated = false, packKwh = null)
+        else t.copy(startSoc = null, endSoc = null, socEntry = null, kwh = t.kwh.takeIf { measured(t) }, kwhEstimated = false, packKwh = t.packKwh.takeIf { t.byLevel })
     }
 
     /**

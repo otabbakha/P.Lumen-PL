@@ -360,7 +360,7 @@ private fun ToastPopup(toast: Toast?, modifier: Modifier, onDone: (Toast) -> Uni
             }
             Icon(icon, null, tint = tint, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(10.dp))
-            Txt(stringResource(t.res, t.arg ?: ""), size = 13)
+            Txt(stringResource(t.res, t.argRes?.let { stringResource(it) } ?: t.arg ?: ""), size = 13)
         }
     }
 }
