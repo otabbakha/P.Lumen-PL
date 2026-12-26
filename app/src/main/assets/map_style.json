@@ -1,7 +1,7 @@
 {
   "version": 8,
   "name": "P.Lumen",
-  "light": {"anchor": "map", "color": "#FFFFFF", "intensity": 0.35, "position": [1.15, 210, 30]},
+  "light": {"anchor": "map", "color": "#FFFFFF", "intensity": 0.22, "position": [1.15, 210, 30]},
   "sources": {"map": {"type": "vector", "url": "https://tiles.openfreemap.org/planet"}, "lines": {"type": "geojson", "data": {"type": "FeatureCollection", "features": []}, "tolerance": 0.2}, "pins": {"type": "geojson", "data": {"type": "FeatureCollection", "features": []}}},
   "glyphs": "https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf",
   "layers": [
