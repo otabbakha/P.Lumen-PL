@@ -51,6 +51,7 @@ class ServiceLogStoreTest {
         val auth = StellantisAuth(settings, store)
         val api = StellantisApi(auth) { url, _ ->
             when (url.substringBefore('?').substringAfter("/user", "other")) {
+                "/vehicles" -> HttpResult(200, """{"_embedded":{"vehicles":[{"id":"one","vin":"","brand":"Brand","label":"Model"}]}}""")
                 "/vehicles/one/status" -> HttpResult(200, """{"energy":[{"type":"Electric","level":64}],"odometer":{"mileage":20000}}""")
                 "/vehicles/one/maintenance" -> HttpResult(200, maintenance)
                 else -> HttpResult(404, "")
