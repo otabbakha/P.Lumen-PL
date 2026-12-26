@@ -40,6 +40,8 @@ class DismissibleTest {
 
     /** A card of 400 × 100 dp on the first of two pages, its × at 370, 24. */
     private fun show(enabled: Boolean = true) {
+        // Robolectric starts with animations switched off.
+        android.provider.Settings.Global.putFloat(org.robolectric.RuntimeEnvironment.getApplication().contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
         activity = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
         activity.setContent {
             PLumenTheme(ThemeMode.DARK) {
