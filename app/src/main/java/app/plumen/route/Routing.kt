@@ -17,6 +17,15 @@ import java.util.Locale
 @kotlinx.serialization.Serializable
 data class RoutePoint(val lat: Double, val lon: Double, val km: Double)
 
+/** The direction in which the road leaves the start, in degrees from north; null when it has no length. */
+fun Road.startsToward(): Double? {
+    val from = points.firstOrNull() ?: return null
+    val to = points.firstOrNull { it.km >= 0.1 } ?: points.last()
+    val north = to.lat - from.lat
+    val east = (to.lon - from.lon) * kotlin.math.cos(from.lat * Math.PI / 180)
+    return if (north == 0.0 && east == 0.0) null else (kotlin.math.atan2(east, north) * 180 / Math.PI + 360) % 360
+}
+
 /** A driving route: the road geometry, its length (km) and the driving time (minutes). */
 @kotlinx.serialization.Serializable
 data class Road(val points: List<RoutePoint>, val km: Double, val minutes: Double)

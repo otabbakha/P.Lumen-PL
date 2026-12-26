@@ -104,7 +104,8 @@ Mark the charge flap once in the setup assistant with 4 to 8 points. P.Lumen the
 </p>
 
 **Map and route planner**
-- A *Map* tab with a sharp vector map of OpenStreetMap data in its own light and dark colours, your car shown from above in its own colours (or as an arrow), and nearby chargers with your preferred networks highlighted
+- A *Map* tab with a sharp vector map of OpenStreetMap data in its own light and dark colours, your car shown in its own colours (or as an arrow), and nearby chargers with your preferred networks highlighted
+- A *3D* button tilts the map: buildings rise from the ground, and your car stands where it was last reported. Turn the map with two fingers, the compass brings it back to north.
 - A round button with the number of nearby charging stations opens them as a list
 - My places: save Home, Work and your own places under *Settings → Navigation and map*. The round *My places* button on the map lists them, and one tap plans the route.
 - Long-press the map to drop a pin, then choose *Route here* or *Save place*. For My places you can also pick a spot on the map or use your car's position.

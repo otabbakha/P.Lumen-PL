@@ -48,7 +48,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -69,6 +73,7 @@ import app.plumen.route.PlanInput
 import app.plumen.route.Influence
 import app.plumen.route.RouteWeather
 import app.plumen.route.Routing
+import app.plumen.route.startsToward
 import app.plumen.ui.BottomBarHeight
 import app.plumen.ui.Card
 import app.plumen.ui.Divider
@@ -273,15 +278,26 @@ fun MapScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.flow
     var picked by remember { mutableStateOf<Charger?>(null) }
     LaunchedEffect(nearby, planned != null) { if (planned != null || nearby.orEmpty().none { it == picked }) picked = null }
     var toCar by remember { mutableStateOf(0) }
+    // Back from the tilted view the whole route is shown again.
+    var overview by remember { mutableStateOf(0) }
     // Only one list is open at a time.
     var open by rememberSaveable { mutableStateOf<MapList?>(null) }
     // The station picked in the list comes into view above it.
     var toPicked by remember { mutableStateOf(0) }
     BackHandler(enabled = active && open != null && planned == null) { open = null }
-    val mark = carMark(vm, s?.heading)
+    val map = rememberMapState()
+    val still = app.plumen.ui.rememberAnimationsOff()
+    /** Tilts the map: to the car when it is in view, along the planned route or the way it last drove. */
+    fun tilt(animate: Boolean) {
+        val at = if (lat != null && lon != null) MapPoint(lat, lon).takeIf { map.shows(it) } else null
+        val middle = map.center
+        if (at != null) map.look(at, planned?.plan?.road?.startsToward() ?: s?.heading, animate = animate)
+        else if (middle != null) map.look(middle, null, maxOf(map.zoom, 15.5), animate)
+    }
 
     Box(Modifier.fillMaxSize().background(p.background)) {
         CarMap(
+            map = map,
             again = again,
             car = if (lat != null && lon != null) MapPoint(lat, lon) else null,
             chargers = if (planned == null) nearby.orEmpty() else emptyList(),
@@ -291,7 +307,10 @@ fun MapScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.flow
             onTap = { picked = null; open = null },
             toCar = toCar,
             toPicked = toPicked,
-            mark = mark,
+            overview = overview,
+            mark = { bearing, tilt -> carMark(vm, s?.heading, bearing, tilt) },
+            deep = settings.map3d,
+            toward = planned?.plan?.road?.startsToward() ?: s?.heading,
             onStop = { i -> stopOpen = i },
             dropped = dropped?.let { MapPoint(it.lat, it.lon) },
             onLongPress = { g ->
@@ -332,6 +351,7 @@ fun MapScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.flow
                     Icon(Ic.close, null, tint = p.muted, modifier = Modifier.size(14.dp))
                 }
             }
+            Compass(map, Modifier.align(Alignment.End).padding(end = 12.dp)) { map.north(animate = !still) }
         }
 
         BoxWithConstraints(Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding().padding(bottom = BottomBarHeight + 10.dp, start = 12.dp, end = 12.dp)) {
@@ -360,10 +380,18 @@ fun MapScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.flow
                 Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.Bottom) {
                     // Required for the map data.
                     Box(Modifier.weight(1f).padding(end = 12.dp)) { app.plumen.ui.MapCredit() }
-                    if (lat != null && lon != null) Box(
-                        Modifier.size(48.dp).clip(CircleShape).background(p.card).border(1.5.dp, p.border, CircleShape).clickable(role = Role.Button) { toCar++ },
-                        contentAlignment = Alignment.Center,
-                    ) { Icon(Ic.car, stringResource(R.string.map_to_car), tint = p.text, modifier = Modifier.size(22.dp)) }
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        // An open list needs its room.
+                        if (open == null || pl != null) DepthButton(map.deep) {
+                            val deep = !map.deep
+                            vm.update { it.copy(map3d = deep) }
+                            if (deep) tilt(animate = !still) else { map.flat(animate = !still); if (planned != null) overview++ }
+                        }
+                        if (lat != null && lon != null) Box(
+                            Modifier.size(48.dp).clip(CircleShape).background(p.card).border(1.5.dp, p.border, CircleShape).clickable(role = Role.Button) { toCar++ },
+                            contentAlignment = Alignment.Center,
+                        ) { Icon(Ic.car, stringResource(R.string.map_to_car), tint = p.text, modifier = Modifier.size(22.dp)) }
+                    }
                 }
                 if (shareFailed || pl != null || lat == null || lon == null) Spacer(Modifier.height(10.dp))
                 if (shareFailed) {
@@ -932,29 +960,63 @@ private fun StopSheet(pl: Planned, index: Int, onDismiss: () -> Unit, onPick: (C
     }
 }
 
+/** Switches between the map from above and the tilted one; it names the view it leads to. */
+@Composable
+private fun DepthButton(deep: Boolean, onClick: () -> Unit) {
+    val p = P.c
+    val says = stringResource(if (deep) R.string.map_to_2d else R.string.map_to_3d)
+    Box(
+        Modifier.size(48.dp).clip(CircleShape).background(p.card).border(1.5.dp, if (deep) p.active else p.border, CircleShape)
+            .clickable(role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        // Has to fit into the circle, whatever the text size of the phone.
+        val size = with(androidx.compose.ui.platform.LocalDensity.current) { 14.dp.toSp() }
+        androidx.compose.material3.Text(if (deep) "2D" else "3D", Modifier.clearAndSetSemantics { contentDescription = says }, fontSize = size, fontWeight = FontWeight.Bold, color = if (deep) p.active else p.text, maxLines = 1)
+    }
+}
+
+/** Points north while the map is turned away from it; a tap turns the map back. */
+@Composable
+private fun Compass(map: app.plumen.ui.MapState, modifier: Modifier, onClick: () -> Unit) {
+    val p = P.c
+    if (!map.turned) return
+    Box(
+        modifier.size(48.dp).clip(CircleShape).background(p.card).border(1.5.dp, p.border, CircleShape).clickable(role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        val says = stringResource(R.string.map_north)
+        androidx.compose.foundation.Canvas(Modifier.size(22.dp).graphicsLayer { rotationZ = -map.bearing.toFloat() }.semantics { contentDescription = says }) {
+            val w = size.width / 24; val m = size.width / 2
+            fun half(tip: Float, color: Color) = drawPath(androidx.compose.ui.graphics.Path().apply { moveTo(m, m + tip * w); lineTo(m + 4 * w, m); lineTo(m - 4 * w, m); close() }, color)
+            half(-10f, Color(0xFFE5534B)); half(10f, p.muted)
+        }
+    }
+}
+
 /** The map with car, chargers, route, numbered stops and destination. */
 @Composable
 private fun CarMap(
-    again: kotlinx.coroutines.flow.Flow<*>, car: MapPoint?, chargers: List<Charger>, planned: Planned?,
-    picked: Charger?, onCharger: (Charger) -> Unit, onTap: () -> Unit, toCar: Int, toPicked: Int, mark: Pair<String, Bitmap>, onStop: (Int) -> Unit,
+    map: app.plumen.ui.MapState, again: kotlinx.coroutines.flow.Flow<*>, car: MapPoint?, chargers: List<Charger>, planned: Planned?,
+    picked: Charger?, onCharger: (Charger) -> Unit, onTap: () -> Unit, toCar: Int, toPicked: Int, overview: Int, mark: @Composable (bearing: Double, tilt: Double) -> Pair<String, Bitmap>, deep: Boolean, toward: Double?, onStop: (Int) -> Unit,
     dropped: MapPoint?, onLongPress: (MapPoint) -> Unit, modifier: Modifier,
 ) {
     val p = P.c
     val ctx = LocalContext.current
-    val map = rememberMapState()
     // Centre on the car once it is known; fit the whole route once for each planning run, not again when the stops arrive.
     var centred by remember { mutableStateOf(false) }
-    LaunchedEffect(car, centred, map.ready) { if (map.ready && car != null && !centred) { map.show(car, 12.0); centred = true } }
+    LaunchedEffect(car, centred, map.ready) { if (map.ready && car != null && !centred) { map.show(car, 12.0); if (deep) map.look(car, toward); centred = true } }
     // Map tab tapped again: back to the car, a planned route stays.
     val carNow = androidx.compose.runtime.rememberUpdatedState(car)
+    val towardNow = androidx.compose.runtime.rememberUpdatedState(toward)
     val still = app.plumen.ui.rememberAnimationsOff()
     LaunchedEffect(again, still) {
-        again.collect { carNow.value?.let { map.show(it, animate = !still) } }
+        again.collect { carNow.value?.let { if (map.deep) map.look(it, towardNow.value, animate = !still) else map.show(it, animate = !still) } }
     }
     // Its round button also comes close again.
-    LaunchedEffect(toCar) { if (toCar > 0) carNow.value?.let { map.show(it, 14.0, animate = !still) } }
+    LaunchedEffect(toCar) { if (toCar > 0) carNow.value?.let { if (map.deep) map.look(it, towardNow.value, animate = !still) else map.show(it, 14.0, animate = !still) } }
     LaunchedEffect(toPicked) { if (toPicked > 0) picked?.let { map.bring(MapPoint(it.lat, it.lon), 0.28f, animate = !still) } }
-    LaunchedEffect(planned?.run, map.ready) {
+    LaunchedEffect(planned?.run, map.ready, overview) {
         val road = planned?.plan?.road?.points?.takeIf { map.ready } ?: return@LaunchedEffect
         val edge = (map.density * 90).toInt()
         map.fit(road.map { MapPoint(it.lat, it.lon) }, minOf(edge, map.size.width / 4), minOf(edge * 2, map.size.height / 4), animate = !still)
@@ -978,6 +1040,9 @@ private fun CarMap(
     // Later ones lie on top. The colours are part of the names: another theme needs new pictures.
     val stop = androidx.compose.runtime.rememberUpdatedState(onStop)
     val charger = androidx.compose.runtime.rememberUpdatedState(onCharger)
+    // The car looks the way it stands while the map turns below it.
+    val step by remember(map) { androidx.compose.runtime.derivedStateOf { Math.round(map.bearing) to Math.round(map.tilt) } }
+    val mark = mark(step.first.toDouble(), step.second.toDouble())
     val pins = remember(plan, chargers, picked, grown.value, car, mark, dropped, ring, gold, paper, ink, ground) {
         val look = "$ring.$gold.$paper.$ink.$ground"
         val pictures = mutableMapOf<String, Bitmap>()
@@ -1001,7 +1066,7 @@ private fun CarMap(
             if (dropped != null) add(pin(dropped, "dropped", y = DROP_TIP) { dropPin(ctx, gold, pinDark) })
         }
     }
-    VectorMap(map, lines, pins, modifier, onLongPress = onLongPress, onTap = onTap)
+    VectorMap(map, lines, pins, modifier, deep = true, onLongPress = onLongPress, onTap = onTap)
 }
 
 internal const val BOLT = "M13 2L4 14h7l-1 8 9-12h-7z"
