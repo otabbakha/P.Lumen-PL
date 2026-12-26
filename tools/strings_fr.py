@@ -627,6 +627,7 @@ FR = {
 'setup_sum_remote': 'Contrôle à distance',
 'aa_range': 'Autonomie',
 'aa_last_trip': "Dernier trajet",
+'aa_trip': "Trajet",
 'aa_route_planner': "Itinéraire",
 'aa_nearest': "Bornes à proximité",
 'aa_less': "−%1$s",

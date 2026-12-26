@@ -2,6 +2,7 @@ package app.plumen.car
 
 import android.content.Context
 import android.graphics.Paint
+import android.graphics.Typeface
 import android.text.SpannableStringBuilder
 import android.text.Spanned
 import androidx.car.app.model.CarColor
@@ -41,7 +42,7 @@ internal object CarText {
     private fun cost(t: AutoTrip?) = Part(moneyIcon, Fmt.approx(t?.about == true && t.cost != null, Fmt.money(t?.cost)))
 
     fun trip(ctx: Context, t: AutoTrip?, dark: Boolean): List<List<Part>> {
-        val km = Part(R.drawable.ic_a_road, Fmt.km(t?.km, 1))
+        val km = Part(R.drawable.ic_a_road, Fmt.approx(t?.live == true, Fmt.km(t?.km, if (t?.live == true && t.km >= 10) 0 else 1)))
         val use = Part(R.drawable.ic_a_average, when {
             t?.use == null -> "–"
             t.fuel -> Fmt.n(t.use, 1) + " " + Fmt.fuelUse
@@ -61,33 +62,83 @@ internal object CarText {
         listOf(Part(R.drawable.ic_a_clock, d.fullAt?.let { ctx.getString(R.string.aa_at, (d.limit.takeIf { l -> l > 0 } ?: 100).toString() + " %", Fmt.time(it)) } ?: "–", CarColor.GREEN)),
     )
 
-    fun chargingTrip(t: AutoTrip?): List<List<Part>> = listOf(listOf(Part(R.drawable.ic_a_road, Fmt.km(t?.km, 1))), listOf(cost(t)))
+    fun chargingTrip(t: AutoTrip?): List<List<Part>> = listOf(listOf(Part(R.drawable.ic_a_road, Fmt.km(t?.km, 1)), cost(t)))
 
-    /** The lines of one row; where several have two values, the bars between them stand below each other. */
-    fun lines(ctx: Context, rows: List<List<Part>>): List<CharSequence> {
-        val paint = Paint().apply { textSize = 100f }
-        val wide = rows.filter { it.size > 1 }.maxOfOrNull { paint.measureText(it[0].text) } ?: 0f
-        return rows.map { parts ->
-            SpannableStringBuilder().apply {
-                parts.forEachIndexed { i, p ->
-                    if (i > 0) {
-                        append(fill(wide - paint.measureText(parts[0].text), paint.measureText("\u2007"), paint.measureText("\u200a")))
-                        append("\u2007"); span("|", ForegroundCarColorSpan.create(CarColor.SECONDARY)); append("\u2007")
+    /**
+     * The lines of all rows of a page; the bars between two values stand below each other.
+     * The car offers no columns, so blanks of different widths fill up the space. [px]: height of the letters.
+     */
+    fun lines(ctx: Context, rows: List<List<List<Part>>>, px: Float = size(ctx)): List<List<CharSequence>> {
+        val pairs = rows.flatten().filter { it.size > 1 }.map { it[0].text }.distinct()
+        val before = pairs.zip(fills(pairs.map { width(it, px) }, BLANKS.map { it to width(it, px) })).toMap()
+        return rows.map { lines ->
+            lines.map { parts ->
+                SpannableStringBuilder().apply {
+                    parts.forEachIndexed { i, p ->
+                        if (i > 0) { append(before.getValue(parts[0].text)); append(GAP); span("|", ForegroundCarColorSpan.create(CarColor.SECONDARY)); append(GAP) }
+                        span(" ", CarIconSpan.create(carIcon(ctx, p.icon, ACCENT), CarIconSpan.ALIGN_CENTER))
+                        append(GAP)
+                        if (p.color == null) append(p.text) else span(p.text, ForegroundCarColorSpan.create(p.color))
                     }
-                    span(" ", CarIconSpan.create(carIcon(ctx, p.icon, ACCENT), CarIconSpan.ALIGN_CENTER))
-                    append("\u2007")
-                    if (p.color == null) append(p.text) else span(p.text, ForegroundCarColorSpan.create(p.color))
                 }
             }
         }
     }
 
-    /** Blank space of about [width]: wide blanks first, the rest in hair spaces. The car collapses neither. */
-    fun fill(width: Float, figure: Float, hair: Float): String {
-        if (width <= 0 || figure <= 0) return ""
-        val n = (width / figure).toInt()
-        return "\u2007".repeat(n) + if (hair <= 0) "" else "\u200a".repeat(Math.round((width - n * figure) / hair).coerceAtMost(8))
+    /**
+     * How wide a text is, in pixels. Not known: whether the car puts every letter on a whole pixel
+     * ([whole]) or not ([exact]). Many narrow blanks add up to a clear difference, so it has to fit both.
+     */
+    data class Width(val exact: Float, val whole: Float) {
+        operator fun plus(o: Width) = Width(exact + o.exact, whole + o.whole)
+        operator fun times(n: Int) = Width(exact * n, whole * n)
+        fun off(o: Width) = maxOf(kotlin.math.abs(exact - o.exact), kotlin.math.abs(whole - o.whole))
     }
+
+    /**
+     * The blanks behind texts of these [widths], so that all end at the same place; [blanks] with
+     * their widths. All may end a little later than the longest text, where the blanks fit better.
+     */
+    fun fills(widths: List<Width>, blanks: List<Pair<String, Width>>): List<String> {
+        val widest = widths.maxByOrNull { it.exact } ?: return emptyList()
+        val sorted = blanks.filter { it.second.exact > 0 }.sortedByDescending { it.second.exact }.ifEmpty { return widths.map { "" } }
+        // The wide blank as often as needed, a handful of the narrow ones.
+        val wide = sorted.first()
+        val narrow = sorted.drop(1).fold(listOf("" to Width(0f, 0f))) { all, b -> all.flatMap { (t, w) -> (0..4).map { n -> t + b.first.repeat(n) to w + b.second * n } } }
+        fun best(from: Width, to: Width) = narrow.map { (t, w) ->
+            val n = Math.round((to.exact - from.exact - w.exact) / wide.second.exact).coerceAtLeast(0)
+            (wide.first.repeat(n) + t) to from + w + wide.second * n
+        }.minWith(compareBy({ Math.round(it.second.off(to) * 10) }, { it.first.length }))
+        fun spread(all: List<Float>) = all.max() - all.min()
+        var found: List<Pair<String, Width>> = emptyList(); var rest = Float.MAX_VALUE
+        for ((_, extra) in (narrow + narrow.map { it.first to it.second + wide.second }).sortedBy { it.second.exact }) {
+            val all = widths.map { best(it, widest + extra) }
+            val off = maxOf(spread(all.map { it.second.exact }), spread(all.map { it.second.whole }))
+            if (off < rest) { rest = off; found = all }
+            if (rest <= FINE) break
+        }
+        return found.map { it.first }
+    }
+
+    fun width(text: String, px: Float): Width = Width(EXACT.measureText(text) * px / EXACT.textSize, Paint(WHOLE).apply { textSize = px }.measureText(text))
+
+    /** Letters of the values in the car: 24 sp, measured there. */
+    private fun size(ctx: Context) = android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_SP, 24f, ctx.resources.displayMetrics)
+
+    /** Digit, normal, thin and hair space. */
+    private val BLANKS = listOf("\u2007", "\u00a0", "\u2009", "\u200a")
+    private const val GAP = "\u2007"
+    /** Good enough: nobody sees half a pixel. */
+    private const val FINE = 0.5f
+
+    private val file = java.io.File("/system/fonts/Roboto-Regular.ttf")
+    private val roboto: Typeface? = runCatching { file.takeIf { it.canRead() }?.let(Typeface::createFromFile) }.getOrNull()
+    /** For the problem report: whether the letters of the car could be measured, or only those of the phone. */
+    val font: String get() = if (roboto != null) "Roboto" else "phone font"
+    /** The car writes in Roboto, whatever font the phone is set to. */
+    private val WHOLE = Paint(0).apply { typeface = roboto ?: Typeface.DEFAULT }
+    /** Large, because the width of a text always comes in whole pixels. */
+    private val EXACT = Paint(Paint.SUBPIXEL_TEXT_FLAG or Paint.LINEAR_TEXT_FLAG).apply { textSize = 1000f; typeface = roboto ?: Typeface.DEFAULT }
 
     private fun SpannableStringBuilder.span(text: String, what: Any) {
         val from = length

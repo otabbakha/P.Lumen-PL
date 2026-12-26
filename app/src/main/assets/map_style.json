@@ -7,6 +7,9 @@
   "layers": [
     {"id": "background", "type": "background", "paint": {"background-color": "@land"}},
     {"id": "town", "type": "fill", "source": "map", "source-layer": "landuse", "paint": {"fill-color": "@town", "fill-opacity": ["interpolate", ["linear"], ["zoom"], 9, 0.6, 14, 1]}, "filter": ["match", ["get", "class"], ["residential", "suburb", "neighbourhood", "commercial", "retail", "industrial", "railway", "garages"], true, false]},
+    {"id": "green_edge", "type": "line", "source": "map", "source-layer": "landcover", "layout": {"line-join": "round"}, "paint": {"line-color": "@green_edge", "line-width": ["interpolate", ["linear"], ["zoom"], 12, 1.5, 14, 3]}, "filter": ["match", ["get", "class"], ["grass", "wood"], true, false], "minzoom": 12},
+    {"id": "bank", "type": "line", "source": "map", "source-layer": "water", "layout": {"line-join": "round"}, "paint": {"line-color": "@bank", "line-width": ["interpolate", ["linear"], ["zoom"], 12, 1.5, 14, 3]}, "filter": ["all", ["!=", ["get", "brunnel"], "tunnel"], ["!=", ["get", "class"], "swimming_pool"]], "minzoom": 12},
+    {"id": "pitch", "type": "fill", "source": "map", "source-layer": "landuse", "paint": {"fill-color": "@meadow"}, "filter": ["match", ["get", "class"], ["pitch", "cemetery"], true, false]},
     {"id": "meadow", "type": "fill", "source": "map", "source-layer": "landcover", "paint": {"fill-color": "@meadow"}, "filter": ["match", ["get", "class"], ["grass", "wetland"], true, false]},
     {"id": "wood", "type": "fill", "source": "map", "source-layer": "landcover", "paint": {"fill-color": "@wood"}, "filter": ["match", ["get", "class"], ["wood"], true, false]},
     {"id": "park", "type": "fill", "source": "map", "source-layer": "park", "paint": {"fill-color": "@meadow", "fill-opacity": 0.5}},
