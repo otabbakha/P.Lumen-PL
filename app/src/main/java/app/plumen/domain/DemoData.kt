@@ -25,6 +25,12 @@ object DemoData {
 
     val vehicle = StoredVehicle(VEHICLE_ID, "VR3DEMO0000000000", "e-2008", emptyList())
 
+    /** Two made-up entries, always some weeks and some months old. */
+    fun serviceLog(today: java.time.LocalDate) = listOf(
+        ServiceEntry("demo-2", today.minusDays(24).toString(), 22_640.0, listOf(ServiceWork.TYRES.name)),
+        ServiceEntry("demo-1", today.minusDays(206).toString(), 15_080.0, listOf(ServiceWork.REGULAR.name, ServiceWork.BRAKE_FLUID.name), cost = 189.0, currency = "EUR", remindYears = 2),
+    )
+
     fun maintenance(now: Long) = Maintenance(km = 8400.0, days = 143.0, fetchedAt = now)
 
     fun status(now: Long, soc: Double, charging: Boolean, plugged: Boolean, climate: Boolean, odometer: Double) = VehicleStatus(

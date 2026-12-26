@@ -16,6 +16,7 @@ import app.plumen.db.AppDatabase
 import app.plumen.db.Charge
 import app.plumen.db.KeyValue
 import app.plumen.db.Trip
+import app.plumen.domain.ServiceLog
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
@@ -180,7 +181,8 @@ class Backup(private val ctx: Context, private val db: AppDatabase, private val 
                 plan.update.forEach { db.charges().update(it) }
                 plan.delete.forEach { db.charges().deleteById(it) }
             }
-            dao.putKv(file.kv)
+            // The service log is one row per car: put in as it is, an older backup would take away newer entries.
+            dao.putKv(file.kv.map { if (it.key.startsWith(ServiceLog.KEY)) it.copy(value = ServiceLog.merge(db.kv().get(it.key), it.value)) else it })
         }
         settings.importAll(file.settings.mapValues { decode(it.value) })
         info(file)
