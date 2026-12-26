@@ -87,44 +87,7 @@ class TmpShotTest {
     }
     @Composable private fun with(s: AppSettings, c: @Composable (AppSettings, ((AppSettings) -> AppSettings) -> Unit) -> Unit) { var now by remember { mutableStateOf(s) }; c(now) { now = it(now) } }
     private val model by lazy { app.plumen.ui.MainViewModel(org.robolectric.RuntimeEnvironment.getApplication()).also { v -> v.update { it.copy(setupDone = true, termsAccepted = 11, evccOn = false) } } }
-    private val ex = app.plumen.domain.LevelUse.Example(80.0, 62.0, 5.0, 8.3)
-    private val day = java.time.LocalDate.of(2026, 12, 20)
-    private fun page(name: String, m: ThemeMode) = shot(name, m) {
-        Column(Modifier.padding(12.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp)) {
-            LevelNotice(ex, true, {}) {}
-            Card(padding = 14.dp) { LevelPicture(ex) { 0.7f } }
-            Card(padding = 14.dp) { LevelPicture(app.plumen.domain.LevelUse.Example(100.0, 94.0, 1.2, 2.6)) { 2.8f } }
-            Card(padding = 14.dp) { LevelPicture(app.plumen.domain.LevelUse.Example(12.0, 4.0, 1.2, 3.6)) { 1.95f } }
-            LevelLearning(2)
-            Card(padding = 14.dp) { Txt(stringResource(R.string.level_how_title), size = 20); LevelHow(42.6, 2) {} }
-            val st = app.plumen.domain.PeriodStats(540.0, 41, 100.0, 0.0, 19.1, null, 127.7, 5.0, 10.0, 0.0, emptyMap(), kwhEstimated = true)
-            MonthCard(java.time.YearMonth.from(day), listOf(app.plumen.domain.TripGroup(listOf(app.plumen.db.Trip(vehicleId = "x", startTs = 1_797_760_000, endTs = 1_797_761_000, distanceKm = 5.0)))), st, day, false, onToggle = {}) {}
-        }
-    }
-    private val old = mutableStateOf<app.plumen.domain.PeriodStats?>(null)
-    private fun count(name: String, ms: Long) { old.value = null; shot(name, wait = ms, tail = 0, scale = 1f, act = { old.value = stats(11.6, 16.9, false) }) {
-        Column(Modifier.padding(12.dp)) { MonthCard(java.time.YearMonth.from(day), listOf(app.plumen.domain.TripGroup(listOf(app.plumen.db.Trip(vehicleId = "x", startTs = 1_797_760_000, endTs = 1_797_761_000, distanceKm = 5.0)))), stats(19.1, 27.7, true), day, false, old.value, onToggle = {}) {} }
-    } }
-    private fun stats(use: Double, cost: Double, est: Boolean) = app.plumen.domain.PeriodStats(540.0, 41, 100.0, 0.0, use, null, cost, 5.0, 10.0, 0.0, emptyMap(), kwhEstimated = est)
-    private fun at(m: Int) = 1_797_800_000L + m * 60L
-    private fun bar(vararg q: Triple<Int, Int, Int>, end: Int? = q.last().second, kwh: Double = 13.6, run: Boolean = false, limit: Int? = null, first: Int) {
-        val l = mutableListOf(at(q[0].first) to first.toDouble()); var lv = first
-        q.forEach { (a, b, to) -> if (a != q[0].first) l += at(a) to lv.toDouble(); val m = (a + b) / 2; l += at(m) to ((lv + to) / 2).toDouble(); l += at(b) to to.toDouble(); lv = to }
-        val c = app.plumen.domain.ChargeSections.course(l, emptyMap(), at(q[0].first), end?.let(::at), kwh, false, run)
-        bars += { ChargeBar(c, run, limit) }
-    }
-    private val bars = mutableListOf<@Composable () -> Unit>()
-    private fun bars(name: String, m: ThemeMode) = shot(name, m) { Column(Modifier.padding(12.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp)) { bars.forEach { it() } } }
-    private val none = kotlinx.coroutines.flow.emptyFlow<Unit>()
     private fun set(q: String) = org.robolectric.RuntimeEnvironment.setQualifiers(q)
-    private fun screens(x: String) {
-        shot("vehicle$x", wait = 1500) { VehicleScreen(model, true, none) {} }
-        shot("trips$x", wait = 1500) { TripsScreen(model, true, none) {} }
-        shot("stats$x", wait = 1500) { StatsScreen(model, none) }
-        shot("menu$x", wait = 600) { SettingsScreen(model, null, true, none) {} }
-        shot("display$x", wait = 600) { SettingsScreen(model, SettingsPage.APP, true, none) {} }
-        shot("prices$x", wait = 600) { SettingsScreen(model, SettingsPage.PRICES, true, none) {} }
-    }
     private val W = app.plumen.domain.ServiceWork.entries.associateBy { it.name }
     private fun e(id: String, d: String, km: Double?, vararg w: String, cost: Double? = null, y: Int = 0, shop: String = "", note: String = "") = app.plumen.domain.ServiceEntry(id, d, km, w.toList(), shop, cost, "EUR", note, y)
     private val two = listOf(e("a", "2026-12-19", 23480.0, "REGULAR", cost = 189.0, shop = "Garage Birkenhof", note = "Cabin filter changed too."), e("b", "2026-06-03", 18920.0, "BRAKES", "BRAKE_FLUID", y = 2))
