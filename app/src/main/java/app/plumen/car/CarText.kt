@@ -107,12 +107,13 @@ internal object CarText {
         val narrow = sorted.drop(1).fold(listOf("" to Width(0f, 0f))) { all, b -> all.flatMap { (t, w) -> (0..4).map { n -> t + b.first.repeat(n) to w + b.second * n } } }
         fun best(from: Width, to: Width) = narrow.map { (t, w) ->
             val n = Math.round((to.exact - from.exact - w.exact) / wide.second.exact).coerceAtLeast(0)
-            wide.first.repeat(n) + t to (from + w + wide.second * n).off(to)
-        }.minWith(compareBy({ Math.round(it.second * 10) }, { it.first.length }))
-        var found: List<Pair<String, Float>> = emptyList(); var rest = Float.MAX_VALUE
-        for ((_, extra) in narrow.sortedBy { it.second.exact }) {
+            (wide.first.repeat(n) + t) to from + w + wide.second * n
+        }.minWith(compareBy({ Math.round(it.second.off(to) * 10) }, { it.first.length }))
+        fun spread(all: List<Float>) = all.max() - all.min()
+        var found: List<Pair<String, Width>> = emptyList(); var rest = Float.MAX_VALUE
+        for ((_, extra) in (narrow + narrow.map { it.first to it.second + wide.second }).sortedBy { it.second.exact }) {
             val all = widths.map { best(it, widest + extra) }
-            val off = all.maxOf { it.second }
+            val off = maxOf(spread(all.map { it.second.exact }), spread(all.map { it.second.whole }))
             if (off < rest) { rest = off; found = all }
             if (rest <= FINE) break
         }
@@ -128,7 +129,7 @@ internal object CarText {
     private val BLANKS = listOf("\u2007", "\u00a0", "\u2009", "\u200a")
     private const val GAP = "\u2007"
     /** Good enough: nobody sees half a pixel. */
-    private const val FINE = 0.4f
+    private const val FINE = 0.5f
 
     private val file = java.io.File("/system/fonts/Roboto-Regular.ttf")
     private val roboto: Typeface? = runCatching { file.takeIf { it.canRead() }?.let(Typeface::createFromFile) }.getOrNull()
