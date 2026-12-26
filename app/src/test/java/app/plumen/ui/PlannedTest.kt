@@ -65,6 +65,22 @@ class PlannedTest {
         assertSame(same, same.replacedBy(late))
     }
 
+    @Test fun anotherStopLeavesTheOnesBeforeItAlone() {
+        val stations = (1..34).map { i ->
+            val op = if (i % 5 == 3) "Ionity" else "Other"
+            Candidate(Charger("S$i", 0.0, 0.0, 0.0, null, 150.0, true, false, op), i * 22.0, 1.0)
+        }
+        val r = Planned.start(road(760.0), input.copy(preferred = setOf("Ionity")), dest, true).withStations(stations)
+        assertTrue(r.plan.reachable)
+        assertTrue(r.plan.stops.size >= 4)
+        r.plan.stops[3].alternatives.forEach { pick ->
+            val changed = r.copy(next = 4).withStop(3, pick)
+            assertEquals(r.plan.stops.take(3), changed.plan.stops.take(3))
+            assertEquals(pick, changed.plan.stops[3].at)
+            assertEquals(3, changed.next)
+        }
+    }
+
     @Test fun combustionIsUnchanged() {
         val r = start(900.0, electric = false)
         assertEquals(Stations.NOT_NEEDED, r.stations)

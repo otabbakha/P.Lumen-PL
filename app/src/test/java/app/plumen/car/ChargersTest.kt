@@ -26,6 +26,21 @@ class ChargersTest {
         assertTrue(Chargers.matches("IONITY GmbH", setOf("Ionity")))
         assertFalse(Chargers.matches("Stadtwerke Weißenburg", setOf("E.ON", "EnBW")))
         assertFalse(Chargers.matches("", setOf("Tesla")))
+        assertFalse(Chargers.matches("Tesla", emptySet()))
+    }
+
+    @Test fun networksAreNotFoundInsideOtherNames() {
+        val eon = setOf("E.ON"); val mer = setOf("Mer"); val aral = setOf("Aral pulse")
+        listOf("E.ON", "E.ON Drive", "E-ON", "EON Drive GmbH", "Drive by E.ON").forEach { assertTrue(it, Chargers.matches(it, eon)) }
+        listOf("ChargeOne", "Charge-ON GmbH", "Eonix").forEach { assertFalse(it, Chargers.matches(it, eon)) }
+        listOf("Mer", "Mer Germany", "MER GmbH").forEach { assertTrue(it, Chargers.matches(it, mer)) }
+        listOf("Mercedes-Benz", "EMERGY", "Stadtwerke Merseburg", "Sommer").forEach { assertFalse(it, Chargers.matches(it, mer)) }
+        assertTrue(Chargers.matches("Aral AG", aral))
+        assertFalse(Chargers.matches("IONITY Baralle", aral))
+        assertTrue(Chargers.matches("Total Energies", setOf("TotalEnergies")))
+        assertTrue(Chargers.matches("Shell", setOf("Shell Recharge")))
+        assertTrue(Chargers.matches("EWE Go GmbH", setOf("EWE Go")))
+        assertTrue(Chargers.matches("Filderstadtwerke", setOf("Stadtwerke")))
     }
 
     @Test fun parsesOverpass() {

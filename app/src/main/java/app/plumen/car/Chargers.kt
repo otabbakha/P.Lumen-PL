@@ -150,16 +150,36 @@ class Chargers(private val http: OkHttpClient, private val files: ChargerFiles) 
             }
         }
 
-        private fun norm(s: String) = s.lowercase().filter { it.isLetterOrDigit() }
+        /** The words of a name in small letters; dots are dropped first, so "E.ON" is one word. */
+        private fun words(s: String): List<String> =
+            s.lowercase().replace(".", "").split(NO_LETTER).filter { it.isNotEmpty() }
 
-        /** "Aral pulse" matches "Aral" and "aral pulse GmbH"; "E.ON" matches "E.ON Drive". */
+        private val NO_LETTER = Regex("[^\\p{L}\\p{Nd}]+")
+
+        /**
+         * "Aral pulse" matches "Aral" and "aral pulse GmbH"; "E.ON" matches "E.ON Drive" and "E-ON", but not
+         * "ChargeOne". A name has to begin where a word begins; words in a row count as one. Names of up to
+         * three letters must be whole words, those from eight on may also stand inside one ("Filderstadtwerke").
+         */
         fun matches(operator: String, preferred: Set<String>): Boolean {
-            val o = norm(operator)
-            if (o.isEmpty()) return false
+            if (preferred.isEmpty()) return false
+            val words = words(operator)
+            if (words.isEmpty()) return false
+            val all = words.joinToString("")
+            // Where words begin, and with it where the one before ends.
+            val edges = words.runningFold(0) { at, w -> at + w.length }.toSet()
+            fun has(name: String): Boolean {
+                if (name.isEmpty()) return false
+                var at = all.indexOf(name)
+                while (at >= 0) {
+                    if (name.length >= 8 || at in edges && (name.length > 3 || at + name.length in edges)) return true
+                    at = all.indexOf(name, at + 1)
+                }
+                return false
+            }
             return preferred.any { p ->
-                val full = norm(p)
-                val first = norm(p.substringBefore(' '))
-                (full.isNotEmpty() && o.contains(full)) || (first.length >= 4 && o.contains(first))
+                val name = words(p)
+                has(name.joinToString("")) || name.size > 1 && name[0].length >= 4 && has(name[0])
             }
         }
 

@@ -66,7 +66,6 @@ import app.plumen.domain.Powertrain
 import app.plumen.domain.Stats
 import app.plumen.route.Candidate
 import app.plumen.route.PlanInput
-import app.plumen.route.RoutePlanner
 import app.plumen.route.Influence
 import app.plumen.route.RouteWeather
 import app.plumen.route.Routing
@@ -202,7 +201,7 @@ fun MapScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.flow
     // The route is shown at once; the stations along it follow. Closing the route or planning another one ends this.
     LaunchedEffect(planned?.run, planned?.stations == Stations.LOADING) {
         val route = planned?.takeIf { it.stations == Stations.LOADING } ?: return@LaunchedEffect
-        val next = try { route.withStations(stationsAlong(route, vm.repo.chargerFiles)) } catch (e: CancellationException) { throw e } catch (e: Exception) { route.copy(stations = Stations.FAILED) }
+        val next = try { stationsAlong(route, vm.repo.chargerFiles).let { found -> kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { route.withStations(found) } } } catch (e: CancellationException) { throw e } catch (e: Exception) { route.copy(stations = Stations.FAILED) }
         planned = planned.replacedBy(next)
     }
 
@@ -454,9 +453,7 @@ fun MapScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.flow
     }
     if (pl != null && idx != null && idx < pl.plan.stops.size) {
         StopSheet(pl, idx, onDismiss = { stopOpen = null }) { pick ->
-            // Keep the earlier choices, take this one, plan the rest again.
-            val chosen = pl.chosen.filterKeys { it < idx } + (idx to pick)
-            planned = pl.copy(plan = RoutePlanner.plan(pl.plan.road, pl.candidates, pl.input, chosen), chosen = chosen, next = minOf(pl.next, idx))
+            planned = pl.withStop(idx, pick)
             stopOpen = null
         }
     }
