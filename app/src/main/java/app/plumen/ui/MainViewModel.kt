@@ -1310,6 +1310,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun savePlace(p: app.plumen.domain.MyPlace) { viewModelScope.launch { repo.savePlace(p) } }
     fun deletePlace(id: String) { viewModelScope.launch { repo.deletePlace(id) } }
 
+    val serviceLog: StateFlow<List<app.plumen.domain.ServiceEntry>> = vehicleId.flatMapLatest { repo.serviceLog(it) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    val serviceReset: StateFlow<app.plumen.domain.ServiceReset.Found?> = vehicleId.flatMapLatest { repo.serviceReset(it) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+
+    fun saveService(vid: String, e: app.plumen.domain.ServiceEntry) { viewModelScope.launch { repo.saveService(vid, e) } }
+    fun deleteService(vid: String, id: String) { viewModelScope.launch { repo.deleteService(vid, id) } }
+    fun answerServiceReset(vid: String) { viewModelScope.launch { repo.answerServiceReset(vid) } }
+
     /** Stored raw answers of the last 7 days: the day chosen in the bars, and whether the trips are limited to it. */
     val rawDay = MutableStateFlow<java.time.LocalDate?>(null)
     val rawDayOnly = MutableStateFlow(false)

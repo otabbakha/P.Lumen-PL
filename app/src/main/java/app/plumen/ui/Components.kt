@@ -682,11 +682,18 @@ fun TileGrid(vararg tiles: @Composable (Modifier) -> Unit) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun Sheet(title: String, onDismiss: () -> Unit, scroll: androidx.compose.foundation.ScrollState = rememberScrollState(), action: (@Composable () -> Unit)? = null, icon: ImageVector? = null, content: @Composable ColumnScope.() -> Unit) {
+fun Sheet(title: String, onDismiss: () -> Unit, scroll: androidx.compose.foundation.ScrollState = rememberScrollState(), action: (@Composable () -> Unit)? = null, icon: ImageVector? = null,
+    /** Asked before the sheet closes by itself (swipe, back, tap beside it); false keeps it open. */
+    mayClose: () -> Boolean = { true },
+    content: @Composable ColumnScope.() -> Unit,
+) {
     val p = P.c
-    val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val may by androidx.compose.runtime.rememberUpdatedState(mayClose)
+    val state = rememberModalBottomSheetState(skipPartiallyExpanded = true, confirmValueChange = { it != androidx.compose.material3.SheetValue.Hidden || may() })
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
     ModalBottomSheet(
-        onDismissRequest = onDismiss, sheetState = state, containerColor = p.card, contentColor = p.text,
+        // Going back hides the sheet without asking first; then it comes up again.
+        onDismissRequest = { if (may()) onDismiss() else scope.launch { state.show() } }, sheetState = state, containerColor = p.card, contentColor = p.text,
         // Own handle: grows with the drag down (wider, thicker, silver to gold) and shrinks back up again.
         dragHandle = { SheetHandle(state) },
     ) {

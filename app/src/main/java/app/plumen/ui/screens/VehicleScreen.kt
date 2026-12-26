@@ -538,6 +538,12 @@ fun VehicleScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.
                     if (adBlue != null) row { SheetLine(stringResource(R.string.adblue), Fmt.km(adBlue), icon = Ic.fuel) }
                 }
             }
+            val log by vm.serviceLog.collectAsStateWithLifecycle()
+            val reset by vm.serviceReset.collectAsStateWithLifecycle()
+            val vid = settings.selectedVehicleId
+            if (vid.isNotEmpty()) androidx.compose.runtime.key(vid) {
+                ServiceLogPart(log, reset, s?.powertrain, s?.odometerKm, trips, { vm.saveService(vid, it) }, { vm.deleteService(vid, it) }, { vm.answerServiceReset(vid) })
+            }
             if (capacityOpen) CapacitySheet(settings.batteryKwh, capacity) { capacityOpen = false }
         }
         VSheet.HEALTH -> {
