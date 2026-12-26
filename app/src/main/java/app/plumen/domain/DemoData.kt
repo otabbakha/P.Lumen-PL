@@ -3,6 +3,7 @@ package app.plumen.domain
 import app.plumen.db.Charge
 import app.plumen.db.Trip
 import app.plumen.db.TripCategory
+import app.plumen.remote.Command
 import app.plumen.sync.Maintenance
 import app.plumen.sync.StoredVehicle
 import java.time.DayOfWeek
@@ -56,6 +57,22 @@ object DemoData {
             """"program3":{"day":[0,0,0,0,0,0,0],"hour":34,"minute":7,"on":0},""" +
             """"program4":{"day":[0,0,0,0,0,0,0],"hour":34,"minute":7,"on":0}}""",
     )
+
+    /** The demo car once it has done [cmd]. Everything the command does not touch stays: the doors, the climate schedule. */
+    fun after(cmd: Command, s: VehicleStatus, now: Long): VehicleStatus {
+        fun charge(on: Boolean) = status(now, s.soc ?: 64.0, charging = on, plugged = true, climate = s.preconditioning, odometer = s.odometerKm ?: 0.0)
+            .copy(nextDelayedTime = s.nextDelayedTime, programsJson = s.programsJson, doorsLocked = s.doorsLocked)
+        return when (cmd) {
+            Command.CLIMATE_ON -> s.copy(preconditioning = true)
+            Command.CLIMATE_OFF -> s.copy(preconditioning = false)
+            Command.CHARGE_START -> charge(true)
+            Command.CHARGE_STOP -> charge(false)
+            Command.WAKE -> s.copy(updatedAt = now)
+            Command.LOCK -> s.copy(doorsLocked = true)
+            Command.UNLOCK -> s.copy(doorsLocked = false)
+            Command.PROGRAMS, Command.HORN, Command.LIGHTS -> s
+        }
+    }
 
     /** A mild morning, so that the hint under the climate schedule can be seen. */
     fun forecast(now: Long) = (now - now % 3600).let { h ->

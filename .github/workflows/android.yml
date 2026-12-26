@@ -29,6 +29,7 @@ jobs:
       version: ${{ steps.version.outputs.version }}
       sha: ${{ steps.version.outputs.sha }}
       release: ${{ steps.version.outputs.release }}
+      play: ${{ steps.play.outcome }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -118,7 +119,7 @@ jobs:
           path: out/
           if-no-files-found: error
 
-      # The same version for Google Play, without the app's own updates. Uploaded there by hand.
+      # The same version for Google Play, without the app's own updates. The job "play" uploads it.
       # After the APK, and a failure here does not hold up the version for GitHub.
       - name: Play bundle
         id: play
@@ -158,6 +159,7 @@ jobs:
           path: ~/.m2/repository
           key: robolectric-${{ hashFiles('app/build.gradle.kts') }}
           restore-keys: robolectric-
+      - run: python3 -B tools/test_play_upload.py
       - run: ./gradlew --no-daemon testDebugUnitTest
       - uses: actions/upload-artifact@v4
         if: failure()
@@ -203,6 +205,54 @@ jobs:
           else
             gh release create beta out/*.apk --repo "$PUBLIC_REPO" --title "P.Lumen $V" --notes-file beta.md --prerelease
           fi
+
+  # The same betas and releases go into the internal test at Google Play, never into another track.
+  # Switched on by the repository variable PLAY_ACCESS, the line tools/play_access.sh prints; any other
+  # value, such as "off", stops it. Switch it off while changes that should not go to review yet are saved
+  # in the Play Console: Google sends them along with the next upload.
+  # A release goes there only when it is made with the "Release" button from main, not from a pushed tag.
+  # There is no key: Google trusts only this workflow on main (see tools/play_access.sh).
+  play:
+    if: >-
+      github.ref == 'refs/heads/main' && startsWith(vars.PLAY_ACCESS, 'projects/')
+      && (github.event_name == 'push' || (needs.build.outputs.release == 'true' && inputs.branch == 'main'))
+      && needs.build.outputs.play == 'success'
+    needs: [build, test]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write   # proves to Google which workflow is asking
+    concurrency:
+      group: play-upload
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: p-lumen-play
+          path: play
+      - name: Access
+        id: access
+        env:
+          PLAY_ACCESS: ${{ vars.PLAY_ACCESS }}
+        run: |
+          echo "provider=${PLAY_ACCESS%%,*}" >> "$GITHUB_OUTPUT"
+          echo "account=${PLAY_ACCESS##*,}" >> "$GITHUB_OUTPUT"
+      - uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77   # v3.1.0
+        id: google
+        with:
+          workload_identity_provider: ${{ steps.access.outputs.provider }}
+          service_account: ${{ steps.access.outputs.account }}
+          token_format: access_token
+          access_token_scopes: https://www.googleapis.com/auth/androidpublisher
+          access_token_lifetime: 900s
+          create_credentials_file: false
+      - name: Upload
+        env:
+          PLAY_TOKEN: ${{ steps.google.outputs.access_token }}
+          V: ${{ needs.build.outputs.version }}
+        run: python3 tools/play_upload.py play/*.aab "$V"
 
   release:
     if: github.event_name != 'pull_request' && needs.build.outputs.release == 'true'

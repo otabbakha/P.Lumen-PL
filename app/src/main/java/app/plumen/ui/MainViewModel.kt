@@ -898,6 +898,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val points = app.plumen.domain.SocLog.decode(soc)
             appendLine("Residual per percent while charging, as reported, last 14 days:\n  " +
                 app.plumen.domain.EnergyCheck.charging(points, System.currentTimeMillis() / 1000 - app.plumen.domain.SocLog.KEEP_SEC).joinToString("\n  "))
+            app.plumen.domain.DriveCheck.summary(runCatching { repo.kv("${app.plumen.domain.DriveCheck.KEY}:${st.selectedVehicleId}") }.getOrNull())
+                .forEachIndexed { i, l -> appendLine("Drive ${i + 1}: $l") }
+            runCatching { repo.kv("raw:car_display") }.getOrNull()?.let { appendLine("Android Auto: $it") }
             app.plumen.domain.SocLog.summary(points).forEachIndexed { i, l -> appendLine("Battery ${i + 1}: $l") }
             // Picture links help with picture problems (background, shadow); anything that looks like a VIN is masked.
             vehicles.value.firstOrNull { it.id == st.selectedVehicleId }?.pictures.orEmpty().take(4).forEachIndexed { i, u ->

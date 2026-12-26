@@ -36,9 +36,11 @@ class ShowMessagesTest {
         job.cancel()
     }
 
+    /** Held here, because the registry itself only refers to it weakly: as a local value it could be garbage collected in the middle of the test. */
+    private val owner = object : LifecycleOwner { override val lifecycle = LifecycleRegistry.createUnsafe(this) }
+
     /** With another app in front a message waits, and one on the screen is not taken away. */
     @Test fun aMessageWaitsUntilTheAppIsVisible() = runBlocking {
-        val owner = object : LifecycleOwner { override val lifecycle = LifecycleRegistry.createUnsafe(this) }
         val state = owner.lifecycle
         state.currentState = Lifecycle.State.CREATED
         val messages = MutableStateFlow<UiMessage?>(null)
