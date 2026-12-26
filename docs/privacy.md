@@ -38,4 +38,4 @@ App lock. The app lock uses Android's own fingerprint, face or PIN unlock. P.Lum
 
 Your rights. The developer receives no data from the app, except the problem reports you send. In the version from Google Play, Google also shows the developer crash reports and statistics from phones whose owners share usage and diagnostics data with Google. The app itself does not send them. Write to the address below to have a report and your email address deleted. For data held by Stellantis or the services above, contact them directly.
 
-Contact. Omar Tabbakha, omar.tabbakha@proton.me.
+Contact. Omar Tabbakha, p-lumen.debrief452@passinbox.com.
