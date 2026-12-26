@@ -900,6 +900,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 app.plumen.domain.EnergyCheck.charging(points, System.currentTimeMillis() / 1000 - app.plumen.domain.SocLog.KEEP_SEC).joinToString("\n  "))
             app.plumen.domain.DriveCheck.summary(runCatching { repo.kv("${app.plumen.domain.DriveCheck.KEY}:${st.selectedVehicleId}") }.getOrNull())
                 .forEachIndexed { i, l -> appendLine("Drive ${i + 1}: $l") }
+            // Whether the car contradicts itself about the cable; no place.
+            runCatching { withContext(Dispatchers.IO) { app.plumen.domain.CableCheck.summary(repo.rawStore.read(RawKind.STATUS, st.selectedVehicleId, System.currentTimeMillis() / 1000)) } }
+                .getOrDefault(emptyList()).forEachIndexed { i, l -> appendLine("Cable ${i + 1}: $l") }
             runCatching { repo.kv("raw:car_display") }.getOrNull()?.let { appendLine("Android Auto: $it") }
             app.plumen.domain.SocLog.summary(points).forEachIndexed { i, l -> appendLine("Battery ${i + 1}: $l") }
             // Picture links help with picture problems (background, shadow); anything that looks like a VIN is masked.

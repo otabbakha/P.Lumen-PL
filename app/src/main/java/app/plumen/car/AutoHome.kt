@@ -2,7 +2,6 @@ package app.plumen.car
 
 import app.plumen.PLumenApp
 import app.plumen.db.Trip
-import app.plumen.domain.CarState
 import app.plumen.domain.ChargeCalc
 import app.plumen.domain.Powertrain
 import app.plumen.domain.Pricing
@@ -38,7 +37,7 @@ internal data class AutoTrip(val km: Double, val cost: Double?, val use: Double?
 
 /** Everything the start page and the charging page show in the car. */
 internal data class AutoHome(
-    val level: Double?, val rangeKm: Double?, val limit: Int, val charging: Boolean, val driving: Boolean,
+    val level: Double?, val rangeKm: Double?, val limit: Int, val charging: Boolean,
     val kw: Double?, val fullAt: Long?, val updatedAt: Long?, val trip: AutoTrip?, val route: AutoRoute?,
     /** The drive under way; null in [onRoad] when its start is not known. */
     val run: AutoTrip? = null, val onRoad: Boolean = false,
@@ -47,7 +46,7 @@ internal data class AutoHome(
     val arrival: Double? get() = route?.nextSoc?.takeIf { level != null && it < level }
 
     companion object {
-        val EMPTY = AutoHome(null, null, 0, false, false, null, null, null, null, null)
+        val EMPTY = AutoHome(null, null, 0, false, null, null, null, null, null)
 
         suspend fun load(app: PLumenApp, s: VehicleStatus): AutoHome = withContext(Dispatchers.IO) {
             val repo = app.repository
@@ -63,7 +62,7 @@ internal data class AutoHome(
             val fuel = s.powertrain == Powertrain.COMBUSTION
             AutoHome(
                 level = if (fuel) s.fuelLevel else s.soc, rangeKm = repo.rangeKm(s), limit = if (fuel) 0 else st.chargeLimit,
-                charging = s.charging, driving = s.state(now) == CarState.DRIVING,
+                charging = s.charging,
                 kw = if (s.charging) part { ChargeCalc.runningKw(repo.db.charges().running(id), s, now) } else null,
                 fullAt = s.reachAt(st.chargeLimit.takeIf { it > 0 } ?: 100), updatedAt = s.updatedAt ?: s.fetchedAt, trip = trip,
                 run = part { run?.trip(s, id, repo.capacityKwh.takeIf { repo.levelUse.value.on })?.let { AutoTrip.live(it, history, cost(it)) } },

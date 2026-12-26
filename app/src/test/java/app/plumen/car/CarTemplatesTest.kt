@@ -34,7 +34,7 @@ class CarTemplatesTest {
     }
     private val stops = List(7) { AutoStop("Stop $it", 1.0, 1.0 + it, 80.0 * (it + 1), 18.0, 70.0, 25) }
     private val route = AutoRoute(stops, "Destination", 1.0, 9.0, 640.0, 34.0, 0, 20.0)
-    private val home = AutoHome(62.0, 210.0, 90, false, false, null, null, 1893492000, AutoTrip(18.4, 1.02, 14.2, false, true, Stats.VsUsual(8.0)), null)
+    private val home = AutoHome(62.0, 210.0, 90, false, null, null, 1893492000, AutoTrip(18.4, 1.02, 14.2, false, true, Stats.VsUsual(8.0)), null)
 
     private fun page(d: AutoHome, picture: Bitmap?) = valuesTemplate(
         ctx, "P.Lumen · SOH 94 %", valueRows(ctx, listOf(R.string.aa_range to CarText.range(d, picture != null), R.string.aa_last_trip to CarText.trip(ctx, d.trip, true))),
