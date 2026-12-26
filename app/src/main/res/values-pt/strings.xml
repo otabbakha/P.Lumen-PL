@@ -629,6 +629,7 @@
     <string name="setup_sum_remote">Controlo remoto</string>
     <string name="aa_range">Autonomia</string>
     <string name="aa_last_trip">Última viagem</string>
+    <string name="aa_trip">Viagem</string>
     <string name="aa_route_planner">Percurso</string>
     <string name="aa_nearest">Postos próximos</string>
     <string name="aa_less">−%1$s</string>

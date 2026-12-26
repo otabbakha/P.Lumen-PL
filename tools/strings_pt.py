@@ -623,6 +623,7 @@ PT = {
 'setup_sum_remote': 'Controlo remoto',
 'aa_range': 'Autonomia',
 'aa_last_trip': 'Última viagem',
+'aa_trip': 'Viagem',
 'aa_route_planner': 'Percurso',
 'aa_nearest': 'Postos próximos',
 'aa_less': '−%1$s',

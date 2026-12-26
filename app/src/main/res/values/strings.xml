@@ -630,6 +630,7 @@
     <string name="setup_sum_remote">Remote control</string>
     <string name="aa_range">Range</string>
     <string name="aa_last_trip">Last trip</string>
+    <string name="aa_trip">Trip</string>
     <string name="aa_route_planner">Route planner</string>
     <string name="aa_nearest">Nearest chargers</string>
     <string name="aa_less">%1$s less</string>

@@ -39,6 +39,7 @@ import app.plumen.PLumenApp
 import app.plumen.R
 import app.plumen.core.LogText
 import app.plumen.data.Units
+import app.plumen.domain.CarState
 import app.plumen.domain.MyPlaces
 import app.plumen.domain.PlaceKind
 import app.plumen.ui.Fmt
@@ -98,7 +99,7 @@ private class CarSession : Session() {
             fun limit(type: Int) = runCatching { limits.getContentLimit(type) }.getOrNull() ?: "–"
             val size = c.resources.configuration
             return "level ${c.level} · rows ${limit(ConstraintManager.CONTENT_LIMIT_TYPE_PANE)} · list ${limit(ConstraintManager.CONTENT_LIMIT_TYPE_LIST)}" +
-                " · places ${limit(ConstraintManager.CONTENT_LIMIT_TYPE_PLACE_LIST)} · ${size.screenWidthDp}×${size.screenHeightDp} dp, ${size.densityDpi} dpi · ${if (c.isDarkMode) "night" else "day"}"
+                " · places ${limit(ConstraintManager.CONTENT_LIMIT_TYPE_PLACE_LIST)} · ${size.screenWidthDp}×${size.screenHeightDp} dp, ${size.densityDpi} dpi · ${if (c.isDarkMode) "night" else "day"} · ${CarText.font}"
         }
     }
 }
@@ -112,7 +113,7 @@ internal val CarContext.level get() = runCatching { carAppApiLevel }.getOrDefaul
 private fun CarContext.most(type: Int): Int = runCatching { getCarService(ConstraintManager::class.java).getContentLimit(type) }.getOrDefault(6)
 
 /**
- * The start page and the charging page: values on the left, the drawn picture on the right, two buttons.
+ * The start page, the one for driving and the one for charging: values on the left, the drawn picture on the right, two buttons.
  * Android Auto closes an app after five new pages in a row. New values on the same page do not count as
  * long as the title, the names of the rows and their number stay, so they never change here.
  */
@@ -128,7 +129,6 @@ internal abstract class ValuesScreen(ctx: CarContext, protected val asked: State
                     // The title is fixed with the first page, so the stored battery health has to be there. The demo has its own.
                     if (!loaded && !repo.settings.value.demo || s == null && !a) return@collect
                     val d = s?.let { AutoHome.load(ctx.plumen, it) } ?: AutoHome.EMPTY
-                    loadCar(d)
                     data = d
                     invalidate()
                     onData(d)
@@ -139,28 +139,18 @@ internal abstract class ValuesScreen(ctx: CarContext, protected val asked: State
 
     protected open fun onData(d: AutoHome) {}
 
-    protected abstract fun rows(d: AutoHome, picture: Boolean): List<Row>
-
-    private suspend fun loadCar(d: AutoHome) {
-        val pics = repo.vehicle?.pictures.orEmpty()
-        val url = pics.getOrNull(d.pictureIndex(repo.settings.value, pics.size)) ?: return
-        if (car?.first != url) withContext(Dispatchers.IO) { app.plumen.widget.carBitmap(carContext, url) }?.let { car = url to it }
-    }
+    /** The fixed names of the rows with their lines. */
+    protected abstract fun rows(d: AutoHome, picture: Boolean): List<Pair<Int, List<List<Part>>>>
 
     override fun onGetTemplate(): Template {
         val c = carContext
         val d = data ?: return PaneTemplate.Builder(Pane.Builder().setLoading(true).build())
             .setTitle(c.getString(R.string.app_name)).setHeaderAction(Action.APP_ICON).build()
         val drawn = c.level >= 4
-        val image = if (drawn) picture.get(PictureOf(c.isDarkMode, d.level, d.limit, d.driving, d.route.takeIf { !d.charging }, car?.second)) else null
+        val image = if (drawn) picture.get(PictureOf(c.isDarkMode, d.level, d.limit, d.charging, d.route.takeIf { !d.charging })) else null
         // Read once: a battery health that arrives later would change the title.
         val name = title ?: (c.getString(R.string.app_name) + (soh()?.let { " · SOH " + Fmt.pct(it) } ?: "")).also { title = it }
-        return valuesTemplate(c, name, rows(d, drawn), image, Fmt.time(d.updatedAt), ::refresh, { openRoute(d.route) }) { screenManager.push(ChargersScreen(c)) }
-    }
-
-    private companion object {
-        /** The last car picture, for all pages: the next one shows it at once. */
-        var car: Pair<String, android.graphics.Bitmap>? = null
+        return valuesTemplate(c, name, valueRows(c, rows(d, drawn)), image, Fmt.time(d.updatedAt), ::refresh, { openRoute(d.route) }) { screenManager.push(ChargersScreen(c)) }
     }
 
     private fun soh() = if (repo.settings.value.demo) repo.status.value?.soh else repo.health.value?.pct
@@ -177,9 +167,11 @@ internal abstract class ValuesScreen(ctx: CarContext, protected val asked: State
     }
 }
 
-/** One row: its fixed name and up to two lines of values. */
-internal fun valueRow(c: CarContext, name: Int, lines: List<List<Part>>): Row =
-    Row.Builder().setTitle(c.getString(name)).apply { CarText.lines(c, lines).forEach { addText(it) } }.build()
+/** The rows of a page: each with its fixed name and up to two lines of values. */
+internal fun valueRows(c: CarContext, rows: List<Pair<Int, List<List<Part>>>>): List<Row> =
+    CarText.lines(c, rows.map { it.second }).mapIndexed { i, lines ->
+        Row.Builder().setTitle(c.getString(rows[i].first)).apply { lines.forEach { addText(it) } }.build()
+    }
 
 internal fun valuesTemplate(
     c: CarContext, title: String, rows: List<Row>, picture: android.graphics.Bitmap?, time: String,
@@ -195,27 +187,46 @@ internal fun valuesTemplate(
     return PaneTemplate.Builder(pane.build()).setTitle(title).setHeaderAction(Action.APP_ICON).setActionStrip(strip).build()
 }
 
-/** Start page: range and last trip. While charging, the charging page lies on top of it. */
+/** Start page: range and last trip. While driving or charging, the page for it lies on top. */
 internal class HomeScreen(ctx: CarContext, asked: StateFlow<Boolean>) : ValuesScreen(ctx, asked, null) {
-    /** Opened once per charge, so going back from it works. */
-    private var opened = false
+    /** What was opened already: each only once per drive or charge, so going back from it works. */
+    private var opened: CarState? = null
 
     override fun rows(d: AutoHome, picture: Boolean) = listOf(
-        valueRow(carContext, R.string.aa_range, CarText.range(d, picture)),
-        valueRow(carContext, R.string.aa_last_trip, CarText.trip(carContext, d.trip, carContext.isDarkMode)),
+        R.string.aa_range to CarText.range(d, picture),
+        R.string.aa_last_trip to CarText.trip(carContext, d.trip, carContext.isDarkMode),
     )
 
     override fun onData(d: AutoHome) {
-        if (!d.charging) opened = false
-        else if (!opened && screenManager.top === this) { opened = true; screenManager.push(ChargingScreen(carContext, asked, d)) }
+        val now = if (d.charging) CarState.CHARGING else if (d.onRoad) CarState.DRIVING else null
+        if (now == opened || now != null && screenManager.top !== this) return
+        opened = now
+        when (now) {
+            CarState.CHARGING -> screenManager.push(ChargingScreen(carContext, asked, d))
+            CarState.DRIVING -> screenManager.push(DrivingScreen(carContext, asked, d))
+            else -> {}
+        }
     }
 }
 
-/** While charging. Closing it goes back a page, so any number of charges stays within the limit of Android Auto. */
+/**
+ * On the road: the start page with the trip under way. A row that changes its name is a new page for
+ * Android Auto, closing this one goes back a page: any number of drives stays within the limit.
+ */
+internal class DrivingScreen(ctx: CarContext, asked: StateFlow<Boolean>, first: AutoHome) : ValuesScreen(ctx, asked, first) {
+    override fun rows(d: AutoHome, picture: Boolean) = listOf(
+        R.string.aa_range to CarText.range(d, picture),
+        R.string.aa_trip to CarText.trip(carContext, d.run, carContext.isDarkMode),
+    )
+
+    override fun onData(d: AutoHome) { if (!d.onRoad) finish() }
+}
+
+/** While charging, closed the same way. */
 internal class ChargingScreen(ctx: CarContext, asked: StateFlow<Boolean>, first: AutoHome) : ValuesScreen(ctx, asked, first) {
     override fun rows(d: AutoHome, picture: Boolean) = listOf(
-        valueRow(carContext, R.string.state_charging, CarText.charging(carContext, d)),
-        valueRow(carContext, R.string.aa_last_trip, CarText.chargingTrip(d.trip)),
+        R.string.state_charging to CarText.charging(carContext, d),
+        R.string.aa_last_trip to CarText.chargingTrip(d.trip),
     )
 
     override fun onData(d: AutoHome) { if (!d.charging) finish() }
