@@ -1,6 +1,7 @@
 package app.plumen.car
 
 import app.plumen.PLumenApp
+import app.plumen.data.AppSettings
 import app.plumen.db.Trip
 import app.plumen.domain.CarState
 import app.plumen.domain.ChargeCalc
@@ -29,8 +30,18 @@ internal data class AutoTrip(val km: Double, val cost: Double?, val use: Double?
 /** Everything the start page and the charging page show in the car. */
 internal data class AutoHome(
     val level: Double?, val rangeKm: Double?, val limit: Int, val charging: Boolean, val driving: Boolean,
-    val kw: Double?, val fullAt: Long?, val updatedAt: Long?, val trip: AutoTrip?, val route: AutoRoute?,
+    val kw: Double?, val fullAt: Long?, val updatedAt: Long?, val trip: AutoTrip?, val route: AutoRoute?, val plugged: Boolean = charging,
 ) {
+    /** Level on arrival at the next stop as planned; left out when the car has less than that by now. */
+    val arrival: Double? get() = route?.nextSoc?.takeIf { level != null && it < level }
+
+    /** Which of [count] car pictures belongs here, as on the vehicle page: the one for driving, for charging or the usual one. */
+    fun pictureIndex(s: AppSettings, count: Int): Int = when {
+        driving && s.driveImageIndex in 0 until count -> s.driveImageIndex
+        plugged && !driving && s.chargeImageIndex in 0 until count -> s.chargeImageIndex
+        else -> s.imageIndex.coerceIn(0, (count - 1).coerceAtLeast(0))
+    }
+
     companion object {
         val EMPTY = AutoHome(null, null, 0, false, false, null, null, null, null, null)
 
@@ -53,6 +64,7 @@ internal data class AutoHome(
                 charging = s.charging, driving = s.state(now) == CarState.DRIVING,
                 kw = if (s.charging) part { ChargeCalc.runningKw(repo.db.charges().running(id), s, now) } else null,
                 fullAt = s.reachAt(st.chargeLimit.takeIf { it > 0 } ?: 100), updatedAt = s.updatedAt ?: s.fetchedAt, trip = trip,
+                plugged = s.plugged || s.charging,
                 route = part { RouteStore(app).load(id, now)?.let { AutoRoute.of(it.planned, s.latitude, s.longitude) } },
             )
         }

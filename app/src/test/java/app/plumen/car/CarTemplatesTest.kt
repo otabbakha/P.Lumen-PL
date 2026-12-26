@@ -78,6 +78,23 @@ class CarTemplatesTest {
         assertEquals(1, chargerRow(ctx, 0, ch.copy(points = null, maxKw = null, type2 = false)) {}.texts.size)
     }
 
+    @Test fun theArrivalIsLeftOutWhenTheBatteryIsBelowThePlan() {
+        assertEquals(18.0, home.copy(route = route).arrival!!, 0.01)
+        assertEquals(null, home.copy(level = 5.0, route = route).arrival)
+        assertEquals(2, CarText.range(home.copy(route = route), true)[0].size)
+        assertEquals(1, CarText.range(home.copy(level = 5.0, route = route), true)[0].size)
+    }
+
+    @Test fun drivingAndChargingHaveTheirOwnPicture() {
+        val s = app.plumen.data.AppSettings(imageIndex = 1, driveImageIndex = 2, chargeImageIndex = 3)
+        assertEquals(1, home.pictureIndex(s, 4))
+        assertEquals(2, home.copy(driving = true, plugged = true).pictureIndex(s, 4))
+        assertEquals(3, home.copy(plugged = true).pictureIndex(s, 4))
+        // Not chosen, or no longer there: the usual one.
+        assertEquals(1, home.copy(driving = true).pictureIndex(s, 2))
+        assertEquals(0, home.pictureIndex(s, 0))
+    }
+
     /** Throws a SecurityException without the permission in the manifest. */
     @Test fun theMapListIsAllowed() {
         CarAppPermission.checkHasLibraryPermission(ctx, CarAppPermission.MAP_TEMPLATES)
