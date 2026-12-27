@@ -1,0 +1,10 @@
+name: tmp near
+on: { push: { branches: ["feature/tmp-setup"] } }
+permissions: { contents: read }
+jobs:
+  near:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 -B near.py PT NL FR DE
