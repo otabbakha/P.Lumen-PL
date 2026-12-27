@@ -82,12 +82,17 @@ data class LiveTrip(
             if (same.isNotEmpty() && kotlin.math.abs(same.sumOf { it.distanceKm } - p.distanceKm) <= SocLog.ODO_TOLERANCE_KM) same else listOf(p)
         }.distinct()
         val first = done.firstOrNull() ?: now
+        // The list has its first part: then the drive begins where the list says, also one that an older version of P.Lumen saw begin.
+        if (first in known) {
+            val group = Stats.merge(saved.filter { it.vehicleId == now.vehicleId && it.distanceKm > 0 }, pauseMin, charges).first { first in it.trips }
+            return group.trips.takeWhile { it != first && it !in done } + done + now
+        }
         val leftAt = (before.firstOrNull() ?: this).left
         val earlier = known.filter { it.endOdo!! <= first.startOdo!! + SocLog.ODO_TOLERANCE_KM && it !in done }
         // Something in between that the history does not have yet: the stop is not known.
         if (leftAt == null || earlier.isEmpty() || first.startOdo!! - earlier.last().endOdo!! > SocLog.ODO_TOLERANCE_KM) return done + now
-        // From the list its own time counts; the one of a reading can be from long before.
-        val start = if (first in known) first else first.copy(startTs = maxOf(leftAt, earlier.last().endTs), category = earlier.last().category)
+        // The time of a reading can be from long before.
+        val start = first.copy(startTs = maxOf(leftAt, earlier.last().endTs), category = earlier.last().category)
         val group = Stats.merge(earlier + start, pauseMin, charges).first().trips
         return group.dropLast(1) + done + now
     }
