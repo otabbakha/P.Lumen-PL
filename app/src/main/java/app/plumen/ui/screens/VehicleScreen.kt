@@ -913,9 +913,11 @@ internal fun ClimateHintCard(hint: app.plumen.domain.ClimateHint?, fahrenheit: B
                 }
             }
             Spacer(Modifier.height(12.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                PButton(stringResource(R.string.climate_hint_keep), Modifier.weight(1f), compact = true) { if (hint != null) onKeep(h.key) }
-                PButton(stringResource(R.string.climate_hint_open), Modifier.weight(1f), compact = true, main = true) { if (hint != null) onOpen() }
+            val keep = stringResource(R.string.climate_hint_keep)
+            val open = stringResource(R.string.climate_hint_open)
+            app.plumen.ui.ButtonPair(listOf(keep, open), compact = true) { m ->
+                PButton(keep, m, compact = true) { if (hint != null) onKeep(h.key) }
+                PButton(open, m, compact = true, main = true) { if (hint != null) onOpen() }
             }
         }
     }

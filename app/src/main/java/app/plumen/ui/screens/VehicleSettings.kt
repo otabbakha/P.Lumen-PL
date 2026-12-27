@@ -209,7 +209,7 @@ private fun Tile(title: String, modifier: Modifier, onClick: () -> Unit, picture
         modifier.height(150.dp).clip(shape).background(p.card).border(1.dp, p.border, shape)
             .clickable(role = Role.Button, onClick = onClick).padding(horizontal = 8.dp, vertical = 10.dp),
     ) {
-        Txt(title, size = 13, color = p.muted, maxLines = 1, modifier = Modifier.padding(start = 4.dp))
+        app.plumen.ui.FitTxt(title, 13, p.muted, at = Alignment.CenterStart, modifier = Modifier.padding(start = 4.dp))
         Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) { picture() }
     }
 }
@@ -226,7 +226,7 @@ private fun ChangeRow(icon: ImageVector, title: String, sub: String, middle: (@C
         Icon(icon, null, tint = p.muted, modifier = Modifier.size(20.dp))
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
-            Txt(title, size = 15, maxLines = 1)
+            Txt(title, size = 15, maxLines = 2)
             Txt(sub, size = 12, color = p.dim, maxLines = 2)
         }
         if (middle != null) { Spacer(Modifier.width(8.dp)); middle() }

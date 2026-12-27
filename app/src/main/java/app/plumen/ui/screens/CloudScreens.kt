@@ -188,13 +188,15 @@ internal fun RawDays(vm: MainViewModel) {
 @Composable
 private fun DayMonth(d: LocalDate, day: Color, month: Color) {
     val dim = P.c.dim
+    // Seven of them share the width of the screen: they grow with the system font only as far as they fit.
+    val scale = androidx.compose.ui.platform.LocalDensity.current.fontScale
     Text(
         buildAnnotatedString {
             withStyle(SpanStyle(color = day)) { append(String.format(Locale.ROOT, "%02d", d.dayOfMonth)) }
             withStyle(SpanStyle(color = dim)) { append("/") }
             withStyle(SpanStyle(color = month, fontWeight = FontWeight.Bold)) { append(String.format(Locale.ROOT, "%02d", d.monthValue)) }
         },
-        fontSize = 11.5.sp, maxLines = 1, softWrap = false,
+        fontSize = (11.5f * minOf(scale, 1.2f) / scale).sp, maxLines = 1, softWrap = false,
     )
 }
 
