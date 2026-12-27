@@ -73,7 +73,7 @@ internal data class AutoHome(
                 charging = s.charging,
                 kw = if (s.charging) part { ChargeCalc.runningKw(repo.db.charges().running(id), s, now) } else null,
                 fullAt = s.reachAt(st.chargeLimit.takeIf { it > 0 } ?: 100), updatedAt = s.updatedAt ?: s.fetchedAt, trip = trip,
-                run = part { run?.trips(s, id, repo.capacityKwh.takeIf { repo.levelUse.value.on })?.let { AutoTrip.live(it, history, cost(it)) } },
+                run = part { run?.trips(s, id, repo.capacityKwh.takeIf { repo.levelUse.value.on })?.let { parts -> run.whole(parts, trips, st.mergePauseMinutes, repo.db.charges().all(id)) }?.let { AutoTrip.live(it, history, cost(it)) } },
                 onRoad = run != null && !s.charging,
                 route = part { RouteStore(app).load(id, now)?.let { AutoRoute.of(it.planned, s.latitude, s.longitude) } },
             )

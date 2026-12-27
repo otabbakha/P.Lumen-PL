@@ -70,4 +70,57 @@ class FastStopTest {
         assertEquals(1, parts(110, 0)); assertEquals(1, parts(110, 15, mode = "Slow"))
         assertEquals(2, parts(125, 15, ended = false))
     }
+
+    /** 100 km, a fast charger for [pause] minutes, 100 km, another one, and 10 km so far; a km takes a minute. */
+    private fun twoStops(pause: Int, second: Int, setting: Int = 45, from: Int = 0): LiveTrip {
+        var prev: VehicleStatus? = null; var run: LiveTrip? = null
+        fun see(at: Int, km: Int, soc: Int, road: Boolean = false, charging: Boolean = false) {
+            val s = VehicleStatus(fetchedAt = at * 60L, odometerKm = km.toDouble(), energyNowKwh = soc * 0.45, soc = soc.toDouble(), ignition = if (road) "StartUp" else "Stop", moving = road, charging = charging, chargingMode = if (charging) "Quick" else null)
+            // Before [from] nobody looked at the car.
+            if (at >= from) { run = LiveTrip.next(run, prev, s, null, setting); prev = s }
+        }
+        see(-1, 0, 80); for (m in 1..99 step 7) see(m, m, 80 - m / 2, road = true)
+        see(100, 100, 30); see(102, 100, 31, charging = true); see(100 + pause - 3, 100, 80, charging = true); see(100 + pause - 1, 100, 80)
+        val b = 100 + pause
+        for (m in 1..99 step 7) see(b + m, 100 + m, 80 - m / 2, road = true)
+        val e = b + 100
+        see(e, 200, 30); see(e + 2, 200, 31, charging = true); see(e + second - 3, 200, 80, charging = true); see(e + second - 1, 200, 80)
+        see(e + second + 10, 210, 75, road = true)
+        return run!!
+    }
+    private fun VehicleStatus.live(run: LiveTrip) = run.trips(this, "V", null)!!
+    private val here = VehicleStatus(fetchedAt = 400 * 60L, odometerKm = 210.0, energyNowKwh = 75 * 0.45, soc = 75.0, ignition = "StartUp", moving = true)
+    private fun saved(from: Int, to: Int, km: Int, kwh: Double) = trip(from, to).copy(distanceKm = 100.0, startOdo = km.toDouble(), endOdo = km + 100.0, kwh = kwh)
+
+    @Test fun twoFastChargersOnOneDrive() {
+        val run = twoStops(46, 31)
+        assertEquals(3, run.before.size + 1)
+        assertEquals(210.0, here.live(run).sumOf { it.distanceKm }, 0.01)
+        // What the list already has, counts as it stands there.
+        val list = listOf(saved(0, 100, 0, 19.0), saved(146, 246, 100, 15.0))
+        val whole = run.whole(here.live(run), list, 45, emptyList())
+        assertEquals(list, whole.dropLast(1)); assertEquals(210.0, whole.sumOf { it.distanceKm }, 0.01)
+        // The second one is not there yet.
+        assertEquals(listOf(19.0, 22.5), run.whole(here.live(run), list.take(1), 45, emptyList()).dropLast(1).map { it.kwh })
+    }
+
+    @Test fun theListKnowsAStopTheCarDisplayMissed() {
+        val run = twoStops(46, 31, from = 145)
+        val parts = here.live(run); assertEquals(2, parts.size)
+        val list = listOf(saved(0, 100, 0, 19.0), saved(146, 246, 100, 15.0))
+        val stop = listOf(charge(102, 143))
+        assertEquals(210.0, run.whole(parts, list, 45, stop).sumOf { it.distanceKm }, 0.01)
+        assertEquals(210.0, run.whole(parts, list.take(1), 45, stop).sumOf { it.distanceKm }, 0.01)
+        // Not a fast charger, or a part that the history does not have.
+        assertEquals(110.0, run.whole(parts, list, 45, emptyList()).sumOf { it.distanceKm }, 0.01)
+        assertEquals(110.0, run.whole(parts, listOf(list[0].copy(endOdo = 90.0), list[1]), 45, stop).sumOf { it.distanceKm }, 0.01)
+    }
+
+    @Test fun aNightInBetweenIsANewDrive() {
+        // The car last reported right after it was parked in the evening.
+        val parked = VehicleStatus(fetchedAt = 101 * 60L, odometerKm = 100.0, energyNowKwh = 30.0, soc = 66.0, ignition = "Stop")
+        val road = parked.copy(fetchedAt = 700 * 60L, odometerKm = 103.0, ignition = "StartUp", moving = true)
+        val run = LiveTrip.next(null, parked, road, null, 45)!!
+        assertEquals(3.0, run.whole(road.live(run), listOf(saved(0, 100, 0, 19.0)), 45, emptyList()).sumOf { it.distanceKm }, 0.01)
+    }
 }
