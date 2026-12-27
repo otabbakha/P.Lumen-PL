@@ -52,6 +52,8 @@ data class PlanInput(
     val energy: RouteEnergy? = null,
     /** Average price at home, for what comes out of the battery; null: no costs are shown. */
     val homePrice: Double? = null,
+    /** The mileage (km) that belongs to [startSoc]; null when the car did not say, or in a route saved by an older version. */
+    val startOdo: Double? = null,
 )
 
 /**
@@ -272,6 +274,17 @@ object RoutePlanner {
             }
             return Way(stops, end.minutes, end.foreignKwh, end.more)
         }
+    }
+
+    /** What the plan needs for the way, in % of the battery. */
+    class Use(road: Road, input: PlanInput) {
+        private val cap = input.capacityKwh.coerceAtLeast(10.0)
+        private val cons = input.consumption.coerceIn(8.0, 40.0)
+        private val way = energy(road, input)
+        fun between(from: Double, to: Double) = way.between(from, to) / cap * 100
+        fun needed(from: Double, to: Double) = way.needed(from, to) / cap * 100
+        /** For [km] off the road. */
+        fun extra(km: Double) = km * cons / cap
     }
 
     /** Where the car is after the stops so far, with what is left in the battery, and what it can reach from there. */

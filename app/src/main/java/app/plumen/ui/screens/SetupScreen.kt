@@ -439,7 +439,7 @@ private fun SignInProblem(error: SignInError, brand: String?, carBrand: String) 
 private const val BACKUP_AFTER_MIN = 60L
 
 @Composable
-internal fun DoneStep(vm: MainViewModel) {
+private fun DoneStep(vm: MainViewModel) {
     val s by vm.settings.collectAsStateWithLifecycle()
     val status by vm.status.collectAsStateWithLifecycle()
     val remote by vm.remote.collectAsStateWithLifecycle()

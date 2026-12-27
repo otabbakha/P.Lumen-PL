@@ -1,0 +1,101 @@
+package app.plumen.ui.screens
+
+import app.plumen.car.AutoRoute
+import app.plumen.domain.StopsDone
+import app.plumen.domain.VehicleStatus
+import app.plumen.route.RoutePlanner
+
+/**
+ * The battery level (%) on arrival at one place of the route. [about]: worked out from how the drive went so far.
+ * [soc] is null when the battery does not last ([low]) or when nobody knows ([unknown]).
+ */
+internal data class Arrival(val soc: Double?, val about: Boolean = false, val low: Boolean = false, val unknown: Boolean = false)
+
+/** The planned consumption of this many km slows down how quickly the real one counts. */
+private const val STEADY_KM = 30.0
+private const val LEAST = 0.7
+private const val MOST = 1.3
+/** This far beyond the next place (km), the drive has nothing to do with the plan any more. */
+private const val BEYOND_KM = 10.0
+/** Below this way (km) nothing has changed since planning. */
+private const val MOVED_KM = 0.5
+/** A position this much older (s) than the mileage lies too far back. */
+private const val SAME_TIME_SEC = 120L
+
+/**
+ * The level on arrival at every stop and, last, at the destination. The next open place follows the car ([s]): what is in the
+ * battery now, less what the plan needs for the rest of the way, more or less by how the car used it so far. The ones behind it
+ * stay as planned, because the car charges before; only with more in the battery than planned it goes on with that.
+ */
+internal fun Planned.arrivals(done: StopsDone, s: VehicleStatus?): List<Arrival> {
+    val stops = plan.stops
+    val list = stops.map { Arrival(it.arriveSoc) }.toMutableList()
+    list += Arrival(plan.arriveSoc, low = plan.arriveSoc < input.minArriveSoc)
+    val next = done.firstOpen(stops.size)
+    list[next] = following(next, done, s) ?: departed(next, done, list[next])
+    var before = list[next]
+    for (i in next + 1..stops.size) {
+        val extra = (before.soc ?: 0.0) - stops[i - 1].departSoc
+        if (extra <= 0) break
+        val soc = (list[i].soc!! + extra).coerceAtMost(100.0)
+        before = Arrival(soc, about = true, low = i == stops.size && soc < input.minArriveSoc)
+        list[i] = before
+    }
+    return list
+}
+
+/** Without the car's values: as planned, only with the level it really went on with after the last stop. */
+private fun Planned.departed(next: Int, done: StopsDone, planned: Arrival): Arrival {
+    if (next == 0 || next - 1 !in done.done) return planned
+    if (done.unknown) return Arrival(null, unknown = true)
+    if (done.short == 0.0) return planned
+    return level(planned.soc!! - done.short)
+}
+
+private fun Planned.level(soc: Double) = Arrival(soc.coerceAtMost(100.0).takeIf { it >= 0 }, about = true, low = soc < input.minArriveSoc)
+
+/** Null when the car does not say enough. */
+private fun Planned.following(next: Int, done: StopsDone, s: VehicleStatus?): Arrival? {
+    val hold = done.hold
+    // Already there: the level it came with.
+    if (hold != null && hold.stop == next) return hold.soc?.let { Arrival(it, low = it < input.minArriveSoc) }
+    // The level rises, nothing is worked out from it.
+    if (hold != null && hold.running && hold.stop != null) return null
+    val soc = (if (hold?.running == true) hold.soc else s?.soc) ?: return null
+    if (s == null) return null
+
+    val from = done.from
+    val fromKm = if (from == null) 0.0 else from.km
+    val fromOdo = if (from == null) input.startOdo else from.odoKm
+    val back = from?.stop?.let { plan.stops.getOrNull(it) }?.let { it.at.detourKm / 2 } ?: 0.0
+    val gone = if (fromOdo == null) null else s.odometerKm?.let { (it - fromOdo).coerceAtLeast(0.0) }
+    val seen = AutoRoute.driven(this, s.latitude, s.longitude)?.takeIf {
+        val at = s.positionAt
+        at != null && at > this.at && at >= (s.odometerAt ?: s.updatedAt ?: Long.MAX_VALUE) - SAME_TIME_SEC && it >= (fromKm ?: 0.0) - BEYOND_KM
+    }
+    val pos = seen ?: if (fromKm == null || gone == null) return null else fromKm + (gone - back).coerceAtLeast(0.0)
+    if (from == null && pos < MOVED_KM && (gone ?: 0.0) < MOVED_KM && soc == input.startSoc) return null
+
+    val stop = plan.stops.getOrNull(next)
+    val goal = stop?.at?.alongKm ?: plan.road.km
+    val off = stop?.let { it.at.detourKm / 2 } ?: 0.0
+    val over = (pos - goal).coerceAtLeast(0.0)
+    if (over > off + BEYOND_KM) return Arrival(null, unknown = true)
+
+    val use = RoutePlanner.Use(plan.road, input)
+    val here = minOf(pos, goal)
+    val aside = use.extra((off - over).coerceAtLeast(0.0) + (back - (gone ?: back)).coerceAtLeast(0.0))
+    val rest = use.between(here, goal) + aside
+    val fromSoc = if (from == null) input.startSoc else from.soc
+    val f = if (fromSoc == null || fromKm == null) 1.0 else {
+        val steady = use.between(0.0, plan.road.km) / plan.road.km.coerceAtLeast(1.0) * STEADY_KM
+        val plannedUse = use.between(fromKm, here) + use.extra(minOf(gone ?: back, back))
+        // Down a long hill there is next to nothing to compare with.
+        if (plannedUse + steady <= 0 || plannedUse < -steady / 2) 1.0 else ((fromSoc - soc + steady) / (plannedUse + steady)).coerceIn(LEAST, MOST)
+    }
+    // What comes back downhill is not made more by a high consumption.
+    val arrive = soc - if (rest > 0) rest * f else rest
+    // On top of a hill something must be left as well.
+    val lowest = soc - (use.needed(here, goal) + aside) * f
+    return level(if (lowest < 0) minOf(lowest, arrive) else arrive)
+}

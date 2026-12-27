@@ -204,7 +204,7 @@ object Live {
     }
 
     /** Prices to tap; they are saved without opening the app. A price is no command, so the app lock for commands does not count here. */
-    internal fun askPrice(ctx: Context, a: PriceAsk) {
+    private fun askPrice(ctx: Context, a: PriceAsk) {
         if (!allowed(ctx)) return
         val flags = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         fun answer(code: Int, price: Double?) = PendingIntent.getBroadcast(ctx, code, Intent(ctx, PriceReceiver::class.java).putExtra(PriceReceiver.CHARGE, a.startTs).apply { if (price != null) putExtra(PriceReceiver.PRICE, price) }, flags)
