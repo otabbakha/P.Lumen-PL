@@ -32,6 +32,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import app.plumen.R
@@ -51,13 +52,15 @@ import app.plumen.ui.Txt
 
 /** Details of one session: plugged in → unplugged, level, energy, price, cost. */
 @Composable
-fun ChargeSheet(shown: Charge, vm: app.plumen.ui.MainViewModel, onDismiss: () -> Unit) {
+fun ChargeSheet(shown: Charge, vm: app.plumen.ui.MainViewModel, /** Opens to type the price. */ atPrice: Boolean = false, onDismiss: () -> Unit) {
     val p = P.c
     // Changes (AC/DC, price) are saved at once and shown here straight away.
     var c by remember(shown.id) { mutableStateOf(shown) }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     val charge = c.kind == "charge"
-    var priceText by remember(shown.id) { mutableStateOf(c.pricePerKwh?.let { Fmt.n(it, 2) } ?: "") }
+    var priceText by remember(shown.id) { mutableStateOf(c.pricePerKwh?.takeIf { !atPrice || c.priceManual }?.let { Fmt.n(it, 2) } ?: "") }
+    val priceField = remember { androidx.compose.ui.focus.FocusRequester() }
+    val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
     // Where it was charged (plug-in position, seen from Home) and the price the app would use.
     val places by vm.places.collectAsStateWithLifecycle()
     val settings by vm.settings.collectAsStateWithLifecycle()
@@ -114,7 +117,9 @@ fun ChargeSheet(shown: Charge, vm: app.plumen.ui.MainViewModel, onDismiss: () ->
             // Empty = the app chooses the price again; otherwise only valid numbers are saved.
             if (t.isEmpty()) scope.launch { c = vm.repo.setChargePrice(c, null) }
             else t.toDoubleOrNull()?.takeIf { it >= 0 }?.let { eur -> scope.launch { c = vm.repo.setChargePrice(c, eur) } }
-        }, stringResource(R.string.charge_price, Fmt.priceUnit()), number = true)
+        }, stringResource(R.string.charge_price, Fmt.priceUnit()), Modifier.focusRequester(priceField), number = true)
+        // Once the sheet has come up; the field scrolls into view by itself.
+        if (atPrice) androidx.compose.runtime.LaunchedEffect(shown.id) { kotlinx.coroutines.delay(450); runCatching { priceField.requestFocus(); keyboard?.show() } }
         Txt(stringResource(R.string.charge_price_note), size = 12, color = p.dim, modifier = Modifier.padding(top = 6.dp, start = 4.dp))
         if (priceText.isBlank()) appPrice?.let { ap ->
             val v = Fmt.price(ap)

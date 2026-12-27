@@ -125,6 +125,8 @@ data class AppSettings(
     val weatherPlace: String = "",
     val weatherLat: Double = 0.0,
     val weatherLon: Double = 0.0,
+    /** The vehicle page shows the weather where the phone is; the place above stays for everything about the car. */
+    val weatherHere: Boolean = false,
     val fahrenheit: Boolean = false,
     /** Units shown; saved are always km, and prices as typed. */
     val distanceUnit: DistanceUnit = DistanceUnit.KM,
@@ -135,8 +137,6 @@ data class AppSettings(
     val setupDone: Boolean = false,
     /** P.Lumen has asked whether it may send notifications; before 0.3.8 Android asked at the first start. */
     val notesAsked: Boolean = false,
-    /** Routes stop only at [preferredNetworks]; off: there first, elsewhere when the trip would otherwise take much longer. */
-    val routeOnlyNetworks: Boolean = false,
     /** Hills, wind and temperature in the route planner: points along the route go to Open-Meteo. Asked once, before the first route. */
     val routeWeather: Boolean = false,
     val routeWeatherAsked: Boolean = false,
@@ -160,6 +160,8 @@ data class AppSettings(
     val remindLowHome: Boolean = true,
     val remindLimit: Boolean = true,
     val remindInterrupted: Boolean = true,
+    /** Asks what a kWh costs while the car charges at a fast charger. */
+    val askPrice: Boolean = true,
     val remindUnlocked: Boolean = true,
     val remindFrost: Boolean = false,
     /** App lock with fingerprint/face/device PIN. */
@@ -273,6 +275,7 @@ class Settings(context: Context) {
             weatherFixed = prefs.getBoolean("weather_fixed", d.weatherFixed),
             weatherPlace = prefs.getString("weather_place", d.weatherPlace)!!,
             weatherLat = prefs.getFloat("weather_lat", d.weatherLat.toFloat()).toDouble(),
+            weatherHere = prefs.getBoolean("weather_here", d.weatherHere),
             weatherLon = prefs.getFloat("weather_lon", d.weatherLon.toFloat()).toDouble(),
             fahrenheit = prefs.getBoolean("fahrenheit", d.fahrenheit),
             distanceUnit = enumOr(prefs.getString("distance_unit", null), d.distanceUnit),
@@ -284,6 +287,7 @@ class Settings(context: Context) {
             remindLowHour = prefs.getInt("remind_low_hour", d.remindLowHour),
             remindLowHome = prefs.getBoolean("remind_low_home", d.remindLowHome),
             remindLimit = prefs.getBoolean("remind_limit", d.remindLimit),
+            askPrice = prefs.getBoolean("ask_price", d.askPrice),
             remindInterrupted = prefs.getBoolean("remind_interrupted", d.remindInterrupted),
             remindUnlocked = prefs.getBoolean("remind_unlocked", d.remindUnlocked),
             remindFrost = prefs.getBoolean("remind_frost", d.remindFrost),
@@ -294,7 +298,6 @@ class Settings(context: Context) {
             unsupportedBefore = prefs.getStringSet("unsupported_before", d.unsupportedBefore)!!.toSet(),
             // Installations from before the assistant (a vehicle is already chosen) skip it.
             setupDone = prefs.getBoolean("setup_done", prefs.getString("vehicle", "").orEmpty().isNotEmpty()),
-            routeOnlyNetworks = prefs.getBoolean("route_only_networks", d.routeOnlyNetworks),
             routeWeather = prefs.getBoolean("route_weather", d.routeWeather),
             routeWeatherAsked = prefs.getBoolean("route_weather_asked", d.routeWeatherAsked),
             notesAsked = prefs.getBoolean("notes_asked", prefs.getBoolean("setup_done", prefs.getString("vehicle", "").orEmpty().isNotEmpty())),
@@ -362,6 +365,7 @@ class Settings(context: Context) {
             .putBoolean("weather_fixed", s.weatherFixed)
             .putString("weather_place", s.weatherPlace)
             .putFloat("weather_lat", s.weatherLat.toFloat())
+            .putBoolean("weather_here", s.weatherHere)
             .putFloat("weather_lon", s.weatherLon.toFloat())
             .putBoolean("fahrenheit", s.fahrenheit)
             .putString("distance_unit", s.distanceUnit.name)
@@ -376,6 +380,7 @@ class Settings(context: Context) {
             .putInt("remind_low_hour", s.remindLowHour)
             .putBoolean("remind_low_home", s.remindLowHome)
             .putBoolean("remind_limit", s.remindLimit)
+            .putBoolean("ask_price", s.askPrice)
             .putBoolean("remind_interrupted", s.remindInterrupted)
             .putBoolean("remind_unlocked", s.remindUnlocked)
             .putBoolean("remind_frost", s.remindFrost)
@@ -383,7 +388,6 @@ class Settings(context: Context) {
             .putInt("lock_grace", s.lockGraceMin)
             .putBoolean("setup_done", s.setupDone)
             .putBoolean("notes_asked", s.notesAsked)
-            .putBoolean("route_only_networks", s.routeOnlyNetworks)
             .putBoolean("route_weather", s.routeWeather)
             .putBoolean("route_weather_asked", s.routeWeatherAsked)
             .putString("drive_type", s.driveType)

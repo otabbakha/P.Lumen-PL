@@ -13,13 +13,16 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import app.plumen.R
 import app.plumen.db.Charge
+import app.plumen.domain.ChargeTarget
 import app.plumen.domain.Powertrain
+import app.plumen.domain.PriceAsk
 import app.plumen.domain.VehicleStatus
 import app.plumen.quick.QuickCommand
 import app.plumen.remote.Command
 import app.plumen.ui.Fmt
 import app.plumen.widget.Widgets
 import java.util.Calendar
+import kotlinx.coroutines.launch
 import kotlin.math.cos
 import kotlin.math.sqrt
 
@@ -136,17 +139,22 @@ object Live {
             }
         }
         val session = if (connected) repo.db.charges().running(vid) else null
+        // At a fast charger: enough for the planned route, or the limit, while the car goes on charging.
+        val goal = if (electric && session != null && (new.dcCharging || session.dc == true)) target(ctx, repo, new, now) else null
+        if (new.charging && goal?.reached == true) targetReached(ctx, repo, goal)
         // charge limit reached
-        if (s.remindLimit && electric && connected && !new.charging && soc != null && soc >= limit && session != null &&
-            repo.kv("rem_limit:$vid") != session.startTs.toString()) {
-            repo.putKv("rem_limit:$vid", session.startTs.toString())
-            Notifier.show(ctx, Notifier.CH_CHARGING, ID_LIMIT, ctx.getString(R.string.notif_limit_title, soc.toInt()), ctx.getString(R.string.notif_limit_text, limit))
+        val stopAt = goal?.limit?.takeIf { it > 0 } ?: limit
+        if (s.remindLimit && electric && connected && !new.charging && soc != null && soc >= stopAt && session != null && (told(repo, session) ?: 0) < stopAt) {
+            repo.putKv("rem_limit:$vid", "${session.startTs} $stopAt")
+            Notifier.show(ctx, Notifier.CH_CHARGING, ID_LIMIT, ctx.getString(R.string.notif_limit_title, soc.toInt()), ctx.getString(R.string.notif_limit_text, stopAt))
         }
         // charging stopped before the limit while still plugged in
         if (s.remindInterrupted && electric && prev?.charging == true && !new.charging && new.cable && soc != null && soc < limit - 2) {
             Notifier.show(ctx, Notifier.CH_REMINDERS, ID_INTERRUPTED, ctx.getString(R.string.rem_interrupted_title), ctx.getString(R.string.rem_interrupted_text, soc.toInt()),
                 ctx.getString(R.string.action_charge) to action(ctx, Command.CHARGE_START, 12))
         }
+        // what a kWh costs at this fast charger
+        repo.priceAskAfter(new)?.let { askPrice(ctx, it) }
         // not locked 10 minutes after parking
         val parkAt = repo.kv("park_at:$vid")?.toLongOrNull()
         if (s.remindUnlocked && new.doorsLocked == false && !new.inUse && parkAt != null && now - parkAt >= 600 &&
@@ -163,6 +171,74 @@ object Live {
                 ctx.getString(R.string.action_climate_on) to action(ctx, Command.CLIMATE_ON, 14))
         }
     }
+
+    /** The running charge at a fast charger: [target] to tell the user about, null when that is off or done, and the charge [limit] that counts here. */
+    internal class Goal(val charge: Charge, val target: ChargeTarget?, val reached: Boolean, val limit: Int)
+
+    internal suspend fun target(ctx: Context, repo: Repository, s: VehicleStatus, now: Long): Goal? {
+        val charge = repo.db.charges().running(repo.vehicleId) ?: return null
+        val set = repo.settings.value
+        val plan = runCatching { app.plumen.ui.screens.RouteStore(ctx).load(repo.vehicleId, now) }.getOrNull()?.planned
+        val stop = ChargeTarget.stop(s, charge.startTs, plan?.targets().orEmpty())
+        val target = ChargeTarget.of(set.chargeLimit, stop)
+        val open = set.remindLimit && ChargeTarget.open(target, charge.socStart, told(repo, charge))
+        return Goal(charge, target.takeIf { open }, (s.soc ?: 0.0) >= target.soc, ChargeTarget.limitAt(set.chargeLimit, stop))
+    }
+
+    /** The level the user was told about during this [charge], or null. Older versions only kept its start. */
+    private suspend fun told(repo: Repository, charge: Charge): Int? {
+        val at = repo.kv("rem_limit:${charge.vehicleId}")?.split(' ') ?: return null
+        return if (at[0] != charge.startTs.toString()) null else at.getOrNull(1)?.toIntOrNull() ?: 100
+    }
+
+    /** [about]: the car did not answer, the level is worked out from the charging speed. */
+    internal suspend fun targetReached(ctx: Context, repo: Repository, g: Goal, about: Boolean = false) {
+        val t = g.target ?: return
+        repo.putKv("rem_limit:${g.charge.vehicleId}", "${g.charge.startTs} ${t.soc}")
+        Notifier.show(ctx, Notifier.CH_CHARGING, ID_LIMIT, Fmt.approx(about, ctx.getString(R.string.notif_target_title, t.soc)), ctx.getString(when (t.why) {
+            ChargeTarget.Why.NEXT_STOP -> R.string.notif_target_stop
+            ChargeTarget.Why.DESTINATION -> R.string.notif_target_destination
+            ChargeTarget.Why.LIMIT -> R.string.notif_target_limit
+            ChargeTarget.Why.SLOWER -> R.string.notif_target_slower
+        }))
+    }
+
+    /** Prices to tap; they are saved without opening the app. A price is no command, so the app lock for commands does not count here. */
+    internal fun askPrice(ctx: Context, a: PriceAsk) {
+        if (!allowed(ctx)) return
+        val flags = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        fun answer(code: Int, price: Double?) = PendingIntent.getBroadcast(ctx, code, Intent(ctx, PriceReceiver::class.java).putExtra(PriceReceiver.CHARGE, a.startTs).apply { if (price != null) putExtra(PriceReceiver.PRICE, price) }, flags)
+        val sheet = PendingIntent.getActivity(ctx, ID_PRICE, QuickCommand.open(ctx, tab = PRICE_TAB + a.startTs), flags)
+        val text = ctx.getString(R.string.price_ask_text)
+        val b = NotificationCompat.Builder(ctx, Notifier.CH_CHARGING)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(ctx.getString(R.string.price_ask_title))
+            .setContentText(text)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+            .setContentIntent(sheet)
+            .setDeleteIntent(answer(ID_PRICE, null))
+            .setAutoCancel(true)
+        a.prices.forEachIndexed { i, v -> b.addAction(0, Fmt.shortPrice(v), answer(ID_PRICE + 1 + i, v)) }
+        b.addAction(0, ctx.getString(R.string.price_other), sheet)
+        runCatching { NotificationManagerCompat.from(ctx).notify(ID_PRICE, b.build()) }
+            .onSuccess { app.plumen.core.AppLog.add(app.plumen.core.LogEvent.NOTIFICATION, ctx.getString(R.string.price_ask_title)) }
+    }
+
+    fun closePrice(ctx: Context) = NotificationManagerCompat.from(ctx).cancel(ID_PRICE)
+
+    /** In the place of the question, for a moment. */
+    internal fun priceSaved(ctx: Context, price: Double) {
+        if (!allowed(ctx)) return
+        val b = NotificationCompat.Builder(ctx, Notifier.CH_CHARGING)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(ctx.getString(R.string.price_saved, Fmt.shortPrice(price) + "/kWh"))
+            .setSilent(true).setAutoCancel(true).setTimeoutAfter(5000)
+        runCatching { NotificationManagerCompat.from(ctx).notify(ID_PRICE, b.build()) }
+    }
+
+    /** Opens the sheet of the charge that began then, at its price. */
+    const val PRICE_TAB = "price:"
+    private const val ID_PRICE = 60
 
     private fun near(lat: Double?, lon: Double?, lat2: Double, lon2: Double, km: Double): Boolean {
         if (lat == null || lon == null) return true
@@ -188,5 +264,27 @@ class ActionReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val cmd = intent.getStringExtra(QuickCommand.EXTRA)?.let { n -> Command.entries.firstOrNull { it.name == n } } ?: return
         QuickCommand.run(context, cmd)
+    }
+}
+
+/** Answers to "What does charging cost here?": a price, or none when the notification was swiped away. */
+class PriceReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        val start = intent.getLongExtra(CHARGE, 0L)
+        val price = if (intent.hasExtra(PRICE)) intent.getDoubleExtra(PRICE, -1.0) else null
+        val app = context.applicationContext as app.plumen.PLumenApp
+        val pending = goAsync()
+        app.appScope.launch {
+            try {
+                if (price == null) app.repository.putAwayPriceAsk(start)
+                else if (app.repository.answerPrice(start, price)) Live.priceSaved(app, price)
+                else Live.closePrice(app)
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { Live.closePrice(app) } finally { pending.finish() }
+        }
+    }
+
+    companion object {
+        const val CHARGE = "plumen.charge"
+        const val PRICE = "plumen.price"
     }
 }

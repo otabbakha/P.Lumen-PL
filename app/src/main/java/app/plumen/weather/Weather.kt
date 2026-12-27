@@ -32,6 +32,17 @@ data class WeatherNow(
     val lat: Double? = null, val lon: Double? = null,
 ) {
     val sky: Sky get() = WeatherClient.skyOf(code)
+
+    /** Whether it still holds for another place, or for the same one later. */
+    fun holdsAt(lat: Double, lon: Double, now: Long): Boolean = now - fetchedAt < KEEP_SEC && this.lat != null && this.lon != null &&
+        app.plumen.domain.MyPlaces.distanceM(this.lat, this.lon, lat, lon) < KEEP_M
+
+    companion object {
+        const val KEEP_SEC = 900L
+        const val KEEP_M = 10_000.0
+        /** Without a new answer it is shown for so long. */
+        const val OLD_SEC = 3600L
+    }
 }
 
 @Serializable

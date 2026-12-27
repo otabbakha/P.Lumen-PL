@@ -539,7 +539,9 @@ fun ListRow(
     /** Stands behind [sub] in its own colour. */
     subValue: Pair<String, Color>? = null, subColor: Color = P.c.dim,
     /** Title and icon in this colour, for something that removes. */
-    titleColor: Color? = null, valueLines: Int = 1, onClick: (() -> Unit)? = null,
+    titleColor: Color? = null, valueLines: Int = 1,
+    /** Symbols behind [sub]. */
+    near: List<app.plumen.car.Nearby> = emptyList(), onClick: (() -> Unit)? = null,
 ) {
     val p = P.c
     Row(
@@ -565,6 +567,9 @@ fun ListRow(
                 // The value goes on in the next line when both do not fit.
                 Txt("$sub ", size = 12, color = p.dim, maxLines = 1)
                 Txt(subValue.first, size = 12, color = subValue.second, maxLines = 1)
+            } else if (sub != null && near.isNotEmpty()) @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class) androidx.compose.foundation.layout.FlowRow(verticalArrangement = Arrangement.Center) {
+                Txt(sub, size = 12, color = subColor, maxLines = 1, modifier = Modifier.padding(end = 12.dp).align(Alignment.CenterVertically))
+                NearbyLine(near, Modifier.align(Alignment.CenterVertically))
             } else if (sub != null) Txt(sub, size = 12, color = subColor, maxLines = if (large) 6 else 3)
             if (below) Txt(value!!, size = 14, color = valueColor, modifier = Modifier.padding(top = 2.dp))
         }

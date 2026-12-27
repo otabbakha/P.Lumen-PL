@@ -64,9 +64,6 @@ internal data class Planned(
     fun withStations(found: List<Candidate>) =
         copy(plan = RoutePlanner.plan(plan.road, found, input), candidates = found, stations = Stations.LOADED, chosen = emptyMap())
 
-    /** Only the chosen networks were allowed and do not reach the destination: now the others help out. */
-    fun withOtherNetworks() = copy(input = input.copy(only = false)).withStations(candidates)
-
     /** [pick] for the stop [index]: the stops before it stay as they are shown, the rest is planned again. */
     fun withStop(index: Int, pick: Candidate): Planned {
         val chosen = plan.stops.take(index).mapIndexed { i, s -> i to s.at }.toMap() + (index to pick)
@@ -94,6 +91,19 @@ internal data class Planned(
         val own = plan.stops.takeWhile { it.at.charger.preferred }
         val rest = plan.stops.drop(own.size)
         return own.lastOrNull()?.at?.alongKm?.takeIf { rest.isNotEmpty() && rest.none { it.at.charger.preferred } }
+    }
+
+    /** The level on arrival at the stop [index]: less than planned when the car left the one before too early. Null when it would not get there. */
+    fun arriveSoc(index: Int, done: app.plumen.domain.StopsDone): Double? =
+        (plan.stops[index].arriveSoc - if (index > 0 && index - 1 in done.done && index == done.firstOpen(plan.stops.size)) done.short else 0.0).takeIf { it >= 0 || done.short <= 0 }
+
+    /** The charging stops as [app.plumen.domain.StopsDone] needs them. */
+    fun places() = plan.stops.map { app.plumen.domain.StopsDone.Place(it.at.charger.lat, it.at.charger.lon, it.at.alongKm, it.departSoc) }
+
+    /** The charging stops with the level to go on with. When the plan does not get to the destination, the last level is not enough. */
+    fun targets() = plan.stops.mapIndexed { i, s ->
+        val last = i == plan.stops.lastIndex
+        app.plumen.domain.ChargeTarget.PlannedStop(s.at.charger.lat, s.at.charger.lon, s.departSoc, last, enough = !last || plan.reachable)
     }
 
     /** Null while the stations are missing or when the destination is out of reach: never half a price. */

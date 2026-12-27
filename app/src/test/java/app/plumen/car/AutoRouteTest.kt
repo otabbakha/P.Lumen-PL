@@ -1,5 +1,6 @@
 package app.plumen.car
 
+import app.plumen.domain.StopsDone
 import app.plumen.route.Candidate
 import app.plumen.route.PlanInput
 import app.plumen.route.Road
@@ -48,6 +49,18 @@ class AutoRouteTest {
     @Test fun theStopOpenedLastIsOnTheWay() {
         assertEquals(0, at(0.0, planned(next = 1))!!.target)
         assertEquals(1, at(0.0, planned(next = 2))!!.target)
+    }
+
+    @Test fun aStopThatIsDoneIsBehindTheCar() {
+        val p = planned()
+        val early = StopsDone(p.at).with(0, short = 10.0)
+        val r = AutoRoute.of(p, null, null, early)!!
+        assertEquals(1, r.target)
+        assertEquals("left with less than planned", 12.0, r.nextSoc!!, 0.01)
+        assertNull("it would not get there", AutoRoute.of(p, null, null, early.copy(short = 30.0))!!.nextSoc)
+        assertEquals("the plan charges there again", 34.0, r.arriveSoc!!, 0.01)
+        assertEquals(24.0, AutoRoute.of(p, null, null, early.with(1, short = 10.0))!!.nextSoc!!, 0.01)
+        assertEquals("another route", 0, AutoRoute.of(p, null, null, early.copy(at = p.at - 1))!!.target)
     }
 
     @Test fun outOfReachHasNoLevelAtTheDestination() {

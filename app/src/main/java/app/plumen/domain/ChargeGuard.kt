@@ -38,6 +38,8 @@ object ChargeGuard {
         val wakeIdle: Boolean = true,
         /** The 12 V battery is weak ([VehicleStatus.low12v]): a car that is not charging is left asleep. */
         val low12v: Boolean = false,
+        /** Level at which the user is told that it is enough, see [ChargeTarget]: the car is asked again when it should be there. 0 = none, or told already. */
+        val target: Int = 0,
     )
 
     /** [delaySec]: next check. [alarmAt]: the check that must not be missed while the phone sleeps. [gaveUp]: the car stayed silent too long, only reading goes on. [spared]: a wake-up was due, but the 12 V battery is weak. */
@@ -102,9 +104,7 @@ object ChargeGuard {
         val limited = i.limit in 1..99 && !i.released && i.soc != null
         if (limited) {
             val soc = i.soc!!
-            val estimate = soc + (i.rate?.slow ?: 0.0) * (i.now - i.reportedAt) / HOUR
-            // Without an answer to the wake-up, the measured speed has to do (2 % margin).
-            val reached = soc >= i.limit || (estimate >= i.limit + 2 && silent && i.now - i.lastWake >= ANSWER)
+            val reached = soc >= i.limit || estimatedAt(i, i.limit)
             if (reached && i.stopTries < MAX_STOPS) {
                 val since = i.now - i.lastStop
                 if (i.lastStop > 0 && since < STOP_GAP) {
@@ -117,11 +117,19 @@ object ChargeGuard {
         }
         if (gaveUp) return Step(Act.NONE, 900, i.now + HOUR, gaveUp = true)
         val hourly = i.reportedAt + FRESH
-        val reach = if (limited && i.stopTries < MAX_STOPS) reachAt(i) else Long.MAX_VALUE
+        val reach = minOf(
+            if (limited && i.stopTries < MAX_STOPS) reachAt(i, i.limit) else Long.MAX_VALUE,
+            if (i.soc != null && i.target > i.soc) reachAt(i, i.target) else Long.MAX_VALUE,
+        )
         val due = max(min(reach, hourly), i.lastWake + wakeGap(i, silent))
         if (i.now >= due) return Step(Act.WAKE, ANSWER, i.now + WAKE_GAP_SILENT)
         return Step(Act.NONE, (due - i.now).coerceIn(30, 120), due)
     }
+
+    /** Without an answer to the wake-up, the measured speed has to do for [level] (2 % margin). */
+    fun estimatedAt(i: Input, level: Int): Boolean =
+        i.charging && i.soc != null && i.soc + (i.rate?.slow ?: 0.0) * (i.now - i.reportedAt) / HOUR >= level + 2 &&
+            i.lastWake > i.reportedAt && i.now - i.lastWake >= ANSWER
 
     /** The shortest time between two wake-ups: the longer the car has been silent, the longer. */
     private fun wakeGap(i: Input, silent: Boolean): Long {
@@ -149,10 +157,10 @@ object ChargeGuard {
     fun wakeHeld(now: Long, reportedAt: Long, lastWake: Long, heldSince: Long): Boolean =
         now - heldSince in 0 until HELD_WAKE_FOR && now - reportedAt >= FRESH && now - lastWake >= FRESH
 
-    /** When the limit is reached at the latest, by the faster speed. */
-    private fun reachAt(i: Input): Long {
+    /** When [level] is reached at the earliest, by the faster speed. */
+    private fun reachAt(i: Input, level: Int): Long {
         val perHour = i.rate?.fast ?: if (i.dc) FALLBACK_DC else FALLBACK_AC
-        return i.reportedAt + ((i.limit - i.soc!!).coerceAtLeast(0.0) / perHour * HOUR).toLong()
+        return i.reportedAt + ((level - i.soc!!).coerceAtLeast(0.0) / perHour * HOUR).toLong()
     }
 
     /**

@@ -457,8 +457,8 @@ fun measureCar(b: Bitmap, portX: Float, portY: Float, flap: List<Offset>? = null
  * softly to the ground in front of the wheel, runs forward with one loop and fades out well before the
  * screen edge (never into the level bar). While charging, light runs along the one cable path from
  * the far end through the loop into the plug and the gun's LED breathes: AC in green with short, slow
- * dashes and a Type 2 gun; DC in red with long, fast dashes, a slightly thicker cable and a CCS gun
- * (Type 2 on top, two thick DC pins below). Plugged in without charging, the LED glows steady gold.
+ * dashes and a Type 2 gun; DC in red with long, fast dashes, a slightly thicker cable and the
+ * same gun. Plugged in without charging, the LED glows steady gold.
  * With animations turned off in the system, the dashes stand still.
  */
 @Composable
@@ -593,16 +593,6 @@ private fun ChargeCable(g: CarGeometry, charging: Boolean, dc: Boolean, modifier
                     Offset(hl * .04f, -w * .49f), Size(hl * .6f, w * .12f),
                 )
                 drawLine(Color.Black.copy(alpha = 0.5f), Offset(hl * .2f, -w), Offset(hl * .2f, w), 0.8f * k) // seam between head and grip
-            }
-            if (dc) {
-                // CCS: below the Type 2 part the gun carries two thick DC pins, side by side
-                val pr = w * .17f
-                for (sy in listOf(-1f, 1f)) {
-                    val pc = Offset(hl * .02f, sy * w * .24f)
-                    drawCircle(Color(0xFF0B0C0E), pr, pc)
-                    drawCircle(androidx.compose.ui.graphics.Brush.radialGradient(listOf(Color(0xFFB9BEC6), Color(0xFF4A4F57)), pc, pr * .6f), pr * .55f, pc)
-                    drawCircle(Color.White.copy(alpha = 0.25f), pr, pc, style = Stroke(0.7f * k))
-                }
             }
             // LED light bar on the back of the gun: green (DC: red) and breathing while charging, gold (light: blue) and steady when only plugged in
             val on = if (charging && !still) led else 1f

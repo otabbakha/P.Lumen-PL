@@ -122,7 +122,11 @@ data class BackupUi(
     val busy: Boolean = false,
     val last: Long = 0,
     val auto: Boolean = false,
-    val folderName: String? = null,
+    /** Where the automatic backups go; null when a folder has to be chosen first. */
+    val place: String? = null,
+    val keep: Int = app.plumen.data.AutoBackups.ALL,
+    /** When the automatic backup failed; 0 when the last one worked. */
+    val failedAt: Long = 0,
     /** A picked backup file waiting for "replace" or "merge". */
     val pending: Pair<android.net.Uri, app.plumen.data.BackupInfo>? = null,
 )
@@ -491,7 +495,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val backup get() = plumen.backup
     private val _backup = MutableStateFlow(BackupUi())
     val backupUi = _backup.asStateFlow()
-    fun loadBackupUi() { _backup.value = _backup.value.copy(last = backup.last, auto = backup.auto, folderName = backup.folderName) }
+    fun loadBackupUi() { _backup.value = _backup.value.copy(last = backup.last, auto = backup.auto, place = backup.place, keep = backup.made.keep, failedAt = backup.made.failedAt) }
+    val backupsChanged get() = backup.changed
 
     fun backupTo(uri: android.net.Uri) = viewModelScope.launch {
         _backup.value = _backup.value.copy(busy = true)
@@ -530,14 +535,18 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
         }
         backup.folder = uri.toString(); backup.folderName = name
-        setBackupAuto(true)
+        // At once, so a wrong folder shows now and not in a week.
+        setBackupAuto(true, again = true)
     }
 
-    fun setBackupAuto(on: Boolean) {
-        backup.auto = on && backup.folder != null
-        Scheduler.scheduleBackup(plumen, backup.auto)
+    /** [delayMin]: the first backup waits so long. */
+    fun setBackupAuto(on: Boolean, again: Boolean = false, delayMin: Long = 0) {
+        backup.auto = on && !backup.needsFolder
+        Scheduler.scheduleBackup(plumen, backup.auto, again, delayMin)
         loadBackupUi()
     }
+
+    fun keepBackups(n: Int) { backup.keep(n); loadBackupUi() }
 
     private val _tripFile = MutableStateFlow<FileUi?>(null)
     val tripFile = _tripFile.asStateFlow()
@@ -1188,6 +1197,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun keepClimateOn(key: String) = viewModelScope.launch(Dispatchers.IO) {
         repo.keepClimateOn(key)
         say(R.string.climate_hint_kept)
+    }
+
+    fun closePriceAsk(a: app.plumen.domain.PriceAsk) = viewModelScope.launch(Dispatchers.IO) { repo.putAwayPriceAsk(a.startTs) }
+
+    fun answerPrice(a: app.plumen.domain.PriceAsk, price: Double) = viewModelScope.launch(Dispatchers.IO) {
+        if (repo.answerPrice(a.startTs, price)) _toast.value = Toast(R.string.price_saved, app.plumen.ui.Fmt.shortPrice(price) + "/kWh", good = true)
     }
 
     fun refreshWeather() = viewModelScope.launch(Dispatchers.IO) { runCatching { repo.refreshWeather(force = true) } }
