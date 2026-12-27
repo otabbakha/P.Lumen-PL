@@ -609,6 +609,7 @@
     <string name="report_send">Per E-Mail senden</string>
     <string name="report_failed">Der Bericht konnte nicht erstellt werden. Bitte versuche es erneut.</string>
     <string name="report_mail_note">Deine Mail-App öffnet sich fertig ausgefüllt, du tippst dort nur noch auf Senden. Der Entwickler sieht deine E-Mail-Adresse und kann dir antworten.</string>
+    <string name="report_mail_missing">Fehlt die Datei in der Mail, tippe hier auf „ZIP herunterladen“ und hänge sie selbst an.</string>
     <string name="report_no_app">Keine Mail-App gefunden</string>
     <string name="report_no_app_text">Lade den Bericht als ZIP herunter und sende ihn aus einem beliebigen Mail-Programm an diese Adresse:</string>
     <string name="report_copy">Kurzfassung kopieren</string>

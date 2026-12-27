@@ -81,6 +81,8 @@ internal fun ReportSheet(vm: MainViewModel, onDismiss: () -> Unit) {
     var attach by rememberSaveable { mutableStateOf(true) }
     var show by remember { mutableStateOf(false) }
     var noApp by rememberSaveable { mutableStateOf(false) }
+    // The mail app was opened with the report; still known after coming back from there.
+    var sent by rememberSaveable { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
     var copied by remember { mutableStateOf(false) }
@@ -98,7 +100,7 @@ internal fun ReportSheet(vm: MainViewModel, onDismiss: () -> Unit) {
         Field(words, { words = it }, stringResource(R.string.report_example), singleLine = false, minLines = 4, hint = true)
         Spacer(Modifier.height(8.dp))
         Row(
-            Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(attach, role = Role.Checkbox) { attach = it }.padding(horizontal = 4.dp),
+            Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(attach, role = Role.Checkbox) { attach = it; if (!it) sent = false }.padding(horizontal = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Tick(attach)
@@ -122,6 +124,7 @@ internal fun ReportSheet(vm: MainViewModel, onDismiss: () -> Unit) {
                         FileProvider.getUriForFile(ctx, ctx.packageName + ".files", f)
                     }
                     ReportMail.open(ctx, words, uri)
+                    sent = uri != null
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: ActivityNotFoundException) {
@@ -163,6 +166,8 @@ internal fun ReportSheet(vm: MainViewModel, onDismiss: () -> Unit) {
         }
         if (failed) ResultLine(false, stringResource(R.string.report_failed))
         SaveResult(save)
+        // Some mail apps leave the file out without a word.
+        if (sent) SheetNote(stringResource(R.string.report_mail_missing), P.c.muted)
         SheetNote(stringResource(R.string.report_without))
         SheetNote(stringResource(R.string.report_mail_note))
     }

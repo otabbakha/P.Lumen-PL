@@ -609,6 +609,7 @@
     <string name="report_send">Enviar por e-mail</string>
     <string name="report_failed">Não foi possível criar o relatório. Tenta de novo.</string>
     <string name="report_mail_note">A tua app de e-mail abre com tudo preenchido, só tens de tocar em Enviar. O programador vê o teu endereço de e-mail e pode responder-te.</string>
+    <string name="report_mail_missing">Se o ficheiro faltar no e-mail, toca aqui em «Transferir ZIP» e anexa-o manualmente.</string>
     <string name="report_no_app">Nenhuma app de e-mail encontrada</string>
     <string name="report_no_app_text">Transfere o relatório como ZIP e envia-o, a partir de qualquer programa de e-mail, para este endereço:</string>
     <string name="report_copy">Copiar resumo</string>

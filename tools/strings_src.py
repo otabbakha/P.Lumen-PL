@@ -620,6 +620,7 @@ S = {
 "report_send": ('Send by e-mail', 'Per E-Mail senden'),
 "report_failed": ("The report couldn't be created. Please try again.", 'Der Bericht konnte nicht erstellt werden. Bitte versuche es erneut.'),
 "report_mail_note": ('Your mail app opens with everything filled in, you only tap Send there. The developer sees your e-mail address and can answer you.', 'Deine Mail-App öffnet sich fertig ausgefüllt, du tippst dort nur noch auf Senden. Der Entwickler sieht deine E-Mail-Adresse und kann dir antworten.'),
+"report_mail_missing": ('If the file is missing in the mail, tap "Download ZIP" here and attach it yourself.', 'Fehlt die Datei in der Mail, tippe hier auf „ZIP herunterladen“ und hänge sie selbst an.'),
 "report_no_app": ('No mail app found', 'Keine Mail-App gefunden'),
 "report_no_app_text": ('Download the report as a ZIP and send it from any mail program to this address:', 'Lade den Bericht als ZIP herunter und sende ihn aus einem beliebigen Mail-Programm an diese Adresse:'),
 "report_copy": ('Copy summary', 'Kurzfassung kopieren'),
