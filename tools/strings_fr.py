@@ -730,7 +730,7 @@ FR = {
 'route_first_sub': "P.Lumen cherche d'abord ces réseaux. Elle en utilise d'autres quand le trajet serait sinon nettement plus long ou impossible.",
 'route_only_sub': "P.Lumen prévoit des arrêts uniquement sur ces réseaux.",
 'route_only_none': 'Choisissez au moins un réseau.',
-'route_unreachable_only': "Vos réseaux n'ont aucune borne rapide à portée sur une partie du trajet. Choisissez plus de réseaux ou baissez la réserve.",
+'route_unreachable_only': "Avec vos réseaux, vous parcourez environ %1$s sur %2$s. Ensuite, ils n'ont plus de borne rapide à portée. Choisissez plus de réseaux ou autorisez-en d'autres.",
 'route_allow_others': "Autoriser d'autres réseaux",
 'route_note_only': 'La disponibilité et les prix des bornes ne sont pas en temps réel. Seuls les réseaux choisis sont utilisés. P.Lumen ne fait pas de guidage.',
 'route_no_stop': 'Aucun arrêt recharge nécessaire.',
