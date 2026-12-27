@@ -33,7 +33,7 @@ class MainActivity : AppCompatActivity() {
         // Lock requests (commands with the app lock on) show the system unlock dialog.
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
-                AppLock.requests.collect { r -> AppLock.prompt(this@MainActivity, getString(r.title), getString(R.string.lock_sub), r.onOk) }
+                AppLock.serve { r -> AppLock.prompt(this@MainActivity, getString(r.title), getString(R.string.lock_sub), r.onOk) }
             }
         }
         // Refresh once when the app is really started; switching apps does not refresh (pull down for that).
