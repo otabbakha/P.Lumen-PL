@@ -23,6 +23,8 @@ import androidx.compose.ui.text.TextLayoutResult
 import app.plumen.data.ThemeMode
 import app.plumen.db.Trip
 import app.plumen.db.Charge
+import app.plumen.R
+import app.plumen.domain.ChargeSections
 import app.plumen.domain.Stats
 import app.plumen.ui.*
 import app.plumen.route.Candidate
@@ -109,7 +111,7 @@ class TmpShotTest {
             } }
         }
         fun at(m: Int) = 1_800_000_000L + m * 60
-        val dc = app.plumen.domain.ChargeSections.course(listOf(0 to 12, 4 to 22, 8 to 34, 13 to 47, 18 to 58, 24 to 69, 33 to 80).map { at(it.first) to it.second.toDouble() }, emptyMap(), at(0), at(33), 31.8, true)
+        val dc = ChargeSections.course(listOf(0 to 12, 4 to 22, 8 to 34, 13 to 47, 18 to 58, 24 to 69, 33 to 80).map { at(it.first) to it.second.toDouble() }, emptyMap(), at(0), at(33), 31.8, true)
         for ((lang, scale, w) in listOf(Triple("en", 1f, 360), Triple("de", 1f, 360), Triple("fr", 1f, 360), Triple("pt", 1f, 360), Triple("de", 1.5f, 360), Triple("en", 1f, 320))) {
             RuntimeEnvironment.setQualifiers("$lang-w${w}dp-h420dp-xhdpi"); java.util.Locale.setDefault(java.util.Locale(lang)); RuntimeEnvironment.setFontScale(scale)
             for ((n, c) in listOf("a" to -1, "b" to 2, "c" to 0, "d" to 5)) page(lang, scale, "touch" + (scale * 10).toInt() + "w" + w + n, true, c, if (n == "c") ThemeMode.LIGHT else ThemeMode.DARK) { Box(Modifier.padding(12.dp)) { ChargeBar(dc, false, null) } }
@@ -126,7 +128,7 @@ class TmpShotTest {
         for (lang in listOf("en", "de")) for (mode in listOf(ThemeMode.LIGHT, ThemeMode.DARK)) for (card in listOf(true, false)) {
             RuntimeEnvironment.setQualifiers("$lang-w390dp-h844dp-xhdpi"); java.util.Locale.setDefault(java.util.Locale(lang)); tmpCard = card
             page(lang, 1f, "price" + (if (card) "card" else "saved") + (if (mode == ThemeMode.LIGHT) "hell" else "dunkel"), true, -1, mode) {
-                if (!card) androidx.compose.runtime.LaunchedEffect(Unit) { vm.say(app.plumen.R.string.tmp_saved, Fmt.price(0.39)) }
+                if (!card) androidx.compose.runtime.LaunchedEffect(Unit) { vm.say(R.string.tmp_saved, Fmt.price(0.39)) }
                 PLumenRoot(vm)
             }
         }
