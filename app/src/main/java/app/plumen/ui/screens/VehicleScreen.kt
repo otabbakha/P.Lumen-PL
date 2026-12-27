@@ -65,6 +65,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import app.plumen.R
 import app.plumen.api.LoginState
 import app.plumen.domain.Powertrain
@@ -126,6 +127,14 @@ fun VehicleScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.
     val activeAlerts = alerts.count { it.active }
     val trips by vm.comparableTrips.collectAsStateWithLifecycle()
     val weather by vm.weather.collectAsStateWithLifecycle()
+    val here by vm.repo.weatherHere.collectAsStateWithLifecycle()
+    // The phone's place is only read while this page is seen, and again after some minutes: the weather may be another one by then.
+    val life = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    androidx.compose.runtime.LaunchedEffect(life, active, settings.weatherOn, settings.weatherHere) {
+        if (active) life.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) {
+            do { runCatching { vm.repo.refreshHere() }; kotlinx.coroutines.delay(HERE_EVERY_MS) } while (settings.weatherHere)
+        }
+    }
     var sheet by remember { mutableStateOf<VSheet?>(null) }
     val openReq by vm.openRequest.collectAsStateWithLifecycle()
     androidx.compose.runtime.LaunchedEffect(openReq) {
@@ -159,8 +168,9 @@ fun VehicleScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.
         val badge = health?.takeIf { s != null && electric }
         val weatherLine: @Composable () -> Unit = {
             if (settings.weatherOn) {
-                // Weather of the chosen town (not the car).
-                val w = weather?.takeIf { settings.weatherPlace.isNotEmpty() }
+                // Weather where the phone is, otherwise of the chosen town (not the car).
+                val mine = settings.weatherHere && !here.failed
+                val w = if (mine) here.weather else weather?.takeIf { settings.weatherPlace.isNotEmpty() }
                 Row(
                     Modifier.clip(RoundedCornerShape(10.dp)).clickable { sheet = VSheet.WEATHER }.padding(horizontal = 4.dp, vertical = 2.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -168,7 +178,7 @@ fun VehicleScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.
                     if (w != null) WeatherGlyph(w.code, w.day, size = 28.dp, description = stringResource(R.string.weather))
                     else Icon(Ic.cloud, stringResource(R.string.weather), tint = p.muted, modifier = Modifier.size(20.dp))
                     Spacer(Modifier.width(6.dp))
-                    val place = settings.weatherPlace.ifEmpty { stringResource(R.string.weather_choose_place) }
+                    val place = if (mine) stringResource(R.string.weather_here) else settings.weatherPlace.ifEmpty { stringResource(R.string.weather_choose_place) }
                     Txt(listOfNotNull(w?.let { WeatherClient.format(it.tempC, settings.fahrenheit) }, place).joinToString(" · "), size = 13, color = p.muted, maxLines = 1, modifier = Modifier.widthIn(max = 150.dp))
                 }
             }
@@ -849,16 +859,61 @@ fun WeatherSettings(vm: MainViewModel, settings: app.plumen.data.AppSettings) {
     Txt(stringResource(R.string.weather_hint), size = 12, color = p.dim)
 }
 
-/** Searches the place the weather is shown for; [onChosen] once one is taken. */
+/** One of the two places in the sheet, [on] the chosen one. */
+@Composable
+private fun PlaceRow(name: String, sub: String?, on: Boolean, onClick: () -> Unit) {
+    val p = P.c
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(onClick = onClick).padding(vertical = 4.dp).heightIn(min = 44.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(Ic.pin, null, tint = if (on) p.active else p.muted, modifier = Modifier.size(20.dp))
+        Spacer(Modifier.width(14.dp))
+        Column(Modifier.weight(1f)) {
+            Txt(name, size = 15)
+            if (sub != null) Txt(sub, size = 12, color = p.dim)
+        }
+        if (on) { Spacer(Modifier.width(8.dp)); Txt(stringResource(R.string.selected), size = 13, color = p.active, weight = FontWeight.SemiBold) }
+    }
+}
+
+private const val HERE_EVERY_MS = 5 * 60_000L
+
+/** Asks Android for the approximate location; [onAllowed] when P.Lumen may read it. Where Android no longer asks, its page for P.Lumen opens. */
+@Composable
+private fun rememberAskPlace(onAllowed: () -> Unit): () -> Unit {
+    val ctx = LocalContext.current
+    var askedAt by remember { mutableStateOf(0L) }
+    val ask = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { yes ->
+        // Nobody answers this fast: Android has not asked.
+        if (yes) onAllowed()
+        else if (android.os.SystemClock.elapsedRealtime() - askedAt < 400) runCatching {
+            ctx.startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", ctx.packageName, null)))
+        }
+    }
+    return {
+        if (app.plumen.weather.PhonePlace.allowed(ctx)) onAllowed()
+        else { askedAt = android.os.SystemClock.elapsedRealtime(); ask.launch(android.Manifest.permission.ACCESS_COARSE_LOCATION) }
+    }
+}
+
+/** The place the weather is shown for: the phone's own, the chosen one, or another by searching; [onChosen] once one is taken. */
 @Composable
 internal fun WeatherPlace(vm: MainViewModel, settings: app.plumen.data.AppSettings, onChosen: () -> Unit = {}) {
-    val p = P.c
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     var query by remember { mutableStateOf("") }
     var results by remember { mutableStateOf<List<app.plumen.weather.Place>>(emptyList()) }
     var searching by remember { mutableStateOf(false) }
-    Txt(listOf(stringResource(R.string.weather_place), settings.weatherPlace).filter { it.isNotEmpty() }.joinToString(" · "), size = 13, color = p.muted)
-    Spacer(Modifier.height(4.dp))
+    val here = rememberAskPlace { vm.update { it.copy(weatherHere = true) }; onChosen() }
+    SheetCard {
+        row { PlaceRow(stringResource(R.string.weather_here), stringResource(R.string.weather_here_sub), settings.weatherHere, here) }
+        if (settings.weatherPlace.isNotEmpty()) row {
+            PlaceRow(settings.weatherPlace, if (settings.weatherHere) stringResource(R.string.weather_place_also) else null, !settings.weatherHere) {
+                vm.update { it.copy(weatherHere = false) }; onChosen()
+            }
+        }
+    }
+    Spacer(Modifier.height(14.dp))
     app.plumen.ui.Field(query, { query = it }, stringResource(R.string.weather_search))
     Spacer(Modifier.height(8.dp))
     PButton(stringResource(R.string.search), Modifier.fillMaxWidth(), busy = searching, enabled = query.isNotBlank()) {
@@ -870,7 +925,7 @@ internal fun WeatherPlace(vm: MainViewModel, settings: app.plumen.data.AppSettin
             results.forEach { pl ->
                 row {
                     ListRow(Ic.pin, pl.name, sub = pl.detail, chevron = false) {
-                        vm.update { it.copy(weatherPlace = pl.name, weatherLat = pl.lat, weatherLon = pl.lon, weatherFixed = true) }
+                        vm.update { it.copy(weatherPlace = pl.name, weatherLat = pl.lat, weatherLon = pl.lon, weatherFixed = true, weatherHere = false) }
                         results = emptyList(); query = ""; vm.refreshWeather(); onChosen()
                     }
                 }

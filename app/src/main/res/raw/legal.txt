@@ -37,7 +37,7 @@ Services the app contacts:
 - Google: only when you confirm opening a shared short link (maps.app.goo.gl): the link and your IP address.
 + The navigation app you chose in Settings (only when you open a place or a route in it): the place, or with OsmAnd and Google Maps your charging stops and the destination. P.Lumen asks each time before stops go to Google Maps. What the app does with them is up to that app.
 - Peugeot image server: the picture request for your car's model and colour.
-- Open-Meteo (weather, only when turned on): the place you search for, and the position of the place you chose, rounded to about 1 km.
+- Open-Meteo (weather, only when turned on): the place you search for, and the position of the place you chose. Only when you picked "My location" and allowed it, also the approximate location of your phone, read while the vehicle page is open and never stored. Both positions are rounded to about 1 km.
 + Open-Meteo in the route planner (only when you turned on "Include height and weather"): for each route you plan, up to 100 points along it, rounded to about 100 m, for the height, and up to 20 points, rounded to about 1 km, for the forecast, and your IP address. Points within 1 km of the start and destination are left out. By its own account Open-Meteo may keep them in log files for up to 90 days.
 - aWATTar (only with dynamic pricing): no personal data, only the price request.
 + GitHub, on raw.githubusercontent.com (charging stations, made from OpenStreetMap data): which countries your car is in or your planned route goes through, by the files that are downloaded, and your IP address; not your car's position. The stations are kept on your phone and renewed at most once a week.

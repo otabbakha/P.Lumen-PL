@@ -48,7 +48,7 @@ The whole app is open source. Everything you need to read, check or build it you
 - Climate schedules and delayed charging with a simple time picker
 - Location on an OpenStreetMap map, service reminder, 12 V battery and alerts
 - Battery health at the top of the vehicle page, as your car reports it (not every car does). Some cars base it on the battery's internal resistance, so it can differ from the capacity that is left. A tap shows it large, with a very rough comparison with other electric cars of the same age.
-- Weather for a place you choose, and the outside temperature your car reports
+- Weather for a place you choose or, if you allow it, at your approximate location, and the outside temperature your car reports
 - Your own pictures for parked, charging and driving (*Settings → Vehicle*). While driving, the wheels turn and soft smoke flows over the car.
 
 <p align="center">

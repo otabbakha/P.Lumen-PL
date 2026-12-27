@@ -1322,7 +1322,7 @@ private fun DisplayPage(vm: MainViewModel) {
             ToggleRow(stringResource(R.string.weather_show), checked = s.weatherOn, inset = 0.dp) { v -> vm.update { it.copy(weatherOn = v) }; vm.refreshWeather() }
             if (s.weatherOn) {
                 Divider()
-                ListRow(null, stringResource(R.string.weather_place), sub = s.weatherPlace.ifEmpty { stringResource(R.string.weather_choose_place) }) { place = true }
+                ListRow(null, stringResource(R.string.weather_place), sub = if (s.weatherHere) stringResource(R.string.weather_here) else s.weatherPlace.ifEmpty { stringResource(R.string.weather_choose_place) }) { place = true }
             }
             Divider()
             // Also without the weather on the vehicle page: the climate hint and the route planner show it.

@@ -125,6 +125,8 @@ data class AppSettings(
     val weatherPlace: String = "",
     val weatherLat: Double = 0.0,
     val weatherLon: Double = 0.0,
+    /** The vehicle page shows the weather where the phone is; the place above stays for everything about the car. */
+    val weatherHere: Boolean = false,
     val fahrenheit: Boolean = false,
     /** Units shown; saved are always km, and prices as typed. */
     val distanceUnit: DistanceUnit = DistanceUnit.KM,
@@ -271,6 +273,7 @@ class Settings(context: Context) {
             weatherFixed = prefs.getBoolean("weather_fixed", d.weatherFixed),
             weatherPlace = prefs.getString("weather_place", d.weatherPlace)!!,
             weatherLat = prefs.getFloat("weather_lat", d.weatherLat.toFloat()).toDouble(),
+            weatherHere = prefs.getBoolean("weather_here", d.weatherHere),
             weatherLon = prefs.getFloat("weather_lon", d.weatherLon.toFloat()).toDouble(),
             fahrenheit = prefs.getBoolean("fahrenheit", d.fahrenheit),
             distanceUnit = enumOr(prefs.getString("distance_unit", null), d.distanceUnit),
@@ -359,6 +362,7 @@ class Settings(context: Context) {
             .putBoolean("weather_fixed", s.weatherFixed)
             .putString("weather_place", s.weatherPlace)
             .putFloat("weather_lat", s.weatherLat.toFloat())
+            .putBoolean("weather_here", s.weatherHere)
             .putFloat("weather_lon", s.weatherLon.toFloat())
             .putBoolean("fahrenheit", s.fahrenheit)
             .putString("distance_unit", s.distanceUnit.name)

@@ -355,7 +355,10 @@
     <string name="weather_search">Ville ou code postal</string>
     <string name="search">Rechercher</string>
     <string name="weather_unit">Unité</string>
-    <string name="weather_hint">Météo fournie par Open-Meteo, qui reçoit le lieu recherché et la position du lieu choisi, arrondie à environ 1 km.</string>
+    <string name="weather_hint">Météo fournie par Open-Meteo, qui reçoit le lieu recherché et la position du lieu choisi ou votre position approximative, arrondie à environ 1 km.</string>
+    <string name="weather_here">Ma position</string>
+    <string name="weather_here_sub">Approximative, seulement quand P.Lumen est ouverte</string>
+    <string name="weather_place_also">Pour l\'alerte gel et en remplacement</string>
     <string name="row_battery_health">État de la batterie (SOH)</string>
     <string name="action_locked">Verrouillée</string>
     <string name="action_unlocked">Déverrouillée</string>
@@ -801,6 +804,7 @@
     <string name="route_air_uphill">montée</string>
     <string name="route_air_downhill">descente</string>
     <string name="route_air_temp">%1$s en route</string>
+    <string name="terms_update_here">Nouveau pour la météo, seulement si vous l\'activez : la position approximative de votre téléphone est envoyée à Open-Meteo, arrondie à environ 1 km. P.Lumen ne l\'enregistre pas.</string>
     <string name="terms_update_route">Nouveau dans le planificateur, seulement si vous l\'activez : des points de votre itinéraire sont envoyés à Open-Meteo pour le relief et la météo. Votre départ et votre destination exacts n\'en font pas partie.</string>
     <string name="route_replan_note">Si vous choisissez une autre borne, la suite de l\'itinéraire est recalculée.</string>
     <string name="near_toilets">Toilettes</string>

@@ -472,6 +472,25 @@ class Repository(
         }
     }
 
+    /** The weather at the phone, and apart from [weather]: the frost warning and the climate hint are about the car. Never stored. */
+    data class Here(val weather: WeatherNow?, val failed: Boolean)
+
+    private val _here = MutableStateFlow(Here(null, false))
+    val weatherHere: StateFlow<Here> = _here.asStateFlow()
+
+    /** Only called while the vehicle page is open. Without a place or an answer the page shows the chosen town. */
+    suspend fun refreshHere() {
+        val st = settings.value
+        if (!st.weatherOn || !st.weatherHere) { _here.value = Here(null, false); return }
+        val now = nowSec()
+        val old = _here.value.weather
+        val at = app.plumen.weather.PhonePlace.find(ctx) ?: run { _here.value = Here(null, true); return }
+        if (old != null && old.holdsAt(at.first, at.second, now)) return
+        val new = runCatching { weatherClient.current(at.first, at.second) }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }.getOrNull()
+            ?: old?.takeIf { now - it.fetchedAt < WeatherNow.OLD_SEC }
+        _here.value = Here(new, new == null)
+    }
+
     suspend fun searchPlaces(query: String, language: String) = weatherClient.search(query, language)
 
     private val _loaded = MutableStateFlow(false)
