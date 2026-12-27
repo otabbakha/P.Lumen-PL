@@ -39,7 +39,7 @@ class TmpShotTest {
                 y += 6
             }
             all += "RES|$name|rows end at ${y.toInt() - 6}, buttons begin at 323"
-            g.drawBitmap(CarPicture(c).get(PictureOf(dark, 62.0, 90, false, route)).copy(Bitmap.Config.ARGB_8888, true).also { b -> speed?.let { v -> Paint(Paint.ANTI_ALIAS_FLAG).run { textSize = 86f; color = if (dark) -1 else 0xFF16181C.toInt(); val w = measureText(v); all += "RES|$name|speed ${w.toInt()} of 720"; android.graphics.Canvas(b).drawText(v, (720 - w) / 2, if (high) 125f else 755f, this) } } }, null, RectF(576f, 92f, 776f, 312f), Paint(Paint.FILTER_BITMAP_FLAG))
+            g.drawBitmap(CarPicture(c).get(PictureOf(dark, 62.0, 90, false, route)).copy(Bitmap.Config.ARGB_8888, true).also { b -> speed?.let { v -> Paint(Paint.ANTI_ALIAS_FLAG).run { textSize = 86f; color = if (dark) 0xFFB5BAC1.toInt() else 0xFF5C626B.toInt(); val w = measureText(v); all += "RES|$name|speed ${w.toInt()} of 720"; android.graphics.Canvas(b).drawText(v, (720 - w) / 2, if (high) 125f else 755f, this) } } }, null, RectF(576f, 92f, 776f, 312f), Paint(Paint.FILTER_BITMAP_FLAG))
             // The place of the two buttons.
             val q = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = if (dark) 0xFF55585E.toInt() else 0xFFCFD3D8.toInt() }; g.drawRoundRect(24f, 323f, 394f, 387f, 32f, 32f, q); q.color = 0xFFF0C04A.toInt(); g.drawRoundRect(406f, 323f, 776f, 387f, 32f, 32f, q)
             shot(name, bm)
@@ -66,9 +66,9 @@ class TmpShotTest {
                 val a = CarText.lines(c, listOf(listOf(r1), listOf(t1, t2)))
                 if (false) rows(c, dark, "A_${k.n}_${lang}_$m", listOf(names[0] to a[0], names[1] to listOf(third(c, a[1][0], k.speed), a[1][1])))
                 val o = listOf(names[0] to a[0], names[1] to a[1]); val v = "Ø " + k.speed
-                rows(c, dark, "D_${k.n}_${lang}_$m", o, v)
-                rows(c, dark, "E_${k.n}_${lang}_$m", o, v, high = true)
-                if (k.n == "normal") rows(c, dark, "D_route_${lang}_$m", o, v, route = AutoRoute(List(2) { AutoStop("S", 1.0, 1.0, if (it == 0) 27.0 else 64.0, 38.0, 80.0, 20) }, "D", 1.0, 9.0, 100.0, 34.0, 0, 3.0))
+                rows(c, dark, "D1_${k.n}_${lang}_$m", o, v)
+                rows(c, dark, "D2_${k.n}_${lang}_$m", o, v, high = true)
+                if (k.n == "normal") rows(c, dark, "D1_route_${lang}_$m", o, v, route = AutoRoute(List(2) { AutoStop("S", 1.0, 1.0, if (it == 0) 27.0 else 64.0, 38.0, 80.0, 20) }, "D", 1.0, 9.0, 100.0, 34.0, 0, 3.0))
             } } catch (e: Throwable) { all += "ERR|" + e.stackTraceToString().take(1500).replace("\n", " ~ ") }
         }
         try {
