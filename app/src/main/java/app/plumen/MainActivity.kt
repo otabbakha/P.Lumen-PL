@@ -12,7 +12,6 @@ import androidx.core.os.LocaleListCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.plumen.data.Language
 import app.plumen.quick.QuickCommand
-import app.plumen.remote.Command
 import app.plumen.ui.AppLock
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
@@ -29,7 +28,7 @@ class MainActivity : AppCompatActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         handleRedirect(intent)
-        handleQuick(intent)
+        handleQuick()
         handleShare(intent)
         // Lock requests (commands with the app lock on) show the system unlock dialog.
         lifecycleScope.launch {
@@ -48,7 +47,7 @@ class MainActivity : AppCompatActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         handleRedirect(intent)
-        handleQuick(intent)
+        handleQuick()
         handleShare(intent)
     }
 
@@ -62,16 +61,10 @@ class MainActivity : AppCompatActivity() {
     }
 
     /** Shortcuts, widgets, tiles and notification buttons open the app with a command or a place to show. */
-    private fun handleQuick(intent: Intent?) {
-        val i = intent ?: return
-        i.getStringExtra(QuickCommand.EXTRA)?.let { n ->
-            Command.entries.firstOrNull { it.name == n }?.let { vm.send(it) }
-            i.removeExtra(QuickCommand.EXTRA)
-        }
-        i.getStringExtra(QuickCommand.EXTRA_TAB)?.let { t ->
-            vm.requestOpen(t)
-            i.removeExtra(QuickCommand.EXTRA_TAB)
-        }
+    private fun handleQuick() {
+        val r = QuickCommand.take() ?: return
+        r.command?.let { vm.send(it) }
+        r.tab?.let { vm.requestOpen(it) }
     }
 
 
@@ -92,7 +85,7 @@ class MainActivity : AppCompatActivity() {
     private fun handleRedirect(intent: Intent?) {
         val data = intent?.data ?: return
         if (data.host == "oauth2redirect" && data.getQueryParameter("code") != null) {
-            vm.connect(data.toString())
+            vm.signInCame(data.toString())
             setIntent(Intent(this, MainActivity::class.java))
         }
     }
