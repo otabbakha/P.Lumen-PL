@@ -187,7 +187,7 @@ FR = {
 'road_calculated': 'Itinéraire calculé',
 'road_none': 'Aucun itinéraire routier trouvé · ligne droite',
 'road_nothing': 'Aucun itinéraire à afficher pour ce trajet',
-'road_legend': 'aucun itinéraire trouvé',
+'road_legend': 'trajet inconnu',
 'outside': 'Extérieur',
 'data_source': 'Source',
 'source_log': 'Autre carnet de trajets',

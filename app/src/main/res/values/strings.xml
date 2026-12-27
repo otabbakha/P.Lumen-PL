@@ -194,7 +194,7 @@
     <string name="road_calculated">Calculated route</string>
     <string name="road_none">No road route found · straight line</string>
     <string name="road_nothing">No route to show for this trip</string>
-    <string name="road_legend">no route found</string>
+    <string name="road_legend">way not known</string>
     <string name="outside">Outside</string>
     <string name="data_source">Source</string>
     <string name="source_log">Another trip log</string>

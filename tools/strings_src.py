@@ -196,7 +196,7 @@ S = {
 "road_calculated": ("Calculated route", "Berechnete Route"),
 "road_none": ("No road route found · straight line", "Keine Straßenroute gefunden · gerade Linie"),
 "road_nothing": ("No route to show for this trip", "Für diese Fahrt gibt es keine Route"),
-"road_legend": ("no route found", "keine Route gefunden"),
+"road_legend": ("way not known", "Weg nicht bekannt"),
 "outside": ("Outside", "Außen"),
 "data_source": ("Source", "Quelle"),
 "source_log": ("Another trip log", "Andere Fahrtenliste"),

@@ -193,7 +193,7 @@
     <string name="road_calculated">Percurso calculado</string>
     <string name="road_none">Nenhum percurso por estrada encontrado · linha reta</string>
     <string name="road_nothing">Sem percurso para mostrar nesta viagem</string>
-    <string name="road_legend">nenhum percurso encontrado</string>
+    <string name="road_legend">percurso desconhecido</string>
     <string name="outside">Exterior</string>
     <string name="data_source">Origem</string>
     <string name="source_log">Outro registo de viagens</string>

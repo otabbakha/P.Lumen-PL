@@ -718,7 +718,7 @@ class Repository(
             Live.after(ctx, this, before, new, now)
             if (statusOnly) { logDone(null); return@withLock new }
             if (force || now - (kv("maint_at:$vehicleId")?.toLongOrNull() ?: 0) > 6 * 3600) part(LogText.MAINTENANCE) { refreshMaintenance(now) }
-            if (force || now - (kv("alerts_at:$vehicleId")?.toLongOrNull() ?: 0) > 600) { part(LogText.ALERTS) { refreshAlerts(now) }; loadAlertsUnread() }
+            if (force || now - (kv("alerts_at:$vehicleId")?.toLongOrNull() ?: 0) > 600) if (alertsDue(now)) { part(LogText.ALERTS) { refreshAlerts(now) }; loadAlertsUnread() }
             val parkAt = kv("park_at:$vehicleId")?.toLongOrNull() ?: 0
             val lastImport = kv("import_at:$vehicleId")?.toLongOrNull() ?: 0
             var trips: ImportResult? = null
@@ -728,6 +728,7 @@ class Repository(
             if (withTrips && !wait && (parkAt > lastImport || TripImporter.importDue(now, lastImport,
                     kv("import_recheck:$vehicleId")?.toLongOrNull(), new.odometerKm, new.odometerAt, lastEnd()))) runCatching { trips = importTrips() }
             runCatching { estimateTrips(now) }
+            runCatching { fillTemperatures(now) }
             runCatching { fitCharges(now) }
             logDone(trips)
             new
@@ -807,8 +808,8 @@ class Repository(
     /** One of the smaller requests; the rest of the fetch goes on without it. */
     private suspend fun part(what: LogText, block: suspend () -> Unit) {
         val key = "part_failed:${what.name}:$vehicleId"
-        // Alerts that could be read before would come late: only a car that never had any can wait.
-        if (!due(what) && (what != LogText.ALERTS || kv("alerts_read:$vehicleId") == null)) return
+        // When alerts are asked for again is up to [alertsDue].
+        if (what != LogText.ALERTS && !due(what)) return
         try {
             block()
             if (!kv(key).isNullOrEmpty()) putKv(key, "")
@@ -916,9 +917,15 @@ class Repository(
 
     /** Keeps the battery level of each reading (only on the phone, 14 days) for [estimateTrips] and problem reports. */
     private suspend fun recordSoc(s: VehicleStatus, raw: JsonElement, now: Long) {
-        val soc = s.soc ?: return
         // Only with the car's own time: the fetch time of an old reading would place it wrongly.
         val ts = s.updatedAt ?: return
+        val soc = s.soc
+        if (soc == null) {
+            // Without a battery level only how warm it is, for [fillTemperatures]; the 0 is never read.
+            val key = "${SocLog.TEMP_KEY}:$vehicleId"
+            if (s.outsideTemp != null) putKv(key, SocLog.encode(SocLog.recent(SocLog.add(SocLog.decode(kv(key)), SocPoint(ts, 0.0, temp = s.outsideTemp), now), now)))
+            return
+        }
         val key = "${SocLog.KEY}:$vehicleId"
         val p = SocPoint(ts, soc, s.charging, s.preconditioning, SocLog.mileageAt(ts, s.odometerKm, s.odometerAt), StatusParser.batteryLoad(raw), s.outsideTemp)
         val log = SocLog.add(SocLog.decode(kv(key)), p, now)
@@ -970,10 +977,18 @@ class Repository(
                 val new = SocLog.apply(t, (if (t.startTs < sizes.chargesFrom) earlier else est)[t.id])?.let {
                     if (it.startTs < since && it.kwhEstimated) it.copy(packKwh = if (it.startTs < sizes.chargesFrom) sizes.before else sizes.now) else it
                 } ?: t
-                // The trip history does not say how warm it was, the car does on the way.
-                (if (new.temp == null) new.copy(temp = SocLog.temperature(log, new)) else new).takeIf { it != t }
+                new.takeIf { it != t }
             }
         updateTrips(changed)
+    }
+
+    /** Every car: the trip history does not say how warm it was, the car does on the way. */
+    suspend fun fillTemperatures(now: Long = nowSec()) {
+        if (demo || vehicleId.isEmpty()) return
+        val log = (socLog(now = now) + SocLog.decode(kv("${SocLog.TEMP_KEY}:$vehicleId"))).filter { it.temp != null }
+        val first = log.minOfOrNull { it.ts } ?: return
+        updateTrips(db.trips().since(vehicleId, first - 86400).filter { it.temp == null && it.endTs <= now - TripImporter.RUNNING_SEC }
+            .mapNotNull { t -> SocLog.temperature(log, t)?.let { t.copy(temp = it) } })
     }
 
     /** Decides for the selected car whether its trips use the battery level, and does so for the new ones. */
@@ -1228,6 +1243,12 @@ class Repository(
         if (!soon) db.kv().delete("maint_notified:$vehicleId")
     }
 
+    /** Also when asked for by hand: a car without alerts in the cloud answers with 404 every time. */
+    private suspend fun alertsDue(now: Long): Boolean {
+        val wait = CarAlerts.wait(kv("part_failed:${LogText.ALERTS.name}:$vehicleId"), kv("alerts_note:$vehicleId"), kv("alerts_link:$vehicleId"), had = kv("alerts_list:$vehicleId") != null)
+        return now - (kv("alerts_at:$vehicleId")?.toLongOrNull() ?: 0) !in 0 until wait
+    }
+
     private suspend fun refreshAlerts(now: Long) {
         // Also when it fails: not again with every fetch.
         putKv("alerts_at:$vehicleId", now.toString())
@@ -1245,7 +1266,7 @@ class Repository(
             CarAlerts.NONE
         }
         putKv("alerts_note:$vehicleId", note)
-        putKv("alerts_read:$vehicleId", "1")
+        if (note.isEmpty()) putKv("alerts_list:$vehicleId", "1")
         keepRaw(RawKind.ALERTS, vehicleId, j, now)
         val u = CarAlerts.update(j, vehicleId, db.alerts().all(vehicleId), now)
         db.alerts().replace(vehicleId, u.alerts)

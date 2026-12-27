@@ -89,8 +89,10 @@ data class PeriodStats(
 /** Without a [charge] there is no beginning, and nothing is counted: imported trips are not one battery charge. */
 data class SinceLastCharge(
     val charge: Charge?, val drivenKm: Double, val socUsed: Double?, val kwhUsed: Double?, val kwhPer100: Double?,
-    /** The energy is worked out from the battery level, see [Stats.energyUsed]. */
+    /** At least a part of the energy is an estimate, see [Stats.energyUsed]. */
     val rough: Boolean = false,
+    /** When the first trip after it began, or the end of the charge; 0 without a charge. */
+    val from: Long = 0,
 )
 
 /** Consumption against the own [average] (per 100 km): at the same outside temperature, or of the last 30 days. */
@@ -102,8 +104,10 @@ data class Versus(val average: Double, val pct: Double, val sameTemperature: Boo
 data class Cycle(
     val charge: Charge, val next: Charge?, val drivenKm: Double, val socUsed: Double?, val kwhUsed: Double?,
     val kwhPer100: Double?, val estimateKm: Double?, val days: Double,
-    /** The energy is worked out from the battery level, see [Stats.energyUsed]. */
+    /** At least a part of the energy is an estimate, see [Stats.energyUsed]. */
     val rough: Boolean = false,
+    /** The kilometres and the battery level used can belong together, see [Stats.fits]. Otherwise it counts in no average. */
+    val fits: Boolean = true,
 ) {
     /** Positive = got further than estimated. */
     val scorePct: Double? get() = estimateKm?.takeIf { it > 0 }?.let { (drivenKm - it) / it * 100 }
@@ -214,12 +218,22 @@ object Stats {
     fun sinceLastCharge(trips: List<Trip>, charges: List<Charge>, socNow: Double?, capacityKwh: Double?, odoNow: Double? = null): SinceLastCharge {
         val last = charges.filter { it.kind == "charge" && charged(it) }.maxByOrNull { it.startTs }
             ?: return SinceLastCharge(null, 0.0, null, null, null)
-        val after = last.endTs ?: last.startTs
-        val km = kmBetween(last.odometerKm, odoNow) { trips.filter { it.startTs >= after } }
+        val after = border(last)
+        val seg = trips.filter { middle(it) >= after }
+        val km = kmBetween(last.odometerKm, odoNow) { seg }
         val used = last.socEnd?.let { e -> socNow?.let { (e - it).coerceAtLeast(0.0) } }
-        val e = energyUsed(trips.filter { it.startTs >= after }, km, used, capacityKwh)
-        return SinceLastCharge(last, km, used, e?.kwh, e?.per100, e?.rough == true)
+        val e = energyUsed(seg, km, used, capacityKwh)
+        return SinceLastCharge(last, km, used, e?.kwh, e?.per100, e?.rough == true, begin(seg, last.endTs ?: last.startTs))
     }
+
+    /**
+     * A trip belongs to the time between two charges in which its middle lies: the history lets some begin
+     * seconds before the charger is said to be done. Nobody drives while charging, so in there the middle
+     * of the charge decides.
+     */
+    private fun middle(t: Trip) = t.startTs + (t.endTs - t.startTs) / 2
+    private fun border(c: Charge) = c.startTs + ((c.endTs ?: c.startTs) - c.startTs) / 2
+    private fun begin(seg: List<Trip>, chargeEnd: Long) = minOf(chargeEnd, seg.minOfOrNull { it.startTs } ?: chargeEnd)
 
     /** Energy the trip history measured for this trip, not worked out from the battery level. */
     fun measured(t: Trip): Boolean = t.kwh != null && !t.kwhEstimated && t.source != "live"
@@ -229,15 +243,22 @@ object Stats {
     /**
      * Energy used over [km] with the [trips] in between: what the trips measured, as the trip list
      * shows it, when those with a value make up nearly all kilometres (moving the car once does not
-     * spoil it). Otherwise the battery percents × [capacityKwh], which is only rough: a percent does not hold the same
-     * energy at every level.
+     * spoil it). With estimated trips among them it is rough, but still the sum the trip list shows. Otherwise the
+     * battery percents × [capacityKwh], which is also rough: a percent does not hold the same energy at every level.
      */
     fun energyUsed(trips: List<Trip>, km: Double, socUsed: Double?, capacityKwh: Double?): Used? {
         val sure = trips.filter(::measured)
         val own = sure.sumOf { it.distanceKm }
-        if (own > 0 && own >= maxOf(km, trips.sumOf { it.distanceKm }) * 0.95) {
+        val all = maxOf(km, trips.sumOf { it.distanceKm }) * 0.95
+        if (own > 0 && own >= all) {
             val kwh = sure.sumOf { it.kwh!! }
             return Used(kwh, if (km >= JUDGE_KM) kwh / own * 100 else null, rough = false)
+        }
+        val known = trips.filter { it.sumKwh != null && it.source != "live" }
+        val ownKm = known.sumOf { it.distanceKm }
+        if (ownKm > 0 && ownKm >= all) {
+            val kwh = known.sumOf { it.sumKwh!! }
+            return Used(kwh, if (km >= JUDGE_KM) kwh / ownKm * 100 else null, rough = true)
         }
         if (socUsed == null || capacityKwh == null) return null
         val kwh = socUsed / 100 * capacityKwh
@@ -282,22 +303,50 @@ object Stats {
     /** Charge-to-charge cycles, newest first. The running cycle ends "now" with the current state of charge. */
     fun cycles(trips: List<Trip>, charges: List<Charge>, socNow: Double?, capacityKwh: Double?, now: Long, odoNow: Double? = null): List<Cycle> {
         val asc = charges.filter { it.kind == "charge" && it.endTs != null && charged(it) }.sortedBy { it.startTs }
+        val average = averageUse(trips)
+        // The size that fits what the trips measure, see [tripPackKwh].
+        val pack = tripPackKwh(trips, now, capacityKwh) ?: capacityKwh
         return asc.mapIndexed { i, c ->
             val next = asc.getOrNull(i + 1)
             val from = c.endTs ?: c.startTs
             val to = next?.startTs ?: now
-            val seg = trips.filter { it.startTs in from until to }
+            val seg = trips.filter { middle(it) in border(c) until (next?.let(::border) ?: Long.MAX_VALUE) }
             val km = kmBetween(c.odometerKm, if (next != null) next.odometerKm else odoNow) { seg }
             val endSoc = next?.socStart ?: socNow
             val used = c.socEnd?.let { e -> endSoc?.let { (e - it).coerceAtLeast(0.0) } }
             val e = energyUsed(seg, km, used, capacityKwh)
             // Compared only when both sides are measured.
             val cons = if (e == null || e.rough) null
-                else consumptionAt(trips.filter { it.startTs < from && measured(it) }, seg.mapNotNull { it.temp }.takeIf { it.isNotEmpty() }?.average(), from)
+                else begin(seg, from).let { b -> consumptionAt(trips.filter { it.startTs < b && measured(it) }, seg.mapNotNull { it.temp }.takeIf { it.isNotEmpty() }?.average(), b) }
             val est = if (e?.per100 != null && cons != null && cons > 0) km * e.per100 / cons else null
-            Cycle(c, next, km, used, e?.kwh, e?.per100, est, (to - from) / 86400.0, e?.rough == true)
+            Cycle(c, next, km, used, e?.kwh, e?.per100, est, (to - from) / 86400.0, e?.rough == true, fits(km, used, pack, average))
         }.reversed()
     }
+
+    /** Consumption per 100 km over all trips, the measured ones when there are any. */
+    private fun averageUse(trips: List<Trip>): Double? {
+        val known = trips.filter { it.distanceKm > 0 && it.sumKwh != null }
+        val from = known.filter(::measured).ifEmpty { known }
+        val km = from.sumOf { it.distanceKm }
+        return if (km > 0) (from.sumOf { it.sumKwh!! } / km * 100).takeIf { it > 0 } else null
+    }
+
+    /**
+     * Whether [km] and the battery level [used] (%) can belong to one battery charge. With a charge missing in
+     * between, many kilometres meet a few percent. From 0.6 to 1.6 times the [average] consumption is possible,
+     * and a level in whole percents can be off by one. Without an average or a battery size nothing speaks against it.
+     */
+    fun fits(km: Double, used: Double?, packKwh: Double?, average: Double?): Boolean {
+        if (used == null || packKwh == null || packKwh <= 0 || average == null) return true
+        val expected = km * average / packKwh
+        return used + 1 >= expected * 0.6 && used - 1 <= expected * 1.6
+    }
+
+    /** The [cycles] that count for the average consumption: a rough one only when it can be true. */
+    fun counted(cycles: List<Cycle>): List<Cycle> = cycles.filter { it.kwhPer100 != null && it.drivenKm > 0 && (!it.rough || it.fits) }
+
+    /** Kilometres from one charge to the next, over the finished cycles. */
+    fun kmPerCharge(cycles: List<Cycle>): Double? = cycles.filter { it.next != null && it.fits }.map { it.drivenKm }.average().takeIf { !it.isNaN() }
 
     /**
      * Own consumption (kWh/100 km) at [temp] from earlier trips of the last 12 months: weighted by
@@ -426,21 +475,27 @@ object Stats {
         return (days - 1 downTo 0).map { today.minusDays(it.toLong()) }.map { DayBar(it, byDay[it] ?: 0.0) }
     }
 
-    /** Real and estimated range at 100 % from finished cycles that used at least 5 %. */
+    /**
+     * Real and estimated range at 100 % from finished cycles that used at least 5 %. Both from the same
+     * cycles, those with an estimate; without any there is only the real one.
+     */
     fun rangeAt100(cycles: List<Cycle>): Pair<Double?, Double?> {
-        val done = cycles.filter { it.next != null && (it.socUsed ?: 0.0) >= 5 }
-        val used = done.sumOf { it.socUsed!! }
-        val real = if (used > 0) done.sumOf { it.drivenKm } / used * 100 else null
+        val done = cycles.filter { it.next != null && it.fits && (it.socUsed ?: 0.0) >= 5 }
         val withEst = done.filter { it.estimateKm != null }
-        val ue = withEst.sumOf { it.socUsed!! }
-        val est = if (ue > 0) withEst.sumOf { it.estimateKm!! } / ue * 100 else null
-        return real to est
+        val sel = withEst.ifEmpty { done }
+        val used = sel.sumOf { it.socUsed!! }
+        if (used <= 0) return null to null
+        return sel.sumOf { it.drivenKm } / used * 100 to if (withEst.isEmpty()) null else sel.sumOf { it.estimateKm!! } / used * 100
     }
 
-    /** Average speed while driving (km/h). */
+    /**
+     * Average speed while driving (km/h). A trip put together from several parts of the history, or taken from
+     * a file, can have the time in between in it: over half an hour below 5 km/h is standing, not driving.
+     */
     fun avgSpeed(trips: List<Trip>): Double? {
-        val h = trips.sumOf { it.durationSec } / 3600.0
-        return if (h > 0) trips.sumOf { it.distanceKm } / h else null
+        val drives = trips.filter { it.durationSec <= 1800 || it.distanceKm / (it.durationSec / 3600.0) >= 5 }
+        val h = drives.sumOf { it.durationSec } / 3600.0
+        return if (h > 0) drives.sumOf { it.distanceKm } / h else null
     }
 
     fun tripsIn(trips: List<Trip>, from: LocalDate, toExclusive: LocalDate) =

@@ -192,7 +192,7 @@ PT = {
 'road_calculated': 'Percurso calculado',
 'road_none': 'Nenhum percurso por estrada encontrado · linha reta',
 'road_nothing': 'Sem percurso para mostrar nesta viagem',
-'road_legend': 'nenhum percurso encontrado',
+'road_legend': 'percurso desconhecido',
 'outside': 'Exterior',
 'data_source': 'Origem',
 'source_log': 'Outro registo de viagens',

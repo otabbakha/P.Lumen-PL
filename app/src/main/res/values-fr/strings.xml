@@ -193,7 +193,7 @@
     <string name="road_calculated">Itinéraire calculé</string>
     <string name="road_none">Aucun itinéraire routier trouvé · ligne droite</string>
     <string name="road_nothing">Aucun itinéraire à afficher pour ce trajet</string>
-    <string name="road_legend">aucun itinéraire trouvé</string>
+    <string name="road_legend">trajet inconnu</string>
     <string name="outside">Extérieur</string>
     <string name="data_source">Source</string>
     <string name="source_log">Autre carnet de trajets</string>

@@ -193,7 +193,7 @@
     <string name="road_calculated">Berechnete Route</string>
     <string name="road_none">Keine Straßenroute gefunden · gerade Linie</string>
     <string name="road_nothing">Für diese Fahrt gibt es keine Route</string>
-    <string name="road_legend">keine Route gefunden</string>
+    <string name="road_legend">Weg nicht bekannt</string>
     <string name="outside">Außen</string>
     <string name="data_source">Quelle</string>
     <string name="source_log">Andere Fahrtenliste</string>
