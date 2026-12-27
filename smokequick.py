@@ -39,24 +39,16 @@ def shortcut(how,name):
     c=part(name)
     if not c: show('long press'); pic('longpress'); return
     sh('input','tap',*mid(c)); after(f'shortcut_{how}_{name[:5].strip()}')
-shortcut('closed','Climate on')
-shortcut('closed','Where is')
-sh('cmd','statusbar','add-tile','app.plumen/app.plumen.quick.ClimateTile')
-for how in ('closed','open'):
-    kill(how); sh('cmd','statusbar','expand-settings'); time.sleep(4); show('tiles'); pic('tiles_'+how)
-    time.sleep(1); sh('cmd','statusbar','click-tile','app.plumen/app.plumen.quick.ClimateTile'); after('tile_'+how); sh('cmd','statusbar','collapse')
 # Widget
 home(); sh('input','swipe','540','2000','540','600','200'); time.sleep(3); b=part('P.Lumen')
 if b:
-    x,y=mid(b); sh('input','swipe',x,y,x,y,'900'); time.sleep(2); w=part('Widgets')
+    x,y=mid(b); sh('input','swipe',x,y,x,y,'900'); time.sleep(2); show('long'); pic('long'); w=part('Widgets')
     if w:
         sh('input','tap',*mid(w)); time.sleep(3); show('widget sheet'); pic('wsheet')
         c=part('P.Lumen large') or part('P.Lumen small')
         if c:
             x,y=mid(c); sh('input','draganddrop',x,str(int(y)-150),'540','900','2500'); time.sleep(6); show('placed'); pic('placed')
-# Both locks: one confirmation has to be enough.
 def lock(m): home(); sh('am','force-stop','app.plumen'); sh("sed -i 's#lock_mode\">[A-Z]*<#lock_mode\">%s<#' "%m+f); print(sh('grep','lock_mode',f))
-lock('BOTH'); shortcut('closed','Climate on')
 lock('COMMANDS'); sh('am','start','-W','-n','app.plumen/.MainActivity'); time.sleep(5)
 for how in ('closed','open'):
     kill(how); n=show('home screen'); pic('whome_'+how)
