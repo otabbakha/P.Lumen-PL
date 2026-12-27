@@ -340,7 +340,7 @@ fun VehicleScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.
         fault?.takeIf { command == null && ready && it.atMs != faultSeen }?.let { f ->
             LastCommandFailed(f, onClose = { vm.closeFault(f) })
         }
-        if (tmpCard) TmpPrice()
+        if (tmpCard) TmpPrice(vm)
         if (remote.block != RemoteBlock.NONE && login == LoginState.OK) {
             Spacer(Modifier.height(8.dp))
             Txt(
@@ -924,8 +924,8 @@ internal fun ClimateHintCard(hint: app.plumen.domain.ClimateHint?, fahrenheit: B
     }
 }
 
-var tmpCard = false
-@Composable private fun TmpPrice() {
+var tmpCard by androidx.compose.runtime.mutableStateOf(true)
+@Composable private fun TmpPrice(vm: MainViewModel) {
     val p = P.c
     app.plumen.ui.Dismissible(1L, true, {}) { close -> app.plumen.ui.Card(Modifier.padding(top = 16.dp), padding = 14.dp) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -939,6 +939,6 @@ var tmpCard = false
             app.plumen.ui.CloseButton(close)
         }
         Spacer(Modifier.height(8.dp))
-        ChipFlow { Chip(app.plumen.ui.Fmt.price(0.39), false) {}; Chip(app.plumen.ui.Fmt.price(0.59), false) {}; Chip(stringResource(R.string.tmp_other), false) {} }
+        ChipFlow { Chip(app.plumen.ui.Fmt.price(0.39), false) { tmpCard = false; vm.say(R.string.tmp_saved, app.plumen.ui.Fmt.price(0.39) + "/kWh") }; Chip(app.plumen.ui.Fmt.price(0.59), false) { tmpCard = false; vm.say(R.string.tmp_saved, app.plumen.ui.Fmt.price(0.59) + "/kWh") }; Chip(stringResource(R.string.tmp_other), false) {} }
     } }
 }

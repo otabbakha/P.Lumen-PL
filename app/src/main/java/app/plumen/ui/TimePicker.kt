@@ -173,6 +173,8 @@ private fun Wheel(
         LaunchedEffect(state) {
             snapshotFlow { state.isScrollInProgress }.collect { moving -> if (!moving && values[center] != known) still(values[center]) }
         }
+        // Closed while it still turns: what is in the middle counts.
+        androidx.compose.runtime.DisposableEffect(state) { onDispose { if (values[center] != known) still(values[center]) } }
     }
     val none = remember { MutableInteractionSource() }
     LazyColumn(

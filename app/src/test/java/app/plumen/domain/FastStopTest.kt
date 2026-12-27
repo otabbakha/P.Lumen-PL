@@ -47,6 +47,11 @@ class FastStopTest {
         assertEquals(1, shown(50, 15, charge(103, null, unplugged = 148)))
     }
 
+    @Test fun anOldChargeWithoutAnEndIsNoStop() {
+        assertEquals(2, shown(50, 15, charge(-500, null))); assertEquals(2, shown(50, 15, charge(80, null)))
+        assertEquals(1, shown(50, 15, charge(95, null)))
+    }
+
     @Test fun theStopKnowsHowLongItCharged() {
         val trips = listOf(trip(0, 100), trip(150, 200), trip(210, 300), trip(500, 600))
         val g = Stats.merge(trips, 15, listOf(charge(103, 145), charge(-90, -40), charge(301, 340)))

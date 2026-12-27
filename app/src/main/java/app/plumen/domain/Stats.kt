@@ -66,6 +66,9 @@ internal object FastStop {
     /** When charging ended, seen from a drive that begins at [drive]: the readings can be behind. */
     fun end(c: Charge, drive: Long): Long = minOf(c.chargeEndTs ?: c.endTs ?: drive, drive)
 
+    /** Without an end only a charge that began in the pause after [parked], or just before, belongs to it: not one of long ago. */
+    fun belongs(c: Charge, parked: Long): Boolean = c.chargeEndTs != null || c.endTs != null || c.startTs >= parked - 600
+
     /** How long it charged; null while that is not known. */
     fun seconds(c: Charge): Long? = (c.chargeEndTs ?: c.endTs)?.let { it - (c.chargeStartTs ?: c.startTs) }?.takeIf { it >= 60 }
 }
@@ -124,7 +127,7 @@ object Stats {
             val pause = if (last == null) -1 else t.startTs - last.endTs
             if (last == null || pauseMin <= 0 || pause < 0 || t.category != last.category || pause > maxOf(FastStop.MAX_MIN, pauseMin) * 60L) { out += mutableListOf(t) to mutableListOf(); continue }
             while (next < fast.size && FastStop.end(fast[next], t.startTs) <= last.endTs) next++
-            val stop = (next until fast.size).asSequence().map { fast[it] }.takeWhile { it.startTs < t.startTs }.filter { it.vehicleId == t.vehicleId && FastStop.end(it, t.startTs) > last.endTs }.toList()
+            val stop = (next until fast.size).asSequence().map { fast[it] }.takeWhile { it.startTs < t.startTs }.filter { it.vehicleId == t.vehicleId && FastStop.end(it, t.startTs) > last.endTs && FastStop.belongs(it, last.endTs) }.toList()
             if (pause <= pauseMin * 60L || stop.isNotEmpty() && FastStop.goesOn(pause, t.startTs - stop.maxOf { FastStop.end(it, t.startTs) }, pauseMin)) {
                 out.last().first += t
                 out.last().second += stop.mapNotNull { FastStop.seconds(it) }.takeIf { it.isNotEmpty() }?.sum()
