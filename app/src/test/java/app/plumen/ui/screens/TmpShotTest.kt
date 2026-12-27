@@ -103,7 +103,7 @@ class TmpShotTest {
         val more = pre.withStations(listOf(ch("Ionity A", "Ionity", 70.0), ch("Ionity Rosenau", "Ionity", 215.0), ch("Other 2", "Other", 300.0)))
         fun tr(a: Long, b: Long, km: Double, k: Double) = Trip(vehicleId = "V", startTs = a * 60, endTs = b * 60, distanceKm = km, kwh = k)
         val g = Stats.merge(listOf(tr(600, 645, 92.3, 14.1), tr(700, 760, 95.3, 15.3), tr(770, 780, 5.0, 1.0)), 45, listOf(Charge(vehicleId = "V", startTs = 648 * 60L, endTs = 694 * 60L, dc = true))).single()
-        for ((lang, scale) in listOf("en" to 1f, "de" to 1f, "fr" to 1f, "pt" to 1f, "de" to 1.5f)) {
+        for ((lang, scale) in listOf("de" to 1.5f, "en" to 1.5f, "fr" to 1.5f, "pt" to 1.5f)) {
             RuntimeEnvironment.setQualifiers("$lang-w360dp-h1100dp-xhdpi"); java.util.Locale.setDefault(java.util.Locale(lang)); RuntimeEnvironment.setFontScale(scale)
             page(lang, scale, "merge" + (scale * 10).toInt(), true) { androidx.compose.foundation.layout.Column(Modifier.padding(12.dp)) {
                 MergeWheel(45) {}; Spacer(Modifier.height(24.dp)); MergeWheel(0) {}; Spacer(Modifier.height(24.dp))
@@ -112,18 +112,21 @@ class TmpShotTest {
         }
         fun at(m: Int) = 1_800_000_000L + m * 60
         val dc = ChargeSections.course(listOf(0 to 12, 4 to 22, 8 to 34, 13 to 47, 18 to 58, 24 to 69, 33 to 80).map { at(it.first) to it.second.toDouble() }, emptyMap(), at(0), at(33), 31.8, true)
-        for ((lang, scale, w) in listOf(Triple("en", 1f, 360), Triple("de", 1f, 360), Triple("fr", 1f, 360), Triple("pt", 1f, 360), Triple("de", 1.5f, 360), Triple("en", 1f, 320))) {
-            RuntimeEnvironment.setQualifiers("$lang-w${w}dp-h420dp-xhdpi"); java.util.Locale.setDefault(java.util.Locale(lang)); RuntimeEnvironment.setFontScale(scale)
-            for ((n, c) in listOf("a" to -1, "b" to 2, "c" to 0, "d" to 5)) page(lang, scale, "touch" + (scale * 10).toInt() + "w" + w + n, true, c, if (n == "c") ThemeMode.LIGHT else ThemeMode.DARK) { Box(Modifier.padding(12.dp)) { ChargeBar(dc, false, null) } }
-        }
         RuntimeEnvironment.setFontScale(1f); RuntimeEnvironment.setQualifiers("en-w360dp-h230dp-xxhdpi"); java.util.Locale.setDefault(java.util.Locale("en"))
         val W = 1000f; val H = 602.5f
         val pts = listOf(320 to 1205, 530 to 1193, 735 to 1212, 700 to 1310, 590 to 1460, 500 to 1500, 270 to 1445, 212 to 1385).map { (x, y) -> androidx.compose.ui.geometry.Offset((517 + (x - 20) / 6.26f - 20) / 883 * W, (606 + (y - 1045) / 6.1f - 403) / 532 * H) }
         val c = flapCentre(pts)
         val g2 = CarGeometry(1000, 602, 991f, -1f, 5f, c, 636f, 0.883f * H, (pts.maxOf { it.x } - pts.minOf { it.x }) / 2, (pts.maxOf { it.y } - pts.minOf { it.y }) / 2, orderedAround(pts))
-        for (pins in listOf(true, false)) for ((n, col) in listOf("w" to androidx.compose.ui.graphics.Color.White, "k" to androidx.compose.ui.graphics.Color.Black)) {
+        for (pins in listOf(false)) for ((n, col) in listOf("w" to androidx.compose.ui.graphics.Color.White)) {
             tmpPins = pins
             page("en", 1f, "cable" + (if (pins) "1" else "0") + n, true, -1, ThemeMode.LIGHT, col) { Box(Modifier.size(360.dp, (360 * 0.6025f).dp)) { ChargeCable(g2, true, true, Modifier.fillMaxSize()) } }
+        }
+        for (lang in listOf("en", "de")) for (mode in listOf(ThemeMode.LIGHT, ThemeMode.DARK)) for (card in listOf(true, false)) {
+            RuntimeEnvironment.setQualifiers("$lang-w390dp-h844dp-xhdpi"); java.util.Locale.setDefault(java.util.Locale(lang)); tmpCard = card
+            page(lang, 1f, "price" + (if (card) "card" else "saved") + (if (mode == ThemeMode.LIGHT) "hell" else "dunkel"), true, -1, mode) {
+                if (!card) androidx.compose.runtime.LaunchedEffect(Unit) { vm.say(R.string.tmp_saved, Fmt.price(0.39)) }
+                PLumenRoot(vm)
+            }
         }
         File("build/reports/shots").mkdirs(); File("build/reports/shots/all.txt").writeText(all.joinToString("\n")); fail("pictures ready")
     }
