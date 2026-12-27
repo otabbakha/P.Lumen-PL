@@ -217,13 +217,29 @@ private fun ChargerList(list: List<Charger>?, failed: Boolean, picked: Charger?,
                     val frame by animateColorAsState(p.active.copy(alpha = if (on) 1f else 0f), tween(250), label = "frame")
                     val fill by animateColorAsState(p.active.copy(alpha = if (on) 0.1f else 0f), tween(250), label = "fill")
                     Box(Modifier.padding(vertical = 2.dp).clip(shape).background(fill).border(1.5.dp, frame, shape).padding(horizontal = 6.dp)) {
-                        ListRow(
-                            if (c.preferred) Ic.star else Ic.bolt, c.label(), sub = Fmt.km(c.distanceKm, 1),
-                            value = c.maxKw?.let { Fmt.n(it) + " kW" },
-                        ) { onPick(c) }
+                        TmpListRow(c)
                     }
                 }
             }
         }
+    }
+}
+
+@Composable private fun TmpListRow(c: Charger) {
+    val p = P.c
+    Row(Modifier.fillMaxWidth().padding(vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(if (c.preferred) Ic.star else Ic.bolt, null, tint = p.muted, modifier = Modifier.size(20.dp))
+        Spacer(Modifier.size(14.dp))
+        Column(Modifier.weight(1f)) {
+            Txt(c.label(), size = 15, maxLines = if (app.plumen.ui.largeFont) 2 else 1)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Txt(Fmt.km(c.distanceKm, 1), size = 12, color = p.dim, maxLines = 1)
+                val px = with(LocalDensity.current) { androidx.compose.ui.unit.TextUnit(14f, androidx.compose.ui.unit.TextUnitType.Sp).toDp() }
+                tmpNear(c).forEachIndexed { i, x -> Spacer(Modifier.size(if (i == 0) 12.dp else 8.dp)); Icon(x.icon, tl(x.en, x.de), tint = p.muted, modifier = Modifier.size(px)) }
+            }
+        }
+        c.maxKw?.let { Txt(Fmt.n(it) + " kW", size = 14, color = p.muted) }
+        Spacer(Modifier.size(6.dp))
+        Icon(Ic.chevron, null, tint = p.dim, modifier = Modifier.size(18.dp))
     }
 }
