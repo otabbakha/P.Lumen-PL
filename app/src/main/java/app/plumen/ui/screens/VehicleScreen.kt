@@ -939,6 +939,6 @@ var tmpCard by androidx.compose.runtime.mutableStateOf(true)
             app.plumen.ui.CloseButton(close)
         }
         Spacer(Modifier.height(8.dp))
-        ChipFlow { Chip(app.plumen.ui.Fmt.price(0.39), false) { tmpCard = false; vm.say(R.string.tmp_saved, app.plumen.ui.Fmt.price(0.39) + "/kWh") }; Chip(app.plumen.ui.Fmt.price(0.59), false) { tmpCard = false; vm.say(R.string.tmp_saved, app.plumen.ui.Fmt.price(0.59) + "/kWh") }; Chip(stringResource(R.string.tmp_other), false) {} }
+        ChipFlow { Chip(app.plumen.ui.Fmt.price(0.39).removeSuffix("/kWh"), false) { tmpCard = false; vm.say(R.string.tmp_saved, app.plumen.ui.Fmt.price(0.39)) }; Chip(app.plumen.ui.Fmt.price(0.59).removeSuffix("/kWh"), false) { tmpCard = false; vm.say(R.string.tmp_saved, app.plumen.ui.Fmt.price(0.59)) }; Chip(stringResource(R.string.tmp_other), false) {} }
     } }
 }

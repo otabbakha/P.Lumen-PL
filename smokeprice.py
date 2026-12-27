@@ -18,7 +18,13 @@ for lang,tag,chip in (('en','en-US','0.39'),('de','de-DE','0,39')):
     for th in ('light','dark'):
         sh('cmd','uimode','night','yes' if th=='dark' else 'no'); time.sleep(2)
         sh('am','force-stop','app.plumen'); sh('am','start','-W','-n','app.plumen/.MainActivity'); time.sleep(12)
-        n=show(lang+' '+th); pic(f'{lang}_{th}_card')
+        show(lang+' '+th); pic(f'{lang}_{th}_top')
+        sh('input','swipe','540','1700','540','1330','900'); time.sleep(2); n=show('moved'); pic(f'{lang}_{th}_card')
         hit=[b for x,b in n if chip in x]
         if hit:
-            b=hit[0]; sh('input','tap',str((b[0]+b[2])//2),str((b[1]+b[3])//2)); time.sleep(1.4); pic(f'{lang}_{th}_saved')
+            b=hit[0]; sh('input','tap',str((b[0]+b[2])//2),str((b[1]+b[3])//2)); time.sleep(.5); pic(f'{lang}_{th}_saved')
+sh('settings','put','system','font_scale','1.5')
+for tag,t in (('de-DE','Fahrten'),('fr-FR','Trajets'),('pt-PT','Viagens')):
+    sh('cmd','locale','set-app-locales','app.plumen','--user','0','--locales',tag)
+    sh('am','force-stop','app.plumen'); sh('am','start','-W','-n','app.plumen/.MainActivity'); time.sleep(10)
+    part(t); time.sleep(4); show(tag); sh('input','swipe','540','1800','540','700','900'); time.sleep(2); show('trips'); pic('big_'+tag[:2]); sh('input','swipe','540','1800','540','700','900'); time.sleep(2); pic('big2_'+tag[:2])
