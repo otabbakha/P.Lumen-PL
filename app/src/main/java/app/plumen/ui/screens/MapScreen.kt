@@ -695,7 +695,7 @@ internal fun NavStops(app: String?, stops: List<String>, dest: String, next: Int
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(Modifier.size(stopMark()).clip(CircleShape).border(1.5.dp, p.active, CircleShape), contentAlignment = Alignment.Center) {
-                if (i < stops.size) Txt("${i + 1}", size = 13, weight = FontWeight.SemiBold, color = p.active)
+                if (i < stops.size) StopNumber(i + 1)
                 else Icon(Ic.pin, null, tint = p.active, modifier = Modifier.size(14.dp))
             }
             Spacer(Modifier.width(12.dp))
@@ -733,9 +733,13 @@ internal fun NavAskCard(app: String, onCancel: () -> Unit, onOpen: () -> Unit) {
     }
 }
 
+/** Without extra line height, so it stands in the middle of its circle. */
+@Composable
+private fun StopNumber(n: Int) = androidx.compose.material3.Text(n.toString(), color = P.c.active, fontSize = 13.sp, lineHeight = 13.sp, fontWeight = FontWeight.SemiBold)
+
 /** The circle around the number of a stop; it grows with a large font, so the number stays whole. */
 @Composable
-private fun stopMark() = with(androidx.compose.ui.platform.LocalDensity.current) { maxOf(26.dp, 23.sp.toDp()) }
+private fun stopMark() = with(androidx.compose.ui.platform.LocalDensity.current) { maxOf(26.dp, 13.sp.toDp() * 1.8f) }
 
 @Composable
 private fun StopRow(i: Int, st: app.plumen.route.Stop, onClick: () -> Unit) {
@@ -750,7 +754,7 @@ private fun StopRow(i: Int, st: app.plumen.route.Stop, onClick: () -> Unit) {
     }
     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(onClick = onClick).padding(vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(stopMark()).clip(CircleShape).border(1.5.dp, p.active, CircleShape), contentAlignment = Alignment.Center) {
-            Txt("${i + 1}", size = 13, weight = FontWeight.SemiBold, color = p.active)
+            StopNumber(i + 1)
         }
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
