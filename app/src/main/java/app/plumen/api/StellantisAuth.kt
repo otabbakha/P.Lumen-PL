@@ -59,7 +59,19 @@ class StellantisAuth(private val settings: Settings, private val store: SecureSt
     /** Epoch seconds of the sign-in; null when it was not stored yet. */
     val signedInAt: Long? get() = store.getLong(SecureStore.LOGIN_AT).takeIf { it > 0 }
 
-    fun authorizeUrl(): String {
+    /** The address for the browser. From now on the answer to it is expected, see [answerExpected]. */
+    fun startSignIn(now: Long = System.currentTimeMillis() / 1000): String {
+        store.putLong(SecureStore.LOGIN_ASKED_AT, now)
+        return authorizeUrl()
+    }
+
+    /** Whether a sign-in that comes from outside answers one that was started here. It may take a while: a new password, a code by mail. */
+    fun answerExpected(now: Long = System.currentTimeMillis() / 1000): Boolean = now - store.getLong(SecureStore.LOGIN_ASKED_AT) in 0..ANSWER_SEC
+
+    /** The answer has come: no other one is expected. */
+    fun answerTaken() = store.putLong(SecureStore.LOGIN_ASKED_AT, 0)
+
+    internal fun authorizeUrl(): String {
         val b = chosenBrand
         val l = b.login(chosenCountry)
         val q = linkedMapOf(
@@ -140,6 +152,7 @@ class StellantisAuth(private val settings: Settings, private val store: SecureSt
     private fun basic(l: CountryLogin) = "Basic " + Base64.getEncoder().encodeToString("${l.clientId}:${l.clientSecret}".toByteArray())
 
     companion object {
+        private const val ANSWER_SEC = 3600L
         /** Client id every Peugeot sign-in used before brand and country were stored. */
         private const val LEGACY_CLIENT_ID = "1eebc2d5-5df3-459b-a624-20abfcf82530"
 

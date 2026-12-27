@@ -81,6 +81,15 @@
             <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
         </activity>
 
+        <!-- Shortcuts, tiles, widgets and notifications: only for P.Lumen itself. -->
+        <activity
+            android:name=".quick.QuickActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.NoDisplay" />
+
         <!-- Buttons in notifications (stop charging, lock, climate on…). -->
         <receiver android:name=".sync.ActionReceiver" android:exported="false" />
 
