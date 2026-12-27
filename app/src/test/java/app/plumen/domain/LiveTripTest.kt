@@ -58,4 +58,61 @@ class LiveTripTest {
         assertNull(run.trip(road(1300, 503.0, 30.5), "V", null)!!.kwh)
         assertNull(run.trip(road(1300, 503.0, 28.0).copy(kwhCorrected = true), "V", null)!!.kwh)
     }
+
+    /** Drives from 500 km and 30 kWh to 520 km and 27 kWh, and parks at 2200 s. */
+    private fun first(): LiveTrip {
+        var run = start(parked(1000, 500.0), road(1060, 500.2))
+        run = LiveTrip.next(run, null, road(2140, 520.0, 27.1, 54.5), null, 30)!!
+        return LiveTrip.next(run, null, parked(2200, 520.0, 27.0, 54.0), null, 30)!!
+    }
+
+    @Test fun aShortChargingStopDoesNotStartANewDrive() {
+        val charging = parked(3000, 520.0, 35.0, 70.0).copy(charging = true, plugged = true)
+        val stop = LiveTrip.next(first(), null, charging, null, 30)!!
+        assertFalse(stop.running(3000))
+        // The history already knows the first part, and the one under way with its latest mileage.
+        val run = LiveTrip.next(stop, charging, road(3300, 520.5, 36.0, 72.0), 520.5, 30)!!
+        val s = road(4200, 540.0, 32.0, 64.0)
+        val parts = run.trips(s, "V", null)!!
+        assertEquals(listOf(20.0, 20.0), parts.map { it.distanceKm })
+        assertEquals(listOf(3.0, 4.0), parts.map { it.kwh!! })
+        assertEquals(listOf(1000L, 3000L), parts.map { it.startTs }); assertEquals(2200L, parts[0].endTs)
+        // Saved and read again it is the same, and so for cars that go by the battery level.
+        val json = app.plumen.core.AppJson.encodeToString(LiveTrip.serializer(), run)
+        assertEquals(run, app.plumen.core.AppJson.decodeFromString(LiveTrip.serializer(), json))
+        assertEquals(listOf(3.0, 4.0), run.trips(s, "V", 50.0)!!.map { it.kwh!! })
+        // A third part.
+        val again = LiveTrip.next(run.copy(last = run.last!!.copy(odoKm = 540.0, kwh = 32.0)), null, parked(4260, 540.0, 32.0, 64.0), null, 30)!!
+        val third = LiveTrip.next(again, parked(4260, 540.0, 32.0, 64.0), road(4800, 541.0, 31.8, 63.6), null, 30)!!
+        assertEquals(41.0, third.trips(road(4800, 541.0, 31.8, 63.6), "V", null)!!.sumOf { it.distanceKm }, 0.001)
+    }
+
+    @Test fun aLongStopStartsANewDrive() {
+        val wait = parked(4060, 520.0, 27.0, 54.0)
+        assertEquals(1, LiveTrip.next(first(), parked(3940, 520.0, 27.0, 54.0), road(4030, 520.1, 27.0, 54.0), null, 30)!!.before.size)
+        assertTrue(LiveTrip.next(first(), wait, road(4120, 520.1, 27.0, 54.0), null, 30)!!.before.isEmpty())
+        // As the user has it set, also never.
+        assertTrue(LiveTrip.next(first(), parked(2800, 520.0), road(3200, 520.1), null, 15)!!.before.isEmpty())
+        assertTrue(LiveTrip.next(first(), parked(2260, 520.0), road(2320, 520.1), null, 0)!!.before.isEmpty())
+        // Parked over night without a reading in between.
+        assertTrue(LiveTrip.next(first(), parked(2200, 520.0), road(40000, 520.5), null, 30)!!.before.isEmpty())
+    }
+
+    @Test fun energyFromTheChargerIsNotTheEndOfAPart() {
+        var run = start(parked(1000, 500.0), road(1060, 500.2))
+        run = LiveTrip.next(run, null, road(2140, 520.0, 27.0, 54.0), null, 30)!!
+        val late = parked(2600, 520.0, 31.0, 62.0).copy(charging = true, plugged = true)
+        run = LiveTrip.next(run, null, late, null, 30)!!
+        run = LiveTrip.next(run, late, road(3000, 520.3, 34.0, 68.0), null, 30)!!
+        val first = run.trips(road(3000, 520.3, 34.0, 68.0), "V", null)!!.first()
+        assertEquals(3.0, first.kwh!!, 0.001); assertEquals(2140L, first.endTs)
+    }
+
+    @Test fun withoutSignalTheDriveGoesOn() {
+        // 25 minutes without a reading, always on the road: nothing is lost.
+        val run = LiveTrip.next(start(parked(1000, 500.0), road(1060, 501.0, 29.8, 59.6)), null, road(1120, 502.0, 29.6, 59.2), null, 30)!!
+        val on = LiveTrip.next(run, road(1120, 502.0, 29.6, 59.2), road(2620, 527.0, 25.0, 50.0), null, 30)!!
+        val parts = on.trips(road(2620, 527.0, 25.0, 50.0), "V", null)!!
+        assertEquals(27.0, parts.sumOf { it.distanceKm }, 0.001); assertEquals(5.0, parts.sumOf { it.kwh!! }, 0.001)
+    }
 }

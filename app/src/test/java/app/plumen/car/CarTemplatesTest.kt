@@ -135,10 +135,10 @@ class CarTemplatesTest {
 
     @Test fun theDriveUnderWayIsShownAsAbout() {
         val t = app.plumen.db.Trip(vehicleId = "V", startTs = 0, endTs = 600, distanceKm = 1.5, kwh = 0.6)
-        val short = AutoTrip.live(t, emptyList(), 0.2)
+        val short = AutoTrip.live(listOf(t), emptyList(), 0.2)
         // Too short for a consumption.
         assertEquals(null, short.use)
-        val text = CarText.trip(ctx, AutoTrip.live(t.copy(distanceKm = 34.2, kwh = 5.0), emptyList(), 1.67), true).flatten().map { it.text }
+        val text = CarText.trip(ctx, AutoTrip.live(listOf(t.copy(distanceKm = 34.2, kwh = 5.0)), emptyList(), 1.67), true).flatten().map { it.text }
         assertEquals(listOf("≈ 34 km", "≈ 1.67 €"), text.take(2))
         assertTrue(text[2].startsWith("≈ 14.6"))
         // Its start is not known: dashes, nothing of the trip before.

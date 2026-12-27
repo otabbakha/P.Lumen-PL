@@ -603,7 +603,7 @@ class Repository(
             // Before the status is shown: the car display reads both together.
             runCatching {
                 val run = liveTrip()
-                LiveTrip.next(run, prev, new, if (new.inUse && run?.running(now) != true) lastEnd() else null)?.takeIf { it != run }
+                LiveTrip.next(run, prev, new, if (new.inUse && run?.running(now) != true) lastEnd() else null, s.mergePauseMinutes)?.takeIf { it != run }
                     ?.let { putKv(LiveTrip.KEY + vehicleId, AppJson.encodeToString(LiveTrip.serializer(), it)) }
             }
             _status.value = new
