@@ -25,23 +25,28 @@ sh('settings','put','global','sysui_demo_allowed','1'); sh('settings','put','sec
 for c in (['enter'],['clock','-e','hhmm','1000'],['notifications','-e','visible','false']):
     sh('am','broadcast','-a','com.android.systemui.demo','-e','command',*c)
 sh('cmd','locale','set-app-locales','app.plumen','--user','0','--locales','de-DE')
-def charges(k):
-    part('Statistik'); time.sleep(4); pic('all'+k); down(900); pic('scr'+k)
-start('1.0'); charges('100')
-start('1.5'); charges('150'); down(-900)
-# a charge, its price field with the keyboard
-sh('input','tap','420','1180'); time.sleep(4); show('charge'); down(900); n=nodes()
-f=[b for t,b in n if t in('0,30','0,28') or t.startswith('Preis (')]
-print('price',f)
-if f: b=f[-1]; sh('input','tap',str((b[0]+b[2])//2),str((b[1]+b[3])//2))
-time.sleep(3); pic('keyb')
+
+def top(): m=re.search(r'mCurrentFocus=(.*)',sh('dumpsys','window')); return m[1] if m else ''
+def tapt(t,ok=None):
+    """Tap a text until another window is in front."""
+    for _ in range(4):
+        w=top(); n=[b for x,b in nodes() if x.startswith(t) and b[3]<2330]
+        if n: b=n[-1]; sh('input','tap',str((b[0]+b[2])//2),str((b[1]+b[3])//2)); time.sleep(4)
+        else: down(700); continue
+        if top()!=w: return True
+    print('!! no window after',t); return False
+def tap(x,y,s=4): sh('input','tap',str(x),str(y)); time.sleep(s)
+sh('svc','power','stayon','true')
 for old in '10':
-    start('1.0',old=old); find('Standort'); pic('short'+old)
-    n=show('short'+old); top=min([b[1] for t,b in n if t=='Standort'] or [0]); print('title at',top)
-    if old=='0':
-        sh('input','tap','540',str(top-150)); time.sleep(2); show('after tap above, sheet should be gone')
-start('1.0'); find('Wartung'); find('Eintrag hinzufügen'); show('entry'); find('Details hinzufügen'); down(900); pic('svc0'); n=nodes()
-f=[b for t,b in n if t.startswith('Notiz')]
-if f: b=f[-1]; sh('input','tap',str((b[0]+b[2])//2),str((b[1]+b[3])//2)); time.sleep(3)
-sh('input','text','abc'); time.sleep(1); pic('svckeyb'); back(); back(); show('back asks first'); pic('leave')
-start('1.0','no'); part('Einstellungen'); find('Hilfe und Info'); find('Updates'); time.sleep(6); find('Alle Änderungen'); pic('notes'); sh('input','swipe','540','300','540','700','600'); time.sleep(2); pic('drag'); back(); show('notes closed')
+    start('1.0',old=old); time.sleep(6); page=top(); tapt('Standort'); time.sleep(3); pic('short'+old); w=top(); print('RES sheet window',old,w!=page)
+    # the sheet's upper edge, from the picture: the colour changes on the left third
+    im=Image.open(io.BytesIO(subprocess.run(['adb','exec-out','screencap','-p'],capture_output=True).stdout)).convert('RGB'); H=im.height
+    hs=[y for y in range(200,H) if im.getpixel((540,y))[0]>110 and all(im.getpixel((x,y))[0]>110 for x in range(505,575,10))]; y=hs[0] if hs else 0; print('RES handle at',old,y,[im.getpixel((540,k)) for k in (y-60,y-30)])
+    tap(540,y-70); pic('tapped'+old); print('RES closed by a tap 70 px above the handle',old,top()!=w)
+start('1.0'); part('Statistik'); time.sleep(6); w=top(); tap(420,1063,6); print('RES charge open',top()!=w); down(1000); pic('price0')
+n=nodes(); f=[b for t,b in n if t.startswith('Preis (') or t in('0,30','0,28')]; print('RES price field',f)
+b=f[-1] if f else [80,1950,900,2050]; tap(300,(b[1]+b[3])//2,5); pic('keyb')
+start('1.0'); time.sleep(4); tapt('Wartung'); tapt('Eintrag hinzufügen'); pic('svc1'); part('Reifen'); part('Details'); down(1000); time.sleep(2); pic('svc2')
+n=nodes(); f=[b for t,b in n if t.startswith('Notiz')]; print('RES note field',f)
+if f: b=f[-1]; tap(300,(b[1]+b[3])//2,5)
+sh('input','text','abc'); time.sleep(2); pic('svckeyb'); back(); time.sleep(2); w=top(); back(); time.sleep(3); pic('leave')
