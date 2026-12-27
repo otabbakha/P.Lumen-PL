@@ -21,6 +21,12 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.text.TextLayoutResult
 import app.plumen.data.ThemeMode
 import app.plumen.ui.*
+import app.plumen.route.Candidate
+import app.plumen.route.Road
+import app.plumen.route.RoutePoint
+import app.plumen.route.PlanInput
+import app.plumen.route.RoutePlanner
+import app.plumen.car.Charger
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.fail
@@ -82,10 +88,10 @@ class TmpShotTest {
         app.repository.settings.update { it.copy(setupDone = true, unitsChosen = true, termsAccepted = 11) }
         val vm = MainViewModel(app); idle(1000)
         val f = emptyFlow<Int>()
-        fun ch(n: String, op: String, at: Double) = app.plumen.route.Candidate(app.plumen.car.Charger(n, 0.0, 0.0, 0.0, null, 300.0, true, false, op, preferred = op == "Ionity"), at, 1.0)
-        val road = app.plumen.route.Road(listOf(app.plumen.route.RoutePoint(0.0, 0.0, 0.0), app.plumen.route.RoutePoint(0.0, 1.0, 400.0)), 400.0, 240.0)
-        val inp = app.plumen.route.PlanInput(80.0, 15, 80, 50.0, 20.0, 0.5, setOf("Ionity"), only = true, homePrice = 0.3)
-        val base = Planned(app.plumen.route.RoutePlanner.direct(road, inp), emptyList(), inp, Found("Example City", "", 0.0, 1.0), Stations.LOADING)
+        fun ch(n: String, op: String, at: Double) = Candidate(Charger(n, 0.0, 0.0, 0.0, null, 300.0, true, false, op, preferred = op == "Ionity"), at, 1.0)
+        val road = Road(listOf(RoutePoint(0.0, 0.0, 0.0), RoutePoint(0.0, 1.0, 400.0)), 400.0, 240.0)
+        val inp = PlanInput(80.0, 15, 80, 50.0, 20.0, 0.5, setOf("Ionity"), only = true, homePrice = 0.3)
+        val base = Planned(RoutePlanner.direct(road, inp), emptyList(), inp, Found("Example City", "", 0.0, 1.0), Stations.LOADING)
         val no = base.withStations(listOf(ch("Ionity A", "Ionity", 90.0), ch("Other", "Other", 150.0), ch("Other 2", "Other", 280.0)))
         for ((lang, scale) in listOf("en" to 1f, "de" to 1f, "fr" to 1f, "pt" to 1f, "de" to 1.5f)) {
             RuntimeEnvironment.setQualifiers("$lang-w360dp-h1700dp-xhdpi"); java.util.Locale.setDefault(java.util.Locale(lang)); RuntimeEnvironment.setFontScale(scale)
