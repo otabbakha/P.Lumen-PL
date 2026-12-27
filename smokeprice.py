@@ -23,8 +23,5 @@ def until(t):
     for _ in range(6):
         if part(t): time.sleep(4); return True
         time.sleep(3)
-until('Statistik'); until('Alle Ladungen'); n=show('all'); pic('ac0')
-c=[b for t,b in n if '%' in t and b[1]>1000]; print('rows',c[:4])
-down(500); n=show('all2'); pic('ac1')
-c=[b for t,b in n if ('%' in t or 'kWh' in t) and 900<b[1]<2000]
-if c: at(c[-1]); time.sleep(4); show('charge'); pic('ch0'); down(800); show('charge2'); pic('ch1')
+until('Statistik'); sh('input','tap','500','1240'); time.sleep(5); pic('ac0')
+sh('input','tap','420','1120'); time.sleep(5); pic('ch0'); down(900); pic('ch1'); down(900); pic('ch2')
