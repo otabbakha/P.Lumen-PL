@@ -1268,7 +1268,7 @@ private fun openNav(ctx: Context, lat: Double, lon: Double, name: String, pkg: S
             "plan1", "plan0" -> PlanSheet(vm, true, true, { it(true) }, Found("Musterhafen", "", 0.0, 5.0), recent = emptyList(), onRecent = {}, onDismiss = {}) {}
             "nets" -> NetworkSheet(setOf("EnBW", "Ionity"), {}) {}
             "leave", "doneopen", "doneall" -> ResultPanel(pl, true, false, null, Modifier.align(Alignment.BottomCenter).padding(bottom = 40.dp), {}, {}, done, play, onGone = { done = done.copy(seen = done.seen + it) }) {}
-            "leavenav" -> if (play) Sheet(stringResource(R.string.route_navigate), {}) { NavStops(null, pl.plan.stops.map { it.at.charger.label() }, "Musterhafen", 1, done, onGone = { done = done.copy(seen = done.seen + it) }, onClose = {}) {} }
+            "leavenav" -> if (play) Sheet(stringResource(R.string.app_name), {}) { NavStops(null, pl.plan.stops.map { it.at.charger.label() }, "Musterhafen", 1, done, onGone = { done = done.copy(seen = done.seen + it) }, onClose = {}) {} }
             "stop" -> StopSheet(pl, 0, {}, false, 21.0, {}) {}
             "stopundo" -> StopSheet(pl, 0, {}, true, 21.0, {}) {}
             "near" -> Box(Modifier.align(Alignment.BottomEnd).padding(bottom = 60.dp)) { ChargerButton(list.map { it.charger }.sortedBy { it.distanceKm }, false, null, true, 480.dp, {}, {}, {}) }
