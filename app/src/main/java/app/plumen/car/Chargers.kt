@@ -55,11 +55,11 @@ class Chargers(private val http: OkHttpClient, private val files: ChargerFiles) 
     /**
      * Nearest stations; those of a [preferred] network come first (still nearest first among them).
      * [minKw] > 0 keeps only stations known to deliver at least that power; [plug] keeps only
-     * stations with that socket. The circle grows until it holds [enough].
+     * stations with that socket, and [only], when not empty, those of these networks. The circle grows until it holds [enough].
      */
     suspend fun near(
         lat: Double, lon: Double, preferred: Set<String> = emptySet(), radiusKm: Int = 25, limit: Int = 6,
-        minKw: Int = 0, plug: PlugFilter = PlugFilter.ANY, enough: Int = limit,
+        minKw: Int = 0, plug: PlugFilter = PlugFilter.ANY, enough: Int = limit, only: Set<String> = emptySet(),
     ): List<Charger> = withContext(Dispatchers.IO) {
         // Small circle first, wider only if it holds too few: no output limit is needed, so the
         // nearest station is never cut off in a city. nwr + center: also parks mapped as areas.
@@ -69,7 +69,7 @@ class Chargers(private val http: OkHttpClient, private val files: ChargerFiles) 
         for (r in listOf(2, 8, radiusKm).filter { it <= radiusKm }.distinct()) {
             val all = stored?.filter { it.distanceKm <= r }
                 ?: parse(query("[out:json][timeout:25];nwr(around:${r * 1000},$lat,$lon)[\"amenity\"=\"charging_station\"];out center;"), lat, lon)
-            found = filter(all, minKw, plug)
+            found = filter(all, minKw, plug, only)
             if (found.size >= enough) break
         }
         found.map { it.copy(preferred = matches(it.operator, preferred)) }
@@ -142,8 +142,8 @@ class Chargers(private val http: OkHttpClient, private val files: ChargerFiles) 
             "E.ON", "Mer", "Pfalzwerke", "TotalEnergies", "Electra", "Lidl", "Kaufland", "Stadtwerke",
         )
 
-        fun filter(list: List<Charger>, minKw: Int, plug: PlugFilter): List<Charger> = list.filter { c ->
-            (minKw <= 0 || (c.maxKw ?: 0.0) >= minKw) && when (plug) {
+        fun filter(list: List<Charger>, minKw: Int, plug: PlugFilter, only: Set<String> = emptySet()): List<Charger> = list.filter { c ->
+            (minKw <= 0 || (c.maxKw ?: 0.0) >= minKw) && (only.isEmpty() || matches(c.operator, only)) && when (plug) {
                 PlugFilter.ANY -> true
                 PlugFilter.CCS -> c.ccs
                 PlugFilter.TYPE2 -> c.type2

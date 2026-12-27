@@ -832,7 +832,7 @@ private fun PlanSheet(
 internal fun NetworkChoice(only: Boolean, chosen: Set<String>, onOnly: (Boolean) -> Unit, onChosen: (Set<String>) -> Unit) {
     val p = P.c
     SectionLabel(stringResource(R.string.route_networks))
-    app.plumen.ui.Segmented(listOf(false to stringResource(R.string.pref_network_short), true to stringResource(R.string.route_only)), only, onSelect = onOnly)
+    app.plumen.ui.Segmented(listOf(false to stringResource(R.string.route_first), true to stringResource(R.string.route_only)), only, onSelect = onOnly)
     Spacer(Modifier.height(8.dp))
     app.plumen.ui.ChipFlow {
         app.plumen.car.Chargers.NETWORKS.forEach { n ->

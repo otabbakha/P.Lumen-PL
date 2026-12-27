@@ -729,9 +729,11 @@
     <string name="route_kw_unknown">power unknown</string>
     <string name="route_note">Availability and prices of the charging stations are not live. Preferred networks are chosen first. No turn-by-turn navigation in P.Lumen.</string>
     <string name="route_networks">Charging networks</string>
+    <string name="route_first">Preferred</string>
+    <string name="aa_chargers_none_only">None of your networks within %1$s</string>
     <string name="route_only">Only these</string>
     <string name="route_first_sub">P.Lumen looks for these networks first. It uses others only where it has to.</string>
-    <string name="route_only_sub">P.Lumen stops only at these networks.</string>
+    <string name="route_only_sub">P.Lumen stops only at these networks. The list in Android Auto shows only them, too.</string>
     <string name="route_only_none">Choose at least one network.</string>
     <string name="route_unreachable_only">Your networks have no fast charger in reach for part of the route. Choose more networks, or lower the reserve.</string>
     <string name="route_allow_others">Allow other networks</string>

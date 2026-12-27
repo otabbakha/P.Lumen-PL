@@ -328,7 +328,7 @@ internal class ChargersScreen(ctx: CarContext) : Screen(ctx) {
             val most = ctx.most(ConstraintManager.CONTENT_LIMIT_TYPE_PLACE_LIST)
             list = if (lat == null || lon == null) emptyList()
             else runCatching {
-                Chargers(app.plumen.api.Http.client, repo.chargerFiles).near(lat, lon, emptySet(), st.aaRadiusKm, minOf(st.aaCount, most), st.aaMinKw, st.aaPlug)
+                Chargers(app.plumen.api.Http.client, repo.chargerFiles).near(lat, lon, emptySet(), st.aaRadiusKm, minOf(st.aaCount, most), st.aaMinKw, st.aaPlug, only = if (st.routeOnlyNetworks) st.preferredNetworks else emptySet())
                     .map { it.copy(preferred = Chargers.matches(it.operator, st.preferredNetworks)) }
             }.getOrElse { failed = true; emptyList() }
             invalidate()
@@ -341,7 +341,9 @@ internal class ChargersScreen(ctx: CarContext) : Screen(ctx) {
         val l = list ?: return b.setLoading(true).build()
         val items = ItemList.Builder()
         if (l.isEmpty()) items.setNoItemsMessage(
-            if (failed) c.getString(R.string.aa_chargers_failed) else c.getString(R.string.aa_chargers_none, Fmt.km(repo.settings.value.aaRadiusKm.toDouble())))
+            if (failed) c.getString(R.string.aa_chargers_failed) else repo.settings.value.let { st ->
+                c.getString(if (st.routeOnlyNetworks && st.preferredNetworks.isNotEmpty()) R.string.aa_chargers_none_only else R.string.aa_chargers_none, Fmt.km(st.aaRadiusKm.toDouble()))
+            })
         l.forEachIndexed { i, ch -> items.addItem(chargerRow(c, i, ch) { navigate(ch.lat, ch.lon, ch.name) }) }
         return b.setItemList(items.build()).build()
     }
