@@ -58,6 +58,8 @@ class FetchTest {
                 "/vehicles" -> HttpResult(200, """{"_embedded":{"vehicles":[{"id":"one","vin":"","brand":"Brand","label":"A"},{"id":"two","vin":"","brand":"Brand","label":"B"}]}}""")
                 "/vehicles/one/status" -> { hold?.let { reached.complete(Unit); runBlocking { it.await() } }; HttpResult(200, """{"energy":[{"type":"Electric","level":64}],"odometer":{"mileage":20000}}""") }
                 "/vehicles/two/status" -> HttpResult(200, """{"energy":[{"type":"Electric","level":30}],"odometer":{"mileage":500}}""")
+                // A refused part would not be asked for again soon.
+                "/vehicles/one/maintenance" -> HttpResult(200, """{"mileageBeforeMaintenance":9000,"daysBeforeMaintenance":200}""")
                 else -> HttpResult(404, "")
             }
         }
