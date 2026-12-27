@@ -11,9 +11,6 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
@@ -82,18 +79,15 @@ class TripAndChargeViewsTest {
         }
     }
 
-    /** Three tiles beside each other with a large font: every text is drawn whole, and all of them share one height. */
-    @Test fun aTileShowsItsWholeTextWithALargeFont() {
-        val heights = mutableMapOf<String, Int>()
-        RuntimeEnvironment.setFontScale(1.5f)
-        show { Row(Modifier.width(320.dp).height(IntrinsicSize.Min)) {
-            for ((l, v) in listOf("Distância" to "1 402 km", "incl. carregamento" to "12 h 01", "À chegada" to "16 %"))
-                StatTile(l, v, modifier = Modifier.weight(1f).fillMaxHeight().onSizeChanged { heights[l] = it.height })
-        } }
-        val lines = nodes().flatMap { n -> mutableListOf<TextLayoutResult>().also { n.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action?.invoke(it) } }
-        assertEquals(9, lines.size)
-        lines.forEach { assertFalse(it.layoutInput.text.text, it.isLineEllipsized(0)) }
-        assertEquals(heights.toString(), 1, heights.values.toSet().size)
+    /** Three numbers beside each other, one below the other with a large font: every text is drawn whole. */
+    @Test fun numbersShowTheirWholeText() {
+        for (scale in listOf(1f, 1.5f)) {
+            RuntimeEnvironment.setFontScale(scale)
+            show { Column(Modifier.width(320.dp)) { StatRow(Stat("Distância", "1 402 km"), Stat("incl. carregamento", "12 h 01"), Stat("À chegada", "16 %")) } }
+            val lines = nodes().flatMap { n -> mutableListOf<TextLayoutResult>().also { n.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action?.invoke(it) } }.filter { it.layoutInput.text.text.isNotBlank() }
+            assertEquals(6, lines.size)
+            lines.forEach { l -> assertFalse("$scale ${l.layoutInput.text.text}", (0 until l.lineCount).any { l.isLineEllipsized(it) }) }
+        }
     }
 
     private fun nodes(): List<SemanticsNode> {

@@ -688,6 +688,26 @@ fun StatTile(label: String, value: String, sub: String? = null, modifier: Modifi
     }
 }
 
+/** One number with its name, for [StatRow]. */
+class Stat(val label: String, val value: String, val color: Color? = null)
+
+/** Up to three numbers beside each other. With a large font there is no room for that: then one below the other, the name on the left. */
+@Composable
+fun StatRow(vararg stats: Stat, modifier: Modifier = Modifier) {
+    val p = P.c
+    if (largeFont) Column(modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(p.surface).padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        stats.forEach {
+            Row {
+                Txt(it.label, size = 12, color = p.muted, modifier = Modifier.weight(1f).alignByBaseline())
+                Spacer(Modifier.width(10.dp))
+                Txt(it.value, size = 20, weight = FontWeight.Medium, maxLines = 1, color = it.color ?: p.text, modifier = Modifier.alignByBaseline())
+            }
+        }
+    } else Row(modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        stats.forEach { StatTile(it.label, it.value, modifier = Modifier.weight(1f).fillMaxHeight(), valueColor = it.color ?: p.text) }
+    }
+}
+
 @Composable
 fun TileGrid(vararg tiles: @Composable (Modifier) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
