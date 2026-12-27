@@ -340,6 +340,11 @@
     <string name="notif_limit_failed_title">O carregamento não foi interrompido</string>
     <string name="notif_limit_failed_text">O teu carro continua a carregar acima do teu limite de %1$d %%. A P.Lumen continua a tentar. Se persistir, desliga o carro da ficha.</string>
     <string name="notif_limit_text">Limite de carga de %1$d %% atingido.</string>
+    <string name="notif_target_title">%1$d %% atingidos</string>
+    <string name="notif_target_stop">Segundo o plano, chega até à próxima paragem para carregar.</string>
+    <string name="notif_target_destination">Segundo o plano, chega até ao destino.</string>
+    <string name="notif_target_limit">Limite de carga atingido. O teu carro ainda está a carregar.</string>
+    <string name="notif_target_slower">A partir daqui, o carregamento costuma ser mais lento.</string>
     <string name="action_climate_running">Climatização ligada</string>
     <string name="end_demo">Terminar a demonstração</string>
     <string name="end_demo_sub">Voltar ao teu próprio carro</string>
@@ -542,8 +547,8 @@
     <string name="rem_low_home_sub">Só perto do teu local da meteorologia, para não receberes lembretes na estrada</string>
     <string name="rem_low_title">Bateria a %1$d %%</string>
     <string name="rem_low_text">O teu carro não está ligado à ficha. Ligá-lo esta noite?</string>
-    <string name="rem_limit">Limite de carga atingido</string>
-    <string name="rem_limit_sub">Uma vez por carregamento</string>
+    <string name="rem_limit">Objetivo de carga atingido</string>
+    <string name="rem_limit_sub">O teu limite ou o suficiente para o percurso planeado</string>
     <string name="rem_interrupted">Carregamento interrompido</string>
     <string name="rem_interrupted_sub">Ainda ligado à ficha, mas o carregamento parou antes do limite</string>
     <string name="rem_interrupted_title">Carregamento interrompido</string>

@@ -1332,15 +1332,18 @@ class Repository(
             if (w.stoppedAtSoc != null && settings.value.notifyCharging && !settings.value.remindLimit) notifyStopped(w.stoppedAtSoc!!, settings.value.chargeLimit)
             w = w.copy(stopTries = 0, lastStopTry = 0, stoppedAtSoc = null, lateStop = w.lateStop || w.stopTries > ChargeGuard.PAST_TRIES); saveWatch(w)
         }
-        val limit = settings.value.chargeLimit
+        val goal = if (s.charging && s.dcCharging) Live.target(ctx, this, s, now) else null
+        val limit = goal?.limit ?: settings.value.chargeLimit
         val log = socLog(now = now)
         val reported = s.levelAt ?: s.fetchedAt
-        val step = ChargeGuard.next(ChargeGuard.Input(
+        val input = ChargeGuard.Input(
             now = now, reportedAt = reported, soc = s.soc, limit = limit, charging = s.charging, dc = s.dcCharging,
             rate = ChargeGuard.rate(s, log), lastWake = w.lastWake, lastStop = w.lastStopTry, stopTries = w.stopTries,
             released = w.released, wakeIdle = settings.value.autoWake && !(s.cableDoubt && cableTrust()?.session?.let { now - it.since >= ChargeGuard.HELD_WAKE_FOR } == true),
-            low12v = s.low12v,
-        ))
+            low12v = s.low12v, target = goal?.target?.soc ?: 0,
+        )
+        if (goal?.target != null && ChargeGuard.estimatedAt(input, goal.target.soc)) Live.targetReached(ctx, this, goal, about = true)
+        val step = ChargeGuard.next(input)
         when (step.act) {
             ChargeGuard.Act.NONE -> if (step.gaveUp) logOnce(now, s, "no more wake-ups, car silent for a day") else if (step.spared) logOnce(now, s, "no wake-up, 12 V battery low")
             ChargeGuard.Act.WAKE -> {

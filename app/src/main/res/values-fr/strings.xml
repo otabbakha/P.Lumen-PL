@@ -340,6 +340,11 @@
     <string name="notif_limit_failed_title">La recharge ne s\'est pas arrêtée</string>
     <string name="notif_limit_failed_text">Votre voiture continue de charger au-delà de votre limite de %1$d %%. P.Lumen réessaie. Si cela continue, débranchez votre voiture.</string>
     <string name="notif_limit_text">Limite de charge de %1$d %% atteinte.</string>
+    <string name="notif_target_title">%1$d %% atteints</string>
+    <string name="notif_target_stop">D\'après votre itinéraire, cela suffit jusqu\'à la prochaine recharge.</string>
+    <string name="notif_target_destination">D\'après votre itinéraire, cela suffit jusqu\'à destination.</string>
+    <string name="notif_target_limit">Limite de charge atteinte. Votre voiture charge encore.</string>
+    <string name="notif_target_slower">À partir de là, la recharge est généralement plus lente.</string>
     <string name="action_climate_running">Clim active</string>
     <string name="end_demo">Quitter la démo</string>
     <string name="end_demo_sub">Revenir à votre propre voiture</string>
@@ -542,8 +547,8 @@
     <string name="rem_low_home_sub">Seulement près de votre lieu météo, pour ne pas recevoir de rappel en route</string>
     <string name="rem_low_title">Batterie à %1$d %%</string>
     <string name="rem_low_text">Votre voiture n\'est pas branchée. La brancher ce soir ?</string>
-    <string name="rem_limit">Limite de charge atteinte</string>
-    <string name="rem_limit_sub">Une fois par recharge</string>
+    <string name="rem_limit">Objectif de charge atteint</string>
+    <string name="rem_limit_sub">Votre limite, ou assez pour l\'itinéraire prévu</string>
     <string name="rem_interrupted">Recharge interrompue</string>
     <string name="rem_interrupted_sub">Toujours branchée, mais la recharge s\'est arrêtée avant la limite</string>
     <string name="rem_interrupted_title">Recharge interrompue</string>

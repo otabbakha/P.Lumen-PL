@@ -13,6 +13,7 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import app.plumen.R
 import app.plumen.db.Charge
+import app.plumen.domain.ChargeTarget
 import app.plumen.domain.Powertrain
 import app.plumen.domain.VehicleStatus
 import app.plumen.quick.QuickCommand
@@ -136,11 +137,14 @@ object Live {
             }
         }
         val session = if (connected) repo.db.charges().running(vid) else null
+        // At a fast charger: enough for the planned route, or the limit, while the car goes on charging.
+        val goal = if (electric && session != null && (new.dcCharging || session.dc == true)) target(ctx, repo, new, now) else null
+        if (new.charging && goal?.reached == true) targetReached(ctx, repo, goal)
         // charge limit reached
-        if (s.remindLimit && electric && connected && !new.charging && soc != null && soc >= limit && session != null &&
-            repo.kv("rem_limit:$vid") != session.startTs.toString()) {
-            repo.putKv("rem_limit:$vid", session.startTs.toString())
-            Notifier.show(ctx, Notifier.CH_CHARGING, ID_LIMIT, ctx.getString(R.string.notif_limit_title, soc.toInt()), ctx.getString(R.string.notif_limit_text, limit))
+        val stopAt = goal?.limit?.takeIf { it > 0 } ?: limit
+        if (s.remindLimit && electric && connected && !new.charging && soc != null && soc >= stopAt && session != null && (told(repo, session) ?: 0) < stopAt) {
+            repo.putKv("rem_limit:$vid", "${session.startTs} $stopAt")
+            Notifier.show(ctx, Notifier.CH_CHARGING, ID_LIMIT, ctx.getString(R.string.notif_limit_title, soc.toInt()), ctx.getString(R.string.notif_limit_text, stopAt))
         }
         // charging stopped before the limit while still plugged in
         if (s.remindInterrupted && electric && prev?.charging == true && !new.charging && new.cable && soc != null && soc < limit - 2) {
@@ -162,6 +166,37 @@ object Live {
             Notifier.show(ctx, Notifier.CH_REMINDERS, ID_FROST, ctx.getString(R.string.rem_frost_title, Fmt.n(temp, 0)), ctx.getString(R.string.rem_frost_text),
                 ctx.getString(R.string.action_climate_on) to action(ctx, Command.CLIMATE_ON, 14))
         }
+    }
+
+    /** The running charge at a fast charger: [target] to tell the user about, null when that is off or done, and the charge [limit] that counts here. */
+    internal class Goal(val charge: Charge, val target: ChargeTarget?, val reached: Boolean, val limit: Int)
+
+    internal suspend fun target(ctx: Context, repo: Repository, s: VehicleStatus, now: Long): Goal? {
+        val charge = repo.db.charges().running(repo.vehicleId) ?: return null
+        val set = repo.settings.value
+        val plan = runCatching { app.plumen.ui.screens.RouteStore(ctx).load(repo.vehicleId, now) }.getOrNull()?.planned
+        val stop = ChargeTarget.stop(s, charge.startTs, plan?.targets().orEmpty())
+        val target = ChargeTarget.of(set.chargeLimit, stop)
+        val open = set.remindLimit && ChargeTarget.open(target, charge.socStart, told(repo, charge))
+        return Goal(charge, target.takeIf { open }, (s.soc ?: 0.0) >= target.soc, ChargeTarget.limitAt(set.chargeLimit, stop))
+    }
+
+    /** The level the user was told about during this [charge], or null. Older versions only kept its start. */
+    private suspend fun told(repo: Repository, charge: Charge): Int? {
+        val at = repo.kv("rem_limit:${charge.vehicleId}")?.split(' ') ?: return null
+        return if (at[0] != charge.startTs.toString()) null else at.getOrNull(1)?.toIntOrNull() ?: 100
+    }
+
+    /** [about]: the car did not answer, the level is worked out from the charging speed. */
+    internal suspend fun targetReached(ctx: Context, repo: Repository, g: Goal, about: Boolean = false) {
+        val t = g.target ?: return
+        repo.putKv("rem_limit:${g.charge.vehicleId}", "${g.charge.startTs} ${t.soc}")
+        Notifier.show(ctx, Notifier.CH_CHARGING, ID_LIMIT, Fmt.approx(about, ctx.getString(R.string.notif_target_title, t.soc)), ctx.getString(when (t.why) {
+            ChargeTarget.Why.NEXT_STOP -> R.string.notif_target_stop
+            ChargeTarget.Why.DESTINATION -> R.string.notif_target_destination
+            ChargeTarget.Why.LIMIT -> R.string.notif_target_limit
+            ChargeTarget.Why.SLOWER -> R.string.notif_target_slower
+        }))
     }
 
     private fun near(lat: Double?, lon: Double?, lat2: Double, lon2: Double, km: Double): Boolean {

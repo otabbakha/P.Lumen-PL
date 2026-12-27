@@ -93,6 +93,12 @@ internal data class Planned(
         return own.lastOrNull()?.at?.alongKm?.takeIf { rest.isNotEmpty() && rest.none { it.at.charger.preferred } }
     }
 
+    /** The charging stops with the level to go on with. When the plan does not get to the destination, the last level is not enough. */
+    fun targets() = plan.stops.mapIndexed { i, s ->
+        val last = i == plan.stops.lastIndex
+        app.plumen.domain.ChargeTarget.PlannedStop(s.at.charger.lat, s.at.charger.lon, s.departSoc, last, enough = !last || plan.reachable)
+    }
+
     /** Null while the stations are missing or when the destination is out of reach: never half a price. */
     val cost: RouteCost? get() {
         val home = input.homePrice ?: return null

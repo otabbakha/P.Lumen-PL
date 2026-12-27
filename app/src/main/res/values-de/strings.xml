@@ -340,6 +340,11 @@
     <string name="notif_limit_failed_title">Laden wurde nicht gestoppt</string>
     <string name="notif_limit_failed_text">Dein Auto lädt trotz Ladelimit von %1$d %% weiter. P.Lumen versucht es weiter. Hilft das nicht, zieh den Stecker.</string>
     <string name="notif_limit_text">Ladelimit von %1$d %% erreicht.</string>
+    <string name="notif_target_title">%1$d %% erreicht</string>
+    <string name="notif_target_stop">Laut Plan reicht das bis zum nächsten Ladestopp.</string>
+    <string name="notif_target_destination">Laut Plan reicht das bis zum Ziel.</string>
+    <string name="notif_target_limit">Ladelimit erreicht. Dein Auto lädt noch.</string>
+    <string name="notif_target_slower">Ab hier lädt dein Auto meist langsamer.</string>
     <string name="action_climate_running">Klima an</string>
     <string name="end_demo">Demo beenden</string>
     <string name="end_demo_sub">Zurück zu deinem Auto</string>
@@ -542,8 +547,8 @@
     <string name="rem_low_home_sub">Nur in der Nähe deines Wetter-Orts, damit du unterwegs keine Erinnerung bekommst</string>
     <string name="rem_low_title">Akku bei %1$d %%</string>
     <string name="rem_low_text">Dein Auto ist nicht angesteckt. Heute Abend noch anstecken?</string>
-    <string name="rem_limit">Ladelimit erreicht</string>
-    <string name="rem_limit_sub">Einmal pro Ladung</string>
+    <string name="rem_limit">Ladeziel erreicht</string>
+    <string name="rem_limit_sub">Dein Limit oder genug für die geplante Route</string>
     <string name="rem_interrupted">Laden unterbrochen</string>
     <string name="rem_interrupted_sub">Noch angesteckt, aber das Laden endete vor dem Limit</string>
     <string name="rem_interrupted_title">Laden unterbrochen</string>

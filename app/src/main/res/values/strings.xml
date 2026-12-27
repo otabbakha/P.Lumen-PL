@@ -341,6 +341,11 @@
     <string name="notif_limit_failed_title">Charging did not stop</string>
     <string name="notif_limit_failed_text">Your car is still charging above your limit of %1$d %%. P.Lumen keeps trying. If it goes on, unplug your car.</string>
     <string name="notif_limit_text">Charge limit of %1$d %% reached.</string>
+    <string name="notif_target_title">%1$d %% reached</string>
+    <string name="notif_target_stop">Enough for your next charging stop, as planned.</string>
+    <string name="notif_target_destination">Enough for your destination, as planned.</string>
+    <string name="notif_target_limit">Charge limit reached. Your car is still charging.</string>
+    <string name="notif_target_slower">From here on, charging is usually slower.</string>
     <string name="action_climate_running">Climate on</string>
     <string name="end_demo">End demo</string>
     <string name="end_demo_sub">Back to your own car</string>
@@ -543,8 +548,8 @@
     <string name="rem_low_home_sub">Only near your weather location, so you\'re not reminded on the road</string>
     <string name="rem_low_title">Battery at %1$d %%</string>
     <string name="rem_low_text">Your car isn\'t plugged in. Plug it in tonight?</string>
-    <string name="rem_limit">Charge limit reached</string>
-    <string name="rem_limit_sub">Once per charge</string>
+    <string name="rem_limit">Charge target reached</string>
+    <string name="rem_limit_sub">Your limit, or enough for your planned route</string>
     <string name="rem_interrupted">Charging interrupted</string>
     <string name="rem_interrupted_sub">Still plugged in, but charging stopped before the limit</string>
     <string name="rem_interrupted_title">Charging interrupted</string>
