@@ -80,7 +80,7 @@ private suspend fun load(ctx: Context): WidgetData {
         name = repo.vehicle?.label ?: ctx.getString(R.string.app_name),
         soc = (if (s?.powertrain == Powertrain.COMBUSTION) s.fuelLevel else s?.soc)?.toInt(),
         rangeKm = s?.let { repo.rangeKm(it) }, limit = limit, electric = s?.powertrain != Powertrain.COMBUSTION,
-        charging = s?.charging == true, plugged = s?.plugged == true, climate = s?.preconditioning == true,
+        charging = s?.charging == true, plugged = s?.cable == true, climate = s?.preconditioning == true,
         updatedAt = s?.updatedAt ?: s?.fetchedAt, fullAt = s?.reachAt(limit), lockCommands = st.lockMode.onCommands,
         hasLimit = st.chargeLimit > 0, car = car, kw = kw, state = s?.state() ?: CarState.PARKED,
     )

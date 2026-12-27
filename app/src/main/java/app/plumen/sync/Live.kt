@@ -51,14 +51,17 @@ object Live {
 
     private suspend fun charging(ctx: Context, repo: Repository, prev: VehicleStatus?, new: VehicleStatus, now: Long) {
         val s = repo.settings.value
-        val connected = new.plugged || new.charging
+        val connected = new.connected
         val nm = NotificationManagerCompat.from(ctx)
         if (!connected) {
             nm.cancel(ID_LIVE)
             // Summary once the cable is pulled.
-            if (prev != null && (prev.plugged || prev.charging) && s.notifyCharging) {
+            if (prev != null && prev.connected && s.notifyCharging) {
                 val last = repo.db.charges().latest(repo.vehicleId)
-                if (last != null && last.kind == "charge" && last.endTs != null && (last.kwh ?: 0.0) > 0.2) {
+                // Once per charge: one that is only continued without more energy was told already.
+                val told = "charge_done:${repo.vehicleId}"; val mark = last?.let { "${it.id};${Fmt.n(it.kwh, 1)}" }
+                if (last != null && last.kind == "charge" && last.endTs != null && (last.kwh ?: 0.0) > 0.2 && repo.kv(told) != mark) {
+                    repo.putKv(told, mark!!)
                     val pauses = repo.chargeCourse(last).pauses
                     Notifier.show(ctx, Notifier.CH_CHARGING, ID_LIVE + 1,
                         ctx.getString(R.string.notif_charge_done_title),
@@ -117,7 +120,7 @@ object Live {
         val s = repo.settings.value
         val electric = new.powertrain != Powertrain.COMBUSTION
         val soc = new.soc
-        val connected = new.plugged || new.charging
+        val connected = new.connected
         val limit = if (s.chargeLimit > 0) s.chargeLimit else 100
         val cal = Calendar.getInstance()
         val hour = cal.get(Calendar.HOUR_OF_DAY)
@@ -140,7 +143,7 @@ object Live {
             Notifier.show(ctx, Notifier.CH_CHARGING, ID_LIMIT, ctx.getString(R.string.notif_limit_title, soc.toInt()), ctx.getString(R.string.notif_limit_text, limit))
         }
         // charging stopped before the limit while still plugged in
-        if (s.remindInterrupted && electric && prev?.charging == true && !new.charging && new.plugged && soc != null && soc < limit - 2) {
+        if (s.remindInterrupted && electric && prev?.charging == true && !new.charging && new.cable && soc != null && soc < limit - 2) {
             Notifier.show(ctx, Notifier.CH_REMINDERS, ID_INTERRUPTED, ctx.getString(R.string.rem_interrupted_title), ctx.getString(R.string.rem_interrupted_text, soc.toInt()),
                 ctx.getString(R.string.action_charge) to action(ctx, Command.CHARGE_START, 12))
         }

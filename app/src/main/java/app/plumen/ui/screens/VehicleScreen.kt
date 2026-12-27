@@ -249,7 +249,7 @@ fun VehicleScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.
         // ---- vehicle image, trimmed, from screen edge to screen edge; its bottom edge sits in the
         // middle of the level bar below, so the bar stands "in the picture".
         val pictures = vehicle?.pictures.orEmpty()
-        val plugged = s != null && (s.plugged || s.charging)
+        val plugged = s?.connected == true
         val barHalf = when {
             s == null -> 0.dp
             s.powertrain != Powertrain.COMBUSTION && s.soc != null -> if (settings.chargeLimit > 0) 10.dp else 5.dp
@@ -464,10 +464,10 @@ fun VehicleScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.
                 row {
                     // State, type and speed in one line. The car reports the speed as range per hour, not as power.
                     val on = s?.charging == true
-                    val state = stringResource(if (on) R.string.state_charging else if (s?.plugged == true) R.string.state_plugged else R.string.not_plugged)
+                    val state = stringResource(if (on) R.string.state_charging else if (s?.cable == true) R.string.state_plugged else R.string.not_plugged)
                     ChargingRow(
                         listOfNotNull(state, s?.chargingType.takeIf { on }).joinToString(" · "),
-                        listOfNotNull(s?.chargingRate?.takeIf { on }?.let { Fmt.speed(it) }, kw?.let { Fmt.aboutKw(it) }), dimmed = !on && s?.plugged != true,
+                        listOfNotNull(s?.chargingRate?.takeIf { on }?.let { Fmt.speed(it) }, kw?.let { Fmt.aboutKw(it) }), dimmed = s?.connected != true,
                     )
                 }
                 row {

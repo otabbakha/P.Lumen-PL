@@ -903,6 +903,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             // Whether the car contradicts itself about the cable; no place.
             runCatching { withContext(Dispatchers.IO) { app.plumen.domain.CableCheck.summary(repo.rawStore.read(RawKind.STATUS, st.selectedVehicleId, System.currentTimeMillis() / 1000)) } }
                 .getOrDefault(emptyList()).forEachIndexed { i, l -> appendLine("Cable ${i + 1}: $l") }
+            runCatching { repo.cableTrust() }.getOrNull()?.let { appendLine("Cable: ${it.summary()}") }
             runCatching { repo.kv("raw:car_display") }.getOrNull()?.let { appendLine("Android Auto: $it") }
             app.plumen.domain.SocLog.summary(points).forEachIndexed { i, l -> appendLine("Battery ${i + 1}: $l") }
             // Picture links help with picture problems (background, shadow); anything that looks like a VIN is masked.
