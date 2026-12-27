@@ -43,6 +43,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
@@ -607,10 +608,7 @@ internal fun ResultPanel(pl: Planned, electric: Boolean, fahrenheit: Boolean, na
                         Txt(stringResource(R.string.route_own_first, Fmt.km(km)), size = 13, color = p.muted)
                     }
                 }
-                plan.stops.forEachIndexed { i, st ->
-                    if (i > 0) Divider()
-                    StopRow(i, st) { onStop(i) }
-                }
+                TmpStops(pl, onStop)
                 if (pl.stations == Stations.LOADING) Row(Modifier.padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
                     DotSpinner(20.dp, p.gold)
                     Spacer(Modifier.width(12.dp))
@@ -785,6 +783,7 @@ private fun PlanSheet(
     val trips by vm.comparableTrips.collectAsStateWithLifecycle()
     val s = status
     var query by rememberSaveable { mutableStateOf(initial?.name ?: initialQuery ?: "") }
+    var tmpNets by remember { mutableStateOf(app.plumen.tmpPage == "nets") }
     var dest by remember { mutableStateOf(initial) }
     var minArrive by rememberSaveable { mutableStateOf(15) }
     var maxCharge by rememberSaveable { mutableStateOf(80) }
@@ -813,7 +812,8 @@ private fun PlanSheet(
         val noNetwork = electric && settings.routeOnlyNetworks && settings.preferredNetworks.isEmpty()
         if (electric) {
             Spacer(Modifier.height(14.dp))
-            NetworkChoice(settings.routeOnlyNetworks, settings.preferredNetworks, { v -> vm.update { it.copy(routeOnlyNetworks = v) } }) { v -> vm.update { it.copy(preferredNetworks = v) } }
+            TmpNetRow(settings.preferredNetworks) { tmpNets = true }
+            if (tmpNets) TmpNets(vm) { tmpNets = false }
             Spacer(Modifier.height(14.dp))
             StepSlider(stringResource(R.string.route_arrive_min), minArrive, remember { (5..40 step 5).toList() }, { "$it %" }) { minArrive = it }
             Spacer(Modifier.height(6.dp))
@@ -996,6 +996,7 @@ private fun StopSheet(pl: Planned, index: Int, onDismiss: () -> Unit, onPick: (C
                 " · " + stringResource(R.string.route_about, Fmt.money(st.cost)),
             size = 14, color = p.muted, modifier = Modifier.padding(horizontal = 4.dp),
         )
+        if (app.plumen.tmpPage != "stopundo") {
         Spacer(Modifier.height(12.dp))
         SectionLabel(stringResource(R.string.route_alternatives))
         SheetCard {
@@ -1017,13 +1018,19 @@ private fun StopSheet(pl: Planned, index: Int, onDismiss: () -> Unit, onPick: (C
                                 ).joinToString(" · "),
                                 size = 12, color = p.muted, maxLines = 1,
                             )
+                            TmpNearLine(c.charger, words = selected)
                         }
                         if (selected) Txt(stringResource(R.string.selected), size = 13, color = p.active, weight = FontWeight.SemiBold)
                     }
                 }
             }
         }
+        Txt(tl("Nearby according to OpenStreetMap. There may be more.", "Laut OpenStreetMap in der Nähe. Es kann mehr geben."), size = 12, color = p.dim, modifier = Modifier.padding(top = 8.dp, start = 4.dp))
         Txt(stringResource(R.string.route_replan_note), size = 12, color = p.dim, modifier = Modifier.padding(top = 8.dp, start = 4.dp))
+        }
+        Spacer(Modifier.height(14.dp))
+        if (app.plumen.tmpPage == "stopundo") PButton(tl("Not done after all", "Doch nicht erledigt"), Modifier.fillMaxWidth(), icon = Ic.refresh) {}
+        else PButton(tl("Mark as done", "Als erledigt markieren"), Modifier.fillMaxWidth(), icon = Ic.check) {}
     }
 }
 
@@ -1213,4 +1220,110 @@ private fun openNav(ctx: Context, lat: Double, lon: Double, name: String, pkg: S
     val intent = Intent(Intent.ACTION_VIEW, uri)
     val chosen = pkg.isNotEmpty() && runCatching { ctx.startActivity(Intent(intent).setPackage(pkg)) }.isSuccess
     if (!chosen) runCatching { ctx.startActivity(intent) }
+}
+
+@Composable internal fun tl(en: String, de: String) = if (androidx.compose.ui.platform.LocalConfiguration.current.locales[0].language == "de") de else en
+
+@Composable private fun TmpNetRow(chosen: Set<String>, onChange: () -> Unit) {
+    val p = P.c
+    val all = app.plumen.car.Chargers.NETWORKS.filter { it in chosen }
+    val text = if (all.isEmpty()) tl("None selected", "Keine Auswahl") else all.take(2).joinToString(", ") + if (all.size > 2) " +${all.size - 2}" else ""
+    SheetCard { row {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Ic.star, null, tint = p.muted, modifier = Modifier.size(20.dp))
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Txt(stringResource(R.string.pref_networks), size = 13, color = p.muted)
+                Txt(text, size = 15, color = if (all.isEmpty()) p.dim else p.text)
+            }
+            Spacer(Modifier.width(8.dp))
+            app.plumen.ui.Chip(tl("Adjust", "Anpassen"), false, onClick = onChange)
+        }
+    } }
+}
+
+@Composable private fun TmpNets(vm: MainViewModel, onDismiss: () -> Unit) {
+    val s by vm.settings.collectAsStateWithLifecycle()
+    Sheet(stringResource(R.string.pref_networks), onDismiss) {
+        app.plumen.ui.ChipFlow { app.plumen.car.Chargers.NETWORKS.forEach { n ->
+            val on = n in s.preferredNetworks
+            app.plumen.ui.Chip(n, on) { vm.update { it.copy(preferredNetworks = if (on) it.preferredNetworks - n else it.preferredNetworks + n) } }
+        } }
+        Txt(stringResource(R.string.route_first_sub), size = 12, color = P.c.dim, modifier = Modifier.padding(top = 10.dp, start = 4.dp, end = 4.dp))
+    }
+}
+
+@Composable private fun TmpStops(pl: Planned, onStop: (Int) -> Unit) {
+    val p = P.c
+    val stops = pl.plan.stops
+    val done = when (app.plumen.tmpPage) { "done1", "doneopen" -> 1; "doneall" -> stops.size; else -> 0 }
+    val open = app.plumen.tmpPage == "doneopen"
+    if (done >= stops.size && stops.isNotEmpty()) {
+        Row(Modifier.padding(vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
+            TmpTick(); Spacer(Modifier.width(12.dp)); Txt(tl("All charging stops done", "Alle Ladestopps erledigt"), size = 15)
+        }
+        Divider()
+        Row(Modifier.padding(vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(stopMark()).clip(CircleShape).border(1.5.dp, p.active, CircleShape), contentAlignment = Alignment.Center) { Icon(Ic.flag, null, tint = p.active, modifier = Modifier.size(14.dp)) }
+            Spacer(Modifier.width(12.dp))
+            Column { Txt(pl.dest.name, size = 15); Txt(stringResource(R.string.route_on_arrival) + " ≈ " + Fmt.pct(pl.plan.arriveSoc), size = 12, color = p.muted) }
+        }
+    } else stops.forEachIndexed { i, st ->
+        if (open || done == 0 || i == done) {
+            if (i > 0 && open) Divider()
+            if (i < done) Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(vertical = 11.dp)) {
+                TmpTick(); Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) { Txt(st.at.charger.label(), size = 15, color = p.dim); Txt(tl("Done", "Erledigt"), size = 12, color = p.dim) }
+                Icon(Ic.chevron, null, tint = p.dim, modifier = Modifier.size(18.dp))
+            } else StopRow(i, st) { onStop(i) }
+        }
+    }
+    if (done > 0) Row(Modifier.clip(RoundedCornerShape(8.dp)).clickable { }.heightIn(min = 44.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Txt(if (open) tl("Show only the next one", "Nur den nächsten zeigen") else tl("Show all stops", "Alle Stopps zeigen"), size = 14, color = p.active, weight = FontWeight.SemiBold)
+        Spacer(Modifier.width(4.dp))
+        Icon(Ic.chevron, null, tint = p.active, modifier = Modifier.size(16.dp).rotate(if (open) -90f else 90f))
+    }
+}
+
+@Composable private fun TmpTick() = Box(Modifier.size(stopMark()).clip(CircleShape).border(1.5.dp, P.c.dim, CircleShape), contentAlignment = Alignment.Center) { Icon(Ic.check, null, tint = P.c.dim, modifier = Modifier.size(14.dp)) }
+
+internal class TmpKind(val icon: androidx.compose.ui.graphics.vector.ImageVector, val en: String, val de: String)
+internal val tmpKinds by lazy { listOf(TmpKind(Ic.tWc, "Toilets", "WC"), TmpKind(Ic.tFood, "Food", "Essen"), TmpKind(Ic.tCafe, "Café", "Café"), TmpKind(Ic.tShop, "Shop", "Einkaufen"), TmpKind(Ic.tSeat, "Seats", "Sitzplätze"), TmpKind(Ic.tPlay, "Playground", "Spielplatz")) }
+/** Which of them, by the number of points of the made-up station. */
+internal fun tmpNear(c: app.plumen.car.Charger) = tmpKinds.filterIndexed { i, _ -> ((c.points ?: 0) shr i) and 1 == 1 }
+
+@Composable internal fun TmpNearLine(c: app.plumen.car.Charger, words: Boolean) {
+    val k = tmpNear(c); val p = P.c
+    if (k.isEmpty()) return
+    val px = with(androidx.compose.ui.platform.LocalDensity.current) { 15.sp.toDp() }
+    @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+    androidx.compose.foundation.layout.FlowRow(Modifier.padding(top = 5.dp), horizontalArrangement = Arrangement.spacedBy(if (words) 12.dp else 10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        k.forEach { x -> Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(x.icon, tl(x.en, x.de), tint = p.muted, modifier = Modifier.size(px))
+            if (words) { Spacer(Modifier.width(4.dp)); Txt(tl(x.en, x.de), size = 12, color = p.muted) }
+        } }
+    }
+}
+
+@Composable internal fun TmpPage(vm: MainViewModel, page: String) {
+    val p = P.c
+    val s by vm.settings.collectAsStateWithLifecycle()
+    androidx.compose.runtime.LaunchedEffect(Unit) { vm.update { it.copy(preferredNetworks = if (page == "plan0") emptySet() else setOf("EnBW", "Ionity", "Fastned", "Allego"), routeOnlyNetworks = false) } }
+    fun ch(n: String, op: String, at: Double, near: Int, kw: Double, detour: Double = 0.4) = Candidate(app.plumen.car.Charger(n, 0.0, 0.0, at / 10, near, kw, true, false, op, preferred = op != "Other"), at, detour)
+    val road = app.plumen.route.Road(listOf(app.plumen.route.RoutePoint(0.0, 0.0, 0.0), app.plumen.route.RoutePoint(0.0, 5.0, 430.0)), 430.0, 255.0)
+    val input = app.plumen.route.PlanInput(80.0, 15, 80, 46.0, 18.0, 0.5, setOf("EnBW", "Ionity"), homePrice = 0.3)
+    val list = listOf(ch("EnBW Musterstadt Ost", "EnBW", 150.0, 0b001011, 300.0), ch("Ionity Beispielrast", "Ionity", 154.0, 0b011010, 350.0, 1.2), ch("Ladepark Neuhausen", "Other", 148.0, 0, 150.0, 3.0), ch("EnBW Rosenau", "EnBW", 305.0, 0b001010, 300.0), ch("Ionity Lindental", "Ionity", 300.0, 0b000110, 350.0, 2.0))
+    val stops = listOf(
+        app.plumen.route.Stop(list[0], 21.0, 80.0, 28, 27.0, 13.5, listOf(list[1], list[2])), app.plumen.route.Stop(list[3], 19.0, 72.0, 25, 24.4, 12.2, listOf(list[4])),
+    )
+    val plan = app.plumen.route.TripPlan(road, stops, 431.0, 255.0, 310.0, 23.0, true)
+    val pl = Planned(plan, list, input, Found("Musterhafen", "", 0.0, 5.0), Stations.LOADED)
+    Box(Modifier.fillMaxSize().background(p.background).padding(12.dp)) {
+        when (page) {
+            "plan1", "plan0", "nets" -> PlanSheet(vm, true, true, { it(true) }, Found("Musterhafen", "", 0.0, 5.0), recent = emptyList(), onRecent = {}, onDismiss = {}) {}
+            "done1", "doneopen", "doneall" -> ResultPanel(pl, true, false, null, Modifier.align(Alignment.BottomCenter).padding(bottom = 40.dp), {}, {}) {}
+            "stop", "stopundo" -> StopSheet(pl, 0, {}) {}
+            "near" -> Box(Modifier.align(Alignment.BottomEnd).padding(bottom = 60.dp)) { ChargerButton(list.map { it.charger } .sortedBy { it.distanceKm }, false, null, true, 480.dp, {}, {}, {}) }
+        }
+    }
 }

@@ -15,7 +15,4 @@ def shot(page,lang,night,scale='1.0'):
     sh('setprop','debug.plumen.page',page); sh('am','force-stop','app.plumen'); sh('am','start','-W','-n','app.plumen/.MainActivity'); time.sleep(6)
     pic(f"{page}_{lang}_{'dunkel' if night else 'hell'}"+('' if scale=='1.0' else '_150'))
 part=PART
-for page in part:
-    for lang in ('de','en'):
-        for night in (True,False): shot(page,lang,night)
-    if page in ('stop','near'): shot(page,'de',True,'1.5')
+for page in part: shot(page,'de',True)

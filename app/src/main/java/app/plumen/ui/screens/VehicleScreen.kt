@@ -160,7 +160,7 @@ fun VehicleScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.
         val weatherLine: @Composable () -> Unit = {
             if (settings.weatherOn) {
                 // Weather of the chosen town (not the car).
-                val w = if (app.plumen.tmpPage == "wx") app.plumen.weather.WeatherNow(10.0, 2, true, 0L, emptyMap()) else weather?.takeIf { settings.weatherPlace.isNotEmpty() }
+                val w = weather?.takeIf { settings.weatherPlace.isNotEmpty() }
                 Row(
                     Modifier.clip(RoundedCornerShape(10.dp)).clickable { sheet = VSheet.WEATHER }.padding(horizontal = 4.dp, vertical = 2.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -168,7 +168,7 @@ fun VehicleScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.
                     if (w != null) WeatherGlyph(w.code, w.day, size = 28.dp, description = stringResource(R.string.weather))
                     else Icon(Ic.cloud, stringResource(R.string.weather), tint = p.muted, modifier = Modifier.size(20.dp))
                     Spacer(Modifier.width(6.dp))
-                    val place = if (app.plumen.tmpPage == "wx") tl("My location", "Mein Standort") else settings.weatherPlace.ifEmpty { stringResource(R.string.weather_choose_place) }
+                    val place = settings.weatherPlace.ifEmpty { stringResource(R.string.weather_choose_place) }
                     Txt(listOfNotNull(w?.let { WeatherClient.format(it.tempC, settings.fahrenheit) }, place).joinToString(" · "), size = 13, color = p.muted, maxLines = 1, modifier = Modifier.widthIn(max = 150.dp))
                 }
             }
@@ -919,32 +919,6 @@ internal fun ClimateHintCard(hint: app.plumen.domain.ClimateHint?, fahrenheit: B
                 PButton(keep, m, compact = true) { if (hint != null) onKeep(h.key) }
                 PButton(open, m, compact = true, main = true) { if (hint != null) onOpen() }
             }
-        }
-    }
-}
-
-@Composable internal fun tl(en: String, de: String) = if (androidx.compose.ui.platform.LocalConfiguration.current.locales[0].language == "de") de else en
-
-@Composable internal fun TmpPage(vm: MainViewModel, page: String) {
-    val p = P.c
-    val s = app.plumen.data.AppSettings(weatherPlace = "Musterstadt")
-    Box(Modifier.fillMaxSize().background(p.background)) {
-        Sheet(stringResource(R.string.weather_place), {}) {
-            SheetCard { row {
-                Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    val on = page == "wxon"
-                    Icon(Ic.pin, null, tint = if (on) p.active else p.muted, modifier = Modifier.size(20.dp))
-                    Spacer(Modifier.width(14.dp))
-                    Column(Modifier.weight(1f)) {
-                        Txt(tl("My location", "Mein Standort"), size = 15)
-                        Txt(tl("Approximate, only while P.Lumen is open", "Ungef\u00e4hr, nur solange P.Lumen offen ist"), size = 12, color = p.dim)
-                    }
-                    if (on) { Spacer(Modifier.width(8.dp)); Txt(stringResource(R.string.selected), size = 13, color = p.active, weight = FontWeight.SemiBold) }
-                }
-            } }
-            Spacer(Modifier.height(14.dp))
-            WeatherPlace(vm, s)
-            SheetNote(stringResource(R.string.weather_hint))
         }
     }
 }
