@@ -803,6 +803,13 @@
     <string name="route_air_temp">%1$s no caminho</string>
     <string name="terms_update_route">Novo no planeador de percursos, apenas se o ativares: pontos ao longo do teu percurso vão para a Open-Meteo para obter altitude e meteorologia. A tua partida e o teu destino exatos ficam de fora.</string>
     <string name="route_replan_note">Ao escolher outro posto, o resto do percurso é planeado de novo.</string>
+    <string name="near_toilets">WC</string>
+    <string name="near_food">Comida</string>
+    <string name="near_cafe">Café</string>
+    <string name="near_shop">Loja</string>
+    <string name="near_seating">Lugares sentados</string>
+    <string name="near_playground">Parque infantil</string>
+    <string name="near_note">Nas proximidades, segundo o OpenStreetMap. Pode haver mais.</string>
     <string name="horn_lights">Buzina e luzes</string>
     <string name="set_map">Navegação e mapa</string>
     <string name="set_places">Os meus locais</string>

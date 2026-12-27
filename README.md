@@ -113,6 +113,7 @@ Mark the charge flap once in the setup assistant with 4 to 8 points. P.Lumen the
 - Route planner with fast-charging stops: search a destination, set your arrival reserve and how far to charge at most
 - Consumption comes from your own trips at the current outside temperature, once there are enough of them
 - See distance, time including charging, battery on arrival, and every stop with its power, charging time and approximate cost
+- Symbols at fast chargers show what OpenStreetMap knows within 200 m: toilets, food, a café, a shop, seating or a playground
 - Pick another station if you like, then hand the route over to your navigation app
 - Charger availability and prices are not live, and P.Lumen does not navigate by itself. Routes come from OSRM, chargers from OpenStreetMap, no Google.
 

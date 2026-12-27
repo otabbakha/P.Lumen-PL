@@ -27,7 +27,14 @@ data class Charger(
     /** Operator, network and brand names as tagged in OpenStreetMap. */
     val operator: String = "",
     val preferred: Boolean = false,
-)
+    /** What OpenStreetMap knows within 200 m, see [nearby]; only known for fast chargers. */
+    val near: Int = 0,
+) {
+    fun nearby(): List<Nearby> = Nearby.entries.filter { near shr it.ordinal and 1 == 1 }
+}
+
+/** What there can be near a station, in the order of the bits in the files (tools/chargers.py). */
+enum class Nearby { TOILETS, FOOD, CAFE, SHOP, SEATING, PLAYGROUND }
 
 /** The stations of the last successful search, kept on the phone: shown at once, and when no server answers. */
 @kotlinx.serialization.Serializable

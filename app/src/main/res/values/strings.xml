@@ -804,6 +804,13 @@
     <string name="route_air_temp">%1$s on the way</string>
     <string name="terms_update_route">New in the route planner, only if you turn it on: points along your route go to Open-Meteo for height and weather. Your exact start and destination are left out.</string>
     <string name="route_replan_note">Choosing another station plans the rest of the route again.</string>
+    <string name="near_toilets">Toilets</string>
+    <string name="near_food">Food</string>
+    <string name="near_cafe">Café</string>
+    <string name="near_shop">Shop</string>
+    <string name="near_seating">Seating</string>
+    <string name="near_playground">Playground</string>
+    <string name="near_note">Nearby according to OpenStreetMap. There may be more.</string>
     <string name="horn_lights">Horn and lights</string>
     <string name="set_map">Navigation and map</string>
     <string name="set_places">My places</string>

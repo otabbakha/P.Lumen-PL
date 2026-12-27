@@ -163,4 +163,33 @@ class ChargerFilesTest {
         assertNull(near(f, 49.2, 10.6))
         assertEquals("North", near(f, 49.2, 10.6)!!.single().name)
     }
+
+    @Test fun whatIsNearComesWithTheCountryAndIsNeverNeeded() {
+        val f = start()
+        source["index.json"] = list("2026-01-01", 2, 2).decodeToString().replace("\"AA\":{", "\"AA\":{\"near\":\"2026-01-01\",").toByteArray()
+        source["AA.near.tsv.gz"] = gz("4920000\t1060000\t11", "broken")
+        assertEquals(listOf(Nearby.TOILETS, Nearby.FOOD, Nearby.SHOP), near(f, 49.2, 10.6)!!.single().nearby())
+        assertEquals(listOf("index.json", "AA.tsv.gz", "AA.near.tsv.gz"), asked)
+        assertEquals((source["AA.tsv.gz"]!!.size + source["AA.near.tsv.gz"]!!.size).toLong(), f.stored().single().bytes)
+        assertEquals(emptyList<Nearby>(), near(f, 49.2, 11.7)!!.single().nearby())
+        // Damaged on the phone: the stations stay.
+        dir.listFiles()!!.single { ".near." in it.name }.writeText("broken")
+        assertEquals("North", near(f, 49.2, 10.6)!!.single().name)
+        runBlocking { f.delete("AA") }
+        assertTrue(dir.listFiles()!!.none { ".near." in it.name })
+    }
+
+    @Test fun phonesWithAnOlderListGetWhatIsNearTheNextDay() {
+        val f = start()
+        near(f, 49.2, 10.6)
+        File(dir, "index.json").setLastModified(time)
+        source["index.json"] = list("2026-01-01", 2, 2).decodeToString().replace("\"AA\":{", "\"AA\":{\"near\":\"2026-01-02\",").toByteArray()
+        source["AA.near.tsv.gz"] = gz("4920000\t1060000\t1")
+        asked.clear()
+        time += ChargerFiles.DAY_MS
+        near(f, 49.2, 10.6)
+        assertEquals(listOf("index.json", "AA.near.tsv.gz"), asked)
+        assertEquals(listOf(Nearby.TOILETS), near(f, 49.2, 10.6)!!.single().nearby())
+        assertEquals(2, asked.size)
+    }
 }

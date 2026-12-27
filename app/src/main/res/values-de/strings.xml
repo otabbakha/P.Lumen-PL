@@ -803,6 +803,13 @@
     <string name="route_air_temp">%1$s unterwegs</string>
     <string name="terms_update_route">Neu im Routenplaner, nur wenn du es einschaltest: Punkte entlang deiner Route gehen für Höhe und Wetter an Open-Meteo. Dein genauer Start und dein genaues Ziel sind nicht dabei.</string>
     <string name="route_replan_note">Wählst du eine andere Station, wird der Rest der Route neu geplant.</string>
+    <string name="near_toilets">WC</string>
+    <string name="near_food">Essen</string>
+    <string name="near_cafe">Café</string>
+    <string name="near_shop">Einkaufen</string>
+    <string name="near_seating">Sitzplätze</string>
+    <string name="near_playground">Spielplatz</string>
+    <string name="near_note">Laut OpenStreetMap in der Nähe. Es kann mehr geben.</string>
     <string name="horn_lights">Hupe und Licht</string>
     <string name="set_map">Navigation und Karte</string>
     <string name="set_places">Meine Orte</string>

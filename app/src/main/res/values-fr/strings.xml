@@ -803,6 +803,13 @@
     <string name="route_air_temp">%1$s en route</string>
     <string name="terms_update_route">Nouveau dans le planificateur, seulement si vous l\'activez : des points de votre itinéraire sont envoyés à Open-Meteo pour le relief et la météo. Votre départ et votre destination exacts n\'en font pas partie.</string>
     <string name="route_replan_note">Si vous choisissez une autre borne, la suite de l\'itinéraire est recalculée.</string>
+    <string name="near_toilets">Toilettes</string>
+    <string name="near_food">Restauration</string>
+    <string name="near_cafe">Café</string>
+    <string name="near_shop">Magasin</string>
+    <string name="near_seating">Places assises</string>
+    <string name="near_playground">Aire de jeux</string>
+    <string name="near_note">À proximité selon OpenStreetMap. Il peut y en avoir d\'autres.</string>
     <string name="horn_lights">Klaxon et feux</string>
     <string name="set_map">Navigation et carte</string>
     <string name="set_places">Mes lieux</string>

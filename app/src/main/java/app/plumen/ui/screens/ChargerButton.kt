@@ -219,7 +219,7 @@ private fun ChargerList(list: List<Charger>?, failed: Boolean, picked: Charger?,
                     Box(Modifier.padding(vertical = 2.dp).clip(shape).background(fill).border(1.5.dp, frame, shape).padding(horizontal = 6.dp)) {
                         ListRow(
                             if (c.preferred) Ic.star else Ic.bolt, c.label(), sub = Fmt.km(c.distanceKm, 1),
-                            value = c.maxKw?.let { Fmt.n(it) + " kW" },
+                            value = c.maxKw?.let { Fmt.n(it) + " kW" }, near = c.nearby(),
                         ) { onPick(c) }
                     }
                 }

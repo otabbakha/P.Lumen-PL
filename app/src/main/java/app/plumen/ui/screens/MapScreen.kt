@@ -491,7 +491,7 @@ fun MapScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.flow
     }
     if (pl != null && idx != null && idx < pl.plan.stops.size) {
         StopSheet(
-            pl, idx, onDismiss = { stopOpen = null }, done = idx in doneOf(pl).done,
+            pl, idx, onDismiss = { stopOpen = null }, done = idx in doneOf(pl).done, arriveSoc = pl.arriveSoc(idx, doneOf(pl)),
             onDone = { yes -> stopOpen = null; scope.launch { vm.repo.changeStops(pl.at) { if (yes) it.with(idx) else it.without(idx) } } },
         ) { pick ->
             stopOpen = null
@@ -1006,12 +1006,12 @@ private suspend fun stationsAlong(pl: Planned, files: app.plumen.car.ChargerFile
 
 /** One stop: the chosen station and the alternatives; another choice plans the rest again. */
 @Composable
-private fun StopSheet(pl: Planned, index: Int, onDismiss: () -> Unit, done: Boolean, onDone: (Boolean) -> Unit, onPick: (Candidate) -> Unit) {
+private fun StopSheet(pl: Planned, index: Int, onDismiss: () -> Unit, done: Boolean, arriveSoc: Double?, onDone: (Boolean) -> Unit, onPick: (Candidate) -> Unit) {
     val p = P.c
     val st = pl.plan.stops[index]
     Sheet(stringResource(R.string.route_stop_title, index + 1), onDismiss) {
         Txt(
-            st.at.charger.label() + " · " + Fmt.pct(st.arriveSoc) + " → " + Fmt.pct(st.departSoc) + " · " + Fmt.duration(st.chargeMin * 60L) +
+            st.at.charger.label() + " · " + Fmt.pct(arriveSoc) + " → " + Fmt.pct(st.departSoc) + " · " + Fmt.duration(st.chargeMin * 60L) +
                 " · " + stringResource(R.string.route_about, Fmt.money(st.cost)),
             size = 14, color = p.muted, modifier = Modifier.padding(horizontal = 4.dp),
         )
@@ -1041,12 +1041,14 @@ private fun StopSheet(pl: Planned, index: Int, onDismiss: () -> Unit, done: Bool
                                 ).joinToString(" · "),
                                 size = 12, color = p.muted, maxLines = 1,
                             )
+                            app.plumen.ui.NearbyLine(c.charger.nearby(), Modifier.padding(top = 5.dp), words = selected)
                         }
                         if (selected) Txt(stringResource(R.string.selected), size = 13, color = p.active, weight = FontWeight.SemiBold)
                     }
                 }
             }
         }
+        if ((listOf(st.at) + st.alternatives).any { it.charger.near != 0 }) Txt(stringResource(R.string.near_note), size = 12, color = p.dim, modifier = Modifier.padding(top = 8.dp, start = 4.dp))
         Txt(stringResource(R.string.route_replan_note), size = 12, color = p.dim, modifier = Modifier.padding(top = 8.dp, start = 4.dp))
         Spacer(Modifier.height(14.dp))
         PButton(stringResource(R.string.route_done_mark), Modifier.fillMaxWidth(), icon = Ic.check) { onDone(true) }

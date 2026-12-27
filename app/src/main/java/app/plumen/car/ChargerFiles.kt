@@ -19,6 +19,7 @@ import java.util.zip.GZIPInputStream
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.floor
+import kotlin.math.roundToInt
 
 /** What is kept of one country, for the list of stored data. */
 @Serializable
@@ -31,7 +32,7 @@ data class ChargerLoad(val part: Float = 0f, val failed: Boolean = false)
 @Serializable
 internal data class ChargerIndex(val version: Int, val countries: Map<String, Entry>) {
     @Serializable
-    data class Entry(val date: String, val stations: Int, val cells: List<String>) {
+    data class Entry(val date: String, val stations: Int, val cells: List<String>, /** Date of the file about what is near the fast stations. */ val near: String? = null) {
         val squares by lazy { cells.toHashSet() }
     }
 }
@@ -57,16 +58,18 @@ class ChargerFiles(
 
     private fun file(cc: String) = File(dir, "$cc.tsv.gz")
     private fun about(cc: String) = File(dir, "$cc.json")
+    /** What is near the fast stations: the date is part of the name. */
+    private fun nearFiles(cc: String) = dir.listFiles { f -> f.name.startsWith("$cc.near.") }.orEmpty()
     private fun deleted(cc: String) = File(dir, "$cc.deleted")
 
     /** The countries on the phone. */
     fun stored(): List<StoredCountry> = dir.listFiles { f -> f.name.endsWith(".tsv.gz") }.orEmpty()
         .mapNotNull { f -> about(f.name.substringBefore('.')).let { a -> runCatching { AppJson.decodeFromString(StoredCountry.serializer(), a.readText()) }.getOrNull() } }
-        .sortedBy { it.code }
+        .map { c -> c.copy(bytes = c.bytes + nearFiles(c.code).sumOf { it.length() }) }.sortedBy { it.code }
 
     /** Removes the stations of one country, nothing else. They come back when a search needs them, not by themselves. */
     suspend fun delete(cc: String) = lock.withLock {
-        withContext(Dispatchers.IO) { file(cc).delete(); about(cc).delete(); deleted(cc).createNewFile() }
+        withContext(Dispatchers.IO) { file(cc).delete(); about(cc).delete(); nearFiles(cc).forEach { it.delete() }; deleted(cc).createNewFile() }
         _loads.update { it - cc }
     }
 
@@ -86,12 +89,40 @@ class ChargerFiles(
         }
         background.launch { refresh(countries) }
         val found = mutableListOf<Charger>()
-        for (cc in countries.filter { file(it).exists() }) try { found += read(file(cc).readBytes(), points, radiusKm, fast) } catch (_: IOException) {
+        for (cc in countries.filter { file(it).exists() }) try { found += withNear(cc, read(file(cc).readBytes(), points, radiusKm, fast)) } catch (_: IOException) {
             // Damaged: away with it, the next search loads it again.
             file(cc).delete()
             return@withContext null
         }
         found
+    }
+
+    private fun withNear(cc: String, found: List<Charger>): List<Charger> {
+        val f = nearFiles(cc).maxByOrNull { it.name } ?: return found
+        if (found.isEmpty()) return found
+        val near = HashMap<Pair<Int, Int>, Int>()
+        // Damaged: away with it, the stations are complete without it.
+        try {
+            lines(f.readBytes()) { l -> l.split('\t').map { it.toIntOrNull() }.let { n -> if (n.size == 3 && null !in n) near[n[0]!! to n[1]!!] = n[2]!! } }
+        } catch (_: IOException) { f.delete() }
+        return found.map { c -> near[(c.lat * 1e5).roundToInt() to (c.lon * 1e5).roundToInt()]?.let { c.copy(near = it) } ?: c }
+    }
+
+    /** What is near the stations of a country on the phone. Without it only the symbols are missing: no reason to fail. */
+    private suspend fun loadNear(cc: String) = lock.withLock { fetchNear(cc) }
+
+    private suspend fun fetchNear(cc: String) {
+        val date = index?.countries?.get(cc)?.near ?: return
+        val f = File(dir, "$cc.near.$date")
+        if (f.exists() || !file(cc).exists() || now() - (nearTried[cc] ?: 0) < HOUR_MS) return
+        nearTried[cc] = now()
+        try {
+            val b = fetch("$cc.near.tsv.gz") {}
+            lines(b) {}
+            val before = nearFiles(cc)
+            put(f, b)
+            before.forEach { it.delete() }
+        } catch (_: IOException) {}
     }
 
     /** Has the country around the car ready before anybody looks at the map; one that was deleted stays away. */
@@ -141,6 +172,7 @@ class ChargerFiles(
         var done = false
         try {
             store(cc, entry, fetch("$cc.tsv.gz") { part -> _loads.update { it + (cc to ChargerLoad(part)) } })
+            fetchNear(cc)
             done = true
         } catch (e: kotlinx.coroutines.CancellationException) {
             done = true
@@ -165,6 +197,7 @@ class ChargerFiles(
 
     /** When a country's file was incomplete: it is not loaded again and again. */
     private val incomplete = java.util.concurrent.ConcurrentHashMap<String, Long>()
+    private val nearTried = java.util.concurrent.ConcurrentHashMap<String, Long>()
     private var triedAt = 0L
 
     /** At most once a week, and only for [countries] on the phone; without an answer the old file stays. */
@@ -172,12 +205,14 @@ class ChargerFiles(
         runCatching {
             lock.withLock {
                 val t = now()
-                if (t - File(dir, INDEX).lastModified() < WEEK_MS || t - triedAt < HOUR_MS) return@withLock
+                // A list from before there were files about what is near is renewed sooner.
+                val keep = if (index?.countries?.values?.any { it.near != null } == true) WEEK_MS else DAY_MS
+                if (t - File(dir, INDEX).lastModified() < keep || t - triedAt < HOUR_MS) return@withLock
                 triedAt = t
                 index = loadIndex()
                 File(dir, INDEX).setLastModified(t)
             }
-            for (cc in countries) if (file(cc).exists()) load(cc)
+            for (cc in countries) if (file(cc).exists()) { load(cc); loadNear(cc) }
         }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }
     }
 
@@ -193,6 +228,7 @@ class ChargerFiles(
         const val VERSION = 1
         const val SOURCE = "https://raw.githubusercontent.com/otabbakha/P.Lumen-PL/chargers/"
         const val WEEK_MS = 7 * 86_400_000L
+        const val DAY_MS = 86_400_000L
         const val HOUR_MS = 3_600_000L
         const val NEAR_KM = 25.0
         /** Limits for what comes from outside: a file, and what it unpacks to. */
