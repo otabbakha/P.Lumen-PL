@@ -73,19 +73,25 @@ internal fun MonthCard(month: YearMonth, groups: List<TripGroup>, st: PeriodStat
             Row(verticalAlignment = Alignment.CenterVertically) {
                 MiniCalendar(month, driven, today, isOpen)
                 Spacer(Modifier.width(14.dp))
+                // With a large system font the kilometres stand below the month.
+                val large = app.plumen.ui.largeFont
+                val distance: @Composable () -> Unit = {
+                    Row {
+                        Txt(Fmt.dist(st.distanceKm), size = 24, weight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.alignByBaseline())
+                        Txt(" " + Units.distance.short, size = 13, color = p.muted, maxLines = 1, modifier = Modifier.alignByBaseline())
+                    }
+                }
                 Column(Modifier.weight(1f)) {
                     Row {
                         Txt(Fmt.monthName(month.monthValue), size = 18, weight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.alignByBaseline().weight(1f, fill = false))
                         Txt(" " + month.year, size = 13, color = p.muted, maxLines = 1, modifier = Modifier.alignByBaseline())
                     }
                     Spacer(Modifier.height(2.dp))
-                    Txt(if (driven.size == 1) stringResource(R.string.one_driving_day) else stringResource(R.string.n_driving_days, driven.size), size = 13, color = p.muted, maxLines = 1)
+                    Txt(if (driven.size == 1) stringResource(R.string.one_driving_day) else stringResource(R.string.n_driving_days, driven.size), size = 13, color = p.muted, maxLines = if (large) 2 else 1)
+                    if (large) distance()
                 }
                 Spacer(Modifier.width(8.dp))
-                Row {
-                    Txt(Fmt.dist(st.distanceKm), size = 24, weight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.alignByBaseline())
-                    Txt(" " + Units.distance.short, size = 13, color = p.muted, maxLines = 1, modifier = Modifier.alignByBaseline())
-                }
+                if (!large) distance()
                 Spacer(Modifier.width(12.dp))
                 Icon(Ic.down, null, tint = p.muted, modifier = Modifier.size(20.dp).rotate(turn))
             }
@@ -147,7 +153,7 @@ private fun Tile(icon: ImageVector, label: String, value: String, unit: String?,
             Icon(icon, null, tint = p.active, modifier = Modifier.size(20.dp))
         }
         Box(Modifier.align(Alignment.TopEnd).height(corner).padding(end = 9.dp, start = corner + 2.dp), contentAlignment = Alignment.CenterEnd) {
-            Txt(label, size = 13, maxLines = 1)
+            app.plumen.ui.FitTxt(label, 13, at = Alignment.CenterEnd)
         }
         // A long number gets smaller, so that it always fits.
         val room = (maxWidth - 18.dp - if (unit != null) 13.dp else 0.dp).value / LocalDensity.current.fontScale

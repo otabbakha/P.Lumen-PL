@@ -38,19 +38,28 @@ class TmpShotTest {
     private val all = mutableListOf<String>()
     private fun roots(v: android.view.View): List<android.view.View> = listOf(v) + ((v as? android.view.ViewGroup)?.let { g -> (0 until g.childCount).flatMap { roots(g.getChildAt(it)) } } ?: emptyList())
     private fun idle(ms: Long) { var t = 0L; while (t < ms) { try { Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(Duration.ofMillis(50)) } catch (e: Throwable) { println("IDLE " + e) }; androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications(); Thread.sleep(8); t += 50 } }
-    private fun page(lang: String, scale: Float, name: String, picture: Boolean, content: @Composable () -> Unit) {
+    private var clicks = 0
+    @Suppress("UNCHECKED_CAST") private fun windows(): List<android.view.View> { val c = Class.forName("android.view.WindowManagerGlobal"); val g = c.getMethod("getInstance").invoke(null); return (c.getDeclaredField("mViews").apply { isAccessible = true }.get(g) as List<android.view.View>).filter { it.isAttachedToWindow } }
+    private fun nodes(vs: List<android.view.View>) = vs.flatMap { roots(it) }.filterIsInstance<RootForTest>().flatMap { it.semanticsOwner.getAllSemanticsNodes(mergingEnabled = false) }
+    private fun page(lang: String, scale: Float, name: String, picture: Boolean, click: Int = -1, content: @Composable () -> Unit) {
         try {
             val a = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
             a.setContent { PLumenTheme(ThemeMode.DARK) { Box(Modifier.fillMaxSize().background(P.c.background)) { content() } } }
             val v = a.window.decorView
             val b = Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888)
             repeat(4) { idle(500); v.draw(Canvas(b)) }
-            roots(v).filterIsInstance<RootForTest>().forEach { r ->
-                r.semanticsOwner.getAllSemanticsNodes(mergingEnabled = false).forEach { n: SemanticsNode ->
+            val old = windows().filter { it !== v }.toSet()
+            val can = nodes(listOf(v)).filter { it.config.getOrNull(SemanticsActions.OnClick)?.action != null }; clicks = can.size
+            if (click >= 0) { can.getOrNull(click)?.config?.getOrNull(SemanticsActions.OnClick)?.action?.invoke(); repeat(3) { idle(400); v.draw(Canvas(b)); windows().filter { it !in old && it !== v && it.width > 0 }.forEach { w -> w.draw(Canvas(Bitmap.createBitmap(w.width, w.height, Bitmap.Config.ARGB_8888))) } } }
+            run {
+                nodes(listOf(v) + windows().filter { it !in old && it !== v }).forEach { n: SemanticsNode ->
                     val out = mutableListOf<TextLayoutResult>()
                     n.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action?.invoke(out)
                     out.forEach { l ->
-                        val cut = (0 until l.lineCount).any { l.isLineEllipsized(it) || l.getLineRight(it) - l.getLineLeft(it) > l.size.width + 2 } || l.multiParagraph.didExceedMaxLines
+                        val cut = (0 until l.lineCount).any { l.isLineEllipsized(it) || l.layoutInput.text.text.trimEnd() == l.layoutInput.text.text && l.getLineRight(it) - l.getLineLeft(it) > l.size.width + 2 } || l.multiParagraph.didExceedMaxLines
+                        val txt = l.layoutInput.text.text
+                        val broken = (0 until l.lineCount - 1).any { val e = l.getLineEnd(it); e in 1 until txt.length && txt[e - 1].isLetter() && txt[e].isLetter() }
+                        if (broken) all += "BRK|$lang|$scale|$name|${txt.take(60).replace("\n", " / ")}|w ${l.size.width / 2}"
                         if (cut) all += "CUT|$lang|$scale|$name|${l.layoutInput.text.text.take(90).replace("\n", " / ")}|lines ${l.lineCount}|w ${l.size.width / 2}"
                     }
                 }
@@ -78,6 +87,15 @@ class TmpShotTest {
             SettingsPage.entries.filter { it.current == it && it != SettingsPage.RAW }.forEach { p -> page(lang, scale, "set_" + p.name.lowercase(), pic && p == SettingsPage.PRICES) { SettingsScreen(vm, p, true, f) {} } }
             page(lang, scale, "report", false) { ReportSheet(vm) {} }
             page(lang, scale, "root", false) { PLumenRoot(vm) }
+        }
+        for (lang in listOf("de", "fr", "pt")) {
+            RuntimeEnvironment.setQualifiers("$lang-w360dp-h4000dp-xhdpi"); java.util.Locale.setDefault(java.util.Locale(lang)); RuntimeEnvironment.setFontScale(1.5f)
+            val end = System.nanoTime() + 200_000_000_000L
+            for ((n, c) in listOf<Pair<String, @Composable () -> Unit>>("vehicle" to { VehicleScreen(vm, true, f) {} }, "stats" to { StatsScreen(vm, f) }, "trips" to { TripsScreen(vm, true, f) {} }, "set_prices" to { SettingsScreen(vm, SettingsPage.PRICES, true, f) {} }, "set_vehicle" to { SettingsScreen(vm, SettingsPage.VEHICLE, true, f) {} })) {
+                var i = 0; clicks = 1
+                while (i < minOf(clicks, 26) && System.nanoTime() < end) { page(lang, 1.5f, "$n$i", false, i, c); i++ }
+                all += "INFO|$lang|$n|$i of $clicks"
+            }
         }
         File("build/reports/shots").mkdirs(); File("build/reports/shots/all.txt").writeText(all.joinToString("\n")); fail("pictures ready")
     }

@@ -225,7 +225,7 @@ private fun AllTripsRow(months: Set<YearMonth>, onClick: () -> Unit) {
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
                 Txt(stringResource(R.string.all_trips), size = 18, weight = FontWeight.SemiBold, maxLines = 1)
-                Txt(stringResource(R.string.by_year_month, range), size = 13, color = p.muted, maxLines = 1, modifier = Modifier.padding(top = 2.dp))
+                Txt(stringResource(R.string.by_year_month, range), size = 13, color = p.muted, maxLines = 2, modifier = Modifier.padding(top = 2.dp))
             }
             Icon(Ic.chevron, null, tint = p.muted, modifier = Modifier.size(20.dp))
         }
