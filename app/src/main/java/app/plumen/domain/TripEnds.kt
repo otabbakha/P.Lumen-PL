@@ -29,8 +29,8 @@ object TripEnds {
     private const val EARLY_SEC = 120L
     /** Ends further apart than driven, by more than this, cannot both be right (mileage and positions are not exact). */
     private const val SLACK_KM = 1.0
-    /** No ferry and no train takes a parked car on faster than this between two trips, with driving on and off. */
-    private const val CARRIED_KMH = 60.0
+    /** No ferry or car train takes a parked car on faster than this; the Channel Tunnel comes to about 85. */
+    private const val CARRIED_KMH = 100.0
     /** The car charged at a place when it was this close to it. */
     private const val AT_CHARGER_M = 1000.0
 
@@ -65,32 +65,33 @@ object TripEnds {
     private fun late(t: Trip, next: Trip, to: DayPlan.Point, start: DayPlan.Point, placed: List<Charge>): Boolean {
         val apart = metres(to, start)
         if (apart <= AT_CHARGER_M) return false
-        // The next start has to be within reach of this drive, or it is the wrong one.
+        // The next start has to suit this drive and the next one, or it may be the wrong one.
         point(t.startLat, t.startLon)?.let { if (metres(it, start) / 1000 > t.distanceKm + SLACK_KM) return false }
-        charged(t, next.startTs, placed)?.let { c -> if (metres(c, start) <= AT_CHARGER_M) return true; if (metres(c, to) <= AT_CHARGER_M) return false }
-        val hours = (next.startTs - t.endTs).coerceAtLeast(0) / 3600.0
-        return apart / 1000 > CARRIED_KMH * hours
+        point(next.endLat, next.endLon)?.let { if (metres(start, it) / 1000 > next.distanceKm + SLACK_KM) return false }
+        if (charged(t, next.startTs, placed)?.let { metres(it, start) <= AT_CHARGER_M } == true) return true
+        return apart / 1000 > CARRIED_KMH * (next.startTs - t.endTs).coerceAtLeast(0) / 3600.0
     }
 
-    /** One stop: the end of trip [i] and the start of the next one (-1: the start of the first). */
-    private class Halt(val i: Int, val at: DayPlan.Point, val odo: Double, val sure: Boolean)
+    /** One stop with its mileage; [charged]: the car charged at the same place, which can be as old as the place itself. */
+    private class Halt(val at: DayPlan.Point, val odo: Double, val charged: Boolean)
 
     /** Leaves out the places that cannot be right, because a drive between them was shorter than the straight line. */
     private fun possible(ends: List<Pair<Source, Trip>>, placed: List<Charge>): List<Pair<Source, Trip>> {
         val out = ends.toMutableList()
-        fun from(i: Int) = out.getOrNull(i)?.second?.let { t -> t.startOdo?.let { o -> point(t.startLat, t.startLon)?.let { Halt(i - 1, it, o, near(it, out.getOrNull(i - 1)?.second, t.startTs, placed)) } } }
-        fun to(i: Int) = out.getOrNull(i)?.second?.let { t -> t.endOdo?.let { o -> point(t.endLat, t.endLon)?.let { Halt(i, it, o, near(it, t, out.getOrNull(i + 1)?.second?.startTs, placed)) } } }
+        fun from(i: Int) = out.getOrNull(i)?.second?.let { t -> t.startOdo?.let { o -> point(t.startLat, t.startLon)?.let { Halt(it, o, near(it, out.getOrNull(i - 1)?.second, t.startTs, placed)) } } }
+        fun to(i: Int) = out.getOrNull(i)?.second?.let { t -> t.endOdo?.let { o -> point(t.endLat, t.endLon)?.let { Halt(it, o, near(it, t, out.getOrNull(i + 1)?.second?.startTs, placed)) } } }
         for (i in out.indices) {
             if (out[i].second.source == TripFile.SOURCE) continue
             val a = from(i) ?: continue
             val b = to(i) ?: continue
             if (fits(a, b)) continue
-            // The neighbours tell which of the two is wrong; a place where the car charged is right.
+            // The neighbours tell which of the two is wrong. If it could be either, a place where the car charged stays.
             val before = from(i - 1); val after = to(i + 1)
             val withoutA = before == null || fits(before, b)
             val withoutB = after == null || fits(a, after)
-            val dropA = !a.sure && (b.sure || withoutA || !withoutB)
-            val dropB = !b.sure && (a.sure || withoutB || !withoutA)
+            val open = withoutA == withoutB
+            val dropA = if (open) !a.charged || b.charged else withoutA
+            val dropB = if (open) !b.charged || a.charged else withoutB
             if (dropA) {
                 out[i] = out[i].let { (s, t) -> s to t.copy(startLat = null, startLon = null, startAlt = null) }
                 // The end of the trip before is the same stop, when it names the same place.

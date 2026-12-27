@@ -69,9 +69,17 @@ class TripEndsTest {
         val there = trip(1, 10.0, 10.8, 100.0, 95.0).copy(endTs = 14_600)
         val on = trip(2, 11.16, 11.4, 195.0, 40.0)
         assertEquals(listOf(there, on), shown(listOf(there, on)))
-        // Charged at the harbour, then quickly across: the end stays.
-        val quick = there.copy(endTs = 19_000)
-        assertEquals(listOf(quick, on), shown(listOf(quick, on), charge(10.8, 19_010, 195.0)))
+        // Through a tunnel: 50 km in 35 minutes.
+        val tunnel = there.copy(endTs = 20_000 - 35 * 60)
+        val beyond = trip(2, 11.25, 11.4, 195.0, 40.0)
+        assertEquals(listOf(tunnel, beyond), shown(listOf(tunnel, beyond)))
+    }
+
+    @Test fun aNextStartThatDoesNotSuitItsOwnDriveReplacesNothing() {
+        // The next trip drives 5 km, but from its start to its end it is 40 km.
+        val a = trip(1, 10.0, 10.8, 100.0, 170.0).copy(endTs = 19_940); val b = trip(2, 11.16, 10.8, 270.0, 5.0)
+        assertEquals(Source.REPORTED, TripEnds.sources(listOf(a, b, trip(3, 10.8, 10.9, 275.0, 20.0)), null).getValue(a).first)
+        assertEquals(10.8, shown(listOf(a, b, trip(3, 10.8, 10.9, 275.0, 20.0))).first().endLat!!, 0.0)
     }
 
     @Test fun ofTwoPlacesTooFarApartTheImpossibleOneIsLeftOut() {
@@ -94,6 +102,14 @@ class TripEndsTest {
         assertEquals(listOf(10.0, null, null), none.map { it.startLat })
         val at = shown(listOf(a, b, c), charge(10.9, b.endTs + 60, 202.0))
         assertEquals(listOf(null, 10.9, 11.2), at.map { it.endLat })
+    }
+
+    @Test fun anOldPlaceDoesNotStayBecauseTheCarChargedThere() {
+        // The place of the charge is as old as the end before it: the neighbours are against both.
+        val a = trip(1, 10.0, 10.1, 100.0, 90.0); val b = trip(2, 10.1, 10.9, 190.0, 12.0); val c = trip(3, 10.9, 12.5, 202.0, 180.0)
+        val out = shown(listOf(a, b, c), charge(10.1, a.endTs + 60, 190.0))
+        assertEquals(listOf(null, 10.9, 12.5), out.map { it.endLat })
+        assertNull(out[1].startLat)
     }
 
     @Test fun aMissingTripMakesNoPlaceDoubtful() {
