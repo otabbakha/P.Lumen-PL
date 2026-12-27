@@ -403,7 +403,15 @@ fun MapScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.flow
                         }
                     }
                 } else if (pl != null) {
-                    ResultPanel(pl, electric, settings.fahrenheit, navName, Modifier.heightIn(max = maxPanel), onStop = { stopOpen = it }, onRetry = { planned = pl.copy(stations = Stations.LOADING) }) {
+                    ResultPanel(pl, electric, settings.fahrenheit, navName, Modifier.heightIn(max = maxPanel), onStop = { stopOpen = it }, onRetry = { planned = pl.copy(stations = Stations.LOADING) },
+                        onOthers = {
+                            changing?.cancel()
+                            changing = scope.launch {
+                                val next = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { pl.withOtherNetworks() }
+                                planned = planned.replacedBy(next)
+                            }
+                        },
+                    ) {
                         when {
                             pl.plan.stops.isEmpty() -> navigate(pl.dest.lat, pl.dest.lon, pl.dest.name)
                             navName == null -> navStops = true
@@ -559,7 +567,7 @@ private enum class MapList { CHARGERS, PLACES }
 
 /** Route summary: three tiles, the costs, the charging stops, button to the navigation app, note. */
 @Composable
-internal fun ResultPanel(pl: Planned, electric: Boolean, fahrenheit: Boolean, navApp: String?, modifier: Modifier, onStop: (Int) -> Unit, onRetry: () -> Unit, onNavigate: () -> Unit) {
+internal fun ResultPanel(pl: Planned, electric: Boolean, fahrenheit: Boolean, navApp: String?, modifier: Modifier, onStop: (Int) -> Unit, onRetry: () -> Unit, onOthers: () -> Unit = {}, onNavigate: () -> Unit) {
     val p = P.c
     val plan = pl.plan
     // Without stations the plan is the way alone: no charging time in it, and the level at the destination without a stop.
@@ -605,12 +613,18 @@ internal fun ResultPanel(pl: Planned, electric: Boolean, fahrenheit: Boolean, na
                     ListRow(Ic.refresh, stringResource(R.string.route_stops_missing), sub = stringResource(R.string.map_nearby_retry), chevron = false, onClick = onRetry)
                     Txt(stringResource(R.string.route_stops_missing_note), size = 12, color = p.yellow, modifier = Modifier.padding(start = 4.dp))
                 }
-                if (!alone && !plan.reachable) Txt(stringResource(R.string.route_unreachable), size = 12, color = p.yellow, modifier = Modifier.padding(top = 6.dp, start = 4.dp))
+                if (!alone && !plan.reachable) {
+                    Txt(stringResource(if (pl.input.only) R.string.route_unreachable_only else R.string.route_unreachable), size = 12, color = p.yellow, modifier = Modifier.padding(top = 6.dp, start = 4.dp))
+                    if (pl.input.only) {
+                        Spacer(Modifier.height(8.dp))
+                        PButton(stringResource(R.string.route_allow_others), Modifier.fillMaxWidth(), onClick = onOthers)
+                    }
+                }
             }
             Spacer(Modifier.height(12.dp))
             PButton(navApp?.let { stringResource(R.string.route_open_in, it) } ?: stringResource(R.string.route_open_nav), Modifier.fillMaxWidth(), icon = Ic.route, main = true, onClick = onNavigate)
             navApp?.let { Txt(stringResource(R.string.route_open_in_note, it), size = 12, color = p.muted, align = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 6.dp)) }
-            Txt(stringResource(R.string.route_note), size = 12, color = p.dim, modifier = Modifier.padding(top = 8.dp, start = 4.dp))
+            Txt(stringResource(if (pl.input.only) R.string.route_note_only else R.string.route_note), size = 12, color = p.dim, modifier = Modifier.padding(top = 8.dp, start = 4.dp))
         }
     }
 }
@@ -771,7 +785,11 @@ private fun PlanSheet(
             row { SheetLine(stringResource(R.string.route_start), stringResource(R.string.route_current_location), icon = Ic.pin) }
             if (electric) row { SheetLine(stringResource(R.string.route_battery_now), Fmt.pct(s?.soc) + " · " + stringResource(R.string.route_live), icon = Ic.battery) }
         }
+        // Only the networks, but none chosen: nothing to plan with.
+        val noNetwork = electric && settings.routeOnlyNetworks && settings.preferredNetworks.isEmpty()
         if (electric) {
+            Spacer(Modifier.height(14.dp))
+            NetworkChoice(settings.routeOnlyNetworks, settings.preferredNetworks, { v -> vm.update { it.copy(routeOnlyNetworks = v) } }) { v -> vm.update { it.copy(preferredNetworks = v) } }
             Spacer(Modifier.height(14.dp))
             StepSlider(stringResource(R.string.route_arrive_min), minArrive, remember { (5..40 step 5).toList() }, { "$it %" }) { minArrive = it }
             Spacer(Modifier.height(6.dp))
@@ -794,7 +812,7 @@ private fun PlanSheet(
         failed?.let { f -> Txt(stringResource(f), size = 12, color = p.yellow, modifier = Modifier.padding(top = 10.dp, start = 4.dp)) }
         Spacer(Modifier.height(16.dp))
         val from = s?.latitude?.let { la -> s.longitude?.let { lo -> la to lo } }
-        PButton(stringResource(R.string.route_plan), Modifier.fillMaxWidth(), icon = Ic.route, enabled = dest != null && from != null && !busy, busy = busy) {
+        PButton(stringResource(R.string.route_plan), Modifier.fillMaxWidth(), icon = Ic.route, enabled = dest != null && from != null && !busy && !noNetwork, busy = busy) {
             val d = dest ?: return@PButton
             val (la, lo) = from ?: return@PButton
             withConditions { on ->
@@ -809,10 +827,30 @@ private fun PlanSheet(
     }
 }
 
+/** Which charging networks a route may stop at: the chosen ones first, or no others at all. */
+@Composable
+internal fun NetworkChoice(only: Boolean, chosen: Set<String>, onOnly: (Boolean) -> Unit, onChosen: (Set<String>) -> Unit) {
+    val p = P.c
+    SectionLabel(stringResource(R.string.route_networks))
+    app.plumen.ui.Segmented(listOf(false to stringResource(R.string.pref_network_short), true to stringResource(R.string.route_only)), only, onSelect = onOnly)
+    Spacer(Modifier.height(8.dp))
+    app.plumen.ui.ChipFlow {
+        app.plumen.car.Chargers.NETWORKS.forEach { n ->
+            val on = n in chosen
+            app.plumen.ui.Chip(n, on) { onChosen(if (on) chosen - n else chosen + n) }
+        }
+    }
+    val none = only && chosen.isEmpty()
+    Txt(
+        stringResource(if (none) R.string.route_only_none else if (only) R.string.route_only_sub else R.string.route_first_sub),
+        size = 12, color = if (none) p.yellow else p.dim, modifier = Modifier.padding(top = 4.dp, start = 4.dp),
+    )
+}
+
 private fun planInput(vm: MainViewModel, settings: app.plumen.data.AppSettings, s: app.plumen.domain.VehicleStatus?, minArrive: Int, maxCharge: Int, own: Stats.OwnUse?) = PlanInput(
     startSoc = s?.soc ?: 50.0, minArriveSoc = minArrive, maxChargeSoc = maxCharge,
     capacityKwh = own?.packKwh ?: vm.repo.capacityKwh ?: 50.0, consumption = own?.per100 ?: DEFAULT_CONSUMPTION,
-    dcPrice = settings.dcPrice, preferred = settings.preferredNetworks, homePrice = app.plumen.domain.Pricing.typical(settings),
+    dcPrice = settings.dcPrice, preferred = settings.preferredNetworks, only = settings.routeOnlyNetworks, homePrice = app.plumen.domain.Pricing.typical(settings),
 )
 
 /** Name shown for a saved place: Home and Work from the app texts, own places as typed. */

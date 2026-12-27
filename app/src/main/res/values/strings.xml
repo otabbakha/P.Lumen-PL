@@ -73,7 +73,7 @@
     <string name="conn_account">Account and sign-in</string>
     <string name="conn_hidden">Hidden functions</string>
     <string name="price_tariff_sub">Tariff · night %1$s / day %2$s</string>
-    <string name="pref_networks_sub">Marked in Android Auto, chosen first on routes</string>
+    <string name="pref_networks_sub">Marked in Android Auto, used for your routes</string>
     <string name="service_next">Next service in</string>
     <string name="service_overdue">Service overdue by</string>
     <string name="service_or">or %1$s, whichever comes first</string>
@@ -728,6 +728,14 @@
     <string name="route_cost_home">All from your battery, at your home price</string>
     <string name="route_kw_unknown">power unknown</string>
     <string name="route_note">Availability and prices of the charging stations are not live. Preferred networks are chosen first. No turn-by-turn navigation in P.Lumen.</string>
+    <string name="route_networks">Charging networks</string>
+    <string name="route_only">Only these</string>
+    <string name="route_first_sub">P.Lumen looks for these networks first. It uses others only where it has to.</string>
+    <string name="route_only_sub">P.Lumen stops only at these networks.</string>
+    <string name="route_only_none">Choose at least one network.</string>
+    <string name="route_unreachable_only">Your networks have no fast charger in reach for part of the route. Choose more networks, or lower the reserve.</string>
+    <string name="route_allow_others">Allow other networks</string>
+    <string name="route_note_only">Availability and prices of the charging stations are not live. Only the networks you chose are used. No turn-by-turn navigation in P.Lumen.</string>
     <string name="route_no_stop">No charging stop needed.</string>
     <string name="route_unreachable">No fast charger in reach for part of the route. Lower the reserve or charge to a higher level.</string>
     <string name="route_failed">The route could not be planned. Check your connection and try again.</string>

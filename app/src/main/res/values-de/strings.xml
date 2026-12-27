@@ -72,7 +72,7 @@
     <string name="conn_account">Konto und Anmeldung</string>
     <string name="conn_hidden">Ausgeblendete Funktionen</string>
     <string name="price_tariff_sub">Tarif · Nacht %1$s / Tag %2$s</string>
-    <string name="pref_networks_sub">In Android Auto markiert, bei Routen zuerst gewählt</string>
+    <string name="pref_networks_sub">In Android Auto markiert, gelten für deine Routen</string>
     <string name="service_next">Nächste Wartung in</string>
     <string name="service_overdue">Wartung überfällig um</string>
     <string name="service_or">oder in %1$s, je nachdem, was zuerst kommt</string>
@@ -727,6 +727,14 @@
     <string name="route_cost_home">Alles aus deinem Akku, zu deinem Strompreis zu Hause</string>
     <string name="route_kw_unknown">Leistung unbekannt</string>
     <string name="route_note">Verfügbarkeit und Preise der Ladestationen sind nicht live. Bevorzugte Netze werden zuerst gewählt. P.Lumen navigiert nicht selbst.</string>
+    <string name="route_networks">Ladenetze</string>
+    <string name="route_only">Nur diese</string>
+    <string name="route_first_sub">P.Lumen sucht zuerst nach diesen Netzen. Andere nimmt es nur, wenn es nötig ist.</string>
+    <string name="route_only_sub">P.Lumen plant Stopps nur bei diesen Netzen.</string>
+    <string name="route_only_none">Wähle mindestens ein Netz aus.</string>
+    <string name="route_unreachable_only">Für einen Teil der Strecke haben deine Netze keinen Schnelllader in Reichweite. Wähle mehr Netze oder senke die Reserve.</string>
+    <string name="route_allow_others">Andere Netze erlauben</string>
+    <string name="route_note_only">Verfügbarkeit und Preise der Ladestationen sind nicht live. Nur deine gewählten Netze werden genommen. P.Lumen navigiert nicht selbst.</string>
     <string name="route_no_stop">Kein Ladestopp nötig.</string>
     <string name="route_unreachable">Für einen Teil der Strecke ist kein Schnelllader in Reichweite. Senke die Reserve oder lade höher.</string>
     <string name="route_failed">Die Route konnte nicht geplant werden. Prüfe die Verbindung und versuche es noch einmal.</string>
