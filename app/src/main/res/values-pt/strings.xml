@@ -730,7 +730,10 @@
     <string name="route_networks">Redes de carregamento</string>
     <string name="route_first">Preferidas</string>
     <string name="route_only">Só estas</string>
-    <string name="route_first_sub">A P.Lumen procura primeiro estas redes. Usa outras quando, sem elas, a viagem demoraria muito mais ou não seria possível.</string>
+    <string name="route_first_sub">A P.Lumen usa estas redes até onde for possível. Usa outras quando, sem elas, a viagem demoraria muito mais ou não seria possível.</string>
+    <string name="route_own_first">As tuas redes nos primeiros %1$s, depois outras</string>
+    <string name="route_stop_more">Carrega aqui um pouco mais, poupa-te uma paragem noutro lado.</string>
+    <string name="route_charge_more_sub" formatted="false">Na última paragem das tuas redes até 90 %, se isso poupar uma paragem.</string>
     <string name="route_only_sub">A P.Lumen só planeia paragens nestas redes.</string>
     <string name="route_only_none">Escolhe pelo menos uma rede.</string>
     <string name="route_unreachable_only">Com as tuas redes fazes cerca de %1$s de %2$s. Depois disso, elas não têm nenhum carregador rápido ao alcance. Escolhe mais redes ou permite outras.</string>

@@ -65,6 +65,18 @@ class PlannedTest {
         assertSame(same, same.replacedBy(late))
     }
 
+    @Test fun saysHowFarOneStaysWithTheChosenNetworks() {
+        fun at(name: String, km: Double, op: String) = Candidate(Charger(name, 0.0, 0.0, 0.0, null, 150.0, true, false, op, preferred = op == "Ionity"), km, 1.0)
+        fun plan(km: Double, vararg c: Candidate) = Planned.start(road(km), input.copy(preferred = setOf("Ionity")), dest, true).withStations(c.toList())
+        assertEquals(130.0, plan(480.0, at("A", 130.0, "Ionity"), at("B", 260.0, "Other"), at("C", 390.0, "Other")).ownNetworksKm!!, 0.01)
+        // After a gap the chosen one comes back: then it would be wrong.
+        val gap = plan(480.0, at("A", 130.0, "Ionity"), at("Gap", 230.0, "Other"), at("B", 330.0, "Ionity"))
+        assertEquals(listOf("A", "Gap", "B"), gap.plan.stops.map { it.at.charger.name })
+        assertNull(gap.ownNetworksKm)
+        // Only one kind.
+        assertNull(plan(260.0, at("A", 130.0, "Ionity")).ownNetworksKm); assertNull(plan(260.0, at("A", 130.0, "Other")).ownNetworksKm)
+    }
+
     @Test fun anotherStopLeavesTheOnesBeforeItAlone() {
         val stations = (1..34).map { i ->
             val op = if (i % 5 == 3) "Ionity" else "Other"

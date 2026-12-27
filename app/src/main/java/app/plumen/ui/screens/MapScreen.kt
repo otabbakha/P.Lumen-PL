@@ -602,9 +602,16 @@ internal fun ResultPanel(pl: Planned, electric: Boolean, fahrenheit: Boolean, na
                 Spacer(Modifier.height(10.dp))
                 SectionLabel(stringResource(R.string.route_stops))
                 if (plan.stops.isEmpty() && plan.reachable) Txt(stringResource(R.string.route_no_stop), size = 14, color = p.muted, modifier = Modifier.padding(4.dp))
+                pl.ownNetworksKm?.let { km ->
+                    Row(Modifier.padding(start = 4.dp, end = 4.dp, bottom = 4.dp)) {
+                        Icon(Ic.star, null, tint = p.active, modifier = Modifier.padding(top = 3.dp).size(15.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Txt(stringResource(R.string.route_own_first, Fmt.km(km)), size = 13, color = p.muted)
+                    }
+                }
                 plan.stops.forEachIndexed { i, st ->
                     if (i > 0) Divider()
-                    StopRow(i, st.at.charger, st.arriveSoc, st.departSoc, st.chargeMin, st.cost) { onStop(i) }
+                    StopRow(i, st) { onStop(i) }
                 }
                 if (pl.stations == Stations.LOADING) Row(Modifier.padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
                     DotSpinner(20.dp, p.gold)
@@ -727,8 +734,9 @@ internal fun NavAskCard(app: String, onCancel: () -> Unit, onOpen: () -> Unit) {
 }
 
 @Composable
-private fun StopRow(i: Int, c: Charger, arrive: Double, depart: Double, minutes: Int, cost: Double, onClick: () -> Unit) {
+private fun StopRow(i: Int, st: app.plumen.route.Stop, onClick: () -> Unit) {
     val p = P.c
+    val c = st.at.charger
     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(onClick = onClick).padding(vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(26.dp).clip(CircleShape).border(1.5.dp, p.active, CircleShape), contentAlignment = Alignment.Center) {
             Txt("${i + 1}", size = 13, weight = FontWeight.SemiBold, color = p.active)
@@ -744,8 +752,9 @@ private fun StopRow(i: Int, c: Charger, arrive: Double, depart: Double, minutes:
                     Txt(stringResource(R.string.route_preferred), size = 12, color = p.active, maxLines = 1)
                 }
             }
-            Txt(listOf(c.maxKw?.let { Fmt.n(it) + " kW" } ?: stringResource(R.string.route_kw_unknown), "${Fmt.pct(arrive)} → ${Fmt.pct(depart)}").joinToString(" · "), size = 12, color = p.muted, maxLines = 1)
-            Txt(Fmt.duration(minutes * 60L) + " · " + stringResource(R.string.route_about, Fmt.money(cost)), size = 12, color = p.dim, maxLines = 1)
+            Txt(listOf(c.maxKw?.let { Fmt.n(it) + " kW" } ?: stringResource(R.string.route_kw_unknown), "${Fmt.pct(st.arriveSoc)} → ${Fmt.pct(st.departSoc)}").joinToString(" · "), size = 12, color = p.muted, maxLines = 1)
+            Txt(Fmt.duration(st.chargeMin * 60L) + " · " + stringResource(R.string.route_about, Fmt.money(st.cost)), size = 12, color = p.dim, maxLines = 1)
+            if (st.more) Txt(stringResource(R.string.route_stop_more), size = 12, color = p.muted)
         }
         Icon(Ic.chevron, null, tint = p.dim, modifier = Modifier.size(18.dp))
     }
@@ -797,6 +806,8 @@ private fun PlanSheet(
             StepSlider(stringResource(R.string.route_arrive_min), minArrive, remember { (5..40 step 5).toList() }, { "$it %" }) { minArrive = it }
             Spacer(Modifier.height(6.dp))
             StepSlider(stringResource(R.string.route_charge_max), maxCharge, remember { (50..100 step 5).toList() }, { "$it %" }) { maxCharge = it }
+            if (!settings.routeOnlyNetworks && settings.preferredNetworks.isNotEmpty() && maxCharge < app.plumen.route.RoutePlanner.MORE_SOC)
+                Txt(stringResource(R.string.route_charge_more_sub), size = 12, color = p.dim, modifier = Modifier.padding(start = 4.dp, end = 4.dp))
             Row(Modifier.padding(top = 6.dp, start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(Ic.thermo, null, tint = p.dim, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(8.dp))

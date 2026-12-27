@@ -34,7 +34,8 @@ class RoutePlannerTest {
         assertTrue(p.reachable)
         assertEquals("Ionity Mid", p.stops.first().at.charger.name)
         assertTrue(p.stops.first().alternatives.any { it.charger.name == "Late" })
-        assertEquals(80.0, p.stops.first().departSoc, 0.01)
+        // 180 km are left: a little more than 80 %, and no second stop.
+        assertEquals(90.0, p.stops.single().departSoc, 0.01)
     }
 
     @Test fun unreachableWithoutChargers() {
@@ -98,9 +99,9 @@ class RoutePlannerTest {
         val off = liked("Off", 280.0).copy(detourKm = 10.0)
         val cands = listOf(liked("Near", 60.0), liked("Mid", 130.0), off)
         assertEquals(listOf("Mid", "Off"), names(RoutePlanner.plan(road(400.0), cands, only)))
-        // Not when those next to the road will do, and not when others are allowed.
+        // Not when those next to the road will do. With others allowed it stays.
         assertEquals(listOf("Mid", "End"), names(RoutePlanner.plan(road(400.0), cands + liked("End", 275.0), only)))
-        assertEquals(listOf("Mid", "Late"), names(RoutePlanner.plan(road(400.0), cands + cand("Late", 270.0), only.copy(only = false))))
+        assertEquals(listOf("Mid", "Off"), names(RoutePlanner.plan(road(400.0), cands + cand("Late", 270.0), only.copy(only = false))))
     }
 
     @Test fun saysHowFarTheChosenNetworksReach() {
@@ -112,15 +113,17 @@ class RoutePlannerTest {
         assertEquals(null, RoutePlanner.plan(road(100.0), cands, only).reachKm)
     }
 
-    @Test fun preferredNetworkNeverCostsAnotherStop() {
+    @Test fun preferredNetworkMayCostAnotherStop() {
         val cands = listOf(liked("Near", 75.0), cand("Late", 150.0), cand("Later", 230.0))
-        assertEquals(listOf("Late"), names(RoutePlanner.plan(road(300.0), cands, ionity)))
+        assertEquals(listOf("Near", "Late"), names(RoutePlanner.plan(road(300.0), cands, ionity)))
+        // Not when that takes too long.
+        assertEquals(listOf("Late"), names(RoutePlanner.plan(road(300.0), listOf(liked("Near", 75.0, 22.0)) + cands.drop(1), ionity)))
     }
 
     @Test fun preferredStopDoesNotPushOutALaterOne() {
-        // By "Near" the second stop would have to be "Between" instead of the preferred "Far".
+        // With "Near" alone the second stop would have to be "Between" instead of the preferred "Far".
         val cands = listOf(liked("Near", 70.0), cand("Late", 150.0), cand("Between", 225.0), liked("Far", 300.0))
-        assertEquals(listOf("Late", "Far"), names(RoutePlanner.plan(road(380.0), cands, ionity)))
+        assertEquals(listOf("Near", "Late", "Far"), names(RoutePlanner.plan(road(380.0), cands, ionity)))
     }
 
     @Test fun preferredStopMayTakeAQuarterOfAnHourLonger() {
@@ -131,7 +134,7 @@ class RoutePlannerTest {
 
     @Test fun noStopForAFewPercent() {
         // 5 km after the start the battery is nearly as full as it may get.
-        val p = RoutePlanner.plan(road(165.0), listOf(liked("Start", 5.0), cand("Late", 150.0)), ionity)
+        val p = RoutePlanner.plan(road(200.0), listOf(liked("Start", 5.0), cand("Late", 150.0)), ionity)
         assertEquals(listOf("Late"), names(p))
     }
 
@@ -143,7 +146,7 @@ class RoutePlannerTest {
 
     @Test fun aPreferredStationIsAlwaysAmongTheOthers() {
         val late = (0..5).map { cand("Late $it", 140.0 + it) }
-        val p = RoutePlanner.plan(road(300.0), late + liked("Nearer", 40.0) + liked("Near", 60.0), ionity)
+        val p = RoutePlanner.plan(road(300.0), late + liked("Nearer", 40.0, 22.0) + liked("Near", 60.0, 22.0), ionity)
         val others = p.stops.first().alternatives.map { it.charger.name }
         assertEquals(listOf("Late 4", "Late 3", "Late 2", "Near"), others)
         val plain = RoutePlanner.plan(road(300.0), late + liked("Near", 60.0), input)
@@ -153,6 +156,79 @@ class RoutePlannerTest {
     @Test fun chosenStopIsNeverSwapped() {
         val cands = listOf(liked("Near", 75.0), cand("Late", 150.0))
         assertEquals(listOf("Late"), names(RoutePlanner.plan(road(230.0), cands, ionity, mapOf(0 to cands[1]))))
+    }
+
+    /** Preferred stations up to a border, others all the way. */
+    private val border = listOf(100.0, 160.0, 230.0, 290.0, 300.0).map { liked("L${it.toInt()}", it) } + (30..590 step 20).map { cand("O$it", it.toDouble()) }
+
+    private fun foreign(p: TripPlan) = p.stops.filter { it.at.charger.operator != "Ionity" }
+
+    @Test fun preferredNetworksAsFarAsTheyGo() {
+        val p = RoutePlanner.plan(road(600.0), border, ionity)
+        assertTrue(p.reachable)
+        // The last preferred stop is the last one before the border, and then only others.
+        assertEquals("L300", names(p).filter { it.startsWith("L") }.last())
+        assertTrue(names(p).toString(), names(p).dropWhile { it.startsWith("L") }.none { it.startsWith("L") })
+        // At the last stop only what the rest of the way needs.
+        assertEquals(15.0, p.arriveSoc, 0.01)
+        val plain = RoutePlanner.plan(road(600.0), border, input)
+        assertTrue(p.totalMin <= plain.totalMin + 36.0)
+        assertTrue(foreign(p).sumOf { it.kwh } < plain.stops.sumOf { it.kwh } / 2)
+    }
+
+    @Test fun withoutChosenNetworksNothingChanges() {
+        val p = RoutePlanner.plan(road(600.0), border, input)
+        assertEquals(listOf("L160", "O310", "O470"), names(p))
+        assertEquals(p, RoutePlanner.plan(road(600.0), border, input.copy(preferred = setOf("Tesla"))))
+    }
+
+    @Test fun aLittleMoreAtTheLastPreferredStopSavesAnother() {
+        // From "End" 170 km are left: 68 % and the reserve, more than 80 %.
+        val cands = listOf(liked("End", 150.0), cand("Other", 200.0), cand("Next", 250.0))
+        val p = RoutePlanner.plan(road(320.0), cands, ionity)
+        assertEquals(listOf("End"), names(p))
+        assertTrue(p.stops.single().more)
+        assertEquals(88.2, p.stops.single().departSoc, 0.01); assertEquals(20.0, p.arriveSoc, 0.01)
+        // Never above 90 %, and never at another network.
+        val far = RoutePlanner.plan(road(345.0), cands, ionity)
+        assertEquals(2, far.stops.size); assertTrue(far.stops.none { it.more || it.departSoc > 80.0 })
+        val other = RoutePlanner.plan(road(320.0), listOf(cand("End", 150.0), cand("Next", 250.0)), ionity)
+        assertEquals(2, other.stops.size); assertTrue(other.stops.none { it.more })
+        // Only when others are allowed at all.
+        assertFalse(RoutePlanner.plan(road(320.0), cands, only).reachable)
+        // The user's own wish counts when it is higher.
+        assertFalse(RoutePlanner.plan(road(320.0), cands, ionity.copy(maxChargeSoc = 100)).stops.any { it.more })
+    }
+
+    @Test fun afterAGapThePreferredNetworkComesBack() {
+        // Between 130 and 330 km there is no preferred station.
+        val cands = listOf(liked("A", 130.0), cand("Gap", 230.0), liked("B", 330.0), cand("End", 400.0))
+        val p = RoutePlanner.plan(road(480.0), cands, ionity)
+        assertEquals(listOf("A", "Gap", "B"), names(p))
+        // In between only as much as it takes to the next preferred one: 100 km, the ways off the road, the reserve and 5 %.
+        assertEquals(60.4, p.stops[1].departSoc, 0.01); assertEquals(20.0, p.stops[2].arriveSoc, 0.01)
+    }
+
+    @Test fun aShortStopCountsWhereItSavesAnother() {
+        // The car starts with 80 %: at "Early" only 8 % go in, but with them it gets to "Later".
+        val cands = listOf(liked("Early", 20.0), cand("Other", 100.0), liked("Later", 180.0))
+        val p = RoutePlanner.plan(road(300.0), cands, ionity)
+        assertEquals(listOf("Early", "Later"), names(p))
+        // Not where it saves none.
+        assertEquals(listOf("Later"), names(RoutePlanner.plan(road(260.0), listOf(liked("Early", 20.0), liked("Later", 150.0)), ionity)))
+    }
+
+    @Test fun aLastPreferredStationCloseByIsNoExtraStop() {
+        val cands = listOf(liked("L1", 150.0), liked("L2", 154.0), cand("O", 300.0))
+        assertEquals(1, names(RoutePlanner.plan(road(400.0), cands, ionity)).count { it.startsWith("L") })
+    }
+
+    @Test fun chargingAboveEightyPercentIsSlow() {
+        // 5 kWh each from a fast charger, without the 5 minutes to plug in.
+        fun min(from: Double, to: Double) = RoutePlanner.chargeMinutes(from, to, 50.0, 150.0) - 5
+        assertEquals(4, min(70.0, 80.0)); assertEquals(12, min(80.0, 90.0)); assertEquals(16, min(70.0, 90.0))
+        // A slow one stays as slow as it is.
+        assertEquals(RoutePlanner.chargeMinutes(70.0, 80.0, 50.0, 22.0), RoutePlanner.chargeMinutes(80.0, 90.0, 50.0, 22.0))
     }
 
     @Test fun longRouteWithManyStationsIsPlannedQuickly() {
