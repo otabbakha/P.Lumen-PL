@@ -1250,3 +1250,24 @@ private fun openNav(ctx: Context, lat: Double, lon: Double, name: String, pkg: S
     val chosen = pkg.isNotEmpty() && runCatching { ctx.startActivity(Intent(intent).setPackage(pkg)) }.isSuccess
     if (!chosen) runCatching { ctx.startActivity(intent) }
 }
+
+@Composable internal fun TmpPage(vm: MainViewModel, page: String) {
+    val p = P.c
+    val (pl, done, st) = demo()
+    val arrive = pl.arrivals(done, if (page == "plan") null else st)
+    Box(Modifier.fillMaxSize().background(p.background).padding(12.dp)) {
+        if (page == "stop") StopSheet(pl, 1, {}, false, arrive[1], {}) {}
+        else ResultPanel(pl, true, false, null, Modifier.align(Alignment.BottomCenter).padding(bottom = 40.dp), {}, {}, if (page == "last") done.copy(done = setOf(0, 1), seen = setOf(0, 1)) else done, if (page == "last") pl.arrivals(done.copy(done = setOf(0, 1), from = app.plumen.domain.StopsDone.From(305.0, 1305.4, 76.0, 1)), st.copy(soc = 49.0, odometerKm = 1375.4)) else arrive) {}
+    }
+}
+
+internal fun demo(): Triple<app.plumen.ui.screens.Planned, app.plumen.domain.StopsDone, app.plumen.domain.VehicleStatus> {
+    fun ch(n: String, op: String, at: Double, kw: Double) = app.plumen.route.Candidate(app.plumen.car.Charger(n, 0.0, 0.0, at / 10, 4, kw, true, false, op, preferred = true), at, 0.4)
+    val a = ch("EnBW Musterstadt Ost", "EnBW", 150.0, 300.0); val b = ch("EnBW Rosenau", "EnBW", 305.0, 300.0)
+    val road = app.plumen.route.Road(listOf(app.plumen.route.RoutePoint(0.0, 0.0, 0.0), app.plumen.route.RoutePoint(0.0, 5.0, 430.0)), 430.0, 255.0)
+    val input = app.plumen.route.PlanInput(80.0, 15, 80, 46.0, 18.0, 0.5, setOf("EnBW"), homePrice = 0.3, startOdo = 1000.0)
+    val plan = app.plumen.route.TripPlan(road, listOf(app.plumen.route.Stop(a, 21.2, 80.0, 28, 27.0, 13.5, emptyList()), app.plumen.route.Stop(b, 19.2, 69.1, 25, 23.0, 11.5, emptyList())), 431.0, 255.0, 308.0, 20.0, true)
+    val pl = app.plumen.ui.screens.Planned(plan, listOf(a, b), input, app.plumen.ui.Found("Musterhafen", "", 0.0, 5.0), app.plumen.ui.screens.Stations.LOADED)
+    val done = app.plumen.domain.StopsDone(pl.at, setOf(0), setOf(0), from = app.plumen.domain.StopsDone.From(150.0, 1150.4, 80.0, 0))
+    return Triple(pl, done, app.plumen.domain.VehicleStatus(fetchedAt = pl.at, soc = 55.0, odometerKm = 1230.4))
+}
