@@ -39,21 +39,18 @@ def shortcut(how,name):
     c=part(name)
     if not c: show('long press'); pic('longpress'); return
     sh('input','tap',*mid(c)); after(f'shortcut_{how}_{name[:5].strip()}')
-# Widget
-home(); sh('input','swipe','540','2000','540','600','200'); time.sleep(3); b=part('P.Lumen')
-if b:
-    x,y=mid(b); sh('input','swipe',x,y,x,y,'900'); time.sleep(2); show('long'); pic('long'); w=part('Widgets')
-    if w:
-        sh('input','tap',*mid(w)); time.sleep(3); show('widget sheet'); pic('wsheet')
-        c=part('P.Lumen large') or part('P.Lumen small')
-        if c:
-            x,y=mid(c); sh('input','draganddrop',x,str(int(y)-150),'540','900','2500'); time.sleep(6); show('placed'); pic('placed')
-def lock(m): home(); sh('am','force-stop','app.plumen'); sh("sed -i 's#lock_mode\">[A-Z]*<#lock_mode\">%s<#' "%m+f); print(sh('grep','lock_mode',f))
-lock('COMMANDS'); sh('am','start','-W','-n','app.plumen/.MainActivity'); time.sleep(5)
-for how in ('closed','open'):
-    kill(how); n=show('home screen'); pic('whome_'+how)
-    b=part('P.Lumen large')
-    if b:
-        # Dichte 420: Knopf 44 dp = 115 px, Rand 14 dp = 37 px
-        for dx in (95,235):
-            kill(how); print('tap',b[2]-dx,b[3]-95); sh('input','tap',str(b[2]-dx),str(b[3]-95)); after(f'widget_{how}_{dx}')
+
+def shortcut_open(name):
+    kill('open')
+    for k in range(3):
+        home(); sh('input','swipe','540','2000','540','600','200'); time.sleep(3)
+        hit=[b for x,b in nodes() if x=='P.Lumen']; print('icons',hit)
+        for b in hit:
+            x,y=mid(b); sh('input','swipe',x,y,x,y,'900'); time.sleep(2); c=part(name)
+            if c: print('pid',sh('pidof','app.plumen').strip()); sh('input','tap',*mid(c)); after('shortcut_open'); return
+            sh('input','keyevent','4'); time.sleep(1)
+    show('no menu'); pic('nomenu')
+shortcut_open('Climate on')
+sh('settings','put','system','font_scale','1.5'); sh('cmd','locale','set-app-locales','app.plumen','--user','0','--locales','fr-FR'); time.sleep(3)
+home(); sh('am','force-stop','app.plumen'); sh('am','start','-W','-n','app.plumen/.MainActivity'); time.sleep(8)
+b=part('Trajets'); print(b); sh('input','tap',*mid(b)) if b else None; time.sleep(4); show('fr trips'); pic('fr_trips')
