@@ -1461,6 +1461,7 @@ PT = {
 'battery_charges_note': 'Calculado a partir de %1$s: %2$s',
 'usable_capacity': 'Capacidade útil',
 'capacity_text': 'A P.Lumen calculou este valor a partir de %1$s. É mais ou menos a energia que cabe na tua bateria, de 0 a 100 %%.',
+'capacity_text_wallbox': 'A P.Lumen calculou este valor a partir de %1$s em casa, medidos pela tua wallbox. É mais ou menos a energia que cabe na tua bateria, de 0 a 100 %%. Os carregamentos rápidos não contam aqui, porque a P.Lumen não recebe desses postos a energia exata.',
 'capacity_note': 'É uma estimativa e no inverno o valor pode ser um pouco mais baixo. O SOH é outra coisa: é o próprio carro que o indica.',
 'capacity_none': 'A P.Lumen ainda precisa de mais alguns carregamentos para calcular isto. Os carregamentos mais longos são os que mais ajudam.',
 'sms_no_remote': 'A Stellantis recusou o pedido. Os serviços ligados do teu carro não parecem incluir o controlo remoto. Podes verificá-lo na tua app %1$s.',

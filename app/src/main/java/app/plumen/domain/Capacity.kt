@@ -7,9 +7,9 @@ import kotlin.math.abs
 /**
  * How much energy the battery really holds between 0 and 100 %, worked out from [charges] charges:
  * the energy that went in ÷ the rise of the level. An estimate: the level comes in whole percent
- * and the loss while charging is assumed.
+ * and the loss while charging is assumed. [wallbox]: only home charges measured by evcc count.
  */
-data class Capacity(val kwh: Double, val charges: Int) {
+data class Capacity(val kwh: Double, val charges: Int, val wallbox: Boolean = false) {
     /**
      * One charge as the car reported it. [percent] and [wh] (raw, without the correction factor) are
      * the rise between its first and last reading that has both; 0 when there are none. [climate]:
@@ -40,7 +40,7 @@ data class Capacity(val kwh: Double, val charges: Int) {
         /** The middle one of the newest home charges that evcc measured. */
         fun fromMeter(charges: List<Charge>, rises: List<Rise>, nominalKwh: Double?): Capacity? {
             val each = metered(charges, rises, nominalKwh).take(NEWEST).sorted()
-            return if (each.size < MIN_CHARGES) null else Capacity((each[(each.size - 1) / 2] + each[each.size / 2]) / 2, each.size)
+            return if (each.size < MIN_CHARGES) null else Capacity((each[(each.size - 1) / 2] + each[each.size / 2]) / 2, each.size, wallbox = true)
         }
 
         /** The size each of them stands for, newest first. */
