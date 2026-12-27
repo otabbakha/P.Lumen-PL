@@ -2,6 +2,7 @@ package app.plumen.ui.screens
 
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
@@ -499,7 +500,7 @@ internal fun DonePage(picture: String?, drive: String?, units: String, remoteRea
             DoneRow(stringResource(R.string.setup_sum_remote)) { Txt(stringResource(if (remoteReady) R.string.st_ready else R.string.st_later), size = 14, color = if (remoteReady) p.green else p.text) }
             Divider()
             DoneRow(stringResource(R.string.st_backup)) { app.plumen.ui.PSwitch(backup, onBackup) }
-            Txt(stringResource(R.string.st_backup_sub), size = 12, color = p.dim, modifier = Modifier.padding(bottom = 4.dp))
+            Txt(stringResource(if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) R.string.st_backup_sub else R.string.st_backup_sub_folder), size = 12, color = p.dim, modifier = Modifier.padding(bottom = 4.dp))
         }
     }
 }

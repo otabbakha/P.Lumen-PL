@@ -148,8 +148,8 @@ object Live {
             repo.putKv("rem_limit:$vid", "${session.startTs} $stopAt")
             Notifier.show(ctx, Notifier.CH_CHARGING, ID_LIMIT, ctx.getString(R.string.notif_limit_title, soc.toInt()), ctx.getString(R.string.notif_limit_text, stopAt))
         }
-        // charging stopped before the limit while still plugged in
-        if (s.remindInterrupted && electric && prev?.charging == true && !new.charging && new.cable && soc != null && soc < limit - 2) {
+        // charging stopped before the limit while still plugged in, unless this charge was already said to be enough
+        if (s.remindInterrupted && electric && prev?.charging == true && !new.charging && new.cable && soc != null && soc < limit - 2 && session?.let { told(repo, it) } == null) {
             Notifier.show(ctx, Notifier.CH_REMINDERS, ID_INTERRUPTED, ctx.getString(R.string.rem_interrupted_title), ctx.getString(R.string.rem_interrupted_text, soc.toInt()),
                 ctx.getString(R.string.action_charge) to action(ctx, Command.CHARGE_START, 12))
         }

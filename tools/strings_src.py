@@ -608,6 +608,7 @@ S = {
 "backup_folder": ("Folder", "Ordner"),
 "st_backup": ("Weekly backup", "Wöchentliche Sicherung"),
 "st_backup_sub": ("Saves your trips and charges in Download/P.Lumen on this phone. If you lose the phone, this backup is lost too.", "Sichert deine Fahrten und Ladungen in Download/P.Lumen auf diesem Handy. Geht das Handy verloren, ist auch diese Sicherung weg."),
+"st_backup_sub_folder": ("Saves your trips and charges in a folder you choose on this phone. If you lose the phone, this backup is lost too.", "Sichert deine Fahrten und Ladungen in einem Ordner deiner Wahl auf diesem Handy. Geht das Handy verloren, ist auch diese Sicherung weg."),
 "backup_auto_failed": ("Automatic backup failed on %1$s", "Automatische Sicherung am %1$s fehlgeschlagen"),
 "backup_choose_folder": ("Choose folder", "Ordner wählen"),
 "backup_keep": ("Keep backups", "Sicherungen behalten"),

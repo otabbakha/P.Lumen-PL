@@ -597,6 +597,7 @@
     <string name="backup_folder">Ordner</string>
     <string name="st_backup">Wöchentliche Sicherung</string>
     <string name="st_backup_sub">Sichert deine Fahrten und Ladungen in Download/P.Lumen auf diesem Handy. Geht das Handy verloren, ist auch diese Sicherung weg.</string>
+    <string name="st_backup_sub_folder">Sichert deine Fahrten und Ladungen in einem Ordner deiner Wahl auf diesem Handy. Geht das Handy verloren, ist auch diese Sicherung weg.</string>
     <string name="backup_auto_failed">Automatische Sicherung am %1$s fehlgeschlagen</string>
     <string name="backup_choose_folder">Ordner wählen</string>
     <string name="backup_keep">Sicherungen behalten</string>

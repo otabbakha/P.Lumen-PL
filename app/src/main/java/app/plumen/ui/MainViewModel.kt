@@ -202,7 +202,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
     private fun parked(s: app.plumen.domain.VehicleStatus?) = s?.latitude?.let { la -> s.longitude?.let { lo -> TripEnds.Parked(la, lo, s.altitude, s.positionAt, s.odometerKm) } }
     /** The trips to show, with the places where they really ended; never to be saved. */
-    val trips: StateFlow<List<Trip>> = kotlinx.coroutines.flow.combine(savedTrips, status.map { parked(it) }.distinctUntilChanged()) { list, at -> TripEnds.resolve(list, at) }
+    val trips: StateFlow<List<Trip>> = kotlinx.coroutines.flow.combine(savedTrips, status.map { parked(it) }.distinctUntilChanged(), vehicleId.flatMapLatest { repo.db.charges().observe(it) }) { list, at, charges -> TripEnds.resolve(list, at, charges) }
         .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
     val tripEnergy: StateFlow<TripEnergy> = repo.tripEnergy.distinctUntilChanged()
@@ -908,7 +908,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             // What the shown ends come from, and how the car's position relates to the last trip.
             runCatching {
                 val all = repo.db.trips().all(st.selectedVehicleId)
-                val from = TripEnds.sources(all, parked(s)).values.groupingBy { it.first }.eachCount()
+                val from = TripEnds.sources(all, parked(s), repo.db.charges().all(st.selectedVehicleId)).values.groupingBy { it.first }.eachCount()
                 val after = all.maxByOrNull { it.startTs }?.let { t -> s?.positionAt?.let { "${(it - t.endTs) / 60} min after the last trip" } } ?: "no time"
                 appendLine("Trip ends: " + TripEnds.Source.entries.joinToString(" · ") { "${it.name.lowercase().replace('_', ' ')} ${from[it] ?: 0}" } + " · position $after · direction ${if (s?.heading != null) "yes" else "no"}")
             }

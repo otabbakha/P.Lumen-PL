@@ -48,4 +48,80 @@ class TripEndsTest {
         val short = trip(2, work, work, 135.0, 0.2)
         assertEquals(listOf(real, short), TripEnds.resolve(listOf(real, short), parked(home, 135.2, null)))
     }
+
+    private fun charge(lat: Double, from: Long, odo: Double?) = app.plumen.db.Charge(vehicleId = "v", startTs = from, latitude = lat, longitude = 20.0, odometerKm = odo)
+    private fun shown(trips: List<Trip>, vararg c: app.plumen.db.Charge) = TripEnds.resolve(trips, null, c.toList())
+
+    @Test fun anEndPassedBeforeGivesWayToTheNextStart() {
+        // Reported end 40 km before the place where the next trip starts a minute later.
+        val long = trip(1, 10.0, 10.8, 100.0, 170.0).copy(endTs = 19_940)
+        val next = trip(2, 11.16, 11.4, 270.0, 40.0)
+        val out = TripEnds.sources(listOf(long, next), null)
+        assertEquals(Source.NEXT_START, out.getValue(long).first)
+        assertEquals(11.16, out.getValue(long).second.endLat!!, 0.0)
+        // After an hour and a half, the charge there tells the same.
+        val slow = long.copy(endTs = 14_600)
+        assertEquals(11.16, shown(listOf(slow, next), charge(11.16, 14_700, 270.0)).first().endLat!!, 0.0)
+    }
+
+    @Test fun aFerryIsNoMistake() {
+        // 40 km across the water in an hour and a half, with the same mileage.
+        val there = trip(1, 10.0, 10.8, 100.0, 95.0).copy(endTs = 14_600)
+        val on = trip(2, 11.16, 11.4, 195.0, 40.0)
+        assertEquals(listOf(there, on), shown(listOf(there, on)))
+        // Through a tunnel: 50 km in 35 minutes.
+        val tunnel = there.copy(endTs = 20_000 - 35 * 60)
+        val beyond = trip(2, 11.25, 11.4, 195.0, 40.0)
+        assertEquals(listOf(tunnel, beyond), shown(listOf(tunnel, beyond)))
+    }
+
+    @Test fun aNextStartThatDoesNotSuitItsOwnDriveReplacesNothing() {
+        // The next trip drives 5 km, but from its start to its end it is 40 km.
+        val a = trip(1, 10.0, 10.8, 100.0, 170.0).copy(endTs = 19_940); val b = trip(2, 11.16, 10.8, 270.0, 5.0)
+        assertEquals(Source.REPORTED, TripEnds.sources(listOf(a, b, trip(3, 10.8, 10.9, 275.0, 20.0)), null).getValue(a).first)
+        assertEquals(10.8, shown(listOf(a, b, trip(3, 10.8, 10.9, 275.0, 20.0))).first().endLat!!, 0.0)
+    }
+
+    @Test fun ofTwoPlacesTooFarApartTheImpossibleOneIsLeftOut() {
+        // 12 km driven between places 89 km apart. Only without the first the rest fits.
+        val a = trip(1, 10.0, 10.1, 100.0, 90.0); val b = trip(2, 10.1, 10.9, 190.0, 12.0); val c = trip(3, 10.9, 12.5, 202.0, 180.0)
+        val old = shown(listOf(a, b, c))
+        assertNull(old[0].endLat); assertNull(old[1].startLat)
+        assertEquals(10.9, old[1].endLat!!, 0.0); assertEquals(10.9, old[2].startLat!!, 0.0)
+        // Only without the second.
+        val d = trip(1, 10.0, 10.8, 100.0, 90.0); val e = trip(2, 10.8, 11.6, 190.0, 12.0); val f = trip(3, 11.6, 11.0, 202.0, 30.0)
+        val new = shown(listOf(d, e, f))
+        assertEquals(10.8, new[0].endLat!!, 0.0); assertEquals(10.8, new[1].startLat!!, 0.0)
+        assertNull(new[1].endLat); assertNull(new[2].startLat)
+    }
+
+    @Test fun ifBothCouldBeWrongNoneIsNamedButTheChargerIsRight() {
+        val a = trip(1, 10.0, 10.1, 100.0, 90.0); val b = trip(2, 10.1, 10.9, 190.0, 12.0); val c = trip(3, 10.9, 11.2, 202.0, 180.0)
+        val none = shown(listOf(a, b, c))
+        assertEquals(listOf(null, null, 11.2), none.map { it.endLat })
+        assertEquals(listOf(10.0, null, null), none.map { it.startLat })
+        val at = shown(listOf(a, b, c), charge(10.9, b.endTs + 60, 202.0))
+        assertEquals(listOf(null, 10.9, 11.2), at.map { it.endLat })
+    }
+
+    @Test fun anOldPlaceDoesNotStayBecauseTheCarChargedThere() {
+        // The place of the charge is as old as the end before it: the neighbours are against both.
+        val a = trip(1, 10.0, 10.1, 100.0, 90.0); val b = trip(2, 10.1, 10.9, 190.0, 12.0); val c = trip(3, 10.9, 12.5, 202.0, 180.0)
+        val out = shown(listOf(a, b, c), charge(10.1, a.endTs + 60, 190.0))
+        assertEquals(listOf(null, 10.9, 12.5), out.map { it.endLat })
+        assertNull(out[1].startLat)
+    }
+
+    @Test fun aMissingTripMakesNoPlaceDoubtful() {
+        // The trip between them is not in the history: the mileage goes on, the sum of the trips does not.
+        val a = trip(1, 10.0, 10.8, 100.0, 95.0); val b = trip(2, 11.6, 11.7, 290.0, 12.0)
+        assertEquals(listOf(a, b), shown(listOf(a, b)))
+    }
+
+    @Test fun aRoundTripAndAFileStayAsTheyAre() {
+        val out = trip(1, 10.0, 10.3, 100.0, 40.0); val back = trip(2, 10.3, 10.0, 140.0, 40.0)
+        assertEquals(listOf(out, back), shown(listOf(out, back)))
+        val file = trip(1, 10.0, 12.0, 100.0, 5.0).copy(source = TripFile.SOURCE)
+        assertEquals(listOf(file, back), shown(listOf(file, back)))
+    }
 }

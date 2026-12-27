@@ -38,6 +38,16 @@ class StopsDoneTest {
         assertEquals(setOf(0), none.after(charge(10.2), driven = 133.0).done)
     }
 
+    @Test fun `driven past without charging there says nothing about the level`() {
+        assertEquals(true, none.after(null, driven = 114.0).unknown)
+        assertEquals("charged elsewhere", true, none.after(charge(10.2), driven = 133.0).unknown)
+        assertEquals("charged there, the mileage comes later", 18.0 to false, none.after(charge(10.0, soc = 62.0, odo = null), driven = 114.0).let { it.short to it.unknown })
+        assertEquals("the level at the end is missing", true, none.after(charge(10.0, soc = null)).unknown)
+        val on = none.after(null, driven = 114.0).after(charge(11.0, soc = 70.0))
+        assertEquals("charged at the next one", 10.0 to false, on.short to on.unknown)
+        assertEquals(false, none.after(null, driven = 114.0).without(0).unknown)
+    }
+
     @Test fun `without a place, a mileage or a charge since planning nothing is done`() {
         assertSame(none, none.after(null))
         assertSame(none, none.after(charge(10.0).copy(latitude = null)))

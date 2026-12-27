@@ -14,6 +14,19 @@ def shot(page,lang,night,scale='1.0'):
     sh('settings','put','system','font_scale',scale); sh('cmd','uimode','night','yes' if night else 'no'); sh('cmd','locale','set-app-locales','app.plumen','--user','0','--locales',{'de':'de-DE','en':'en-GB'}[lang])
     sh('setprop','debug.plumen.page',page); sh('am','force-stop','app.plumen'); sh('am','start','-W','-n','app.plumen/.MainActivity'); time.sleep(6)
     pic(f"{page}_{lang}_{'dunkel' if night else 'hell'}"+('' if scale=='1.0' else '_150'))
+import threading
+def raw(*a):
+    r=subprocess.run(['adb','shell',*a],capture_output=True,text=True); print('RES|prov|',' '.join(a),'|',(r.stdout+r.stderr).strip().replace(chr(10),' ')[:300])
+def feed():
+    subprocess.run(['adb','root'],capture_output=True); time.sleep(3)
+    raw('appops','set','com.android.shell','android:mock_location','allow'); raw('appops','set','0','android:mock_location','allow'); raw('cmd','location','set-location-enabled','true')
+    for p in ('fused','network'):
+        raw('cmd','location','providers','add-test-provider',p); raw('cmd','location','providers','set-test-provider-enabled',p,'true'); raw('cmd','location','providers','set-test-provider-location',p,'--location','53.55,9.99','--accuracy','500')
+    def run():
+        while True:
+            for p in ('fused','network'): subprocess.run(['adb','shell','cmd','location','providers','set-test-provider-location',p,'--location','53.55,9.99','--accuracy','500'],capture_output=True)
+            time.sleep(2)
+    threading.Thread(target=run,daemon=True).start()
 part=PART
 def film(n,sec=16):
     sh('screenrecord','--time-limit',str(sec),'--size','540x1200','--bit-rate','1500000','/sdcard/f.mp4')
@@ -29,7 +42,7 @@ for page in part:
     elif page in ('pricen','saved'):
         for l,n in (('de',True),('en',False)): go(page,l,n,4); sh('cmd','statusbar','expand-notifications'); time.sleep(2); pic(f'{page}_{l}'); sh('cmd','statusbar','collapse'); sh('cmd','notification','cancel_all')
     elif page=='weather':
-        sh('pm','revoke','app.plumen','android.permission.ACCESS_COARSE_LOCATION'); [print('RES|prov|',sh(*c)) for p in ('fused','network') for c in (['appops','set','com.android.shell','android:mock_location','allow'],['cmd','location','providers','add-test-provider',p],['cmd','location','providers','set-test-provider-enabled',p,'true'],['cmd','location','providers','set-test-provider-location',p,'--location','53.55,9.99','--accuracy','500'])]; real(); show('v'); pic('w0')
+        sh('pm','revoke','app.plumen','android.permission.ACCESS_COARSE_LOCATION'); feed(); real(); show('v'); pic('w0')
         tap('Ort wählen'); pic('w1'); tap('Mein Standort'); show('ask'); pic('w2')
         for t in ('Bei Nutzung der App','Während der Nutzung der App','While using the app','Only this time','Nur dieses Mal'):
             if any(x==t for x,_ in nodes()): tap(t); break

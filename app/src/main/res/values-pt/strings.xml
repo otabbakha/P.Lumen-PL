@@ -597,6 +597,7 @@
     <string name="backup_folder">Pasta</string>
     <string name="st_backup">Cópia de segurança semanal</string>
     <string name="st_backup_sub">Guarda as tuas viagens e carregamentos em Download/P.Lumen neste telemóvel. Se perderes o telemóvel, perdes também esta cópia.</string>
+    <string name="st_backup_sub_folder">Guarda as tuas viagens e carregamentos numa pasta à tua escolha neste telemóvel. Se perderes o telemóvel, perdes também esta cópia.</string>
     <string name="backup_auto_failed">A cópia automática falhou em %1$s</string>
     <string name="backup_choose_folder">Escolher pasta</string>
     <string name="backup_keep">Cópias a guardar</string>
