@@ -1484,4 +1484,8 @@
     <string name="svc_due">%1$s · due %2$s</string>
     <string name="svc_notif_title">Reminder from your service log</string>
     <string name="svc_notif_text">%1$s: due %2$s</string>
+<string name="tmp_title">What does 1 kWh cost here?</string>
+<string name="tmp_text">Tap your price per kWh. Without an answer, your default price applies.</string>
+<string name="tmp_other">Other price</string>
+<string name="tmp_saved">Price saved: %1$s</string>
 </resources>

@@ -298,7 +298,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private fun remoteInfo() = if (repo.demo) RemoteInfo(RemoteBlock.NONE, 0, true) else RemoteInfo(repo.remote.block, repo.remote.codesToday, repo.remote.checked, repo.remote.canCheck)
     fun updateRemoteInfo() { _remote.value = remoteInfo() }
     fun consumeMessage(m: UiMessage) { if (_message.value?.id == m.id) _message.value = null }
-    private fun say(@StringRes res: Int, arg: String? = null, arg2: String? = null) { _message.value = UiMessage(res, arg, arg2) }
+    fun say(@StringRes res: Int, arg: String? = null, arg2: String? = null) { _message.value = UiMessage(res, arg, arg2) }
 
     /** Something on the phone did not work: says so without the raw text of the error; what it was goes into the app log. */
     private fun failed(e: Throwable) {

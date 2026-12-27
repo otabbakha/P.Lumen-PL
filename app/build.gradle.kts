@@ -26,7 +26,7 @@ android {
         versionName = ver
         versionCode = (parts[0] * 10000 + parts[1] * 100 + parts[2]) * 100 + step
         // The map library is native code; phones need these two, the others are for emulators.
-        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
+        ndk { abiFilters += listOf("x86_64") }
         buildConfigField("String", "UPDATE_REPO", "\"otabbakha/P.Lumen-PL\"")
         // Installed from Google Play: updates come from there (see the "play" build type).
         buildConfigField("boolean", "PLAY", "false")
