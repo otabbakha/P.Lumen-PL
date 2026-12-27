@@ -23,11 +23,14 @@ object ChargeSections {
 
     /**
      * A whole charge. [openPause] are the seconds of a pause after the last section of a charge that
-     * went on just now, so that the level has not risen again yet.
+     * went on just now, so that the level has not risen again yet. [traced]: it began before the first
+     * reading, so when is only known roughly.
      */
-    data class Course(val sections: List<Section> = emptyList(), val openPause: Long = 0, val steps: List<Step> = emptyList()) {
+    data class Course(val sections: List<Section> = emptyList(), val openPause: Long = 0, val steps: List<Step> = emptyList(), val traced: Boolean = false) {
         /** When it went on after [openPause]. */
         val resumed get() = if (openPause > 0) sections.last().to + openPause else null
+        /** The charging time is an estimate. */
+        val about get() = pauses > 0 || traced
         /** All pauses together (seconds). They do not count for the charging time and the average power. */
         val pauses get() = pauseSeconds(sections) + openPause
     }
@@ -81,13 +84,19 @@ object ChargeSections {
         }
     }
 
-    /** [of] with everything that belongs to it. Without readings there are no sections and no pauses. */
-    fun course(samples: List<Pair<Long, Double>>, charging: Map<Long, Boolean>, start: Long?, end: Long?, kwh: Double?, dc: Boolean, running: Boolean = false): Course {
+    /**
+     * [of] with everything that belongs to it. Without readings there are no sections and no pauses.
+     * [arrived]: the level the car came with; the charge may have begun before the first reading.
+     */
+    fun course(seen: List<Pair<Long, Double>>, charging: Map<Long, Boolean>, start: Long?, end: Long?, kwh: Double?, dc: Boolean, running: Boolean = false, arrived: Double? = null): Course {
+        val first = seen.minByOrNull { it.first }
+        val traced = arrived != null && start != null && first != null && start < first.first && arrived < first.second
+        val samples = if (traced) listOf(start!! to arrived!!) + seen else seen
         val sections = of(samples, charging, start, end, kwh, dc, running)
-        if (sections.isEmpty()) return Course()
+        if (sections.isEmpty()) return Course(traced = traced)
         val p = points(samples, start, end)
         val open = if (running && end == null) openPause(p, charging, p.indexOfLast { it.second < p.last().second } + 1) else null
-        return Course(sections, open?.let { it.last - it.first } ?: 0, if (dc) steps(sections, kwh) else emptyList())
+        return Course(sections, open?.let { it.last - it.first } ?: 0, if (dc) steps(sections, kwh, traced) else emptyList(), traced)
     }
 
     /** From when to when the car stopped after the [last] rise, before it went on without a new rise so far. */
@@ -100,14 +109,15 @@ object ChargeSections {
     /** Pauses between [sections]. */
     fun pauseSeconds(sections: List<Section>): Long = sections.zipWithNext { a, b -> b.from - a.to }.sum()
 
-    /** For the line of a fast charge: pieces of at least 3 %. Fewer than four say too little for a line. */
-    fun steps(sections: List<Section>, kwh: Double?): List<Step> {
+    /** For the line of a fast charge: pieces of at least 3 %. Fewer than four say too little for a line. Nothing is drawn before the first reading of a [traced] charge. */
+    fun steps(sections: List<Section>, kwh: Double?, traced: Boolean = false): List<Step> {
         val perPercent = (kwh ?: return emptyList()) / sections.sumOf { it.gain }
-        return sections.flatMap { s ->
-            val cuts = mutableListOf(s.points.first())
-            for (q in s.points.drop(1)) if (q.second - cuts.last().second >= MIN_GAIN_DC) cuts += q
+        return sections.flatMapIndexed { i, s ->
+            val points = if (traced && i == 0) s.points.drop(1) else s.points
+            val cuts = mutableListOf(points.firstOrNull() ?: return@flatMapIndexed emptyList())
+            for (q in points.drop(1)) if (q.second - cuts.last().second >= MIN_GAIN_DC) cuts += q
             // What is left over belongs to the last piece.
-            if (cuts.size > 1) cuts[cuts.lastIndex] = s.points.last()
+            if (cuts.size > 1) cuts[cuts.lastIndex] = points.last()
             cuts.zipWithNext { a, b -> Step(a.second, b.second, (b.second - a.second) * perPercent * 3600 / (b.first - a.first).coerceAtLeast(1), a.first, b.first) }
         }.takeIf { it.size >= 4 && it.all { s -> s.kw <= 350 } }.orEmpty()
     }

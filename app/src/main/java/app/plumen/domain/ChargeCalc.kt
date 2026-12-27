@@ -123,6 +123,47 @@ object ChargeCalc {
         return c.copy(startTs = start, endTs = end, chargeEndTs = chargeEnd)
     }
 
+    /**
+     * The car's last reading before a charge whose first reading, at [at], already has a higher level [soc]:
+     * the charge began in between. Null when the car was driven since (mileage [odo]), when that is not known,
+     * or when the reading is too old.
+     */
+    fun arrived(log: List<SocPoint>, at: Long, soc: Double?, odo: Double?): SocPoint? = log.lastOrNull { it.ts < at }?.takeIf {
+        !it.charging && soc != null && it.soc < soc && at - it.ts <= PULL_BACK_SEC && it.odo != null && odo != null && abs(it.odo - odo) <= SocLog.ODO_TOLERANCE_KM
+    }
+
+    /** The readings of [c], with the one before when its level is where the charge starts, see [arrived]. */
+    fun readings(log: List<SocPoint>, c: Charge): List<SocPoint> {
+        val own = log.filter { it.ts in c.startTs..(c.endTs ?: Long.MAX_VALUE) }
+        val first = own.firstOrNull() ?: return own
+        val before = arrived(log, first.ts, first.soc, c.odometerKm)?.takeIf { c.socStart != null && abs(it.soc - c.socStart) < 0.1 }
+        return listOfNotNull(before) + own
+    }
+
+    /**
+     * When the running charge began, from its readings [points]: [Window.start], but [known] while the level
+     * has not risen since the first reading. Then the speed is not known yet, and it began somewhere in between.
+     */
+    fun startSoFar(points: List<SocPoint>, charging: Boolean, known: Long?): Long? {
+        val start = window(points).start
+        val waiting = charging && points.size > 1 && points[1].soc > points[0].soc && points.drop(1).all { it.soc <= points[1].soc }
+        return if (waiting) known ?: start else start ?: known
+    }
+
+    /**
+     * A finished charge [c] that only began with its first reading, at [firstAt], completed with the reading
+     * before; null when there is none, or when the wallbox measured it. [log] are the readings of the time.
+     */
+    fun completed(c: Charge, firstAt: Long, log: List<SocPoint>, factor: Double, usableKwh: Double?): Pair<Charge, List<SocPoint>>? {
+        if (c.kind != "charge" || c.source != LEVEL || c.meterKwh != null || c.endTs == null || c.provisional) return null
+        val before = arrived(log, firstAt, c.socStart, c.odometerKm) ?: return null
+        val points = listOf(before) + log.filter { it.ts in firstAt..c.endTs }
+        if (points.size < 2) return null
+        val kwh = batteryKwh(points, before.soc, c.socEnd, factor, usableKwh)?.takeIf { it > (c.kwh ?: 0.0) } ?: return null
+        val start = window(points).start ?: before.ts
+        return c.copy(startTs = min(c.startTs, start), socStart = before.soc, chargeStartTs = min(c.chargeStartTs ?: start, start), batteryKwh = kwh, kwh = kwh) to points
+    }
+
     // ---------------- energy ----------------
 
     private fun fresh(p: SocPoint): Double? = p.load?.takeIf { it.at == null || abs(it.at - p.ts) <= FRESH_SEC }?.residualWh
