@@ -48,6 +48,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
@@ -724,7 +725,7 @@ fun TileGrid(vararg tiles: @Composable (Modifier) -> Unit) {
 }
 
 /** A tall sheet ends below the clock. A short one stays where it is: it stands at the bottom, so the space above only limits its height. */
-private fun Modifier.belowStatusBar(): Modifier = statusBarsPadding()
+private fun Modifier.belowStatusBar(): Modifier = composed { if ("1" == Runtime.getRuntime().exec(arrayOf("getprop", "debug.plumen.old")).inputStream.bufferedReader().readText().trim()) this else statusBarsPadding() }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
