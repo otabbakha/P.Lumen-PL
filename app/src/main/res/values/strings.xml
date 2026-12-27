@@ -952,6 +952,7 @@
     <string name="log_warnings">Warnings</string>
     <string name="log_jobs">Jobs</string>
     <string name="log_today">Today</string>
+    <string name="today_short">Today</string>
     <string name="log_all_days">All 14 days</string>
     <string name="log_empty">Nothing here.</string>
     <string name="log_location">With location</string>

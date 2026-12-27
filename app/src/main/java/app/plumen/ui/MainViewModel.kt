@@ -215,7 +215,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     private val _refreshing = MutableStateFlow(false)
-    val refreshing = _refreshing.asStateFlow()
+    private val switch = CarSwitch(_refreshing)
+    /** A fetch is running, or the car changes and waits for one. */
+    val refreshing = kotlinx.coroutines.flow.combine(_refreshing, switch.running) { a, b -> a || b }.stateIn(viewModelScope, SharingStarted.Eagerly, false)
     private val _busy = MutableStateFlow<Command?>(null)
     val busy = _busy.asStateFlow()
     private val _message = MutableStateFlow<UiMessage?>(null)
@@ -439,9 +441,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun setDemo(on: Boolean) = viewModelScope.launch {
-        withContext(Dispatchers.IO) { if (on) repo.enterDemo() else repo.exitDemo() }
-        if (!on) update { it.afterDemo() }
-        updateRemoteInfo()
+        switch.run {
+            withContext(Dispatchers.IO) { if (on) repo.enterDemo() else repo.exitDemo() }
+            if (!on) update { it.afterDemo() }
+            updateRemoteInfo()
+        }
         if (!on) refresh()
     }
 
@@ -449,7 +453,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun selectVehicle(id: String) = viewModelScope.launch {
         if (_busy.value == null) _command.value = null // a failed command of the other car
-        withContext(Dispatchers.IO) { repo.selectVehicle(id) }
+        switch.run { withContext(Dispatchers.IO) { repo.selectVehicle(id) } }
         refresh()
     }
 
