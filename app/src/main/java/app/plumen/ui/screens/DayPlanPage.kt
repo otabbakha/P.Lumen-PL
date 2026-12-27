@@ -258,7 +258,7 @@ private fun DayNumbers(st: PeriodStats, trips: Int) {
     )
     Row(Modifier.fillMaxWidth().border(1.5.dp, line, RoundedCornerShape(16.dp)).padding(vertical = 10.dp)) {
         all.forEachIndexed { i, (value, unit) ->
-            Figure(value, unit, 20, Modifier.weight(1f).drawBehind { if (i > 0) drawLine(line, Offset.Zero, Offset(0f, size.height), 1.dp.toPx()) }.padding(horizontal = 4.dp))
+            Figure(value, unit, 20, Modifier.weight(1f).drawBehind { if (i > 0) drawLine(line, Offset.Zero, Offset(0f, size.height), 1.dp.toPx()) }.padding(horizontal = 8.dp))
         }
     }
 }

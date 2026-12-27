@@ -94,7 +94,8 @@ import app.plumen.ui.Sheet
 import app.plumen.ui.SheetCard
 import app.plumen.ui.SharedIn
 import app.plumen.ui.SheetLine
-import app.plumen.ui.StatTile
+import app.plumen.ui.Stat
+import app.plumen.ui.StatRow
 import app.plumen.ui.StepSlider
 import app.plumen.ui.Txt
 import app.plumen.ui.VectorMap
@@ -577,18 +578,15 @@ internal fun ResultPanel(pl: Planned, electric: Boolean, fahrenheit: Boolean, na
     val charging = !alone && plan.reachable && plan.stops.isNotEmpty()
     Card(modifier, padding = 12.dp) {
         Column(Modifier.verticalScroll(rememberScrollState())) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                StatTile(stringResource(R.string.route_distance), Fmt.km(if (alone || plan.reachable) plan.distanceKm else plan.road.km), modifier = Modifier.weight(1f))
-                if (electric) {
-                    StatTile(stringResource(if (charging) R.string.route_incl_charging else R.string.route_drive_time), Fmt.durationShort(((if (charging) plan.totalMin else plan.driveMin) * 60).toLong()), modifier = Modifier.weight(1f))
-                    StatTile(
-                        stringResource(R.string.route_on_arrival), if (arrives) Fmt.pct(plan.arriveSoc) else "–",
-                        modifier = Modifier.weight(1f), valueColor = if (plan.reachable && plan.arriveSoc >= pl.input.minArriveSoc) p.text else p.yellow,
-                    )
-                } else {
-                    StatTile(stringResource(R.string.route_drive_time), Fmt.durationShort((plan.driveMin * 60).toLong()), modifier = Modifier.weight(1f))
-                }
-            }
+            val distance = Stat(stringResource(R.string.route_distance), Fmt.km(if (alone || plan.reachable) plan.distanceKm else plan.road.km))
+            if (electric) StatRow(
+                distance,
+                Stat(stringResource(if (charging) R.string.route_incl_charging else R.string.route_drive_time), Fmt.durationShort(((if (charging) plan.totalMin else plan.driveMin) * 60).toLong())),
+                Stat(
+                    stringResource(R.string.route_on_arrival), if (arrives) Fmt.pct(plan.arriveSoc) else "–",
+                    if (plan.reachable && plan.arriveSoc >= pl.input.minArriveSoc) null else p.yellow,
+                ),
+            ) else StatRow(distance, Stat(stringResource(R.string.route_drive_time), Fmt.durationShort((plan.driveMin * 60).toLong())))
             if (electric) pl.cost?.let { CostTile(it, plan.stops.isNotEmpty()) }
             if (pl.conditions == Conditions.Missing) Txt(stringResource(R.string.route_air_missing), size = 12, color = p.dim, modifier = Modifier.padding(top = 8.dp, start = 4.dp))
             pl.conditionsLine?.let { l ->
@@ -644,35 +642,37 @@ internal fun ResultPanel(pl: Planned, electric: Boolean, fahrenheit: Boolean, na
 private fun CostTile(cost: RouteCost, stops: Boolean) {
     val p = P.c
     fun money(v: Double) = Fmt.money(v, cost.digits).replace(' ', '\u00a0')
-    Row(
-        Modifier.padding(top = 8.dp).fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(p.surface).padding(12.dp).height(androidx.compose.foundation.layout.IntrinsicSize.Min),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column {
-            Txt(stringResource(R.string.route_cost), size = 12, color = p.muted, maxLines = 1)
-            Spacer(Modifier.height(4.dp))
-            // The number stands out; "about" and the currency stay small, wherever the language puts them.
-            val text = stringResource(R.string.route_about, money(cost.total))
-            val number = Fmt.n(cost.total, cost.digits)
-            val at = text.indexOf(number)
-            androidx.compose.material3.Text(
-                androidx.compose.ui.text.buildAnnotatedString {
-                    append(text)
-                    if (at >= 0) addStyle(androidx.compose.ui.text.SpanStyle(color = p.text, fontSize = 20.sp, fontWeight = FontWeight.Medium), at, at + number.length)
-                },
-                color = p.muted, fontSize = 13.sp, maxLines = 1,
-            )
+    val total: @Composable () -> Unit = {
+        Txt(stringResource(R.string.route_cost), size = 12, color = p.muted, maxLines = 1)
+        Spacer(Modifier.height(4.dp))
+        // The number stands out; "about" and the currency stay small, wherever the language puts them.
+        val text = stringResource(R.string.route_about, money(cost.total))
+        val number = Fmt.n(cost.total, cost.digits)
+        val at = text.indexOf(number)
+        androidx.compose.material3.Text(
+            androidx.compose.ui.text.buildAnnotatedString {
+                append(text)
+                if (at >= 0) addStyle(androidx.compose.ui.text.SpanStyle(color = p.text, fontSize = 20.sp, fontWeight = FontWeight.Medium), at, at + number.length)
+            },
+            color = p.muted, fontSize = 13.sp, maxLines = 1,
+        )
+    }
+    val parts: @Composable () -> Unit = {
+        if (!stops) Txt(stringResource(R.string.route_cost_home), size = 13, color = p.muted)
+        else {
+            Txt(stringResource(R.string.route_cost_stops, money(cost.stops)), size = 13, color = p.muted)
+            if (cost.battery > 0) Txt(stringResource(R.string.route_cost_battery, money(cost.battery)), size = 13, color = p.muted)
         }
+    }
+    val tile = Modifier.padding(top = 8.dp).fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(p.surface).padding(12.dp)
+    // With a large font there is no room for two columns.
+    if (app.plumen.ui.largeFont) Column(tile) { total(); Spacer(Modifier.height(6.dp)); parts() }
+    else Row(tile.height(androidx.compose.foundation.layout.IntrinsicSize.Min), verticalAlignment = Alignment.CenterVertically) {
+        Column { total() }
         Spacer(Modifier.width(12.dp))
         Box(Modifier.width(1.dp).fillMaxHeight().background(p.border))
         Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f)) {
-            if (!stops) Txt(stringResource(R.string.route_cost_home), size = 13, color = p.muted)
-            else {
-                Txt(stringResource(R.string.route_cost_stops, money(cost.stops)), size = 13, color = p.muted)
-                if (cost.battery > 0) Txt(stringResource(R.string.route_cost_battery, money(cost.battery)), size = 13, color = p.muted)
-            }
-        }
+        Column(Modifier.weight(1f)) { parts() }
     }
 }
 
@@ -694,8 +694,8 @@ internal fun NavStops(app: String?, stops: List<String>, dest: String, next: Int
                 .clickable(role = Role.Button) { onOpen(i) }.padding(horizontal = 12.dp, vertical = 11.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Box(Modifier.size(26.dp).clip(CircleShape).border(1.5.dp, p.active, CircleShape), contentAlignment = Alignment.Center) {
-                if (i < stops.size) Txt("${i + 1}", size = 13, weight = FontWeight.SemiBold, color = p.active)
+            Box(Modifier.size(stopMark()).clip(CircleShape).border(1.5.dp, p.active, CircleShape), contentAlignment = Alignment.Center) {
+                if (i < stops.size) StopNumber(i + 1)
                 else Icon(Ic.pin, null, tint = p.active, modifier = Modifier.size(14.dp))
             }
             Spacer(Modifier.width(12.dp))
@@ -733,27 +733,39 @@ internal fun NavAskCard(app: String, onCancel: () -> Unit, onOpen: () -> Unit) {
     }
 }
 
+/** Without extra line height, so it stands in the middle of its circle. */
+@Composable
+private fun StopNumber(n: Int) = androidx.compose.material3.Text(n.toString(), color = P.c.active, fontSize = 13.sp, lineHeight = 13.sp, fontWeight = FontWeight.SemiBold)
+
+/** The circle around the number of a stop; it grows with a large font, so the number stays whole. */
+@Composable
+private fun stopMark() = with(androidx.compose.ui.platform.LocalDensity.current) { maxOf(26.dp, 13.sp.toDp() * 1.8f) }
+
 @Composable
 private fun StopRow(i: Int, st: app.plumen.route.Stop, onClick: () -> Unit) {
     val p = P.c
     val c = st.at.charger
+    val large = app.plumen.ui.largeFont
+    val lines = if (large) 2 else 1
+    val preferred: @Composable () -> Unit = {
+        Icon(Ic.star, null, tint = p.active, modifier = Modifier.size(13.dp))
+        Spacer(Modifier.width(3.dp))
+        Txt(stringResource(R.string.route_preferred), size = 12, color = p.active, maxLines = 1)
+    }
     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(onClick = onClick).padding(vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(26.dp).clip(CircleShape).border(1.5.dp, p.active, CircleShape), contentAlignment = Alignment.Center) {
-            Txt("${i + 1}", size = 13, weight = FontWeight.SemiBold, color = p.active)
+        Box(Modifier.size(stopMark()).clip(CircleShape).border(1.5.dp, p.active, CircleShape), contentAlignment = Alignment.Center) {
+            StopNumber(i + 1)
         }
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Txt(c.label(), size = 15, maxLines = 1, modifier = Modifier.weight(1f, fill = false))
-                if (c.preferred) {
-                    Spacer(Modifier.width(6.dp))
-                    Icon(Ic.star, null, tint = p.active, modifier = Modifier.size(13.dp))
-                    Spacer(Modifier.width(3.dp))
-                    Txt(stringResource(R.string.route_preferred), size = 12, color = p.active, maxLines = 1)
-                }
+                Txt(c.label(), size = 15, maxLines = lines, modifier = Modifier.weight(1f, fill = false))
+                if (c.preferred && !large) { Spacer(Modifier.width(6.dp)); preferred() }
             }
-            Txt(listOf(c.maxKw?.let { Fmt.n(it) + " kW" } ?: stringResource(R.string.route_kw_unknown), "${Fmt.pct(st.arriveSoc)} → ${Fmt.pct(st.departSoc)}").joinToString(" · "), size = 12, color = p.muted, maxLines = 1)
-            Txt(Fmt.duration(st.chargeMin * 60L) + " · " + stringResource(R.string.route_about, Fmt.money(st.cost)), size = 12, color = p.dim, maxLines = 1)
+            // With a large font the name needs the whole line.
+            if (c.preferred && large) Row(verticalAlignment = Alignment.CenterVertically) { preferred() }
+            Txt(listOf(c.maxKw?.let { Fmt.n(it) + " kW" } ?: stringResource(R.string.route_kw_unknown), "${Fmt.pct(st.arriveSoc)} → ${Fmt.pct(st.departSoc)}").joinToString(" · "), size = 12, color = p.muted, maxLines = lines)
+            Txt(Fmt.duration(st.chargeMin * 60L) + " · " + stringResource(R.string.route_about, Fmt.money(st.cost)), size = 12, color = p.dim, maxLines = lines)
             if (st.more) Txt(stringResource(R.string.route_stop_more), size = 12, color = p.muted)
         }
         Icon(Ic.chevron, null, tint = p.dim, modifier = Modifier.size(18.dp))

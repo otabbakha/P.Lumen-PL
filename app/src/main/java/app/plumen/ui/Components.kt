@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -71,6 +72,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -189,6 +191,20 @@ fun FitTxt(text: String, size: Int, color: Color = P.c.text, weight: FontWeight 
             } ?: 6
         }
         Txt(text, size = fits, color = color, weight = weight, maxLines = 1)
+    }
+}
+
+/**
+ * Draws one line smaller when it has no room, down to 60 %; only then it is cut. Unlike [FitTxt] it also works
+ * in rows that ask their children for the height (IntrinsicSize).
+ */
+fun Modifier.shrinkToFit(): Modifier = layout { line, room ->
+    val wide = line.measure(androidx.compose.ui.unit.Constraints(maxWidth = if (room.hasBoundedWidth) (room.maxWidth / 0.6f).toInt() else androidx.compose.ui.unit.Constraints.Infinity))
+    val k = if (room.hasBoundedWidth && wide.width > room.maxWidth) room.maxWidth / wide.width.toFloat() else 1f
+    // The line keeps its height, so tiles beside each other stay lined up.
+    layout((wide.width * k).toInt(), wide.height) {
+        if (k == 1f) wide.place(0, 0)
+        else wide.placeWithLayer(0, 0) { scaleX = k; scaleY = k; transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0.75f) }
     }
 }
 
@@ -666,11 +682,31 @@ fun StatTile(label: String, value: String, sub: String? = null, modifier: Modifi
             .background(p.surface)
             .padding(12.dp),
     ) {
-        Txt(label, size = 12, color = p.muted, maxLines = 1)
+        Txt(label, size = 12, color = p.muted, maxLines = 1, modifier = Modifier.shrinkToFit())
         Spacer(Modifier.height(4.dp))
-        Txt(value, size = 20, weight = FontWeight.Medium, maxLines = 1, color = valueColor)
+        Txt(value, size = 20, weight = FontWeight.Medium, maxLines = 1, color = valueColor, modifier = Modifier.shrinkToFit())
         // The sub-line always takes its space, so all tiles share one height.
-        Txt(sub ?: " ", size = 12, color = subColor, maxLines = 1)
+        Txt(sub ?: " ", size = 12, color = subColor, maxLines = 1, modifier = Modifier.shrinkToFit())
+    }
+}
+
+/** One number with its name, for [StatRow]. */
+class Stat(val label: String, val value: String, val color: Color? = null)
+
+/** Up to three numbers beside each other. With a large font there is no room for that: then one below the other, the name on the left. */
+@Composable
+fun StatRow(vararg stats: Stat, modifier: Modifier = Modifier) {
+    val p = P.c
+    if (largeFont) Column(modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(p.surface).padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        stats.forEach {
+            Row {
+                Txt(it.label, size = 12, color = p.muted, modifier = Modifier.weight(1f).alignByBaseline())
+                Spacer(Modifier.width(10.dp))
+                Txt(it.value, size = 20, weight = FontWeight.Medium, maxLines = 1, color = it.color ?: p.text, modifier = Modifier.alignByBaseline())
+            }
+        }
+    } else Row(modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        stats.forEach { StatTile(it.label, it.value, modifier = Modifier.weight(1f).fillMaxHeight(), valueColor = it.color ?: p.text) }
     }
 }
 
@@ -687,6 +723,9 @@ fun TileGrid(vararg tiles: @Composable (Modifier) -> Unit) {
     }
 }
 
+/** A tall sheet ends below the clock. A short one stays where it is: it stands at the bottom, so the space above only limits its height. */
+private fun Modifier.belowStatusBar(): Modifier = statusBarsPadding()
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun Sheet(title: String, onDismiss: () -> Unit, scroll: androidx.compose.foundation.ScrollState = rememberScrollState(), action: (@Composable () -> Unit)? = null, icon: ImageVector? = null,
@@ -702,7 +741,7 @@ fun Sheet(title: String, onDismiss: () -> Unit, scroll: androidx.compose.foundat
         // Going back hides the sheet without asking first; then it comes up again.
         onDismissRequest = { if (may()) onDismiss() else scope.launch { state.show() } }, sheetState = state, containerColor = p.card, contentColor = p.text,
         // Own handle: grows with the drag down (wider, thicker, silver to gold) and shrinks back up again.
-        dragHandle = { SheetHandle(state) },
+        dragHandle = { SheetHandle(state) }, modifier = Modifier.belowStatusBar(),
     ) {
         Column(
             Modifier
@@ -737,7 +776,7 @@ fun TallSheet(onDismiss: () -> Unit, content: @Composable (close: () -> Unit) ->
     val p = P.c
     val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = androidx.compose.runtime.rememberCoroutineScope()
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = state, containerColor = p.card, contentColor = p.text, dragHandle = { SheetHandle(state) }) {
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = state, containerColor = p.card, contentColor = p.text, dragHandle = { SheetHandle(state) }, modifier = Modifier.belowStatusBar()) {
         Box(Modifier.fillMaxWidth().fillMaxHeight(0.94f)) {
             content { scope.launch { state.hide() }.invokeOnCompletion { if (!state.isVisible) onDismiss() } }
         }

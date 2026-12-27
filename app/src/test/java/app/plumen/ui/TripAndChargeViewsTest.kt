@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
@@ -20,9 +21,12 @@ import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.node.RootForTest
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getAllSemanticsNodes
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
 import app.plumen.data.ThemeMode
 import app.plumen.db.Charge
@@ -32,6 +36,7 @@ import app.plumen.domain.Stats
 import app.plumen.ui.screens.ChargeBar
 import app.plumen.ui.screens.TripLine
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -74,9 +79,24 @@ class TripAndChargeViewsTest {
         }
     }
 
-    private fun picked(): List<Int> {
+    /** Three numbers beside each other, one below the other with a large font: every text is drawn whole. */
+    @Test fun numbersShowTheirWholeText() {
+        for (scale in listOf(1f, 1.5f)) {
+            RuntimeEnvironment.setFontScale(scale)
+            show { Column(Modifier.width(320.dp)) { StatRow(Stat("Distância", "1 402 km"), Stat("incl. carregamento", "12 h 01"), Stat("À chegada", "16 %")) } }
+            val lines = nodes().flatMap { n -> mutableListOf<TextLayoutResult>().also { n.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action?.invoke(it) } }.filter { it.layoutInput.text.text.isNotBlank() }
+            assertEquals(6, lines.size)
+            lines.forEach { l -> assertFalse("$scale ${l.layoutInput.text.text}", (0 until l.lineCount).any { l.isLineEllipsized(it) }) }
+        }
+    }
+
+    private fun nodes(): List<SemanticsNode> {
         fun all(v: View): List<View> = listOf(v) + ((v as? ViewGroup)?.let { g -> (0 until g.childCount).flatMap { all(g.getChildAt(it)) } } ?: emptyList())
-        val pieces = all(activity.window.decorView).filterIsInstance<RootForTest>().flatMap { it.semanticsOwner.getAllSemanticsNodes(mergingEnabled = false) }.filter { it.config.getOrNull(SemanticsProperties.Selected) != null }
+        return all(activity.window.decorView).filterIsInstance<RootForTest>().flatMap { it.semanticsOwner.getAllSemanticsNodes(mergingEnabled = false) }
+    }
+
+    private fun picked(): List<Int> {
+        val pieces = nodes().filter { it.config.getOrNull(SemanticsProperties.Selected) != null }
         assertEquals(6, pieces.size)
         return pieces.indices.filter { pieces[it].config[SemanticsProperties.Selected] }
     }
