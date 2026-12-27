@@ -747,10 +747,13 @@ class Repository(
 
     private suspend fun followStops(s: VehicleStatus, now: Long) {
         val plan = withContext(Dispatchers.IO) { app.plumen.ui.screens.RouteStore(ctx).load(vehicleId, now) }?.planned ?: return
-        if (plan.plan.stops.isEmpty()) return
-        val charges = db.charges().since(vehicleId, plan.at)
+        // Also one that ran while the route was planned.
+        val charges = db.charges().since(vehicleId, plan.at - 2 * 86400)
         val driven = app.plumen.car.AutoRoute.driven(plan, s.latitude, s.longitude).takeIf { (s.positionAt ?: 0) > plan.at }
-        changeStops(plan.at) { it.follow(plan.places(), charges, s.odometerKm, driven) }
+        changeStops(plan.at) {
+            it.follow(plan.places(), charges, s.odometerKm, driven)
+                .charged(plan.places(), charges, plan.input.startSoc, plan.input.startOdo) { lat, lon -> app.plumen.car.AutoRoute.driven(plan, lat, lon) }
+        }
     }
 
     /** Whether this car can be believed about its cable; null before the first reading. */

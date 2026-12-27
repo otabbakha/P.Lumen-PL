@@ -1,11 +1,13 @@
 package app.plumen.car
 
 import app.plumen.domain.StopsDone
+import app.plumen.domain.VehicleStatus
 import app.plumen.ui.screens.Planned
 import app.plumen.ui.screens.Stations
+import app.plumen.ui.screens.arrivals
 
-/** A charging stop on the way, levels in %. */
-internal data class AutoStop(val name: String, val lat: Double, val lon: Double, val km: Double, val arriveSoc: Double?, val departSoc: Double, val chargeMin: Int)
+/** A charging stop on the way, levels in %. [about]: the one on arrival follows the drive. */
+internal data class AutoStop(val name: String, val lat: Double, val lon: Double, val km: Double, val arriveSoc: Double?, val departSoc: Double, val chargeMin: Int, val about: Boolean = false)
 
 /**
  * The planned route as the car shows it. [target] is the stop the car is heading for, or their number
@@ -18,8 +20,10 @@ internal data class AutoRoute(
     val target: Int, val drivenKm: Double?,
     /** Stops that are behind the car, see [StopsDone]. */
     val done: Set<Int> = emptySet(),
-    /** Nobody knows with how much the car left the last stop: no level at the next one. */
+    /** Nobody knows the level at the next place. */
     val unknown: Boolean = false,
+    /** [arriveSoc] follows the drive. */
+    val about: Boolean = false,
 ) {
     /** Level on arrival at the next stop, or at the destination after the last one. */
     val nextSoc: Double? get() = if (target < stops.size) stops[target].arriveSoc else arriveSoc
@@ -38,20 +42,21 @@ internal data class AutoRoute(
          * Null when the car has arrived. While driving many cars only report where they were parked last. That is
          * enough here: a car that charged at a stop is on the way to the next one.
          */
-        fun of(p: Planned, lat: Double?, lon: Double?, behind: StopsDone? = null): AutoRoute? {
+        fun of(p: Planned, lat: Double?, lon: Double?, behind: StopsDone? = null, s: VehicleStatus? = null): AutoRoute? {
             val road = p.plan.road
             val driven = driven(p, lat, lon)
             val done = behind?.takeIf { it.at == p.at } ?: StopsDone(p.at)
             val open = done.firstOpen(p.plan.stops.size)
             if (driven != null && road.km > 2 * AT_STOP_KM && driven >= road.km - AT_STOP_KM) return null
-            val stops = p.plan.stops.mapIndexed { i, it -> AutoStop(it.at.charger.name, it.at.charger.lat, it.at.charger.lon, it.at.alongKm, p.arriveSoc(i, done), it.departSoc, it.chargeMin) }
+            val arrive = p.arrivals(done, s)
+            val stops = p.plan.stops.mapIndexed { i, it -> AutoStop(it.at.charger.name, it.at.charger.lat, it.at.charger.lon, it.at.alongKm, arrive[i].soc, it.departSoc, it.chargeMin, arrive[i].about) }
             val passed = driven?.let { d -> stops.count { it.km <= d + AT_STOP_KM } } ?: 0
             val complete = p.plan.reachable && p.stations != Stations.LOADING && p.stations != Stations.FAILED
             // The one opened last in the navigation app is on the way as well.
             var target = maxOf(passed, done.next(p.next, stops.size) - 1, open).coerceAtMost(stops.size)
             while (target in done.done) target++
-            return AutoRoute(stops, p.dest.name, p.dest.lat, p.dest.lon, p.plan.distanceKm, p.arriveSoc(stops.size, done)?.takeIf { complete && it >= 0 },
-                target, driven, done.done, done.unknown)
+            return AutoRoute(stops, p.dest.name, p.dest.lat, p.dest.lon, p.plan.distanceKm, arrive.last().soc?.takeIf { complete && it >= 0 },
+                target, driven, done.done, arrive[open].unknown, arrive.last().about)
         }
     }
 }

@@ -28,7 +28,7 @@ class StopsDoneTest {
 
     @Test fun `left early is told by how much`() = assertEquals(18.0, none.after(charge(10.0, soc = 62.0)).short, 0.0)
 
-    @Test fun `left with more than planned does not promise more`() = assertEquals(0.0, none.after(charge(10.0, soc = 88.0)).short, 0.0)
+    @Test fun `left with more than planned is told as well`() = assertEquals(-8.0, none.after(charge(10.0, soc = 88.0)).short, 0.0)
 
     @Test fun `a later stop takes the ones before it along`() = assertEquals(setOf(0, 1), none.after(charge(11.0)).done)
 

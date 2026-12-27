@@ -170,6 +170,8 @@ fun MapScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.flow
     LaunchedEffect(Unit) { vm.repo.stopsDone() }
     /** What is done of the shown route. */
     fun doneOf(route: Planned) = behind?.takeIf { it.at == route.at } ?: StopsDone(route.at)
+    /** The levels on arrival, with how the drive went so far. */
+    fun arriveOf(route: Planned) = route.arrivals(doneOf(route), s)
     LaunchedEffect(Unit) {
         val saved = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { routeStore.load(settings.selectedVehicleId, System.currentTimeMillis() / 1000) }
         if (planned == null && saved != null) planned = saved.planned
@@ -411,7 +413,7 @@ fun MapScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.flow
                         }
                     }
                 } else if (pl != null) {
-                    ResultPanel(pl, electric, settings.fahrenheit, navName, Modifier.heightIn(max = maxPanel), onStop = { stopOpen = it }, done = doneOf(pl), play = active && !navStops && stopOpen == null, onGone = { seen(pl, it) }, onRetry = { planned = pl.copy(stations = Stations.LOADING) }) {
+                    ResultPanel(pl, electric, settings.fahrenheit, navName, Modifier.heightIn(max = maxPanel), onStop = { stopOpen = it }, done = doneOf(pl), arrive = arriveOf(pl), play = active && !navStops && stopOpen == null, onGone = { seen(pl, it) }, onRetry = { planned = pl.copy(stations = Stations.LOADING) }) {
                         when {
                             doneOf(pl).firstOpen(pl.plan.stops.size) == pl.plan.stops.size -> navigate(pl.dest.lat, pl.dest.lon, pl.dest.name)
                             navName == null -> navStops = true
@@ -491,7 +493,7 @@ fun MapScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.flow
     }
     if (pl != null && idx != null && idx < pl.plan.stops.size) {
         StopSheet(
-            pl, idx, onDismiss = { stopOpen = null }, done = idx in doneOf(pl).done, arriveSoc = pl.arriveSoc(idx, doneOf(pl)),
+            pl, idx, onDismiss = { stopOpen = null }, done = idx in doneOf(pl).done, arrive = arriveOf(pl)[idx],
             onDone = { yes -> stopOpen = null; scope.launch { vm.repo.changeStops(pl.at) { if (yes) it.with(idx) else it.without(idx) } } },
         ) { pick ->
             stopOpen = null
@@ -572,13 +574,13 @@ private enum class MapList { CHARGERS, PLACES }
 
 /** Route summary: three tiles, the costs, the charging stops, button to the navigation app, note. */
 @Composable
-internal fun ResultPanel(pl: Planned, electric: Boolean, fahrenheit: Boolean, navApp: String?, modifier: Modifier, onStop: (Int) -> Unit, onRetry: () -> Unit, done: StopsDone = StopsDone(pl.at), play: Boolean = true, onGone: (Set<Int>) -> Unit = {}, onNavigate: () -> Unit) {
+internal fun ResultPanel(pl: Planned, electric: Boolean, fahrenheit: Boolean, navApp: String?, modifier: Modifier, onStop: (Int) -> Unit, onRetry: () -> Unit, done: StopsDone = StopsDone(pl.at), arrive: List<Arrival> = pl.arrivals(done, null), play: Boolean = true, onGone: (Set<Int>) -> Unit = {}, onNavigate: () -> Unit) {
     val p = P.c
     val plan = pl.plan
     // Without stations the plan is the way alone: no charging time in it, and the level at the destination without a stop.
     val alone = pl.stations == Stations.LOADING || pl.stations == Stations.FAILED
-    val arrives = if (alone) plan.arriveSoc >= 0 else plan.reachable
-    val soc = pl.arriveSoc(plan.stops.size, done)
+    val end = arrive.last()
+    val arrives = if (alone) (end.soc ?: -1.0) >= 0 else plan.reachable
     // Only a plan that arrives knows how long all of its charging takes.
     val charging = !alone && plan.reachable && plan.stops.isNotEmpty()
     Card(modifier, padding = 12.dp) {
@@ -588,8 +590,8 @@ internal fun ResultPanel(pl: Planned, electric: Boolean, fahrenheit: Boolean, na
                 distance,
                 Stat(stringResource(if (charging) R.string.route_incl_charging else R.string.route_drive_time), Fmt.durationShort(((if (charging) plan.totalMin else plan.driveMin) * 60).toLong())),
                 Stat(
-                    stringResource(R.string.route_on_arrival), Fmt.pct(soc?.takeIf { arrives }),
-                    if (plan.reachable && (done.unknown && soc == null || soc != null && soc >= pl.input.minArriveSoc)) null else p.yellow,
+                    stringResource(R.string.route_on_arrival), end.text(arrives),
+                    if (plan.reachable && !end.low) null else p.yellow,
                 ),
             ) else StatRow(distance, Stat(stringResource(R.string.route_drive_time), Fmt.durationShort((plan.driveMin * 60).toLong())))
             if (electric) pl.cost?.let { CostTile(it, plan.stops.isNotEmpty()) }
@@ -612,7 +614,7 @@ internal fun ResultPanel(pl: Planned, electric: Boolean, fahrenheit: Boolean, na
                         Txt(stringResource(R.string.route_own_first, Fmt.km(km)), size = 13, color = p.muted)
                     }
                 }
-                StopList(pl, done, play, onGone, onStop)
+                StopList(pl, done, arrive, play, onGone, onStop)
                 if (pl.stations == Stations.LOADING) Row(Modifier.padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
                     DotSpinner(20.dp, p.gold)
                     Spacer(Modifier.width(12.dp))
@@ -748,8 +750,11 @@ internal fun StopNumber(n: Int) = androidx.compose.material3.Text(n.toString(), 
 @Composable
 internal fun stopMark() = with(androidx.compose.ui.platform.LocalDensity.current) { maxOf(26.dp, 13.sp.toDp() * 1.8f) }
 
+/** [shown]: false for a level that says nothing, like the one at a destination out of reach. */
+private fun Arrival.text(shown: Boolean = true) = Fmt.approx(about && shown && soc != null, Fmt.pct(soc?.takeIf { shown }))
+
 @Composable
-internal fun StopRow(i: Int, st: app.plumen.route.Stop, arriveSoc: Double?, low: Boolean, onClick: () -> Unit) {
+internal fun StopRow(i: Int, st: app.plumen.route.Stop, arrive: Arrival, onClick: () -> Unit) {
     val p = P.c
     val c = st.at.charger
     val large = app.plumen.ui.largeFont
@@ -771,7 +776,7 @@ internal fun StopRow(i: Int, st: app.plumen.route.Stop, arriveSoc: Double?, low:
             }
             // With a large font the name needs the whole line.
             if (c.preferred && large) Row(verticalAlignment = Alignment.CenterVertically) { preferred() }
-            Txt(listOf(c.maxKw?.let { Fmt.n(it) + " kW" } ?: stringResource(R.string.route_kw_unknown), "${Fmt.pct(arriveSoc)} → ${Fmt.pct(st.departSoc)}").joinToString(" · "), size = 12, color = if (low) p.yellow else p.muted, maxLines = lines)
+            Txt(listOf(c.maxKw?.let { Fmt.n(it) + " kW" } ?: stringResource(R.string.route_kw_unknown), "${arrive.text()} → ${Fmt.pct(st.departSoc)}").joinToString(" · "), size = 12, color = if (arrive.low) p.yellow else p.muted, maxLines = lines)
             Txt(Fmt.duration(st.chargeMin * 60L) + " · " + stringResource(R.string.route_about, Fmt.money(st.cost)), size = 12, color = p.dim, maxLines = lines)
             if (st.more) Txt(stringResource(R.string.route_stop_more), size = 12, color = p.muted)
         }
@@ -899,6 +904,7 @@ private fun planInput(vm: MainViewModel, settings: app.plumen.data.AppSettings, 
     startSoc = s?.soc ?: 50.0, minArriveSoc = minArrive, maxChargeSoc = maxCharge,
     capacityKwh = own?.packKwh ?: vm.repo.capacityKwh ?: 50.0, consumption = own?.per100 ?: DEFAULT_CONSUMPTION,
     dcPrice = settings.dcPrice, preferred = settings.preferredNetworks, homePrice = app.plumen.domain.Pricing.typical(settings),
+    startOdo = s?.odometerKm?.takeIf { s.soc != null },
 )
 
 /** Name shown for a saved place: Home and Work from the app texts, own places as typed. */
@@ -1007,12 +1013,12 @@ private suspend fun stationsAlong(pl: Planned, files: app.plumen.car.ChargerFile
 
 /** One stop: the chosen station and the alternatives; another choice plans the rest again. */
 @Composable
-private fun StopSheet(pl: Planned, index: Int, onDismiss: () -> Unit, done: Boolean, arriveSoc: Double?, onDone: (Boolean) -> Unit, onPick: (Candidate) -> Unit) {
+private fun StopSheet(pl: Planned, index: Int, onDismiss: () -> Unit, done: Boolean, arrive: Arrival, onDone: (Boolean) -> Unit, onPick: (Candidate) -> Unit) {
     val p = P.c
     val st = pl.plan.stops[index]
     Sheet(stringResource(R.string.route_stop_title, index + 1), onDismiss) {
         Txt(
-            st.at.charger.label() + " · " + Fmt.pct(arriveSoc) + " → " + Fmt.pct(st.departSoc) + " · " + Fmt.duration(st.chargeMin * 60L) +
+            st.at.charger.label() + " · " + arrive.text() + " → " + Fmt.pct(st.departSoc) + " · " + Fmt.duration(st.chargeMin * 60L) +
                 " · " + stringResource(R.string.route_about, Fmt.money(st.cost)),
             size = 14, color = p.muted, modifier = Modifier.padding(horizontal = 4.dp),
         )
