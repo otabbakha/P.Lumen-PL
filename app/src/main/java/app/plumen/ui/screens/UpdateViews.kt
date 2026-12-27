@@ -71,13 +71,15 @@ internal fun UpdateCard(r: AppRelease, progress: Float?, onInstall: () -> Unit) 
     val p = P.c
     val notes = remember(r.notes) { ReleaseNotes.parse(r.notes) }
     var all by rememberSaveable(r.version) { mutableStateOf(false) }
+    val large = app.plumen.ui.largeFont
     Card(Modifier.border(1.5.dp, p.gold, RoundedCornerShape(18.dp)), padding = 16.dp) {
         Txt(stringResource(R.string.update_available).uppercase(), size = 11, color = p.gold, weight = FontWeight.SemiBold, letter = 1f)
         Spacer(Modifier.height(6.dp))
         Row(verticalAlignment = Alignment.Bottom) {
             Txt(stringResource(R.string.version_n, r.version), size = 20, weight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-            Txt(sizeAndDate(r), size = 13, color = p.muted)
+            if (!large) Txt(sizeAndDate(r), size = 13, color = p.muted)
         }
+        if (large) Txt(sizeAndDate(r), size = 13, color = p.muted)
         if (r.prerelease) Txt(stringResource(R.string.beta), size = 12, color = p.gold)
         val top = remember(notes) { ReleaseNotes.highlights(notes) }
         if (top.isNotEmpty()) {
