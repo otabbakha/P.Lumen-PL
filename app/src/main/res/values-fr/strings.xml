@@ -740,6 +740,12 @@
     <string name="route_own_first">Vos réseaux pendant les premiers %1$s, puis d\'autres</string>
     <string name="route_stop_more">Chargez un peu plus ici, cela vous évite un arrêt ailleurs.</string>
     <string name="route_charge_more_sub" formatted="false">Au dernier arrêt de vos réseaux jusqu\'à 90 %, si cela évite un arrêt.</string>
+    <string name="route_show_all">Afficher tous les arrêts</string>
+    <string name="route_show_next">Afficher seulement le prochain</string>
+    <string name="route_done">Terminé</string>
+    <string name="route_done_mark">Marquer comme terminé</string>
+    <string name="route_done_undo">Finalement pas terminé</string>
+    <string name="route_all_done">Toutes les recharges sont faites</string>
     <string name="route_no_stop">Aucun arrêt recharge nécessaire.</string>
     <string name="route_unreachable">Aucune borne rapide à portée sur une partie du trajet. Baissez la réserve ou rechargez davantage.</string>
     <string name="route_failed">Impossible de planifier l\'itinéraire. Vérifiez la connexion et réessayez.</string>

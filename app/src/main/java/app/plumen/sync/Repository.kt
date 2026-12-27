@@ -38,6 +38,7 @@ import app.plumen.domain.NotFound
 import app.plumen.domain.RawKind
 import app.plumen.domain.RawStore
 import app.plumen.domain.Stats
+import app.plumen.domain.StopsDone
 import app.plumen.domain.StatusParser
 import app.plumen.domain.BatteryHealth
 import app.plumen.domain.BatterySizes
@@ -626,6 +627,7 @@ class Repository(
             runCatching { updateLevelUse() }
             if (prev?.inUse == true && !new.inUse) putKv("park_at:$vehicleId", now.toString())
             if (!statusOnly) runCatching { rightsIfStale() }
+            runCatching { followStops(new, now) }
             Live.after(ctx, this, before, new, now)
             if (statusOnly) { logDone(null); return@withLock new }
             if (force || now - (kv("maint_at:$vehicleId")?.toLongOrNull() ?: 0) > 6 * 3600) part(LogText.MAINTENANCE) { refreshMaintenance(now) }
@@ -657,6 +659,30 @@ class Repository(
             AppLog.add(if ((e as? app.plumen.api.ApiException)?.code == 429) LogEvent.LIMITED else LogEvent.FETCH_FAILED, AppLog.reason(e))
             null
         }
+    }
+
+    // ---------------- charging stops of the planned route ----------------
+
+    private val stopsLock = Mutex()
+    private val _stopsDone = MutableStateFlow<StopsDone?>(null)
+    /** The charging stops behind the user; null until [stopsDone] has read it, or without any. */
+    val stopsDoneNow: StateFlow<StopsDone?> = _stopsDone
+
+    suspend fun stopsDone(): StopsDone? = _stopsDone.value ?: kv(StopsDone.KEY)?.let { decode(StopsDone.serializer(), it) }?.also { _stopsDone.compareAndSet(null, it) }
+
+    /** Changes what is done of the route planned [at]. */
+    suspend fun changeStops(at: Long, change: (StopsDone) -> StopsDone) = stopsLock.withLock {
+        val old = stopsDone()?.takeIf { it.at == at } ?: StopsDone(at)
+        val next = change(old)
+        if (next != old) { _stopsDone.value = next; putKv(StopsDone.KEY, AppJson.encodeToString(StopsDone.serializer(), next)) }
+    }
+
+    private suspend fun followStops(s: VehicleStatus, now: Long) {
+        val plan = withContext(Dispatchers.IO) { app.plumen.ui.screens.RouteStore(ctx).load(vehicleId, now) }?.planned ?: return
+        if (plan.plan.stops.isEmpty()) return
+        val charges = db.charges().since(vehicleId, plan.at)
+        val driven = app.plumen.car.AutoRoute.driven(plan, s.latitude, s.longitude).takeIf { (s.positionAt ?: 0) > plan.at }
+        changeStops(plan.at) { it.follow(plan.places(), charges, s.odometerKm, driven) }
     }
 
     /** Whether this car can be believed about its cable; null before the first reading. */

@@ -64,6 +64,7 @@ import app.plumen.car.Chargers
 import app.plumen.car.NavApps
 import app.plumen.car.SavedChargers
 import app.plumen.core.AppJson
+import app.plumen.domain.StopsDone
 import app.plumen.domain.MyPlace
 import app.plumen.domain.PlaceKind
 import app.plumen.domain.Powertrain
@@ -165,6 +166,10 @@ fun MapScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.flow
     var savedRead by remember { mutableStateOf(false) }
     var navStops by rememberSaveable { mutableStateOf(false) }
     var navAsk by remember { mutableStateOf(false) }
+    val behind by vm.repo.stopsDoneNow.collectAsStateWithLifecycle()
+    LaunchedEffect(Unit) { vm.repo.stopsDone() }
+    /** What is done of the shown route. */
+    fun doneOf(route: Planned) = behind?.takeIf { it.at == route.at } ?: StopsDone(route.at)
     LaunchedEffect(Unit) {
         val saved = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { routeStore.load(settings.selectedVehicleId, System.currentTimeMillis() / 1000) }
         if (planned == null && saved != null) planned = saved.planned
@@ -268,9 +273,10 @@ fun MapScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.flow
     var showTip by remember { mutableStateOf(!tipPrefs.getBoolean("tip_drop_pin", false)) }
 
     val navName = remember(settings.navApp, active) { NavApps.label(ctx, settings.navApp) }
+    fun seen(route: Planned, gone: Set<Int>) { scope.launch { vm.repo.changeStops(route.at) { it.copy(seen = it.seen + gone) } } }
     /** Hands over all stops at once; false when the app takes one at a time or did not open. */
     fun openAll(route: Planned): Boolean {
-        val link = NavApps.routeLink(settings.navApp, route.plan.stops.map { it.at.charger.lat to it.at.charger.lon }, route.dest.lat to route.dest.lon) ?: return false
+        val link = NavApps.routeLink(settings.navApp, route.plan.stops.filterIndexed { i, _ -> i !in doneOf(route).done }.map { it.at.charger.lat to it.at.charger.lon }, route.dest.lat to route.dest.lon) ?: return false
         return NavApps.openRoute(ctx, settings.navApp, link)
     }
     val navigate: (Double, Double, String) -> Unit = { la, lo, name -> openNav(ctx, la, lo, name, settings.navApp) }
@@ -303,6 +309,7 @@ fun MapScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.flow
             car = if (lat != null && lon != null) MapPoint(lat, lon) else null,
             chargers = if (planned == null) nearby.orEmpty() else emptyList(),
             planned = planned,
+            done = planned?.let { doneOf(it).done }.orEmpty(),
             picked = picked,
             onCharger = { c -> if (picked == c) navigate(c.lat, c.lon, c.name.ifEmpty { unnamed }) else picked = c },
             onTap = { picked = null; open = null },
@@ -404,9 +411,9 @@ fun MapScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.flow
                         }
                     }
                 } else if (pl != null) {
-                    ResultPanel(pl, electric, settings.fahrenheit, navName, Modifier.heightIn(max = maxPanel), onStop = { stopOpen = it }, onRetry = { planned = pl.copy(stations = Stations.LOADING) }) {
+                    ResultPanel(pl, electric, settings.fahrenheit, navName, Modifier.heightIn(max = maxPanel), onStop = { stopOpen = it }, done = doneOf(pl), play = active && !navStops && stopOpen == null, onGone = { seen(pl, it) }, onRetry = { planned = pl.copy(stations = Stations.LOADING) }) {
                         when {
-                            pl.plan.stops.isEmpty() -> navigate(pl.dest.lat, pl.dest.lon, pl.dest.name)
+                            doneOf(pl).firstOpen(pl.plan.stops.size) == pl.plan.stops.size -> navigate(pl.dest.lat, pl.dest.lon, pl.dest.name)
                             navName == null -> navStops = true
                             NavApps.takes(settings.navApp) == NavApps.Takes.ALL_ASK -> navAsk = true
                             else -> navStops = !openAll(pl)
@@ -474,20 +481,25 @@ fun MapScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.flow
     }
     if (pl != null && navStops && pl.plan.stops.isNotEmpty()) {
         Sheet(navName?.let { stringResource(R.string.route_open_in, it) } ?: stringResource(R.string.route_open_nav), { navStops = false }) {
-            NavStops(navName, pl.plan.stops.map { it.at.charger.label() }, pl.dest.name, pl.next, onClose = { navStops = false }) { i ->
+            NavStops(navName, pl.plan.stops.map { it.at.charger.label() }, pl.dest.name, doneOf(pl).next(pl.next, pl.plan.stops.size), doneOf(pl), onGone = { seen(pl, it) }, onClose = { navStops = false }) { i ->
                 val at = pl.plan.stops.getOrNull(i)?.at?.charger
                 if (at != null) navigate(at.lat, at.lon, at.name.ifEmpty { unnamed }) else navigate(pl.dest.lat, pl.dest.lon, pl.dest.name)
                 planned = pl.copy(next = minOf(i + 1, pl.plan.stops.size))
+                scope.launch { vm.repo.changeStops(pl.at) { it.copy(moved = false) } }
             }
         }
     }
     if (pl != null && idx != null && idx < pl.plan.stops.size) {
-        StopSheet(pl, idx, onDismiss = { stopOpen = null }) { pick ->
+        StopSheet(
+            pl, idx, onDismiss = { stopOpen = null }, done = idx in doneOf(pl).done,
+            onDone = { yes -> stopOpen = null; scope.launch { vm.repo.changeStops(pl.at) { if (yes) it.with(idx) else it.without(idx) } } },
+        ) { pick ->
             stopOpen = null
             // A long route takes a moment. Only the last choice counts, and none once the route is closed.
             changing?.cancel()
             changing = scope.launch {
                 val next = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { pl.withStop(idx, pick) }
+                vm.repo.changeStops(pl.at) { it.before(idx) }
                 planned = planned.replacedBy(next)
             }
         }
@@ -560,7 +572,7 @@ private enum class MapList { CHARGERS, PLACES }
 
 /** Route summary: three tiles, the costs, the charging stops, button to the navigation app, note. */
 @Composable
-internal fun ResultPanel(pl: Planned, electric: Boolean, fahrenheit: Boolean, navApp: String?, modifier: Modifier, onStop: (Int) -> Unit, onRetry: () -> Unit, onNavigate: () -> Unit) {
+internal fun ResultPanel(pl: Planned, electric: Boolean, fahrenheit: Boolean, navApp: String?, modifier: Modifier, onStop: (Int) -> Unit, onRetry: () -> Unit, done: StopsDone = StopsDone(pl.at), play: Boolean = true, onGone: (Set<Int>) -> Unit = {}, onNavigate: () -> Unit) {
     val p = P.c
     val plan = pl.plan
     // Without stations the plan is the way alone: no charging time in it, and the level at the destination without a stop.
@@ -599,10 +611,7 @@ internal fun ResultPanel(pl: Planned, electric: Boolean, fahrenheit: Boolean, na
                         Txt(stringResource(R.string.route_own_first, Fmt.km(km)), size = 13, color = p.muted)
                     }
                 }
-                plan.stops.forEachIndexed { i, st ->
-                    if (i > 0) Divider()
-                    StopRow(i, st) { onStop(i) }
-                }
+                StopList(pl, done, play, onGone, onStop)
                 if (pl.stations == Stations.LOADING) Row(Modifier.padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
                     DotSpinner(20.dp, p.gold)
                     Spacer(Modifier.width(12.dp))
@@ -665,7 +674,7 @@ private fun CostTile(cost: RouteCost, stops: Boolean) {
 
 /** For navigation apps that take one place at a time: every stop and the destination to tap, the next one marked. */
 @Composable
-internal fun NavStops(app: String?, stops: List<String>, dest: String, next: Int, onClose: () -> Unit, onOpen: (Int) -> Unit) {
+internal fun NavStops(app: String?, stops: List<String>, dest: String, next: Int, done: StopsDone = StopsDone(0), onGone: (Set<Int>) -> Unit = {}, onClose: () -> Unit, onOpen: (Int) -> Unit) {
     val p = P.c
     Row(Modifier.padding(horizontal = 4.dp)) {
         Icon(Ic.info, null, tint = p.muted, modifier = Modifier.padding(top = 3.dp).size(16.dp))
@@ -673,12 +682,16 @@ internal fun NavStops(app: String?, stops: List<String>, dest: String, next: Int
         Txt(app?.let { stringResource(R.string.route_one_stop, it) } ?: stringResource(R.string.route_one_stop_any), size = 14, color = p.muted)
     }
     Spacer(Modifier.height(12.dp))
-    (stops + dest).forEachIndexed { i, name ->
-        val shape = RoundedCornerShape(14.dp)
+    val leaving = done.done.filterTo(mutableSetOf()) { it !in done.seen && it < stops.size }
+    val shape = RoundedCornerShape(14.dp)
+    // The list keeps its height while the others move up: the title and the buttons stand still.
+    val held = rememberHeld()
+    val t = rememberLeaving(leaving, true, held::hold, onGone)
+    val row: @Composable (Int, String, Modifier) -> Unit = { i, name, modifier ->
         val now = i == next
         Row(
-            Modifier.padding(bottom = 8.dp).fillMaxWidth().clip(shape).border(1.5.dp, if (now) p.active else p.border, shape)
-                .clickable(role = Role.Button) { onOpen(i) }.padding(horizontal = 12.dp, vertical = 11.dp),
+            modifier.fillMaxWidth().clip(shape).border(1.5.dp, if (now) p.active else p.border, shape)
+                .clickable(enabled = i !in leaving, role = Role.Button) { onOpen(i) }.padding(horizontal = 12.dp, vertical = 11.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(Modifier.size(stopMark()).clip(CircleShape).border(1.5.dp, p.active, CircleShape), contentAlignment = Alignment.Center) {
@@ -695,6 +708,12 @@ internal fun NavStops(app: String?, stops: List<String>, dest: String, next: Int
             }
             Spacer(Modifier.width(8.dp))
             Icon(Ic.send, null, tint = if (now) p.active else p.muted, modifier = Modifier.size(18.dp))
+        }
+    }
+    Column(held.modifier()) {
+        (stops + dest).forEachIndexed { i, name ->
+            if (i in leaving) LeavingRow(t, shape, spaceBelow(t)) { row(i, name, Modifier) }
+            else if (i !in done.done) row(i, name, Modifier.padding(bottom = 8.dp))
         }
     }
     Spacer(Modifier.height(4.dp))
@@ -722,14 +741,14 @@ internal fun NavAskCard(app: String, onCancel: () -> Unit, onOpen: () -> Unit) {
 
 /** Without extra line height, so it stands in the middle of its circle. */
 @Composable
-private fun StopNumber(n: Int) = androidx.compose.material3.Text(n.toString(), color = P.c.active, fontSize = 13.sp, lineHeight = 13.sp, fontWeight = FontWeight.SemiBold)
+internal fun StopNumber(n: Int) = androidx.compose.material3.Text(n.toString(), color = P.c.active, fontSize = 13.sp, lineHeight = 13.sp, fontWeight = FontWeight.SemiBold)
 
 /** The circle around the number of a stop; it grows with a large font, so the number stays whole. */
 @Composable
-private fun stopMark() = with(androidx.compose.ui.platform.LocalDensity.current) { maxOf(26.dp, 13.sp.toDp() * 1.8f) }
+internal fun stopMark() = with(androidx.compose.ui.platform.LocalDensity.current) { maxOf(26.dp, 13.sp.toDp() * 1.8f) }
 
 @Composable
-private fun StopRow(i: Int, st: app.plumen.route.Stop, onClick: () -> Unit) {
+internal fun StopRow(i: Int, st: app.plumen.route.Stop, arriveSoc: Double?, low: Boolean, onClick: () -> Unit) {
     val p = P.c
     val c = st.at.charger
     val large = app.plumen.ui.largeFont
@@ -751,7 +770,7 @@ private fun StopRow(i: Int, st: app.plumen.route.Stop, onClick: () -> Unit) {
             }
             // With a large font the name needs the whole line.
             if (c.preferred && large) Row(verticalAlignment = Alignment.CenterVertically) { preferred() }
-            Txt(listOf(c.maxKw?.let { Fmt.n(it) + " kW" } ?: stringResource(R.string.route_kw_unknown), "${Fmt.pct(st.arriveSoc)} → ${Fmt.pct(st.departSoc)}").joinToString(" · "), size = 12, color = p.muted, maxLines = lines)
+            Txt(listOf(c.maxKw?.let { Fmt.n(it) + " kW" } ?: stringResource(R.string.route_kw_unknown), "${Fmt.pct(arriveSoc)} → ${Fmt.pct(st.departSoc)}").joinToString(" · "), size = 12, color = if (low) p.yellow else p.muted, maxLines = lines)
             Txt(Fmt.duration(st.chargeMin * 60L) + " · " + stringResource(R.string.route_about, Fmt.money(st.cost)), size = 12, color = p.dim, maxLines = lines)
             if (st.more) Txt(stringResource(R.string.route_stop_more), size = 12, color = p.muted)
         }
@@ -987,7 +1006,7 @@ private suspend fun stationsAlong(pl: Planned, files: app.plumen.car.ChargerFile
 
 /** One stop: the chosen station and the alternatives; another choice plans the rest again. */
 @Composable
-private fun StopSheet(pl: Planned, index: Int, onDismiss: () -> Unit, onPick: (Candidate) -> Unit) {
+private fun StopSheet(pl: Planned, index: Int, onDismiss: () -> Unit, done: Boolean, onDone: (Boolean) -> Unit, onPick: (Candidate) -> Unit) {
     val p = P.c
     val st = pl.plan.stops[index]
     Sheet(stringResource(R.string.route_stop_title, index + 1), onDismiss) {
@@ -996,6 +1015,11 @@ private fun StopSheet(pl: Planned, index: Int, onDismiss: () -> Unit, onPick: (C
                 " · " + stringResource(R.string.route_about, Fmt.money(st.cost)),
             size = 14, color = p.muted, modifier = Modifier.padding(horizontal = 4.dp),
         )
+        if (done) {
+            Spacer(Modifier.height(14.dp))
+            PButton(stringResource(R.string.route_done_undo), Modifier.fillMaxWidth(), icon = Ic.refresh) { onDone(false) }
+            return@Sheet
+        }
         Spacer(Modifier.height(12.dp))
         SectionLabel(stringResource(R.string.route_alternatives))
         SheetCard {
@@ -1024,6 +1048,8 @@ private fun StopSheet(pl: Planned, index: Int, onDismiss: () -> Unit, onPick: (C
             }
         }
         Txt(stringResource(R.string.route_replan_note), size = 12, color = p.dim, modifier = Modifier.padding(top = 8.dp, start = 4.dp))
+        Spacer(Modifier.height(14.dp))
+        PButton(stringResource(R.string.route_done_mark), Modifier.fillMaxWidth(), icon = Ic.check) { onDone(true) }
     }
 }
 
@@ -1068,7 +1094,7 @@ private fun Compass(map: app.plumen.ui.MapState, modifier: Modifier, onClick: ()
 /** The map with car, chargers, route, numbered stops and destination. */
 @Composable
 private fun CarMap(
-    map: app.plumen.ui.MapState, again: kotlinx.coroutines.flow.Flow<*>, car: MapPoint?, chargers: List<Charger>, planned: Planned?,
+    map: app.plumen.ui.MapState, again: kotlinx.coroutines.flow.Flow<*>, car: MapPoint?, chargers: List<Charger>, planned: Planned?, done: Set<Int>,
     picked: Charger?, onCharger: (Charger) -> Unit, onTap: () -> Unit, toCar: Int, toPicked: Int, overview: Int, mark: @Composable (bearing: Double, tilt: Double, moving: Boolean) -> Pair<String, Bitmap>, deep: Boolean, toward: Double?, onStop: (Int) -> Unit,
     dropped: MapPoint?, onLongPress: (MapPoint) -> Unit, modifier: Modifier,
 ) {
@@ -1094,7 +1120,7 @@ private fun CarMap(
     }
     // A long press anywhere drops a pin; the map moves so that it is in view.
     LaunchedEffect(dropped, map.ready) { if (map.ready) dropped?.let { map.show(it, animate = !still) } }
-    val ring = p.active.toArgb(); val gold = p.gold.toArgb()
+    val ring = p.active.toArgb(); val gold = p.gold.toArgb(); val dim = p.dim.toArgb()
     val paper = p.card.toArgb(); val ink = p.text.toArgb()
     val pinDark = Color(0xFF121418).toArgb()
     val plan = planned?.plan
@@ -1111,14 +1137,15 @@ private fun CarMap(
     // Later ones lie on top. The colours are part of the names: another theme needs new pictures.
     val stop = androidx.compose.runtime.rememberUpdatedState(onStop)
     val charger = androidx.compose.runtime.rememberUpdatedState(onCharger)
-    val others = remember(plan, chargers, picked, grown.value, ring, gold, paper, ink, ground) {
+    val others = remember(plan, done, chargers, picked, grown.value, ring, gold, paper, ink, ground) {
         val look = "$ring.$gold.$paper.$ink.$ground"
         val pictures = mutableMapOf<String, Bitmap>()
         fun pin(at: MapPoint, name: String, y: Float = 0.5f, size: Float = 1f, onClick: (() -> Unit)? = null, draw: () -> Bitmap) =
             MapPin(at, "$name.$look", pictures.getOrPut(name, draw), y = y, size = size, onClick = onClick)
         buildList {
             plan?.stops?.forEachIndexed { i, st ->
-                add(pin(MapPoint(st.at.charger.lat, st.at.charger.lon), "stop${i + 1}", onClick = { stop.value(i) }) { pin(ctx, paper, ring, ring, null, "${i + 1}") })
+                val color = if (i in done) dim else ring
+                add(pin(MapPoint(st.at.charger.lat, st.at.charger.lon), "stop${i + 1}.$color", onClick = { stop.value(i) }) { pin(ctx, paper, color, color, null, "${i + 1}") })
             }
             plan?.road?.points?.lastOrNull()?.let { add(pin(MapPoint(it.lat, it.lon), "end") { spot(ctx, 13f, ring, ground, ground, FLAG) }) }
             // Preferred networks have an edge in the active colour.

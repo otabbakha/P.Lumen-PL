@@ -271,7 +271,9 @@ internal class RouteScreen(ctx: CarContext, private val route: AutoRoute) : Scre
 internal fun routeRows(c: CarContext, r: AutoRoute, most: Int, open: (Double, Double, String) -> Unit): List<Row> {
     val dark = c.isDarkMode
     fun arrive(soc: Double?) = soc?.let { " · " + c.getString(R.string.aa_arrive_with, Fmt.pct(it)) }.orEmpty()
-    return shownStops(r.stops.size + 1, r.target, most).map { i ->
+    // Those behind the car are left out; the others keep their numbers.
+    val ahead = (0..r.stops.size).filter { it !in r.done }
+    return shownStops(ahead.size, ahead.indexOfFirst { it >= r.target }, most).map { ahead[it] }.map { i ->
         val next = i == r.target
         val s = r.stops.getOrNull(i)
         if (s == null) placeRow(c, r.name.ifEmpty { c.getString(R.string.destination) }, r.lat, r.lon, CarPicture.pin(c, null, next, dark), r.km, "", arrive(r.arriveSoc),

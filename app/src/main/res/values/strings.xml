@@ -741,6 +741,12 @@
     <string name="route_own_first">Your networks for the first %1$s, then others</string>
     <string name="route_stop_more">Charge a bit more here, it saves you a stop elsewhere.</string>
     <string name="route_charge_more_sub" formatted="false">At the last stop of your networks up to 90 %, if that saves a stop.</string>
+    <string name="route_show_all">Show all stops</string>
+    <string name="route_show_next">Show only the next one</string>
+    <string name="route_done">Done</string>
+    <string name="route_done_mark">Mark as done</string>
+    <string name="route_done_undo">Not done after all</string>
+    <string name="route_all_done">All charging stops done</string>
     <string name="route_no_stop">No charging stop needed.</string>
     <string name="route_unreachable">No fast charger in reach for part of the route. Lower the reserve or charge to a higher level.</string>
     <string name="route_failed">The route could not be planned. Check your connection and try again.</string>
