@@ -108,8 +108,8 @@ object Live {
                 putBoolean("android.requestPromotedOngoing", true)
                 putString("android.shortCriticalText", "$soc %")
             })
-        if (new.charging) b.addAction(0, ctx.getString(R.string.live_stop), action(ctx, Command.CHARGE_STOP, 1))
-        else if (soc < limit) b.addAction(0, ctx.getString(R.string.action_charge), action(ctx, Command.CHARGE_START, 2))
+        if (new.charging) b.addAction(0, ctx.getString(R.string.live_stop), action(ctx, repo, Command.CHARGE_STOP, 1))
+        else if (soc < limit) b.addAction(0, ctx.getString(R.string.action_charge), action(ctx, repo, Command.CHARGE_START, 2))
         runCatching { nm.notify(ID_LIVE, b.build()) }
     }
 
@@ -151,7 +151,7 @@ object Live {
         // charging stopped before the limit while still plugged in, unless this charge was already said to be enough
         if (s.remindInterrupted && electric && prev?.charging == true && !new.charging && new.cable && soc != null && soc < limit - 2 && session?.let { told(repo, it) } == null) {
             Notifier.show(ctx, Notifier.CH_REMINDERS, ID_INTERRUPTED, ctx.getString(R.string.rem_interrupted_title), ctx.getString(R.string.rem_interrupted_text, soc.toInt()),
-                ctx.getString(R.string.action_charge) to action(ctx, Command.CHARGE_START, 12))
+                ctx.getString(R.string.action_charge) to action(ctx, repo, Command.CHARGE_START, 12))
         }
         // what a kWh costs at this fast charger
         repo.priceAskAfter(new)?.let { askPrice(ctx, it) }
@@ -161,14 +161,14 @@ object Live {
             repo.kv("rem_unlock:$vid") != parkAt.toString()) {
             repo.putKv("rem_unlock:$vid", parkAt.toString())
             Notifier.show(ctx, Notifier.CH_REMINDERS, ID_UNLOCKED, ctx.getString(R.string.rem_unlocked_title), ctx.getString(R.string.rem_unlocked_text),
-                (ctx.getString(R.string.action_lock) to action(ctx, Command.LOCK, 13)).takeIf { "DOORS" !in s.unsupported && ("DOORS" !in repo.missing.value || "DOORS" in s.keepShown) })
+                (ctx.getString(R.string.action_lock) to action(ctx, repo, Command.LOCK, 13)).takeIf { "DOORS" !in s.unsupported && ("DOORS" !in repo.missing.value || "DOORS" in s.keepShown) })
         }
         // frost in the morning
         val temp = repo.weather.value?.tempC ?: new.outsideTemp
         if (s.remindFrost && electric && hour in 6..8 && temp != null && temp < 0.5 && !new.inUse && repo.kv("rem_frost:$vid") != today) {
             repo.putKv("rem_frost:$vid", today)
             Notifier.show(ctx, Notifier.CH_REMINDERS, ID_FROST, ctx.getString(R.string.rem_frost_title, Fmt.n(temp, 0)), ctx.getString(R.string.rem_frost_text),
-                ctx.getString(R.string.action_climate_on) to action(ctx, Command.CLIMATE_ON, 14))
+                ctx.getString(R.string.action_climate_on) to action(ctx, repo, Command.CLIMATE_ON, 14))
         }
     }
 
@@ -251,8 +251,8 @@ object Live {
         ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
 
     /** Notification button: in the background, or through the app when the app lock asks for an unlock first. */
-    fun action(ctx: Context, cmd: Command, code: Int): PendingIntent {
-        val locked = (ctx.applicationContext as app.plumen.PLumenApp).repository.settings.value.lockMode.onCommands
+    private fun action(ctx: Context, repo: Repository, cmd: Command, code: Int): PendingIntent {
+        val locked = repo.settings.value.lockMode.onCommands
         val flags = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         return if (locked) PendingIntent.getActivity(ctx, code, QuickCommand.open(ctx, cmd), flags)
         else PendingIntent.getBroadcast(ctx, code, Intent(ctx, ActionReceiver::class.java).putExtra(QuickCommand.EXTRA, cmd.name), flags)
