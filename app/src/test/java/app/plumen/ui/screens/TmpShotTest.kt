@@ -82,7 +82,7 @@ class TmpShotTest {
             a.setContent {}; idle(100)
         } catch (e: Throwable) { all += "ERR|$lang|$name|" + e.stackTraceToString().take(500).replace("\n", " ~ ") }
     }
-    @Test @Config(application = app.plumen.PLumenApp::class, sdk = [34], qualifiers = "en-w360dp-h1700dp-xhdpi") fun all() {
+    @Test @Config(application = app.plumen.PLumenApp::class, sdk = [34], qualifiers = "en-w360dp-h2100dp-xhdpi") fun all() {
         val app = RuntimeEnvironment.getApplication() as app.plumen.PLumenApp
         runBlocking { app.repository.load(); app.repository.enterDemo() }
         app.repository.settings.update { it.copy(setupDone = true, unitsChosen = true, termsAccepted = 11) }
@@ -92,12 +92,14 @@ class TmpShotTest {
         val road = Road(listOf(RoutePoint(0.0, 0.0, 0.0), RoutePoint(0.0, 1.0, 400.0)), 400.0, 240.0)
         val inp = PlanInput(80.0, 15, 80, 50.0, 20.0, 0.5, setOf("Ionity"), only = true, homePrice = 0.3)
         val base = Planned(RoutePlanner.direct(road, inp), emptyList(), inp, Found("Example City", "", 0.0, 1.0), Stations.LOADING)
-        val no = base.withStations(listOf(ch("Ionity A", "Ionity", 90.0), ch("Other", "Other", 150.0), ch("Other 2", "Other", 280.0)))
+        val pre = base.copy(input = inp.copy(only = false))
+        val abroad = pre.withStations(listOf(ch("Ionity A", "Ionity", 90.0), ch("Other", "Other", 150.0), ch("Other 2", "Other", 280.0), ch("Other 3", "Other", 230.0)))
+        val more = pre.withStations(listOf(ch("Ionity A", "Ionity", 70.0), ch("Ionity Rosenau", "Ionity", 215.0), ch("Other 2", "Other", 300.0)))
         for ((lang, scale) in listOf("en" to 1f, "de" to 1f, "fr" to 1f, "pt" to 1f, "de" to 1.5f)) {
-            RuntimeEnvironment.setQualifiers("$lang-w360dp-h1700dp-xhdpi"); java.util.Locale.setDefault(java.util.Locale(lang)); RuntimeEnvironment.setFontScale(scale)
+            RuntimeEnvironment.setQualifiers("$lang-w360dp-h2100dp-xhdpi"); java.util.Locale.setDefault(java.util.Locale(lang)); RuntimeEnvironment.setFontScale(scale)
             page(lang, scale, "net" + (scale * 10).toInt(), true) { androidx.compose.foundation.layout.Column(Modifier.padding(12.dp)) {
-                NetworkChoice(false, setOf("Ionity", "EnBW"), {}) {}; Spacer(Modifier.height(24.dp)); NetworkChoice(true, emptySet(), {}) {}; Spacer(Modifier.height(24.dp))
-                ResultPanel(no, true, false, "Google Maps", Modifier, {}, {}) {}
+                NetworkChoice(false, setOf("Ionity", "EnBW"), {}) {}; Spacer(Modifier.height(24.dp)); NetworkChoice(true, setOf("EnBW"), {}) {}; Spacer(Modifier.height(24.dp))
+                ResultPanel(abroad, true, false, "Google Maps", Modifier, {}, {}) {}; Spacer(Modifier.height(24.dp)); ResultPanel(more, true, false, "Google Maps", Modifier, {}, {}) {}
             } }
         }
         File("build/reports/shots").mkdirs(); File("build/reports/shots/all.txt").writeText(all.joinToString("\n")); fail("pictures ready")

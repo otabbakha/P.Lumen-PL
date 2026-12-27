@@ -573,12 +573,14 @@ internal fun ResultPanel(pl: Planned, electric: Boolean, fahrenheit: Boolean, na
     // Without stations the plan is the way alone: no charging time in it, and the level at the destination without a stop.
     val alone = pl.stations == Stations.LOADING || pl.stations == Stations.FAILED
     val arrives = if (alone) plan.arriveSoc >= 0 else plan.reachable
+    // Only a plan that arrives knows how long all of its charging takes.
+    val charging = !alone && plan.reachable && plan.stops.isNotEmpty()
     Card(modifier, padding = 12.dp) {
         Column(Modifier.verticalScroll(rememberScrollState())) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                StatTile(stringResource(R.string.route_distance), Fmt.km(plan.distanceKm), modifier = Modifier.weight(1f))
+                StatTile(stringResource(R.string.route_distance), Fmt.km(if (alone || plan.reachable) plan.distanceKm else plan.road.km), modifier = Modifier.weight(1f))
                 if (electric) {
-                    StatTile(stringResource(if (alone || plan.stops.isEmpty()) R.string.route_drive_time else R.string.route_incl_charging), Fmt.durationShort((plan.totalMin * 60).toLong()), modifier = Modifier.weight(1f))
+                    StatTile(stringResource(if (charging) R.string.route_incl_charging else R.string.route_drive_time), Fmt.durationShort(((if (charging) plan.totalMin else plan.driveMin) * 60).toLong()), modifier = Modifier.weight(1f))
                     StatTile(
                         stringResource(R.string.route_on_arrival), if (arrives) Fmt.pct(plan.arriveSoc) else "–",
                         modifier = Modifier.weight(1f), valueColor = if (plan.reachable && plan.arriveSoc >= pl.input.minArriveSoc) p.text else p.yellow,
@@ -600,9 +602,16 @@ internal fun ResultPanel(pl: Planned, electric: Boolean, fahrenheit: Boolean, na
                 Spacer(Modifier.height(10.dp))
                 SectionLabel(stringResource(R.string.route_stops))
                 if (plan.stops.isEmpty() && plan.reachable) Txt(stringResource(R.string.route_no_stop), size = 14, color = p.muted, modifier = Modifier.padding(4.dp))
+                pl.ownNetworksKm?.let { km ->
+                    Row(Modifier.padding(start = 4.dp, end = 4.dp, bottom = 4.dp)) {
+                        Icon(Ic.star, null, tint = p.active, modifier = Modifier.padding(top = 3.dp).size(15.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Txt(stringResource(R.string.route_own_first, Fmt.km(km)), size = 13, color = p.muted)
+                    }
+                }
                 plan.stops.forEachIndexed { i, st ->
                     if (i > 0) Divider()
-                    StopRow(i, st.at.charger, st.arriveSoc, st.departSoc, st.chargeMin, st.cost) { onStop(i) }
+                    StopRow(i, st) { onStop(i) }
                 }
                 if (pl.stations == Stations.LOADING) Row(Modifier.padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
                     DotSpinner(20.dp, p.gold)
@@ -614,7 +623,8 @@ internal fun ResultPanel(pl: Planned, electric: Boolean, fahrenheit: Boolean, na
                     Txt(stringResource(R.string.route_stops_missing_note), size = 12, color = p.yellow, modifier = Modifier.padding(start = 4.dp))
                 }
                 if (!alone && !plan.reachable) {
-                    Txt(stringResource(if (pl.input.only) R.string.route_unreachable_only else R.string.route_unreachable), size = 12, color = p.yellow, modifier = Modifier.padding(top = 6.dp, start = 4.dp))
+                    val far = plan.reachKm ?: plan.stops.lastOrNull()?.at?.alongKm ?: 0.0
+                    Txt(if (pl.input.only) stringResource(R.string.route_unreachable_only, Fmt.km(far), Fmt.km(plan.road.km)) else stringResource(R.string.route_unreachable), size = 12, color = p.yellow, modifier = Modifier.padding(top = 6.dp, start = 4.dp))
                     if (pl.input.only) {
                         Spacer(Modifier.height(8.dp))
                         PButton(stringResource(R.string.route_allow_others), Modifier.fillMaxWidth(), onClick = onOthers)
@@ -724,8 +734,9 @@ internal fun NavAskCard(app: String, onCancel: () -> Unit, onOpen: () -> Unit) {
 }
 
 @Composable
-private fun StopRow(i: Int, c: Charger, arrive: Double, depart: Double, minutes: Int, cost: Double, onClick: () -> Unit) {
+private fun StopRow(i: Int, st: app.plumen.route.Stop, onClick: () -> Unit) {
     val p = P.c
+    val c = st.at.charger
     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(onClick = onClick).padding(vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(26.dp).clip(CircleShape).border(1.5.dp, p.active, CircleShape), contentAlignment = Alignment.Center) {
             Txt("${i + 1}", size = 13, weight = FontWeight.SemiBold, color = p.active)
@@ -741,8 +752,9 @@ private fun StopRow(i: Int, c: Charger, arrive: Double, depart: Double, minutes:
                     Txt(stringResource(R.string.route_preferred), size = 12, color = p.active, maxLines = 1)
                 }
             }
-            Txt(listOf(c.maxKw?.let { Fmt.n(it) + " kW" } ?: stringResource(R.string.route_kw_unknown), "${Fmt.pct(arrive)} → ${Fmt.pct(depart)}").joinToString(" · "), size = 12, color = p.muted, maxLines = 1)
-            Txt(Fmt.duration(minutes * 60L) + " · " + stringResource(R.string.route_about, Fmt.money(cost)), size = 12, color = p.dim, maxLines = 1)
+            Txt(listOf(c.maxKw?.let { Fmt.n(it) + " kW" } ?: stringResource(R.string.route_kw_unknown), "${Fmt.pct(st.arriveSoc)} → ${Fmt.pct(st.departSoc)}").joinToString(" · "), size = 12, color = p.muted, maxLines = 1)
+            Txt(Fmt.duration(st.chargeMin * 60L) + " · " + stringResource(R.string.route_about, Fmt.money(st.cost)), size = 12, color = p.dim, maxLines = 1)
+            if (st.more) Txt(stringResource(R.string.route_stop_more), size = 12, color = p.muted)
         }
         Icon(Ic.chevron, null, tint = p.dim, modifier = Modifier.size(18.dp))
     }
@@ -794,6 +806,8 @@ private fun PlanSheet(
             StepSlider(stringResource(R.string.route_arrive_min), minArrive, remember { (5..40 step 5).toList() }, { "$it %" }) { minArrive = it }
             Spacer(Modifier.height(6.dp))
             StepSlider(stringResource(R.string.route_charge_max), maxCharge, remember { (50..100 step 5).toList() }, { "$it %" }) { maxCharge = it }
+            if (!settings.routeOnlyNetworks && settings.preferredNetworks.isNotEmpty() && maxCharge < app.plumen.route.RoutePlanner.MORE_SOC)
+                Txt(stringResource(R.string.route_charge_more_sub), size = 12, color = p.dim, modifier = Modifier.padding(start = 4.dp, end = 4.dp))
             Row(Modifier.padding(top = 6.dp, start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(Ic.thermo, null, tint = p.dim, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(8.dp))
@@ -832,7 +846,7 @@ private fun PlanSheet(
 internal fun NetworkChoice(only: Boolean, chosen: Set<String>, onOnly: (Boolean) -> Unit, onChosen: (Set<String>) -> Unit) {
     val p = P.c
     SectionLabel(stringResource(R.string.route_networks))
-    app.plumen.ui.Segmented(listOf(false to stringResource(R.string.pref_network_short), true to stringResource(R.string.route_only)), only, onSelect = onOnly)
+    app.plumen.ui.Segmented(listOf(false to stringResource(R.string.route_first), true to stringResource(R.string.route_only)), only, onSelect = onOnly)
     Spacer(Modifier.height(8.dp))
     app.plumen.ui.ChipFlow {
         app.plumen.car.Chargers.NETWORKS.forEach { n ->
@@ -850,7 +864,7 @@ internal fun NetworkChoice(only: Boolean, chosen: Set<String>, onOnly: (Boolean)
 private fun planInput(vm: MainViewModel, settings: app.plumen.data.AppSettings, s: app.plumen.domain.VehicleStatus?, minArrive: Int, maxCharge: Int, own: Stats.OwnUse?) = PlanInput(
     startSoc = s?.soc ?: 50.0, minArriveSoc = minArrive, maxChargeSoc = maxCharge,
     capacityKwh = own?.packKwh ?: vm.repo.capacityKwh ?: 50.0, consumption = own?.per100 ?: DEFAULT_CONSUMPTION,
-    dcPrice = settings.dcPrice, preferred = settings.preferredNetworks, only = settings.routeOnlyNetworks, homePrice = app.plumen.domain.Pricing.typical(settings),
+    dcPrice = settings.dcPrice, preferred = settings.preferredNetworks, only = settings.routeOnlyNetworks && settings.preferredNetworks.isNotEmpty(), homePrice = app.plumen.domain.Pricing.typical(settings),
 )
 
 /** Name shown for a saved place: Home and Work from the app texts, own places as typed. */
@@ -943,15 +957,18 @@ private suspend fun planTrip(lat: Double, lon: Double, dest: Found, input: PlanI
 
 /** The fast chargers along the route; throws when no server answered, so that is never "none found". */
 private suspend fun stationsAlong(pl: Planned, files: app.plumen.car.ChargerFiles): List<Candidate> {
-    // Corridor search: points every 3 km with a 2.5 km radius leave no gaps along the road.
+    // Corridor search: points every 3 km with a 2.5 km radius leave no gaps along the road. The networks
+    // that alone are allowed are also looked for further away.
     val road = pl.plan.road
-    val found = Chargers(Http.client, files).alongRoute(Routing.sample(road.points, 3.0).map { it.lat to it.lon })
+    val found = Chargers(Http.client, files).alongRoute(Routing.sample(road.points, 3.0).map { it.lat to it.lon }, storedRadiusM = if (pl.input.only) 10_000 else Chargers.NEXT_TO_ROAD_M)
     return kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
         val fine = Routing.sample(road.points, 0.5)
-        found.map { c ->
+        found.mapNotNull { c ->
+            val liked = Chargers.matches(c.operator, pl.input.preferred)
             val (along, off) = Routing.project(fine, c.lat, c.lon)
+            if (!liked && off * 1000 > Chargers.NEXT_TO_ROAD_M) return@mapNotNull null
             // Way there and back, roads are about a third longer than the straight line.
-            Candidate(c.copy(preferred = Chargers.matches(c.operator, pl.input.preferred)), along, off * 2 * 1.3)
+            Candidate(c.copy(preferred = liked), along, off * 2 * 1.3)
         }
     }
 }
