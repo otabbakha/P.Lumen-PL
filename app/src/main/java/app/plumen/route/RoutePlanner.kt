@@ -146,8 +146,14 @@ object RoutePlanner {
         /** Of two ways the second only where it saves a whole stop at another network. */
         fun saving(a: StopSearch.Way?, b: StopSearch.Way?) = if (a == null || b != null && b.foreignStops < a.foreignStops) b else a
         fun search(short: Boolean) = StopSearch(road, input, useful, forced(chosen, sites), limit, short).ends()
-            .let { ends -> saving(best(ends.filter { !it.more }), best(ends.filter { it.more })) }
-        val way = search(false).let { if (it != null && it.foreignStops == 0) it else saving(it, search(true)) } ?: return null
+        fun choose(ends: List<StopSearch.Way>) = saving(best(ends.filter { !it.more }), best(ends.filter { it.more }))
+        val way = choose(search(false)).let { a ->
+            if (a != null && a.foreignStops == 0 && !a.more) return@let a
+            val ends = search(true)
+            // More than the usual level only where a short stop at a preferred network does not save the other one.
+            val usual = if (a?.more == true) best(ends.filter { !it.more && it.foreignStops <= a.foreignStops }) else null
+            usual ?: saving(a, choose(ends))
+        } ?: return null
         val names = sites.filter { it.liked }.mapTo(HashSet()) { it.at }
         val foreign = quick.stops.filter { it.at !in names }.sumOf { it.kwh }
         // As good without any preference: the plan everybody would get, with the preferred stations among the others.
@@ -170,7 +176,9 @@ object RoutePlanner {
         var leg = Leg(road, input, stops)
         for (s in way.stops) {
             val kwh = (s.depart - s.arrive) / 100 * leg.cap
-            val ranked = rank(leg.eligible(sites), leg.pos, leg.far - leg.pos)
+            // Beyond the usual level the car only charges to save a stop at another network, not to get to a preferred one.
+            val usual = stops.lastOrNull()?.takeIf { it.more }?.let { Leg(road, input, stops.dropLast(1) + it.copy(departSoc = input.maxChargeSoc.toDouble())) }
+            val ranked = rank(leg.eligible(sites).filter { !it.liked || usual == null || usual.fits(it.at) }, leg.pos, leg.far - leg.pos)
             stops += Stop(s.site.at, s.arrive, s.depart, chargeMinutes(s.arrive, s.depart, leg.cap, s.site.at.charger.maxKw), kwh, kwh * input.dcPrice, others(ranked, s.site.at), s.more)
             leg = Leg(road, input, stops)
         }

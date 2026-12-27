@@ -27,6 +27,10 @@ data class LiveTrip(
     val last: End? = null,
     /** The parts of this drive before short stops, oldest first. */
     val before: List<LiveTrip> = emptyList(),
+    /** Parked at a fast charger after this part ... */
+    val fast: Boolean = false,
+    /** ... and the first reading after charging; null while it still charged at the latest one. */
+    val fastEnd: Long? = null,
 ) {
     @Serializable
     data class End(val at: Long, val odoKm: Double? = null, val kwh: Double? = null, val soc: Double? = null, val corrected: Boolean = false, val temp: Double? = null) {
@@ -73,11 +77,11 @@ data class LiveTrip(
         /**
          * What is known after the reading [new], with [prev] before it. [lastEndKm]: the highest mileage
          * at the end of a trip in the history. A start that is not certain stays unknown. After a stop of
-         * up to [pauseMin] minutes the drive goes on, as trips are merged in the list.
+         * up to [pauseMin] minutes, or longer at a fast charger, the drive goes on, as trips are merged in the list.
          */
         fun next(run: LiveTrip?, prev: VehicleStatus?, new: VehicleStatus, lastEndKm: Double?, pauseMin: Int = 0): LiveTrip? {
             val now = new.fetchedAt
-            if (!new.inUse) return run?.let { if (new.ignition == "Stop" || new.connected) it.parked(new) else it }
+            if (!new.inUse) return run?.let { (if (new.ignition == "Stop" || new.connected) it.parked(new) else it).charged(new) }
             if (run != null && run.running(now)) return run.copy(lastAt = now, last = End(new))
             if (run != null && pauseMin > 0) goOn(run, prev, new, pauseMin)?.let { return it }
             return begin(prev, new, lastEndKm)
@@ -95,6 +99,12 @@ data class LiveTrip(
             )
         }
 
+        private fun LiveTrip.charged(s: VehicleStatus): LiveTrip = when {
+            s.charging && s.dcCharging -> copy(fast = true, fastEnd = null)
+            fast && fastEnd == null && !s.charging -> copy(fastEnd = s.fetchedAt)
+            else -> this
+        }
+
         /** The drive after a short stop, or null when it is a new one. */
         private fun goOn(run: LiveTrip, prev: VehicleStatus?, new: VehicleStatus, pauseMin: Int): LiveTrip? {
             val end = run.last ?: return null
@@ -103,7 +113,8 @@ data class LiveTrip(
             if (km < 0) return null
             // The first reading on the road can be late: a minute for each kilometre since the stop.
             val left = maxOf(new.fetchedAt - (km * 60).toLong(), end.at, prev?.takeIf { !it.inUse }?.fetchedAt ?: 0L)
-            if (left - end.at > pauseMin * 60L) return null
+            val pause = left - end.at
+            if (pause > pauseMin * 60L && !(run.fast && FastStop.goesOn(pause, left - (run.fastEnd ?: left), pauseMin))) return null
             // Without a reading while parked the end of the part before is the last one known.
             val at = prev?.takeIf { !it.inUse && it.odometerKm != null }
                 ?: VehicleStatus(fetchedAt = end.at, odometerKm = end.odoKm, energyNowKwh = end.kwh, soc = end.soc, kwhCorrected = end.corrected)
