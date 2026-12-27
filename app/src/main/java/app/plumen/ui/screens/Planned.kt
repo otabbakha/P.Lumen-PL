@@ -64,9 +64,6 @@ internal data class Planned(
     fun withStations(found: List<Candidate>) =
         copy(plan = RoutePlanner.plan(plan.road, found, input), candidates = found, stations = Stations.LOADED, chosen = emptyMap())
 
-    /** Only the chosen networks were allowed and do not reach the destination: now the others help out. */
-    fun withOtherNetworks() = copy(input = input.copy(only = false)).withStations(candidates)
-
     /** [pick] for the stop [index]: the stops before it stay as they are shown, the rest is planned again. */
     fun withStop(index: Int, pick: Candidate): Planned {
         val chosen = plan.stops.take(index).mapIndexed { i, s -> i to s.at }.toMap() + (index to pick)

@@ -730,18 +730,12 @@
     <string name="route_cost_home">All from your battery, at your home price</string>
     <string name="route_kw_unknown">power unknown</string>
     <string name="route_note">Availability and prices of the charging stations are not live. Preferred networks are chosen first. No turn-by-turn navigation in P.Lumen.</string>
-    <string name="route_networks">Charging networks</string>
-    <string name="route_first">Preferred</string>
-    <string name="route_only">Only these</string>
+    <string name="route_networks_change">Adjust</string>
+    <string name="route_networks_none">None selected</string>
     <string name="route_first_sub">P.Lumen uses these networks as far as possible. It uses others when the trip would otherwise take much longer or not be possible.</string>
     <string name="route_own_first">Your networks for the first %1$s, then others</string>
     <string name="route_stop_more">Charge a bit more here, it saves you a stop elsewhere.</string>
     <string name="route_charge_more_sub" formatted="false">At the last stop of your networks up to 90 %, if that saves a stop.</string>
-    <string name="route_only_sub">P.Lumen stops only at these networks.</string>
-    <string name="route_only_none">Choose at least one network.</string>
-    <string name="route_unreachable_only">With your networks you get about %1$s of the %2$s. After that, they have no fast charger in reach. Choose more networks or allow others.</string>
-    <string name="route_allow_others">Allow other networks</string>
-    <string name="route_note_only">Availability and prices of the charging stations are not live. Only the networks you chose are used. No turn-by-turn navigation in P.Lumen.</string>
     <string name="route_no_stop">No charging stop needed.</string>
     <string name="route_unreachable">No fast charger in reach for part of the route. Lower the reserve or charge to a higher level.</string>
     <string name="route_failed">The route could not be planned. Check your connection and try again.</string>

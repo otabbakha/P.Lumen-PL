@@ -36,8 +36,6 @@ data class TripPlan(
     val totalMin: Double,
     val arriveSoc: Double,
     val reachable: Boolean,
-    /** Not [reachable]: how far along the route the car gets with these stops (km). */
-    val reachKm: Double? = null,
 )
 
 /** Car and wishes for planning: levels in %, pack size in kWh, own consumption in kWh/100 km, DC price in €/kWh. */
@@ -50,8 +48,6 @@ data class PlanInput(
     val consumption: Double,
     val dcPrice: Double,
     val preferred: Set<String> = emptySet(),
-    /** Never stop at any other network than [preferred]. */
-    val only: Boolean = false,
     /** The energy along the route with hills, wind and temperature; null: [consumption] all the way. */
     val energy: RouteEnergy? = null,
     /** Average price at home, for what comes out of the battery; null: no costs are shown. */
@@ -63,8 +59,6 @@ data class PlanInput(
  * allows (keeping [PlanInput.minArriveSoc] in reserve), stop at the furthest fast charger in the last part of
  * that reach, and charge to [PlanInput.maxChargeSoc]. Preferred networks are used as far as possible, see
  * [preferLiked].
- * With [PlanInput.only] all other networks are left out from the start, but where their stations next to
- * the road are too far apart, also those further away are taken, see [FURTHER_KM].
  * [chosen] replaces the automatic choice for a stop (index → station); the rest is planned again.
  */
 object RoutePlanner {
@@ -88,8 +82,6 @@ object RoutePlanner {
     private const val ALTERNATIVES = 4
     /** The extra way there and back to a station next to the road (km), about 2.5 km off it. */
     private const val NEAR_KM = 7.0
-    /** The extra way with [PlanInput.only], as far as it takes to reach the destination (km). */
-    private val FURTHER_KM = listOf(NEAR_KM, 13.0, 26.0)
 
     /** A station with what the choice needs: whether its network is preferred, and how far it gets the car. */
     private class Site(val at: Candidate, val liked: Boolean) {
@@ -115,17 +107,9 @@ object RoutePlanner {
         // Looked up once: the names are compared again and again otherwise.
         val sites = candidates.map { Site(it, input.preferred.isNotEmpty() && Chargers.matches(it.charger.operator, input.preferred)) }
         val near = sites.filter { it.at.detourKm <= NEAR_KM }
-        if (input.only) return onlyLiked(road, sites.filter { it.liked }, input, chosen)
         val plain = drive(road, near, input, chosen)
         if (!plain.reachable || plain.stops.isEmpty() || sites.none { it.liked }) return plain
         return preferLiked(road, sites, near, input, chosen) ?: plain
-    }
-
-    /** The quickest plan. None arrives: as far as these networks go, away from the road only where nothing else is left. */
-    private fun onlyLiked(road: Road, sites: List<Site>, input: PlanInput, chosen: Map<Int, Candidate>): TripPlan {
-        val furthest = drive(road, sites, input, chosen, FURTHER_KM)
-        if (furthest.reachable && furthest.stops.isEmpty()) return furthest
-        return StopSearch(road, input, thin(sites, 3.0), forced(chosen)).ends().minByOrNull { it.minutes }?.let { assemble(road, sites, input, it) } ?: furthest
     }
 
     /**
@@ -162,8 +146,8 @@ object RoutePlanner {
     }
 
     /** The stops chosen by hand, in their order. */
-    private fun forced(chosen: Map<Int, Candidate>, sites: List<Site>? = null): List<Site> =
-        chosen.toSortedMap().values.map { c -> sites?.firstOrNull { it.at == c } ?: Site(c, sites == null) }
+    private fun forced(chosen: Map<Int, Candidate>, sites: List<Site>): List<Site> =
+        chosen.toSortedMap().values.map { c -> sites.firstOrNull { it.at == c } ?: Site(c, false) }
 
     /** The two best of each stretch of [km], next to the road and further away: enough to choose from, and quick. */
     private fun thin(sites: List<Site>, km: Double): List<Site> =
@@ -193,7 +177,7 @@ object RoutePlanner {
      * charging and the extra way are left out, and unless [short] those with a stop at a preferred network on
      * the way for a few percent.
      */
-    private class StopSearch(private val road: Road, private val input: PlanInput, sites: List<Site>, private val forced: List<Site>, private val limit: Double = Double.MAX_VALUE, private val short: Boolean = true) {
+    private class StopSearch(private val road: Road, private val input: PlanInput, sites: List<Site>, private val forced: List<Site>, private val limit: Double, private val short: Boolean) {
         class At(val site: Site, val arrive: Double, val depart: Double, val more: Boolean)
         class Way(val stops: List<At>, val minutes: Double, val foreignKwh: Double, val more: Boolean) {
             val foreignStops = stops.count { !it.site.liked }
@@ -222,7 +206,7 @@ object RoutePlanner {
                     !s.liked && to.liked -> minOf(least + SPARE_SOC, max)
                     else -> max
                 }
-                input.only || !s.liked || h.more || to?.liked == true || least > MORE_SOC -> return null
+                !s.liked || h.more || to?.liked == true || least > MORE_SOC -> return null
                 else -> { more = true; if (to == null) minOf(least + SPARE_SOC, MORE_SOC) else least }
             }.coerceAtLeast(h.arrive)
             // Not worth a stop.
@@ -307,14 +291,13 @@ object RoutePlanner {
         fun eligible(sites: List<Site>) = sites.filter { it.at.alongKm > pos + 1 && fits(it.at) }
     }
 
-    /** The car drives on until the battery asks for the next stop. Stations with more than the first extra way in [tiers] only count where there is no other. */
-    private fun drive(road: Road, sites: List<Site>, input: PlanInput, chosen: Map<Int, Candidate>, tiers: List<Double> = listOf(NEAR_KM)): TripPlan {
+    /** The car drives on until the battery asks for the next stop. */
+    private fun drive(road: Road, sites: List<Site>, input: PlanInput, chosen: Map<Int, Candidate>): TripPlan {
         val stops = mutableListOf<Stop>()
         var reachable = true
         var leg = Leg(road, input, stops)
         while (!leg.lasts()) {
-            val inReach = leg.eligible(sites)
-            val eligible = tiers.firstNotNullOfOrNull { km -> inReach.filter { it.at.detourKm <= km }.ifEmpty { null } }.orEmpty()
+            val eligible = leg.eligible(sites)
             if (eligible.isEmpty() || stops.size >= MAX_STOPS) { reachable = false; break }
             val ranked = rank(eligible, leg.pos, leg.far - leg.pos)
             val pick = chosen[stops.size]?.takeIf { leg.fits(it) } ?: ranked.first().at
@@ -328,7 +311,7 @@ object RoutePlanner {
         val extraKm = stops.sumOf { it.at.detourKm }
         val extraMin = stops.sumOf { it.at.detourKm / DETOUR_KMH * 60 + it.chargeMin }
         val arriveSoc = if (reachable) (leg.soc - leg.percent(leg.way.between(leg.pos, road.km))).coerceAtMost(100.0) else leg.soc
-        return TripPlan(road, stops, road.km + extraKm, road.minutes, road.minutes + extraMin, arriveSoc, reachable, if (reachable) null else leg.far.coerceIn(0.0, road.km))
+        return TripPlan(road, stops, road.km + extraKm, road.minutes, road.minutes + extraMin, arriveSoc, reachable)
     }
 
     private fun stop(leg: Leg, road: Road, input: PlanInput, pick: Candidate, others: List<Candidate>): Stop {
