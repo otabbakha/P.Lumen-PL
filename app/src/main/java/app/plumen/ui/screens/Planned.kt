@@ -93,16 +93,6 @@ internal data class Planned(
         return own.lastOrNull()?.at?.alongKm?.takeIf { rest.isNotEmpty() && rest.none { it.at.charger.preferred } }
     }
 
-    /**
-     * The level on arrival at the stop [index], or at the destination for their number: less than planned when the car left
-     * the one before too early. Null when it would not get there, or when nobody knows with how much the car went on.
-     */
-    fun arriveSoc(index: Int, done: app.plumen.domain.StopsDone): Double? {
-        val planned = plan.stops.getOrNull(index)?.arriveSoc ?: plan.arriveSoc
-        if (index == 0 || index - 1 !in done.done || index != done.firstOpen(plan.stops.size)) return planned
-        return if (done.unknown) null else (planned - done.short).takeIf { it >= 0 || done.short <= 0 }
-    }
-
     /** The charging stops as [app.plumen.domain.StopsDone] needs them. */
     fun places() = plan.stops.map { app.plumen.domain.StopsDone.Place(it.at.charger.lat, it.at.charger.lon, it.at.alongKm, it.departSoc) }
 

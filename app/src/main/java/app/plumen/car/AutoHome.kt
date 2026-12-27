@@ -50,7 +50,7 @@ internal data class AutoHome(
     /** The drive under way; null in [onRoad] when its start is not known. */
     val run: AutoTrip? = null, val onRoad: Boolean = false,
 ) {
-    /** Level on arrival at the next stop as planned; left out when the car has less than that by now. */
+    /** Level on arrival at the next stop; left out when the car has less than that by now. */
     val arrival: Double? get() = route?.nextSoc?.takeIf { level != null && it < level }
 
     companion object {
@@ -75,7 +75,7 @@ internal data class AutoHome(
                 fullAt = s.reachAt(st.chargeLimit.takeIf { it > 0 } ?: 100), updatedAt = s.updatedAt ?: s.fetchedAt, trip = trip,
                 run = part { run?.trips(s, id, repo.capacityKwh.takeIf { repo.levelUse.value.on })?.let { parts -> run.whole(parts, trips, st.mergePauseMinutes, repo.db.charges().all(id)) }?.let { AutoTrip.live(it, history, cost(it)).copy(kmh = run.kmh(it)) } },
                 onRoad = run != null && !s.charging,
-                route = part { RouteStore(app).load(id, now)?.let { AutoRoute.of(it.planned, s.latitude, s.longitude, repo.stopsDone()) } },
+                route = part { RouteStore(app).load(id, now)?.let { AutoRoute.of(it.planned, s.latitude, s.longitude, repo.stopsDone(), s) } },
             )
         }
     }
