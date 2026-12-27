@@ -59,6 +59,7 @@
     <string name="off">Aus</string>
     <string name="charge_limit">Ladelimit</string>
     <string name="charge_limit_hint">Kurz vor dem Limit prüft die App jede Minute und stoppt das Laden, sobald es erreicht ist. Braucht die Fernsteuerung.</string>
+    <string name="charge_limit_phones">Mehrere Handys, ein Auto? Stell das Limit nur auf einem ein.</string>
     <string name="state">Status</string>
     <string name="full_at">Voll um</string>
     <string name="limit_at">%1$d %% um</string>

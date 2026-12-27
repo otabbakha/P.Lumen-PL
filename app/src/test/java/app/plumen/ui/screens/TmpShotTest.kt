@@ -37,7 +37,7 @@ import java.util.Base64
 class TmpShotTest {
     private val all = mutableListOf<String>()
     private fun roots(v: android.view.View): List<android.view.View> = listOf(v) + ((v as? android.view.ViewGroup)?.let { g -> (0 until g.childCount).flatMap { roots(g.getChildAt(it)) } } ?: emptyList())
-    private fun idle(ms: Long) { var t = 0L; while (t < ms) { Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(Duration.ofMillis(50)); androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications(); Thread.sleep(8); t += 50 } }
+    private fun idle(ms: Long) { var t = 0L; while (t < ms) { try { Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(Duration.ofMillis(50)) } catch (e: Throwable) { println("IDLE " + e) }; androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications(); Thread.sleep(8); t += 50 } }
     private fun page(lang: String, scale: Float, name: String, picture: Boolean, content: @Composable () -> Unit) {
         try {
             val a = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
@@ -50,7 +50,7 @@ class TmpShotTest {
                     val out = mutableListOf<TextLayoutResult>()
                     n.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action?.invoke(out)
                     out.forEach { l ->
-                        val cut = (0 until l.lineCount).any { l.isLineEllipsized(it) } || l.hasVisualOverflow
+                        val cut = (0 until l.lineCount).any { l.isLineEllipsized(it) || l.getLineRight(it) - l.getLineLeft(it) > l.size.width + 2 } || l.multiParagraph.didExceedMaxLines
                         if (cut) all += "CUT|$lang|$scale|$name|${l.layoutInput.text.text.take(90).replace("\n", " / ")}|lines ${l.lineCount}|w ${l.size.width / 2}"
                     }
                 }
@@ -59,7 +59,7 @@ class TmpShotTest {
                 val o = java.io.ByteArrayOutputStream(); b.compress(Bitmap.CompressFormat.PNG, 100, o)
                 Base64.getEncoder().encodeToString(o.toByteArray()).chunked(4000).forEachIndexed { i, s -> all += "SHOT|${lang}_${name}|$i|$s" }
             }
-            a.finish(); idle(100)
+            a.setContent {}; idle(100)
         } catch (e: Throwable) { all += "ERR|$lang|$name|" + e.stackTraceToString().take(500).replace("\n", " ~ ") }
     }
     @Test @Config(application = app.plumen.PLumenApp::class, sdk = [34], qualifiers = "en-w360dp-h4000dp-xhdpi") fun all() {

@@ -59,6 +59,7 @@ PT = {
 'off': 'Desligado',
 'charge_limit': 'Limite de carga',
 'charge_limit_hint': 'Perto do limite, a app verifica a cada minuto e interrompe o carregamento assim que ele é atingido. Requer controlo remoto.',
+'charge_limit_phones': 'Vários telemóveis, um carro? Define o limite só num.',
 'state': 'Estado',
 'full_at': 'Cheia às',
 'limit_at': '%1$d %% às',
