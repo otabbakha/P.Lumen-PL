@@ -46,6 +46,8 @@ data class PlanInput(
     val consumption: Double,
     val dcPrice: Double,
     val preferred: Set<String> = emptySet(),
+    /** Never stop at any other network than [preferred]. */
+    val only: Boolean = false,
     /** The energy along the route with hills, wind and temperature; null: [consumption] all the way. */
     val energy: RouteEnergy? = null,
     /** Average price at home, for what comes out of the battery; null: no costs are shown. */
@@ -56,6 +58,7 @@ data class PlanInput(
  * Charging stops along a route, greedy and simple: drive as far as the battery allows (keeping
  * [PlanInput.minArriveSoc] in reserve), stop at a fast charger in the last part of that reach,
  * preferred networks first, then the furthest one, and charge to [PlanInput.maxChargeSoc].
+ * With [PlanInput.only] all other networks are left out from the start.
  * Where that is no preferred network, a second pass looks for one earlier on the way, see [prefer].
  * [chosen] replaces the automatic choice for a stop (index → station); the rest is planned again.
  */
@@ -93,6 +96,7 @@ object RoutePlanner {
     fun plan(road: Road, candidates: List<Candidate>, input: PlanInput, chosen: Map<Int, Candidate> = emptyMap()): TripPlan {
         // Looked up once: the names are compared again and again otherwise.
         val sites = candidates.map { Site(it, input.preferred.isNotEmpty() && Chargers.matches(it.charger.operator, input.preferred)) }
+            .filter { it.liked || !input.only }
         val first = drive(road, sites, input, chosen)
         return if (first.reachable && sites.any { it.liked }) prefer(road, sites, input, chosen, first) else first
     }

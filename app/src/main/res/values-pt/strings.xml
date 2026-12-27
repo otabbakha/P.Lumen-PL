@@ -72,7 +72,7 @@
     <string name="conn_account">Conta e início de sessão</string>
     <string name="conn_hidden">Funções ocultas</string>
     <string name="price_tariff_sub">Tarifa · vazio %1$s / fora de vazio %2$s</string>
-    <string name="pref_networks_sub">Assinaladas no Android Auto, escolhidas primeiro nos percursos</string>
+    <string name="pref_networks_sub">Assinaladas no Android Auto, usadas nos teus percursos</string>
     <string name="service_next">Próxima revisão em</string>
     <string name="service_overdue">Revisão em atraso há</string>
     <string name="service_or">ou %1$s, o que ocorrer primeiro</string>
@@ -727,6 +727,15 @@
     <string name="route_cost_home">Tudo da tua bateria, ao teu preço de casa</string>
     <string name="route_kw_unknown">potência desconhecida</string>
     <string name="route_note">A disponibilidade e os preços dos postos de carregamento não são em direto. As redes preferidas são escolhidas primeiro. A P.Lumen não tem navegação passo a passo.</string>
+    <string name="route_networks">Redes de carregamento</string>
+    <string name="route_first">Preferidas</string>
+    <string name="route_only">Só estas</string>
+    <string name="route_first_sub">A P.Lumen procura primeiro estas redes. Usa outras quando, sem elas, a viagem demoraria muito mais ou não seria possível.</string>
+    <string name="route_only_sub">A P.Lumen só planeia paragens nestas redes.</string>
+    <string name="route_only_none">Escolhe pelo menos uma rede.</string>
+    <string name="route_unreachable_only">As tuas redes não têm nenhum carregador rápido ao alcance numa parte do percurso. Escolhe mais redes ou diminui a reserva.</string>
+    <string name="route_allow_others">Permitir outras redes</string>
+    <string name="route_note_only">A disponibilidade e os preços dos postos de carregamento não são em direto. Só são usadas as redes que escolheste. A P.Lumen não tem navegação passo a passo.</string>
     <string name="route_no_stop">Não é preciso parar para carregar.</string>
     <string name="route_unreachable">Nenhum carregador rápido ao alcance numa parte do percurso. Diminui a reserva ou carrega até um nível mais alto.</string>
     <string name="route_failed">Não foi possível planear o percurso. Verifica a ligação e tenta de novo.</string>

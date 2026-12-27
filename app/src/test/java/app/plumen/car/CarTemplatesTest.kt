@@ -133,12 +133,23 @@ class CarTemplatesTest {
         assertEquals(listOf("", ""), CarText.fills(listOf(w(50f), w(60f)), emptyList()))
     }
 
+    @Test fun aPartWithoutEnergyLeavesTheCostOpen() {
+        val known = app.plumen.db.Trip(vehicleId = "V", startTs = 0, endTs = 600, distanceKm = 20.0, kwh = 3.0)
+        val far = AutoTrip.live(listOf(known, known.copy(startTs = 1200, endTs = 1800, distanceKm = 5.5, kwh = null)), emptyList(), 0.9)
+        assertEquals(25.5, far.km, 0.001); assertEquals(null, far.cost); assertEquals(null, far.use)
+        // Two short ones count together.
+        val short = known.copy(distanceKm = 3.0, kwh = null)
+        assertEquals(null, AutoTrip.live(listOf(short, known, short), emptyList(), 0.9).cost)
+        val near = AutoTrip.live(listOf(known, short), emptyList(), 0.9)
+        assertEquals(0.9, near.cost!!, 0.001); assertEquals(15.0, near.use!!, 0.001)
+    }
+
     @Test fun theDriveUnderWayIsShownAsAbout() {
         val t = app.plumen.db.Trip(vehicleId = "V", startTs = 0, endTs = 600, distanceKm = 1.5, kwh = 0.6)
-        val short = AutoTrip.live(t, emptyList(), 0.2)
+        val short = AutoTrip.live(listOf(t), emptyList(), 0.2)
         // Too short for a consumption.
         assertEquals(null, short.use)
-        val text = CarText.trip(ctx, AutoTrip.live(t.copy(distanceKm = 34.2, kwh = 5.0), emptyList(), 1.67), true).flatten().map { it.text }
+        val text = CarText.trip(ctx, AutoTrip.live(listOf(t.copy(distanceKm = 34.2, kwh = 5.0)), emptyList(), 1.67), true).flatten().map { it.text }
         assertEquals(listOf("≈ 34 km", "≈ 1.67 €"), text.take(2))
         assertTrue(text[2].startsWith("≈ 14.6"))
         // Its start is not known: dashes, nothing of the trip before.

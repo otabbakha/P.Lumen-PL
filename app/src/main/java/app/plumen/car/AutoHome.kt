@@ -14,23 +14,31 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 
 /**
- * The last trip, or the one under way ([live]). [use] per 100 km, in kWh or with [fuel] in litres;
+ * The last trip, or the one under way ([live]), with those before short stops as the trip list merges them. [use] per 100 km, in kWh or with [fuel] in litres;
  * [about]: its energy was worked out from the battery level.
  */
 internal data class AutoTrip(val km: Double, val cost: Double?, val use: Double?, val fuel: Boolean, val about: Boolean, val vs: Stats.VsUsual?, val live: Boolean = false) {
     companion object {
         /** Before that the consumption of a drive says nothing (km). */
         private const val USE_KM = 2.0
+        /** With more than this of the drive without a known energy, its cost and consumption would be too low (km). */
+        private const val UNKNOWN_KM = 5.0
 
         /** The drive under way: worked out by P.Lumen, so everything is about. */
-        fun live(t: Trip, history: List<Trip>, cost: Double?): AutoTrip =
-            of(t, history.filter { it.startTs < t.startTs }, cost).let { if (t.distanceKm < USE_KM) it.copy(use = null, vs = null) else it }.copy(about = true, live = true)
+        fun live(ts: List<Trip>, history: List<Trip>, cost: Double?): AutoTrip =
+            of(ts, history.filter { it.startTs < ts.first().startTs }, cost).let {
+                when {
+                    ts.filter { t -> t.sumKwh == null && t.fuelL == null }.sumOf { t -> t.distanceKm } > UNKNOWN_KM -> it.copy(cost = null, use = null, vs = null)
+                    it.km < USE_KM -> it.copy(use = null, vs = null)
+                    else -> it
+                }
+            }.copy(about = true, live = true)
 
         /** [history] with comparable energy. Only measured is compared with measured. */
-        fun of(t: Trip, history: List<Trip>, cost: Double?): AutoTrip {
-            val g = TripGroup(listOf(t))
-            val vs = if (Stats.measured(t)) Stats.vsUsual(g, history.filter(Stats::measured))?.takeIf { !it.usual } else null
-            return AutoTrip(t.distanceKm, cost, g.kwhPer100 ?: g.lPer100, g.kwhPer100 == null, g.kwhEstimated, vs)
+        fun of(ts: List<Trip>, history: List<Trip>, cost: Double?): AutoTrip {
+            val g = TripGroup(ts)
+            val vs = if (ts.all(Stats::measured)) Stats.vsUsual(g, history.filter(Stats::measured))?.takeIf { !it.usual } else null
+            return AutoTrip(ts.sumOf { it.distanceKm }, cost, g.kwhPer100 ?: g.lPer100, g.kwhPer100 == null, g.kwhEstimated, vs)
         }
     }
 }
@@ -56,8 +64,8 @@ internal data class AutoHome(
             suspend fun <T> part(block: suspend () -> T): T? = try { block() } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { null }
             val trips = part { repo.db.trips().since(id, now - 366 * 86400L) }.orEmpty()
             val history = part { repo.tripEnergy.first().comparable(trips) }.orEmpty()
-            suspend fun cost(t: Trip) = Stats.summary(listOf(t), 1, repo.db.charges().all(id), Pricing.typical(st), st.fuelPrice).let { if (it.hasCost) it.cost else null }
-            val trip = part { trips.filter { it.distanceKm > 0 }.maxByOrNull { it.startTs }?.let { AutoTrip.of(it, history, cost(it)) } }
+            suspend fun cost(ts: List<Trip>) = Stats.summary(ts, 1, repo.db.charges().all(id), Pricing.typical(st), st.fuelPrice).let { if (it.hasCost) it.cost else null }
+            val trip = part { Stats.merge(trips.filter { it.distanceKm > 0 }, st.mergePauseMinutes).firstOrNull()?.trips?.let { AutoTrip.of(it, history, cost(it)) } }
             val run = part { repo.liveTrip() }?.takeIf { it.running(now) }
             val fuel = s.powertrain == Powertrain.COMBUSTION
             AutoHome(
@@ -65,7 +73,7 @@ internal data class AutoHome(
                 charging = s.charging,
                 kw = if (s.charging) part { ChargeCalc.runningKw(repo.db.charges().running(id), s, now) } else null,
                 fullAt = s.reachAt(st.chargeLimit.takeIf { it > 0 } ?: 100), updatedAt = s.updatedAt ?: s.fetchedAt, trip = trip,
-                run = part { run?.trip(s, id, repo.capacityKwh.takeIf { repo.levelUse.value.on })?.let { AutoTrip.live(it, history, cost(it)) } },
+                run = part { run?.trips(s, id, repo.capacityKwh.takeIf { repo.levelUse.value.on })?.let { AutoTrip.live(it, history, cost(it)) } },
                 onRoad = run != null && !s.charging,
                 route = part { RouteStore(app).load(id, now)?.let { AutoRoute.of(it.planned, s.latitude, s.longitude) } },
             )
