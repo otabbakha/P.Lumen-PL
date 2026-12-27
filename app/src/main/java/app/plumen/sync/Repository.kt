@@ -99,6 +99,9 @@ data class LimitHold(val plugAt: Long, val delayed: Boolean, val hour: Int? = nu
     /** Mileage and time of the last stop at the limit; null and 0 for a hold from an older version. */
     val odo: Double? = null, val at: Long = 0)
 
+/** So long evcc is left alone after it could not be reached (seconds). */
+private const val EVCC_PAUSE = 900L
+
 /**
  * Single source of truth: talks to the cloud, keeps the database up to date and exposes state.
  * Polling cadence (≈ 1/8 of what the HA integration does): parked every 15 min (Android minimum),
@@ -264,6 +267,12 @@ class Repository(
     private suspend fun evccState(): EvccState {
         if (_evcc.value.at == 0L) kv("evcc")?.let { decode(EvccState.serializer(), it) }?.let { _evcc.value = it }
         return _evcc.value
+    }
+
+    /** evcc with a poll: when it did not answer, not again for [EVCC_PAUSE] unless the user asks. */
+    private suspend fun pollEvcc(force: Boolean, now: Long) {
+        val last = evccState()
+        if (force || last.ok || now - last.tried !in 0 until EVCC_PAUSE) runCatching { refreshEvcc() }
     }
 
     /** Reads price and (if wanted) the finished home charges from evcc; keeps the last values when it is not reachable. */
@@ -489,8 +498,11 @@ class Repository(
     suspend fun connect(codeOrUrl: String) {
         signIn(codeOrUrl)
         loadCar()
-        importTrips(days = 40)
+        firstTrips()
     }
+
+    /** The trips of the last weeks, right after the sign-in. Not at the same time as a poll, or both could add the same trip. */
+    suspend fun firstTrips(): ImportResult? = lock.withLock { importTrips(days = 40) }
 
     suspend fun signIn(codeOrUrl: String) {
         try { auth.exchangeCode(codeOrUrl) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) {
@@ -544,7 +556,7 @@ class Repository(
         if (list.isNotEmpty()) {
             _vehicles.value = list
             putKv("vehicles", AppJson.encodeToString(ListSerializer(StoredVehicle.serializer()), list))
-            if (list.none { it.id == vehicleId }) selectVehicle(list.first().id)
+            if (list.none { it.id == vehicleId }) select(list.first().id)
         }
         // For the problem report: whether the cloud offers alerts for this car at all.
         raw?.obj("_embedded").arr("vehicles")?.firstOrNull { it.str("id") == vehicleId }?.let {
@@ -554,7 +566,10 @@ class Repository(
         return list
     }
 
-    suspend fun selectVehicle(id: String) {
+    /** Waits for a running fetch: what it still writes belongs to the car before. */
+    suspend fun selectVehicle(id: String) = lock.withLock { select(id) }
+
+    private suspend fun select(id: String) {
         settings.update { it.copy(selectedVehicleId = id) }
         _status.value = kv("status:$id")?.let { decode(VehicleStatus.serializer(), it) }
         loadMissing(); loadAlertsUnread(); loadHold(); loadUsable(); updateCapacity(); runCatching { updateLevelUse() }; loadHealth(); loadClimateQuiet()
@@ -563,15 +578,14 @@ class Repository(
 
     // ---------------- polling ----------------
 
-    /** Fetches the status and everything that is due. Returns the new status, or null when not connected. [why] is for the app log. */
-    suspend fun refresh(force: Boolean = false, why: LogText = LogText.BACKGROUND, withTrips: Boolean = true): VehicleStatus? = lock.withLock {
+    /** Fetches the status and everything that is due. Returns the new status, or null when not connected. [why] is for the app log. [statusOnly]: nothing else is asked for, while the app waits for the car after a command. */
+    suspend fun refresh(force: Boolean = false, why: LogText = LogText.BACKGROUND, withTrips: Boolean = true, statusOnly: Boolean = false): VehicleStatus? = lock.withLock {
         if (demo) return@withLock _status.value?.copy(fetchedAt = nowSec(), updatedAt = nowSec() - 180)?.also { _status.value = it }
         if (auth.state != LoginState.OK) return@withLock null
         val now = nowSec()
         // No car known, because the account had none or the question for it failed: ask again, then go on as usual.
         if (vehicleId.isEmpty() && !CarLookup.due(CarLookup.decode(kv(CarLookup.KEY)), now, asked = force || why == LogText.IMPORT)) return@withLock null
         AppLog.add(LogEvent.FETCH_START, why.arg)
-        runCatching { refreshEvcc() } // home price first, so this poll already uses it
         try {
             if (vehicle == null) refreshVehicles()
             if (vehicleId.isEmpty()) {
@@ -605,12 +619,15 @@ class Repository(
             runCatching { recordHealth(new) }
             // Both with the same opinion about the cable: a doubt that begins or ends is no change of the cable.
             val before = prev?.copy(cableDoubt = new.cableDoubt)
+            // The home price before the charge is worked out; after the status is shown, as evcc cannot be reached away from home.
+            if (!statusOnly) pollEvcc(force, now)
             trackCharging(before, new, now)
             updateCapacity()
             runCatching { updateLevelUse() }
             if (prev?.inUse == true && !new.inUse) putKv("park_at:$vehicleId", now.toString())
-            runCatching { rightsIfStale() }
+            if (!statusOnly) runCatching { rightsIfStale() }
             Live.after(ctx, this, before, new, now)
+            if (statusOnly) { logDone(null); return@withLock new }
             if (force || now - (kv("maint_at:$vehicleId")?.toLongOrNull() ?: 0) > 6 * 3600) part(LogText.MAINTENANCE) { refreshMaintenance(now) }
             if (force || now - (kv("alerts_at:$vehicleId")?.toLongOrNull() ?: 0) > 600) { part(LogText.ALERTS) { refreshAlerts(now) }; loadAlertsUnread() }
             val parkAt = kv("park_at:$vehicleId")?.toLongOrNull() ?: 0
@@ -636,6 +653,7 @@ class Repository(
         } catch (e: Exception) {
             markSync(false)
             _lastError.value = e.message; lastFailure = e
+            if (!statusOnly) pollEvcc(force, now)
             AppLog.add(if ((e as? app.plumen.api.ApiException)?.code == 429) LogEvent.LIMITED else LogEvent.FETCH_FAILED, AppLog.reason(e))
             null
         }
@@ -905,7 +923,7 @@ class Repository(
     }
 
     /** [fillAll]: also fill missing consumption of older trips (the manual history import). */
-    suspend fun importTrips(days: Int = 40, fillAll: Boolean = false): ImportResult? {
+    private suspend fun importTrips(days: Int = 40, fillAll: Boolean = false): ImportResult? {
         if (demo) return null
         if (vehicleId.isEmpty()) return null
         // Without any status it is unknown whether this car's energy values need the correction.
@@ -1661,7 +1679,7 @@ class Repository(
     // ---------------- demo mode ----------------
 
     /** Switches to the sample vehicle; seeds the sample trips and charges once. */
-    suspend fun enterDemo() {
+    suspend fun enterDemo() = lock.withLock {
         // Store all sample data in one transaction first, then switch: the screens see the complete
         // data set at once instead of a few hundred half-finished updates.
         if (db.trips().all(DemoData.VEHICLE_ID).isEmpty()) {
@@ -1679,11 +1697,11 @@ class Repository(
     }
 
     /** Back to the real account (the sample data stays stored under its own vehicle id). */
-    suspend fun exitDemo() {
+    suspend fun exitDemo() = lock.withLock {
         settings.update { it.copy(demo = false, selectedVehicleId = "") }
         _status.value = null; _maintenance.value = null; _capacity.value = null
         _vehicles.value = kv("vehicles")?.let { decode(ListSerializer(StoredVehicle.serializer()), it) }.orEmpty()
-        _vehicles.value.firstOrNull()?.let { selectVehicle(it.id) }
+        _vehicles.value.firstOrNull()?.let { select(it.id) }
         // Started in the demo, [load] did not get this far.
         _loaded.value = true
     }

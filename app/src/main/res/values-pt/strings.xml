@@ -59,6 +59,7 @@
     <string name="off">Desligado</string>
     <string name="charge_limit">Limite de carga</string>
     <string name="charge_limit_hint">Perto do limite, a app verifica a cada minuto e interrompe o carregamento assim que ele é atingido. Requer controlo remoto.</string>
+    <string name="charge_limit_phones">Vários telemóveis, um carro? Define o limite só num deles.</string>
     <string name="state">Estado</string>
     <string name="full_at">Cheia às</string>
     <string name="limit_at">%1$d %% às</string>
@@ -609,6 +610,7 @@
     <string name="report_send">Enviar por e-mail</string>
     <string name="report_failed">Não foi possível criar o relatório. Tenta de novo.</string>
     <string name="report_mail_note">A tua app de e-mail abre com tudo preenchido, só tens de tocar em Enviar. O programador vê o teu endereço de e-mail e pode responder-te.</string>
+    <string name="report_mail_missing">Se o ficheiro faltar no e-mail, toca aqui em «Transferir ZIP» e anexa-o manualmente.</string>
     <string name="report_no_app">Nenhuma app de e-mail encontrada</string>
     <string name="report_no_app_text">Transfere o relatório como ZIP e envia-o, a partir de qualquer programa de e-mail, para este endereço:</string>
     <string name="report_copy">Copiar resumo</string>
@@ -949,6 +951,7 @@
     <string name="log_warnings">Avisos</string>
     <string name="log_jobs">Tarefas</string>
     <string name="log_today">Hoje</string>
+    <string name="today_short">Hoje</string>
     <string name="log_all_days">Todos os 14 dias</string>
     <string name="log_empty">Nada aqui.</string>
     <string name="log_location">Com localização</string>

@@ -173,6 +173,9 @@ fun Txt(
     overflow = TextOverflow.Ellipsis, letterSpacing = letter.sp, textAlign = align,
 )
 
+/** The phone's font is set clearly larger: words get a second line, and what stood side by side may stand below each other. */
+val largeFont: Boolean @Composable get() = androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.1f
+
 /** One line that gets smaller rather than wrapping or being cut, also with a large system font. */
 @Composable
 fun FitTxt(text: String, size: Int, color: Color = P.c.text, weight: FontWeight = FontWeight.Normal, at: Alignment = Alignment.Center, modifier: Modifier = Modifier) {
@@ -389,7 +392,7 @@ fun PButton(
             Icon(icon, null, tint = if (strong) p.active else color, modifier = Modifier.size(if (compact) 16.dp else 18.dp))
             Spacer(Modifier.width(if (compact) 6.dp else 8.dp))
         }
-        Txt(text, size = if (compact) 13 else 14, weight = FontWeight.SemiBold, color = color, maxLines = lines)
+        Txt(text, size = if (compact) 13 else 14, weight = FontWeight.SemiBold, color = color, maxLines = if (largeFont) maxOf(lines, 2) else lines, align = androidx.compose.ui.text.style.TextAlign.Center)
     }
 }
 
@@ -535,17 +538,21 @@ fun ListRow(
             Icon(icon, null, tint = titleColor ?: if (dimmed) p.dim else p.muted, modifier = Modifier.size(20.dp))
             Spacer(Modifier.width(14.dp))
         }
+        // With a large system font the value stands below a title that would have no room beside it.
+        val large = largeFont
+        val below = large && value != null && title.length + value.length > 30 / androidx.compose.ui.platform.LocalDensity.current.fontScale
         Column(Modifier.weight(1f)) {
             // Without a value beside it, or with a large system font, a long title goes on in a second line instead of being cut.
-            val lines = if (value == null || androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.1f) 2 else 1
+            val lines = if (value == null || large) 2 else 1
             Txt(title, size = 15, maxLines = lines, color = titleColor ?: if (dimmed) p.dim else p.text)
             if (sub != null && subValue != null) @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class) androidx.compose.foundation.layout.FlowRow {
                 // The value goes on in the next line when both do not fit.
                 Txt("$sub ", size = 12, color = p.dim, maxLines = 1)
                 Txt(subValue.first, size = 12, color = subValue.second, maxLines = 1)
-            } else if (sub != null) Txt(sub, size = 12, color = subColor, maxLines = 3)
+            } else if (sub != null) Txt(sub, size = 12, color = subColor, maxLines = if (large) 6 else 3)
+            if (below) Txt(value!!, size = 14, color = valueColor, modifier = Modifier.padding(top = 2.dp))
         }
-        if (value != null) Txt(value, size = 14, color = valueColor, maxLines = valueLines, align = if (valueLines > 1) androidx.compose.ui.text.style.TextAlign.End else null)
+        if (value != null && !below) Txt(value, size = 14, color = valueColor, maxLines = valueLines, align = if (valueLines > 1) androidx.compose.ui.text.style.TextAlign.End else null)
         if (chevron && onClick != null) {
             Spacer(Modifier.width(6.dp))
             Icon(Ic.chevron, null, tint = p.dim, modifier = Modifier.size(18.dp))

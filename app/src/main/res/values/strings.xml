@@ -60,6 +60,7 @@
     <string name="off">Off</string>
     <string name="charge_limit">Charge limit</string>
     <string name="charge_limit_hint">Close to the limit, the app checks every minute and stops charging once it is reached. Requires remote control.</string>
+    <string name="charge_limit_phones">Several phones, one car? Set the limit on just one.</string>
     <string name="state">State</string>
     <string name="full_at">Full at</string>
     <string name="limit_at">%1$d %% at</string>
@@ -610,6 +611,7 @@
     <string name="report_send">Send by e-mail</string>
     <string name="report_failed">The report couldn\'t be created. Please try again.</string>
     <string name="report_mail_note">Your mail app opens with everything filled in, you only tap Send there. The developer sees your e-mail address and can answer you.</string>
+    <string name="report_mail_missing">If the file is missing in the mail, tap \"Download ZIP\" here and attach it yourself.</string>
     <string name="report_no_app">No mail app found</string>
     <string name="report_no_app_text">Download the report as a ZIP and send it from any mail program to this address:</string>
     <string name="report_copy">Copy summary</string>
@@ -950,6 +952,7 @@
     <string name="log_warnings">Warnings</string>
     <string name="log_jobs">Jobs</string>
     <string name="log_today">Today</string>
+    <string name="today_short">Today</string>
     <string name="log_all_days">All 14 days</string>
     <string name="log_empty">Nothing here.</string>
     <string name="log_location">With location</string>

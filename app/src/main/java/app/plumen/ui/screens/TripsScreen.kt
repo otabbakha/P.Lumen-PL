@@ -225,7 +225,7 @@ private fun AllTripsRow(months: Set<YearMonth>, onClick: () -> Unit) {
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
                 Txt(stringResource(R.string.all_trips), size = 18, weight = FontWeight.SemiBold, maxLines = 1)
-                Txt(stringResource(R.string.by_year_month, range), size = 13, color = p.muted, maxLines = 1, modifier = Modifier.padding(top = 2.dp))
+                Txt(stringResource(R.string.by_year_month, range), size = 13, color = p.muted, maxLines = 2, modifier = Modifier.padding(top = 2.dp))
             }
             Icon(Ic.chevron, null, tint = p.muted, modifier = Modifier.size(20.dp))
         }
@@ -357,7 +357,7 @@ private fun DayBars(groups: List<TripGroup>, context: TripsContext) {
                 }
                 Spacer(Modifier.height(6.dp))
                 // Gets smaller where the word for today is a long one.
-                app.plumen.ui.FitTxt(if (b.date == today) stringResource(R.string.log_today) else Fmt.weekday(b.date), 11, if (on) p.text else p.muted, if (on) FontWeight.SemiBold else FontWeight.Normal)
+                app.plumen.ui.FitTxt(if (b.date == today) stringResource(if (app.plumen.ui.largeFont) R.string.today_short else R.string.log_today) else Fmt.weekday(b.date), 11, if (on) p.text else p.muted, if (on) FontWeight.SemiBold else FontWeight.Normal)
             }
         }
     }

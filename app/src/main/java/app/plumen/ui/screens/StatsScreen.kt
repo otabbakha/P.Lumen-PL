@@ -245,11 +245,14 @@ fun StatsScreen(vm: MainViewModel, again: kotlinx.coroutines.flow.Flow<*>) {
 
         // ---- consumption by outside temperature
         Spacer(Modifier.height(14.dp))
+        val miles = Units.miles && !combustion
+        val better = stringResource(if (miles) R.string.higher_better else R.string.lower_better)
+        val large = app.plumen.ui.largeFont
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            val miles = Units.miles && !combustion
             SectionLabel(stringResource(if (miles) R.string.by_temperature_eff else R.string.by_temperature), Modifier.weight(1f))
-            Txt(stringResource(if (miles) R.string.higher_better else R.string.lower_better), size = 12, color = p.muted, maxLines = 1, modifier = Modifier.padding(start = 8.dp, end = 4.dp))
+            if (!large) Txt(better, size = 12, color = p.muted, maxLines = 1, modifier = Modifier.padding(start = 8.dp, end = 4.dp))
         }
+        if (large) Txt(better, size = 12, color = p.muted, modifier = Modifier.padding(start = 4.dp, bottom = 8.dp))
         // Old and new trips only side by side when their energy was worked out the same way.
         val alike = remember(trips, groups, energy, settings.mergePauseMinutes) { if (energy.byLevel) Stats.merge(energy.comparable(trips), settings.mergePauseMinutes) else groups }
         Card { TemperatureChart(alike, combustion, today) }
@@ -594,7 +597,7 @@ internal fun SinceFigure(icon: androidx.compose.ui.graphics.vector.ImageVector, 
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(icon, null, tint = p.muted, modifier = Modifier.size(15.dp))
             Spacer(Modifier.width(5.dp))
-            Txt(label, size = 12, color = p.muted, maxLines = 1)
+            app.plumen.ui.FitTxt(label, 12, p.muted, at = Alignment.CenterStart, modifier = Modifier.weight(1f).padding(end = 6.dp))
         }
         Row {
             Txt(value, size = 26, weight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.alignByBaseline())
@@ -763,6 +766,8 @@ private fun TemperatureRow(label: String, use: Stats.TempUse?, value: Double?, m
             })
         } else length.animateTo(target, tween(400, easing = FastOutSlowInEasing))
     }
+    val fonts = androidx.compose.ui.platform.LocalDensity.current.fontScale
+    val labels = 72.dp * maxOf(fonts, 1f)
     val thick by animateDpAsState(if (open) 12.dp else 6.dp, tween(250), label = "thick")
     val color by animateColorAsState(if (best) p.green else p.active, tween(400), label = "bar")
     Column(
@@ -770,7 +775,7 @@ private fun TemperatureRow(label: String, use: Stats.TempUse?, value: Double?, m
         verticalArrangement = Arrangement.Center,
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Txt(label, size = 13, color = p.muted, maxLines = 1, modifier = Modifier.width(72.dp))
+            Txt(label, size = 13, color = p.muted, maxLines = 1, modifier = Modifier.width(labels))
             androidx.compose.foundation.Canvas(Modifier.weight(1f).height(20.dp)) {
                 val h = thick.toPx()
                 val w = size.width * length.value.coerceIn(0f, 1f - 7.dp.toPx() / size.width)
@@ -783,14 +788,14 @@ private fun TemperatureRow(label: String, use: Stats.TempUse?, value: Double?, m
             }
             Txt(
                 Fmt.n(value, 1), size = 13, color = if (value == null) p.dim else p.text,
-                weight = FontWeight.SemiBold, maxLines = 1, align = androidx.compose.ui.text.style.TextAlign.End, modifier = Modifier.width(54.dp),
+                weight = FontWeight.SemiBold, maxLines = 1, align = androidx.compose.ui.text.style.TextAlign.End, modifier = Modifier.width(54.dp * maxOf(fonts, 1f)),
             )
         }
         Unfold(open && use != null) {
             val u = use ?: return@Unfold
             Txt(
                 listOfNotNull(tripsText(u.trips), Fmt.km(u.km), if (u.thin) stringResource(R.string.temp_too_few) else null).joinToString(" · "),
-                size = 12, color = p.muted, modifier = Modifier.padding(start = 72.dp, bottom = 6.dp),
+                size = 12, color = p.muted, modifier = Modifier.padding(start = labels, bottom = 6.dp),
             )
         }
     }

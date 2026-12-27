@@ -215,7 +215,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     private val _refreshing = MutableStateFlow(false)
-    val refreshing = _refreshing.asStateFlow()
+    private val switch = CarSwitch(_refreshing)
+    /** A fetch is running, or the car changes and waits for one. */
+    val refreshing = kotlinx.coroutines.flow.combine(_refreshing, switch.running) { a, b -> a || b }.stateIn(viewModelScope, SharingStarted.Eagerly, false)
     private val _busy = MutableStateFlow<Command?>(null)
     val busy = _busy.asStateFlow()
     private val _message = MutableStateFlow<UiMessage?>(null)
@@ -381,6 +383,18 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         return true
     }
 
+    /** A sign-in that came back from the browser. One that nobody started here, or too long ago, is not used. */
+    fun signInCame(input: String) {
+        if (!repo.auth.answerExpected()) {
+            AppLog.add(LogEvent.SIGN_IN_FAILED, "not started here")
+            if (settings.value.setupDone) say(R.string.st_e_expired)
+            else if (_signIn.value.phase != SignInPhase.LOADING) _signIn.value = SignInUi(error = SignInError.EXPIRED)
+            return
+        }
+        repo.auth.answerTaken()
+        connect(input)
+    }
+
     fun connect(input: String) {
         if (!settings.value.setupDone) { setupSignIn(input); return }
         viewModelScope.launch {
@@ -412,7 +426,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 try {
                     withContext(Dispatchers.IO) { repo.loadCar(trips = false) }
                     if (vehicles.value.isEmpty()) SignInUi(error = SignInError.NO_CAR) else {
-                        viewModelScope.launch(Dispatchers.IO) { runCatching { repo.importTrips(days = 40) } }
+                        viewModelScope.launch(Dispatchers.IO) { runCatching { repo.firstTrips() } }
                         SignInUi()
                     }
                 } catch (e: kotlinx.coroutines.CancellationException) {
@@ -427,9 +441,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun setDemo(on: Boolean) = viewModelScope.launch {
-        withContext(Dispatchers.IO) { if (on) repo.enterDemo() else repo.exitDemo() }
-        if (!on) update { it.afterDemo() }
-        updateRemoteInfo()
+        switch.run {
+            withContext(Dispatchers.IO) { if (on) repo.enterDemo() else repo.exitDemo() }
+            if (!on) update { it.afterDemo() }
+            updateRemoteInfo()
+        }
         if (!on) refresh()
     }
 
@@ -437,7 +453,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun selectVehicle(id: String) = viewModelScope.launch {
         if (_busy.value == null) _command.value = null // a failed command of the other car
-        withContext(Dispatchers.IO) { repo.selectVehicle(id) }
+        switch.run { withContext(Dispatchers.IO) { repo.selectVehicle(id) } }
         refresh()
     }
 
@@ -846,6 +862,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         return buildString {
             appendLine("P.Lumen ${app.plumen.BuildConfig.VERSION_NAME}")
             appendLine("Android ${android.os.Build.VERSION.RELEASE} (SDK ${android.os.Build.VERSION.SDK_INT}) · ${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}")
+            plumen.store.trouble?.let { appendLine("Secure storage: $it") }
             appendLine("Brand: ${st.brandId} · country: ${st.country} · vehicles: ${vehicles.value.size}")
             val cars = app.plumen.domain.CarLookup.decode(runCatching { repo.kv(app.plumen.domain.CarLookup.KEY) }.getOrNull())
             appendLine("Cars in the account: " + (cars?.let { l ->
@@ -1158,7 +1175,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val until = maxOf(sentAt + CONFIRM_TIMEOUT_S, System.currentTimeMillis() / 1000 + atLeast)
         kotlinx.coroutines.delay(4_000)
         while (System.currentTimeMillis() / 1000 < until) {
-            val s = withContext(Dispatchers.IO) { runCatching { repo.refresh(force = true, why = LogText.COMMAND) }.getOrNull() }
+            val s = withContext(Dispatchers.IO) { runCatching { repo.refresh(force = true, why = LogText.COMMAND, statusOnly = true) }.getOrNull() }
             if (s != null && shown(s)) return true
             if ((s?.updatedAt ?: 0L) > sentAt) onReport()
             kotlinx.coroutines.delay(gapMs)

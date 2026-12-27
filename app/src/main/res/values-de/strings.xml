@@ -59,6 +59,7 @@
     <string name="off">Aus</string>
     <string name="charge_limit">Ladelimit</string>
     <string name="charge_limit_hint">Kurz vor dem Limit prüft die App jede Minute und stoppt das Laden, sobald es erreicht ist. Braucht die Fernsteuerung.</string>
+    <string name="charge_limit_phones">Mehrere Handys, ein Auto? Stell das Limit nur auf einem ein.</string>
     <string name="state">Status</string>
     <string name="full_at">Voll um</string>
     <string name="limit_at">%1$d %% um</string>
@@ -609,6 +610,7 @@
     <string name="report_send">Per E-Mail senden</string>
     <string name="report_failed">Der Bericht konnte nicht erstellt werden. Bitte versuche es erneut.</string>
     <string name="report_mail_note">Deine Mail-App öffnet sich fertig ausgefüllt, du tippst dort nur noch auf Senden. Der Entwickler sieht deine E-Mail-Adresse und kann dir antworten.</string>
+    <string name="report_mail_missing">Fehlt die Datei in der Mail, tippe hier auf „ZIP herunterladen“ und hänge sie selbst an.</string>
     <string name="report_no_app">Keine Mail-App gefunden</string>
     <string name="report_no_app_text">Lade den Bericht als ZIP herunter und sende ihn aus einem beliebigen Mail-Programm an diese Adresse:</string>
     <string name="report_copy">Kurzfassung kopieren</string>
@@ -949,6 +951,7 @@
     <string name="log_warnings">Warnungen</string>
     <string name="log_jobs">Abläufe</string>
     <string name="log_today">Heute</string>
+    <string name="today_short">Heute</string>
     <string name="log_all_days">Alle 14 Tage</string>
     <string name="log_empty">Hier ist nichts.</string>
     <string name="log_location">Mit Standort</string>
