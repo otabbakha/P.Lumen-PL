@@ -51,13 +51,6 @@ object Ic {
         "noCar", 44f, "M22 5L41.5 38.5H2.5Z" to 1.8f, "M13.5 31.5v-4l2.2-4.6h12.6l2.2 4.6v4M13.5 28h17M13.5 31.5h17" to 1.8f,
         circle(17f, 33f, 1.4f) + circle(27f, 33f, 1.4f) to 1.8f,
     )
-    // Lucide, ISC
-    val tWc = line("tWc", "M7 12h13a1 1 0 0 1 1 1a5 5 0 0 1-5 5h-.6a.5.5 0 0 0-.42.77l1.54 2.46a.5.5 0 0 1-.42.77H5.4a.5.5 0 0 1-.42-.77L7 18", "M8 18a5 5 0 0 1-5-5V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v8")
-    val tFood = line("tFood", "M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2", "M7 2v20", "M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7")
-    val tCafe = line("tCafe", "M10 2v2", "M14 2v2", "M6 2v2", "M16 8a1 1 0 0 1 1 1v8a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V9a1 1 0 0 1 1-1h14a4 4 0 1 1 0 8h-1")
-    val tShop = line("tShop", circle(8f, 21f, 1f), circle(19f, 21f, 1f), "M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12")
-    val tSeat = line("tSeat", "M4 5h16M4 9.5h16M2 14h20M5 14v6M19 14v6M5 5v9M19 5v9")
-    val tPlay = line("tPlay", "M6 21L9 3h6l3 18M7 3h10M10.5 3v11M13.5 3v11M9.5 14h5")
     val nav = line("nav", "M3 11l18-8-8 18-2-8z")
     val help = line("help", circle(12f, 12f, 9f), "M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7", "M12 17v.1")
     val stats = line("stats", "M4 20V10", "M10 20V4", "M16 20v-7", "M22 20H2")
