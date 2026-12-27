@@ -141,7 +141,7 @@ private fun legText(t: Trip): String =
 private fun Station(time: String, name: String, number: Int?, first: Boolean, last: Boolean, leg: String?, fastSec: Long?, line: Color) {
     val p = P.c
     // In text units, so everything still lines up with a large system font.
-    val (row, mark, clock) = with(LocalDensity.current) { Triple(20.sp.toDp(), 16.sp.toDp(), 13.sp.toDp() * (if (Fmt.time(0).length > 5) 4.6f else 3.1f)) }
+    val (row, mark, clock) = with(LocalDensity.current) { Triple(20.sp.toDp(), 16.sp.toDp(), 13.sp.toDp() * (if (Fmt.time(0).length > 5) 5.1f else 3.1f)) }
     Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
         Text(time, color = if (first) p.muted else p.dim, fontSize = 13.sp, lineHeight = 20.sp, maxLines = 1, modifier = Modifier.width(clock))
         Column(Modifier.width(mark).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally) {
