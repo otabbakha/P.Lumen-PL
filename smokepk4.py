@@ -42,11 +42,11 @@ for page in part:
     elif page in ('pricen','saved'):
         for l,n in (('de',True),('en',False)): go(page,l,n,4); sh('cmd','statusbar','expand-notifications'); time.sleep(2); pic(f'{page}_{l}'); sh('cmd','statusbar','collapse'); sh('cmd','notification','cancel_all')
     elif page=='weather':
-        sh('pm','revoke','app.plumen','android.permission.ACCESS_COARSE_LOCATION'); feed(); real(); show('v'); pic('w0')
-        tap('Ort wählen'); time.sleep(5); pic('w1'); tap('Mein Standort'); time.sleep(4); show('ask'); pic('w2')
+        sh('pm','revoke','app.plumen','android.permission.ACCESS_COARSE_LOCATION'); feed(); sh('cmd','location','is-location-enabled'); real(); show('v'); pic('w0')
+        tap('Ort wählen'); time.sleep(5); pic('w1'); [ (tap('Mein Standort'), time.sleep(5)) for _ in range(4) if not any(x in ('Gewählt','While using the app') for x,_ in nodes()) ]; show('ask'); pic('w2')
         for t in ('Bei Nutzung der App','Während der Nutzung der App','While using the app','Only this time','Nur dieses Mal'):
             if any(x==t for x,_ in nodes()): tap(t); break
-        time.sleep(3); show('after'); pic('w3'); sh('input','keyevent','4'); time.sleep(20); show('page'); pic('w4')
+        time.sleep(3); show('after'); pic('w3'); sh('input','keyevent','4'); time.sleep(20); show('page'); print('RES|last|',[l.strip()[:160] for l in sh('dumpsys','location').split(chr(10)) if 'last location' in l or 'plumen' in l][:12]); print('RES|net|',subprocess.run(['adb','shell','ping -c1 -W3 api.open-meteo.com'],capture_output=True,text=True).stdout[-200:].replace(chr(10),' ')); pic('w4')
         print('RES|location|',sh('dumpsys','location')[:0], [l.strip() for l in sh('dumpsys','location').split(chr(10)) if 'plumen' in l][:6])
         sh('pm','revoke','app.plumen','android.permission.ACCESS_COARSE_LOCATION'); real(); show('revoked'); pic('w5')
     elif page=='backup':
