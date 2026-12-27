@@ -477,6 +477,8 @@ fun VehicleScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.
                             app.plumen.ui.LimitSlider(stringResource(R.string.charge_limit), limit) { v -> vm.update { it.copy(chargeLimit = v) } }
                             Spacer(Modifier.height(6.dp))
                             Txt(stringResource(R.string.charge_limit_hint), size = 12, color = p.dim)
+                            Spacer(Modifier.height(6.dp))
+                            Txt(stringResource(R.string.charge_limit_phones), size = 12, color = p.dim)
                             Spacer(Modifier.height(12.dp))
                         }
                     }

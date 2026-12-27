@@ -60,6 +60,7 @@ S = {
 "off": ("Off", "Aus"),
 "charge_limit": ('Charge limit', 'Ladelimit'),
 "charge_limit_hint": ('Close to the limit, the app checks every minute and stops charging once it is reached. Requires remote control.', 'Kurz vor dem Limit prüft die App jede Minute und stoppt das Laden, sobald es erreicht ist. Braucht die Fernsteuerung.'),
+"charge_limit_phones": ('Several phones, one car? Set the limit on just one.', 'Mehrere Handys, ein Auto? Stell das Limit nur auf einem ein.'),
 "state": ("State", "Status"),
 "full_at": ("Full at", "Voll um"),
 "limit_at": ("%1$d %% at", "%1$d %% um"),

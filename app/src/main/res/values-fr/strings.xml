@@ -59,6 +59,7 @@
     <string name="off">Désactivé</string>
     <string name="charge_limit">Limite de charge</string>
     <string name="charge_limit_hint">À l\'approche de la limite, l\'application vérifie chaque minute et arrête la charge dès qu\'elle est atteinte. Nécessite le contrôle à distance.</string>
+    <string name="charge_limit_phones">Plusieurs téléphones, une voiture ? Réglez la limite sur un seul.</string>
     <string name="state">État</string>
     <string name="full_at">Pleine à</string>
     <string name="limit_at">%1$d %% à</string>

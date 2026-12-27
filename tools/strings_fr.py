@@ -59,6 +59,7 @@ FR = {
 'off': 'Désactivé',
 'charge_limit': 'Limite de charge',
 'charge_limit_hint': "À l'approche de la limite, l'application vérifie chaque minute et arrête la charge dès qu'elle est atteinte. Nécessite le contrôle à distance.",
+'charge_limit_phones': 'Plusieurs téléphones, une voiture\xa0? Réglez la limite sur un seul.',
 'state': 'État',
 'full_at': 'Pleine à',
 'limit_at': '%1$d %% à',
