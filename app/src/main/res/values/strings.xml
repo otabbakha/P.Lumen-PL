@@ -598,6 +598,7 @@
     <string name="backup_folder">Folder</string>
     <string name="st_backup">Weekly backup</string>
     <string name="st_backup_sub">Saves your trips and charges in Download/P.Lumen on this phone. If you lose the phone, this backup is lost too.</string>
+    <string name="st_backup_sub_folder">Saves your trips and charges in a folder you choose on this phone. If you lose the phone, this backup is lost too.</string>
     <string name="backup_auto_failed">Automatic backup failed on %1$s</string>
     <string name="backup_choose_folder">Choose folder</string>
     <string name="backup_keep">Keep backups</string>

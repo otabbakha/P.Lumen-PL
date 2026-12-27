@@ -592,6 +592,7 @@ PT = {
 'backup_folder': 'Pasta',
 'st_backup': 'Cópia de segurança semanal',
 'st_backup_sub': 'Guarda as tuas viagens e carregamentos em Download/P.Lumen neste telemóvel. Se perderes o telemóvel, perdes também esta cópia.',
+'st_backup_sub_folder': 'Guarda as tuas viagens e carregamentos numa pasta à tua escolha neste telemóvel. Se perderes o telemóvel, perdes também esta cópia.',
 'backup_auto_failed': 'A cópia automática falhou em %1$s',
 'backup_choose_folder': 'Escolher pasta',
 'backup_keep': 'Cópias a guardar',

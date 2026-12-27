@@ -21,6 +21,8 @@ data class StopsDone(
     val moved: Boolean = false,
     /** How much less than planned (%) the car had when it left the last stop that is done. */
     val short: Double = 0.0,
+    /** The last stop that is done was driven past, or nobody knows with how much the car left it: no level at the next one. */
+    val unknown: Boolean = false,
 ) {
     /** A stop of the plan: where, how far along the road (km), and the level (%) the plan goes on with. */
     data class Place(val lat: Double, val lon: Double, val km: Double, val departSoc: Double)
@@ -30,16 +32,16 @@ data class StopsDone(
     /** The place to open next in a navigation app, where [next] was the one after the last opened. */
     fun next(next: Int, count: Int): Int = if (moved || next in done) firstOpen(count) else next
 
-    /** Done by hand or by driving on: the stops before it are behind the user as well. */
-    fun with(index: Int, short: Double = 0.0): StopsDone {
+    /** Done by hand or by driving on: the stops before it are behind the user as well. [short] is null when it is not known. */
+    fun with(index: Int, short: Double? = 0.0): StopsDone {
         val all = done + (0..index).filter { it !in kept } + index
-        return if (all == done) this else copy(done = all, kept = kept - index, moved = true, short = if (index == all.max()) short else this.short)
+        return if (all == done) this else copy(done = all, kept = kept - index, moved = true, short = if (index == all.max()) short ?: 0.0 else this.short, unknown = if (index == all.max()) short == null else unknown)
     }
 
-    fun without(index: Int) = copy(done = done - index, seen = seen - index, kept = kept + index, short = 0.0)
+    fun without(index: Int) = copy(done = done - index, seen = seen - index, kept = kept + index, short = 0.0, unknown = false)
 
     /** Another station for the stop [index]: from there on the plan is a new one. */
-    fun before(index: Int): StopsDone = StopsDone(at, done.before(index), seen.before(index), kept.before(index), moved, short)
+    fun before(index: Int): StopsDone = StopsDone(at, done.before(index), seen.before(index), kept.before(index), moved, short, unknown)
 
     private fun Set<Int>.before(index: Int) = filterTo(mutableSetOf()) { it < index }
 
@@ -49,19 +51,18 @@ data class StopsDone(
      */
     fun follow(stops: List<Place>, charges: List<Charge>, odoKm: Double?, drivenKm: Double?): StopsDone {
         fun free(i: Int) = i !in done && i !in kept
-        val charged = charges.filter { it.startTs >= at }.mapNotNull { c ->
+        // The last charge at each stop.
+        val last = charges.filter { it.startTs >= at }.sortedBy { it.startTs }.mapNotNull { c ->
             val lat = c.latitude ?: return@mapNotNull null; val lon = c.longitude ?: return@mapNotNull null
-            if ((odoKm ?: return@mapNotNull null) - (c.odometerKm ?: return@mapNotNull null) < GONE_KM) return@mapNotNull null
             val near = stops.map { Chargers.distanceKm(lat, lon, it.lat, it.lon) }.withIndex().minByOrNull { it.value } ?: return@mapNotNull null
             if (near.value <= ChargeTarget.AT_STOP_KM) near.index to c else null
-        }.maxByOrNull { it.first }
+        }.toMap()
+        fun short(i: Int) = last[i]?.socEnd?.let { (stops[i].departSoc - it).coerceAtLeast(0.0) }
+        val charged = last.filterValues { c -> odoKm != null && c.odometerKm != null && odoKm - c.odometerKm >= GONE_KM }.keys.maxOrNull()
         val passed = if (drivenKm == null) -1 else stops.indexOfLast { it.km + GONE_KM <= drivenKm }
         var next = this
-        if (charged != null && free(charged.first)) {
-            val (i, c) = charged
-            next = next.with(i, c.socEnd?.let { (stops[i].departSoc - it).coerceAtLeast(0.0) } ?: 0.0)
-        }
-        if (passed >= 0 && next.let { n -> passed !in n.done && passed !in n.kept }) next = next.with(passed)
+        if (charged != null && free(charged)) next = next.with(charged, short(charged))
+        if (passed >= 0 && next.let { n -> passed !in n.done && passed !in n.kept }) next = next.with(passed, short(passed))
         return next
     }
 

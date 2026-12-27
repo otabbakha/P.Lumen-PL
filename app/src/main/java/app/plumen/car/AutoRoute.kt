@@ -18,6 +18,8 @@ internal data class AutoRoute(
     val target: Int, val drivenKm: Double?,
     /** Stops that are behind the car, see [StopsDone]. */
     val done: Set<Int> = emptySet(),
+    /** Nobody knows with how much the car left the last stop: no level at the next one. */
+    val unknown: Boolean = false,
 ) {
     /** Level on arrival at the next stop, or at the destination after the last one. */
     val nextSoc: Double? get() = if (target < stops.size) stops[target].arriveSoc else arriveSoc
@@ -48,8 +50,8 @@ internal data class AutoRoute(
             // The one opened last in the navigation app is on the way as well.
             var target = maxOf(passed, done.next(p.next, stops.size) - 1, open).coerceAtMost(stops.size)
             while (target in done.done) target++
-            return AutoRoute(stops, p.dest.name, p.dest.lat, p.dest.lon, p.plan.distanceKm, (p.plan.arriveSoc - if (stops.size - 1 in done.done) done.short else 0.0).takeIf { complete && it >= 0 },
-                target, driven, done.done)
+            return AutoRoute(stops, p.dest.name, p.dest.lat, p.dest.lon, p.plan.distanceKm, p.arriveSoc(stops.size, done)?.takeIf { complete && it >= 0 },
+                target, driven, done.done, done.unknown)
         }
     }
 }

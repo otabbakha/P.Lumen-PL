@@ -594,6 +594,7 @@ FR = {
 'backup_folder': 'Dossier',
 'st_backup': "Sauvegarde hebdomadaire",
 'st_backup_sub': "Enregistre vos trajets et recharges dans Download/P.Lumen sur ce téléphone. Si vous perdez le téléphone, cette sauvegarde est perdue aussi.",
+'st_backup_sub_folder': "Enregistre vos trajets et recharges dans un dossier de votre choix sur ce téléphone. Si vous perdez le téléphone, cette sauvegarde est perdue aussi.",
 'backup_auto_failed': "Échec de la sauvegarde automatique le %1$s",
 'backup_choose_folder': "Choisir un dossier",
 'backup_keep': "Sauvegardes à garder",

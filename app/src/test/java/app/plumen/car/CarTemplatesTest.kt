@@ -70,6 +70,9 @@ class CarTemplatesTest {
         assertEquals("Destination", rows.last().title.toString())
         // Out of reach: no level, but why.
         assertEquals("Charging stops are missing", routeRows(ctx, route.copy(arriveSoc = null), 6) { _, _, _ -> }.last().texts[1].toString())
+        // Driven past a stop without charging there: a dash, and nothing is missing.
+        val past = routeRows(ctx, route.copy(arriveSoc = null, done = stops.indices.toSet(), target = stops.size, unknown = true), 6) { _, _, _ -> }.single()
+        assertEquals("Destination", past.texts[1].toString()); assertEquals(true, past.texts[0].toString().endsWith("with –"))
         val ch = Charger("", 1.0, 1.0, 0.4, 2, 22.0, false, true)
         val row = list(listOf(chargerRow(ctx, 0, ch) {})).itemList!!.items.single() as androidx.car.app.model.Row
         assertEquals("2 × 22 kW · Type 2", row.texts[1].toString())

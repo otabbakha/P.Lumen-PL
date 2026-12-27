@@ -578,6 +578,7 @@ internal fun ResultPanel(pl: Planned, electric: Boolean, fahrenheit: Boolean, na
     // Without stations the plan is the way alone: no charging time in it, and the level at the destination without a stop.
     val alone = pl.stations == Stations.LOADING || pl.stations == Stations.FAILED
     val arrives = if (alone) plan.arriveSoc >= 0 else plan.reachable
+    val soc = pl.arriveSoc(plan.stops.size, done)
     // Only a plan that arrives knows how long all of its charging takes.
     val charging = !alone && plan.reachable && plan.stops.isNotEmpty()
     Card(modifier, padding = 12.dp) {
@@ -587,8 +588,8 @@ internal fun ResultPanel(pl: Planned, electric: Boolean, fahrenheit: Boolean, na
                 distance,
                 Stat(stringResource(if (charging) R.string.route_incl_charging else R.string.route_drive_time), Fmt.durationShort(((if (charging) plan.totalMin else plan.driveMin) * 60).toLong())),
                 Stat(
-                    stringResource(R.string.route_on_arrival), if (arrives) Fmt.pct(plan.arriveSoc) else "–",
-                    if (plan.reachable && plan.arriveSoc >= pl.input.minArriveSoc) null else p.yellow,
+                    stringResource(R.string.route_on_arrival), Fmt.pct(soc?.takeIf { arrives }),
+                    if (plan.reachable && (done.unknown && soc == null || soc != null && soc >= pl.input.minArriveSoc)) null else p.yellow,
                 ),
             ) else StatRow(distance, Stat(stringResource(R.string.route_drive_time), Fmt.durationShort((plan.driveMin * 60).toLong())))
             if (electric) pl.cost?.let { CostTile(it, plan.stops.isNotEmpty()) }

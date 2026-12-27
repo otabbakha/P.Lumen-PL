@@ -60,6 +60,9 @@ class AutoRouteTest {
         assertNull("it would not get there", AutoRoute.of(p, null, null, early.copy(short = 30.0))!!.nextSoc)
         assertEquals("the plan charges there again", 34.0, r.arriveSoc!!, 0.01)
         assertEquals(24.0, AutoRoute.of(p, null, null, early.with(1, short = 10.0))!!.nextSoc!!, 0.01)
+        val past = AutoRoute.of(p, null, null, StopsDone(p.at).with(0, short = null))!!
+        assertNull("driven past without charging", past.nextSoc); assertEquals(true, past.unknown); assertEquals(34.0, past.arriveSoc!!, 0.01)
+        assertNull(AutoRoute.of(p, null, null, StopsDone(p.at).with(1, short = null))!!.arriveSoc)
         assertEquals("another route", 0, AutoRoute.of(p, null, null, early.copy(at = p.at - 1))!!.target)
     }
 

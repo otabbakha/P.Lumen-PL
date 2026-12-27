@@ -114,6 +114,19 @@ class PriceAskStoreTest {
         assertEquals("the notification can still be answered", true, repo.answerPrice(1000, 0.39))
     }
 
+    /** Told that the level is enough and then stopped by the user: that is no interruption. */
+    @Test fun aChargeThatWasEnoughIsNotInterrupted() = runBlocking {
+        plugIn(dc = false)
+        val stopped = VehicleStatus(fetchedAt = 1600, soc = 72.0, plugged = true)
+        fun interrupted() = notes().count { it.extras.getString("android.title") == ctx.getString(app.plumen.R.string.rem_interrupted_title) }
+        repo.putKv("rem_limit:one", "1000 72")
+        Live.after(ctx, repo, s, stopped, 1600)
+        assertEquals(0, interrupted())
+        repo.putKv("rem_limit:one", "500 72")
+        Live.after(ctx, repo, s, stopped, 1600)
+        assertEquals("told during another charge", 1, interrupted())
+    }
+
     @Test fun theNotificationHasThePricesAndAnotherOne() = runBlocking {
         plugIn()
         Live.after(ctx, repo, null, s, 1500)
