@@ -126,10 +126,14 @@ object ChargeCalc {
     /**
      * The car's last reading before a charge whose first reading, at [at], already has a higher level [soc]:
      * the charge began in between. Null when the car was driven since (mileage [odo]), when that is not known,
-     * or when the reading is too old.
+     * or when the reading is too old. A parked car often reports its level without the mileage; then the last
+     * one before counts, for a mileage never falls: if it is still the same, the car stood all the time.
      */
-    fun arrived(log: List<SocPoint>, at: Long, soc: Double?, odo: Double?): SocPoint? = log.lastOrNull { it.ts < at }?.takeIf {
-        !it.charging && soc != null && it.soc < soc && at - it.ts <= PULL_BACK_SEC && it.odo != null && odo != null && abs(it.odo - odo) <= SocLog.ODO_TOLERANCE_KM
+    fun arrived(log: List<SocPoint>, at: Long, soc: Double?, odo: Double?): SocPoint? {
+        val last = log.lastOrNull { it.ts < at } ?: return null
+        if (last.charging || soc == null || last.soc >= soc || at - last.ts > PULL_BACK_SEC || odo == null) return null
+        val stood = last.odo ?: log.lastOrNull { it.ts < at && it.odo != null }?.odo ?: return null
+        return last.takeIf { abs(stood - odo) <= SocLog.ODO_TOLERANCE_KM }
     }
 
     /** The readings of [c], with the one before when its level is where the charge starts, see [arrived]. */
