@@ -92,7 +92,7 @@ fun StatsScreen(vm: MainViewModel, again: kotlinx.coroutines.flow.Flow<*>) {
     var month by rememberSaveable { mutableIntStateOf(LocalDate.now(Stats.zone).monthValue) }
     var cyclesOpen by remember { mutableStateOf(false) }
     var estimateOpen by remember { mutableStateOf(false) }
-    var chargesOpen by remember { mutableStateOf(false) }
+    var chargesOpen by remember { mutableStateOf(true) }
     var moreSince by rememberSaveable { mutableStateOf(false) }
     /** The rest of the statistics card is unfolded. */
     var more by rememberSaveable { mutableStateOf(false) }

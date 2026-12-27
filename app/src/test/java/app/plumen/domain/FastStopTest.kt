@@ -116,9 +116,27 @@ class FastStopTest {
         val stop = listOf(charge(102, 143))
         assertEquals(210.0, run.whole(parts, list, 45, stop).sumOf { it.distanceKm }, 0.01)
         assertEquals(210.0, run.whole(parts, list.take(1), 45, stop).sumOf { it.distanceKm }, 0.01)
-        // Not a fast charger, or a part that the history does not have.
+        // Not a fast charger.
         assertEquals(110.0, run.whole(parts, list, 45, emptyList()).sumOf { it.distanceKm }, 0.01)
-        assertEquals(110.0, run.whole(parts, listOf(list[0].copy(endOdo = 90.0), list[1]), 45, stop).sumOf { it.distanceKm }, 0.01)
+        // Some kilometres that the history does not have: as the list shows it, once it has the first part seen here.
+        val gap = list[0].copy(distanceKm = 90.0, endOdo = 90.0)
+        assertEquals(200.0, run.whole(parts, listOf(gap, list[1]), 45, stop).sumOf { it.distanceKm }, 0.01)
+        assertEquals(110.0, run.whole(parts, listOf(gap), 45, stop).sumOf { it.distanceKm }, 0.01)
+    }
+
+    /** After an update on the road: the older version ended the drive at the first charger and did not note when it left there. */
+    @Test fun aDriveThatAnOlderVersionSawBeginIsWhole() {
+        val run = twoStops(46, 31, from = 145).let { r -> r.copy(left = null, before = r.before.map { it.copy(left = null) }) }
+        val parts = here.live(run); val stop = listOf(charge(102, 143))
+        val list = listOf(saved(0, 100, 0, 19.0), saved(146, 246, 100, 15.0).copy(kwhEstimated = true))
+        val whole = run.whole(parts, list, 45, stop)
+        assertEquals(list, whole.dropLast(1)); assertEquals(210.0, whole.sumOf { it.distanceKm }, 0.01)
+        // The part under way is in the list too, and one that only moved the car at the charger.
+        val moved = trip(144, 145).copy(distanceKm = 0.1, startOdo = 100.0, endOdo = 100.1, kwh = 0.0)
+        val all = run.whole(parts, list + moved + trip(277, 287).copy(distanceKm = 9.0, startOdo = 200.0, endOdo = 209.0), 45, stop)
+        assertEquals(210.1, all.sumOf { it.distanceKm }, 0.01)
+        // Before the list has the part, only what was seen counts.
+        assertEquals(110.0, run.whole(parts, list.take(1), 45, stop).sumOf { it.distanceKm }, 0.01)
     }
 
     @Test fun aNightInBetweenIsANewDrive() {

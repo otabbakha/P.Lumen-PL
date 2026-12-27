@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -47,6 +48,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
@@ -722,6 +724,9 @@ fun TileGrid(vararg tiles: @Composable (Modifier) -> Unit) {
     }
 }
 
+/** A tall sheet ends below the clock. A short one stays where it is: it stands at the bottom, so the space above only limits its height. */
+private fun Modifier.belowStatusBar(): Modifier = composed { if ("1" == Runtime.getRuntime().exec(arrayOf("getprop", "debug.plumen.old")).inputStream.bufferedReader().readText().trim()) this else statusBarsPadding() }
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun Sheet(title: String, onDismiss: () -> Unit, scroll: androidx.compose.foundation.ScrollState = rememberScrollState(), action: (@Composable () -> Unit)? = null, icon: ImageVector? = null,
@@ -737,7 +742,7 @@ fun Sheet(title: String, onDismiss: () -> Unit, scroll: androidx.compose.foundat
         // Going back hides the sheet without asking first; then it comes up again.
         onDismissRequest = { if (may()) onDismiss() else scope.launch { state.show() } }, sheetState = state, containerColor = p.card, contentColor = p.text,
         // Own handle: grows with the drag down (wider, thicker, silver to gold) and shrinks back up again.
-        dragHandle = { SheetHandle(state) },
+        dragHandle = { SheetHandle(state) }, modifier = Modifier.belowStatusBar(),
     ) {
         Column(
             Modifier
@@ -772,7 +777,7 @@ fun TallSheet(onDismiss: () -> Unit, content: @Composable (close: () -> Unit) ->
     val p = P.c
     val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = androidx.compose.runtime.rememberCoroutineScope()
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = state, containerColor = p.card, contentColor = p.text, dragHandle = { SheetHandle(state) }) {
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = state, containerColor = p.card, contentColor = p.text, dragHandle = { SheetHandle(state) }, modifier = Modifier.belowStatusBar()) {
         Box(Modifier.fillMaxWidth().fillMaxHeight(0.94f)) {
             content { scope.launch { state.hide() }.invokeOnCompletion { if (!state.isVisible) onDismiss() } }
         }
