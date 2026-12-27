@@ -589,6 +589,15 @@
     <string name="backup_auto">Back up automatically</string>
     <string name="backup_auto_sub">Once a week into the folder below</string>
     <string name="backup_folder">Folder</string>
+    <string name="st_backup">Weekly backup</string>
+    <string name="st_backup_sub">Saves your trips and charges in Download/P.Lumen on this phone. If you lose the phone, this backup is lost too.</string>
+    <string name="backup_auto_failed">Automatic backup failed on %1$s</string>
+    <string name="backup_choose_folder">Choose folder</string>
+    <string name="backup_keep">Keep backups</string>
+    <string name="backup_keep_all">All</string>
+    <string name="backup_keep_note">Older automatic backups are deleted. Backups you made yourself stay.</string>
+    <string name="backup_failed_title">Backup failed</string>
+    <string name="backup_failed_text">Your data is still on the phone. Tap to check the backup folder.</string>
     <string name="choose">Choose</string>
     <string name="backup_note">Included: trips, charges, categories, settings, prices and car names. Not included: sign-in, PIN and tokens. After restoring on a new phone, you sign in once.</string>
     <string name="backup_created">Created</string>

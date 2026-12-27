@@ -160,6 +160,7 @@ fun PLumenRoot(vm: MainViewModel) {
             "stats" -> { go(Tab.STATS); vm.consumeOpen() }
             "map" -> { go(Tab.MAP); vm.consumeOpen() }
             "places" -> { openSettings(SettingsPage.MAP); vm.consumeOpen() }
+            "backup" -> openSettings(SettingsPage.SECURITY)   // the page scrolls to the backups and consumes it
             "location" -> go(Tab.VEHICLE)   // the vehicle screen opens the location sheet and consumes it
         }
     }

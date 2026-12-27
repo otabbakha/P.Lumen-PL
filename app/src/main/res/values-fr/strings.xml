@@ -588,6 +588,15 @@
     <string name="backup_auto">Sauvegarder automatiquement</string>
     <string name="backup_auto_sub">Une fois par semaine dans le dossier ci-dessous</string>
     <string name="backup_folder">Dossier</string>
+    <string name="st_backup">Sauvegarde hebdomadaire</string>
+    <string name="st_backup_sub">Enregistre vos trajets et recharges dans Download/P.Lumen sur ce téléphone. Si vous perdez le téléphone, cette sauvegarde est perdue aussi.</string>
+    <string name="backup_auto_failed">Échec de la sauvegarde automatique le %1$s</string>
+    <string name="backup_choose_folder">Choisir un dossier</string>
+    <string name="backup_keep">Sauvegardes à garder</string>
+    <string name="backup_keep_all">Toutes</string>
+    <string name="backup_keep_note">Les sauvegardes automatiques plus anciennes sont supprimées. Celles que vous avez créées restent.</string>
+    <string name="backup_failed_title">Échec de la sauvegarde</string>
+    <string name="backup_failed_text">Vos données sont toujours sur le téléphone. Touchez pour vérifier le dossier.</string>
     <string name="choose">Choisir</string>
     <string name="backup_note">Inclus : trajets, recharges, catégories, réglages, prix et noms des voitures. Non inclus : connexion, PIN et jetons. Après une restauration sur un nouveau téléphone, il suffit de vous reconnecter une fois.</string>
     <string name="backup_created">Date de création</string>

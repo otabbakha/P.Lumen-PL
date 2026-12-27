@@ -588,6 +588,15 @@
     <string name="backup_auto">Fazer cópia de segurança automaticamente</string>
     <string name="backup_auto_sub">Uma vez por semana para a pasta abaixo</string>
     <string name="backup_folder">Pasta</string>
+    <string name="st_backup">Cópia de segurança semanal</string>
+    <string name="st_backup_sub">Guarda as tuas viagens e carregamentos em Download/P.Lumen neste telemóvel. Se perderes o telemóvel, perdes também esta cópia.</string>
+    <string name="backup_auto_failed">A cópia automática falhou em %1$s</string>
+    <string name="backup_choose_folder">Escolher pasta</string>
+    <string name="backup_keep">Cópias a guardar</string>
+    <string name="backup_keep_all">Todas</string>
+    <string name="backup_keep_note">As cópias automáticas mais antigas são apagadas. As que tu criaste ficam.</string>
+    <string name="backup_failed_title">A cópia de segurança falhou</string>
+    <string name="backup_failed_text">Os teus dados continuam no telemóvel. Toca para verificar a pasta.</string>
     <string name="choose">Escolher</string>
     <string name="backup_note">Incluídos: viagens, carregamentos, categorias, definições, preços e nomes dos carros. Não incluídos: início de sessão, PIN e tokens. Depois de restaurar num telemóvel novo, inicias sessão uma vez.</string>
     <string name="backup_created">Criada</string>

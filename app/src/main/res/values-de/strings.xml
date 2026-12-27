@@ -588,6 +588,15 @@
     <string name="backup_auto">Automatisch sichern</string>
     <string name="backup_auto_sub">Einmal pro Woche in den Ordner unten</string>
     <string name="backup_folder">Ordner</string>
+    <string name="st_backup">Wöchentliche Sicherung</string>
+    <string name="st_backup_sub">Sichert deine Fahrten und Ladungen in Download/P.Lumen auf diesem Handy. Geht das Handy verloren, ist auch diese Sicherung weg.</string>
+    <string name="backup_auto_failed">Automatische Sicherung am %1$s fehlgeschlagen</string>
+    <string name="backup_choose_folder">Ordner wählen</string>
+    <string name="backup_keep">Sicherungen behalten</string>
+    <string name="backup_keep_all">Alle</string>
+    <string name="backup_keep_note">Ältere automatische Sicherungen werden gelöscht. Von dir selbst erstellte bleiben.</string>
+    <string name="backup_failed_title">Sicherung fehlgeschlagen</string>
+    <string name="backup_failed_text">Deine Daten sind noch auf dem Handy. Tippe hier und prüfe den Ordner.</string>
     <string name="choose">Wählen</string>
     <string name="backup_note">Gesichert: Fahrten, Ladungen, Kategorien, Einstellungen, Preise und Fahrzeugnamen. Nicht gesichert: Anmeldung, PIN und Token. Nach dem Wiederherstellen auf einem neuen Handy meldest du dich einmal neu an.</string>
     <string name="backup_created">Erstellt</string>

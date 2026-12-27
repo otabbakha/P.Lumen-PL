@@ -18,6 +18,8 @@ import app.plumen.db.KeyValue
 import app.plumen.db.Trip
 import app.plumen.domain.ServiceLog
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonArray
@@ -53,6 +55,8 @@ private data class BackupFile(
 
 private const val FORMAT = "plumen-backup"
 private const val MIME = "application/octet-stream"
+/** In the phone's shared storage: it stays when the app is removed. */
+private const val OWN_FOLDER = "Download/P.Lumen"
 
 /**
  * One-file backup (.plumen, gzip-compressed JSON) of trips, charges, cached vehicle data and all
@@ -71,6 +75,17 @@ class Backup(private val ctx: Context, private val db: AppDatabase, private val 
     var folderName: String?
         get() = local.getString("folder_name", null)
         set(v) { local.edit().putString("folder_name", v).apply() }
+    /** The automatic backups; see [AutoBackups]. */
+    var made: AutoBackups
+        get() = AutoBackups(local.getString("written", null)?.split('\n').orEmpty().filter { it.isNotEmpty() }, local.getInt("keep", AutoBackups.ALL), local.getLong("failed_at", 0))
+        private set(v) { local.edit().putString("written", v.written.joinToString("\n")).putInt("keep", v.keep).putLong("failed_at", v.failedAt).apply() }
+    private val _changed = MutableStateFlow(0)
+    /** Counts up when an automatic backup has worked or failed. */
+    val changed: StateFlow<Int> = _changed
+    /** Without a chosen folder the automatic backups go to [OWN_FOLDER]; older Android versions only allow a chosen one. */
+    val needsFolder: Boolean get() = folder == null && Build.VERSION.SDK_INT < Build.VERSION_CODES.Q
+    val place: String? get() = folderName ?: OWN_FOLDER.takeIf { folder == null && !needsFolder }
+    fun keep(n: Int) { made = made.copy(keep = n) }
     var last: Long
         get() = local.getLong("last", 0)
         set(v) { local.edit().putLong("last", v).apply() }
@@ -128,17 +143,22 @@ class Backup(private val ctx: Context, private val db: AppDatabase, private val 
             SafeCopy(listOfNotNull(place, displayName(uri) ?: name).joinToString("/"), written.created, copy.trips.toSet(), copy.charges.toSet())
         } catch (e: Exception) {
             // No half backup is left behind.
-            runCatching { if (DocumentsContract.isDocumentUri(ctx, uri)) DocumentsContract.deleteDocument(ctx.contentResolver, uri) else ctx.contentResolver.delete(uri, null, null) }
+            runCatching { delete(uri) }
             throw e
         }
     }
 
+    private fun delete(uri: Uri) {
+        if (DocumentsContract.isDocumentUri(ctx, uri)) DocumentsContract.deleteDocument(ctx.contentResolver, uri) else ctx.contentResolver.delete(uri, null, null)
+    }
+
     /** A new file in Downloads; before Android 10 (no access without permission) in the app's own folder on the shared storage. */
-    private fun downloads(name: String): Uri {
+    private fun downloads(name: String, inOwnFolder: Boolean = false): Uri {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return Uri.fromFile(File(ctx.getExternalFilesDir(null) ?: throw IOException("storage"), name))
         val v = ContentValues().apply {
             put(MediaStore.Downloads.DISPLAY_NAME, name)
             put(MediaStore.Downloads.MIME_TYPE, MIME)
+            if (inOwnFolder) put(MediaStore.Downloads.RELATIVE_PATH, OWN_FOLDER)
         }
         return ctx.contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v) ?: throw IOException("create")
     }
@@ -152,8 +172,29 @@ class Backup(private val ctx: Context, private val db: AppDatabase, private val 
         return DocumentsContract.createDocument(ctx.contentResolver, parent, MIME, name) ?: throw IOException("create")
     }
 
-    /** Creates a new backup file in the folder [tree] (picked once for automatic backups). */
-    suspend fun writeToFolder(tree: Uri): BackupInfo = withContext(Dispatchers.IO) { write(create(tree, fileName())) }
+    /**
+     * The automatic backup: into the chosen folder, otherwise into [OWN_FOLDER]. Read again after writing; only then
+     * those over the number to keep are deleted. Throws when it did not work, then all others stay.
+     */
+    suspend fun writeAuto() = withContext(Dispatchers.IO) {
+        val name = fileName()
+        val f = folder
+        if (needsFolder) throw IOException("no folder")
+        val uri = if (f != null) create(Uri.parse(f), name) else downloads(name, inOwnFolder = true)
+        safeCopy(uri, name, place)
+        made = made.worked(uri.toString())
+        // One that cannot be deleted now is tried again next time; one that is no longer there is forgotten.
+        made = made.without(made.surplus().filter { old -> Uri.parse(old).let { u -> runCatching { delete(u) }; displayName(u) == null } })
+        _changed.value++
+    }
+
+    /** Notes that the automatic backup failed; true when the user has to be told. */
+    fun autoFailed(now: Long): Boolean {
+        val tell = made.tell
+        made = made.failed(now)
+        _changed.value++
+        return tell
+    }
 
     /** Reads the summary of a backup without changing anything. */
     suspend fun peek(uri: Uri): BackupInfo = withContext(Dispatchers.IO) { info(read(uri)) }
