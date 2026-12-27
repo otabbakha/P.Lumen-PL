@@ -68,7 +68,7 @@ class TmpShotTest {
                 val o = listOf(names[0] to a[0], names[1] to a[1]); val v = "Ø " + k.speed
                 rows(c, dark, "D1_${k.n}_${lang}_$m", o, v)
                 rows(c, dark, "D2_${k.n}_${lang}_$m", o, v, high = true)
-                if (k.n == "normal") rows(c, dark, "D1_route_${lang}_$m", o, v, route = AutoRoute(List(2) { AutoStop("S", 1.0, 1.0, if (it == 0) 27.0 else 64.0, 38.0, 80.0, 20) }, "D", 1.0, 9.0, 100.0, 34.0, 0, 3.0))
+                if (k.n == "normal") rows(c, dark, "D2_route_${lang}_$m", o, v, high = true, route = AutoRoute(List(2) { AutoStop("S", 1.0, 1.0, if (it == 0) 27.0 else 64.0, 38.0, 80.0, 20) }, "D", 1.0, 9.0, 100.0, 34.0, 0, 3.0))
             } } catch (e: Throwable) { all += "ERR|" + e.stackTraceToString().take(1500).replace("\n", " ~ ") }
         }
         try {
