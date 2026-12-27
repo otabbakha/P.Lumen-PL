@@ -8,7 +8,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.shape.CircleShape
-import app.plumen.ui.StatTile
+import app.plumen.ui.Stat
+import app.plumen.ui.StatRow
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -212,11 +213,12 @@ fun ChargesSheet(charges: List<Charge>, vm: app.plumen.ui.MainViewModel, onDismi
             val last30 = charges.filter { it.startTs >= since }
             val sessions = last30.filter { it.kind == "charge" }
             val cost = last30.mapNotNull { it.cost }
-            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                StatTile(stringResource(R.string.charges_30d), sessions.size.toString(), modifier = Modifier.weight(1f).fillMaxHeight())
-                StatTile(stringResource(R.string.energy), Fmt.kwh(sessions.mapNotNull { it.kwh }.sum(), 0), modifier = Modifier.weight(1f).fillMaxHeight())
-                StatTile(stringResource(R.string.cost), if (cost.isEmpty()) "–" else Fmt.money(cost.sum()), modifier = Modifier.weight(1f).fillMaxHeight())
-            }
+            StatRow(
+                Stat(stringResource(R.string.charges_30d), sessions.size.toString()),
+                Stat(stringResource(R.string.energy), Fmt.kwh(sessions.mapNotNull { it.kwh }.sum(), 0)),
+                Stat(stringResource(R.string.cost), if (cost.isEmpty()) "–" else Fmt.money(cost.sum())),
+                modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
+            )
         }
         weeks.forEachIndexed { index, w ->
             val key = w.year * 100 + w.week

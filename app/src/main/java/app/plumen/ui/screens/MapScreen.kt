@@ -94,7 +94,8 @@ import app.plumen.ui.Sheet
 import app.plumen.ui.SheetCard
 import app.plumen.ui.SharedIn
 import app.plumen.ui.SheetLine
-import app.plumen.ui.StatTile
+import app.plumen.ui.Stat
+import app.plumen.ui.StatRow
 import app.plumen.ui.StepSlider
 import app.plumen.ui.Txt
 import app.plumen.ui.VectorMap
@@ -577,18 +578,15 @@ internal fun ResultPanel(pl: Planned, electric: Boolean, fahrenheit: Boolean, na
     val charging = !alone && plan.reachable && plan.stops.isNotEmpty()
     Card(modifier, padding = 12.dp) {
         Column(Modifier.verticalScroll(rememberScrollState())) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                StatTile(stringResource(R.string.route_distance), Fmt.km(if (alone || plan.reachable) plan.distanceKm else plan.road.km), modifier = Modifier.weight(1f))
-                if (electric) {
-                    StatTile(stringResource(if (charging) R.string.route_incl_charging else R.string.route_drive_time), Fmt.durationShort(((if (charging) plan.totalMin else plan.driveMin) * 60).toLong()), modifier = Modifier.weight(1f))
-                    StatTile(
-                        stringResource(R.string.route_on_arrival), if (arrives) Fmt.pct(plan.arriveSoc) else "–",
-                        modifier = Modifier.weight(1f), valueColor = if (plan.reachable && plan.arriveSoc >= pl.input.minArriveSoc) p.text else p.yellow,
-                    )
-                } else {
-                    StatTile(stringResource(R.string.route_drive_time), Fmt.durationShort((plan.driveMin * 60).toLong()), modifier = Modifier.weight(1f))
-                }
-            }
+            val distance = Stat(stringResource(R.string.route_distance), Fmt.km(if (alone || plan.reachable) plan.distanceKm else plan.road.km))
+            if (electric) StatRow(
+                distance,
+                Stat(stringResource(if (charging) R.string.route_incl_charging else R.string.route_drive_time), Fmt.durationShort(((if (charging) plan.totalMin else plan.driveMin) * 60).toLong())),
+                Stat(
+                    stringResource(R.string.route_on_arrival), if (arrives) Fmt.pct(plan.arriveSoc) else "–",
+                    if (plan.reachable && plan.arriveSoc >= pl.input.minArriveSoc) null else p.yellow,
+                ),
+            ) else StatRow(distance, Stat(stringResource(R.string.route_drive_time), Fmt.durationShort((plan.driveMin * 60).toLong())))
             if (electric) pl.cost?.let { CostTile(it, plan.stops.isNotEmpty()) }
             if (pl.conditions == Conditions.Missing) Txt(stringResource(R.string.route_air_missing), size = 12, color = p.dim, modifier = Modifier.padding(top = 8.dp, start = 4.dp))
             pl.conditionsLine?.let { l ->
