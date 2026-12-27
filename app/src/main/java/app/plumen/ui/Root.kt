@@ -156,7 +156,8 @@ fun PLumenRoot(vm: MainViewModel) {
     val openSettings: (SettingsPage) -> Unit = { settingsPage = it; go(Tab.SETTINGS) }
     val openReq by vm.openRequest.collectAsStateWithLifecycle()
     LaunchedEffect(openReq) {
-        when (openReq) {
+        if (openReq?.startsWith(app.plumen.sync.Live.PRICE_TAB) == true) go(Tab.VEHICLE)   // the vehicle screen opens the charge and consumes it
+        else when (openReq) {
             "stats" -> { go(Tab.STATS); vm.consumeOpen() }
             "map" -> { go(Tab.MAP); vm.consumeOpen() }
             "places" -> { openSettings(SettingsPage.MAP); vm.consumeOpen() }

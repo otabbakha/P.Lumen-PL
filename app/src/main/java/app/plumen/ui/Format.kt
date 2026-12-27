@@ -52,6 +52,8 @@ object Fmt {
         if (v == null) "–" to null else if (Units.currency.inFront) money(v) to null else n(v, 2) to Units.currency.symbol
     /** A price: "0.25 €/kWh", "£0.25/kWh". */
     fun price(v: Double?, per: String = "kWh") = if (v == null) "–" else money(v) + "/" + per
+    /** On a small button, without the kWh: "0.39 €", and "0.385 €" where the third digit counts. */
+    fun shortPrice(v: Double) = money(v, if (abs(v * 100 - Math.round(v * 100)) < 0.05) 2 else 3)
     /** Its unit alone: "€/kWh". */
     fun priceUnit(per: String = "kWh") = Units.currency.symbol + "/" + per
     /** The price of a kWh in hundredths: "24.5 ct/kWh", "24.5 p/kWh". */

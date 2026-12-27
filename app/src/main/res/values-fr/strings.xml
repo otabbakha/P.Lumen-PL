@@ -556,6 +556,13 @@
     <string name="rem_interrupted_sub">Toujours branchée, mais la recharge s\'est arrêtée avant la limite</string>
     <string name="rem_interrupted_title">Recharge interrompue</string>
     <string name="rem_interrupted_text">Branchée à %1$d %%, mais ne charge pas.</string>
+    <string name="price_ask_title">Combien coûte la recharge ici ?</string>
+    <string name="price_ask_text">Touchez votre prix par kWh. Sans réponse, votre prix par défaut s\'applique.</string>
+    <string name="price_ask_page">Combien coûte 1 kWh ici ?</string>
+    <string name="price_other">Autre prix</string>
+    <string name="price_saved">Prix enregistré : %1$s</string>
+    <string name="price_ask_set">Demander le prix lors d\'une recharge rapide</string>
+    <string name="price_ask_set_sub">Pas à domicile, une fois par recharge</string>
     <string name="rem_unlocked">Non verrouillée</string>
     <string name="rem_unlocked_sub">Toujours déverrouillée 10 minutes après le stationnement</string>
     <string name="rem_unlocked_title">Voiture non verrouillée</string>

@@ -97,6 +97,7 @@ Mark the charge flap once in the setup assistant with 4 to 8 points. P.Lumen the
 - Or connect your [evcc](https://evcc.io) charger to use its live price and charging sessions
 - Choose electric, plug-in hybrid or combustion to see only the prices that fit your car, with a separate price for DC fast charging
 - AC or DC is detected when your car reports it and can be changed, and you can enter the price of a single charge yourself (leave it empty to let the app set it)
+- At a fast charger, P.Lumen asks what a kWh costs there, with your last prices to tap. Turn it off under *Settings → Notifications*.
 - Once you set Home under *My places*, your home price and evcc apply only to charges within about 200 m of home. On the road, P.Lumen uses a default AC price (*Settings → Charging and prices → On the road*) or your DC price, and the charge list shows a house or a pin for where you charged.
 
 <p align="center">
@@ -112,7 +113,7 @@ Mark the charge flap once in the setup assistant with 4 to 8 points. P.Lumen the
 - Share a place from another app (geo links, or OpenStreetMap, Apple Maps and Google Maps links) to plan a route there. Coordinates pasted into the search work too. For short Google Maps links, P.Lumen asks you every time before it contacts Google, and only reads where the link points to.
 - Route planner with fast-charging stops: search a destination, set your arrival reserve and how far to charge at most
 - Consumption comes from your own trips at the current outside temperature, once there are enough of them
-- See distance, time including charging, battery on arrival, and every stop with its power, charging time and approximate cost
+- See distance, time including charging, battery on arrival, and every stop with its power, charging time and approximate cost. Stops you have charged at leave the list by themselves
 - Symbols at fast chargers show what OpenStreetMap knows within 200 m: toilets, food, a café, a shop, seating or a playground
 - Pick another station if you like, then hand the route over to your navigation app
 - Charger availability and prices are not live, and P.Lumen does not navigate by itself. Routes come from OSRM, chargers from OpenStreetMap, no Google.

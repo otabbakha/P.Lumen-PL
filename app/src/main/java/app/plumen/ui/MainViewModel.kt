@@ -1199,6 +1199,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         say(R.string.climate_hint_kept)
     }
 
+    fun closePriceAsk(a: app.plumen.domain.PriceAsk) = viewModelScope.launch(Dispatchers.IO) { repo.putAwayPriceAsk(a.startTs) }
+
+    fun answerPrice(a: app.plumen.domain.PriceAsk, price: Double) = viewModelScope.launch(Dispatchers.IO) {
+        if (repo.answerPrice(a.startTs, price)) _toast.value = Toast(R.string.price_saved, app.plumen.ui.Fmt.shortPrice(price) + "/kWh", good = true)
+    }
+
     fun refreshWeather() = viewModelScope.launch(Dispatchers.IO) { runCatching { repo.refreshWeather(force = true) } }
 
     suspend fun searchPlaces(query: String): List<app.plumen.weather.Place> = withContext(Dispatchers.IO) {

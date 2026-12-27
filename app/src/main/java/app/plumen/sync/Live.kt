@@ -15,12 +15,14 @@ import app.plumen.R
 import app.plumen.db.Charge
 import app.plumen.domain.ChargeTarget
 import app.plumen.domain.Powertrain
+import app.plumen.domain.PriceAsk
 import app.plumen.domain.VehicleStatus
 import app.plumen.quick.QuickCommand
 import app.plumen.remote.Command
 import app.plumen.ui.Fmt
 import app.plumen.widget.Widgets
 import java.util.Calendar
+import kotlinx.coroutines.launch
 import kotlin.math.cos
 import kotlin.math.sqrt
 
@@ -151,6 +153,8 @@ object Live {
             Notifier.show(ctx, Notifier.CH_REMINDERS, ID_INTERRUPTED, ctx.getString(R.string.rem_interrupted_title), ctx.getString(R.string.rem_interrupted_text, soc.toInt()),
                 ctx.getString(R.string.action_charge) to action(ctx, Command.CHARGE_START, 12))
         }
+        // what a kWh costs at this fast charger
+        repo.priceAskAfter(new)?.let { askPrice(ctx, it) }
         // not locked 10 minutes after parking
         val parkAt = repo.kv("park_at:$vid")?.toLongOrNull()
         if (s.remindUnlocked && new.doorsLocked == false && !new.inUse && parkAt != null && now - parkAt >= 600 &&
@@ -199,6 +203,43 @@ object Live {
         }))
     }
 
+    /** Prices to tap; they are saved without opening the app. A price is no command, so the app lock for commands does not count here. */
+    private fun askPrice(ctx: Context, a: PriceAsk) {
+        if (!allowed(ctx)) return
+        val flags = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        fun answer(code: Int, price: Double?) = PendingIntent.getBroadcast(ctx, code, Intent(ctx, PriceReceiver::class.java).putExtra(PriceReceiver.CHARGE, a.startTs).apply { if (price != null) putExtra(PriceReceiver.PRICE, price) }, flags)
+        val sheet = PendingIntent.getActivity(ctx, ID_PRICE, QuickCommand.open(ctx, tab = PRICE_TAB + a.startTs), flags)
+        val text = ctx.getString(R.string.price_ask_text)
+        val b = NotificationCompat.Builder(ctx, Notifier.CH_CHARGING)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(ctx.getString(R.string.price_ask_title))
+            .setContentText(text)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+            .setContentIntent(sheet)
+            .setDeleteIntent(answer(ID_PRICE, null))
+            .setAutoCancel(true)
+        a.prices.forEachIndexed { i, v -> b.addAction(0, Fmt.shortPrice(v), answer(ID_PRICE + 1 + i, v)) }
+        b.addAction(0, ctx.getString(R.string.price_other), sheet)
+        runCatching { NotificationManagerCompat.from(ctx).notify(ID_PRICE, b.build()) }
+            .onSuccess { app.plumen.core.AppLog.add(app.plumen.core.LogEvent.NOTIFICATION, ctx.getString(R.string.price_ask_title)) }
+    }
+
+    fun closePrice(ctx: Context) = NotificationManagerCompat.from(ctx).cancel(ID_PRICE)
+
+    /** In the place of the question, for a moment. */
+    internal fun priceSaved(ctx: Context, price: Double) {
+        if (!allowed(ctx)) return
+        val b = NotificationCompat.Builder(ctx, Notifier.CH_CHARGING)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(ctx.getString(R.string.price_saved, Fmt.shortPrice(price) + "/kWh"))
+            .setSilent(true).setAutoCancel(true).setTimeoutAfter(5000)
+        runCatching { NotificationManagerCompat.from(ctx).notify(ID_PRICE, b.build()) }
+    }
+
+    /** Opens the sheet of the charge that began then, at its price. */
+    const val PRICE_TAB = "price:"
+    private const val ID_PRICE = 60
+
     private fun near(lat: Double?, lon: Double?, lat2: Double, lon2: Double, km: Double): Boolean {
         if (lat == null || lon == null) return true
         val dx = (lon - lon2) * 111.3 * cos(Math.toRadians(lat))
@@ -223,5 +264,27 @@ class ActionReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val cmd = intent.getStringExtra(QuickCommand.EXTRA)?.let { n -> Command.entries.firstOrNull { it.name == n } } ?: return
         QuickCommand.run(context, cmd)
+    }
+}
+
+/** Answers to "What does charging cost here?": a price, or none when the notification was swiped away. */
+class PriceReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        val start = intent.getLongExtra(CHARGE, 0L)
+        val price = if (intent.hasExtra(PRICE)) intent.getDoubleExtra(PRICE, -1.0) else null
+        val app = context.applicationContext as app.plumen.PLumenApp
+        val pending = goAsync()
+        app.appScope.launch {
+            try {
+                if (price == null) app.repository.putAwayPriceAsk(start)
+                else if (app.repository.answerPrice(start, price)) Live.priceSaved(app, price)
+                else Live.closePrice(app)
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { Live.closePrice(app) } finally { pending.finish() }
+        }
+    }
+
+    companion object {
+        const val CHARGE = "plumen.charge"
+        const val PRICE = "plumen.price"
     }
 }

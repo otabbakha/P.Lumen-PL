@@ -160,6 +160,8 @@ data class AppSettings(
     val remindLowHome: Boolean = true,
     val remindLimit: Boolean = true,
     val remindInterrupted: Boolean = true,
+    /** Asks what a kWh costs while the car charges at a fast charger. */
+    val askPrice: Boolean = true,
     val remindUnlocked: Boolean = true,
     val remindFrost: Boolean = false,
     /** App lock with fingerprint/face/device PIN. */
@@ -285,6 +287,7 @@ class Settings(context: Context) {
             remindLowHour = prefs.getInt("remind_low_hour", d.remindLowHour),
             remindLowHome = prefs.getBoolean("remind_low_home", d.remindLowHome),
             remindLimit = prefs.getBoolean("remind_limit", d.remindLimit),
+            askPrice = prefs.getBoolean("ask_price", d.askPrice),
             remindInterrupted = prefs.getBoolean("remind_interrupted", d.remindInterrupted),
             remindUnlocked = prefs.getBoolean("remind_unlocked", d.remindUnlocked),
             remindFrost = prefs.getBoolean("remind_frost", d.remindFrost),
@@ -377,6 +380,7 @@ class Settings(context: Context) {
             .putInt("remind_low_hour", s.remindLowHour)
             .putBoolean("remind_low_home", s.remindLowHome)
             .putBoolean("remind_limit", s.remindLimit)
+            .putBoolean("ask_price", s.askPrice)
             .putBoolean("remind_interrupted", s.remindInterrupted)
             .putBoolean("remind_unlocked", s.remindUnlocked)
             .putBoolean("remind_frost", s.remindFrost)

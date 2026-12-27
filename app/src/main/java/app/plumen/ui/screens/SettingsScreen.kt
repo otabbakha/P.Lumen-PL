@@ -1085,6 +1085,8 @@ private fun NotificationsPage(vm: MainViewModel) {
         Divider()
         ToggleRow(stringResource(R.string.rem_interrupted), stringResource(R.string.rem_interrupted_sub), s.remindInterrupted) { v -> vm.update { it.copy(remindInterrupted = v) } }
         Divider()
+        ToggleRow(stringResource(R.string.price_ask_set), stringResource(R.string.price_ask_set_sub), s.askPrice) { v -> vm.update { it.copy(askPrice = v) } }
+        Divider()
         ToggleRow(stringResource(R.string.rem_unlocked), stringResource(R.string.rem_unlocked_sub), s.remindUnlocked) { v -> vm.update { it.copy(remindUnlocked = v) } }
         Divider()
         ToggleRow(stringResource(R.string.notify_service), stringResource(R.string.notify_service_sub, Fmt.km(1000.0)), s.notifyService) { v -> vm.update { it.copy(notifyService = v) } }

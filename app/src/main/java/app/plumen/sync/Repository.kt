@@ -22,6 +22,7 @@ import app.plumen.db.AppDatabase
 import app.plumen.db.Charge
 import app.plumen.db.KeyValue
 import app.plumen.db.Trip
+import app.plumen.domain.PriceAsk
 import app.plumen.domain.CableTrust
 import app.plumen.domain.Capacity
 import app.plumen.domain.LevelUse
@@ -202,7 +203,55 @@ class Repository(
             pricePerKwh = appPrice(c),
         )
         db.charges().update(next)
+        if (perKwh != null && priceAsk.value?.about(next) == true) closePriceAsk()
         next
+    }
+
+    // ---------------- what a kWh costs at a fast charger ----------------
+
+    private val _priceAsk = MutableStateFlow<PriceAsk?>(null)
+    /** The last question about a price of this car, also when it is answered: it is asked once per charge. */
+    val priceAsk: StateFlow<PriceAsk?> = _priceAsk.asStateFlow()
+
+    private suspend fun loadPriceAsk() { _priceAsk.value = kv("raw:price_ask:$vehicleId")?.let { decode(PriceAsk.serializer(), it) } }
+
+    private suspend fun savePriceAsk(a: PriceAsk) {
+        _priceAsk.value = a
+        putKv("raw:price_ask:$vehicleId", AppJson.encodeToString(PriceAsk.serializer(), a))
+    }
+
+    /** After each reading: a new question to show, or null. */
+    suspend fun priceAskAfter(s: VehicleStatus): PriceAsk? {
+        loadPriceAsk()
+        val last = priceAsk.value
+        val c = db.charges().running(vehicleId)
+        if (c == null) {
+            // Unplugged it still asks, until the next drive.
+            if (last?.onPage == true && s.inUse) savePriceAsk(last.copy(left = true))
+            return null
+        }
+        if (demo || !settings.value.askPrice || !PriceAsk.due(c, s.charging, s.moving, chargeAtHome(c), last)) return null
+        return PriceAsk(c.startTs, PriceAsk.prices(db.charges().all(vehicleId), c.latitude, c.longitude, settings.value.dcPrice)).also { savePriceAsk(it) }
+    }
+
+    /** The charge a question from [startTs] is about; null when there is none any more. */
+    suspend fun chargeOf(startTs: Long): Charge? = PriceAsk(startTs, emptyList()).let { a -> db.charges().all(vehicleId).lastOrNull { a.about(it) } }
+
+    /** A tap on one of the prices. False when nothing was saved: the charge is gone, or has an own price already. */
+    suspend fun answerPrice(startTs: Long, price: Double): Boolean {
+        val c = chargeOf(startTs)
+        val ok = c != null && !c.priceManual && PriceAsk.valid(price)
+        if (ok) setChargePrice(c!!, price)
+        putAwayPriceAsk(startTs)
+        return ok
+    }
+
+    /** Closed or answered, in the app or in the notification: both are done. */
+    suspend fun putAwayPriceAsk(startTs: Long) { if (priceAsk.value?.startTs == startTs) closePriceAsk() }
+
+    private suspend fun closePriceAsk() {
+        priceAsk.value?.takeIf { it.open }?.let { savePriceAsk(it.copy(open = false)) }
+        Live.closePrice(ctx)
     }
 
     // ---------------- Home: home price and evcc only for charges at Home ----------------
@@ -507,7 +556,7 @@ class Repository(
         listOf("raw:status:", "raw:maintenance:", "raw:alerts:").forEach { k -> db.kv().startingWith(k).forEach { db.kv().delete(it.key) } }
         db.kv().startingWith(DriveCheck.KEY).forEach { putKv(it.key, DriveCheck.recent(it.value, nowSec())) }
         retireDepartures()
-        loadMissing(); loadAlertsUnread(); loadHold(); loadFault(); loadUsable(); updateCapacity(); runCatching { updateLevelUse() }; loadHealth(); loadClimateQuiet(); chargesSince()
+        loadMissing(); loadAlertsUnread(); loadHold(); loadPriceAsk(); loadFault(); loadUsable(); updateCapacity(); runCatching { updateLevelUse() }; loadHealth(); loadClimateQuiet(); chargesSince()
         _loginState.value = auth.state
         kv("weather")?.let { _weather.value = decode(WeatherNow.serializer(), it) }
         _loaded.value = true
@@ -592,7 +641,7 @@ class Repository(
     private suspend fun select(id: String) {
         settings.update { it.copy(selectedVehicleId = id) }
         _status.value = kv("status:$id")?.let { decode(VehicleStatus.serializer(), it) }
-        loadMissing(); loadAlertsUnread(); loadHold(); loadUsable(); updateCapacity(); runCatching { updateLevelUse() }; loadHealth(); loadClimateQuiet()
+        loadMissing(); loadAlertsUnread(); loadHold(); loadPriceAsk(); loadUsable(); updateCapacity(); runCatching { updateLevelUse() }; loadHealth(); loadClimateQuiet()
         _maintenance.value = kv("maintenance:$id")?.let { decode(Maintenance.serializer(), it) }
     }
 

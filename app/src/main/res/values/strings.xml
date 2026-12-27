@@ -557,6 +557,13 @@
     <string name="rem_interrupted_sub">Still plugged in, but charging stopped before the limit</string>
     <string name="rem_interrupted_title">Charging interrupted</string>
     <string name="rem_interrupted_text">Plugged in at %1$d %%, but not charging.</string>
+    <string name="price_ask_title">What does charging cost here?</string>
+    <string name="price_ask_text">Tap your price per kWh. Without an answer, your default price applies.</string>
+    <string name="price_ask_page">What does 1 kWh cost here?</string>
+    <string name="price_other">Other price</string>
+    <string name="price_saved">Price saved: %1$s</string>
+    <string name="price_ask_set">Ask for the price when fast charging</string>
+    <string name="price_ask_set_sub">Not at home, once per charge</string>
     <string name="rem_unlocked">Not locked</string>
     <string name="rem_unlocked_sub">Still unlocked 10 minutes after parking</string>
     <string name="rem_unlocked_title">Car not locked</string>

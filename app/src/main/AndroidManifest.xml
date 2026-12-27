@@ -95,6 +95,7 @@
 
         <!-- Buttons in notifications (stop charging, lock, climate on…). -->
         <receiver android:name=".sync.ActionReceiver" android:exported="false" />
+        <receiver android:name=".sync.PriceReceiver" android:exported="false" />
 
         <!-- Charge limit: the check that must not be missed while the phone sleeps. -->
         <receiver android:name=".sync.ChargeAlarmReceiver" android:exported="false" />

@@ -136,10 +136,14 @@ fun VehicleScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.
         }
     }
     var sheet by remember { mutableStateOf<VSheet?>(null) }
+    var priced by remember { mutableStateOf<app.plumen.db.Charge?>(null) }
+    val ask by vm.repo.priceAsk.collectAsStateWithLifecycle()
     val openReq by vm.openRequest.collectAsStateWithLifecycle()
     androidx.compose.runtime.LaunchedEffect(openReq) {
         if (openReq == "location") { sheet = VSheet.LOCATION; vm.consumeOpen() }
+        openReq?.removePrefix(app.plumen.sync.Live.PRICE_TAB)?.takeIf { it != openReq }?.toLongOrNull()?.let { priced = vm.repo.chargeOf(it); vm.consumeOpen() }
     }
+    priced?.let { c -> ChargeSheet(c, vm, atPrice = true) { priced = null } }
 
     val due = remember(maint, trips) {
         app.plumen.domain.ServiceDue.of(maint?.km, maint?.days, app.plumen.domain.ServiceDue.kmPerDay(trips, System.currentTimeMillis() / 1000))
@@ -349,6 +353,9 @@ fun VehicleScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.
         }
         fault?.takeIf { command == null && ready && it.atMs != faultSeen }?.let { f ->
             LastCommandFailed(f, onClose = { vm.closeFault(f) })
+        }
+        ask?.takeIf { it.onPage && settings.askPrice }?.let { a ->
+            PriceAskCard(a, onClose = { vm.closePriceAsk(a) }, onOther = { vm.requestOpen(app.plumen.sync.Live.PRICE_TAB + a.startTs) }) { vm.answerPrice(a, it) }
         }
         if (remote.block != RemoteBlock.NONE && login == LoginState.OK) {
             Spacer(Modifier.height(8.dp))
@@ -973,6 +980,28 @@ internal fun ClimateHintCard(hint: app.plumen.domain.ClimateHint?, fahrenheit: B
             app.plumen.ui.ButtonPair(listOf(keep, open), compact = true) { m ->
                 PButton(keep, m, compact = true) { if (hint != null) onKeep(h.key) }
                 PButton(open, m, compact = true, main = true) { if (hint != null) onOpen() }
+            }
+        }
+    }
+}
+
+/** The question of the notification on the page: one line and the prices to tap. */
+@Composable
+internal fun PriceAskCard(a: app.plumen.domain.PriceAsk, onClose: () -> Unit, onOther: () -> Unit, onPrice: (Double) -> Unit) {
+    val p = P.c
+    app.plumen.ui.Dismissible(a.startTs, true, onClose) { close ->
+        Card(Modifier.padding(top = 16.dp), padding = 14.dp) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Ic.money, null, tint = p.active, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(10.dp))
+                Txt(stringResource(R.string.price_ask_page), size = 14, modifier = Modifier.weight(1f))
+                Spacer(Modifier.width(14.dp))
+                app.plumen.ui.CloseButton(close)
+            }
+            Spacer(Modifier.height(6.dp))
+            ChipFlow {
+                a.prices.forEach { v -> Chip(Fmt.shortPrice(v), false) { onPrice(v) } }
+                Chip(stringResource(R.string.price_other), false, onClick = onOther)
             }
         }
     }

@@ -556,6 +556,13 @@
     <string name="rem_interrupted_sub">Noch angesteckt, aber das Laden endete vor dem Limit</string>
     <string name="rem_interrupted_title">Laden unterbrochen</string>
     <string name="rem_interrupted_text">Dein Auto ist angesteckt (%1$d %%), lädt aber nicht.</string>
+    <string name="price_ask_title">Was kostet das Laden hier?</string>
+    <string name="price_ask_text">Tippe auf deinen Preis pro kWh. Ohne Antwort gilt dein Standardpreis.</string>
+    <string name="price_ask_page">Was kostet hier 1 kWh?</string>
+    <string name="price_other">Anderer Preis</string>
+    <string name="price_saved">Preis gespeichert: %1$s</string>
+    <string name="price_ask_set">Beim Schnellladen nach dem Preis fragen</string>
+    <string name="price_ask_set_sub">Nicht zu Hause, einmal pro Ladung</string>
     <string name="rem_unlocked">Nicht verriegelt</string>
     <string name="rem_unlocked_sub">10 Minuten nach dem Abstellen noch entriegelt</string>
     <string name="rem_unlocked_title">Auto nicht verriegelt</string>
