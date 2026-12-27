@@ -1,12 +1,17 @@
 package app.plumen.domain
 
+import app.plumen.db.Charge
 import app.plumen.db.Trip
 
 /**
  * Where trips really ended. For some cars the trip history names the place of the start as the end,
  * also after a long way. Then the end is where the next trip starts when the mileage goes straight
  * on, for the newest trip where the car is parked, and otherwise not known. A round trip is known
- * as one by the next start. Only for showing: nothing of it is saved.
+ * as one by the next start.
+ *
+ * On the road the car sends its position only now and then, so the end can also be a place that it
+ * passed long before ([late]), and both ends of a drive can lie further apart than it drove
+ * ([possible]). No place is better than a wrong one. Only for showing: nothing of it is saved.
  */
 object TripEnds {
     /** The car's latest position; [at]: its time, null when the car did not say. */
@@ -22,31 +27,101 @@ object TripEnds {
     private const val SAME_KM = 0.5
     /** The clocks of the position and of the trip may differ a little. */
     private const val EARLY_SEC = 120L
+    /** Ends further apart than driven, by more than this, cannot both be right (mileage and positions are not exact). */
+    private const val SLACK_KM = 1.0
+    /** No ferry and no train takes a parked car on faster than this between two trips, with driving on and off. */
+    private const val CARRIED_KMH = 60.0
+    /** The car charged at a place when it was this close to it. */
+    private const val AT_CHARGER_M = 1000.0
 
     /** [trips] in any order, with their ends put right; the order stays. */
-    fun resolve(trips: List<Trip>, parked: Parked?): List<Trip> {
-        val ends = sources(trips, parked)
+    fun resolve(trips: List<Trip>, parked: Parked?, charges: List<Charge> = emptyList()): List<Trip> {
+        val ends = sources(trips, parked, charges)
         return trips.map { t -> ends[t]?.second ?: t }
     }
 
     /** What each trip's end is taken from, with the trip as it is to be shown. */
-    fun sources(trips: List<Trip>, parked: Parked?): Map<Trip, Pair<Source, Trip>> {
+    fun sources(trips: List<Trip>, parked: Parked?, charges: List<Charge> = emptyList()): Map<Trip, Pair<Source, Trip>> {
         val asc = trips.sortedBy { it.startTs }
-        return asc.withIndex().associate { (i, t) -> t to end(t, asc.getOrNull(i + 1), parked) }
+        val placed = charges.filter { it.latitude != null && it.longitude != null }.sortedBy { it.startTs }
+        return asc.zip(possible(asc.mapIndexed { i, t -> end(t, asc.getOrNull(i + 1), parked, placed) }, placed)).toMap()
     }
 
-    private fun end(t: Trip, next: Trip?, parked: Parked?): Pair<Source, Trip> {
+    /** Where the car charged between the end of [t] and [until], or since then. */
+    private fun charged(t: Trip, until: Long?, placed: List<Charge>): DayPlan.Point? {
+        // Sorted by time: a long history is not gone through for every trip.
+        var from = placed.binarySearchBy(t.endTs - EARLY_SEC) { it.startTs }.let { if (it < 0) -it - 1 else it }
+        while (from < placed.size && (until == null || placed[from].startTs <= until + EARLY_SEC)) {
+            val c = placed[from++]
+            if (c.odometerKm == null || t.endOdo == null || kotlin.math.abs(c.odometerKm - t.endOdo) <= SAME_KM) return point(c.latitude, c.longitude)
+        }
+        return null
+    }
+
+    /**
+     * The end [to] is a place the car had passed before: the next trip starts at [start] with the
+     * same mileage, and the car charged there or could not have been carried so far in that time.
+     */
+    private fun late(t: Trip, next: Trip, to: DayPlan.Point, start: DayPlan.Point, placed: List<Charge>): Boolean {
+        val apart = metres(to, start)
+        if (apart <= AT_CHARGER_M) return false
+        // The next start has to be within reach of this drive, or it is the wrong one.
+        point(t.startLat, t.startLon)?.let { if (metres(it, start) / 1000 > t.distanceKm + SLACK_KM) return false }
+        charged(t, next.startTs, placed)?.let { c -> if (metres(c, start) <= AT_CHARGER_M) return true; if (metres(c, to) <= AT_CHARGER_M) return false }
+        val hours = (next.startTs - t.endTs).coerceAtLeast(0) / 3600.0
+        return apart / 1000 > CARRIED_KMH * hours
+    }
+
+    /** One stop: the end of trip [i] and the start of the next one (-1: the start of the first). */
+    private class Halt(val i: Int, val at: DayPlan.Point, val odo: Double, val sure: Boolean)
+
+    /** Leaves out the places that cannot be right, because a drive between them was shorter than the straight line. */
+    private fun possible(ends: List<Pair<Source, Trip>>, placed: List<Charge>): List<Pair<Source, Trip>> {
+        val out = ends.toMutableList()
+        fun from(i: Int) = out.getOrNull(i)?.second?.let { t -> t.startOdo?.let { o -> point(t.startLat, t.startLon)?.let { Halt(i - 1, it, o, near(it, out.getOrNull(i - 1)?.second, t.startTs, placed)) } } }
+        fun to(i: Int) = out.getOrNull(i)?.second?.let { t -> t.endOdo?.let { o -> point(t.endLat, t.endLon)?.let { Halt(i, it, o, near(it, t, out.getOrNull(i + 1)?.second?.startTs, placed)) } } }
+        for (i in out.indices) {
+            if (out[i].second.source == TripFile.SOURCE) continue
+            val a = from(i) ?: continue
+            val b = to(i) ?: continue
+            if (fits(a, b)) continue
+            // The neighbours tell which of the two is wrong; a place where the car charged is right.
+            val before = from(i - 1); val after = to(i + 1)
+            val withoutA = before == null || fits(before, b)
+            val withoutB = after == null || fits(a, after)
+            val dropA = !a.sure && (b.sure || withoutA || !withoutB)
+            val dropB = !b.sure && (a.sure || withoutB || !withoutA)
+            if (dropA) {
+                out[i] = out[i].let { (s, t) -> s to t.copy(startLat = null, startLon = null, startAlt = null) }
+                // The end of the trip before is the same stop, when it names the same place.
+                if (i > 0) to(i - 1)?.let { if (metres(it.at, a.at) <= AT_CHARGER_M) out[i - 1] = Source.UNKNOWN to out[i - 1].second.copy(endLat = null, endLon = null, endAlt = null) }
+            }
+            if (dropB) {
+                out[i] = Source.UNKNOWN to out[i].second.copy(endLat = null, endLon = null, endAlt = null)
+                out.getOrNull(i + 1)?.let { (s, t) -> point(t.startLat, t.startLon)?.let { if (metres(it, b.at) <= AT_CHARGER_M) out[i + 1] = s to t.copy(startLat = null, startLon = null, startAlt = null) } }
+            }
+        }
+        return out
+    }
+
+    private fun near(p: DayPlan.Point, t: Trip?, until: Long?, placed: List<Charge>) = t != null && charged(t, until, placed)?.let { metres(it, p) <= AT_CHARGER_M } == true
+
+    /** Mileage, not the sum of the trips: one may be missing in the history. */
+    private fun fits(a: Halt, b: Halt) = metres(a.at, b.at) / 1000 <= b.odo - a.odo + SLACK_KM
+
+    private fun end(t: Trip, next: Trip?, parked: Parked?, placed: List<Charge>): Pair<Source, Trip> {
         // From a file: there are addresses, but no positions.
         if (t.source == TripFile.SOURCE) return Source.UNKNOWN to t
         val from = point(t.startLat, t.startLon)
         val to = point(t.endLat, t.endLon)
         val copied = from != null && to != null && metres(from, to) <= COPY_M
-        if (to != null && (!copied || t.distanceKm <= SHORT_KM)) return Source.REPORTED to t
-        fun at(p: DayPlan.Point?, alt: Double?) = t.copy(endLat = p?.lat, endLon = p?.lon, endAlt = alt)
         val odo = t.endOdo
+        val start = next?.let { point(it.startLat, it.startLon) }
+        val on = odo != null && next?.startOdo != null && kotlin.math.abs(next.startOdo - odo) <= SAME_KM && next.startTs >= t.endTs - 60
+        fun at(p: DayPlan.Point?, alt: Double?) = t.copy(endLat = p?.lat, endLon = p?.lon, endAlt = alt)
+        if (to != null && (!copied || t.distanceKm <= SHORT_KM))
+            return if (on && start != null && late(t, next!!, to, start, placed)) Source.NEXT_START to at(start, next.startAlt) else Source.REPORTED to t
         if (next != null) {
-            val start = point(next.startLat, next.startLon)
-            val on = odo != null && next.startOdo != null && kotlin.math.abs(next.startOdo - odo) <= SAME_KM && next.startTs >= t.endTs - 60
             return if (on && start != null) Source.NEXT_START to at(start, next.startAlt) else Source.UNKNOWN to at(null, null)
         }
         // The car keeps the place of the start while it drives: only another one, or a later one, is the end.
