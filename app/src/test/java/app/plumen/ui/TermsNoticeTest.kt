@@ -21,6 +21,7 @@ class TermsNoticeTest {
         assertEquals(listOf(R.string.terms_update_here, R.string.terms_update_route, R.string.terms_update_report_days, R.string.terms_update_chargers, R.string.terms_update_map, R.string.terms_update_body, R.string.terms_update_reports), termsNews(5))
         assertEquals(listOf(R.string.terms_update_here, R.string.terms_update_route, R.string.terms_update_report_days, R.string.terms_update_chargers, R.string.terms_update_map, R.string.terms_update_reports), termsNews(6))
         assertEquals(listOf(R.string.terms_update_here, R.string.terms_update_route, R.string.terms_update_report_days, R.string.terms_update_chargers, R.string.terms_update_map), termsNews(7))
+        assertEquals("the name of the town is new in 13", listOf(R.string.terms_update_here), termsNews(12))
         assertTrue(termsNews(TERMS_VERSION - 1).isNotEmpty())
         assertTrue(termsNews(TERMS_VERSION).isEmpty())
     }

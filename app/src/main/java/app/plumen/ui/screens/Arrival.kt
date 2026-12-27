@@ -17,8 +17,9 @@ private const val LEAST = 0.7
 private const val MOST = 1.3
 /** This far beyond the next place (km), the drive has nothing to do with the plan any more. */
 private const val BEYOND_KM = 10.0
-/** Below this way (km) nothing has changed since planning. */
-private const val MOVED_KM = 0.5
+/** When this much (%) should be used and the level has not even fallen by [FELL_SOC], the car does not report it on the way. */
+private const val STUCK_SOC = 5.0
+private const val FELL_SOC = 1.0
 /** A position this much older (s) than the mileage lies too far back. */
 private const val SAME_TIME_SEC = 120L
 
@@ -30,7 +31,7 @@ private const val SAME_TIME_SEC = 120L
 internal fun Planned.arrivals(done: StopsDone, s: VehicleStatus?): List<Arrival> {
     val stops = plan.stops
     val list = stops.map { Arrival(it.arriveSoc) }.toMutableList()
-    list += Arrival(plan.arriveSoc, low = plan.arriveSoc < input.minArriveSoc)
+    list += Arrival(plan.arriveSoc, low = low(plan.arriveSoc))
     val next = done.firstOpen(stops.size)
     list[next] = following(next, done, s) ?: departed(next, done, list[next])
     var before = list[next]
@@ -38,7 +39,7 @@ internal fun Planned.arrivals(done: StopsDone, s: VehicleStatus?): List<Arrival>
         val extra = (before.soc ?: 0.0) - stops[i - 1].departSoc
         if (extra <= 0) break
         val soc = (list[i].soc!! + extra).coerceAtMost(100.0)
-        before = Arrival(soc, about = true, low = i == stops.size && soc < input.minArriveSoc)
+        before = Arrival(soc, about = true, low = i == stops.size && low(soc))
         list[i] = before
     }
     return list
@@ -52,13 +53,16 @@ private fun Planned.departed(next: Int, done: StopsDone, planned: Arrival): Arri
     return level(planned.soc!! - done.short)
 }
 
-private fun Planned.level(soc: Double) = Arrival(soc.coerceAtMost(100.0).takeIf { it >= 0 }, about = true, low = soc < input.minArriveSoc)
+/** By the number that is shown: a stop often lies right at the reserve. */
+private fun Planned.low(soc: Double) = Math.round(soc) < input.minArriveSoc
+
+private fun Planned.level(soc: Double) = Arrival(soc.coerceAtMost(100.0).takeIf { it >= 0 }, about = true, low = low(soc))
 
 /** Null when the car does not say enough. */
 private fun Planned.following(next: Int, done: StopsDone, s: VehicleStatus?): Arrival? {
     val hold = done.hold
     // Already there: the level it came with.
-    if (hold != null && hold.stop == next) return hold.soc?.let { Arrival(it, low = it < input.minArriveSoc) }
+    if (hold != null && hold.stop == next) return hold.soc?.let { Arrival(it, low = low(it)) }
     // The level rises, nothing is worked out from it.
     if (hold != null && hold.running && hold.stop != null) return null
     val soc = (if (hold?.running == true) hold.soc else s?.soc) ?: return null
@@ -74,7 +78,8 @@ private fun Planned.following(next: Int, done: StopsDone, s: VehicleStatus?): Ar
         at != null && at > this.at && at >= (s.odometerAt ?: s.updatedAt ?: Long.MAX_VALUE) - SAME_TIME_SEC && it >= (fromKm ?: 0.0) - BEYOND_KM
     }
     val pos = seen ?: if (fromKm == null || gone == null) return null else fromKm + (gone - back).coerceAtLeast(0.0)
-    if (from == null && pos < MOVED_KM && (gone ?: 0.0) < MOVED_KM && soc == input.startSoc) return null
+    val moved = (gone ?: (pos - (fromKm ?: 0.0))) >= StopsDone.MOVED_KM
+    if (from == null && !moved && soc == input.startSoc) return null
 
     val stop = plan.stops.getOrNull(next)
     val goal = stop?.at?.alongKm ?: plan.road.km
@@ -86,10 +91,11 @@ private fun Planned.following(next: Int, done: StopsDone, s: VehicleStatus?): Ar
     val here = minOf(pos, goal)
     val aside = use.extra((off - over).coerceAtLeast(0.0) + (back - (gone ?: back)).coerceAtLeast(0.0))
     val rest = use.between(here, goal) + aside
-    val fromSoc = if (from == null) input.startSoc else from.soc
-    val f = if (fromSoc == null || fromKm == null) 1.0 else {
+    val fromSoc = done.left?.takeIf { it.odoKm == fromOdo }?.soc ?: if (from == null) input.startSoc else from.soc
+    val f = if (fromSoc == null || fromKm == null || !moved) 1.0 else {
         val steady = use.between(0.0, plan.road.km) / plan.road.km.coerceAtLeast(1.0) * STEADY_KM
         val plannedUse = use.between(fromKm, here) + use.extra(minOf(gone ?: back, back))
+        if (plannedUse >= STUCK_SOC && fromSoc - soc < FELL_SOC) return null
         // Down a long hill there is next to nothing to compare with.
         if (plannedUse + steady <= 0 || plannedUse < -steady / 2) 1.0 else ((fromSoc - soc + steady) / (plannedUse + steady)).coerceIn(LEAST, MOST)
     }

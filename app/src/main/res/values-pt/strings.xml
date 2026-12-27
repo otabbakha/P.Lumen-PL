@@ -355,7 +355,7 @@
     <string name="weather_search">Cidade ou código postal</string>
     <string name="search">Pesquisar</string>
     <string name="weather_unit">Unidade</string>
-    <string name="weather_hint">Meteorologia da Open-Meteo. Ela recebe o local que pesquisas e a posição do local escolhido ou a tua localização aproximada, arredondada a cerca de 1 km.</string>
+    <string name="weather_hint">Meteorologia da Open-Meteo. Ela recebe o local que pesquisas e a posição do local escolhido ou a tua localização aproximada, arredondada a cerca de 1 km. Para o nome da tua localidade, essa localização vai também para o OpenStreetMap.</string>
     <string name="weather_here">A minha localização</string>
     <string name="weather_here_sub">Aproximada, só com a P.Lumen aberta</string>
     <string name="weather_place_also">Para o aviso de geada e como alternativa</string>
@@ -821,7 +821,7 @@
     <string name="route_air_uphill">subida</string>
     <string name="route_air_downhill">descida</string>
     <string name="route_air_temp">%1$s no caminho</string>
-    <string name="terms_update_here">Novo na meteorologia, apenas se o ativares: a localização aproximada do teu telemóvel é enviada à Open-Meteo, arredondada a cerca de 1 km. A P.Lumen não a guarda.</string>
+    <string name="terms_update_here">Novo na meteorologia, só se ativares: a localização aproximada do teu telemóvel vai para a Open-Meteo e, para o nome da localidade, para o OpenStreetMap (Nominatim), arredondada a cerca de 1 km. A P.Lumen não a guarda.</string>
     <string name="terms_update_route">Novo no planeador de percursos, apenas se o ativares: pontos ao longo do teu percurso vão para a Open-Meteo para obter altitude e meteorologia. A tua partida e o teu destino exatos ficam de fora.</string>
     <string name="route_replan_note">Ao escolher outro posto, o resto do percurso é planeado de novo.</string>
     <string name="near_toilets">WC</string>

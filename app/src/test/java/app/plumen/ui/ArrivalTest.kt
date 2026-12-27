@@ -52,12 +52,31 @@ class ArrivalTest {
         assertEquals(65 - 21 * 27 / 32.0, p.arrivals(none, car(65.0, 50.0))[0].soc!!, 0.01)
         assertEquals(58 - 21 * 34 / 32.0, p.arrivals(none, car(58.0, 50.0))[0].soc!!, 0.01)
         assertEquals("never more than 1.3 times", 50 - 21 * 1.3, p.arrivals(none, car(50.0, 50.0))[0].soc!!, 0.01)
-        assertEquals("never less than 0.7 times", 80 - 21 * 0.7, p.arrivals(none, car(80.0, 50.0))[0].soc!!, 0.01)
+        assertEquals("never less than 0.7 times", 78 - 21 * 0.7, p.arrivals(none, car(78.0, 50.0))[0].soc!!, 0.01)
         assertEquals("the first km say little", 77 - 39 * 15 / 14.0, p.arrivals(none, car(77.0, 5.0))[0].soc!!, 0.01)
+    }
+
+    @Test fun `heating before the drive says nothing about the drive`() {
+        val warm = none.standing(1000.0, 1000.0, 77.0)
+        assertEquals("what is gone is gone, the rest as planned", 77 - 41.0, p.arrivals(warm, car(77.0, 0.0))[0].soc!!, 0.01)
+        assertEquals("also before it is remembered", 77 - 41.0, p.arrivals(none, car(77.0, 0.0))[0].soc!!, 0.01)
+        val on = warm.standing(1000.0, 1050.0, 57.0)
+        assertEquals("50 km as planned", 57 - 21.0, p.arrivals(on, car(57.0, 50.0))[0].soc!!, 0.01)
+        val charged = left(80.0).standing(1000.0, 1100.2, 78.0)
+        assertEquals("after a charge as well", StopsDone.Left(1100.0, 78.0), charged.left)
+        assertEquals(78 - 21 - 21.0, p.arrivals(charged, car(57.0, 152.5))[1].soc!!, 0.01)
+        assertNull("another start", charged.copy(from = null).standing(1000.0, 1160.0, 50.0).left)
+    }
+
+    @Test fun `a level the car does not report on the way is not believed`() {
+        assertEquals(Arrival(39.0), p.arrivals(none, car(80.0, 50.0))[0])
+        assertEquals("after a charge the start still counts", Arrival(38.0, about = true), p.arrivals(left(80.0).copy(short = -10.0), car(79.5, 150.0))[1])
     }
 
     @Test fun `below the reserve it is marked, below nothing there is no level`() {
         assertEquals(true, p.arrivals(none, car(35.0, 50.0))[0].low)
+        assertEquals("by the number that is shown", false, p.arrivals(none.with(0, short = 13.4), null)[1].low)
+        assertEquals(true, p.arrivals(none.with(0, short = 13.6), null)[1].low)
         assertEquals(Arrival(null, about = true, low = true), p.arrivals(none, car(20.0, 50.0))[0])
     }
 
@@ -132,7 +151,16 @@ class ArrivalTest {
 
     private fun charge(start: Long, end: Long?, km: Double, from: Double, to: Double?) =
         Charge(vehicleId = "v", startTs = start, endTs = end, socStart = from, socEnd = to, odometerKm = 1000 + km, latitude = 0.0, longitude = km * perKm)
-    private fun StopsDone.charged(vararg c: Charge) = charged(p.places(), c.toList(), 80.0, 1000.0) { lat, lon -> AutoRoute.driven(p, lat, lon) }
+    private fun StopsDone.charged(vararg c: Charge) = charged(p.places(), c.toList(), 80.0, 1000.0, 300.0) { lat, lon -> AutoRoute.driven(p, lat, lon) }
+
+    @Test fun `a charge at the destination does not count as the arrival`() {
+        val home = charge(15_000, null, 299.5, 31.0, 60.0)
+        val done = none.with(1).charged(charge(12_000, 13_000, 200.0, 28.0, 70.0), home)
+        assertEquals("the start before stays", 200.0, done.from!!.km!!, 0.01)
+        assertEquals(Arrival(31.0), p.arrivals(done, car(60.0, 309.0)).last())
+        val full = none.with(1).charged(charge(12_000, 13_000, 200.0, 28.0, 70.0), home.copy(endTs = 18_000, socEnd = 90.0))
+        assertEquals(Arrival(31.0), p.arrivals(full, car(90.0, 309.0)).last())
+    }
 
     @Test fun `the last charge is remembered`() {
         assertEquals(none, none.charged())

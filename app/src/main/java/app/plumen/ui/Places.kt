@@ -5,6 +5,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.platform.LocalContext
+import app.plumen.domain.MyPlaces
 import app.plumen.export.PlaceAnswer
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -42,34 +43,61 @@ object Places {
 
     suspend fun ask(ctx: Context, lat: Double, lon: Double): PlaceAnswer = withContext(Dispatchers.IO) {
         saved(ctx, lat, lon)?.let { return@withContext PlaceAnswer.Name(it) }
-        lock.withLock {
-            val key = key(lat, lon)
-            mem[key]?.let { return@withContext PlaceAnswer.Name(it) }
-            if (System.currentTimeMillis() < pauseUntil) return@withContext PlaceAnswer.Refused
-            val wait = 1100 - (System.currentTimeMillis() - last)
-            if (wait > 0) delay(wait)
-            last = System.currentTimeMillis()
-            val url = String.format(Locale.US, "https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=17&lat=%.5f&lon=%.5f&accept-language=%s", lat, lon, Locale.getDefault().language)
-            val req = okhttp3.Request.Builder().url(url).header("User-Agent", app.plumen.api.Http.USER_AGENT).build()
-            val (code, body) = runCatching { app.plumen.api.Http.client.newCall(req).execute().use { it.code to it.body?.string().orEmpty() } }.getOrNull()
-                ?: return@withContext PlaceAnswer.Unreachable
-            if (code == 429 || code == 403) { pauseUntil = System.currentTimeMillis() + PAUSE_MS; return@withContext PlaceAnswer.Refused }
-            if (code !in 200..299) return@withContext PlaceAnswer.Unreachable
-            val name = parse(body) ?: return@withContext PlaceAnswer.Nothing
-            mem[key] = name
-            ctx.getSharedPreferences("places", Context.MODE_PRIVATE).edit().putString(key, name).apply()
-            PlaceAnswer.Name(name)
+        val key = key(lat, lon)
+        lookUp(lat, lon, zoom = 17, known = { mem[key] }) { body ->
+            parse(body)?.also {
+                mem[key] = it
+                ctx.getSharedPreferences("places", Context.MODE_PRIVATE).edit().putString(key, it).apply()
+            }
         }
     }
 
+    /** The town alone, for the rounded place of the phone. Unlike the places of the trips it is not kept. */
+    suspend fun askTown(lat: Double, lon: Double): PlaceAnswer = withContext(Dispatchers.IO) { lookUp(lat, lon, zoom = 13, parse = ::parseTown) }
+
+    /** The town of the nearest place on the phone, at most 1 km away. Nothing is asked. */
+    suspend fun savedTown(ctx: Context, lat: Double, lon: Double): String? = withContext(Dispatchers.IO) {
+        townNear(ctx.getSharedPreferences("places", Context.MODE_PRIVATE).all, lat, lon)
+    }
+
+    /** [names] by "latitude,longitude". Only "Town, street": a name without a comma may be a street alone. */
+    internal fun townNear(names: Map<String, *>, lat: Double, lon: Double): String? = names.mapNotNull { (key, name) ->
+        val (la, lo) = key.split(",").mapNotNull { it.toDoubleOrNull() }.takeIf { it.size == 2 } ?: return@mapNotNull null
+        val town = (name as? String)?.takeIf { ", " in it }?.substringBefore(",")?.trim()?.ifEmpty { null } ?: return@mapNotNull null
+        town to MyPlaces.distanceM(la, lo, lat, lon)
+    }.filter { it.second <= TOWN_NEAR_M }.minByOrNull { it.second }?.first
+
+    /** One question per second, for everything that asks. [known]: somebody before in the line may have asked the same. */
+    private suspend fun lookUp(lat: Double, lon: Double, zoom: Int, known: () -> String? = { null }, parse: (String) -> String?): PlaceAnswer =
+        lock.withLock {
+            known()?.let { return PlaceAnswer.Name(it) }
+            if (System.currentTimeMillis() < pauseUntil) return PlaceAnswer.Refused
+            val wait = 1100 - (System.currentTimeMillis() - last)
+            if (wait > 0) delay(wait)
+            last = System.currentTimeMillis()
+            val url = String.format(Locale.US, "https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=%d&lat=%.5f&lon=%.5f&accept-language=%s", zoom, lat, lon, Locale.getDefault().language)
+            val req = okhttp3.Request.Builder().url(url).header("User-Agent", app.plumen.api.Http.USER_AGENT).build()
+            val (code, body) = runCatching { app.plumen.api.Http.client.newCall(req).execute().use { it.code to it.body?.string().orEmpty() } }.getOrNull()
+                ?: return PlaceAnswer.Unreachable
+            if (code == 429 || code == 403) { pauseUntil = System.currentTimeMillis() + PAUSE_MS; return PlaceAnswer.Refused }
+            if (code !in 200..299) return PlaceAnswer.Unreachable
+            parse(body)?.let { PlaceAnswer.Name(it) } ?: PlaceAnswer.Nothing
+        }
+
     private const val PAUSE_MS = 10 * 60_000L
+    private const val TOWN_NEAR_M = 1000.0
+
+    /** The first of these parts of the address that is there. */
+    private fun org.json.JSONObject.first(vararg k: String) = k.firstNotNullOfOrNull { optString(it).takeIf { v -> v.isNotBlank() } }
+    private fun address(body: String) = runCatching { org.json.JSONObject(body).optJSONObject("address") }.getOrNull()
+
+    internal fun parseTown(body: String): String? = address(body)?.first("city", "town", "village", "municipality")
 
     /** "Town, street" from the answer. */
     private fun parse(body: String): String? {
-        val a = runCatching { org.json.JSONObject(body).optJSONObject("address") }.getOrNull() ?: return null
-        fun f(vararg k: String) = k.firstNotNullOfOrNull { a.optString(it).takeIf { v -> v.isNotBlank() } }
-        val town = f("city", "town", "village", "municipality", "suburb", "county")
-        val street = f("road", "pedestrian", "hamlet")
+        val a = address(body) ?: return null
+        val town = a.first("city", "town", "village", "municipality", "suburb", "county")
+        val street = a.first("road", "pedestrian", "hamlet")
         return listOfNotNull(town, street).joinToString(", ").ifEmpty { null }
     }
 }

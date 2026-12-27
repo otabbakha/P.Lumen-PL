@@ -355,7 +355,7 @@
     <string name="weather_search">Ort oder Postleitzahl</string>
     <string name="search">Suchen</string>
     <string name="weather_unit">Einheit</string>
-    <string name="weather_hint">Wetter von Open-Meteo. Dorthin gehen der gesuchte Ort und die Position des gewählten Orts oder dein ungefährer Standort, auf etwa 1 km gerundet.</string>
+    <string name="weather_hint">Wetter von Open-Meteo. Dorthin gehen der gesuchte Ort und die Position des gewählten Orts oder dein ungefährer Standort, auf etwa 1 km gerundet. Für den Namen deines Orts geht dieser Standort auch an OpenStreetMap.</string>
     <string name="weather_here">Mein Standort</string>
     <string name="weather_here_sub">Ungefähr, nur solange P.Lumen offen ist</string>
     <string name="weather_place_also">Für die Frostwarnung und als Ersatz</string>
@@ -821,7 +821,7 @@
     <string name="route_air_uphill">bergauf</string>
     <string name="route_air_downhill">bergab</string>
     <string name="route_air_temp">%1$s unterwegs</string>
-    <string name="terms_update_here">Neu beim Wetter, nur wenn du es einschaltest: Der ungefähre Standort deines Handys geht an Open-Meteo, auf etwa 1 km gerundet. P.Lumen speichert ihn nicht.</string>
+    <string name="terms_update_here">Neu beim Wetter, nur wenn du es einschaltest: Der ungefähre Standort deines Handys geht an Open-Meteo und für den Ortsnamen an OpenStreetMap (Nominatim), auf etwa 1 km gerundet. P.Lumen speichert ihn nicht.</string>
     <string name="terms_update_route">Neu im Routenplaner, nur wenn du es einschaltest: Punkte entlang deiner Route gehen für Höhe und Wetter an Open-Meteo. Dein genauer Start und dein genaues Ziel sind nicht dabei.</string>
     <string name="route_replan_note">Wählst du eine andere Station, wird der Rest der Route neu geplant.</string>
     <string name="near_toilets">WC</string>

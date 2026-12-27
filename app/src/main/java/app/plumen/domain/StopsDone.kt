@@ -27,12 +27,18 @@ data class StopsDone(
     val from: From? = null,
     /** The charge the car has not driven on from. */
     val hold: Hold? = null,
+    /** The level the car drove off with, see [Left]. */
+    val left: Left? = null,
 ) {
     /** Where on the road (km), with which mileage and level (%), as far as known. [stop]: at this planned stop. */
     @Serializable
     data class From(val km: Double? = null, val odoKm: Double? = null, val soc: Double? = null, val stop: Int? = null)
 
-    /** Charging, or charged at an open [stop] of the plan. [soc]: the level the car came with. */
+    /** What is used while standing at the mileage [odoKm], like heating before the drive, says nothing about the drive: [soc] is the last level there. */
+    @Serializable
+    data class Left(val odoKm: Double, val soc: Double)
+
+    /** Charging, or charged at an open [stop] of the plan, their number for the destination. [soc]: the level the car came with. */
     @Serializable
     data class Hold(val soc: Double? = null, val stop: Int? = null, val running: Boolean = false)
 
@@ -87,12 +93,17 @@ data class StopsDone(
     /**
      * Remembers the last charge that went on after planning: from its end on the level on arrival is worked out. The route was
      * planned with [startSoc] and [startOdo]; [driven] tells how far along the road (km) a place is, null away from it.
+     * A charge at the destination, [endKm], does not start anything new.
      */
-    fun charged(stops: List<Place>, charges: List<Charge>, startSoc: Double, startOdo: Double?, driven: (Double?, Double?) -> Double?): StopsDone {
+    fun charged(stops: List<Place>, charges: List<Charge>, startSoc: Double, startOdo: Double?, endKm: Double = Double.MAX_VALUE, driven: (Double?, Double?) -> Double?): StopsDone {
         val all = charges.filter { it.kind == "charge" && (it.endTs ?: Long.MAX_VALUE) > at }.sortedBy { it.startTs }
         val c = all.lastOrNull() ?: return copy(from = null, hold = null)
-        fun stop(c: Charge) = if (c.startTs < at) null else stopOf(c, stops)
-        val ended = all.lastOrNull { it.endTs != null }?.let { e ->
+        fun stop(c: Charge) = when {
+            c.startTs < at -> null
+            endKm > 2 * AT_END_KM && (driven(c.latitude, c.longitude) ?: 0.0) >= endKm - AT_END_KM -> stops.size
+            else -> stopOf(c, stops)
+        }
+        val ended = all.lastOrNull { it.endTs != null && stop(it) != stops.size }?.let { e ->
             val i = stop(e)
             val km = when {
                 i != null -> stops[i].km
@@ -106,7 +117,18 @@ data class StopsDone(
         return copy(from = ended, hold = if (c.endTs == null || i != null && i !in done) Hold(came, i, c.endTs == null) else null)
     }
 
+    /** With the car's level [soc] at the mileage [odoKm]: as long as it has not driven on, that is the level it drives off with. */
+    fun standing(startOdo: Double?, odoKm: Double?, soc: Double?): StopsDone {
+        val base = (if (from == null) startOdo else from.odoKm) ?: return copy(left = null)
+        if (odoKm != null && soc != null && odoKm - base < MOVED_KM) return copy(left = Left(base, soc))
+        return if (left?.odoKm == base) this else copy(left = null)
+    }
+
     companion object {
+        /** Below this way (km) the car has not driven. */
+        const val MOVED_KM = 0.5
+        /** A charger at the destination lies up to this far before the end of the road (km). */
+        private const val AT_END_KM = 1.5
         /** A "raw:" entry: not in backups. */
         const val KEY = "raw:stops_done"
         /** The car has gone on when it is this much further (km). */

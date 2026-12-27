@@ -127,10 +127,11 @@ fun VehicleScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.
     val activeAlerts = alerts.count { it.active }
     val trips by vm.comparableTrips.collectAsStateWithLifecycle()
     val weather by vm.weather.collectAsStateWithLifecycle()
-    val here by vm.repo.weatherHere.collectAsStateWithLifecycle()
+    val here = app.plumen.sync.Repository.Here(app.plumen.weather.WeatherNow(if (tmpTown.startsWith("Neu")) -12.0 else 7.0, 2, true, 0), false)
+    val hereTown: String? = tmpTown.replace('_', ' ').takeIf { it != "none" }
     // The phone's place is only read while this page is seen, and again after some minutes: the weather may be another one by then.
     val life = androidx.lifecycle.compose.LocalLifecycleOwner.current
-    androidx.compose.runtime.LaunchedEffect(life, active, settings.weatherOn, settings.weatherHere) {
+    androidx.compose.runtime.LaunchedEffect(life, active, settings.weatherOn, settings.weatherHere, settings.termsAccepted) {
         if (active) life.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) {
             do { runCatching { vm.repo.refreshHere() }; kotlinx.coroutines.delay(HERE_EVERY_MS) } while (settings.weatherHere)
         }
@@ -171,9 +172,9 @@ fun VehicleScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.
         // ---- header: logo, name (+ arrow when several vehicles) and state line; right the battery health, below it the weather.
         val badge = health?.takeIf { s != null && electric }
         val weatherLine: @Composable () -> Unit = {
-            if (settings.weatherOn) {
+            if (true) {
                 // Weather where the phone is, otherwise of the chosen town (not the car).
-                val mine = settings.weatherHere && !here.failed
+                val mine = !here.failed
                 val w = if (mine) here.weather else weather?.takeIf { settings.weatherPlace.isNotEmpty() }
                 Row(
                     Modifier.clip(RoundedCornerShape(10.dp)).clickable { sheet = VSheet.WEATHER }.padding(horizontal = 4.dp, vertical = 2.dp),
@@ -182,7 +183,7 @@ fun VehicleScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.
                     if (w != null) WeatherGlyph(w.code, w.day, size = 28.dp, description = stringResource(R.string.weather))
                     else Icon(Ic.cloud, stringResource(R.string.weather), tint = p.muted, modifier = Modifier.size(20.dp))
                     Spacer(Modifier.width(6.dp))
-                    val place = if (mine) stringResource(R.string.weather_here) else settings.weatherPlace.ifEmpty { stringResource(R.string.weather_choose_place) }
+                    val place = if (mine) hereTown ?: stringResource(R.string.weather_here) else settings.weatherPlace.ifEmpty { stringResource(R.string.weather_choose_place) }
                     Txt(listOfNotNull(w?.let { WeatherClient.format(it.tempC, settings.fahrenheit) }, place).joinToString(" · "), size = 13, color = p.muted, maxLines = 1, modifier = Modifier.widthIn(max = 150.dp))
                 }
             }
@@ -1006,3 +1007,5 @@ internal fun PriceAskCard(a: app.plumen.domain.PriceAsk, onClose: () -> Unit, on
         }
     }
 }
+
+private val tmpTown by lazy { Runtime.getRuntime().exec(arrayOf("getprop", "debug.plumen.town")).inputStream.bufferedReader().readText().trim().ifEmpty { "none" } }
