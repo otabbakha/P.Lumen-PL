@@ -139,6 +139,9 @@ internal abstract class ValuesScreen(ctx: CarContext, protected val asked: State
 
     protected open fun onData(d: AutoHome) {}
 
+    /** Stands above the battery in the picture. */
+    protected open fun speed(d: AutoHome): String? = null
+
     /** The fixed names of the rows with their lines. */
     protected abstract fun rows(d: AutoHome, picture: Boolean): List<Pair<Int, List<List<Part>>>>
 
@@ -147,7 +150,7 @@ internal abstract class ValuesScreen(ctx: CarContext, protected val asked: State
         val d = data ?: return PaneTemplate.Builder(Pane.Builder().setLoading(true).build())
             .setTitle(c.getString(R.string.app_name)).setHeaderAction(Action.APP_ICON).build()
         val drawn = c.level >= 4
-        val image = if (drawn) picture.get(PictureOf(c.isDarkMode, d.level, d.limit, d.charging, d.route.takeIf { !d.charging })) else null
+        val image = if (drawn) picture.get(PictureOf(c.isDarkMode, d.level, d.limit, d.charging, d.route.takeIf { !d.charging }, speed(d))) else null
         // Read once: a battery health that arrives later would change the title.
         val name = title ?: (c.getString(R.string.app_name) + (soh()?.let { " · SOH " + Fmt.pct(it) } ?: "")).also { title = it }
         return valuesTemplate(c, name, valueRows(c, rows(d, drawn)), image, Fmt.time(d.updatedAt), ::refresh, { openRoute(d.route) }) { screenManager.push(ChargersScreen(c)) }
@@ -218,6 +221,8 @@ internal class DrivingScreen(ctx: CarContext, asked: StateFlow<Boolean>, first: 
         R.string.aa_range to CarText.range(d, picture),
         R.string.aa_trip to CarText.trip(carContext, d.run, carContext.isDarkMode),
     )
+
+    override fun speed(d: AutoHome) = CarText.speed(d.run)
 
     override fun onData(d: AutoHome) { if (!d.onRoad) finish() }
 }

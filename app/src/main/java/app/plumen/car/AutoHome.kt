@@ -15,9 +15,9 @@ import kotlinx.coroutines.withContext
 
 /**
  * The last trip, or the one under way ([live]), with those before short stops as the trip list merges them. [use] per 100 km, in kWh or with [fuel] in litres;
- * [about]: its energy was worked out from the battery level.
+ * [about]: its energy was worked out from the battery level. [kmh]: the average speed, only of a drive under way.
  */
-internal data class AutoTrip(val km: Double, val cost: Double?, val use: Double?, val fuel: Boolean, val about: Boolean, val vs: Stats.VsUsual?, val live: Boolean = false) {
+internal data class AutoTrip(val km: Double, val cost: Double?, val use: Double?, val fuel: Boolean, val about: Boolean, val vs: Stats.VsUsual?, val live: Boolean = false, val kmh: Double? = null) {
     companion object {
         /** Before that the consumption of a drive says nothing (km). */
         private const val USE_KM = 2.0
@@ -73,7 +73,7 @@ internal data class AutoHome(
                 charging = s.charging,
                 kw = if (s.charging) part { ChargeCalc.runningKw(repo.db.charges().running(id), s, now) } else null,
                 fullAt = s.reachAt(st.chargeLimit.takeIf { it > 0 } ?: 100), updatedAt = s.updatedAt ?: s.fetchedAt, trip = trip,
-                run = part { run?.trips(s, id, repo.capacityKwh.takeIf { repo.levelUse.value.on })?.let { parts -> run.whole(parts, trips, st.mergePauseMinutes, repo.db.charges().all(id)) }?.let { AutoTrip.live(it, history, cost(it)) } },
+                run = part { run?.trips(s, id, repo.capacityKwh.takeIf { repo.levelUse.value.on })?.let { parts -> run.whole(parts, trips, st.mergePauseMinutes, repo.db.charges().all(id)) }?.let { AutoTrip.live(it, history, cost(it)).copy(kmh = run.kmh(it)) } },
                 onRoad = run != null && !s.charging,
                 route = part { RouteStore(app).load(id, now)?.let { AutoRoute.of(it.planned, s.latitude, s.longitude) } },
             )

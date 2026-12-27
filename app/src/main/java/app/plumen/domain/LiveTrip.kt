@@ -97,7 +97,25 @@ data class LiveTrip(
         return group.dropLast(1) + done + now
     }
 
+    /**
+     * Average speed (km/h) of the drive so far, whose parts are those of [whole]: only the time on the road
+     * counts, like in the trip list. Null while the drive is short, as [left] is a guess too, or when P.Lumen
+     * does not know when a part began.
+     */
+    fun kmh(parts: List<Trip>): Double? {
+        val sec = parts.sumOf { t ->
+            // The time of a part from here is that of a reading, which can be from long before.
+            val own = if (t.id != 0L) null else (before + this).firstOrNull { it.at == t.startTs && it.odoKm == t.startOdo }
+            if (own == null) t.durationSec else t.endTs - (own.left ?: return null)
+        }
+        val km = parts.sumOf { it.distanceKm }
+        return if (km < SPEED_KM || sec < SPEED_SEC) null else km / (sec / 3600.0)
+    }
+
     companion object {
+        /** From here on an average speed says something. */
+        private const val SPEED_KM = 5.0
+        private const val SPEED_SEC = 300L
         /** kv key, followed by the vehicle. A "raw:" entry: not in backups. */
         const val KEY = "raw:live_trip:"
         /** Without a reading on the road for so long, the drive is over even if the car did not say so. */

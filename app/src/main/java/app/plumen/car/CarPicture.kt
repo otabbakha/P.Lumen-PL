@@ -14,8 +14,8 @@ import app.plumen.ui.DarkPalette
 import app.plumen.ui.Fmt
 import app.plumen.ui.LightPalette
 
-/** What the big picture shows; the same content is not drawn twice. */
-internal data class PictureOf(val dark: Boolean, val level: Double?, val limit: Int, val charging: Boolean, val route: AutoRoute?)
+/** What the big picture shows, on the road with the average [speed]; the same content is not drawn twice. */
+internal data class PictureOf(val dark: Boolean, val level: Double?, val limit: Int, val charging: Boolean, val route: AutoRoute?, val speed: String? = null)
 
 /** The big picture of the car display: the battery, with a planned route also the way so far. Transparent, without any motion. */
 internal class CarPicture(private val ctx: Context) {
@@ -46,6 +46,13 @@ internal class CarPicture(private val ctx: Context) {
         }
 
         val route = of.route
+        of.speed?.let {
+            // As large and as grey as the values beside the picture. Never cut or smaller: too wide, it is left out.
+            full(if (of.dark) 0xFFB5BAC1.toInt() else 0xFF5C626B.toInt()).textSize = 86f
+            val wide = q.measureText(it)
+            // Above the large capsule in the middle; with a route everything begins on the left.
+            if (wide <= w) c.drawText(it, if (route == null) (w - wide) / 2 else 0f, 125f, q)
+        }
         if (route == null) {
             // One capsule over the whole width, filled up to the level, with a line at the charge limit.
             val top = 180f; val h = 270f; val x = w * part

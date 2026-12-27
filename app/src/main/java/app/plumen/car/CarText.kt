@@ -57,6 +57,9 @@ internal object CarText {
         return listOf(listOf(km, cost(t)), listOfNotNull(vs, use))
     }
 
+    /** Average speed of the drive under way, for the picture. In whole numbers, so that it is only drawn again for a new one. */
+    fun speed(t: AutoTrip?): String? = t?.kmh?.let { "\u00d8 " + Fmt.approx(t.about, Fmt.speed(it)) }
+
     fun charging(ctx: Context, d: AutoHome): List<List<Part>> = listOf(
         listOf(Part(R.drawable.ic_a_plug, d.kw?.let { Fmt.aboutKw(it) } ?: "–", CarColor.GREEN)),
         listOf(Part(R.drawable.ic_a_clock, d.fullAt?.let { ctx.getString(R.string.aa_at, (d.limit.takeIf { l -> l > 0 } ?: 100).toString() + " %", Fmt.time(it)) } ?: "–", CarColor.GREEN)),

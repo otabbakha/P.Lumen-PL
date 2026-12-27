@@ -99,6 +99,25 @@ class CarTemplatesTest {
         assertTrue(first.byteCount < 2_500_000)
     }
 
+    @Test fun theSpeedStandsAboveTheBattery() {
+        val p = CarPicture(ctx); val none = PictureOf(true, 62.0, 90, false, null)
+        val text = CarText.speed(home.trip!!.copy(live = true, kmh = 96.4))
+        assertEquals("\u00d8 \u2248 96 km/h", text)
+        // Drawn again only for a new whole number.
+        assertEquals(text, CarText.speed(home.trip.copy(live = true, kmh = 95.6)))
+        assertEquals(null, CarText.speed(home.trip)); assertEquals(null, CarText.speed(null))
+        fun Bitmap.top() = IntArray(width * 150).also { getPixels(it, 0, width, 0, 0, width, 150) }.withIndex().filter { it.value ushr 24 > 128 }.map { it.index % width }
+        assertTrue(p.get(none).top().isEmpty())
+        // In the middle above the large capsule, on the left above the small one, and the rest stays as it is.
+        val with = p.get(none.copy(speed = text)); val x = with.top()
+        assertEquals(CarPicture.WIDTH / 2f, (x.min() + x.max()) / 2f, 8f)
+        assertEquals(p.get(none).getPixel(100, 300), with.getPixel(100, 300))
+        assertTrue(p.get(none.copy(route = route, speed = text)).top().min() < 15)
+        // The longest one fits; anything wider is left out.
+        assertTrue(p.get(none.copy(speed = "\u00d8 \u2248 104 km/h")).top().isNotEmpty())
+        assertTrue(p.get(none.copy(speed = "\u00d8 \u2248 " + "1".repeat(30))).top().isEmpty())
+    }
+
     @Test fun theBarsStandBelowEachOther() {
         val was = java.util.Locale.getDefault(); val off = mutableListOf<String>()
         try {
