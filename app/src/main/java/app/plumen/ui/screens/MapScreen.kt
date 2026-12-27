@@ -573,12 +573,14 @@ internal fun ResultPanel(pl: Planned, electric: Boolean, fahrenheit: Boolean, na
     // Without stations the plan is the way alone: no charging time in it, and the level at the destination without a stop.
     val alone = pl.stations == Stations.LOADING || pl.stations == Stations.FAILED
     val arrives = if (alone) plan.arriveSoc >= 0 else plan.reachable
+    // Only a plan that arrives knows how long all of its charging takes.
+    val charging = !alone && plan.reachable && plan.stops.isNotEmpty()
     Card(modifier, padding = 12.dp) {
         Column(Modifier.verticalScroll(rememberScrollState())) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 StatTile(stringResource(R.string.route_distance), Fmt.km(plan.distanceKm), modifier = Modifier.weight(1f))
                 if (electric) {
-                    StatTile(stringResource(if (alone || plan.stops.isEmpty()) R.string.route_drive_time else R.string.route_incl_charging), Fmt.durationShort((plan.totalMin * 60).toLong()), modifier = Modifier.weight(1f))
+                    StatTile(stringResource(if (charging) R.string.route_incl_charging else R.string.route_drive_time), Fmt.durationShort(((if (charging) plan.totalMin else plan.driveMin) * 60).toLong()), modifier = Modifier.weight(1f))
                     StatTile(
                         stringResource(R.string.route_on_arrival), if (arrives) Fmt.pct(plan.arriveSoc) else "–",
                         modifier = Modifier.weight(1f), valueColor = if (plan.reachable && plan.arriveSoc >= pl.input.minArriveSoc) p.text else p.yellow,
@@ -614,7 +616,8 @@ internal fun ResultPanel(pl: Planned, electric: Boolean, fahrenheit: Boolean, na
                     Txt(stringResource(R.string.route_stops_missing_note), size = 12, color = p.yellow, modifier = Modifier.padding(start = 4.dp))
                 }
                 if (!alone && !plan.reachable) {
-                    Txt(stringResource(if (pl.input.only) R.string.route_unreachable_only else R.string.route_unreachable), size = 12, color = p.yellow, modifier = Modifier.padding(top = 6.dp, start = 4.dp))
+                    val far = plan.reachKm ?: plan.stops.lastOrNull()?.at?.alongKm ?: 0.0
+                    Txt(if (pl.input.only) stringResource(R.string.route_unreachable_only, Fmt.km(far), Fmt.km(plan.road.km)) else stringResource(R.string.route_unreachable), size = 12, color = p.yellow, modifier = Modifier.padding(top = 6.dp, start = 4.dp))
                     if (pl.input.only) {
                         Spacer(Modifier.height(8.dp))
                         PButton(stringResource(R.string.route_allow_others), Modifier.fillMaxWidth(), onClick = onOthers)
@@ -943,15 +946,18 @@ private suspend fun planTrip(lat: Double, lon: Double, dest: Found, input: PlanI
 
 /** The fast chargers along the route; throws when no server answered, so that is never "none found". */
 private suspend fun stationsAlong(pl: Planned, files: app.plumen.car.ChargerFiles): List<Candidate> {
-    // Corridor search: points every 3 km with a 2.5 km radius leave no gaps along the road.
+    // Corridor search: points every 3 km with a 2.5 km radius leave no gaps along the road. The networks
+    // that alone are allowed are also looked for further away.
     val road = pl.plan.road
-    val found = Chargers(Http.client, files).alongRoute(Routing.sample(road.points, 3.0).map { it.lat to it.lon })
+    val found = Chargers(Http.client, files).alongRoute(Routing.sample(road.points, 3.0).map { it.lat to it.lon }, storedRadiusM = if (pl.input.only) 10_000 else Chargers.NEXT_TO_ROAD_M)
     return kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
         val fine = Routing.sample(road.points, 0.5)
-        found.map { c ->
+        found.mapNotNull { c ->
+            val liked = Chargers.matches(c.operator, pl.input.preferred)
             val (along, off) = Routing.project(fine, c.lat, c.lon)
+            if (!liked && off * 1000 > Chargers.NEXT_TO_ROAD_M) return@mapNotNull null
             // Way there and back, roads are about a third longer than the straight line.
-            Candidate(c.copy(preferred = Chargers.matches(c.operator, pl.input.preferred)), along, off * 2 * 1.3)
+            Candidate(c.copy(preferred = liked), along, off * 2 * 1.3)
         }
     }
 }

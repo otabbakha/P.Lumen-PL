@@ -727,7 +727,7 @@ PT = {
 'route_first_sub': 'A P.Lumen procura primeiro estas redes. Usa outras quando, sem elas, a viagem demoraria muito mais ou não seria possível.',
 'route_only_sub': 'A P.Lumen só planeia paragens nestas redes.',
 'route_only_none': 'Escolhe pelo menos uma rede.',
-'route_unreachable_only': 'As tuas redes não têm nenhum carregador rápido ao alcance numa parte do percurso. Escolhe mais redes ou diminui a reserva.',
+'route_unreachable_only': 'Com as tuas redes fazes cerca de %1$s de %2$s. Depois disso, elas não têm nenhum carregador rápido ao alcance. Escolhe mais redes ou permite outras.',
 'route_allow_others': 'Permitir outras redes',
 'route_note_only': 'A disponibilidade e os preços dos postos de carregamento não são em direto. Só são usadas as redes que escolheste. A P.Lumen não tem navegação passo a passo.',
 'route_no_stop': 'Não é preciso parar para carregar.',

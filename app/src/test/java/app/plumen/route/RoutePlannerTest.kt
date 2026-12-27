@@ -94,6 +94,24 @@ class RoutePlannerTest {
         assertTrue(RoutePlanner.plan(road(100.0), emptyList(), only).reachable)
     }
 
+    @Test fun onlyTheChosenNetworksAreAlsoTakenFurtherFromTheRoad() {
+        val off = liked("Off", 280.0).copy(detourKm = 10.0)
+        val cands = listOf(liked("Near", 60.0), liked("Mid", 130.0), off)
+        assertEquals(listOf("Mid", "Off"), names(RoutePlanner.plan(road(400.0), cands, only)))
+        // Not when those next to the road will do, and not when others are allowed.
+        assertEquals(listOf("Mid", "End"), names(RoutePlanner.plan(road(400.0), cands + liked("End", 275.0), only)))
+        assertEquals(listOf("Mid", "Late"), names(RoutePlanner.plan(road(400.0), cands + cand("Late", 270.0), only.copy(only = false))))
+    }
+
+    @Test fun saysHowFarTheChosenNetworksReach() {
+        // Nothing after 280 km: from there 65 % are 162 km, less the way back to the road.
+        val cands = listOf(liked("Mid", 130.0), liked("Off", 280.0).copy(detourKm = 10.0), cand("Other", 400.0))
+        val p = RoutePlanner.plan(road(600.0), cands, only)
+        assertFalse(p.reachable); assertEquals(listOf("Mid", "Off"), names(p))
+        assertEquals(437.5, p.reachKm!!, 0.01)
+        assertEquals(null, RoutePlanner.plan(road(100.0), cands, only).reachKm)
+    }
+
     @Test fun preferredNetworkNeverCostsAnotherStop() {
         val cands = listOf(liked("Near", 75.0), cand("Late", 150.0), cand("Later", 230.0))
         assertEquals(listOf("Late"), names(RoutePlanner.plan(road(300.0), cands, ionity)))

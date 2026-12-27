@@ -733,7 +733,7 @@
     <string name="route_first_sub">P.Lumen sucht zuerst nach diesen Netzen. Andere nimmt es, wenn die Fahrt sonst deutlich länger dauert oder nicht möglich ist.</string>
     <string name="route_only_sub">P.Lumen plant Stopps nur bei diesen Netzen.</string>
     <string name="route_only_none">Wähle mindestens ein Netz aus.</string>
-    <string name="route_unreachable_only">Für einen Teil der Strecke haben deine Netze keinen Schnelllader in Reichweite. Wähle mehr Netze oder senke die Reserve.</string>
+    <string name="route_unreachable_only">Mit deinen Netzen kommst du etwa %1$s von %2$s weit. Danach haben sie keinen Schnelllader in Reichweite. Wähle mehr Netze oder erlaube andere.</string>
     <string name="route_allow_others">Andere Netze erlauben</string>
     <string name="route_note_only">Verfügbarkeit und Preise der Ladestationen sind nicht live. Nur deine gewählten Netze werden genommen. P.Lumen navigiert nicht selbst.</string>
     <string name="route_no_stop">Kein Ladestopp nötig.</string>
