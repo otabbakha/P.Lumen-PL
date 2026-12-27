@@ -42,6 +42,7 @@ class TmpShotTest {
     @Suppress("UNCHECKED_CAST") private fun windows(): List<android.view.View> { val c = Class.forName("android.view.WindowManagerGlobal"); val g = c.getMethod("getInstance").invoke(null); return (c.getDeclaredField("mViews").apply { isAccessible = true }.get(g) as List<android.view.View>).filter { it.isAttachedToWindow } }
     private fun nodes(vs: List<android.view.View>) = vs.flatMap { roots(it) }.filterIsInstance<RootForTest>().flatMap { it.semanticsOwner.getAllSemanticsNodes(mergingEnabled = false) }
     private fun page(lang: String, scale: Float, name: String, picture: Boolean, click: Int = -1, content: @Composable () -> Unit) {
+        File("build/reports/shots").mkdirs(); File("build/reports/shots/all.txt").writeText((all + "INFO|started $lang $scale $name").joinToString("\n"))
         try {
             val a = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
             a.setContent { PLumenTheme(ThemeMode.DARK) { Box(Modifier.fillMaxSize().background(P.c.background)) { content() } } }
