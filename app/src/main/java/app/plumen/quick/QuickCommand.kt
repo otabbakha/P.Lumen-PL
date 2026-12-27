@@ -2,6 +2,7 @@ package app.plumen.quick
 
 import android.content.Context
 import android.content.Intent
+import android.os.SystemClock
 import android.widget.Toast
 import app.plumen.MainActivity
 import app.plumen.PLumenApp
@@ -39,8 +40,23 @@ object QuickCommand {
         }
     }
 
+    /** What [QuickActivity] has handed over and the main screen has not taken yet. */
+    class Request(val command: Command?, val tab: String?, val at: Long)
+    private var request: Request? = null
+
+    /** Keeps what the intent of [QuickActivity] asks for and opens the main screen. */
+    internal fun handOver(ctx: Context, intent: Intent?) {
+        val cmd = intent?.getStringExtra(EXTRA)?.let { n -> Command.entries.firstOrNull { it.name == n } }
+        request = Request(cmd, intent?.getStringExtra(EXTRA_TAB), SystemClock.elapsedRealtime())
+        ctx.startActivity(open(ctx))
+    }
+
+    /** The request to carry out now, once; one that the main screen did not follow at once is dropped. */
+    fun take(): Request? = request?.takeIf { SystemClock.elapsedRealtime() - it.at < TAKE_MS }.also { request = null }
+    private const val TAKE_MS = 15_000L
+
     fun open(ctx: Context, cmd: Command? = null, tab: String? = null): Intent =
-        Intent(ctx, MainActivity::class.java)
+        Intent(ctx, if (cmd == null && tab == null) MainActivity::class.java else QuickActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
             .apply { if (cmd != null) putExtra(EXTRA, cmd.name); if (tab != null) putExtra(EXTRA_TAB, tab) }
 

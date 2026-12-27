@@ -381,6 +381,18 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         return true
     }
 
+    /** A sign-in that came back from the browser. One that nobody started here, or too long ago, is not used. */
+    fun signInCame(input: String) {
+        if (!repo.auth.answerExpected()) {
+            AppLog.add(LogEvent.SIGN_IN_FAILED, "not started here")
+            if (settings.value.setupDone) say(R.string.st_e_expired)
+            else if (_signIn.value.phase != SignInPhase.LOADING) _signIn.value = SignInUi(error = SignInError.EXPIRED)
+            return
+        }
+        repo.auth.answerTaken()
+        connect(input)
+    }
+
     fun connect(input: String) {
         if (!settings.value.setupDone) { setupSignIn(input); return }
         viewModelScope.launch {
@@ -412,7 +424,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 try {
                     withContext(Dispatchers.IO) { repo.loadCar(trips = false) }
                     if (vehicles.value.isEmpty()) SignInUi(error = SignInError.NO_CAR) else {
-                        viewModelScope.launch(Dispatchers.IO) { runCatching { repo.importTrips(days = 40) } }
+                        viewModelScope.launch(Dispatchers.IO) { runCatching { repo.firstTrips() } }
                         SignInUi()
                     }
                 } catch (e: kotlinx.coroutines.CancellationException) {
@@ -846,6 +858,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         return buildString {
             appendLine("P.Lumen ${app.plumen.BuildConfig.VERSION_NAME}")
             appendLine("Android ${android.os.Build.VERSION.RELEASE} (SDK ${android.os.Build.VERSION.SDK_INT}) · ${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}")
+            plumen.store.trouble?.let { appendLine("Secure storage: $it") }
             appendLine("Brand: ${st.brandId} · country: ${st.country} · vehicles: ${vehicles.value.size}")
             val cars = app.plumen.domain.CarLookup.decode(runCatching { repo.kv(app.plumen.domain.CarLookup.KEY) }.getOrNull())
             appendLine("Cars in the account: " + (cars?.let { l ->
@@ -1158,7 +1171,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val until = maxOf(sentAt + CONFIRM_TIMEOUT_S, System.currentTimeMillis() / 1000 + atLeast)
         kotlinx.coroutines.delay(4_000)
         while (System.currentTimeMillis() / 1000 < until) {
-            val s = withContext(Dispatchers.IO) { runCatching { repo.refresh(force = true, why = LogText.COMMAND) }.getOrNull() }
+            val s = withContext(Dispatchers.IO) { runCatching { repo.refresh(force = true, why = LogText.COMMAND, statusOnly = true) }.getOrNull() }
             if (s != null && shown(s)) return true
             if ((s?.updatedAt ?: 0L) > sentAt) onReport()
             kotlinx.coroutines.delay(gapMs)
