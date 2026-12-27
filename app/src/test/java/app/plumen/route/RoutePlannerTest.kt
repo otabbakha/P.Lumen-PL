@@ -73,44 +73,9 @@ class RoutePlannerTest {
         assertEquals(RoutePlanner.plan(road(230.0), cands, input), RoutePlanner.plan(road(230.0), cands, input.copy(preferred = setOf("Tesla"))))
     }
 
-    private val only = ionity.copy(only = true)
-
-    @Test fun onlyTheChosenNetworksAreUsed() {
-        // "Late" would be the better place, and without a stop more.
-        val cands = listOf(liked("Near", 60.0), liked("Mid", 130.0), cand("Late", 150.0), liked("End", 280.0), cand("Far", 290.0))
-        val p = RoutePlanner.plan(road(400.0), cands, only)
-        assertTrue(p.reachable)
-        assertTrue(names(p).toString(), names(p).all { it in setOf("Near", "Mid", "End") })
-        assertTrue(p.stops.flatMap { it.alternatives }.all { it.charger.operator == "Ionity" })
-    }
-
-    @Test fun withoutTheChosenNetworksTheDestinationIsOutOfReach() {
-        val cands = listOf(liked("Near", 60.0), cand("Late", 150.0), cand("Far", 290.0))
-        val p = RoutePlanner.plan(road(400.0), cands, only)
-        assertFalse(p.reachable); assertEquals(listOf("Near"), names(p))
-        assertFalse(RoutePlanner.plan(road(400.0), cands, input.copy(only = true)).reachable)
-        // The same route with others where it has to be.
-        assertTrue(RoutePlanner.plan(road(400.0), cands, only.copy(only = false)).reachable)
-        // Close enough without any stop: the networks do not matter.
-        assertTrue(RoutePlanner.plan(road(100.0), emptyList(), only).reachable)
-    }
-
-    @Test fun onlyTheChosenNetworksAreAlsoTakenFurtherFromTheRoad() {
-        val off = liked("Off", 280.0).copy(detourKm = 10.0)
-        val cands = listOf(liked("Near", 60.0), liked("Mid", 130.0), off)
-        assertEquals(listOf("Mid", "Off"), names(RoutePlanner.plan(road(400.0), cands, only)))
-        // Not when those next to the road will do. With others allowed it stays.
-        assertEquals(listOf("Mid", "End"), names(RoutePlanner.plan(road(400.0), cands + liked("End", 275.0), only)))
-        assertEquals(listOf("Mid", "Off"), names(RoutePlanner.plan(road(400.0), cands + cand("Late", 270.0), only.copy(only = false))))
-    }
-
-    @Test fun saysHowFarTheChosenNetworksReach() {
-        // Nothing after 280 km: from there 65 % are 162 km, less the way back to the road.
-        val cands = listOf(liked("Mid", 130.0), liked("Off", 280.0).copy(detourKm = 10.0), cand("Other", 400.0))
-        val p = RoutePlanner.plan(road(600.0), cands, only)
-        assertFalse(p.reachable); assertEquals(listOf("Mid", "Off"), names(p))
-        assertEquals(437.5, p.reachKm!!, 0.01)
-        assertEquals(null, RoutePlanner.plan(road(100.0), cands, only).reachKm)
+    @Test fun preferredNetworksAreAlsoTakenFurtherFromTheRoad() {
+        val cands = listOf(liked("Near", 60.0), liked("Mid", 130.0), liked("Off", 280.0).copy(detourKm = 10.0), cand("Late", 270.0))
+        assertEquals(listOf("Mid", "Off"), names(RoutePlanner.plan(road(400.0), cands, ionity)))
     }
 
     @Test fun preferredNetworkMayCostAnotherStop() {
@@ -194,8 +159,6 @@ class RoutePlannerTest {
         assertEquals(2, far.stops.size); assertTrue(far.stops.none { it.more || it.departSoc > 80.0 })
         val other = RoutePlanner.plan(road(320.0), listOf(cand("End", 150.0), cand("Next", 250.0)), ionity)
         assertEquals(2, other.stops.size); assertTrue(other.stops.none { it.more })
-        // Only when others are allowed at all.
-        assertFalse(RoutePlanner.plan(road(320.0), cands, only).reachable)
         // The user's own wish counts when it is higher.
         assertFalse(RoutePlanner.plan(road(320.0), cands, ionity.copy(maxChargeSoc = 100)).stops.any { it.more })
     }

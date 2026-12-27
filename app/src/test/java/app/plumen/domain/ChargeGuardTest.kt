@@ -34,6 +34,21 @@ class ChargeGuardTest {
         }
     }
 
+    /** Nobody stops the car there, but it is asked when the level should be reached, not up to an hour later. */
+    @Test fun theCarIsAskedWhenItIsEnough() {
+        val i = input(t0, 50.0, limit = 0, rate = Rate(60.0, 60.0))
+        assertEquals(t0 + ChargeGuard.FRESH, ChargeGuard.next(i).alarmAt)
+        assertEquals(t0 + 1320, ChargeGuard.next(i.copy(target = 72)).alarmAt)
+        assertEquals(Act.WAKE, ChargeGuard.next(i.copy(target = 72, now = t0 + 1320)).act)
+        // The limit still comes first when it is lower, and a level behind it changes nothing.
+        assertEquals(t0 + 600, ChargeGuard.next(i.copy(target = 72, limit = 60)).alarmAt)
+        assertEquals(t0 + ChargeGuard.FRESH, ChargeGuard.next(i.copy(target = 45)).alarmAt)
+        // Worked out only when the car was asked and did not answer, with a margin of 2 %.
+        val silent = i.copy(now = t0 + 1500, lastWake = t0 + 1320)
+        assertTrue(ChargeGuard.estimatedAt(silent, 72))
+        assertFalse(ChargeGuard.estimatedAt(silent, 74)); assertFalse(ChargeGuard.estimatedAt(silent.copy(lastWake = 0), 72))
+    }
+
     /** While charging, the car's data never gets older than an hour, with or without a limit. */
     @Test fun dataIsNeverOlderThanAnHourWhileCharging() {
         for (limit in listOf(0, 90, 100)) for (speed in listOf(4.0, 13.0)) { // stays below the limit for five hours

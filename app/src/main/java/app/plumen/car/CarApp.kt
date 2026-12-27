@@ -139,6 +139,9 @@ internal abstract class ValuesScreen(ctx: CarContext, protected val asked: State
 
     protected open fun onData(d: AutoHome) {}
 
+    /** Stands above the battery in the picture. */
+    protected open fun speed(d: AutoHome): String? = null
+
     /** The fixed names of the rows with their lines. */
     protected abstract fun rows(d: AutoHome, picture: Boolean): List<Pair<Int, List<List<Part>>>>
 
@@ -147,7 +150,7 @@ internal abstract class ValuesScreen(ctx: CarContext, protected val asked: State
         val d = data ?: return PaneTemplate.Builder(Pane.Builder().setLoading(true).build())
             .setTitle(c.getString(R.string.app_name)).setHeaderAction(Action.APP_ICON).build()
         val drawn = c.level >= 4
-        val image = if (drawn) picture.get(PictureOf(c.isDarkMode, d.level, d.limit, d.charging, d.route.takeIf { !d.charging })) else null
+        val image = if (drawn) picture.get(PictureOf(c.isDarkMode, d.level, d.limit, d.charging, d.route.takeIf { !d.charging }, speed(d))) else null
         // Read once: a battery health that arrives later would change the title.
         val name = title ?: (c.getString(R.string.app_name) + (soh()?.let { " · SOH " + Fmt.pct(it) } ?: "")).also { title = it }
         return valuesTemplate(c, name, valueRows(c, rows(d, drawn)), image, Fmt.time(d.updatedAt), ::refresh, { openRoute(d.route) }) { screenManager.push(ChargersScreen(c)) }
@@ -219,6 +222,8 @@ internal class DrivingScreen(ctx: CarContext, asked: StateFlow<Boolean>, first: 
         R.string.aa_trip to CarText.trip(carContext, d.run, carContext.isDarkMode),
     )
 
+    override fun speed(d: AutoHome) = CarText.speed(d.run)
+
     override fun onData(d: AutoHome) { if (!d.onRoad) finish() }
 }
 
@@ -265,16 +270,20 @@ internal class RouteScreen(ctx: CarContext, private val route: AutoRoute) : Scre
 
 internal fun routeRows(c: CarContext, r: AutoRoute, most: Int, open: (Double, Double, String) -> Unit): List<Row> {
     val dark = c.isDarkMode
-    fun arrive(soc: Double?) = soc?.let { " · " + c.getString(R.string.aa_arrive_with, Fmt.pct(it)) }.orEmpty()
-    return shownStops(r.stops.size + 1, r.target, most).map { i ->
+    fun arrive(soc: Double?, unknown: Boolean) = if (soc == null && !unknown) "" else " · " + c.getString(R.string.aa_arrive_with, Fmt.pct(soc))
+    // Those behind the car are left out; the others keep their numbers.
+    val ahead = (0..r.stops.size).filter { it !in r.done }
+    val first = ahead.first()
+    return shownStops(ahead.size, ahead.indexOfFirst { it >= r.target }, most).map { ahead[it] }.map { i ->
         val next = i == r.target
         val s = r.stops.getOrNull(i)
-        if (s == null) placeRow(c, r.name.ifEmpty { c.getString(R.string.destination) }, r.lat, r.lon, CarPicture.pin(c, null, next, dark), r.km, "", arrive(r.arriveSoc),
-            c.getString(if (r.arriveSoc == null) R.string.route_stops_missing else R.string.destination)) { open(r.lat, r.lon, r.name) }
+        val unknown = r.unknown && i == first
+        if (s == null) placeRow(c, r.name.ifEmpty { c.getString(R.string.destination) }, r.lat, r.lon, CarPicture.pin(c, null, next, dark), r.km, "", arrive(r.arriveSoc, unknown),
+            c.getString(if (r.arriveSoc == null && !unknown) R.string.route_stops_missing else R.string.destination)) { open(r.lat, r.lon, r.name) }
         else {
             val charge = SpannableStringBuilder(c.getString(R.string.aa_charge_to, Fmt.pct(s.departSoc), Fmt.duration(s.chargeMin * 60L)))
             charge.setSpan(ForegroundCarColorSpan.create(CarColor.GREEN), 0, charge.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-            placeRow(c, s.name, s.lat, s.lon, CarPicture.pin(c, "${i + 1}", next, dark), s.km, "", arrive(s.arriveSoc), charge) { open(s.lat, s.lon, s.name) }
+            placeRow(c, s.name, s.lat, s.lon, CarPicture.pin(c, "${i + 1}", next, dark), s.km, "", arrive(s.arriveSoc, unknown), charge) { open(s.lat, s.lon, s.name) }
         }
     }
 }

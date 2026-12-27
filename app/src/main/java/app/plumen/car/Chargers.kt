@@ -27,7 +27,14 @@ data class Charger(
     /** Operator, network and brand names as tagged in OpenStreetMap. */
     val operator: String = "",
     val preferred: Boolean = false,
-)
+    /** What OpenStreetMap knows within 200 m, see [nearby]; only known for fast chargers. */
+    val near: Int = 0,
+) {
+    fun nearby(): List<Nearby> = Nearby.entries.filter { near shr it.ordinal and 1 == 1 }
+}
+
+/** What there can be near a station, in the order of the bits in the files (tools/chargers.py). */
+enum class Nearby { TOILETS, FOOD, CAFE, SHOP, SEATING, PLAYGROUND }
 
 /** The stations of the last successful search, kept on the phone: shown at once, and when no server answers. */
 @kotlinx.serialization.Serializable
@@ -78,12 +85,11 @@ class Chargers(private val http: OkHttpClient, private val files: ChargerFiles) 
 
     /**
      * Fast chargers (CCS or at least 50 kW) within [radiusM] of a route, given as points about
-     * every few km. One Overpass query along the whole line. From the stations on the phone, all
-     * within [storedRadiusM] come along; that would be too much to ask of the server.
+     * every few km. One Overpass query along the whole line, unless the stations are on the phone.
      */
-    suspend fun alongRoute(points: List<Pair<Double, Double>>, radiusM: Int = NEXT_TO_ROAD_M, storedRadiusM: Int = radiusM): List<Charger> = withContext(Dispatchers.IO) {
+    suspend fun alongRoute(points: List<Pair<Double, Double>>, radiusM: Int = NEXT_TO_ROAD_M): List<Charger> = withContext(Dispatchers.IO) {
         if (points.isEmpty()) return@withContext emptyList()
-        files.within(points, storedRadiusM / 1000.0, fast = true)?.let { return@withContext it }
+        files.within(points, radiusM / 1000.0, fast = true)?.let { return@withContext it }
         val line = points.joinToString(",") { (la, lo) -> String.format(java.util.Locale.US, "%.5f,%.5f", la, lo) }
         // Filtered on the server (CCS socket, or an output of 50 kW or more) so the limit is not
         // spent on slow chargers; nwr + center also finds charging parks mapped as areas.

@@ -22,6 +22,7 @@ import app.plumen.db.AppDatabase
 import app.plumen.db.Charge
 import app.plumen.db.KeyValue
 import app.plumen.db.Trip
+import app.plumen.domain.PriceAsk
 import app.plumen.domain.CableTrust
 import app.plumen.domain.Capacity
 import app.plumen.domain.LevelUse
@@ -38,6 +39,7 @@ import app.plumen.domain.NotFound
 import app.plumen.domain.RawKind
 import app.plumen.domain.RawStore
 import app.plumen.domain.Stats
+import app.plumen.domain.StopsDone
 import app.plumen.domain.StatusParser
 import app.plumen.domain.BatteryHealth
 import app.plumen.domain.BatterySizes
@@ -201,7 +203,55 @@ class Repository(
             pricePerKwh = appPrice(c),
         )
         db.charges().update(next)
+        if (perKwh != null && priceAsk.value?.about(next) == true) closePriceAsk()
         next
+    }
+
+    // ---------------- what a kWh costs at a fast charger ----------------
+
+    private val _priceAsk = MutableStateFlow<PriceAsk?>(null)
+    /** The last question about a price of this car, also when it is answered: it is asked once per charge. */
+    val priceAsk: StateFlow<PriceAsk?> = _priceAsk.asStateFlow()
+
+    private suspend fun loadPriceAsk() { _priceAsk.value = kv("raw:price_ask:$vehicleId")?.let { decode(PriceAsk.serializer(), it) } }
+
+    private suspend fun savePriceAsk(a: PriceAsk) {
+        _priceAsk.value = a
+        putKv("raw:price_ask:$vehicleId", AppJson.encodeToString(PriceAsk.serializer(), a))
+    }
+
+    /** After each reading: a new question to show, or null. */
+    suspend fun priceAskAfter(s: VehicleStatus): PriceAsk? {
+        loadPriceAsk()
+        val last = priceAsk.value
+        val c = db.charges().running(vehicleId)
+        if (c == null) {
+            // Unplugged it still asks, until the next drive.
+            if (last?.onPage == true && s.inUse) savePriceAsk(last.copy(left = true))
+            return null
+        }
+        if (demo || !settings.value.askPrice || !PriceAsk.due(c, s.charging, s.moving, chargeAtHome(c), last)) return null
+        return PriceAsk(c.startTs, PriceAsk.prices(db.charges().all(vehicleId), c.latitude, c.longitude, settings.value.dcPrice)).also { savePriceAsk(it) }
+    }
+
+    /** The charge a question from [startTs] is about; null when there is none any more. */
+    suspend fun chargeOf(startTs: Long): Charge? = PriceAsk(startTs, emptyList()).let { a -> db.charges().all(vehicleId).lastOrNull { a.about(it) } }
+
+    /** A tap on one of the prices. False when nothing was saved: the charge is gone, or has an own price already. */
+    suspend fun answerPrice(startTs: Long, price: Double): Boolean {
+        val c = chargeOf(startTs)
+        val ok = c != null && !c.priceManual && PriceAsk.valid(price)
+        if (ok) setChargePrice(c!!, price)
+        putAwayPriceAsk(startTs)
+        return ok
+    }
+
+    /** Closed or answered, in the app or in the notification: both are done. */
+    suspend fun putAwayPriceAsk(startTs: Long) { if (priceAsk.value?.startTs == startTs) closePriceAsk() }
+
+    private suspend fun closePriceAsk() {
+        priceAsk.value?.takeIf { it.open }?.let { savePriceAsk(it.copy(open = false)) }
+        Live.closePrice(ctx)
     }
 
     // ---------------- Home: home price and evcc only for charges at Home ----------------
@@ -471,6 +521,25 @@ class Repository(
         }
     }
 
+    /** The weather at the phone, and apart from [weather]: the frost warning and the climate hint are about the car. Never stored. */
+    data class Here(val weather: WeatherNow?, val failed: Boolean)
+
+    private val _here = MutableStateFlow(Here(null, false))
+    val weatherHere: StateFlow<Here> = _here.asStateFlow()
+
+    /** Only called while the vehicle page is open. Without a place or an answer the page shows the chosen town. */
+    suspend fun refreshHere() {
+        val st = settings.value
+        if (!st.weatherOn || !st.weatherHere) { _here.value = Here(null, false); return }
+        val now = nowSec()
+        val old = _here.value.weather
+        val at = app.plumen.weather.PhonePlace.find(ctx) ?: run { _here.value = Here(null, true); return }
+        if (old != null && old.holdsAt(at.first, at.second, now)) return
+        val new = runCatching { weatherClient.current(at.first, at.second) }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }.getOrNull()
+            ?: old?.takeIf { now - it.fetchedAt < WeatherNow.OLD_SEC }
+        _here.value = Here(new, new == null)
+    }
+
     suspend fun searchPlaces(query: String, language: String) = weatherClient.search(query, language)
 
     private val _loaded = MutableStateFlow(false)
@@ -487,7 +556,7 @@ class Repository(
         listOf("raw:status:", "raw:maintenance:", "raw:alerts:").forEach { k -> db.kv().startingWith(k).forEach { db.kv().delete(it.key) } }
         db.kv().startingWith(DriveCheck.KEY).forEach { putKv(it.key, DriveCheck.recent(it.value, nowSec())) }
         retireDepartures()
-        loadMissing(); loadAlertsUnread(); loadHold(); loadFault(); loadUsable(); updateCapacity(); runCatching { updateLevelUse() }; loadHealth(); loadClimateQuiet(); chargesSince()
+        loadMissing(); loadAlertsUnread(); loadHold(); loadPriceAsk(); loadFault(); loadUsable(); updateCapacity(); runCatching { updateLevelUse() }; loadHealth(); loadClimateQuiet(); chargesSince()
         _loginState.value = auth.state
         kv("weather")?.let { _weather.value = decode(WeatherNow.serializer(), it) }
         _loaded.value = true
@@ -572,7 +641,7 @@ class Repository(
     private suspend fun select(id: String) {
         settings.update { it.copy(selectedVehicleId = id) }
         _status.value = kv("status:$id")?.let { decode(VehicleStatus.serializer(), it) }
-        loadMissing(); loadAlertsUnread(); loadHold(); loadUsable(); updateCapacity(); runCatching { updateLevelUse() }; loadHealth(); loadClimateQuiet()
+        loadMissing(); loadAlertsUnread(); loadHold(); loadPriceAsk(); loadUsable(); updateCapacity(); runCatching { updateLevelUse() }; loadHealth(); loadClimateQuiet()
         _maintenance.value = kv("maintenance:$id")?.let { decode(Maintenance.serializer(), it) }
     }
 
@@ -626,6 +695,7 @@ class Repository(
             runCatching { updateLevelUse() }
             if (prev?.inUse == true && !new.inUse) putKv("park_at:$vehicleId", now.toString())
             if (!statusOnly) runCatching { rightsIfStale() }
+            runCatching { followStops(new, now) }
             Live.after(ctx, this, before, new, now)
             if (statusOnly) { logDone(null); return@withLock new }
             if (force || now - (kv("maint_at:$vehicleId")?.toLongOrNull() ?: 0) > 6 * 3600) part(LogText.MAINTENANCE) { refreshMaintenance(now) }
@@ -657,6 +727,30 @@ class Repository(
             AppLog.add(if ((e as? app.plumen.api.ApiException)?.code == 429) LogEvent.LIMITED else LogEvent.FETCH_FAILED, AppLog.reason(e))
             null
         }
+    }
+
+    // ---------------- charging stops of the planned route ----------------
+
+    private val stopsLock = Mutex()
+    private val _stopsDone = MutableStateFlow<StopsDone?>(null)
+    /** The charging stops behind the user; null until [stopsDone] has read it, or without any. */
+    val stopsDoneNow: StateFlow<StopsDone?> = _stopsDone
+
+    suspend fun stopsDone(): StopsDone? = _stopsDone.value ?: kv(StopsDone.KEY)?.let { decode(StopsDone.serializer(), it) }?.also { _stopsDone.compareAndSet(null, it) }
+
+    /** Changes what is done of the route planned [at]. */
+    suspend fun changeStops(at: Long, change: (StopsDone) -> StopsDone) = stopsLock.withLock {
+        val old = stopsDone()?.takeIf { it.at == at } ?: StopsDone(at)
+        val next = change(old)
+        if (next != old) { _stopsDone.value = next; putKv(StopsDone.KEY, AppJson.encodeToString(StopsDone.serializer(), next)) }
+    }
+
+    private suspend fun followStops(s: VehicleStatus, now: Long) {
+        val plan = withContext(Dispatchers.IO) { app.plumen.ui.screens.RouteStore(ctx).load(vehicleId, now) }?.planned ?: return
+        if (plan.plan.stops.isEmpty()) return
+        val charges = db.charges().since(vehicleId, plan.at)
+        val driven = app.plumen.car.AutoRoute.driven(plan, s.latitude, s.longitude).takeIf { (s.positionAt ?: 0) > plan.at }
+        changeStops(plan.at) { it.follow(plan.places(), charges, s.odometerKm, driven) }
     }
 
     /** Whether this car can be believed about its cable; null before the first reading. */
@@ -1332,15 +1426,18 @@ class Repository(
             if (w.stoppedAtSoc != null && settings.value.notifyCharging && !settings.value.remindLimit) notifyStopped(w.stoppedAtSoc!!, settings.value.chargeLimit)
             w = w.copy(stopTries = 0, lastStopTry = 0, stoppedAtSoc = null, lateStop = w.lateStop || w.stopTries > ChargeGuard.PAST_TRIES); saveWatch(w)
         }
-        val limit = settings.value.chargeLimit
+        val goal = if (s.charging && s.dcCharging) Live.target(ctx, this, s, now) else null
+        val limit = goal?.limit ?: settings.value.chargeLimit
         val log = socLog(now = now)
         val reported = s.levelAt ?: s.fetchedAt
-        val step = ChargeGuard.next(ChargeGuard.Input(
+        val input = ChargeGuard.Input(
             now = now, reportedAt = reported, soc = s.soc, limit = limit, charging = s.charging, dc = s.dcCharging,
             rate = ChargeGuard.rate(s, log), lastWake = w.lastWake, lastStop = w.lastStopTry, stopTries = w.stopTries,
             released = w.released, wakeIdle = settings.value.autoWake && !(s.cableDoubt && cableTrust()?.session?.let { now - it.since >= ChargeGuard.HELD_WAKE_FOR } == true),
-            low12v = s.low12v,
-        ))
+            low12v = s.low12v, target = goal?.target?.soc ?: 0,
+        )
+        if (goal?.target != null && ChargeGuard.estimatedAt(input, goal.target.soc)) Live.targetReached(ctx, this, goal, about = true)
+        val step = ChargeGuard.next(input)
         when (step.act) {
             ChargeGuard.Act.NONE -> if (step.gaveUp) logOnce(now, s, "no more wake-ups, car silent for a day") else if (step.spared) logOnce(now, s, "no wake-up, 12 V battery low")
             ChargeGuard.Act.WAKE -> {

@@ -1,5 +1,6 @@
 package app.plumen.ui.screens
 
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.selectable
@@ -845,15 +846,7 @@ private fun PricesPage(vm: MainViewModel, open: (SettingsPage) -> Unit) {
             Field(fuel, { v -> fuel = v; num(v)?.let { d -> vm.update { it.copy(fuelPrice = d) } } }, stringResource(R.string.price_fuel, Fmt.priceUnit("L")), number = true)
             SheetNote(stringResource(R.string.prices_note))
         }
-        PriceSheet.NETWORKS -> Sheet(stringResource(R.string.pref_networks), { sheet = null }) {
-            @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
-            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                app.plumen.car.Chargers.NETWORKS.forEach { n ->
-                    val on = n in s.preferredNetworks
-                    Chip(n, on) { vm.update { it.copy(preferredNetworks = if (on) it.preferredNetworks - n else it.preferredNetworks + n) } }
-                }
-            }
-        }
+        PriceSheet.NETWORKS -> NetworkSheet(s.preferredNetworks, { v -> vm.update { it.copy(preferredNetworks = v) } }) { sheet = null }
         null -> Unit
     }
 }
@@ -1092,6 +1085,8 @@ private fun NotificationsPage(vm: MainViewModel) {
         Divider()
         ToggleRow(stringResource(R.string.rem_interrupted), stringResource(R.string.rem_interrupted_sub), s.remindInterrupted) { v -> vm.update { it.copy(remindInterrupted = v) } }
         Divider()
+        ToggleRow(stringResource(R.string.price_ask_set), stringResource(R.string.price_ask_set_sub), s.askPrice) { v -> vm.update { it.copy(askPrice = v) } }
+        Divider()
         ToggleRow(stringResource(R.string.rem_unlocked), stringResource(R.string.rem_unlocked_sub), s.remindUnlocked) { v -> vm.update { it.copy(remindUnlocked = v) } }
         Divider()
         ToggleRow(stringResource(R.string.notify_service), stringResource(R.string.notify_service_sub, Fmt.km(1000.0)), s.notifyService) { v -> vm.update { it.copy(notifyService = v) } }
@@ -1204,10 +1199,14 @@ private fun AndroidAutoPage(vm: MainViewModel, open: (SettingsPage) -> Unit) {
 
 // ---------------- security and data ----------------
 
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 private fun SecurityAndData(vm: MainViewModel, open: (SettingsPage) -> Unit) {
     Part(stringResource(R.string.set_security)) { SecurityPage(vm) }
-    Part(stringResource(R.string.set_backup)) { BackupPage(vm) }
+    val request by vm.openRequest.collectAsStateWithLifecycle()
+    val backups = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
+    LaunchedEffect(request) { if (request == "backup") { kotlinx.coroutines.delay(400); backups.bringIntoView(); vm.consumeOpen() } }
+    Column(Modifier.bringIntoViewRequester(backups)) { Part(stringResource(R.string.set_backup)) { BackupPage(vm) } }
     Part(stringResource(R.string.trips_elsewhere)) { TripSources(vm) }
     Part(stringResource(R.string.data_on_phone)) {
         Card(padding = 8.dp) {
@@ -1252,7 +1251,7 @@ private fun SecurityPage(vm: MainViewModel) {
 private fun BackupPage(vm: MainViewModel) {
     val p = P.c
     val b by vm.backupUi.collectAsStateWithLifecycle()
-    LaunchedEffect(Unit) { vm.loadBackupUi() }
+    LaunchedEffect(Unit) { vm.backupsChanged.collect { vm.loadBackupUi() } }
     val create = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri -> if (uri != null) vm.backupTo(uri) }
     val open = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) vm.pickRestore(uri) }
     val ctx = LocalContext.current
@@ -1261,9 +1260,14 @@ private fun BackupPage(vm: MainViewModel) {
     }
     Card(padding = 8.dp) {
         ListRow(Ic.archive, stringResource(R.string.backup_last), sub = if (b.last > 0) Fmt.dateTime(b.last) else stringResource(R.string.backup_never), chevron = false)
+        if (b.auto && b.failedAt > 0) Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Txt(stringResource(R.string.backup_auto_failed, Fmt.day(app.plumen.domain.Stats.date(b.failedAt)).replace(' ', '\u00a0')), size = 13, color = p.red, modifier = Modifier.weight(1f))
+            Spacer(Modifier.width(10.dp))
+            PButton(stringResource(R.string.backup_choose_folder), accent = p.red, compact = true) { folder.launch(null) }
+        }
         Divider()
         ToggleRow(stringResource(R.string.backup_auto), stringResource(R.string.backup_auto_sub), b.auto, inset = 0.dp) { v ->
-            if (v && b.folderName == null) folder.launch(null) else vm.setBackupAuto(v)
+            if (v && b.place == null) folder.launch(null) else vm.setBackupAuto(v)
         }
         Divider()
         Spacer(Modifier.height(10.dp))
@@ -1272,7 +1276,14 @@ private fun BackupPage(vm: MainViewModel) {
         PButton(stringResource(R.string.backup_restore), Modifier.fillMaxWidth(), icon = Ic.download, enabled = !b.busy) { open.launch(arrayOf("*/*")) }
         Spacer(Modifier.height(10.dp))
         Divider()
-        ListRow(Ic.archive, stringResource(R.string.backup_folder), value = b.folderName ?: stringResource(R.string.choose)) { folder.launch(null) }
+        ListRow(Ic.archive, stringResource(R.string.backup_folder), value = b.place ?: stringResource(R.string.choose)) { folder.launch(null) }
+        if (b.auto) {
+            Divider()
+            Choice(stringResource(R.string.backup_keep)) {
+                Segmented(app.plumen.data.AutoBackups.CHOICES.map { it to if (it == app.plumen.data.AutoBackups.ALL) stringResource(R.string.backup_keep_all) else "$it" }, b.keep) { vm.keepBackups(it) }
+            }
+            if (b.keep != app.plumen.data.AutoBackups.ALL) Txt(stringResource(R.string.backup_keep_note), size = 12, color = p.dim, modifier = Modifier.padding(bottom = 8.dp))
+        }
     }
     Spacer(Modifier.height(10.dp))
     Txt(stringResource(R.string.backup_note), size = 12, color = p.dim, modifier = Modifier.padding(horizontal = 4.dp))
@@ -1330,7 +1341,7 @@ private fun DisplayPage(vm: MainViewModel) {
             ToggleRow(stringResource(R.string.weather_show), checked = s.weatherOn, inset = 0.dp) { v -> vm.update { it.copy(weatherOn = v) }; vm.refreshWeather() }
             if (s.weatherOn) {
                 Divider()
-                ListRow(null, stringResource(R.string.weather_place), sub = s.weatherPlace.ifEmpty { stringResource(R.string.weather_choose_place) }) { place = true }
+                ListRow(null, stringResource(R.string.weather_place), sub = if (s.weatherHere) stringResource(R.string.weather_here) else s.weatherPlace.ifEmpty { stringResource(R.string.weather_choose_place) }) { place = true }
             }
             Divider()
             // Also without the weather on the vehicle page: the climate hint and the route planner show it.

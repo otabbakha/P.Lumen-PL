@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Tests of the weekly run of chargers.py with a made-up server: python3 tools/test_chargers.py"""
-import json, os, shutil, tempfile, unittest, urllib.error
+import gzip, json, os, shutil, tempfile, unittest, urllib.error
 
 import chargers as c
 
@@ -12,7 +12,8 @@ class Run(unittest.TestCase):
         self.dir = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, self.dir)
         self.asked, self.failing = [], {}
-        c.ask = self.ask
+        self.near, self.near_failing = [], {}
+        c.ask, c.ask_near = self.ask, self.ask_near
         c.time.sleep = lambda s: None
 
     def ask(self, cc):
@@ -21,6 +22,12 @@ class Run(unittest.TestCase):
             raise self.failing[cc]
         return [{"lat": 48 + i / 100, "lon": 9, "tags": {"operator": "X"}} for i in range(10)]
 
+    def ask_near(self, cc):
+        self.near.append(cc)
+        if cc in self.failing or cc in self.near_failing:
+            raise {**self.failing, **self.near_failing}[cc]
+        return [{"lat": 48, "lon": 9, "tags": {"amenity": "charging_station", "socket:type2_combo": "2"}}, {"lat": 48.001, "lon": 9, "tags": {"amenity": "cafe"}}]
+
     def old(self, **ages):
         """Published files, so many days old."""
         d = f"{self.dir}/old"
@@ -28,12 +35,15 @@ class Run(unittest.TestCase):
         for cc in ages:
             with open(f"{d}/{cc}.tsv.gz", "wb") as f:
                 f.write(b"old")
+            with gzip.open(f"{d}/{cc}.near.tsv.gz", "wb") as f:
+                f.write(b"4800000\t900000\t1\n")
         with open(f"{d}/index.json", "w") as f:
-            json.dump({"countries": {cc: {"date": c.day(a), "stations": 10, "bytes": 3, "cells": []} for cc, a in ages.items()}}, f)
+            json.dump({"countries": {cc: {"date": c.day(a), "stations": 10, "bytes": 3, "cells": [], "near": c.day(a)} for cc, a in ages.items()}}, f)
 
     def go(self):
         """Exit code, whether to publish, and the age in days of each country's file."""
         self.asked.clear()
+        self.near.clear()
         out = f"{self.dir}/new"
         shutil.rmtree(out, ignore_errors=True)
         os.environ["GITHUB_OUTPUT"] = f"{self.dir}/output"
@@ -43,6 +53,9 @@ class Run(unittest.TestCase):
             publish = "publish=true" in f.read()
         for cc in c.load(f"{out}/index.json"):
             self.assertTrue(os.path.exists(f"{out}/{cc}.tsv.gz"))
+        self.dates = {cc: e.get("near") for cc, e in c.load(f"{out}/index.json").items()}
+        for cc, date in self.dates.items():
+            self.assertEqual(bool(date), os.path.exists(f"{out}/{cc}.near.tsv.gz"))
         return code, publish, {cc: e["date"] for cc, e in c.load(f"{out}/index.json").items()}
 
     def test_first_time(self):
@@ -93,7 +106,69 @@ class Run(unittest.TestCase):
         d["countries"]["AD"]["stations"] = 100
         with open(index, "w") as f:
             json.dump(d, f)
+        self.near_failing = {"AD": RuntimeError("504")}
         self.assertEqual((0, False), self.go()[:2])
+
+    def test_what_is_near_never_holds_up_the_stations(self):
+        self.near_failing = {"DE": RuntimeError("504")}
+        self.assertEqual((0, True, {cc: c.day() for cc in ALL}), self.go())
+        self.assertEqual({"AD": c.day(), "AT": c.day(), "DE": None, "NL": c.day()}, self.dates)
+        shutil.copytree(f"{self.dir}/new", f"{self.dir}/old")
+        self.near_failing = {}
+        self.assertEqual((0, True), self.go()[:2])
+        self.assertEqual(([], ["DE"]), (self.asked, self.near))
+        self.assertEqual({cc: c.day() for cc in ALL}, self.dates)
+
+    def test_files_from_before_there_was_a_second_one(self):
+        self.old(AD=1, AT=1, DE=1, NL=1)
+        index = f"{self.dir}/old/index.json"
+        with open(index) as f:
+            d = json.load(f)
+        for cc, e in d["countries"].items():
+            del e["near"]
+            os.remove(f"{self.dir}/old/{cc}.near.tsv.gz")
+        with open(index, "w") as f:
+            json.dump(d, f)
+        self.assertEqual((0, True, {cc: c.day(1) for cc in ALL}), self.go())
+        self.assertEqual(([], ALL), (self.asked, self.near))
+
+
+class Near(unittest.TestCase):
+    FAST = {"amenity": "charging_station", "socket:type2_combo": "2"}
+
+    def lines(self, *around, tags=FAST, at=(48.0, 9.0)):
+        return c.surroundings([{"lat": at[0], "lon": at[1], "tags": tags}, *around])
+
+    def at(self, lat, lon=9.0, **tags):
+        return {"lat": lat, "lon": lon, "tags": tags}
+
+    def test_within_200_m(self):
+        self.assertEqual(["4800000\t900000\t1\n"], self.lines(self.at(48.0017, amenity="toilets"), self.at(48.0019, amenity="cafe")))
+        # A degree of longitude is shorter here.
+        self.assertEqual(["4800000\t900000\t4\n"], self.lines(self.at(48, 9.0026, amenity="cafe"), self.at(48, 9.0028, amenity="toilets")))
+        self.assertEqual([], self.lines())
+        self.assertEqual([], self.lines(self.at(48, amenity="cafe"), tags={"amenity": "charging_station", "socket:type2": "2"}))
+
+    def test_a_large_building_counts_from_its_edge(self):
+        shop = {"bounds": {"minlat": 48.001, "maxlat": 48.004, "minlon": 8.99, "maxlon": 9.01}, "tags": {"shop": "supermarket"}}
+        self.assertEqual(["4800000\t900000\t8\n"], self.lines(shop))
+
+    def test_kinds(self):
+        def of(**t):
+            return sorted(c.KINDS[k] for k in c.kinds(t))
+        self.assertEqual(["shop", "toilets"], of(amenity="fuel", shop="kiosk", toilets="yes"))
+        self.assertEqual([], of(amenity="fuel", shop="no", toilets="no"))
+        self.assertEqual([], of(amenity="toilets", access="private"))
+        self.assertEqual(["cafe"], of(shop="bakery"))
+        self.assertEqual(["seating"], of(leisure="picnic_table"))
+        self.assertEqual(["food"], of(amenity="fast_food", toilets="yes"))
+
+    def test_a_service_area_only_counts_for_a_station_inside(self):
+        ring = [(47.99, 8.999), (47.99, 9.02), (48.01, 9.02), (48.01, 8.999), (47.99, 8.999)]
+        area = {"geometry": [{"lat": a, "lon": o} for a, o in ring], "tags": {"highway": "services", "toilets": "yes"}}
+        self.assertEqual(["4800000\t900000\t1\n"], self.lines(area))
+        self.assertEqual([], self.lines(area, at=(48.0, 8.998)))
+        self.assertEqual([], self.lines(self.at(48, highway="services", toilets="yes")))
 
 
 if __name__ == "__main__":

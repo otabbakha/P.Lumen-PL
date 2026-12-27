@@ -31,10 +31,11 @@ object Notifier {
         nm.createNotificationChannel(NotificationChannel(CH_REMINDERS, ctx.getString(R.string.channel_reminders), NotificationManager.IMPORTANCE_DEFAULT))
     }
 
-    fun show(ctx: Context, channel: String, id: Int, title: String, text: String, action: Pair<String, PendingIntent>? = null) {
+    fun show(ctx: Context, channel: String, id: Int, title: String, text: String, action: Pair<String, PendingIntent>? = null, /** Where a tap leads in the app. */ tab: String? = null) {
         if (ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED &&
             android.os.Build.VERSION.SDK_INT >= 33) return
-        val pi = PendingIntent.getActivity(ctx, 0, Intent(ctx, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
+        val pi = if (tab == null) PendingIntent.getActivity(ctx, 0, Intent(ctx, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
+        else PendingIntent.getActivity(ctx, id, app.plumen.quick.QuickCommand.open(ctx, tab = tab), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val n = NotificationCompat.Builder(ctx, channel)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(title)

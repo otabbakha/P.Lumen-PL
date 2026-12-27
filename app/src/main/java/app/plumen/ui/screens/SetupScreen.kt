@@ -2,6 +2,7 @@ package app.plumen.ui.screens
 
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
@@ -434,6 +435,9 @@ private fun SignInProblem(error: SignInError, brand: String?, carBrand: String) 
 
 // ---------------- done ----------------
 
+/** The first weekly backup waits until the first trips are here. */
+private const val BACKUP_AFTER_MIN = 60L
+
 @Composable
 private fun DoneStep(vm: MainViewModel) {
     val s by vm.settings.collectAsStateWithLifecycle()
@@ -442,16 +446,23 @@ private fun DoneStep(vm: MainViewModel) {
     val pictures = carPictures(vm)
     LaunchedEffect(Unit) { vm.updateRemoteInfo() }
     var units by remember { mutableStateOf(false) }
+    val backup by vm.backupUi.collectAsStateWithLifecycle()
+    LaunchedEffect(Unit) { vm.loadBackupUi() }
+    // Only before Android 10, where the app may not make its own folder.
+    val folder = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocumentTree()) { uri ->
+        if (uri != null) vm.setBackupFolder(uri, uri.lastPathSegment?.substringAfterLast(':')?.ifEmpty { null } ?: uri.lastPathSegment)
+    }
     DonePage(
         picture = if (pictures.isEmpty()) null else pictures[s.imageIndex.coerceIn(pictures.indices)],
         drive = status?.let { stringResource(when (it.powertrain) { Powertrain.ELECTRIC -> R.string.drive_ev; Powertrain.PLUGIN_HYBRID -> R.string.drive_phev; else -> R.string.drive_ice }) },
         units = Units.distance.short + " · " + Units.currency.symbol, remoteReady = remote.block == RemoteBlock.NONE, onUnits = { units = true },
+        backup = backup.auto, onBackup = { v -> if (v && backup.place == null) folder.launch(null) else vm.setBackupAuto(v, delayMin = BACKUP_AFTER_MIN) },
     ) { vm.update { it.copy(setupDone = true, unitsChosen = true) } }
     if (units) UnitsSheet(vm) { units = false }
 }
 
 @Composable
-internal fun DonePage(picture: String?, drive: String?, units: String, remoteReady: Boolean, onUnits: () -> Unit, onOpen: () -> Unit) {
+internal fun DonePage(picture: String?, drive: String?, units: String, remoteReady: Boolean, onUnits: () -> Unit, backup: Boolean, onBackup: (Boolean) -> Unit, onOpen: () -> Unit) {
     val p = P.c
     val still = rememberAnimationsOff()
     val tick = remember { Animatable(if (still) 1f else 0f) }
@@ -487,6 +498,9 @@ internal fun DonePage(picture: String?, drive: String?, units: String, remoteRea
             DoneRow(stringResource(R.string.units)) { Txt(units, size = 14); Spacer(Modifier.width(10.dp)); SmallButton(stringResource(R.string.change), null, onClick = onUnits) }
             Divider()
             DoneRow(stringResource(R.string.setup_sum_remote)) { Txt(stringResource(if (remoteReady) R.string.st_ready else R.string.st_later), size = 14, color = if (remoteReady) p.green else p.text) }
+            Divider()
+            DoneRow(stringResource(R.string.st_backup)) { app.plumen.ui.PSwitch(backup, onBackup) }
+            Txt(stringResource(if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) R.string.st_backup_sub else R.string.st_backup_sub_folder), size = 12, color = p.dim, modifier = Modifier.padding(bottom = 4.dp))
         }
     }
 }

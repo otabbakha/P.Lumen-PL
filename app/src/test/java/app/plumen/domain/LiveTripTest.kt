@@ -87,6 +87,26 @@ class LiveTripTest {
         assertEquals(41.0, third.trips(road(4800, 541.0, 31.8, 63.6), "V", null)!!.sumOf { it.distanceKm }, 0.001)
     }
 
+    @Test fun theAverageSpeedCountsOnlyTheTimeOnTheRoad() {
+        // The reading before is an hour old: the drive began a minute before the first one on the road, which is 1 km on.
+        val run = start(parked(1000, 500.0), road(4600, 501.0))
+        fun at(s: Long, km: Double, r: LiveTrip = run) = r.kmh(r.trips(road(s, km), "V", null)!!)
+        assertEquals(90.0, at(4540 + 1200, 530.0)!!, 0.01)
+        // Too short in way or time.
+        assertNull(at(4540 + 1200, 504.9)); assertNull(at(4540 + 299, 506.0))
+        // 20 km in 20 minutes, a stop at a charger, 20 km in 10 minutes: the stop does not count.
+        val stop = parked(3000, 520.0, 35.0, 70.0).copy(charging = true, plugged = true)
+        val on = LiveTrip.next(LiveTrip.next(first(), null, stop, null, 30)!!, stop, road(3300, 521.0, 36.0, 72.0), null, 30)!!
+        assertEquals(3240L, on.left)
+        val parts = on.trips(road(3840, 540.0), "V", null)!!
+        val first = parts[0].endTs - on.before[0].left!!
+        assertEquals(40.0 / ((first + 600) / 3600.0), on.kmh(parts)!!, 0.01)
+        // The first part as the history has it: its own times.
+        assertEquals(40.0 / (1500 / 3600.0), on.kmh(listOf(parts[0].copy(id = 7, startTs = 1300, endTs = 2200), parts[1]))!!, 0.01)
+        // When a part began is not known.
+        assertNull(on.copy(left = null).kmh(parts)); assertNull(on.copy(before = on.before.map { it.copy(left = null) }).kmh(parts))
+    }
+
     @Test fun aLongStopStartsANewDrive() {
         val wait = parked(4060, 520.0, 27.0, 54.0)
         assertEquals(1, LiveTrip.next(first(), parked(3940, 520.0, 27.0, 54.0), road(4000, 520.1, 27.0, 54.0), null, 30)!!.before.size)

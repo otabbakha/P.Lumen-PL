@@ -76,18 +76,30 @@ class UpdateWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx
 class BackupWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, params) {
     override suspend fun doWork(): Result {
         val b = (applicationContext as PLumenApp).backup
-        val folder = b.folder ?: return Result.success()
         if (!b.auto) return Result.success()
-        return runCatching { b.writeToFolder(android.net.Uri.parse(folder)) }.fold({ Result.success() }, { Result.retry() })
+        try { b.writeAuto() } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) {
+            if (runAttemptCount < TRIES - 1) return Result.retry()
+            if (b.autoFailed(System.currentTimeMillis() / 1000)) Notifier.show(
+                applicationContext, Notifier.CH_REMINDERS, ID_FAILED, applicationContext.getString(R.string.backup_failed_title), applicationContext.getString(R.string.backup_failed_text), tab = "backup",
+            )
+        }
+        // After a failure the next try is a week later, or at once with another folder.
+        return Result.success()
+    }
+
+    private companion object {
+        const val TRIES = 3
+        const val ID_FAILED = 36
     }
 }
 
 object Scheduler {
-    fun scheduleBackup(ctx: Context, on: Boolean) {
+    /** [again]: starts anew, with the first backup after [delayMin] minutes; otherwise a running schedule stays as it is. */
+    fun scheduleBackup(ctx: Context, on: Boolean, again: Boolean = false, delayMin: Long = 0) {
         val wm = WorkManager.getInstance(ctx)
         if (!on) { wm.cancelUniqueWork("backup"); return }
-        val req = PeriodicWorkRequestBuilder<BackupWorker>(7, TimeUnit.DAYS).build()
-        wm.enqueueUniquePeriodicWork("backup", ExistingPeriodicWorkPolicy.KEEP, req)
+        val req = PeriodicWorkRequestBuilder<BackupWorker>(7, TimeUnit.DAYS).setInitialDelay(delayMin, TimeUnit.MINUTES).build()
+        wm.enqueueUniquePeriodicWork("backup", if (again) ExistingPeriodicWorkPolicy.CANCEL_AND_REENQUEUE else ExistingPeriodicWorkPolicy.KEEP, req)
     }
 
     fun scheduleUpdates(ctx: Context, on: Boolean) {
