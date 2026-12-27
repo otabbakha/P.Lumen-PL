@@ -729,10 +729,9 @@
     <string name="route_note">La disponibilité et les prix des bornes ne sont pas en temps réel. Les réseaux préférés sont choisis en premier. P.Lumen ne fait pas de guidage.</string>
     <string name="route_networks">Réseaux de recharge</string>
     <string name="route_first">Préférés</string>
-    <string name="aa_chargers_none_only">Aucun de vos réseaux dans un rayon de %1$s</string>
     <string name="route_only">Uniquement ceux-ci</string>
-    <string name="route_first_sub">P.Lumen cherche d\'abord ces réseaux. Elle n\'en prend d\'autres que si c\'est nécessaire.</string>
-    <string name="route_only_sub">P.Lumen prévoit des arrêts uniquement sur ces réseaux. La liste dans Android Auto n\'affiche aussi que ceux-ci.</string>
+    <string name="route_first_sub">P.Lumen cherche d\'abord ces réseaux. Elle en utilise d\'autres quand le trajet serait sinon nettement plus long ou impossible.</string>
+    <string name="route_only_sub">P.Lumen prévoit des arrêts uniquement sur ces réseaux.</string>
     <string name="route_only_none">Choisissez au moins un réseau.</string>
     <string name="route_unreachable_only">Vos réseaux n\'ont aucune borne rapide à portée sur une partie du trajet. Choisissez plus de réseaux ou baissez la réserve.</string>
     <string name="route_allow_others">Autoriser d\'autres réseaux</string>

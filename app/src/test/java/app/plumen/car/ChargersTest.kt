@@ -62,10 +62,6 @@ class ChargersTest {
         assertEquals(listOf(fast), Chargers.filter(all, 50, app.plumen.data.PlugFilter.ANY))
         assertEquals(listOf(slow), Chargers.filter(all, 0, app.plumen.data.PlugFilter.TYPE2))
         assertEquals(listOf(fast), Chargers.filter(all, 0, app.plumen.data.PlugFilter.CCS))
-        // Only the chosen networks.
-        val a = fast.copy(operator = "Ionity"); val b = slow.copy(operator = "Other")
-        assertEquals(listOf(a), Chargers.filter(listOf(a, b), 0, app.plumen.data.PlugFilter.ANY, setOf("Ionity")))
-        assertEquals(listOf(a, b), Chargers.filter(listOf(a, b), 0, app.plumen.data.PlugFilter.ANY, emptySet()))
     }
 
     @Test fun savedStationsNearby() {

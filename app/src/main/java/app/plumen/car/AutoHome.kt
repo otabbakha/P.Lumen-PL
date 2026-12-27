@@ -21,10 +21,18 @@ internal data class AutoTrip(val km: Double, val cost: Double?, val use: Double?
     companion object {
         /** Before that the consumption of a drive says nothing (km). */
         private const val USE_KM = 2.0
+        /** With more than this of the drive without a known energy, its cost and consumption would be too low (km). */
+        private const val UNKNOWN_KM = 5.0
 
         /** The drive under way: worked out by P.Lumen, so everything is about. */
         fun live(ts: List<Trip>, history: List<Trip>, cost: Double?): AutoTrip =
-            of(ts, history.filter { it.startTs < ts.first().startTs }, cost).let { if (it.km < USE_KM) it.copy(use = null, vs = null) else it }.copy(about = true, live = true)
+            of(ts, history.filter { it.startTs < ts.first().startTs }, cost).let {
+                when {
+                    ts.filter { t -> t.sumKwh == null && t.fuelL == null }.sumOf { t -> t.distanceKm } > UNKNOWN_KM -> it.copy(cost = null, use = null, vs = null)
+                    it.km < USE_KM -> it.copy(use = null, vs = null)
+                    else -> it
+                }
+            }.copy(about = true, live = true)
 
         /** [history] with comparable energy. Only measured is compared with measured. */
         fun of(ts: List<Trip>, history: List<Trip>, cost: Double?): AutoTrip {

@@ -135,9 +135,9 @@ data class AppSettings(
     val setupDone: Boolean = false,
     /** P.Lumen has asked whether it may send notifications; before 0.3.8 Android asked at the first start. */
     val notesAsked: Boolean = false,
-    /** Hills, wind and temperature in the route planner: points along the route go to Open-Meteo. Asked once, before the first route. */
-    /** Routes stop only at [preferredNetworks]; off: there first, elsewhere where it has to be. */
+    /** Routes stop only at [preferredNetworks]; off: there first, elsewhere when the trip would otherwise take much longer. */
     val routeOnlyNetworks: Boolean = false,
+    /** Hills, wind and temperature in the route planner: points along the route go to Open-Meteo. Asked once, before the first route. */
     val routeWeather: Boolean = false,
     val routeWeatherAsked: Boolean = false,
     /** Drive chosen in the setup assistant: "ev", "phev", "mhev" or "ice"; corrected from the car once connected. */

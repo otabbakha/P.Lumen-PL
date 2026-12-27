@@ -850,7 +850,7 @@ internal fun NetworkChoice(only: Boolean, chosen: Set<String>, onOnly: (Boolean)
 private fun planInput(vm: MainViewModel, settings: app.plumen.data.AppSettings, s: app.plumen.domain.VehicleStatus?, minArrive: Int, maxCharge: Int, own: Stats.OwnUse?) = PlanInput(
     startSoc = s?.soc ?: 50.0, minArriveSoc = minArrive, maxChargeSoc = maxCharge,
     capacityKwh = own?.packKwh ?: vm.repo.capacityKwh ?: 50.0, consumption = own?.per100 ?: DEFAULT_CONSUMPTION,
-    dcPrice = settings.dcPrice, preferred = settings.preferredNetworks, only = settings.routeOnlyNetworks, homePrice = app.plumen.domain.Pricing.typical(settings),
+    dcPrice = settings.dcPrice, preferred = settings.preferredNetworks, only = settings.routeOnlyNetworks && settings.preferredNetworks.isNotEmpty(), homePrice = app.plumen.domain.Pricing.typical(settings),
 )
 
 /** Name shown for a saved place: Home and Work from the app texts, own places as typed. */
