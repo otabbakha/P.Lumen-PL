@@ -1420,6 +1420,7 @@ PT = {
 'restore_failed': 'Não foi possível carregar a cópia de segurança.',
 'log_action_failed': 'Algo falhou na app',
 'charge_worked_out': 'A P.Lumen calculou isto a partir do nível da bateria.',
+'charge_worked_out_line': 'A P.Lumen calculou isto a partir do nível da bateria. Toca na linha para veres os detalhes.',
 'charging_time': 'Tempo de carregamento',
 'charge_pause': 'Pausa, cerca de %1$s',
 'charge_sections': '%1$d períodos de carregamento · cerca de %2$s de pausa',

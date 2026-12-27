@@ -340,6 +340,7 @@ fun VehicleScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.
         fault?.takeIf { command == null && ready && it.atMs != faultSeen }?.let { f ->
             LastCommandFailed(f, onClose = { vm.closeFault(f) })
         }
+        if (tmpCard) TmpPrice()
         if (remote.block != RemoteBlock.NONE && login == LoginState.OK) {
             Spacer(Modifier.height(8.dp))
             Txt(
@@ -921,4 +922,23 @@ internal fun ClimateHintCard(hint: app.plumen.domain.ClimateHint?, fahrenheit: B
             }
         }
     }
+}
+
+var tmpCard = false
+@Composable private fun TmpPrice() {
+    val p = P.c
+    app.plumen.ui.Dismissible(1L, true, {}) { close -> app.plumen.ui.Card(Modifier.padding(top = 16.dp), padding = 14.dp) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(Ic.money, null, tint = p.active, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(10.dp))
+            Column(Modifier.weight(1f)) {
+                Txt(stringResource(R.string.tmp_title), size = 14)
+                Txt(stringResource(R.string.tmp_text), size = 12, color = p.muted, modifier = Modifier.padding(top = 2.dp))
+            }
+            Spacer(Modifier.width(10.dp))
+            app.plumen.ui.CloseButton(close)
+        }
+        Spacer(Modifier.height(8.dp))
+        ChipFlow { Chip(app.plumen.ui.Fmt.price(0.39), false) {}; Chip(app.plumen.ui.Fmt.price(0.59), false) {}; Chip(stringResource(R.string.tmp_other), false) {} }
+    } }
 }

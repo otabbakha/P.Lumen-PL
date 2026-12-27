@@ -1067,6 +1067,7 @@
     <string name="charge_note_meter">Duration and average power count only the charging time. Costs come from the wallbox meter.</string>
     <string name="charge_note_level">Without a meter, energy and cost are estimated from the battery level (≈).</string>
     <string name="charge_worked_out">P.Lumen worked this out from the battery level.</string>
+    <string name="charge_worked_out_line">P.Lumen worked this out from the battery level. Touch the line for details.</string>
     <string name="charging_time">Charging time</string>
     <string name="charge_pause">Pause, about %1$s</string>
     <string name="charge_sections">%1$d charging periods · about %2$s of pauses</string>
@@ -1483,4 +1484,8 @@
     <string name="svc_due">%1$s · due %2$s</string>
     <string name="svc_notif_title">Reminder from your service log</string>
     <string name="svc_notif_text">%1$s: due %2$s</string>
+<string name="tmp_title">What does charging cost here?</string>
+<string name="tmp_text">Tap your price per kWh. Without an answer, your default price applies.</string>
+<string name="tmp_other">Other price</string>
+<string name="tmp_saved">Price saved: %1$s</string>
 </resources>

@@ -6,6 +6,8 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -13,12 +15,17 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
@@ -31,16 +38,23 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.plumen.R
@@ -73,7 +87,7 @@ internal fun ChargeBar(course: ChargeSections.Course, running: Boolean, limit: I
             } else SectionList(sections, running, resumed)
         }
         Spacer(Modifier.height(10.dp))
-        Txt(stringResource(R.string.charge_worked_out), size = 12, color = p.dim)
+        Txt(stringResource(if (steps.isNotEmpty()) R.string.charge_worked_out_line else R.string.charge_worked_out), size = 12, color = p.dim)
     }
 }
 
@@ -183,7 +197,10 @@ private fun Bar(sections: List<ChargeSections.Section>, running: Boolean, limit:
     }
 }
 
-/** Power over the level, each piece in the middle of its levels. */
+/**
+ * Power over the level, each piece in the middle of its levels. A tap or a finger moved sideways picks
+ * the piece below it and shows its power, levels and times; a second tap on it shows the highest power again.
+ */
 @Composable
 private fun PowerLine(steps: List<ChargeSections.Step>) {
     val p = P.c
@@ -198,27 +215,71 @@ private fun PowerLine(steps: List<ChargeSections.Step>) {
     val first = measurer.measure(percent(from), strong); val last = measurer.measure(percent(to), strong)
     val most = measurer.measure(Fmt.aboutKw(best.kw), strong)
     val said = Fmt.n(from) + " → " + percent(to) + ", " + Fmt.aboutKw(best.kw)
-    val textHeight = with(LocalDensity.current) { first.size.height.toDp() }
-    Canvas(Modifier.fillMaxWidth().height(textHeight * 2 + 118.dp).clearAndSetSemantics { contentDescription = said }) {
-        val t = most.size.height + 8.dp.toPx(); val h = 100.dp.toPx(); val w = size.width - max.size.width - 8.dp.toPx()
-        fun x(level: Double) = 4.dp.toPx() + (w - 8.dp.toPx()) * ((level - low) / (high - low)).toFloat()
-        fun y(kw: Double) = t + h * (1 - kw / top).toFloat()
-        drawLine(p.border, Offset(0f, y(0.0)), Offset(w, y(0.0)), 1.dp.toPx())
-        drawLine(p.border, Offset(0f, y(top.toDouble())), Offset(w, y(top.toDouble())), 1.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(2.dp.toPx(), 4.dp.toPx())))
-        drawText(zero, p.muted, Offset(size.width - max.size.width, y(0.0) - zero.size.height / 2f))
-        drawText(max, p.muted, Offset(size.width - max.size.width, y(top.toDouble()) - max.size.height / 2f))
-        val points = listOf(Offset(x(from), y(steps.first().kw))) + steps.map { Offset(x((it.levelFrom + it.levelTo) / 2), y(it.kw)) } + Offset(x(to), y(steps.last().kw))
-        val path = Path().apply { points.forEachIndexed { i, o -> if (i == 0) moveTo(o.x, o.y) else lineTo(o.x, o.y) } }
-        drawPath(Path().apply { addPath(path); lineTo(x(to), y(0.0)); lineTo(x(from), y(0.0)); close() }, p.green, alpha = 0.14f)
-        drawPath(path, p.green, style = Stroke(2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
-        drawCircle(p.green, 3.5.dp.toPx(), points.last())
-        // Not across the dashed line, but above it.
-        var above = y(best.kw) - most.size.height - 5.dp.toPx()
-        if (above < t + 3.dp.toPx()) above = minOf(above, t - most.size.height - 3.dp.toPx())
-        drawText(most, p.text, Offset((x((best.levelFrom + best.levelTo) / 2) - most.size.width / 2f).coerceIn(0f, w - most.size.width), above))
-        val a = (x(from) - first.size.width / 2f).coerceAtLeast(0f)
-        val b = (x(to) - last.size.width / 2f).coerceAtMost(size.width - last.size.width)
-        drawText(first, p.text, Offset(a, y(0.0) + 8.dp.toPx()))
-        if (b >= a + first.size.width + 8.dp.toPx()) drawText(last, p.text, Offset(b, y(0.0) + 8.dp.toPx()))
+    // The start of the piece, so that it stays picked when the charge goes on.
+    var pick by remember { mutableStateOf<Double?>(null) }
+    val picked = steps.firstOrNull { it.levelFrom == pick }
+    fun levels(s: ChargeSections.Step) = Fmt.n(s.levelFrom) + "–" + percent(s.levelTo)
+    fun times(s: ChargeSections.Step) = clock(s.from) + "–" + clock(s.to)
+    val density = LocalDensity.current
+    val textHeight = with(density) { first.size.height.toDp() }
+    val height = textHeight * 2 + 118.dp
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val inset = with(density) { 4.dp.toPx() }
+        val w = constraints.maxWidth - max.size.width - 2 * inset
+        fun x(level: Double) = inset + (w - 2 * inset) * ((level - low) / (high - low)).toFloat()
+        fun at(px: Float) = steps.firstOrNull { px < x(it.levelTo) } ?: steps.last()
+        val find by rememberUpdatedState(::at)
+        val detail = picked?.let { s ->
+            fun line(more: String) = measurer.measure(buildAnnotatedString {
+                withStyle(SpanStyle(p.text, fontWeight = FontWeight.SemiBold)) { append(Fmt.aboutKw(s.kw)) }
+                withStyle(SpanStyle(p.muted)) { append(more) }
+            }, style, softWrap = false, maxLines = 1)
+            val short = " · " + levels(s)
+            line(short + " · " + times(s)).takeIf { it.size.width <= w } ?: line(short)
+        }
+        Canvas(
+            Modifier.fillMaxWidth().height(height)
+                .pointerInput(Unit) { detectTapGestures { o -> find(o.x).levelFrom.let { pick = if (pick == it) null else it } } }
+                .pointerInput(Unit) { detectHorizontalDragGestures(onDragStart = { pick = find(it.x).levelFrom }) { change, _ -> change.consume(); pick = find(change.position.x).levelFrom } }
+                .clearAndSetSemantics { contentDescription = said },
+        ) {
+            val t = most.size.height + 8.dp.toPx(); val h = 100.dp.toPx()
+            fun y(kw: Double) = t + h * (1 - kw / top).toFloat()
+            drawLine(p.border, Offset(0f, y(0.0)), Offset(w, y(0.0)), 1.dp.toPx())
+            drawLine(p.border, Offset(0f, y(top.toDouble())), Offset(w, y(top.toDouble())), 1.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(2.dp.toPx(), 4.dp.toPx())))
+            drawText(zero, p.muted, Offset(size.width - max.size.width, y(0.0) - zero.size.height / 2f))
+            drawText(max, p.muted, Offset(size.width - max.size.width, y(top.toDouble()) - max.size.height / 2f))
+            if (picked != null) drawRect(p.green, Offset(x(picked.levelFrom), t), Size(x(picked.levelTo) - x(picked.levelFrom), h), alpha = 0.16f)
+            val points = listOf(Offset(x(from), y(steps.first().kw))) + steps.map { Offset(x((it.levelFrom + it.levelTo) / 2), y(it.kw)) } + Offset(x(to), y(steps.last().kw))
+            val path = Path().apply { points.forEachIndexed { i, o -> if (i == 0) moveTo(o.x, o.y) else lineTo(o.x, o.y) } }
+            drawPath(Path().apply { addPath(path); lineTo(x(to), y(0.0)); lineTo(x(from), y(0.0)); close() }, p.green, alpha = 0.14f)
+            drawPath(path, p.green, style = Stroke(2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+            drawCircle(p.green, 3.5.dp.toPx(), points.last())
+            fun over(text: TextLayoutResult, s: ChargeSections.Step) = (x((s.levelFrom + s.levelTo) / 2) - text.size.width / 2f).coerceIn(0f, (w - text.size.width).coerceAtLeast(0f))
+            if (picked != null && detail != null) {
+                val o = Offset(x((picked.levelFrom + picked.levelTo) / 2), y(picked.kw))
+                drawLine(p.green, o, Offset(o.x, y(0.0)), 1.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(2.dp.toPx(), 3.dp.toPx())))
+                drawCircle(p.card, 5.dp.toPx(), o)
+                drawCircle(p.green, 5.dp.toPx() - 1.25.dp.toPx(), o, style = Stroke(2.5.dp.toPx()))
+                drawText(detail, topLeft = Offset(over(detail, picked), t - detail.size.height - 3.dp.toPx()))
+            } else {
+                // Not across the dashed line, but above it.
+                var above = y(best.kw) - most.size.height - 5.dp.toPx()
+                if (above < t + 3.dp.toPx()) above = minOf(above, t - most.size.height - 3.dp.toPx())
+                drawText(most, p.text, Offset(over(most, best), above))
+            }
+            val a = (x(from) - first.size.width / 2f).coerceAtLeast(0f)
+            val b = (x(to) - last.size.width / 2f).coerceAtMost(size.width - last.size.width)
+            drawText(first, p.text, Offset(a, y(0.0) + 8.dp.toPx()))
+            if (b >= a + first.size.width + 8.dp.toPx()) drawText(last, p.text, Offset(b, y(0.0) + 8.dp.toPx()))
+        }
+        // For screen readers each piece by itself; a finger goes through to the line.
+        steps.forEach { s ->
+            val text = Fmt.aboutKw(s.kw) + ", " + levels(s) + ", " + times(s)
+            Spacer(
+                Modifier.offset { IntOffset(x(s.levelFrom).toInt(), 0) }.width(with(density) { (x(s.levelTo) - x(s.levelFrom)).toDp() }).height(height)
+                    .semantics { contentDescription = text; selected = s === picked; onClick { pick = s.levelFrom; true } },
+            )
+        }
     }
 }

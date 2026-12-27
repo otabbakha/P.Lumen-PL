@@ -848,7 +848,7 @@ class Repository(
         // A trip that may still go on has no level at its end yet.
         // Trips of an older app version keep what was calculated with the nominal battery size.
         val since = chargesSince()
-        val changed = trips.filter { it.endTs <= now - TripImporter.RUNNING_SEC && (it.startTs >= since || !it.kwhEstimated) }
+        val changed = trips.filter { (it.endTs <= now - TripImporter.RUNNING_SEC || SocLog.over(log, it)) && (it.startTs >= since || !it.kwhEstimated) }
             .mapNotNull { t -> SocLog.apply(t, (if (t.startTs < sizes.chargesFrom) earlier else est)[t.id])?.let {
                 if (it.startTs < since && it.kwhEstimated) it.copy(packKwh = if (it.startTs < sizes.chargesFrom) sizes.before else sizes.now) else it
             } }

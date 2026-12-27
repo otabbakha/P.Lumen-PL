@@ -1066,6 +1066,7 @@
     <string name="charge_note_meter">A duração e a potência média contam apenas o tempo de carregamento. Os custos vêm do contador da wallbox.</string>
     <string name="charge_note_level">Sem contador, a energia e o custo são estimados a partir do nível da bateria (≈).</string>
     <string name="charge_worked_out">A P.Lumen calculou isto a partir do nível da bateria.</string>
+    <string name="charge_worked_out_line">A P.Lumen calculou isto a partir do nível da bateria. Toca na linha para veres os detalhes.</string>
     <string name="charging_time">Tempo de carregamento</string>
     <string name="charge_pause">Pausa, cerca de %1$s</string>
     <string name="charge_sections">%1$d períodos de carregamento · cerca de %2$s de pausa</string>

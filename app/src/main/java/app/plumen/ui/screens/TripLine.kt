@@ -43,11 +43,13 @@ import app.plumen.domain.MyPlace
 import app.plumen.domain.MyPlaces
 import app.plumen.domain.Stats
 import app.plumen.domain.TripGroup
+import app.plumen.ui.FitTxt
 import app.plumen.ui.Fmt
 import app.plumen.ui.Ic
 import app.plumen.ui.P
 import app.plumen.ui.Places
 import app.plumen.ui.Txt
+import app.plumen.ui.largeFont
 
 /** Names for [points]: saved places by their own name, the others looked up one after another (null until then). */
 @Composable
@@ -115,7 +117,7 @@ internal fun TripLine(g: TripGroup, places: List<MyPlace>, history: List<Trip>, 
                     color = p.muted, fontSize = 12.sp, lineHeight = 17.sp, textAlign = TextAlign.End,
                 )
             }
-            if (chain) Txt(stopsText(g.count - 1), size = 12, color = p.muted, maxLines = 1)
+            if (chain) Txt(stopsText(g.count - 1), size = 12, color = p.muted, maxLines = 2, align = TextAlign.End)
             if (g.category != TripCategory.PRIVATE) Txt(categoryLabel(g.category), size = 12, color = p.muted, maxLines = 1)
         }
     }
@@ -130,7 +132,7 @@ private fun legText(t: Trip): String =
 private fun Station(time: String, name: String, number: Int?, first: Boolean, last: Boolean, leg: String?, fastSec: Long?, line: Color) {
     val p = P.c
     // In text units, so everything still lines up with a large system font.
-    val (row, mark, clock) = with(LocalDensity.current) { Triple(20.sp.toDp(), 16.sp.toDp(), (if (Fmt.time(0).length > 5) 60 else 40).sp.toDp()) }
+    val (row, mark, clock) = with(LocalDensity.current) { Triple(20.sp.toDp(), 16.sp.toDp(), 13.sp.toDp() * (if (Fmt.time(0).length > 5) 4.6f else 3.1f)) }
     Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
         Text(time, color = if (first) p.muted else p.dim, fontSize = 13.sp, lineHeight = 20.sp, maxLines = 1, modifier = Modifier.width(clock))
         Column(Modifier.width(mark).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -150,7 +152,10 @@ private fun Station(time: String, name: String, number: Int?, first: Boolean, la
             if (fastSec != null) Row(Modifier.padding(top = 3.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(Ic.bolt, null, tint = p.green, modifier = Modifier.size(12.dp))
                 Spacer(Modifier.width(4.dp))
-                Text(stringResource(R.string.trip_fast_charging) + " · " + Fmt.duration(fastSec), color = p.green, fontSize = 12.sp, lineHeight = 17.sp)
+                val label = stringResource(R.string.trip_fast_charging); val time = Fmt.duration(fastSec).replace(' ', '\u00a0')
+                // With a large font there is no room for both in one line, and a word must not break in the middle.
+                if (largeFont) Column { FitTxt(label, 12, p.green, at = Alignment.CenterStart); Txt(time, size = 12, color = p.green) }
+                else Text("$label · $time", color = p.green, fontSize = 12.sp, lineHeight = 17.sp)
             }
             if (leg != null) Text(leg, color = p.dim, fontSize = 12.sp, lineHeight = 17.sp, modifier = Modifier.padding(vertical = 3.dp))
             else if (!last) Spacer(Modifier.height(6.dp))

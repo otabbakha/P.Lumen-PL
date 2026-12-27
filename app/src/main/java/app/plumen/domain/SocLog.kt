@@ -42,6 +42,8 @@ object SocLog {
     const val MIN_DROP = 2.0
     /** Trips shorter than this are not calculated. */
     const val MIN_KM = 1.0
+    /** Charged right before or after a trip, its readings on the road must cover at least this part of the way. */
+    private const val MIN_SEEN = 0.75
 
     fun decode(s: String?): List<SocPoint> =
         s.orEmpty().split(';').mapNotNull { e ->
@@ -118,7 +120,8 @@ object SocLog {
      * The readings: the last at or before the start and the first after the end (at most an hour
      * later), each with the mileage the trip starts or ends with. A difference means that the trip
      * history lacks a trip, whose energy must not go to this one. Nothing when the car charged in between, when it was preconditioning
-     * before leaving (that energy is not the trip's), or when the level did not drop. The energy
+     * before leaving (that energy is not the trip's), or when the level did not drop. Where the reading at
+     * one end was taken while charging, the readings on the road count, see [drop]. The energy
      * only from a drop of [MIN_DROP] % on.
      */
     fun estimateAll(log: List<SocPoint>, trips: List<Trip>, capacityKwh: Double?): Map<Long, Estimate> {
@@ -133,22 +136,51 @@ object SocLog {
             val sameStart = sameMileage(before.odo, first.startOdo)
             val tooOld = sameStart == null && first.startTs - before.ts > MAX_PARKED_SEC
             if (tooOld || sameStart == false || sameMileage(after.odo, last.endOdo) == false || missingKm(chain) || after.ts - last.endTs > MAX_GAP_SEC ||
-                log.any { it.ts in before.ts..after.ts && it.charging } || before.precond || before.soc - after.soc <= 0) {
+                log.any { it.ts > before.ts && it.ts < after.ts && it.charging } || before.precond) {
                 none(); return@forEach
             }
-            val drop = before.soc - after.soc
-            val total = if (drop >= MIN_DROP && capacityKwh != null && capacityKwh > 0) drop / 100 * capacityKwh else null
+            val fall = drop(log, before, after, first, last)?.takeIf { it.percent > 0 } ?: run { none(); return@forEach }
+            val total = if (fall.percent >= MIN_DROP && capacityKwh != null && capacityKwh > 0) fall.percent / 100 * capacityKwh else null
             val open = chain.filter { !known(it) }
             val rest = total?.let { t -> t - chain.filter { known(it) }.sumOf { it.kwh!! } }
             val km = open.sumOf { it.distanceKm }
             chain.filterNot { imported(it) }.forEach { t ->
                 val share = if (rest != null && rest > 0 && km > 0 && t in open && t.distanceKm >= MIN_KM) rest * t.distanceKm / km else null
-                val e = Estimate(if (t === first) before.soc else null, if (t === last) after.soc else null, share)
+                val e = Estimate(if (t === first) fall.start else null, if (t === last) fall.end else null, share)
                 // An earlier estimate is always recalculated, so a trip that later joined a chain gives up its old value.
                 if (t.distanceKm >= MIN_KM && (e.startSoc != null || e.endSoc != null || e.kwh != null) || t.kwhEstimated || t.startSoc != null || t.endSoc != null) out[t.id] = e
             }
         }
         return out
+    }
+
+    /** By how much the level fell over a chain (%); [start] and [end] only where a reading has them. */
+    private class Drop(val percent: Double, val start: Double?, val end: Double?)
+
+    /**
+     * A reading taken while charging does not have the level at the start or the end: the car took in more
+     * before it left, or already did after it arrived. Then the readings on the road tell how fast the level
+     * fell, and the rest of the way counts the same. Only by the mileage; null when they cover too little of
+     * the way or the level hardly fell between them.
+     */
+    private fun drop(log: List<SocPoint>, before: SocPoint, after: SocPoint, first: Trip, last: Trip): Drop? {
+        if (!before.charging && !after.charging) return Drop(before.soc - after.soc, before.soc, after.soc)
+        val from = first.startOdo ?: return null; val to = last.endOdo ?: return null
+        if (to <= from) return null
+        val road = log.filter { it.ts > before.ts && it.ts < after.ts && it.odo != null && it.odo >= from - ODO_TOLERANCE_KM && it.odo <= to + ODO_TOLERANCE_KM }
+        val a = if (before.charging) road.firstOrNull() ?: return null else before
+        val b = if (after.charging) road.lastOrNull() ?: return null else after
+        val seen = (if (after.charging) b.odo!!.coerceIn(from, to) else to) - (if (before.charging) a.odo!!.coerceIn(from, to) else from)
+        if (seen < (to - from) * MIN_SEEN || a.soc - b.soc < MIN_DROP) return null
+        return Drop((a.soc - b.soc) * (to - from) / seen, before.soc.takeIf { !before.charging }, after.soc.takeIf { !after.charging })
+    }
+
+    /**
+     * [t] is over even if it ended only a moment ago: the car charges, or a minute later it still stands
+     * where the trip ended.
+     */
+    fun over(log: List<SocPoint>, t: Trip) = t.endOdo != null && log.any {
+        it.odo != null && kotlin.math.abs(it.odo - t.endOdo) <= ODO_TOLERANCE_KM && it.ts >= t.endTs && (it.charging || it.ts >= t.endTs + 60)
     }
 
     /** Whether the two mileages match; null when one is unknown. */
