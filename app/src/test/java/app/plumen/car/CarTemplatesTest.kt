@@ -144,6 +144,16 @@ class CarTemplatesTest {
         assertEquals(0.9, near.cost!!, 0.001); assertEquals(15.0, near.use!!, 0.001)
     }
 
+    /** Also with a part that was worked out from the battery level, like in the trip list. */
+    @Test fun theDriveIsComparedLikeInTheTripList() {
+        fun trip(id: Long, day: Long, km: Double, kwh: Double, about: Boolean = false) = app.plumen.db.Trip(id = id, vehicleId = "V", startTs = day * 86_400, endTs = day * 86_400 + 3600, distanceKm = km, kwh = kwh, kwhEstimated = about)
+        val before = (1L..6L).map { trip(it, it, 50.0, 10.0) }
+        val drive = listOf(trip(7, 20, 60.0, 10.5), trip(8, 21, 40.0, 6.0, about = true), trip(0, 22, 20.0, 3.3))
+        val vs = AutoTrip.live(drive, before + drive.take(2), 5.0).vs!!
+        assertEquals(-17.5, vs.pct, 0.01)
+        assertEquals(app.plumen.domain.Stats.vsUsual(app.plumen.domain.TripGroup(drive), before + drive.take(2)), vs)
+    }
+
     @Test fun theDriveUnderWayIsShownAsAbout() {
         val t = app.plumen.db.Trip(vehicleId = "V", startTs = 0, endTs = 600, distanceKm = 1.5, kwh = 0.6)
         val short = AutoTrip.live(listOf(t), emptyList(), 0.2)

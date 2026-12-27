@@ -26,7 +26,7 @@ internal data class AutoTrip(val km: Double, val cost: Double?, val use: Double?
 
         /** The drive under way: worked out by P.Lumen, so everything is about. */
         fun live(ts: List<Trip>, history: List<Trip>, cost: Double?): AutoTrip =
-            of(ts, history.filter { it.startTs < ts.first().startTs }, cost).let {
+            of(ts, history, cost).let {
                 when {
                     ts.filter { t -> t.sumKwh == null && t.fuelL == null }.sumOf { t -> t.distanceKm } > UNKNOWN_KM -> it.copy(cost = null, use = null, vs = null)
                     it.km < USE_KM -> it.copy(use = null, vs = null)
@@ -34,10 +34,10 @@ internal data class AutoTrip(val km: Double, val cost: Double?, val use: Double?
                 }
             }.copy(about = true, live = true)
 
-        /** [history] with comparable energy. Only measured is compared with measured. */
+        /** [history] with comparable energy. Compared like in the trip list, so both show the same, also with a part worked out from the battery level. */
         fun of(ts: List<Trip>, history: List<Trip>, cost: Double?): AutoTrip {
             val g = TripGroup(ts)
-            val vs = if (ts.all(Stats::measured)) Stats.vsUsual(g, history.filter(Stats::measured))?.takeIf { !it.usual } else null
+            val vs = Stats.vsUsual(g, history)?.takeIf { !it.usual }
             return AutoTrip(ts.sumOf { it.distanceKm }, cost, g.kwhPer100 ?: g.lPer100, g.kwhPer100 == null, g.kwhEstimated, vs)
         }
     }
