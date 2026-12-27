@@ -110,19 +110,9 @@ class TmpShotTest {
         val dc = ChargeSections.course(listOf(0 to 12, 4 to 22, 8 to 34, 13 to 47, 18 to 58, 24 to 69, 33 to 80).map { at(it.first) to it.second.toDouble() }, emptyMap(), at(0), at(33), 31.8, true)
         for ((lang, scale, w) in listOf(Triple("en", 1f, 360), Triple("en", 1.5f, 360))) {
             RuntimeEnvironment.setQualifiers("$lang-w${w}dp-h800dp-xhdpi"); java.util.Locale.setDefault(java.util.Locale(lang)); RuntimeEnvironment.setFontScale(scale)
-            page(lang, scale, "large" + (scale * 10).toInt(), true) { androidx.compose.foundation.layout.Column(Modifier.padding(12.dp)) {
-                Card(padding = 14.dp) { TripLine(long, emptyList(), emptyList()) }; Spacer(Modifier.height(24.dp)); Card(padding = 14.dp) { TripLine(one, emptyList(), emptyList()) }
-            } }
+            page(lang, scale, "tile" + (scale * 10).toInt(), true) { androidx.compose.foundation.layout.Column(Modifier.padding(12.dp)) { ResultPanel(more, true, false, "Google Maps", Modifier, {}, {}) {} } }
         }
         java.util.Locale.setDefault(java.util.Locale("en")); RuntimeEnvironment.setFontScale(1f)
-        val col: @Composable (@Composable () -> Unit) -> Unit = { c -> androidx.compose.foundation.layout.Column(Modifier.padding(12.dp)) { c() } }
-        RuntimeEnvironment.setQualifiers("en-w360dp-h330dp-xxhdpi")
-        page("en", 1f, "rel_wheel", true) { col { MergeWheel(45) {} } }
-        page("en", 1f, "rel_trip", true) { col { Card(padding = 14.dp) { TripLine(group(listOf("Home", "Service area North", "Old town", "")), emptyList(), emptyList()) } } }
-        page("en", 1f, "rel_curve", true, 2) { col { ChargeBar(dc, false, null) } }
-        RuntimeEnvironment.setQualifiers("en-w360dp-h800dp-xxhdpi")
-        page("en", 1f, "rel_first", true) { col { NetworkChoice(false, setOf("Ionity", "EnBW"), {}) {}; Spacer(Modifier.height(20.dp)); ResultPanel(more, true, false, "Google Maps", Modifier, {}, {}) {} } }
-        page("en", 1f, "rel_only", true) { col { NetworkChoice(true, setOf("Ionity"), {}) {} } }
         File("build/reports/shots").mkdirs(); File("build/reports/shots/all.txt").writeText(all.joinToString("\n")); fail("pictures ready")
     }
 }

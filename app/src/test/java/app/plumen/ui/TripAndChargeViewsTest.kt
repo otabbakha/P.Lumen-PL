@@ -11,8 +11,12 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
@@ -20,9 +24,12 @@ import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.node.RootForTest
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getAllSemanticsNodes
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
 import app.plumen.data.ThemeMode
 import app.plumen.db.Charge
@@ -32,6 +39,7 @@ import app.plumen.domain.Stats
 import app.plumen.ui.screens.ChargeBar
 import app.plumen.ui.screens.TripLine
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -74,9 +82,27 @@ class TripAndChargeViewsTest {
         }
     }
 
-    private fun picked(): List<Int> {
+    /** Three tiles beside each other with a large font: every text is drawn whole, and all of them share one height. */
+    @Test fun aTileShowsItsWholeTextWithALargeFont() {
+        val heights = mutableMapOf<String, Int>()
+        RuntimeEnvironment.setFontScale(1.5f)
+        show { Row(Modifier.width(320.dp).height(IntrinsicSize.Min)) {
+            for ((l, v) in listOf("Distância" to "1 402 km", "incl. carregamento" to "12 h 01", "À chegada" to "16 %"))
+                StatTile(l, v, modifier = Modifier.weight(1f).fillMaxHeight().onSizeChanged { heights[l] = it.height })
+        } }
+        val lines = nodes().flatMap { n -> mutableListOf<TextLayoutResult>().also { n.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action?.invoke(it) } }
+        assertEquals(9, lines.size)
+        lines.forEach { assertFalse(it.layoutInput.text.text, it.isLineEllipsized(0)) }
+        assertEquals(heights.toString(), 1, heights.values.toSet().size)
+    }
+
+    private fun nodes(): List<SemanticsNode> {
         fun all(v: View): List<View> = listOf(v) + ((v as? ViewGroup)?.let { g -> (0 until g.childCount).flatMap { all(g.getChildAt(it)) } } ?: emptyList())
-        val pieces = all(activity.window.decorView).filterIsInstance<RootForTest>().flatMap { it.semanticsOwner.getAllSemanticsNodes(mergingEnabled = false) }.filter { it.config.getOrNull(SemanticsProperties.Selected) != null }
+        return all(activity.window.decorView).filterIsInstance<RootForTest>().flatMap { it.semanticsOwner.getAllSemanticsNodes(mergingEnabled = false) }
+    }
+
+    private fun picked(): List<Int> {
+        val pieces = nodes().filter { it.config.getOrNull(SemanticsProperties.Selected) != null }
         assertEquals(6, pieces.size)
         return pieces.indices.filter { pieces[it].config[SemanticsProperties.Selected] }
     }

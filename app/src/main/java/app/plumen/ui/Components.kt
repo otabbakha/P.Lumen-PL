@@ -71,6 +71,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -189,6 +190,19 @@ fun FitTxt(text: String, size: Int, color: Color = P.c.text, weight: FontWeight 
             } ?: 6
         }
         Txt(text, size = fits, color = color, weight = weight, maxLines = 1)
+    }
+}
+
+/**
+ * Draws one line smaller when it has no room, down to 60 %; only then it is cut. Unlike [FitTxt] it also works
+ * in rows that ask their children for the height (IntrinsicSize).
+ */
+fun Modifier.shrinkToFit(): Modifier = layout { line, room ->
+    val wide = line.measure(androidx.compose.ui.unit.Constraints(maxWidth = if (room.hasBoundedWidth) (room.maxWidth / 0.6f).toInt() else androidx.compose.ui.unit.Constraints.Infinity))
+    val k = if (room.hasBoundedWidth && wide.width > room.maxWidth) room.maxWidth / wide.width.toFloat() else 1f
+    layout((wide.width * k).toInt(), kotlin.math.ceil(wide.height * k).toInt()) {
+        if (k == 1f) wide.place(0, 0)
+        else wide.placeWithLayer(0, 0) { scaleX = k; scaleY = k; transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0f) }
     }
 }
 
@@ -666,11 +680,11 @@ fun StatTile(label: String, value: String, sub: String? = null, modifier: Modifi
             .background(p.surface)
             .padding(12.dp),
     ) {
-        Txt(label, size = 12, color = p.muted, maxLines = 1)
+        Txt(label, size = 12, color = p.muted, maxLines = 1, modifier = Modifier.shrinkToFit())
         Spacer(Modifier.height(4.dp))
-        Txt(value, size = 20, weight = FontWeight.Medium, maxLines = 1, color = valueColor)
+        Txt(value, size = 20, weight = FontWeight.Medium, maxLines = 1, color = valueColor, modifier = Modifier.shrinkToFit())
         // The sub-line always takes its space, so all tiles share one height.
-        Txt(sub ?: " ", size = 12, color = subColor, maxLines = 1)
+        Txt(sub ?: " ", size = 12, color = subColor, maxLines = 1, modifier = Modifier.shrinkToFit())
     }
 }
 
