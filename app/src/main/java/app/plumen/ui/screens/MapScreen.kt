@@ -578,7 +578,7 @@ internal fun ResultPanel(pl: Planned, electric: Boolean, fahrenheit: Boolean, na
     Card(modifier, padding = 12.dp) {
         Column(Modifier.verticalScroll(rememberScrollState())) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                StatTile(stringResource(R.string.route_distance), Fmt.km(plan.distanceKm), modifier = Modifier.weight(1f))
+                StatTile(stringResource(R.string.route_distance), Fmt.km(if (alone || plan.reachable) plan.distanceKm else plan.road.km), modifier = Modifier.weight(1f))
                 if (electric) {
                     StatTile(stringResource(if (charging) R.string.route_incl_charging else R.string.route_drive_time), Fmt.durationShort(((if (charging) plan.totalMin else plan.driveMin) * 60).toLong()), modifier = Modifier.weight(1f))
                     StatTile(

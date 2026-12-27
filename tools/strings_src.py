@@ -748,7 +748,7 @@ S = {
 "route_first_sub": ('P.Lumen looks for these networks first. It uses others when the trip would otherwise take much longer or not be possible.', 'P.Lumen sucht zuerst nach diesen Netzen. Andere nimmt es, wenn die Fahrt sonst deutlich länger dauert oder nicht möglich ist.'),
 "route_only_sub": ('P.Lumen stops only at these networks.', 'P.Lumen plant Stopps nur bei diesen Netzen.'),
 "route_only_none": ('Choose at least one network.', 'Wähle mindestens ein Netz aus.'),
-"route_unreachable_only": ('With your networks you get about %1$s of %2$s far. After that they have no fast charger in reach. Choose more networks or allow others.', 'Mit deinen Netzen kommst du etwa %1$s von %2$s weit. Danach haben sie keinen Schnelllader in Reichweite. Wähle mehr Netze oder erlaube andere.'),
+"route_unreachable_only": ('With your networks you get about %1$s of the %2$s. After that, they have no fast charger in reach. Choose more networks or allow others.', 'Mit deinen Netzen kommst du etwa %1$s von %2$s weit. Danach haben sie keinen Schnelllader in Reichweite. Wähle mehr Netze oder erlaube andere.'),
 "route_allow_others": ('Allow other networks', 'Andere Netze erlauben'),
 "route_note_only": ('Availability and prices of the charging stations are not live. Only the networks you chose are used. No turn-by-turn navigation in P.Lumen.', 'Verfügbarkeit und Preise der Ladestationen sind nicht live. Nur deine gewählten Netze werden genommen. P.Lumen navigiert nicht selbst.'),
 "route_no_stop": ('No charging stop needed.', 'Kein Ladestopp nötig.'),
