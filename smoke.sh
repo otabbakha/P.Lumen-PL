@@ -1,5 +1,5 @@
 python3 - "$1" <<X
-import sys; s=open("smokepk2.py").read(); open("smokepk2.py","w").write(s.replace("PART",repr(sys.argv[1].split(","))))
+import sys; s=open("smokepk3.py").read(); open("smokepk3.py","w").write(s.replace("PART",repr(sys.argv[1].split(","))))
 X
 export PATH=$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH
 export ANDROID_AVD_HOME=$HOME/.android/avd ANDROID_SDK_ROOT=$ANDROID_HOME; mkdir -p $ANDROID_AVD_HOME
@@ -9,6 +9,6 @@ up(){ timeout 240 adb wait-for-device; for i in $(seq 90); do [ "$(adb shell get
 up; adb root; sleep 4; adb wait-for-device; adb install -g $(ls app/build/outputs/apk/release/*.apk)
 pip install -q pillow 2>&1 | tail -1
 adb shell am start -W -n app.plumen/.MainActivity | tail -2; sleep 10; adb logcat -c
-timeout 900 python3 smokepk2.py
+timeout 900 python3 smokepk3.py
 adb logcat -d | grep -iE "mbgl|maplibre|GLES|emulglGLES" | sort | uniq -c | sort -nr | cut -c1-250 | head -30
 echo "crashes: $(adb logcat -d | grep -c 'FATAL EXCEPTION') anr: $(adb logcat -d | grep -c 'ANR in app.plumen')"; adb logcat -d | grep -A25 "FATAL EXCEPTION" | head -60

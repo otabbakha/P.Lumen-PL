@@ -15,7 +15,7 @@ def shot(page,lang,night,scale='1.0'):
     sh('setprop','debug.plumen.page',page); sh('am','force-stop','app.plumen'); sh('am','start','-W','-n','app.plumen/.MainActivity'); time.sleep(6)
     pic(f"{page}_{lang}_{'dunkel' if night else 'hell'}"+('' if scale=='1.0' else '_150'))
 part=PART
-def film(n,sec=9):
+def film(n,sec=16):
     sh('screenrecord','--time-limit',str(sec),'--size','540x1200','--bit-rate','1500000','/sdcard/f.mp4')
     d=subprocess.run(['adb','exec-out','cat','/sdcard/f.mp4'],capture_output=True).stdout; s=base64.b64encode(d).decode()
     for i in range(0,len(s),4000): print(f'FILM|{n}|{i//4000}|{s[i:i+4000]}')
@@ -29,7 +29,7 @@ for page in part:
     elif page in ('pricen','saved'):
         for l,n in (('de',True),('en',False)): go(page,l,n,4); sh('cmd','statusbar','expand-notifications'); time.sleep(2); pic(f'{page}_{l}'); sh('cmd','statusbar','collapse'); sh('cmd','notification','cancel_all')
     elif page=='weather':
-        sh('pm','revoke','app.plumen','android.permission.ACCESS_COARSE_LOCATION'); subprocess.run(['adb','emu','geo','fix','9.99','53.55']); real(); show('v'); pic('w0')
+        sh('pm','revoke','app.plumen','android.permission.ACCESS_COARSE_LOCATION'); [print('RES|prov|',sh(*c)) for p in ('fused','network') for c in (['appops','set','com.android.shell','android:mock_location','allow'],['cmd','location','providers','add-test-provider',p],['cmd','location','providers','set-test-provider-enabled',p,'true'],['cmd','location','providers','set-test-provider-location',p,'--location','53.55,9.99','--accuracy','500'])]; real(); show('v'); pic('w0')
         tap('Ort wählen'); pic('w1'); tap('Mein Standort'); show('ask'); pic('w2')
         for t in ('Bei Nutzung der App','Während der Nutzung der App','While using the app','Only this time','Nur dieses Mal'):
             if any(x==t for x,_ in nodes()): tap(t); break
