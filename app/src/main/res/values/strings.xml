@@ -268,7 +268,9 @@
     <string name="battery_size_field">Usable capacity (kWh). Leave empty to use the car\'s value.</string>
     <string name="battery_size_note">Vehicle reports: %1$s</string>
     <string name="merge_trips">Merge trips</string>
-    <string name="merge_trips_note">Pause in minutes. Trips with a shorter pause are shown as one.</string>
+    <string name="merge_trips_note">Trips with a pause up to this long are shown as one. A stop at a fast charger does not split a trip, up to 2 hours.</string>
+    <string name="merge_trips_off">Every trip is shown on its own, also after charging.</string>
+    <string name="trip_fast_charging">Fast charging</string>
     <string name="notify_charging">Charging</string>
     <string name="notify_charging_sub">Charge limit reached, charging stopped</string>
     <string name="notify_alerts">Alerts</string>

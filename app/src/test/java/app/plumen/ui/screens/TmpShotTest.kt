@@ -82,7 +82,7 @@ class TmpShotTest {
             a.setContent {}; idle(100)
         } catch (e: Throwable) { all += "ERR|$lang|$name|" + e.stackTraceToString().take(500).replace("\n", " ~ ") }
     }
-    @Test @Config(application = app.plumen.PLumenApp::class, sdk = [34], qualifiers = "en-w360dp-h2100dp-xhdpi") fun all() {
+    @Test @Config(application = app.plumen.PLumenApp::class, sdk = [34], qualifiers = "en-w360dp-h1100dp-xhdpi") fun all() {
         val app = RuntimeEnvironment.getApplication() as app.plumen.PLumenApp
         runBlocking { app.repository.load(); app.repository.enterDemo() }
         app.repository.settings.update { it.copy(setupDone = true, unitsChosen = true, termsAccepted = 11) }
@@ -95,11 +95,13 @@ class TmpShotTest {
         val pre = base.copy(input = inp.copy(only = false))
         val abroad = pre.withStations(listOf(ch("Ionity A", "Ionity", 90.0), ch("Other", "Other", 150.0), ch("Other 2", "Other", 280.0), ch("Other 3", "Other", 230.0)))
         val more = pre.withStations(listOf(ch("Ionity A", "Ionity", 70.0), ch("Ionity Rosenau", "Ionity", 215.0), ch("Other 2", "Other", 300.0)))
+        fun tr(a: Long, b: Long, km: Double, k: Double) = app.plumen.db.Trip(vehicleId = "V", startTs = a * 60, endTs = b * 60, distanceKm = km, kwh = k)
+        val g = app.plumen.domain.Stats.merge(listOf(tr(600, 645, 92.3, 14.1), tr(700, 760, 95.3, 15.3), tr(770, 780, 5.0, 1.0)), 45, listOf(app.plumen.db.Charge(vehicleId = "V", startTs = 648 * 60L, endTs = 694 * 60L, dc = true))).single()
         for ((lang, scale) in listOf("en" to 1f, "de" to 1f, "fr" to 1f, "pt" to 1f, "de" to 1.5f)) {
-            RuntimeEnvironment.setQualifiers("$lang-w360dp-h2100dp-xhdpi"); java.util.Locale.setDefault(java.util.Locale(lang)); RuntimeEnvironment.setFontScale(scale)
-            page(lang, scale, "net" + (scale * 10).toInt(), true) { androidx.compose.foundation.layout.Column(Modifier.padding(12.dp)) {
-                NetworkChoice(false, setOf("Ionity", "EnBW"), {}) {}; Spacer(Modifier.height(24.dp)); NetworkChoice(true, setOf("EnBW"), {}) {}; Spacer(Modifier.height(24.dp))
-                ResultPanel(abroad, true, false, "Google Maps", Modifier, {}, {}) {}; Spacer(Modifier.height(24.dp)); ResultPanel(more, true, false, "Google Maps", Modifier, {}, {}) {}
+            RuntimeEnvironment.setQualifiers("$lang-w360dp-h1100dp-xhdpi"); java.util.Locale.setDefault(java.util.Locale(lang)); RuntimeEnvironment.setFontScale(scale)
+            page(lang, scale, "merge" + (scale * 10).toInt(), true) { androidx.compose.foundation.layout.Column(Modifier.padding(12.dp)) {
+                MergeWheel(45) {}; Spacer(Modifier.height(24.dp)); MergeWheel(0) {}; Spacer(Modifier.height(24.dp))
+                app.plumen.ui.Card(padding = 14.dp) { TripLine(g, emptyList(), emptyList()) }
             } }
         }
         File("build/reports/shots").mkdirs(); File("build/reports/shots/all.txt").writeText(all.joinToString("\n")); fail("pictures ready")

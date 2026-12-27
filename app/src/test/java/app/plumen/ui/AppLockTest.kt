@@ -6,12 +6,16 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.yield
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 
 class AppLockTest {
     private val done = mutableListOf<String>()
     private fun request(name: String) = AppLock.guard(0, 1) { done += name }
     private suspend fun steps() = repeat(5) { yield() }
+
+    /** The lock lives as long as the app: an unlock in the test before must be older than a request in the next. */
+    @Before fun later() = Thread.sleep(2)
 
     @Test fun aRequestFromBeforeTheScreenIsAskedOnce() = runBlocking {
         request("a")

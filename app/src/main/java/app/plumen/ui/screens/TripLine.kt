@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -43,6 +44,7 @@ import app.plumen.domain.MyPlaces
 import app.plumen.domain.Stats
 import app.plumen.domain.TripGroup
 import app.plumen.ui.Fmt
+import app.plumen.ui.Ic
 import app.plumen.ui.P
 import app.plumen.ui.Places
 import app.plumen.ui.Txt
@@ -92,6 +94,7 @@ internal fun TripLine(g: TripGroup, places: List<MyPlace>, history: List<Trip>, 
                     },
                     number = (i + 1).takeIf { chain }, first = i == 0, last = last,
                     leg = if (chain && !last) legText(g.trips[i]) else null,
+                    fastSec = g.fastSec.getOrNull(i - 1),
                     line = if (chain && i == names.lastIndex - 1) p.active else p.muted.copy(alpha = 0.35f),
                 )
             }
@@ -124,7 +127,7 @@ private fun legText(t: Trip): String =
 
 /** A place on the way: time, dot or number, name; below it the line on to the next one, as long as the name needs. */
 @Composable
-private fun Station(time: String, name: String, number: Int?, first: Boolean, last: Boolean, leg: String?, line: Color) {
+private fun Station(time: String, name: String, number: Int?, first: Boolean, last: Boolean, leg: String?, fastSec: Long?, line: Color) {
     val p = P.c
     // In text units, so everything still lines up with a large system font.
     val (row, mark, clock) = with(LocalDensity.current) { Triple(20.sp.toDp(), 16.sp.toDp(), (if (Fmt.time(0).length > 5) 60 else 40).sp.toDp()) }
@@ -144,6 +147,11 @@ private fun Station(time: String, name: String, number: Int?, first: Boolean, la
         Spacer(Modifier.width(9.dp))
         Column(Modifier.weight(1f)) {
             Text(name, color = if (first) p.muted else p.text, fontSize = 14.sp, lineHeight = 20.sp)
+            if (fastSec != null) Row(Modifier.padding(top = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Ic.bolt, null, tint = p.green, modifier = Modifier.size(12.dp))
+                Spacer(Modifier.width(4.dp))
+                Text(stringResource(R.string.trip_fast_charging) + " · " + Fmt.duration(fastSec), color = p.green, fontSize = 12.sp, lineHeight = 17.sp)
+            }
             if (leg != null) Text(leg, color = p.dim, fontSize = 12.sp, lineHeight = 17.sp, modifier = Modifier.padding(vertical = 3.dp))
             else if (!last) Spacer(Modifier.height(6.dp))
         }

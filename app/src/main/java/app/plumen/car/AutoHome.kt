@@ -65,7 +65,7 @@ internal data class AutoHome(
             val trips = part { repo.db.trips().since(id, now - 366 * 86400L) }.orEmpty()
             val history = part { repo.tripEnergy.first().comparable(trips) }.orEmpty()
             suspend fun cost(ts: List<Trip>) = Stats.summary(ts, 1, repo.db.charges().all(id), Pricing.typical(st), st.fuelPrice).let { if (it.hasCost) it.cost else null }
-            val trip = part { Stats.merge(trips.filter { it.distanceKm > 0 }, st.mergePauseMinutes).firstOrNull()?.trips?.let { AutoTrip.of(it, history, cost(it)) } }
+            val trip = part { Stats.merge(trips.filter { it.distanceKm > 0 }, st.mergePauseMinutes, repo.db.charges().all(id)).firstOrNull()?.trips?.let { AutoTrip.of(it, history, cost(it)) } }
             val run = part { repo.liveTrip() }?.takeIf { it.running(now) }
             val fuel = s.powertrain == Powertrain.COMBUSTION
             AutoHome(

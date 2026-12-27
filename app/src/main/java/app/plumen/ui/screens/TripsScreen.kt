@@ -124,7 +124,7 @@ fun TripsScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.fl
     var sheetMonth by remember { mutableStateOf<YearMonth?>(null) }
 
     val today = LocalDate.now(Stats.zone)
-    val groups = remember(trips, filter, settings.mergePauseMinutes) { Stats.merge(trips.filter { filter == null || it.category == filter }, settings.mergePauseMinutes) }
+    val groups = remember(trips, charges, filter, settings.mergePauseMinutes) { Stats.merge(trips.filter { filter == null || it.category == filter }, settings.mergePauseMinutes, charges) }
     val months = remember(groups) { TripMonths.byMonth(groups) }
     val context = remember(charges, settings, comparable, today) { TripsContext(charges, settings, comparable, today) }
     val cards = listOf(YearMonth.from(today), YearMonth.from(today).minusMonths(1)).filter { it in months }
@@ -183,7 +183,7 @@ fun TripsScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.fl
     } }) { shown ->
         // Every trip of the day, also when the list shows only one category.
         val ofDay = remember(trips, groups, filter, settings.mergePauseMinutes, shown.day) {
-            (if (filter == null) groups else Stats.merge(trips, settings.mergePauseMinutes)).filter { TripMonths.day(it) == shown.day }
+            (if (filter == null) groups else Stats.merge(trips, settings.mergePauseMinutes, charges)).filter { TripMonths.day(it) == shown.day }
         }
         DayPlanPage(vm, shown, ofDay, context, places, openRaw = { open = null; sheetMonth = null; all = false; openSettings(SettingsPage.RAW) }) { open = null }
     }
