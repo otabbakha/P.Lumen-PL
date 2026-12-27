@@ -37,6 +37,7 @@ import app.plumen.ui.Sheet
 import app.plumen.ui.SheetCard
 import app.plumen.ui.SheetLine
 import app.plumen.ui.Txt
+import app.plumen.ui.largeFont
 import java.time.LocalDate
 
 /** Old home charges next to what evcc measured, or charges with their missing start: the user ticks what is taken over. */
@@ -61,7 +62,8 @@ internal fun MatchSheet(m: MatchUi, vm: MainViewModel) {
                             Spacer(Modifier.width(12.dp))
                             Column(Modifier.weight(1f)) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Txt(day(r.after), size = 14)
+                                    // Several fast charges on one day are told apart by the time.
+                                    Txt(if (m.starts && r.before != null) day(r.before) + ", " + Fmt.time(r.before.startTs) else day(r.after), size = 14)
                                     if (r.before == null) Mark(stringResource(R.string.match_new))
                                     else if (r.before.priceManual) Mark(stringResource(R.string.match_own_price))
                                 }
@@ -92,10 +94,12 @@ internal fun MatchSheet(m: MatchUi, vm: MainViewModel) {
             }
             row {
                 fun sum(of: (Pair<Charge?, Charge>) -> Double?) = changes.sumOf { of(it) ?: 0.0 }
-                SheetLine(
-                    stringResource(R.string.match_total),
-                    change(Fmt.n(sum { it.first?.kwh }, 1), Fmt.n(sum { it.second.kwh }, 1), "kWh") + " · " + changeMoney(sum { it.first?.cost }, sum { it.second.cost }),
-                )
+                val energy = change(Fmt.n(sum { it.first?.kwh }, 1), Fmt.n(sum { it.second.kwh }, 1), "kWh")
+                val cost = changeMoney(sum { it.first?.cost }, sum { it.second.cost })
+                if (largeFont) Column {
+                    SheetLine(stringResource(R.string.match_total), energy)
+                    SheetLine("", cost)
+                } else SheetLine(stringResource(R.string.match_total), "$energy · $cost")
             }
         }
         if (plan != null && plan.unmatched.isNotEmpty()) {

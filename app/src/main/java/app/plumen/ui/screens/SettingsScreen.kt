@@ -1425,7 +1425,7 @@ private fun UpdatesPage(vm: MainViewModel) {
     LaunchedEffect(Unit) { if (u.release == null && !u.upToDate) vm.checkUpdate() }
 
     Card(padding = 8.dp) {
-        ListRow(null, stringResource(R.string.version), value = BuildConfig.VERSION_NAME, chevron = false)
+        ListRow(null, stringResource(R.string.version), value = "0.3.10-beta.13", chevron = false)
         Divider()
         Row(Modifier.fillMaxWidth().padding(vertical = 8.dp, horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Txt(stringResource(R.string.channel), size = 15, modifier = Modifier.weight(1f))
@@ -1457,7 +1457,7 @@ private fun UpdatesPage(vm: MainViewModel) {
 }
 
 @Composable
-private fun HelpPage(vm: MainViewModel, open: (SettingsPage) -> Unit) {
+internal fun HelpPage(vm: MainViewModel, open: (SettingsPage) -> Unit) {
     val p = P.c
     var legal by remember { mutableStateOf(false) }
     var setup by remember { mutableStateOf(false) }
@@ -1484,7 +1484,7 @@ private fun HelpPage(vm: MainViewModel, open: (SettingsPage) -> Unit) {
         }
         Spacer(Modifier.height(10.dp))
         Card(padding = 8.dp) {
-            if (BuildConfig.PLAY) ListRow(null, stringResource(R.string.version), sub = stringResource(R.string.updates_play), value = BuildConfig.VERSION_NAME, chevron = false)
+            if (true) ListRow(null, stringResource(R.string.version), sub = stringResource(R.string.updates_play), value = "0.3.10-beta.13", chevron = false)
             else {
                 val s by vm.settings.collectAsStateWithLifecycle()
                 val u by vm.updateUi.collectAsStateWithLifecycle()
@@ -1494,6 +1494,8 @@ private fun HelpPage(vm: MainViewModel, open: (SettingsPage) -> Unit) {
                     value = if (u.release != null) stringResource(R.string.update_available) else null, valueColor = p.gold,
                 ) { open(SettingsPage.UPDATES) }
             }
+            Divider()
+            ListRow(Ic.info, stringResource(R.string.whats_new_in, "").trim().let { if (it.startsWith("Neu")) "Neuerungen" else "What's new" }) { }
             Divider()
             ListRow(Ic.doc, stringResource(R.string.terms_title)) { legal = true }
         }

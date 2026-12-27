@@ -182,3 +182,51 @@ private fun NotePicture(b: NoteBlock.Picture) = BoxWithConstraints(Modifier.fill
 
 private fun sizeAndDate(r: AppRelease): String =
     listOfNotNull(Fmt.n(r.sizeBytes / 1_048_576.0) + " MB", r.publishedAt?.let { Fmt.date(Stats.date(it)) }).joinToString(" · ")
+
+@Composable internal fun NewsTmp(vm: app.plumen.ui.MainViewModel, page: String) {
+    val p = P.c
+    val de = java.util.Locale.getDefault().language == "de"
+    if (page == "about") { val sc = rememberScrollState(); androidx.compose.runtime.LaunchedEffect(sc.maxValue) { sc.scrollTo(sc.maxValue) }
+        Column(Modifier.fillMaxWidth().fillMaxHeight().background(p.background).verticalScroll(sc).padding(16.dp).padding(top = 30.dp)) { Txt(stringResource(R.string.set_about), size = 24, weight = FontWeight.SemiBold); HelpPage(vm) { }; Spacer(Modifier.height(40.dp)) }; return }
+    val few = page == "news3"
+    val list = if (de) (if (few) listOf("Neu" to listOf("Preis am Schnelllader" to "P.Lumen fragt, was die kWh kostet. So stimmen deine Kosten."), "Besser" to listOf("Akku bei Ankunft" to "Die Route rechnet jetzt mit, wie du wirklich fährst."), "Behoben" to listOf("Anfang einer Ladung" to "Ladungen beginnen jetzt mit dem Akkustand beim Ankommen.")) else listOf("Neu" to listOf("Wetter an deinem Standort" to "Schalte es im Wetterblatt ein. Der Ortsname steht gleich dabei.", "Preis am Schnelllader" to "P.Lumen fragt, was die kWh kostet. So stimmen deine Kosten.", "Ladeziel erreicht" to "Du bekommst eine Meldung, wenn der Akku für den Weg reicht.", "Wöchentliche Sicherung" to "P.Lumen kann deine Daten jede Woche auf dem Handy sichern.", "Serviceheft" to "Halte Wartungen und Reparaturen mit Kilometerstand fest.", "Was es an der Säule gibt" to "Du siehst, ob WC, Essen oder Sitzplätze in der Nähe sind."), "Besser" to listOf("Akku bei Ankunft" to "Die Route rechnet jetzt mit, wie du wirklich fährst.", "Erledigte Ladestopps" to "Fertige Stopps verschwinden von selbst aus der Liste.", "Ø Geschwindigkeit in Android Auto" to "Sie steht jetzt beim Akkustand.", "Einfacherer Routenplaner" to "Deine bevorzugten Netze kommen immer zuerst.", "Ladekurve zum Antippen" to "Fahre mit dem Finger darüber und sieh Leistung, Akku und Uhrzeit."), "Behoben" to listOf("Anfang einer Ladung" to "Ladungen beginnen jetzt mit dem Akkustand beim Ankommen.", "Fahrten mit Ladestopp" to "Ein kurzer Halt beginnt keine neue Fahrt mehr.", "Große Schrift" to "Blätter und Listen sind auch mit großer Schrift gut lesbar.", "Orte der kurzen Halte" to "Die Fahrtenliste zeigt den richtigen Ort."))) else (if (few) listOf("New" to listOf("Price at the fast charger" to "P.Lumen asks what a kWh costs, so your costs are right."), "Better" to listOf("Battery on arrival" to "The route now counts how you really drive."), "Fixed" to listOf("Start of a charge" to "Charges now begin with the level you arrived with.")) else listOf("New" to listOf("Weather at your location" to "Turn it on in the weather sheet. The town's name is shown too.", "Price at the fast charger" to "P.Lumen asks what a kWh costs, so your costs are right.", "Charging target reached" to "You get a message when the battery is full enough for the rest of the way.", "Weekly backup" to "P.Lumen can save your data once a week on your phone.", "Service log" to "Keep your services and repairs together with the mileage.", "What's at the charger" to "See if there is a toilet, food or a place to sit nearby."), "Better" to listOf("Battery on arrival" to "The route now counts how you really drive.", "Finished charging stops" to "Stops you have done leave the list by themselves.", "Average speed in Android Auto" to "It is shown next to your battery level.", "Simpler route planner" to "Your preferred networks always come first.", "Touch the charging curve" to "Slide along it to see power, level and time."), "Fixed" to listOf("Start of a charge" to "Charges now begin with the level you arrived with.", "Trips with a charging stop" to "A short stop no longer starts a new trip.", "Large text" to "Sheets and lists are easy to read with large text.", "Places of short stops" to "The trip list shows the right town.")))
+    Box(Modifier.fillMaxWidth().fillMaxHeight().background(p.background))
+    val sc = rememberScrollState()
+    androidx.compose.runtime.LaunchedEffect(sc.maxValue) { if (page == "newsend") sc.scrollTo(sc.maxValue) }
+    val head: @Composable () -> Unit = {
+        Row(Modifier.padding(start = 18.dp, end = 6.dp, bottom = 10.dp), verticalAlignment = Alignment.Top) {
+            Column(Modifier.weight(1f)) {
+                Txt(if (de) "Neu in P.Lumen" else "What's new in P.Lumen", size = 19, weight = FontWeight.SemiBold)
+                Txt("Version 0.3.10-beta.13", size = 13, color = p.muted)
+            }
+            Box(Modifier.size(44.dp).clip(CircleShape).clickable { }, contentAlignment = Alignment.Center) { Icon(Ic.close, null, tint = p.muted, modifier = Modifier.size(20.dp)) }
+        }
+        Divider()
+    }
+    val body: @Composable () -> Unit = {
+        list.forEach { (g, items) ->
+            Txt(g, size = 16, weight = FontWeight.SemiBold, modifier = Modifier.padding(top = 16.dp, bottom = 4.dp))
+            items.forEach { (t, x) ->
+                val line = with(LocalDensity.current) { 20.sp.toDp() }
+                Row(Modifier.fillMaxWidth().padding(vertical = 5.dp)) {
+                    Box(Modifier.width(16.dp).height(line), contentAlignment = Alignment.CenterStart) { Box(Modifier.padding(start = 2.dp).size(5.dp).background(p.active, CircleShape)) }
+                    Column(Modifier.weight(1f)) {
+                        Text(t, color = p.text, fontSize = 14.sp, lineHeight = 20.sp, letterSpacing = 0.sp, fontWeight = FontWeight.SemiBold)
+                        NoteText(x, p.muted)
+                    }
+                }
+            }
+        }
+    }
+    val foot: @Composable () -> Unit = { Divider(); Column(Modifier.padding(horizontal = 18.dp).padding(top = 10.dp, bottom = 14.dp).navigationBarsPadding()) { PButton("OK", Modifier.fillMaxWidth(), main = true) { } } }
+    val inner = Modifier.verticalScroll(sc).padding(horizontal = 18.dp).padding(top = 2.dp, bottom = 16.dp)
+    Box(Modifier.fillMaxWidth().fillMaxHeight().background(Color.Black.copy(alpha = 0.45f)), contentAlignment = Alignment.BottomCenter) {
+        val maxH = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp.dp * 0.9f
+        Column(Modifier.fillMaxWidth().heightIn(max = maxH).clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)).background(p.card)) {
+            Box(Modifier.fillMaxWidth().padding(vertical = 12.dp), contentAlignment = Alignment.Center) { Box(Modifier.size(32.dp, 4.dp).background(p.dim, CircleShape)) }
+            head()
+            Column(Modifier.weight(1f, fill = false).then(inner)) { body() }
+            foot()
+        }
+    }
+}
