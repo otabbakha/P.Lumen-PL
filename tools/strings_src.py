@@ -966,6 +966,7 @@ S = {
 "log_warnings": ('Warnings', 'Warnungen'),
 "log_jobs": ('Jobs', 'Abläufe'),
 "log_today": ('Today', 'Heute'),
+"today_short": ('Today', 'Heute'),
 "log_all_days": ('All 14 days', 'Alle 14 Tage'),
 "log_empty": ('Nothing here.', 'Hier ist nichts.'),
 "log_location": ('With location', 'Mit Standort'),

@@ -11,10 +11,10 @@ internal object SecureOpen {
 
     /**
      * Tries [TRIES] times. When that fails, this run keeps everything in memory only, and what is
-     * stored stays: the key store may work again next time. If it fails at the next start too,
+     * stored stays: the key store may work again next time. If it never worked for [LASTING_MS],
      * [wipe] clears the storage and it begins empty: sign-in and remote control are set up anew.
      */
-    fun open(create: () -> SharedPreferences, wipe: () -> Unit, failures: SharedPreferences, pause: (Long) -> Unit = { Thread.sleep(it) }): Opened {
+    fun open(create: () -> SharedPreferences, wipe: () -> Unit, failures: SharedPreferences, now: Long = System.currentTimeMillis(), pause: (Long) -> Unit = { Thread.sleep(it) }): Opened {
         var error: Exception? = null
         repeat(TRIES) { i ->
             if (i > 0) pause(PAUSE_MS)
@@ -25,18 +25,23 @@ internal object SecureOpen {
             } catch (e: Exception) { error = e }
         }
         val name = error?.javaClass?.simpleName
-        if (failures.getBoolean(FAILED, false)) try {
+        val since = failures.getLong(FAILED, 0L)
+        if (since > 0 && now - since >= LASTING_MS) try {
             wipe()
             val p = create()
             failures.edit().remove(FAILED).apply()
             return Opened(p, "started empty, $name")
         } catch (e: Exception) { return Opened(MemoryPrefs(), "not usable, ${e.javaClass.simpleName}") }
         // At once: the app may not live long enough for a write in the background.
-        failures.edit().putBoolean(FAILED, true).commit()
+        // The first failure counts; a clock set back starts anew.
+        if (since == 0L || now < since) failures.edit().putLong(FAILED, now).commit()
         return Opened(MemoryPrefs(), "in memory only, $name")
     }
 
-    private const val FAILED = "failed"
+    /** When it first failed, since it last worked. */
+    private const val FAILED = "failed_at"
+    /** The app starts often in the background, so the number of failed starts says nothing. */
+    private const val LASTING_MS = 3_600_000L
     private const val TRIES = 3
     private const val PAUSE_MS = 200L
 }

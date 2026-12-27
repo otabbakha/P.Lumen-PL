@@ -951,6 +951,7 @@
     <string name="log_warnings">Warnungen</string>
     <string name="log_jobs">Abläufe</string>
     <string name="log_today">Heute</string>
+    <string name="today_short">Heute</string>
     <string name="log_all_days">Alle 14 Tage</string>
     <string name="log_empty">Hier ist nichts.</string>
     <string name="log_location">Mit Standort</string>

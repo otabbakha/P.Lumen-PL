@@ -357,7 +357,7 @@ private fun DayBars(groups: List<TripGroup>, context: TripsContext) {
                 }
                 Spacer(Modifier.height(6.dp))
                 // Gets smaller where the word for today is a long one.
-                app.plumen.ui.FitTxt(if (b.date == today) stringResource(R.string.log_today) else Fmt.weekday(b.date), 11, if (on) p.text else p.muted, if (on) FontWeight.SemiBold else FontWeight.Normal)
+                app.plumen.ui.FitTxt(if (b.date == today) stringResource(if (app.plumen.ui.largeFont) R.string.today_short else R.string.log_today) else Fmt.weekday(b.date), 11, if (on) p.text else p.muted, if (on) FontWeight.SemiBold else FontWeight.Normal)
             }
         }
     }

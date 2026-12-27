@@ -949,6 +949,7 @@ FR = {
 'log_warnings': 'Avertissements',
 'log_jobs': 'Tâches',
 'log_today': "Aujourd'hui",
+'today_short': 'Auj.',
 'log_all_days': 'Les 14 jours',
 'log_empty': 'Rien ici.',
 'log_location': 'Avec position',
