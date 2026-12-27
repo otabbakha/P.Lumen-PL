@@ -356,7 +356,7 @@
     <string name="weather_search">City or postcode</string>
     <string name="search">Search</string>
     <string name="weather_unit">Unit</string>
-    <string name="weather_hint">Weather from Open-Meteo. It receives the place you search for and the position of the chosen place or your approximate location, rounded to about 1 km.</string>
+    <string name="weather_hint">Weather from Open-Meteo. It receives the place you search for and the position of the chosen place or your approximate location, rounded to about 1 km. For the name of your town, it also goes to OpenStreetMap.</string>
     <string name="weather_here">My location</string>
     <string name="weather_here_sub">Approximate, only while P.Lumen is open</string>
     <string name="weather_place_also">For the frost warning and as a backup</string>
@@ -822,7 +822,7 @@
     <string name="route_air_uphill">uphill</string>
     <string name="route_air_downhill">downhill</string>
     <string name="route_air_temp">%1$s on the way</string>
-    <string name="terms_update_here">New for the weather, only if you turn it on: the approximate location of your phone goes to Open-Meteo, rounded to about 1 km. P.Lumen does not store it.</string>
+    <string name="terms_update_here">New for the weather, only if you turn it on: the approximate location of your phone goes to Open-Meteo, and to OpenStreetMap (Nominatim) for the name of the town, rounded to about 1 km. P.Lumen does not store it.</string>
     <string name="terms_update_route">New in the route planner, only if you turn it on: points along your route go to Open-Meteo for height and weather. Your exact start and destination are left out.</string>
     <string name="route_replan_note">Choosing another station plans the rest of the route again.</string>
     <string name="near_toilets">Toilets</string>

@@ -69,6 +69,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
@@ -526,15 +527,19 @@ class Repository(
 
     private val _here = MutableStateFlow(Here(null, false))
     val weatherHere: StateFlow<Here> = _here.asStateFlow()
+    /** The name of the town for it. */
+    val hereTown = app.plumen.weather.HereTown({ lat, lon -> app.plumen.ui.Places.savedTown(ctx, lat, lon) }, app.plumen.ui.Places::askTown)
 
     /** Only called while the vehicle page is open. Without a place or an answer the page shows the chosen town. */
-    suspend fun refreshHere() {
+    suspend fun refreshHere() = kotlinx.coroutines.coroutineScope {
         val st = settings.value
-        if (!st.weatherOn || !st.weatherHere) { _here.value = Here(null, false); return }
+        if (!st.weatherOn || !st.weatherHere) { _here.value = Here(null, false); hereTown.clear(); return@coroutineScope }
         val now = nowSec()
         val old = _here.value.weather
-        val at = app.plumen.weather.PhonePlace.find(ctx) ?: run { _here.value = Here(null, true); return }
-        if (old != null && old.holdsAt(at.first, at.second, now)) return
+        val at = app.plumen.weather.PhonePlace.find(ctx) ?: run { _here.value = Here(null, true); return@coroutineScope }
+        // Beside the weather, which holds longer and does not wait for the name.
+        launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) { hereTown.update(at.first, at.second, mayAsk = st.termsAccepted >= app.plumen.ui.screens.TERMS_VERSION) }
+        if (old != null && old.holdsAt(at.first, at.second, now)) return@coroutineScope
         val new = runCatching { weatherClient.current(at.first, at.second) }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }.getOrNull()
             ?: old?.takeIf { now - it.fetchedAt < WeatherNow.OLD_SEC }
         _here.value = Here(new, new == null)
