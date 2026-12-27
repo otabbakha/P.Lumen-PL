@@ -752,7 +752,8 @@ class Repository(
         val driven = app.plumen.car.AutoRoute.driven(plan, s.latitude, s.longitude).takeIf { (s.positionAt ?: 0) > plan.at }
         changeStops(plan.at) {
             it.follow(plan.places(), charges, s.odometerKm, driven)
-                .charged(plan.places(), charges, plan.input.startSoc, plan.input.startOdo) { lat, lon -> app.plumen.car.AutoRoute.driven(plan, lat, lon) }
+                .charged(plan.places(), charges, plan.input.startSoc, plan.input.startOdo, plan.plan.road.km) { lat, lon -> app.plumen.car.AutoRoute.driven(plan, lat, lon) }
+                .standing(plan.input.startOdo, s.odometerKm, s.soc)
         }
     }
 
