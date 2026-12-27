@@ -61,11 +61,12 @@ class ChargeTile : CarTile() {
     override fun sub(): String {
         val s = app.repository.status.value ?: return getString(R.string.state_unknown)
         val soc = s.soc?.toInt()?.let { "$it %" }
-        val state = getString(when { s.charging -> R.string.state_charging; s.plugged -> R.string.state_plugged; else -> R.string.not_plugged })
+        val state = getString(when { s.charging -> R.string.state_charging; s.cable -> R.string.state_plugged; else -> R.string.not_plugged })
         return listOfNotNull(soc, state).joinToString(" · ")
     }
     override fun command(): Command? {
         val s = app.repository.status.value ?: return null
+        // By what the car says: with a real cable, charging must always be possible.
         return when { s.charging -> Command.CHARGE_STOP; s.plugged -> Command.CHARGE_START; else -> null }
     }
 }

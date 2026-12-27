@@ -73,7 +73,7 @@ object ChargeGuard {
     const val REPLUG_BELOW = 3.0
     /** Held at the limit, but the car says there is no cable: it may be wrong and charge again, so it is looked at more often. */
     const val HELD_GAP = 600L
-    /** For so long after the stop, a held car that says it has no cable is still woken every hour. */
+    /** For so long after the stop, a held car that says it has no cable is still woken every hour; and one whose "plugged in" is not believed ([CableTrust]). */
     const val HELD_WAKE_FOR = 6 * HOUR
     /** Stops sent with a time that has just passed, before a later one is tried (see [holdTime]). */
     const val PAST_TRIES = 2

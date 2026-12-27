@@ -56,7 +56,7 @@ data class LiveTrip(
          */
         fun next(run: LiveTrip?, prev: VehicleStatus?, new: VehicleStatus, lastEndKm: Double?): LiveTrip? {
             val now = new.fetchedAt
-            if (!new.inUse) return run?.let { if (new.ignition == "Stop" || new.plugged || new.charging) it.copy(ended = true) else it }
+            if (!new.inUse) return run?.let { if (new.ignition == "Stop" || new.connected) it.copy(ended = true) else it }
             if (run != null && run.running(now)) return run.copy(lastAt = now)
             val unknown = LiveTrip(now, lastAt = now)
             val from = prev?.takeIf { !it.inUse }?.odometerKm ?: return unknown

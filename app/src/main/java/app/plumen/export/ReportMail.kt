@@ -69,6 +69,9 @@ object ReportMail {
      */
     fun open(ctx: Context, description: String, report: Uri?) {
         val i = intent(description, report)
+        // The right in the intent only holds for the window it opens. Some mail apps read the file
+        // later or elsewhere, and in a list of several apps only the first one gets it.
+        if (report != null) apps(ctx).forEach { runCatching { ctx.grantUriPermission(it, report, Intent.FLAG_GRANT_READ_URI_PERMISSION) } }
         try { ctx.startActivity(i) } catch (e: ActivityNotFoundException) {
             val found = named(ctx, i)
             if (found.isEmpty()) throw e
@@ -79,10 +82,13 @@ object ReportMail {
         }
     }
 
+    private fun apps(ctx: Context): List<String> =
+        ctx.packageManager.queryIntentActivities(mailApps(), 0).map { it.activityInfo.packageName }.distinct()
+
     /** [i] once for each mail app that takes it. */
     internal fun named(ctx: Context, i: Intent): List<Intent> {
         val pm = ctx.packageManager
-        return pm.queryIntentActivities(mailApps(), 0).map { it.activityInfo.packageName }.distinct()
+        return apps(ctx)
             .map { app -> Intent(i).apply { selector = null; setPackage(app) } }
             .filter { it.resolveActivity(pm) != null }
     }

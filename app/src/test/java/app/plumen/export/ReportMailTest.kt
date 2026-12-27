@@ -81,4 +81,25 @@ class ReportMailTest {
         assertEquals(file, found.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java))
         assertTrue(found.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION != 0)
     }
+
+    @Test fun everyMailAppMayReadTheReport() {
+        val app = org.robolectric.RuntimeEnvironment.getApplication()
+        val pm = org.robolectric.Shadows.shadowOf(app.packageManager)
+        listOf("org.example.mail", "org.example.post").forEach { name ->
+            val c = android.content.ComponentName(name, "$name.Compose")
+            pm.addActivityIfNotPresent(c)
+            pm.addIntentFilterForActivity(c, android.content.IntentFilter(Intent.ACTION_SENDTO).apply { addDataScheme("mailto"); addCategory(Intent.CATEGORY_DEFAULT) })
+        }
+        val granted = mutableListOf<String>()
+        val ctx = object : android.content.ContextWrapper(app) {
+            override fun startActivity(intent: Intent) = Unit
+            override fun grantUriPermission(toPackage: String, uri: Uri, modeFlags: Int) {
+                assertEquals(file, uri); assertEquals(Intent.FLAG_GRANT_READ_URI_PERMISSION, modeFlags); granted += toPackage
+            }
+        }
+        ReportMail.open(ctx, "No map", null)
+        assertTrue(granted.isEmpty())
+        ReportMail.open(ctx, "No map", file)
+        assertEquals(listOf("org.example.mail", "org.example.post"), granted.sorted())
+    }
 }

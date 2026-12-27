@@ -31,7 +31,10 @@ data class VehicleStatus(
     /** Time of the car's latest report, whatever it was about. */
     val reportedAt: Long? = null,
     val charging: Boolean = false,
+    /** What the car says. For what is shown and recorded see [cable]. */
     val plugged: Boolean = false,
+    /** This car often says "plugged in" without a cable, see [CableTrust]. */
+    val cableDoubt: Boolean = false,
     val chargingMode: String? = null,
     /** Range gained per hour while charging, as reported (km/h). */
     val chargingRate: Double? = null,
@@ -62,6 +65,12 @@ data class VehicleStatus(
     /** Doors locked as reported; null when the vehicle does not report a lock state (no remote locking). */
     val doorsLocked: Boolean? = null,
 ) {
+    /** Plugged in, as far as the car can be believed. */
+    val cable: Boolean get() = plugged && !cableDoubt
+
+    /** [cable], or it charges. */
+    val connected: Boolean get() = cable || charging
+
     /** On the road: drives, or stands with the ignition on, e.g. at a light. */
     val inUse: Boolean get() = moving || ignitionOn
 
@@ -83,7 +92,7 @@ data class VehicleStatus(
         return when {
             charging -> CarState.CHARGING
             moving && fresh -> CarState.DRIVING
-            plugged -> CarState.PLUGGED
+            cable -> CarState.PLUGGED
             ignitionOn && fresh -> CarState.IGNITION_ON
             else -> CarState.PARKED
         }
