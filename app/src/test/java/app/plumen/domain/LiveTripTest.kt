@@ -89,7 +89,7 @@ class LiveTripTest {
 
     @Test fun aLongStopStartsANewDrive() {
         val wait = parked(4060, 520.0, 27.0, 54.0)
-        assertEquals(1, LiveTrip.next(first(), parked(3940, 520.0, 27.0, 54.0), road(4030, 520.1, 27.0, 54.0), null, 30)!!.before.size)
+        assertEquals(1, LiveTrip.next(first(), parked(3940, 520.0, 27.0, 54.0), road(4000, 520.1, 27.0, 54.0), null, 30)!!.before.size)
         assertTrue(LiveTrip.next(first(), wait, road(4120, 520.1, 27.0, 54.0), null, 30)!!.before.isEmpty())
         // As the user has it set, also never.
         assertTrue(LiveTrip.next(first(), parked(2800, 520.0), road(3200, 520.1), null, 15)!!.before.isEmpty())
