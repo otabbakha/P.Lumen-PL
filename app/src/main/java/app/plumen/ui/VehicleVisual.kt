@@ -462,7 +462,7 @@ fun measureCar(b: Bitmap, portX: Float, portY: Float, flap: List<Offset>? = null
  * With animations turned off in the system, the dashes stand still.
  */
 @Composable
-internal fun ChargeCable(g: CarGeometry, charging: Boolean, dc: Boolean, modifier: Modifier) {
+private fun ChargeCable(g: CarGeometry, charging: Boolean, dc: Boolean, modifier: Modifier) {
     val p = P.c
     val still = rememberAnimationsOff()
     val flow = rememberInfiniteTransition(label = "cable")
@@ -594,7 +594,7 @@ internal fun ChargeCable(g: CarGeometry, charging: Boolean, dc: Boolean, modifie
                 )
                 drawLine(Color.Black.copy(alpha = 0.5f), Offset(hl * .2f, -w), Offset(hl * .2f, w), 0.8f * k) // seam between head and grip
             }
-            if (dc && tmpPins) {
+            if (dc) {
                 // CCS: below the Type 2 part the gun carries two thick DC pins, side by side
                 val pr = w * .17f
                 for (sy in listOf(-1f, 1f)) {
@@ -713,5 +713,3 @@ internal fun rememberAnimationsOff(): Boolean {
         android.provider.Settings.Global.getFloat(ctx.contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
     }
 }
-
-var tmpPins = true

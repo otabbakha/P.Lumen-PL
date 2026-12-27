@@ -166,7 +166,7 @@ fun PLumenRoot(vm: MainViewModel) {
     val locked by AppLock.locked.collectAsStateWithLifecycle()
     val settings by vm.settings.collectAsStateWithLifecycle()
     // Loading screen for 2 s each time the app is opened fresh (logo, "Made by Omar Tabbakha").
-    var splash by rememberSaveable { mutableStateOf(false) }
+    var splash by rememberSaveable { mutableStateOf(true) }
     if (!settings.setupDone) {
         // The setup begins with it; once is enough.
         LaunchedEffect(Unit) { splash = false }
