@@ -51,7 +51,7 @@ internal class MemoryPrefs : SharedPreferences {
     override fun getLong(key: String, def: Long): Long = map[key] as? Long ?: def
     override fun getFloat(key: String, def: Float): Float = map[key] as? Float ?: def
     override fun getBoolean(key: String, def: Boolean): Boolean = map[key] as? Boolean ?: def
-    override fun contains(key: String): Boolean = key in map
+    override fun contains(key: String): Boolean = map.containsKey(key)
     override fun registerOnSharedPreferenceChangeListener(l: SharedPreferences.OnSharedPreferenceChangeListener?) = Unit
     override fun unregisterOnSharedPreferenceChangeListener(l: SharedPreferences.OnSharedPreferenceChangeListener?) = Unit
     override fun edit(): SharedPreferences.Editor = Edit()
