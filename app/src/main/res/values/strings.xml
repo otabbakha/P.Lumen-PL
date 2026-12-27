@@ -1113,6 +1113,7 @@
     <string name="battery_charges_note">Worked out from %1$s: %2$s</string>
     <string name="usable_capacity">Usable capacity</string>
     <string name="capacity_text">P.Lumen worked this out from %1$s. About this much energy fits into your battery from 0 to 100 %%.</string>
+    <string name="capacity_text_wallbox">P.Lumen worked this out from %1$s at home, measured by your wallbox. About this much energy fits into your battery from 0 to 100 %%. Fast charging doesn\'t count here, because P.Lumen doesn\'t get the exact energy from those chargers.</string>
     <string name="capacity_note">It\'s an estimate, and in winter it can be a bit lower. SOH is something different: your car reports it itself.</string>
     <string name="capacity_none">P.Lumen needs a few more charges to work this out. Longer charges help most.</string>
     <string name="not_checked">Not checked yet</string>

@@ -1103,6 +1103,7 @@ FR = {
 'battery_charges_note': 'Calculée à partir de %1$s\xa0: %2$s',
 'usable_capacity': 'Capacité utile',
 'capacity_text': "P.Lumen a calculé cette valeur à partir de %1$s. C'est à peu près l'énergie que votre batterie contient entre 0 et 100\xa0%%.",
+'capacity_text_wallbox': "P.Lumen a calculé cette valeur à partir de %1$s à domicile, mesurées par votre borne. C'est à peu près l'énergie que votre batterie contient entre 0 et 100\xa0%%. Les recharges rapides ne comptent pas ici, car ces bornes ne donnent pas l'énergie exacte à P.Lumen.",
 'capacity_note': "C'est une estimation, et en hiver la valeur peut être un peu plus basse. Le SOH est autre chose\xa0: c'est votre voiture qui l'indique.",
 'capacity_none': "P.Lumen a encore besoin de quelques recharges pour calculer cette valeur. Les recharges longues sont les plus utiles.",
 'battery_usable_note': "Calculée à partir de l'énergie restante et du niveau de batterie\xa0: %1$s",

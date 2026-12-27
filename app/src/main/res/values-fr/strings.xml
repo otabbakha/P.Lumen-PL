@@ -1112,6 +1112,7 @@
     <string name="battery_charges_note">Calculée à partir de %1$s : %2$s</string>
     <string name="usable_capacity">Capacité utile</string>
     <string name="capacity_text">P.Lumen a calculé cette valeur à partir de %1$s. C\'est à peu près l\'énergie que votre batterie contient entre 0 et 100 %%.</string>
+    <string name="capacity_text_wallbox">P.Lumen a calculé cette valeur à partir de %1$s à domicile, mesurées par votre borne. C\'est à peu près l\'énergie que votre batterie contient entre 0 et 100 %%. Les recharges rapides ne comptent pas ici, car ces bornes ne donnent pas l\'énergie exacte à P.Lumen.</string>
     <string name="capacity_note">C\'est une estimation, et en hiver la valeur peut être un peu plus basse. Le SOH est autre chose : c\'est votre voiture qui l\'indique.</string>
     <string name="capacity_none">P.Lumen a encore besoin de quelques recharges pour calculer cette valeur. Les recharges longues sont les plus utiles.</string>
     <string name="not_checked">Pas encore vérifié</string>

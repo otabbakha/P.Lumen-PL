@@ -15,8 +15,6 @@ def shot(page,lang,night,scale='1.0'):
     sh('setprop','debug.plumen.page',page); sh('am','force-stop','app.plumen'); sh('am','start','-W','-n','app.plumen/.MainActivity'); time.sleep(6)
     pic(f"{page}_{lang}_{'dunkel' if night else 'hell'}"+('' if scale=='1.0' else '_150'))
 
-for n,t in (('kurz','Musterstadt'),('lang','Neustadt_an_der_Beispielstraße'),('ohne','none')):
-    sh('setprop','debug.plumen.town',t)
-    for lang,night,sc in ((('de',True,'1.0'),('en',False,'1.0'),('de',True,'1.5')) if n!='ohne' else (('de',True,'1.0'),)):
-        shot('""',lang,night,sc); pic(f"{n}_{lang}"+('_150' if sc!='1.0' else ''))
+
+for lang,night,sc in (('de',True,'1.0'),('en',False,'1.0'),('de',True,'1.5')): shot('cap',lang,night,sc)
 show('ende')

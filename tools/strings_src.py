@@ -1127,6 +1127,7 @@ S = {
 "battery_charges_note": ('Worked out from %1$s: %2$s', 'Berechnet aus %1$s: %2$s'),
 "usable_capacity": ('Usable capacity', 'Nutzbare Kapazität'),
 "capacity_text": ("P.Lumen worked this out from %1$s. About this much energy fits into your battery from 0 to 100\xa0%%.", "P.Lumen hat das aus %1$s berechnet. So viel Energie passt etwa von 0 bis 100\xa0%% in deinen Akku."),
+"capacity_text_wallbox": ("P.Lumen worked this out from %1$s at home, measured by your wallbox. About this much energy fits into your battery from 0 to 100\xa0%%. Fast charging doesn't count here, because P.Lumen doesn't get the exact energy from those chargers.", "P.Lumen hat das aus %1$s zu Hause berechnet, gemessen von deiner Wallbox. So viel Energie passt etwa von 0 bis 100\xa0%% in deinen Akku. Schnellladungen zählen hier nicht mit, weil P.Lumen von diesen Säulen die genaue Energie nicht bekommt."),
 "capacity_note": ("It's an estimate, and in winter it can be a bit lower. SOH is something different: your car reports it itself.", "Das ist eine Schätzung, im Winter kann der Wert etwas niedriger sein. SOH ist etwas anderes: Diesen Wert meldet dein Auto selbst."),
 "capacity_none": ("P.Lumen needs a few more charges to work this out. Longer charges help most.", "P.Lumen braucht noch ein paar Ladungen, um das zu berechnen. Längere Ladungen helfen am meisten."),
 "not_checked": ('Not checked yet', 'Noch nicht geprüft'),
