@@ -18,11 +18,13 @@ sh('cmd','locale','set-app-locales','app.plumen','--user','0','--locales','de-DE
 sh('am','force-stop','app.plumen'); sh('am','start','-W','-n','app.plumen/.MainActivity'); time.sleep(10)
 def down(n=1100): sh('input','swipe','540','1700','540',str(1700-n),'900'); time.sleep(1.5)
 def at(b): sh('input','tap',str((b[0]+b[2])//2),str((b[1]+b[3])//2))
-time.sleep(4); part('Statistik'); time.sleep(4)
-part('Alle Ladungen'); time.sleep(4); n=show('all'); pic('ac0'); print(n)
-down(500); time.sleep(1); n=show('all2'); pic('ac1')
-c=[b for t,b in n if 'kWh' in t and b[1]>900]
-if c: at(c[-1]); time.sleep(4); show('charge'); pic('ch0'); down(700); show('charge2'); pic('ch1')
-sh('am','force-stop','app.plumen'); sh('am','start','-W','-n','app.plumen/.MainActivity'); time.sleep(10); part('Statistik'); time.sleep(4)
-down(500); m=[b for t,b in nodes() if t=='Mehr']; print(m); at(m[-1]); time.sleep(3)
-for i in range(4): down(900); show(f'm{i}'); pic(f'mo{i}')
+time.sleep(4)
+def until(t):
+    for _ in range(6):
+        if part(t): time.sleep(4); return True
+        time.sleep(3)
+until('Statistik'); until('Alle Ladungen'); n=show('all'); pic('ac0')
+c=[b for t,b in n if '%' in t and b[1]>1000]; print('rows',c[:4])
+down(500); n=show('all2'); pic('ac1')
+c=[b for t,b in n if ('%' in t or 'kWh' in t) and 900<b[1]<2000]
+if c: at(c[-1]); time.sleep(4); show('charge'); pic('ch0'); down(800); show('charge2'); pic('ch1')
