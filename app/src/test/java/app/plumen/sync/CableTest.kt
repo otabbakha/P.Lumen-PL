@@ -103,10 +103,17 @@ class CableTest {
 
     @Test fun theSummaryOfAChargeComesOnce() = runBlocking {
         read("false"); lastCharge()
-        repeat(2) { read("true"); read("false") }
-        assertEquals(1, notes().count { it == ctx.getString(app.plumen.R.string.notif_charge_done_title) })
-        val told = repo.kv("charge_done:one")
-        assertNotNull(told)
+        val out = repo.status.value!!
+        val nm = ctx.getSystemService(android.app.NotificationManager::class.java)
+        suspend fun unplugged(): Boolean {
+            nm.cancelAll()
+            Live.after(ctx, repo, out.copy(plugged = true), out, now())
+            return ctx.getString(app.plumen.R.string.notif_charge_done_title) in notes()
+        }
+        assertTrue(unplugged()); assertFalse(unplugged())
+        // It went on and got more.
+        db.charges().latest("one")!!.let { db.charges().update(it.copy(kwh = 12.0)) }
+        assertTrue(unplugged()); assertFalse(unplugged())
     }
 
     @Test fun theFirstTimeItLearnsFromTheLastDays() = runBlocking {
