@@ -47,13 +47,16 @@ data class CableTrust(
     /** After the reading [new]. [excused]: there is a reason why it would not charge with the cable in. */
     fun next(new: VehicleStatus, said: Said, excused: Boolean): CableTrust {
         val on = new.charging || said.plugged == true
-        // Reported while it moved: no cable is in then.
-        if (on && !new.charging && new.moving && said.at != null && new.movingAt != null && said.at >= new.movingAt)
+        // Both reported at the same moment: no cable is in while the car moves. A later "plugged in"
+        // proves nothing, the car can have arrived since.
+        if (on && !new.charging && new.moving && said.at != null && new.movingAt != null && said.at - new.movingAt in 0..SAME_REPORT)
             return CableTrust(maxOf(wrong, MAX_WRONG), true, begin(new, said, excused))
         val s = session ?: return if (on) copy(session = begin(new, said, excused)) else this
         // A mileage from before the cable went in is only the drive that brought the car there.
         val lateKm = new.odometerAt != null && new.odometerAt <= s.since
-        val driven = new.moving || !lateKm && s.odometerKm != null && new.odometerKm != null && new.odometerKm - s.odometerKm >= ChargeGuard.DRIVEN_KM
+        // The same for "moving": it stays for a while after the arrival.
+        val moved = new.moving && (new.movingAt == null || new.movingAt > s.since)
+        val driven = moved || !lateKm && s.odometerKm != null && new.odometerKm != null && new.odometerKm - s.odometerKm >= ChargeGuard.DRIVEN_KM
         if (driven || said.plugged == false && !new.charging) {
             val ended = end(s)
             if (!on) return ended
@@ -66,11 +69,12 @@ data class CableTrust(
         val charged = s.charged || new.charging || s.soc != null && new.soc != null && new.soc - s.soc >= RISE
         val now = s.copy(
             soc = s.soc ?: new.soc, odometerKm = if (lateKm) new.odometerKm else s.odometerKm ?: new.odometerKm,
-            waited = s.waited || !new.charging, charged = charged, excused = s.excused || excused || reason(said),
+            charged = charged, excused = s.excused || excused || reason(said),
             late = s.late && new.fetchedAt - s.since < LATE_FOR,
         )
         // Announced by "plugged in" and then charged: that is what the word is worth.
-        return if (charged && s.waited && !s.late) CableTrust(session = now) else copy(session = now)
+        // A car that was wrong before gets one chance less.
+        return if (charged && !s.charged && s.waited && !s.late) CableTrust(if (off) MAX_WRONG - 1 else 0, session = now) else copy(session = now)
     }
 
     private fun begin(new: VehicleStatus, said: Said, excused: Boolean) =
@@ -89,6 +93,8 @@ data class CableTrust(
         const val MAX_WRONG = 2
         /** So many % more can only come from charging, not from a battery that gets warmer. */
         private const val RISE = 3.0
+        /** Seconds between two parts of the same report. */
+        private const val SAME_REPORT = 60L
         private const val LATE_FOR = 3600L
         /** From here on (%) a car may not charge although it is plugged in. */
         private const val NEARLY_FULL = 95.0

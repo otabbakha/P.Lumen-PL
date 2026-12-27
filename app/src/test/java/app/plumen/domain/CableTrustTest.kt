@@ -44,13 +44,20 @@ class CableTrustTest {
         falseAlarm(0); falseAlarm(20)
         // Said nothing before: this charge is real to its end, the next "plugged in" is still doubted.
         assertFalse(read(100, true, charging = true).doubt)
-        assertFalse(read(110, true, soc = 80.0).doubt)
+        assertFalse(read(110, true, soc = 80.0).doubt); assertTrue(read(115, true, soc = 80.0).off)
         read(120, false, soc = 80.0)
         assertTrue(read(200, true, soc = 80.0).doubt)
         // Now the same session charges after it was announced.
         assertFalse(read(210, true, charging = true, soc = 80.0).off)
-        read(300, false, soc = 90.0)
-        assertFalse(read(400, true, soc = 90.0).doubt); assertEquals(0, trust.wrong)
+        read(290, true, soc = 90.0); read(300, false, soc = 90.0)
+        // Believed again, but now once is enough.
+        assertFalse(read(400, true, soc = 90.0).doubt); assertEquals(1, trust.wrong)
+        assertTrue(read(410, false, soc = 90.0).off)
+    }
+
+    @Test fun aCarThatWasNeverDoubtedStartsAtZeroAfterACharge() {
+        falseAlarm(0); assertEquals(1, trust.wrong)
+        read(100, true); assertEquals(0, read(110, true, charging = true).wrong)
     }
 
     @Test fun chargingCanAlsoBeSeenInTheLevel() {
@@ -75,8 +82,18 @@ class CableTrustTest {
     }
 
     @Test fun pluggedInWhileMovingIsWrongAtOnce() {
-        assertTrue(read(0, true, moving = true, movingAt = -5, saidAt = 0).doubt)
+        assertTrue(read(0, true, moving = true, movingAt = 0, saidAt = 0).doubt)
         assertTrue(read(10, true).doubt)
+    }
+
+    @Test fun anOldMovingAfterTheArrivalIsNoDrive() {
+        // Arrived, plugged in, and the last report from the road still counts as fresh.
+        listOf(6, 9, 12).forEach { assertFalse(read(it, true, moving = true, movingAt = 0, saidAt = 5).doubt); assertEquals(0, trust.wrong) }
+        read(20, false)
+        assertEquals(1, trust.wrong); assertFalse(trust.off)
+        // A real drive still ends it.
+        read(100, true, saidAt = 99)
+        assertEquals(2, read(130, true, moving = true, movingAt = 125, saidAt = 99).wrong)
     }
 
     @Test fun theStateFromBeforeADriveProvesNothing() {
