@@ -43,4 +43,15 @@ class ChargeTargetTest {
         // Already enough when it was plugged in; and a new plan that needs more.
         assertFalse(ChargeTarget.open(t, 72.0, null)); assertTrue(ChargeTarget.open(t.copy(soc = 85), 30.0, 72)); assertFalse(ChargeTarget.open(t.copy(soc = 60), 30.0, 72))
     }
+
+    @Test fun movingTheStartBackDoesNotTellAgain() {
+        val c = app.plumen.db.Charge(vehicleId = "v", startTs = 5000)
+        assertEquals(80, ChargeTarget.told("5000 80", c))
+        assertEquals("the start is known better now", 80, ChargeTarget.told("5000 80", c.copy(startTs = 4400)))
+        assertNull("another charge", ChargeTarget.told("5000 80", c.copy(startTs = 9000)))
+        assertNull("another charge", ChargeTarget.told("5000 80", c.copy(startTs = 3000, endTs = 4000)))
+        assertEquals("older versions only kept the start", 100, ChargeTarget.told("5000", c))
+        assertNull(ChargeTarget.told(null, c))
+    }
+
 }

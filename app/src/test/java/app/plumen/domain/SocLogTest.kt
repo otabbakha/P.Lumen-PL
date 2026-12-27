@@ -312,4 +312,23 @@ class SocLogTest {
         // No history value: the estimate stays and stays marked.
         assertNull(TripImporter.fillGaps(saved, trip()))
     }
+
+    @Test fun `the first reading at the charger is not the end of the trip`() {
+        // The history ends the trip some minutes after the car reported its last level.
+        val t = trip(km = 100.0, start = 10_000, end = 14_000).copy(startOdo = 1000.0, endOdo = 1100.0)
+        val log = listOf(SocPoint(9_900, 85.0, odo = 1000.0), SocPoint(13_800, 45.0, odo = 1100.0), SocPoint(14_100, 51.0, odo = 1100.0))
+        val e = one(log, t, 50.0)!!
+        assertEquals(20.0, e.kwh!!, 1e-9)
+        assertEquals(45.0, e.endSoc!!, 0.0)
+    }
+
+    @Test fun `how warm it was on the way`() {
+        val log = listOf(SocPoint(9_000, 80.0, temp = 20.0), SocPoint(10_500, 79.0, temp = 8.0), SocPoint(11_000, 78.0), SocPoint(11_500, 77.0, temp = 9.0))
+        assertEquals(8.5, SocLog.temperature(log, trip())!!, 1e-9)
+        assertNull("one reading is not enough", SocLog.temperature(log.take(2), trip()))
+        val all = log + SocPoint(12_000, 70.0, odo = 5.0, load = BatteryLoad(100.0, null, null, 11_990), temp = -3.5)
+        assertEquals(all, SocLog.decode(SocLog.encode(all)))
+        assertEquals("written by an older version", SocPoint(1, 50.0, odo = 7.0), SocLog.decode("1,50.0,0,0,7.0").single())
+    }
+
 }

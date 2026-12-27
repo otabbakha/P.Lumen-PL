@@ -1170,6 +1170,14 @@
     <string name="match_part">O evcc só conhece parte deste carregamento.</string>
     <string name="match_more">O evcc mediu muito mais. Verifica, por favor.</string>
     <string name="match_note">Primeiro é guardada uma cópia de segurança. As horas no cabo também vêm do evcc. As viagens e o respetivo consumo mantêm-se; o custo das viagens nestes períodos usa depois o novo preço.</string>
+    <string name="starts_title">Completar o início dos carregamentos</string>
+    <string name="starts_sub">Faltam os primeiros minutos</string>
+    <string name="starts_explain">O teu carro só comunicou estes carregamentos alguns minutos depois. A P.Lumen usa agora o último nível de bateria antes disso. Só mudam os carregamentos assinalados. Nada é apagado.</string>
+    <string name="starts_nothing">Não falta o início de nenhum carregamento.</string>
+    <string name="starts_level">Início %1$s</string>
+    <string name="starts_note">Primeiro é guardada uma cópia de segurança. As viagens e o seu consumo mantêm-se.</string>
+    <string name="starts_done">%1$d carregamentos completados</string>
+    <string name="starts_done_one">1 carregamento completado</string>
     <string name="battery_used">Bateria usada</string>
     <string name="fuel_used_short">Combustível usado</string>
     <string name="versus_temp_below">%1$s mais eficiente do que o habitual a esta temperatura (Ø %2$s)</string>

@@ -36,6 +36,12 @@ internal data class ChargeTarget(val soc: Int, val why: Why) {
         fun limitAt(limit: Int, stop: PlannedStop?): Int =
             if (limit !in 1..99 || stop == null) limit else maxOf(limit, stop.departSoc.roundToInt())
 
+        /** The level the user was told about in the charge [c], from what was [stored] then: its start and the level. The start may have been moved back since. */
+        fun told(stored: String?, c: app.plumen.db.Charge): Int? {
+            val at = stored?.split(' ') ?: return null
+            return if ((at[0].toLongOrNull() ?: return null) !in c.startTs..(c.endTs ?: Long.MAX_VALUE)) null else at.getOrNull(1)?.toIntOrNull() ?: 100
+        }
+
         /** Told once per charge, and again only for a higher target: [told] is the level of the last time in this charge. Above it from the start: nothing to tell. */
         fun open(target: ChargeTarget, startSoc: Double?, told: Int?): Boolean =
             (startSoc == null || startSoc < target.soc) && (told == null || target.soc > told)

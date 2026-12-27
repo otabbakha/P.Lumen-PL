@@ -23,6 +23,14 @@ import app.plumen.ui.PLumenTheme
 
 val tmpPage by lazy { Runtime.getRuntime().exec(arrayOf("getprop", "debug.plumen.page")).inputStream.bufferedReader().readText().trim() }
 
+val tmpMatch by lazy {
+    val now = System.currentTimeMillis() / 1000
+    fun c(ago: Int, from: Double, to: Double, kwh: Double, own: Boolean = false) = app.plumen.db.Charge(vehicleId = "v", startTs = now - ago * 3600, endTs = now - ago * 3600 + 1800, socStart = from, socEnd = to, kwh = kwh, pricePerKwh = 0.49, priceManual = own, source = "level", dc = true)
+    app.plumen.ui.MatchUi(busy = false, starts = true, off = setOf(2), plan = app.plumen.domain.ChargeMatch.Plan(listOf(
+        c(5, 41.0, 80.0, 16.2) to c(5, 32.0, 80.0, 19.9), c(9, 55.0, 85.0, 12.5, true) to c(9, 28.0, 85.0, 23.7, true), c(30, 22.0, 70.0, 19.9) to c(30, 20.0, 70.0, 20.8),
+    ).map { app.plumen.domain.ChargeMatch.Row(it.first, it.second) }, emptyList()))
+}
+
 class MainActivity : AppCompatActivity() {
     private val vm: MainViewModel by viewModels()
 
@@ -42,7 +50,7 @@ class MainActivity : AppCompatActivity() {
         if (savedInstanceState == null) vm.refresh(app.plumen.core.LogText.OPENED)
         setContent {
             val s by vm.settings.collectAsStateWithLifecycle()
-            PLumenTheme(s.theme) { if (tmpPage == "cap") app.plumen.ui.Sheet(androidx.compose.ui.res.stringResource(R.string.usable_capacity), {}) { app.plumen.ui.screens.CapacityInfo(0.0, app.plumen.domain.Capacity(46.2, 5, true)) {} } else PLumenRoot(vm) }
+            PLumenTheme(s.theme) { if (tmpPage == "starts") app.plumen.ui.screens.MatchSheet(tmpMatch, vm) else PLumenRoot(vm) }
         }
     }
 

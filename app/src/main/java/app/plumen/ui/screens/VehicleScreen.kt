@@ -127,8 +127,8 @@ fun VehicleScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.
     val activeAlerts = alerts.count { it.active }
     val trips by vm.comparableTrips.collectAsStateWithLifecycle()
     val weather by vm.weather.collectAsStateWithLifecycle()
-    val here = app.plumen.sync.Repository.Here(app.plumen.weather.WeatherNow(if (tmpTown.startsWith("Neu")) -12.0 else 7.0, 2, true, 0), false)
-    val hereTown: String? = tmpTown.replace('_', ' ').takeIf { it != "none" }
+    val here by vm.repo.weatherHere.collectAsStateWithLifecycle()
+    val hereTown by vm.repo.hereTown.name.collectAsStateWithLifecycle()
     // The phone's place is only read while this page is seen, and again after some minutes: the weather may be another one by then.
     val life = androidx.lifecycle.compose.LocalLifecycleOwner.current
     androidx.compose.runtime.LaunchedEffect(life, active, settings.weatherOn, settings.weatherHere, settings.termsAccepted) {
@@ -172,9 +172,9 @@ fun VehicleScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.
         // ---- header: logo, name (+ arrow when several vehicles) and state line; right the battery health, below it the weather.
         val badge = health?.takeIf { s != null && electric }
         val weatherLine: @Composable () -> Unit = {
-            if (true) {
+            if (settings.weatherOn) {
                 // Weather where the phone is, otherwise of the chosen town (not the car).
-                val mine = !here.failed
+                val mine = settings.weatherHere && !here.failed
                 val w = if (mine) here.weather else weather?.takeIf { settings.weatherPlace.isNotEmpty() }
                 Row(
                     Modifier.clip(RoundedCornerShape(10.dp)).clickable { sheet = VSheet.WEATHER }.padding(horizontal = 4.dp, vertical = 2.dp),
@@ -1007,5 +1007,3 @@ internal fun PriceAskCard(a: app.plumen.domain.PriceAsk, onClose: () -> Unit, on
         }
     }
 }
-
-private val tmpTown by lazy { Runtime.getRuntime().exec(arrayOf("getprop", "debug.plumen.town")).inputStream.bufferedReader().readText().trim().ifEmpty { "none" } }

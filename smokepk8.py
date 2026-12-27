@@ -16,5 +16,5 @@ def shot(page,lang,night,scale='1.0'):
     pic(f"{page}_{lang}_{'dunkel' if night else 'hell'}"+('' if scale=='1.0' else '_150'))
 
 
-for lang,night,sc in (('de',True,'1.0'),('en',False,'1.0'),('de',True,'1.5')): shot('cap',lang,night,sc)
+for lang,night,sc in (('de',True,'1.0'),('en',False,'1.0'),('de',True,'1.5')): shot('starts',lang,night,sc)
 show('ende')

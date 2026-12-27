@@ -297,9 +297,8 @@ class Repository(
 
     /** The car's readings during [c]: from the log of the last days, otherwise the points of its curve. */
     private suspend fun readings(c: Charge): List<SocPoint> {
-        val end = c.endTs ?: Long.MAX_VALUE
         val log = socLog(c.vehicleId)
-        if (log.isNotEmpty() && log.first().ts <= c.startTs) log.filter { it.ts in c.startTs..end }.takeIf { it.size > 1 }?.let { return it }
+        if (log.isNotEmpty() && log.first().ts <= c.startTs) ChargeCalc.readings(log, c).takeIf { it.size > 1 }?.let { return it }
         return chargeSamples(c).map { SocPoint(it.first, it.second) }
     }
 
@@ -434,6 +433,21 @@ class Repository(
             charges, sessions, from, chargesSince(), now,
             atHome = { MyPlaces.atHome(home, it.latitude, it.longitude) }, new = { ChargeCalc.fromSession(it, vid, home, price) }, priceAt = price,
         )
+    }
+
+    /** Charges of the last 14 days that began before their first reading: as they are, and completed. Reads only. */
+    suspend fun completePlan(): List<Pair<Charge, Charge>> = withContext(Dispatchers.Default) {
+        val now = nowSec()
+        val log = SocLog.decode(kv("${SocLog.KEY}:$vehicleId")).sortedBy { it.ts }
+        if (demo || log.isEmpty()) return@withContext emptyList()
+        db.charges().since(vehicleId, now - SocLog.KEEP_SEC).mapNotNull { c ->
+            // The time on the cable may have been moved to the end of the trip before.
+            val first = chargeSamples(c).firstOrNull()?.first ?: c.startTs
+            val (next, points) = ChargeCalc.completed(c, first, log, tripFactor(), capacityKwh) ?: return@mapNotNull null
+            val home = !c.priceManual && MyPlaces.priceSource(c.dc, chargeAtHome(c)) == MyPlaces.Source.HOME
+            val parts = if (home) homeParts(next, points) else emptyList()
+            c to if (parts.isEmpty()) next else next.copy(pricePerKwh = ChargeCalc.average(parts) ?: c.pricePerKwh, priceParts = ChargeCalc.encode(parts))
+        }.sortedByDescending { it.first.startTs }
     }
 
     /**
@@ -906,7 +920,7 @@ class Repository(
         // Only with the car's own time: the fetch time of an old reading would place it wrongly.
         val ts = s.updatedAt ?: return
         val key = "${SocLog.KEY}:$vehicleId"
-        val p = SocPoint(ts, soc, s.charging, s.preconditioning, SocLog.mileageAt(ts, s.odometerKm, s.odometerAt), StatusParser.batteryLoad(raw))
+        val p = SocPoint(ts, soc, s.charging, s.preconditioning, SocLog.mileageAt(ts, s.odometerKm, s.odometerAt), StatusParser.batteryLoad(raw), s.outsideTemp)
         val log = SocLog.add(SocLog.decode(kv(key)), p, now)
         putKv(key, SocLog.encode(log))
         // Not only the part the app calculates with: a charge of the time without the app open counts too.
@@ -952,9 +966,13 @@ class Repository(
         // Trips of an older app version keep what was calculated with the nominal battery size.
         val since = chargesSince()
         val changed = trips.filter { (it.endTs <= now - TripImporter.RUNNING_SEC || SocLog.over(log, it)) && (it.startTs >= since || !it.kwhEstimated) }
-            .mapNotNull { t -> SocLog.apply(t, (if (t.startTs < sizes.chargesFrom) earlier else est)[t.id])?.let {
-                if (it.startTs < since && it.kwhEstimated) it.copy(packKwh = if (it.startTs < sizes.chargesFrom) sizes.before else sizes.now) else it
-            } }
+            .mapNotNull { t ->
+                val new = SocLog.apply(t, (if (t.startTs < sizes.chargesFrom) earlier else est)[t.id])?.let {
+                    if (it.startTs < since && it.kwhEstimated) it.copy(packKwh = if (it.startTs < sizes.chargesFrom) sizes.before else sizes.now) else it
+                } ?: t
+                // The trip history does not say how warm it was, the car does on the way.
+                (if (new.temp == null) new.copy(temp = SocLog.temperature(log, new)) else new).takeIf { it != t }
+            }
         updateTrips(changed)
     }
 
@@ -1325,7 +1343,9 @@ class Repository(
             }
             val dc = chargeKind(new)
             val source = MyPlaces.priceSource(dc, MyPlaces.atHome(home(), new.latitude, new.longitude))
-            dao.insert(Charge(vehicleId = vehicleId, startTs = at, socStart = new.soc, socEnd = new.soc, odometerKm = new.odometerKm,
+            // The car may have charged for some minutes before it reported again.
+            val before = if (new.moving) null else ChargeCalc.arrived(socLog(), at, new.soc, new.odometerKm)
+            dao.insert(Charge(vehicleId = vehicleId, startTs = at, socStart = before?.soc ?: new.soc, socEnd = new.soc, odometerKm = new.odometerKm,
                 pricePerKwh = when (source) {
                     MyPlaces.Source.DC -> settings.value.dcPrice
                     MyPlaces.Source.AC_ROAD -> settings.value.acPrice
@@ -1353,7 +1373,7 @@ class Repository(
             // evcc's session was closed, but the car charges again: calculated from the level until the next one is there.
             val metered = running.source == ChargeCalc.EVCC && !(new.charging && at > (running.chargeEndTs ?: 0L) + 300)
             val battery = ChargeCalc.batteryKwh(points, running.socStart, socEnd, tripFactor(), capacityKwh)
-            val chargeStart = window.start ?: running.chargeStartTs
+            val chargeStart = ChargeCalc.startSoFar(points, new.charging, running.chargeStartTs)
             val c = running.copy(
                 endTs = end, socEnd = socEnd, dc = dc,
                 chargeStartTs = chargeStart,
@@ -1715,7 +1735,7 @@ class Repository(
         // The energy of all sections adds up to that of the charge.
         val energy = c.kwh ?: capacity?.let { it * gain / 100 }?.takeIf { it > 0 }
         val charging = app.plumen.domain.ChargeSections.decode(kv("charging:${c.vehicleId}:${c.startTs}"))
-        return app.plumen.domain.ChargeSections.course(ChargeCalc.curve(chargeSamples(c), capacity, c.dc), charging, c.chargeStartTs, c.chargeEndTs, energy, c.dc == true, running = c.endTs == null)
+        return app.plumen.domain.ChargeSections.course(ChargeCalc.curve(chargeSamples(c), capacity, c.dc), charging, c.chargeStartTs, c.chargeEndTs, energy, c.dc == true, running = c.endTs == null, arrived = c.socStart)
     }
 
     // ---------------- my places (Home, Work, own places; kv, so they are in the backup) ----------------

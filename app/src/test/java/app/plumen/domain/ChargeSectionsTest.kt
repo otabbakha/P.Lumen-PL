@@ -2,6 +2,7 @@ package app.plumen.domain
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -124,4 +125,15 @@ class ChargeSectionsTest {
         assertNull(course(samples, emptyMap(), end = null).resumed)
         assertEquals(13.6 / 65 * 60, ChargeCalc.averageKw(charge(13.6, null), at(155), running.pauses)!!, 1e-9)
     }
+
+    @Test fun aStartBeforeTheFirstReadingIsNotDrawn() {
+        val samples = s(10 to 49, 12 to 54, 14 to 59, 16 to 64, 18 to 69, 20 to 74)
+        val c = ChargeSections.course(samples, emptyMap(), at(0), at(20), 20.0, true, arrived = 24.0)
+        assertTrue(c.traced && c.about)
+        assertEquals("the bar begins with the level the car came with", listOf(24 to 74), levels(c.sections))
+        assertEquals("the line begins with the first reading", 49.0, c.steps.first().levelFrom, 0.0)
+        assertEquals("5 % in 2 minutes, 0.4 kWh each", 60.0, c.steps.first().kw, 1e-9)
+        assertFalse(ChargeSections.course(samples, emptyMap(), at(10), at(20), 10.0, true, arrived = 49.0).about)
+    }
+
 }

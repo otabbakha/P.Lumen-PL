@@ -980,6 +980,13 @@ private fun AdvancedPage(vm: MainViewModel, open: (SettingsPage) -> Unit) {
             Divider()
             ListRow(Ic.plug, stringResource(R.string.match_title), sub = stringResource(R.string.match_sub)) { vm.startMatch() }
         }
+        // Only while there is one that can be completed.
+        val completed by vm.completed.collectAsStateWithLifecycle()
+        val starts by androidx.compose.runtime.produceState(0, completed, s.selectedVehicleId) { value = runCatching { vm.repo.completePlan().size }.getOrDefault(0) }
+        if (starts > 0) {
+            Divider()
+            ListRow(Ic.bolt, stringResource(R.string.starts_title), sub = stringResource(R.string.starts_sub), value = starts.toString()) { vm.startComplete() }
+        }
         // Only with a measured size and trips it changes.
         val energy by vm.tripEnergy.collectAsStateWithLifecycle()
         val again = remember(trips, energy, status) { app.plumen.domain.TripRecalc.plan(trips, energy, vm.repo.nominalKwh) }
@@ -994,6 +1001,8 @@ private fun AdvancedPage(vm: MainViewModel, open: (SettingsPage) -> Unit) {
     recalc?.let { if (!it.plan.byLevel) RecalcSheet(it, vm) }
     val matched by vm.matched.collectAsStateWithLifecycle()
     matched?.let { ResultLine(true, if (it == 1) stringResource(R.string.match_done_one) else stringResource(R.string.match_done, it)) }
+    val completed by vm.completed.collectAsStateWithLifecycle()
+    completed?.let { ResultLine(true, if (it == 1) stringResource(R.string.starts_done_one) else stringResource(R.string.starts_done, it)) }
     androidx.compose.runtime.DisposableEffect(Unit) { onDispose { vm.leaveMatch(); vm.leaveRecalc() } }
     val match by vm.match.collectAsStateWithLifecycle()
     match?.let { MatchSheet(it, vm) }
