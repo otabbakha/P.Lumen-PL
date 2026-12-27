@@ -15,7 +15,8 @@ def home(): sh('input','keyevent','3'); time.sleep(2)
 def pin(): sh('input','text','1111'); time.sleep(1); sh('input','keyevent','66'); time.sleep(3)
 def after(n):
     time.sleep(4); show(n); pic(n)
-    w=sh('dumpsys','window'); print('   prompt:', 'BiometricPrompt' in w or 'ConfirmDeviceCredential' in w); pin(); show(n+' after pin'); pic(n+'_p')
+    p='Confirm command' in str(nodes()) or 'BiometricPrompt' in sh('dumpsys','window'); print('   prompt:',p)
+    if p: pin(); show(n+' after pin'); pic(n+'_p')
 def kill(how):
     home()
     if how=='closed': time.sleep(3); sh('am','kill','app.plumen'); time.sleep(2)
@@ -38,12 +39,12 @@ def shortcut(how,name):
     c=part(name)
     if not c: show('long press'); pic('longpress'); return
     sh('input','tap',*mid(c)); after(f'shortcut_{how}_{name[:5].strip()}')
-for how in ('closed','open'): shortcut(how,'Climate on')
+shortcut('closed','Climate on')
 shortcut('closed','Where is')
-sh('cmd','statusbar','add-tile','app.plumen/app.plumen.quick.ChargeTile')
+sh('cmd','statusbar','add-tile','app.plumen/app.plumen.quick.ClimateTile')
 for how in ('closed','open'):
     kill(how); sh('cmd','statusbar','expand-settings'); time.sleep(4); show('tiles'); pic('tiles_'+how)
-    sh('cmd','statusbar','click-tile','app.plumen/app.plumen.quick.ChargeTile'); after('tile_'+how); sh('cmd','statusbar','collapse')
+    time.sleep(1); sh('cmd','statusbar','click-tile','app.plumen/app.plumen.quick.ClimateTile'); after('tile_'+how); sh('cmd','statusbar','collapse')
 # Widget
 home(); sh('input','swipe','540','2000','540','600','200'); time.sleep(3); b=part('P.Lumen')
 if b:
@@ -53,7 +54,14 @@ if b:
         c=part('P.Lumen large') or part('P.Lumen small')
         if c:
             x,y=mid(c); sh('input','draganddrop',x,str(int(y)-150),'540','900','2500'); time.sleep(6); show('placed'); pic('placed')
+# Both locks: one confirmation has to be enough.
+def lock(m): home(); sh('am','force-stop','app.plumen'); sh("sed -i 's#lock_mode\">[A-Z]*<#lock_mode\">%s<#' "%m+f); print(sh('grep','lock_mode',f))
+lock('BOTH'); shortcut('closed','Climate on')
+lock('COMMANDS'); sh('am','start','-W','-n','app.plumen/.MainActivity'); time.sleep(5)
 for how in ('closed','open'):
     kill(how); n=show('home screen'); pic('whome_'+how)
-    b=part('Climate')
-    if b: sh('input','tap',*mid(b)); after('widget_'+how)
+    b=part('P.Lumen large')
+    if b:
+        # Dichte 420: Knopf 44 dp = 115 px, Rand 14 dp = 37 px
+        for dx in (95,235):
+            kill(how); print('tap',b[2]-dx,b[3]-95); sh('input','tap',str(b[2]-dx),str(b[3]-95)); after(f'widget_{how}_{dx}')
