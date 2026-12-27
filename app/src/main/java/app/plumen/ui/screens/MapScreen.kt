@@ -1026,6 +1026,9 @@ private fun StopSheet(pl: Planned, index: Int, onDismiss: () -> Unit, onPick: (C
         }
         Txt(tl("Nearby according to OpenStreetMap. There may be more.", "Laut OpenStreetMap in der Nähe. Es kann mehr geben."), size = 12, color = p.dim, modifier = Modifier.padding(top = 8.dp, start = 4.dp))
         Txt(stringResource(R.string.route_replan_note), size = 12, color = p.dim, modifier = Modifier.padding(top = 8.dp, start = 4.dp))
+        Spacer(Modifier.height(14.dp))
+        if (app.plumen.tmpPage == "stopundo") PButton(tl("Not done yet", "Doch nicht erledigt"), Modifier.fillMaxWidth(), icon = Ic.refresh) {}
+        else PButton(tl("Mark as done", "Als erledigt markieren"), Modifier.fillMaxWidth(), icon = Ic.check) {}
     }
 }
 
@@ -1306,7 +1309,7 @@ internal fun tmpNear(c: app.plumen.car.Charger) = tmpKinds.filterIndexed { i, _ 
     fun ch(n: String, op: String, at: Double, near: Int, kw: Double, detour: Double = 0.4) = Candidate(app.plumen.car.Charger(n, 0.0, 0.0, at / 10, near, kw, true, false, op, preferred = op != "Other"), at, detour)
     val road = app.plumen.route.Road(listOf(app.plumen.route.RoutePoint(0.0, 0.0, 0.0), app.plumen.route.RoutePoint(0.0, 5.0, 430.0)), 430.0, 255.0)
     val input = app.plumen.route.PlanInput(80.0, 15, 80, 46.0, 18.0, 0.5, setOf("EnBW", "Ionity"), homePrice = 0.3)
-    val list = listOf(ch("EnBW Musterstadt Ost", "EnBW", 150.0, 0b011011, 300.0), ch("Ionity Beispielrast", "Ionity", 154.0, 0b110111, 350.0, 1.2), ch("Ladepark Neuhausen", "Other", 148.0, 0, 150.0, 3.0), ch("EnBW Rosenau", "EnBW", 305.0, 0b001001, 300.0), ch("Ionity Lindental", "Ionity", 300.0, 0b001110, 350.0, 2.0))
+    val list = listOf(ch("EnBW Musterstadt Ost", "EnBW", 150.0, 0b001011, 300.0), ch("Ionity Beispielrast", "Ionity", 154.0, 0b011010, 350.0, 1.2), ch("Ladepark Neuhausen", "Other", 148.0, 0, 150.0, 3.0), ch("EnBW Rosenau", "EnBW", 305.0, 0b001010, 300.0), ch("Ionity Lindental", "Ionity", 300.0, 0b000110, 350.0, 2.0))
     val stops = listOf(
         app.plumen.route.Stop(list[0], 21.0, 80.0, 28, 27.0, 13.5, listOf(list[1], list[2])), app.plumen.route.Stop(list[3], 19.0, 72.0, 25, 24.4, 12.2, listOf(list[4])),
     )
@@ -1316,7 +1319,7 @@ internal fun tmpNear(c: app.plumen.car.Charger) = tmpKinds.filterIndexed { i, _ 
         when (page) {
             "plan1", "plan0", "nets" -> PlanSheet(vm, true, true, { it(true) }, Found("Musterhafen", "", 0.0, 5.0), recent = emptyList(), onRecent = {}, onDismiss = {}) {}
             "done1", "doneopen", "doneall" -> ResultPanel(pl, true, false, null, Modifier.align(Alignment.BottomCenter).padding(bottom = 40.dp), {}, {}) {}
-            "stop" -> StopSheet(pl, 0, {}) {}
+            "stop", "stopundo" -> StopSheet(pl, 0, {}) {}
             "near" -> Box(Modifier.align(Alignment.BottomEnd).padding(bottom = 60.dp)) { ChargerButton(list.map { it.charger } .sortedBy { it.distanceKm }, false, null, true, 480.dp, {}, {}, {}) }
         }
     }
