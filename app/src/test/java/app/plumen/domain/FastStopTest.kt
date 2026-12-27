@@ -72,7 +72,7 @@ class FastStopTest {
     }
 
     /** 100 km, a fast charger for [pause] minutes, 100 km, another one, and 10 km so far; a km takes a minute. */
-    private fun twoStops(pause: Int, second: Int, setting: Int = 45, from: Int = 0): LiveTrip {
+    private fun twoStops(pause: Int, second: Int, setting: Int = 45, from: Int = -1): LiveTrip {
         var prev: VehicleStatus? = null; var run: LiveTrip? = null
         fun see(at: Int, km: Int, soc: Int, road: Boolean = false, charging: Boolean = false) {
             val s = VehicleStatus(fetchedAt = at * 60L, odometerKm = km.toDouble(), energyNowKwh = soc * 0.45, soc = soc.toDouble(), ignition = if (road) "StartUp" else "Stop", moving = road, charging = charging, chargingMode = if (charging) "Quick" else null)
