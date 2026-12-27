@@ -86,6 +86,16 @@ internal data class Planned(
         return ConditionsLine(percent, more = if (stops) i.extra > 0 else i.extra < 0, ofUse = stops, i.reasons, i.tempC)
     }
 
+    /**
+     * How far along the route the last stop at a preferred network is, when after it there are only others (km).
+     * Null when all stops are of one kind, or when the preferred ones come back after another.
+     */
+    val ownNetworksKm: Double? get() {
+        val own = plan.stops.takeWhile { it.at.charger.preferred }
+        val rest = plan.stops.drop(own.size)
+        return own.lastOrNull()?.at?.alongKm?.takeIf { rest.isNotEmpty() && rest.none { it.at.charger.preferred } }
+    }
+
     /** Null while the stations are missing or when the destination is out of reach: never half a price. */
     val cost: RouteCost? get() {
         val home = input.homePrice ?: return null

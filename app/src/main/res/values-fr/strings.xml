@@ -730,7 +730,10 @@
     <string name="route_networks">Réseaux de recharge</string>
     <string name="route_first">Préférés</string>
     <string name="route_only">Uniquement ceux-ci</string>
-    <string name="route_first_sub">P.Lumen cherche d\'abord ces réseaux. Elle en utilise d\'autres quand le trajet serait sinon nettement plus long ou impossible.</string>
+    <string name="route_first_sub">P.Lumen utilise ces réseaux aussi loin que possible. Elle en utilise d\'autres quand le trajet serait sinon nettement plus long ou impossible.</string>
+    <string name="route_own_first">Vos réseaux pendant les premiers %1$s, puis d\'autres</string>
+    <string name="route_stop_more">Chargez un peu plus ici, cela vous évite un arrêt ailleurs.</string>
+    <string name="route_charge_more_sub" formatted="false">Au dernier arrêt de vos réseaux jusqu\'à 90 %, si cela évite un arrêt.</string>
     <string name="route_only_sub">P.Lumen prévoit des arrêts uniquement sur ces réseaux.</string>
     <string name="route_only_none">Choisissez au moins un réseau.</string>
     <string name="route_unreachable_only">Avec vos réseaux, vous parcourez environ %1$s sur %2$s. Ensuite, ils n\'ont plus de borne rapide à portée. Choisissez plus de réseaux ou autorisez-en d\'autres.</string>
