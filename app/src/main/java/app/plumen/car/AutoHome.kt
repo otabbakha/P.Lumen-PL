@@ -65,7 +65,7 @@ internal data class AutoHome(
             val trips = part { repo.db.trips().since(id, now - 366 * 86400L) }.orEmpty()
             val history = part { repo.tripEnergy.first().comparable(trips) }.orEmpty()
             suspend fun cost(ts: List<Trip>) = Stats.summary(ts, 1, repo.db.charges().all(id), Pricing.typical(st), st.fuelPrice).let { if (it.hasCost) it.cost else null }
-            val trip = part { Stats.merge(trips.filter { it.distanceKm > 0 }, st.mergePauseMinutes).firstOrNull()?.trips?.let { AutoTrip.of(it, history, cost(it)) } }
+            val trip = part { Stats.merge(trips.filter { it.distanceKm > 0 }, st.mergePauseMinutes, repo.db.charges().all(id)).firstOrNull()?.trips?.let { AutoTrip.of(it, history, cost(it)) } }
             val run = part { repo.liveTrip() }?.takeIf { it.running(now) }
             val fuel = s.powertrain == Powertrain.COMBUSTION
             AutoHome(
@@ -73,7 +73,7 @@ internal data class AutoHome(
                 charging = s.charging,
                 kw = if (s.charging) part { ChargeCalc.runningKw(repo.db.charges().running(id), s, now) } else null,
                 fullAt = s.reachAt(st.chargeLimit.takeIf { it > 0 } ?: 100), updatedAt = s.updatedAt ?: s.fetchedAt, trip = trip,
-                run = part { run?.trips(s, id, repo.capacityKwh.takeIf { repo.levelUse.value.on })?.let { AutoTrip.live(it, history, cost(it)) } },
+                run = part { run?.trips(s, id, repo.capacityKwh.takeIf { repo.levelUse.value.on })?.let { parts -> run.whole(parts, trips, st.mergePauseMinutes, repo.db.charges().all(id)) }?.let { AutoTrip.live(it, history, cost(it)) } },
                 onRoad = run != null && !s.charging,
                 route = part { RouteStore(app).load(id, now)?.let { AutoRoute.of(it.planned, s.latitude, s.longitude) } },
             )

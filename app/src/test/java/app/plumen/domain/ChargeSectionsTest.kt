@@ -90,6 +90,7 @@ class ChargeSectionsTest {
         val four = of(s(0 to 20, 5 to 30, 10 to 40, 16 to 50, 24 to 60, 26 to 61), kwh = 20.5, dc = true)
         val steps = ChargeSections.steps(four, 20.5)
         assertEquals(listOf(20 to 30, 30 to 40, 40 to 50, 50 to 61), steps.map { it.levelFrom.toInt() to it.levelTo.toInt() })
+        assertTrue(steps.zipWithNext().all { (a, b) -> a.to == b.from && a.from < a.to })
         assertEquals(60.0, steps[0].kw, 1e-9); assertTrue(steps[3].kw < steps[2].kw)
         assertTrue(ChargeSections.steps(of(s(0 to 20, 5 to 30, 10 to 40, 16 to 50), dc = true), 15.0).isEmpty())
         assertEquals(100, ChargeSections.top(72.0)); assertEquals(350, ChargeSections.top(320.0))

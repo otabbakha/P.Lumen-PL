@@ -267,7 +267,9 @@
     <string name="battery_size_field">Capacité utile (kWh). Laissez vide pour utiliser la valeur de la voiture.</string>
     <string name="battery_size_note">Valeur indiquée par le véhicule : %1$s</string>
     <string name="merge_trips">Regrouper les trajets</string>
-    <string name="merge_trips_note">Pause en minutes. Les trajets séparés par une pause plus courte sont affichés comme un seul.</string>
+    <string name="merge_trips_note">Les trajets séparés par une pause de cette durée au maximum sont affichés comme un seul. Un arrêt à une borne rapide ne coupe pas le trajet, jusqu\'à 2 heures.</string>
+    <string name="merge_trips_off">Chaque trajet est affiché séparément, même après une recharge.</string>
+    <string name="trip_fast_charging">Recharge rapide</string>
     <string name="notify_charging">Recharge</string>
     <string name="notify_charging_sub">Limite de charge atteinte, recharge arrêtée</string>
     <string name="notify_alerts">Alertes</string>
@@ -1064,6 +1066,7 @@
     <string name="charge_note_meter">La durée et la puissance moyenne ne comptent que le temps de charge. Les coûts viennent du compteur de la wallbox.</string>
     <string name="charge_note_level">Sans compteur, l\'énergie et le coût sont estimés à partir du niveau de batterie (≈).</string>
     <string name="charge_worked_out">P.Lumen a calculé cela avec le niveau de batterie.</string>
+    <string name="charge_worked_out_line">P.Lumen a calculé cela avec le niveau de batterie. Touchez la courbe pour voir les détails.</string>
     <string name="charging_time">Temps de recharge</string>
     <string name="charge_pause">Pause, environ %1$s</string>
     <string name="charge_sections">%1$d périodes de recharge · environ %2$s de pause</string>

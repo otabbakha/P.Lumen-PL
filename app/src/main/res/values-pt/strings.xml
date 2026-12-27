@@ -267,7 +267,9 @@
     <string name="battery_size_field">Capacidade útil (kWh). Deixa vazio para usar o valor do carro.</string>
     <string name="battery_size_note">O veículo indica: %1$s</string>
     <string name="merge_trips">Juntar viagens</string>
-    <string name="merge_trips_note">Pausa em minutos. As viagens com uma pausa mais curta são mostradas como uma só.</string>
+    <string name="merge_trips_note">As viagens com uma pausa até esta duração são mostradas como uma só. Uma paragem num carregador rápido não divide a viagem, até 2 horas.</string>
+    <string name="merge_trips_off">Cada viagem é mostrada em separado, mesmo depois de carregar.</string>
+    <string name="trip_fast_charging">Carregamento rápido</string>
     <string name="notify_charging">Carregamento</string>
     <string name="notify_charging_sub">Limite de carga atingido, carregamento interrompido</string>
     <string name="notify_alerts">Alertas</string>
@@ -1064,6 +1066,7 @@
     <string name="charge_note_meter">A duração e a potência média contam apenas o tempo de carregamento. Os custos vêm do contador da wallbox.</string>
     <string name="charge_note_level">Sem contador, a energia e o custo são estimados a partir do nível da bateria (≈).</string>
     <string name="charge_worked_out">A P.Lumen calculou isto a partir do nível da bateria.</string>
+    <string name="charge_worked_out_line">A P.Lumen calculou isto a partir do nível da bateria. Toca na linha para veres os detalhes.</string>
     <string name="charging_time">Tempo de carregamento</string>
     <string name="charge_pause">Pausa, cerca de %1$s</string>
     <string name="charge_sections">%1$d períodos de carregamento · cerca de %2$s de pausa</string>

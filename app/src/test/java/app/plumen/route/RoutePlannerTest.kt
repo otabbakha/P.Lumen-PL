@@ -200,6 +200,24 @@ class RoutePlannerTest {
         assertFalse(RoutePlanner.plan(road(320.0), cands, ionity.copy(maxChargeSoc = 100)).stops.any { it.more })
     }
 
+    @Test fun aShortPreferredStopComesBeforeMoreThanTheUsualLevel() {
+        // With 8 % at "Early" the car gets to "Later", and from there to the destination with 80 %.
+        val cands = listOf(liked("Early", 20.0), liked("End", 150.0), liked("Later", 180.0), cand("Other", 200.0), cand("Next", 250.0))
+        val p = RoutePlanner.plan(road(320.0), cands, ionity)
+        assertEquals(listOf("Early", "Later"), names(p))
+        assertTrue(p.stops.none { it.more || it.departSoc > 80.0 })
+    }
+
+    @Test fun afterMoreThanTheUsualLevelOnlyStationsThatCanBeChosen() {
+        // "Far" is slow, and from "End" only in reach with more than 80 %, which is for other networks.
+        val cands = listOf(liked("End", 150.0), cand("Next", 200.0), cand("O1", 316.0), cand("O2", 317.0), liked("Far", 315.0, 22.0))
+        val p = RoutePlanner.plan(road(470.0), cands, ionity)
+        assertTrue(p.stops[0].more); assertEquals(2, p.stops.size)
+        val others = p.stops[1].alternatives
+        assertTrue(others.isNotEmpty() && others.none { it.charger.name == "Far" })
+        others.forEach { o -> assertEquals(o, RoutePlanner.plan(road(470.0), cands, ionity, mapOf(0 to p.stops[0].at, 1 to o)).stops[1].at) }
+    }
+
     @Test fun afterAGapThePreferredNetworkComesBack() {
         // Between 130 and 330 km there is no preferred station.
         val cands = listOf(liked("A", 130.0), cand("Gap", 230.0), liked("B", 330.0), cand("End", 400.0))

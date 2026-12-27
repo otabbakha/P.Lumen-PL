@@ -32,8 +32,8 @@ object ChargeSections {
         val pauses get() = pauseSeconds(sections) + openPause
     }
 
-    /** One piece of the line for fast charging: the mean power between two levels. */
-    data class Step(val levelFrom: Double, val levelTo: Double, val kw: Double)
+    /** One piece of the line for fast charging: the mean power between two levels, and when that was. */
+    data class Step(val levelFrom: Double, val levelTo: Double, val kw: Double, val from: Long, val to: Long)
 
     /**
      * [samples] are the readings during the charge and [charging] what the car said at them, as far
@@ -108,7 +108,7 @@ object ChargeSections {
             for (q in s.points.drop(1)) if (q.second - cuts.last().second >= MIN_GAIN_DC) cuts += q
             // What is left over belongs to the last piece.
             if (cuts.size > 1) cuts[cuts.lastIndex] = s.points.last()
-            cuts.zipWithNext { a, b -> Step(a.second, b.second, (b.second - a.second) * perPercent * 3600 / (b.first - a.first).coerceAtLeast(1)) }
+            cuts.zipWithNext { a, b -> Step(a.second, b.second, (b.second - a.second) * perPercent * 3600 / (b.first - a.first).coerceAtLeast(1), a.first, b.first) }
         }.takeIf { it.size >= 4 && it.all { s -> s.kw <= 350 } }.orEmpty()
     }
 

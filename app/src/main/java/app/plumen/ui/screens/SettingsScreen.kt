@@ -100,6 +100,7 @@ import app.plumen.ui.SmsUi
 import app.plumen.ui.SectionLabel
 import app.plumen.ui.ToggleRow
 import app.plumen.ui.Txt
+import app.plumen.ui.ValueWheel
 import app.plumen.ui.BottomBarSpace
 import app.plumen.ui.AppLock
 import app.plumen.ui.Sheet
@@ -1036,8 +1037,7 @@ private fun AdvancedPage(vm: MainViewModel, open: (SettingsPage) -> Unit) {
             else usable?.let { SheetNote(stringResource(R.string.battery_usable_note, Fmt.kwh(it.kwh))) }
         }
         AdvSheet.MERGE -> Sheet(stringResource(R.string.merge_trips), { sheet = null }) {
-            Segmented(listOf(0 to stringResource(R.string.off), 5 to "5", 15 to "15", 30 to "30", 45 to "45"), s.mergePauseMinutes, fit = true) { v -> vm.update { it.copy(mergePauseMinutes = v) } }
-            SheetNote(stringResource(R.string.merge_trips_note))
+            MergeWheel(s.mergePauseMinutes) { v -> vm.update { it.copy(mergePauseMinutes = v) } }
         }
         null -> Unit
     }
@@ -1538,4 +1538,13 @@ private fun EvccCard(vm: MainViewModel, s: app.plumen.data.AppSettings) {
         Spacer(Modifier.height(10.dp))
         PButton(stringResource(R.string.evcc_test), Modifier.fillMaxWidth(), busy = testing) { test() }
     }
+}
+
+/** The pause up to which trips count as one: off, or 15 minutes to 2 hours. A value from before stays in it. */
+@Composable
+internal fun MergeWheel(minutes: Int, onChange: (Int) -> Unit) {
+    val values = remember { ((0..120 step 15) + minutes).distinct().sorted() }
+    var shown by remember { mutableStateOf(minutes) }
+    ValueWheel(values, minutes, { if (it == 0) stringResource(R.string.off) else stringResource(R.string.minutes_n, it) }, onShown = { shown = it }) { onChange(it) }
+    SheetNote(stringResource(if (shown == 0) R.string.merge_trips_off else R.string.merge_trips_note))
 }

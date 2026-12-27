@@ -86,7 +86,7 @@ fun StatsScreen(vm: MainViewModel, again: kotlinx.coroutines.flow.Flow<*>) {
     val status by vm.status.collectAsStateWithLifecycle()
     val settings by vm.settings.collectAsStateWithLifecycle()
     /** Trips as the Trips tab counts them. */
-    val groups = remember(trips, settings.mergePauseMinutes) { Stats.merge(trips, settings.mergePauseMinutes) }
+    val groups = remember(trips, charges, settings.mergePauseMinutes) { Stats.merge(trips, settings.mergePauseMinutes, charges) }
     var year by rememberSaveable { mutableIntStateOf(LocalDate.now(Stats.zone).year) }
     /** 1..12, or 0 = the whole year. */
     var month by rememberSaveable { mutableIntStateOf(LocalDate.now(Stats.zone).monthValue) }
@@ -254,7 +254,7 @@ fun StatsScreen(vm: MainViewModel, again: kotlinx.coroutines.flow.Flow<*>) {
         }
         if (large) Txt(better, size = 12, color = p.muted, modifier = Modifier.padding(start = 4.dp, bottom = 8.dp))
         // Old and new trips only side by side when their energy was worked out the same way.
-        val alike = remember(trips, groups, energy, settings.mergePauseMinutes) { if (energy.byLevel) Stats.merge(energy.comparable(trips), settings.mergePauseMinutes) else groups }
+        val alike = remember(trips, groups, energy, settings.mergePauseMinutes) { if (energy.byLevel) Stats.merge(energy.comparable(trips), settings.mergePauseMinutes, charges) else groups }
         Card { TemperatureChart(alike, combustion, today) }
         BottomBarSpace()
     }

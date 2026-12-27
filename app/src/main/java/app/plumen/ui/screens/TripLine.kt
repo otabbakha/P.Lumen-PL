@@ -15,6 +15,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -29,6 +31,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.Hyphens
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
@@ -43,9 +46,11 @@ import app.plumen.domain.MyPlaces
 import app.plumen.domain.Stats
 import app.plumen.domain.TripGroup
 import app.plumen.ui.Fmt
+import app.plumen.ui.Ic
 import app.plumen.ui.P
 import app.plumen.ui.Places
 import app.plumen.ui.Txt
+import app.plumen.ui.largeFont
 
 /** Names for [points]: saved places by their own name, the others looked up one after another (null until then). */
 @Composable
@@ -92,6 +97,7 @@ internal fun TripLine(g: TripGroup, places: List<MyPlace>, history: List<Trip>, 
                     },
                     number = (i + 1).takeIf { chain }, first = i == 0, last = last,
                     leg = if (chain && !last) legText(g.trips[i]) else null,
+                    fastSec = g.fastSec.getOrNull(i - 1),
                     line = if (chain && i == names.lastIndex - 1) p.active else p.muted.copy(alpha = 0.35f),
                 )
             }
@@ -112,7 +118,7 @@ internal fun TripLine(g: TripGroup, places: List<MyPlace>, history: List<Trip>, 
                     color = p.muted, fontSize = 12.sp, lineHeight = 17.sp, textAlign = TextAlign.End,
                 )
             }
-            if (chain) Txt(stopsText(g.count - 1), size = 12, color = p.muted, maxLines = 1)
+            if (chain) Txt(stopsText(g.count - 1), size = 12, color = p.muted, maxLines = 2, align = TextAlign.End)
             if (g.category != TripCategory.PRIVATE) Txt(categoryLabel(g.category), size = 12, color = p.muted, maxLines = 1)
         }
     }
@@ -124,10 +130,10 @@ private fun legText(t: Trip): String =
 
 /** A place on the way: time, dot or number, name; below it the line on to the next one, as long as the name needs. */
 @Composable
-private fun Station(time: String, name: String, number: Int?, first: Boolean, last: Boolean, leg: String?, line: Color) {
+private fun Station(time: String, name: String, number: Int?, first: Boolean, last: Boolean, leg: String?, fastSec: Long?, line: Color) {
     val p = P.c
     // In text units, so everything still lines up with a large system font.
-    val (row, mark, clock) = with(LocalDensity.current) { Triple(20.sp.toDp(), 16.sp.toDp(), (if (Fmt.time(0).length > 5) 60 else 40).sp.toDp()) }
+    val (row, mark, clock) = with(LocalDensity.current) { Triple(20.sp.toDp(), 16.sp.toDp(), 13.sp.toDp() * (if (Fmt.time(0).length > 5) 4.6f else 3.1f)) }
     Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
         Text(time, color = if (first) p.muted else p.dim, fontSize = 13.sp, lineHeight = 20.sp, maxLines = 1, modifier = Modifier.width(clock))
         Column(Modifier.width(mark).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -144,6 +150,16 @@ private fun Station(time: String, name: String, number: Int?, first: Boolean, la
         Spacer(Modifier.width(9.dp))
         Column(Modifier.weight(1f)) {
             Text(name, color = if (first) p.muted else p.text, fontSize = 14.sp, lineHeight = 20.sp)
+            if (fastSec != null) Row(Modifier.padding(top = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Ic.bolt, null, tint = p.green, modifier = Modifier.size(12.dp))
+                Spacer(Modifier.width(4.dp))
+                val label = stringResource(R.string.trip_fast_charging); val time = Fmt.duration(fastSec).replace(' ', '\u00a0')
+                // With a large font there is hardly room for the word: then it breaks at a syllable.
+                Text(
+                    "$label · $time", color = p.green, fontSize = 12.sp, lineHeight = 17.sp,
+                    style = if (largeFont) LocalTextStyle.current.copy(hyphens = Hyphens.Auto) else LocalTextStyle.current,
+                )
+            }
             if (leg != null) Text(leg, color = p.dim, fontSize = 12.sp, lineHeight = 17.sp, modifier = Modifier.padding(vertical = 3.dp))
             else if (!last) Spacer(Modifier.height(6.dp))
         }

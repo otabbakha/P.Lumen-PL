@@ -267,7 +267,9 @@
     <string name="battery_size_field">Nutzbare Kapazität (kWh). Leer lassen für den Wert des Autos.</string>
     <string name="battery_size_note">Fahrzeug meldet: %1$s</string>
     <string name="merge_trips">Fahrten zusammenfassen</string>
-    <string name="merge_trips_note">Pause in Minuten. Fahrten mit kürzerer Pause werden als eine Fahrt angezeigt.</string>
+    <string name="merge_trips_note">Fahrten mit einer Pause bis zu dieser Länge werden als eine angezeigt. Ein Stopp am Schnelllader teilt die Fahrt nicht, bis zu 2 Stunden.</string>
+    <string name="merge_trips_off">Jede Fahrt wird einzeln angezeigt, auch nach dem Laden.</string>
+    <string name="trip_fast_charging">Schnellladen</string>
     <string name="notify_charging">Laden</string>
     <string name="notify_charging_sub">Ladelimit erreicht, Laden gestoppt</string>
     <string name="notify_alerts">Meldungen</string>
@@ -1064,6 +1066,7 @@
     <string name="charge_note_meter">Dauer und Durchschnittsleistung zählen nur die Ladezeit. Die Kosten kommen vom Zähler der Wallbox.</string>
     <string name="charge_note_level">Ohne Zähler sind Energie und Kosten aus dem Akkustand geschätzt (≈).</string>
     <string name="charge_worked_out">P.Lumen hat das aus dem Akkustand berechnet.</string>
+    <string name="charge_worked_out_line">P.Lumen hat das aus dem Akkustand berechnet. Tippe auf die Linie für Einzelheiten.</string>
     <string name="charging_time">Ladezeit</string>
     <string name="charge_pause">Pause, etwa %1$s</string>
     <string name="charge_sections">%1$d Ladeabschnitte · etwa %2$s Pause</string>

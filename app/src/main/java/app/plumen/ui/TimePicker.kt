@@ -27,15 +27,22 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import app.plumen.R
@@ -68,21 +75,12 @@ fun TimeWheelDialog(
         ) {
             Txt(title, size = 20, weight = FontWeight.SemiBold)
             Spacer(Modifier.height(14.dp))
-            Box(
-                Modifier.fillMaxWidth().height(WheelH).clip(RoundedCornerShape(18.dp)).background(p.surface),
-                contentAlignment = Alignment.Center,
-            ) {
-                // Band behind the chosen row.
-                Box(Modifier.fillMaxWidth().padding(horizontal = 14.dp).height(ItemH).clip(RoundedCornerShape(12.dp)).background(p.card))
+            WheelBox {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
                     Wheel((0..23).toList(), h) { h = it }
                     Txt(":", size = 30, weight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 6.dp))
                     Wheel((0..55 step 5).toList(), m) { m = it }
                 }
-                // Soft fade at the top and bottom.
-                Box(Modifier.fillMaxWidth().height(WheelH).background(Brush.verticalGradient(
-                    0f to p.surface, 0.28f to Color.Transparent, 0.72f to Color.Transparent, 1f to p.surface,
-                )))
             }
             val d = sel
             if (d != null) {
@@ -124,8 +122,39 @@ fun repeatSummary(time: String, days: List<Boolean>, names: List<String>): Strin
     return stringResource(R.string.program_summary, time, when_)
 }
 
+/** The frame of the wheels: a band behind the chosen row, and a soft fade at the top and bottom. */
 @Composable
-private fun Wheel(values: List<Int>, value: Int, onChange: (Int) -> Unit) {
+private fun WheelBox(content: @Composable () -> Unit) {
+    val p = P.c
+    Box(
+        Modifier.fillMaxWidth().height(WheelH).clip(RoundedCornerShape(18.dp)).background(p.surface),
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(Modifier.fillMaxWidth().padding(horizontal = 14.dp).height(ItemH).clip(RoundedCornerShape(12.dp)).background(p.card))
+        content()
+        Box(Modifier.fillMaxWidth().height(WheelH).background(Brush.verticalGradient(
+            0f to p.surface, 0.28f to Color.Transparent, 0.72f to Color.Transparent, 1f to p.surface,
+        )))
+    }
+}
+
+/** At its first or last value the wheel stops: the sheet it lies in must not move along. */
+private object KeepScroll : NestedScrollConnection {
+    override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource) = available
+    override suspend fun onPostFling(consumed: Velocity, available: Velocity) = available
+}
+
+/** One wheel for a list of values, shown as [text]. [onShown] follows it while it turns; [onChange] comes once it stands still. */
+@Composable
+fun ValueWheel(values: List<Int>, value: Int, text: @Composable (Int) -> String, onShown: (Int) -> Unit = {}, onChange: (Int) -> Unit) = WheelBox {
+    Wheel(values, value, Modifier.fillMaxWidth().nestedScroll(KeepScroll), text, sizes = 24 to 18, onStill = onChange, onChange = onShown)
+}
+
+@Composable
+private fun Wheel(
+    values: List<Int>, value: Int, width: Modifier = Modifier.width(76.dp), text: @Composable (Int) -> String = { "%02d".format(it) },
+    sizes: Pair<Int, Int> = 30 to 22, onStill: ((Int) -> Unit)? = null, onChange: (Int) -> Unit,
+) {
     val p = P.c
     val start = values.indexOf(value).coerceAtLeast(0)
     val state = rememberLazyListState(initialFirstVisibleItemIndex = start)
@@ -138,9 +167,18 @@ private fun Wheel(values: List<Int>, value: Int, onChange: (Int) -> Unit) {
         }
     }
     LaunchedEffect(center) { onChange(values[center]) }
+    if (onStill != null) {
+        val still by rememberUpdatedState(onStill)
+        val known by rememberUpdatedState(value)
+        LaunchedEffect(state) {
+            snapshotFlow { state.isScrollInProgress }.collect { moving -> if (!moving && values[center] != known) still(values[center]) }
+        }
+        // Closed while it still turns: what is in the middle counts.
+        androidx.compose.runtime.DisposableEffect(state) { onDispose { if (values[center] != known) still(values[center]) } }
+    }
     val none = remember { MutableInteractionSource() }
     LazyColumn(
-        Modifier.width(76.dp).height(WheelH),
+        width.height(WheelH),
         state = state, flingBehavior = fling,
         contentPadding = PaddingValues(vertical = (WheelH - ItemH) / 2),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -151,7 +189,7 @@ private fun Wheel(values: List<Int>, value: Int, onChange: (Int) -> Unit) {
                 Modifier.height(ItemH).fillMaxWidth().clickable(none, null) { scope.launch { state.animateScrollToItem(i) } },
                 contentAlignment = Alignment.Center,
             ) {
-                Txt("%02d".format(v), size = if (on) 30 else 22, weight = if (on) FontWeight.SemiBold else FontWeight.Normal, color = if (on) p.text else p.dim)
+                Txt(text(v), size = if (on) sizes.first else sizes.second, weight = if (on) FontWeight.SemiBold else FontWeight.Normal, color = if (on) p.text else p.dim)
             }
         }
     }

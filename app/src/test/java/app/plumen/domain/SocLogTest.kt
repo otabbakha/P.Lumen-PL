@@ -118,6 +118,63 @@ class SocLogTest {
         assertFalse(gone.kwhEstimated)
     }
 
+    // A trip between two fast chargers: 100 km, on the road a reading every 5 km with 2 % less each time.
+    private val fast = odo(trip(km = 100.0, start = 10_000, end = 16_000), 500.0)
+    private fun road(kms: IntProgression = 5..95 step 5) = kms.map { SocPoint(10_000L + it * 60, 80.0 - it * 0.4, odo = 500.0 + it) }
+    private val parked = SocPoint(9_900, 80.0, odo = 500.0)
+    private val left = SocPoint(9_900, 78.0, charging = true, odo = 500.0)
+    private val plugged = SocPoint(16_200, 45.0, charging = true, odo = 600.0)
+
+    @Test fun chargingRightAfterArrivingKeepsTheTrip() {
+        val e = one(listOf(parked) + road() + plugged, fast)!!
+        assertEquals(0.4 * cap, e.kwh!!, 1e-9)
+        // The level at the charger is not the one on arrival, so there is none.
+        assertEquals(80.0, e.startSoc!!, 1e-9); assertNull(e.endSoc)
+    }
+
+    @Test fun fromOneFastChargerToTheNext() {
+        val e = one(listOf(left) + road() + plugged, fast)!!
+        assertEquals(0.4 * cap, e.kwh!!, 1e-9); assertNull(e.startSoc); assertNull(e.endSoc)
+        // Only a part of the way is seen: 76 % is enough, 74 % is not.
+        assertEquals(0.4 * cap, one(listOf(left) + road(5..81 step 38) + plugged, fast)!!.kwh!!, 1e-9)
+        assertNull(one(listOf(left) + road(5..79 step 37) + plugged, fast))
+        // Without a mileage nothing says which part it was.
+        assertNull(one(listOf(left) + road().map { it.copy(odo = null) } + plugged, fast))
+        assertNull(one(listOf(left, plugged), fast))
+        // Charged on the way.
+        assertNull(one(listOf(left) + road().map { if (it.odo == 550.0) it.copy(charging = true) else it } + plugged, fast))
+        // Hardly anything was used where the car was seen: the rest would only be guessed.
+        val short = odo(trip(km = 4.0, start = 10_000, end = 10_400), 500.0)
+        assertNull(one(listOf(parked, SocPoint(10_200, 78.4, odo = 503.6), plugged.copy(ts = 10_500, odo = 504.0)), short))
+    }
+
+    @Test fun onlyTheEdgesOfAChainMayCharge() {
+        val a = odo(trip(id = 1, km = 50.0, start = 10_000, end = 13_000), 500.0)
+        val b = odo(trip(id = 2, km = 50.0, start = 13_060, end = 16_000), 550.0)
+        val seen = listOf(left) + road(5..45 step 5) + road(55..95 step 5) + plugged
+        val est = SocLog.estimateAll(seen, listOf(a, b), cap)
+        assertEquals(0.4 * cap, est.getValue(1).kwh!! + est.getValue(2).kwh!!, 1e-9)
+        val between = (seen + SocPoint(12_800, 61.0, charging = true, odo = 550.0)).sortedBy { it.ts }
+        assertTrue(SocLog.estimateAll(between, listOf(a, b), cap).values.all { it.kwh == null })
+    }
+
+    @Test fun theChargeAfterItStaysTheSame() {
+        val log = listOf(parked) + road() + plugged
+        val filled = SocLog.apply(fast, one(log, fast))!!
+        assertTrue(filled.kwhEstimated)
+        val charge = app.plumen.db.Charge(vehicleId = "v", startTs = 16_200, socStart = 45.0, odometerKm = 600.0)
+        assertEquals(ChargeCalc.fit(charge, listOf(fast), log), ChargeCalc.fit(charge, listOf(filled), log))
+    }
+
+    @Test fun aTripIsOverOnceTheCarStandsStill() {
+        assertTrue(SocLog.over(listOf(plugged.copy(ts = 16_010)), fast))
+        assertTrue(SocLog.over(listOf(plugged.copy(charging = false)), fast))
+        assertFalse(SocLog.over(listOf(plugged.copy(ts = 16_010, charging = false)), fast))
+        // It drove on, or it does not say where it is.
+        assertFalse(SocLog.over(listOf(plugged.copy(odo = 603.0)), fast)); assertFalse(SocLog.over(listOf(plugged.copy(odo = null)), fast))
+        assertFalse(SocLog.over(listOf(left) + road(), fast))
+    }
+
     private fun odo(t: Trip, from: Double) = t.copy(startOdo = from, endOdo = from + t.distanceKm)
 
     @Test fun mileageProvesTheCarOnlySlept() {

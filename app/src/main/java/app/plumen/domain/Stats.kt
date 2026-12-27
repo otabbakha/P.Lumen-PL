@@ -12,7 +12,11 @@ import java.time.temporal.TemporalAdjusters
 import kotlin.math.exp
 
 /** Several trips with short pauses in between, shown as one. */
-data class TripGroup(val trips: List<Trip>) {
+data class TripGroup(
+    val trips: List<Trip>,
+    /** Seconds of fast charging in the pause after each trip but the last; null without, empty when nobody looked. */
+    val fastSec: List<Long?> = emptyList(),
+) {
     val first get() = trips.first()
     val startTs get() = trips.first().startTs
     val endTs get() = trips.last().endTs
@@ -46,6 +50,27 @@ data class TripGroup(val trips: List<Trip>) {
         val km = with.sumOf { it.distanceKm }
         return if (with.isEmpty() || km <= 0) null else with.sumOf(amount) / km * 100
     }
+}
+
+/** A stop at a fast charger on the way does not split a trip, also when it takes longer than the pause in Settings. */
+internal object FastStop {
+    /** The whole pause at most, in minutes ... */
+    const val MAX_MIN = 120
+    /** ... and what may pass after charging: whoever stays longer has arrived. */
+    private const val AFTER_MIN = 30
+
+    /** [pauseSec] between two drives, [afterSec] of them after charging; [pauseMin] from Settings, 0: never. */
+    fun goesOn(pauseSec: Long, afterSec: Long, pauseMin: Int): Boolean =
+        pauseMin > 0 && pauseSec <= MAX_MIN * 60L && afterSec <= maxOf(AFTER_MIN, pauseMin) * 60L
+
+    /** When charging ended, seen from a drive that begins at [drive]: the readings can be behind. */
+    fun end(c: Charge, drive: Long): Long = minOf(c.chargeEndTs ?: c.endTs ?: drive, drive)
+
+    /** Without an end only a charge that began in the pause after [parked], or just before, belongs to it: not one of long ago. */
+    fun belongs(c: Charge, parked: Long): Boolean = c.chargeEndTs != null || c.endTs != null || c.startTs >= parked - 600
+
+    /** How long it charged; null while that is not known. */
+    fun seconds(c: Charge): Long? = (c.chargeEndTs ?: c.endTs)?.let { it - (c.chargeStartTs ?: c.startTs) }?.takeIf { it >= 60 }
 }
 
 data class WeekGroup<T>(val year: Int, val week: Int, val from: LocalDate, val to: LocalDate, val items: List<T>)
@@ -91,15 +116,24 @@ object Stats {
     fun date(ts: Long): LocalDate = Instant.ofEpochSecond(ts).atZone(zone).toLocalDate()
 
     /** Merges consecutive trips separated by less than [pauseMin] minutes (newest first in, newest first out). */
-    fun merge(trips: List<Trip>, pauseMin: Int): List<TripGroup> {
+    fun merge(trips: List<Trip>, pauseMin: Int, charges: List<Charge> = emptyList()): List<TripGroup> {
         val asc = trips.sortedBy { it.startTs }
-        val out = mutableListOf<MutableList<Trip>>()
+        val fast = if (pauseMin > 0) charges.filter { it.kind == "charge" && it.dc == true }.sortedBy { it.startTs } else emptyList()
+        // Both are in order: charges from before a pause are not looked at again.
+        var next = 0
+        val out = mutableListOf<Pair<MutableList<Trip>, MutableList<Long?>>>()
         for (t in asc) {
-            val last = out.lastOrNull()?.last()
-            if (last != null && pauseMin > 0 && t.startTs - last.endTs in 0..(pauseMin * 60L) && t.category == last.category) out.last() += t
-            else out += mutableListOf(t)
+            val last = out.lastOrNull()?.first?.last()
+            val pause = if (last == null) -1 else t.startTs - last.endTs
+            if (last == null || pauseMin <= 0 || pause < 0 || t.category != last.category || pause > maxOf(FastStop.MAX_MIN, pauseMin) * 60L) { out += mutableListOf(t) to mutableListOf(); continue }
+            while (next < fast.size && FastStop.end(fast[next], t.startTs) <= last.endTs) next++
+            val stop = (next until fast.size).asSequence().map { fast[it] }.takeWhile { it.startTs < t.startTs }.filter { it.vehicleId == t.vehicleId && FastStop.end(it, t.startTs) > last.endTs && FastStop.belongs(it, last.endTs) }.toList()
+            if (pause <= pauseMin * 60L || stop.isNotEmpty() && FastStop.goesOn(pause, t.startTs - stop.maxOf { FastStop.end(it, t.startTs) }, pauseMin)) {
+                out.last().first += t
+                out.last().second += stop.mapNotNull { FastStop.seconds(it) }.takeIf { it.isNotEmpty() }?.sum()
+            } else out += mutableListOf(t) to mutableListOf()
         }
-        return out.map { TripGroup(it) }.reversed()
+        return out.map { (trips, fast) -> TripGroup(trips, fast) }.reversed()
     }
 
     fun <T> byWeek(items: List<T>, ts: (T) -> Long): List<WeekGroup<T>> =
