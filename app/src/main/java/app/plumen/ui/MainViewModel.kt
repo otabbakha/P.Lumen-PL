@@ -381,9 +381,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         return true
     }
 
-    /** A sign-in that came back from the browser. One that nobody started here is not used. */
+    /** A sign-in that came back from the browser. One that nobody started here, or too long ago, is not used. */
     fun signInCame(input: String) {
-        if (!repo.auth.answerExpected()) { AppLog.add(LogEvent.SIGN_IN_FAILED, "not started here"); return }
+        if (!repo.auth.answerExpected()) {
+            AppLog.add(LogEvent.SIGN_IN_FAILED, "not started here")
+            if (settings.value.setupDone) say(R.string.st_e_expired)
+            else if (_signIn.value.phase != SignInPhase.LOADING) _signIn.value = SignInUi(error = SignInError.EXPIRED)
+            return
+        }
         repo.auth.answerTaken()
         connect(input)
     }
