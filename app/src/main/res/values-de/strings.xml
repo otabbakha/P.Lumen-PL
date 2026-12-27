@@ -1483,8 +1483,4 @@
     <string name="svc_due">%1$s · fällig %2$s</string>
     <string name="svc_notif_title">Erinnerung aus deinem Serviceheft</string>
     <string name="svc_notif_text">%1$s: fällig %2$s</string>
-<string name="tmp_title">Was kostet das Laden hier?</string>
-<string name="tmp_text">Tippe auf deinen Preis pro kWh. Ohne Antwort gilt dein Standardpreis.</string>
-<string name="tmp_other">Anderer Preis</string>
-<string name="tmp_saved">Preis gespeichert: %1$s</string>
 </resources>
