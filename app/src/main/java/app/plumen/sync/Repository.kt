@@ -22,6 +22,7 @@ import app.plumen.db.AppDatabase
 import app.plumen.db.Charge
 import app.plumen.db.KeyValue
 import app.plumen.db.Trip
+import app.plumen.domain.CableTrust
 import app.plumen.domain.Capacity
 import app.plumen.domain.LevelUse
 import app.plumen.domain.CarLookup
@@ -580,7 +581,8 @@ class Repository(
             val raw = api.status(vehicleId)
             val s = settings.value
             val prev = _status.value
-            val new = StatusParser.parse(raw, now, s.kwhCorrection, s.batteryKwh.takeIf { it > 0 }, prev)
+            val read = StatusParser.parse(raw, now, s.kwhCorrection, s.batteryKwh.takeIf { it > 0 }, prev)
+            val new = read.copy(cableDoubt = learnCable(read, raw).doubt)
             val changed = keepRaw(RawKind.STATUS, vehicleId, raw, now)
             putKv("status:$vehicleId", AppJson.encodeToString(VehicleStatus.serializer(), new))
             suspend fun lastEnd() = db.trips().since(vehicleId, now - 7 * 86400).filter { it.source != app.plumen.domain.TripFile.SOURCE }.mapNotNull { it.endOdo }.maxOrNull()
@@ -601,12 +603,14 @@ class Repository(
             _lastError.value = null
             runCatching { recordSoc(new, raw, now) }
             runCatching { recordHealth(new) }
-            trackCharging(prev, new, now)
+            // Both with the same opinion about the cable: a doubt that begins or ends is no change of the cable.
+            val before = prev?.copy(cableDoubt = new.cableDoubt)
+            trackCharging(before, new, now)
             updateCapacity()
             runCatching { updateLevelUse() }
             if (prev?.inUse == true && !new.inUse) putKv("park_at:$vehicleId", now.toString())
             runCatching { rightsIfStale() }
-            Live.after(ctx, this, prev, new, now)
+            Live.after(ctx, this, before, new, now)
             if (force || now - (kv("maint_at:$vehicleId")?.toLongOrNull() ?: 0) > 6 * 3600) part(LogText.MAINTENANCE) { refreshMaintenance(now) }
             if (force || now - (kv("alerts_at:$vehicleId")?.toLongOrNull() ?: 0) > 600) { part(LogText.ALERTS) { refreshAlerts(now) }; loadAlertsUnread() }
             val parkAt = kv("park_at:$vehicleId")?.toLongOrNull() ?: 0
@@ -635,6 +639,31 @@ class Repository(
             AppLog.add(if ((e as? app.plumen.api.ApiException)?.code == 429) LogEvent.LIMITED else LogEvent.FETCH_FAILED, AppLog.reason(e))
             null
         }
+    }
+
+    /** Whether this car can be believed about its cable; null before the first reading. */
+    suspend fun cableTrust(): CableTrust? = kv(CableTrust.KEY + vehicleId)?.let { decode(CableTrust.serializer(), it) }
+
+    /** Goes on learning with the reading [s]. The first time with what the car said in the last days. */
+    private suspend fun learnCable(s: VehicleStatus, raw: JsonElement): CableTrust {
+        val old = cableTrust()
+        val home = if (settings.value.evccOn) home() else null
+        // At home, evcc may wait for the sun or a cheap hour with the cable in; without a place that is unknown.
+        fun waits(r: VehicleStatus) = CableTrust.mayWait(r, settings.value.chargeLimit) ||
+            settings.value.evccOn && MyPlaces.atHome(home, r.latitude, r.longitude) != false
+        val held = limitHold.value != null || (watch()?.lastStopTry ?: 0) > 0
+        val before = old ?: withContext(Dispatchers.IO) {
+            runCatching {
+                rawStore.read(RawKind.STATUS, vehicleId, s.fetchedAt).fold(CableTrust()) { t, a ->
+                    val j = a.json ?: return@fold t
+                    val r = StatusParser.parse(j, a.at, settings.value.kwhCorrection, null)
+                    t.next(r, StatusParser.cable(j), held || waits(r))
+                }
+            }.getOrDefault(CableTrust())
+        }
+        val next = before.next(s, StatusParser.cable(raw), held || waits(s))
+        if (next != old) putKv(CableTrust.KEY + vehicleId, AppJson.encodeToString(CableTrust.serializer(), next))
+        return next
     }
 
     /** The drive under way or the last one, see [LiveTrip]. */
@@ -1146,7 +1175,7 @@ class Repository(
     /** When the car reported [new]. Its fetch time only when it says nothing newer than before a change of the cable. */
     private fun carTime(prev: VehicleStatus?, new: VehicleStatus, now: Long): Long {
         val at = new.updatedAt?.takeIf { it <= now } ?: return now
-        val changed = prev != null && (prev.plugged || prev.charging) != (new.plugged || new.charging)
+        val changed = prev != null && prev.connected != new.connected
         return if (changed && at <= (prev?.updatedAt ?: 0L)) now else at
     }
 
@@ -1154,7 +1183,7 @@ class Repository(
         val at = carTime(prev, new, now)
         val dao = db.charges()
         val running = dao.running(vehicleId)
-        val connected = new.plugged || new.charging
+        val connected = new.connected
         if (!deduped) { dedupeCharges(); deduped = true }
         if (connected && running == null) {
             // Plugged in: all tries again, also when an older session is continued below.
@@ -1291,7 +1320,8 @@ class Repository(
         val step = ChargeGuard.next(ChargeGuard.Input(
             now = now, reportedAt = reported, soc = s.soc, limit = limit, charging = s.charging, dc = s.dcCharging,
             rate = ChargeGuard.rate(s, log), lastWake = w.lastWake, lastStop = w.lastStopTry, stopTries = w.stopTries,
-            released = w.released, wakeIdle = settings.value.autoWake, low12v = s.low12v,
+            released = w.released, wakeIdle = settings.value.autoWake && !(s.cableDoubt && cableTrust()?.session?.let { now - it.since >= ChargeGuard.HELD_WAKE_FOR } == true),
+            low12v = s.low12v,
         ))
         when (step.act) {
             ChargeGuard.Act.NONE -> if (step.gaveUp) logOnce(now, s, "no more wake-ups, car silent for a day") else if (step.spared) logOnce(now, s, "no wake-up, 12 V battery low")

@@ -1044,7 +1044,7 @@ private fun AdvancedPage(vm: MainViewModel, open: (SettingsPage) -> Unit) {
 }
 
 @Composable
-internal fun SheetNote(text: String) = Txt(text, size = 12, color = P.c.dim, modifier = Modifier.padding(start = 4.dp, top = 10.dp, end = 4.dp))
+internal fun SheetNote(text: String, color: androidx.compose.ui.graphics.Color = P.c.dim) = Txt(text, size = 12, color = color, modifier = Modifier.padding(start = 4.dp, top = 10.dp, end = 4.dp))
 
 // ---------------- notifications ----------------
 

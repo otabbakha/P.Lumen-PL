@@ -606,6 +606,7 @@ FR = {
 'report_send': 'Envoyer par e-mail',
 'report_failed': "Le rapport n'a pas pu être créé. Veuillez réessayer.",
 'report_mail_note': "Votre application de messagerie s'ouvre avec tout déjà rempli, il ne vous reste qu'à toucher Envoyer. Le développeur voit votre adresse e-mail et peut vous répondre.",
+'report_mail_missing': "Si le fichier manque dans l'e-mail, touchez «\xa0Télécharger le ZIP\xa0» ici et joignez-le vous-même.",
 'report_no_app': 'Aucune application de messagerie trouvée',
 'report_no_app_text': "Téléchargez le rapport au format ZIP et envoyez-le à cette adresse depuis n'importe quelle messagerie\xa0:",
 'report_copy': 'Copier le résumé',

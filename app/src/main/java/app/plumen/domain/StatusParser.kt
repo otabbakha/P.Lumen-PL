@@ -49,7 +49,7 @@ object StatusParser {
         val ignition = j.obj("ignition").str("type").orEmpty()
         val kinAt = isoToEpoch(kinetic.str("createdAt"))
         val updatedAt = isoToEpoch(el.str("updatedAt")) ?: isoToEpoch(j.str("updatedAt"))
-        val connected = ch.bool("plugged") == true || ch.str("status") == "InProgress"
+        val connected = ch.bool("plugged") == true && prev?.cableDoubt != true || ch.str("status") == "InProgress"
         val coords = j.obj("lastPosition").obj("geometry").arr("coordinates")
         fun coord(i: Int) = (coords?.getOrNull(i) as? JsonPrimitive)?.contentOrNull?.toDoubleOrNull()
         val odometer = j.obj("odometer").num("mileage")
@@ -139,6 +139,13 @@ object StatusParser {
         val m = if (latitude != null && longitude != null && prev.latitude != null && prev.longitude != null)
             MyPlaces.distanceM(prev.latitude, prev.longitude, latitude, longitude) else 0.0
         return km > 0.2 || m > 200
+    }
+
+    /** What the car said about its cable, exactly as reported. */
+    fun cable(j: JsonElement): CableTrust.Said {
+        val el = (j.arr("energies") ?: j.arr("energy")).firstWith("type", "Electric")
+        val ch = el.path("extension.electric.charging")
+        return CableTrust.Said(ch.bool("plugged"), ch.str("status"), isoToEpoch(el.str("updatedAt")))
     }
 
     /** The part of the answer about the drive battery. */

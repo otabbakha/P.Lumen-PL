@@ -610,6 +610,7 @@
     <string name="report_send">Send by e-mail</string>
     <string name="report_failed">The report couldn\'t be created. Please try again.</string>
     <string name="report_mail_note">Your mail app opens with everything filled in, you only tap Send there. The developer sees your e-mail address and can answer you.</string>
+    <string name="report_mail_missing">If the file is missing in the mail, tap \"Download ZIP\" here and attach it yourself.</string>
     <string name="report_no_app">No mail app found</string>
     <string name="report_no_app_text">Download the report as a ZIP and send it from any mail program to this address:</string>
     <string name="report_copy">Copy summary</string>

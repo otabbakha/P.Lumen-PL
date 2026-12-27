@@ -603,6 +603,7 @@ PT = {
 'report_send': 'Enviar por e-mail',
 'report_failed': 'Não foi possível criar o relatório. Tenta de novo.',
 'report_mail_note': 'A tua app de e-mail abre com tudo preenchido, só tens de tocar em Enviar. O programador vê o teu endereço de e-mail e pode responder-te.',
+'report_mail_missing': 'Se o ficheiro faltar no e-mail, toca aqui em «Transferir ZIP» e anexa-o manualmente.',
 'report_no_app': 'Nenhuma app de e-mail encontrada',
 'report_no_app_text': 'Transfere o relatório como ZIP e envia-o, a partir de qualquer programa de e-mail, para este endereço:',
 'report_copy': 'Copiar resumo',
