@@ -701,7 +701,7 @@ PT = {
 'route_consumption_default': 'Ainda não há viagens próprias suficientes, por isso é usado %1$s.',
 'route_plan': 'Planear percurso',
 'route_distance': 'Distância',
-'route_incl_charging': 'incl. carregamento',
+'route_incl_charging': 'com paragens',
 'route_drive_time': 'Tempo de condução',
 'route_on_arrival': 'À chegada',
 'route_stops': 'Paragens para carregar',

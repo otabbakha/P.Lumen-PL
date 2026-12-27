@@ -707,7 +707,7 @@
     <string name="route_consumption_default">Ainda não há viagens próprias suficientes, por isso é usado %1$s.</string>
     <string name="route_plan">Planear percurso</string>
     <string name="route_distance">Distância</string>
-    <string name="route_incl_charging">incl. carregamento</string>
+    <string name="route_incl_charging">com paragens</string>
     <string name="route_drive_time">Tempo de condução</string>
     <string name="route_on_arrival">À chegada</string>
     <string name="route_stops">Paragens para carregar</string>
