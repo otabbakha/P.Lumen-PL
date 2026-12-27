@@ -17,15 +17,12 @@ sh('settings','put','system','font_scale','1.5'); sh('cmd','uimode','night','yes
 sh('cmd','locale','set-app-locales','app.plumen','--user','0','--locales','de-DE')
 sh('am','force-stop','app.plumen'); sh('am','start','-W','-n','app.plumen/.MainActivity'); time.sleep(10)
 def down(n=1100): sh('input','swipe','540','1700','540',str(1700-n),'900'); time.sleep(1.5)
-part('Statistik'); time.sleep(5)
-for i in range(5): show(f's{i}'); pic(f'st{i}'); down()
-hit=False
-for i in range(8):
-    if any(t.startswith('Alle Ladungen') for t,_ in nodes()): hit=True; break
-    down(700)
-print('all charges',hit)
-if hit:
-    part('Alle Ladungen'); time.sleep(4); n=show('all'); pic('ac0')
-    c=[b for t,b in n if '%' in t and '→' in t or t.startswith('+')]; print('rows',c[:3])
-    if not c: down(600); n=show('all2'); pic('ac1'); c=[b for t,b in n if 'kWh' in t]
-    if c: b=c[-1]; sh('input','tap',str((b[0]+b[2])//2),str((b[1]+b[3])//2)); time.sleep(4); show('charge'); pic('ch0'); down(800); show('charge2'); pic('ch1')
+def at(b): sh('input','tap',str((b[0]+b[2])//2),str((b[1]+b[3])//2))
+time.sleep(4); part('Statistik'); time.sleep(4)
+part('Alle Ladungen'); time.sleep(4); n=show('all'); pic('ac0'); print(n)
+down(500); time.sleep(1); n=show('all2'); pic('ac1')
+c=[b for t,b in n if 'kWh' in t and b[1]>900]
+if c: at(c[-1]); time.sleep(4); show('charge'); pic('ch0'); down(700); show('charge2'); pic('ch1')
+sh('am','force-stop','app.plumen'); sh('am','start','-W','-n','app.plumen/.MainActivity'); time.sleep(10); part('Statistik'); time.sleep(4)
+down(500); m=[b for t,b in nodes() if t=='Mehr']; print(m); at(m[-1]); time.sleep(3)
+for i in range(4): down(900); show(f'm{i}'); pic(f'mo{i}')
