@@ -200,9 +200,10 @@ fun FitTxt(text: String, size: Int, color: Color = P.c.text, weight: FontWeight 
 fun Modifier.shrinkToFit(): Modifier = layout { line, room ->
     val wide = line.measure(androidx.compose.ui.unit.Constraints(maxWidth = if (room.hasBoundedWidth) (room.maxWidth / 0.6f).toInt() else androidx.compose.ui.unit.Constraints.Infinity))
     val k = if (room.hasBoundedWidth && wide.width > room.maxWidth) room.maxWidth / wide.width.toFloat() else 1f
-    layout((wide.width * k).toInt(), kotlin.math.ceil(wide.height * k).toInt()) {
+    // The line keeps its height, so tiles beside each other stay lined up.
+    layout((wide.width * k).toInt(), wide.height) {
         if (k == 1f) wide.place(0, 0)
-        else wide.placeWithLayer(0, 0) { scaleX = k; scaleY = k; transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0f) }
+        else wide.placeWithLayer(0, 0) { scaleX = k; scaleY = k; transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0.75f) }
     }
 }
 
