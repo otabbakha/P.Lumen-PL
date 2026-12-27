@@ -125,13 +125,6 @@ class TmpShotTest {
             tmpPins = pins
             page("en", 1f, "cable" + (if (pins) "1" else "0") + n, true, -1, ThemeMode.LIGHT, col) { Box(Modifier.size(360.dp, (360 * 0.6025f).dp)) { ChargeCable(g2, true, true, Modifier.fillMaxSize()) } }
         }
-        for (lang in listOf("en", "de")) for (mode in listOf(ThemeMode.LIGHT, ThemeMode.DARK)) for (card in listOf(true, false)) {
-            RuntimeEnvironment.setQualifiers("$lang-w390dp-h844dp-xhdpi"); java.util.Locale.setDefault(java.util.Locale(lang)); tmpCard = card
-            page(lang, 1f, "price" + (if (card) "card" else "saved") + (if (mode == ThemeMode.LIGHT) "hell" else "dunkel"), true, -1, mode) {
-                if (!card) androidx.compose.runtime.LaunchedEffect(Unit) { vm.say(R.string.tmp_saved, Fmt.price(0.39)) }
-                PLumenRoot(vm)
-            }
-        }
         File("build/reports/shots").mkdirs(); File("build/reports/shots/all.txt").writeText(all.joinToString("\n")); fail("pictures ready")
     }
 }

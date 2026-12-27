@@ -1,5 +1,6 @@
 package app.plumen.domain
 
+import app.plumen.db.Charge
 import app.plumen.db.Trip
 import kotlinx.serialization.Serializable
 
@@ -31,6 +32,8 @@ data class LiveTrip(
     val fast: Boolean = false,
     /** ... and the first reading after charging; null while it still charged at the latest one. */
     val fastEnd: Long? = null,
+    /** When it left at the earliest, by the way until the first reading on the road; [at] can be much older. */
+    val left: Long? = null,
 ) {
     @Serializable
     data class End(val at: Long, val odoKm: Double? = null, val kwh: Double? = null, val soc: Double? = null, val corrected: Boolean = false, val temp: Double? = null) {
@@ -59,7 +62,34 @@ data class LiveTrip(
             corrected != s.corrected -> null
             else -> kwh?.let { a -> s.kwh?.let { a - it } }?.takeIf { it > 0 }
         }
-        return Trip(vehicleId = vehicleId, startTs = at, endTs = s.at, distanceKm = km, kwh = used, kwhEstimated = used != null && sizeKwh != null, temp = s.temp)
+        return Trip(vehicleId = vehicleId, startTs = at, endTs = s.at, distanceKm = km, startOdo = odoKm, endOdo = s.odoKm, kwh = used, kwhEstimated = used != null && sizeKwh != null, temp = s.temp)
+    }
+
+    /**
+     * The whole drive with the part under way last: what the trip list already has comes from there, so that
+     * both show the same numbers. [parts] are those of [trips], [saved] the trips of the history. Also the
+     * trips that the list would merge with this drive belong to it, when P.Lumen did not see the stop itself.
+     */
+    fun whole(parts: List<Trip>, saved: List<Trip>, pauseMin: Int, charges: List<Charge>): List<Trip> {
+        val now = parts.last()
+        val from = now.startOdo ?: return parts
+        val known = saved.filter { it.vehicleId == now.vehicleId && it.distanceKm > 0 && it.startOdo != null && it.endOdo != null && it.endOdo <= from + SocLog.ODO_TOLERANCE_KM }.sortedBy { it.startTs }
+        val done = parts.dropLast(1).flatMap { p ->
+            val a = p.startOdo; val b = p.endOdo
+            if (a == null || b == null) return@flatMap listOf(p)
+            val same = known.filter { it.startOdo!! >= a - SocLog.ODO_TOLERANCE_KM && it.endOdo!! <= b + SocLog.ODO_TOLERANCE_KM }
+            // Only when the history has all of it.
+            if (same.isNotEmpty() && kotlin.math.abs(same.sumOf { it.distanceKm } - p.distanceKm) <= SocLog.ODO_TOLERANCE_KM) same else listOf(p)
+        }.distinct()
+        val first = done.firstOrNull() ?: now
+        val leftAt = (before.firstOrNull() ?: this).left
+        val earlier = known.filter { it.endOdo!! <= first.startOdo!! + SocLog.ODO_TOLERANCE_KM && it !in done }
+        // Something in between that the history does not have yet: the stop is not known.
+        if (leftAt == null || earlier.isEmpty() || first.startOdo!! - earlier.last().endOdo!! > SocLog.ODO_TOLERANCE_KM) return done + now
+        // From the list its own time counts; the one of a reading can be from long before.
+        val start = if (first in known) first else first.copy(startTs = maxOf(leftAt, earlier.last().endTs), category = earlier.last().category)
+        val group = Stats.merge(earlier + start, pauseMin, charges).first().trips
+        return group.dropLast(1) + done + now
     }
 
     companion object {
@@ -134,7 +164,7 @@ data class LiveTrip(
 
         /** Begins at [prev], the last reading while parked, with the mileage [from]. */
         private fun startAt(prev: VehicleStatus, from: Double, to: Double, new: VehicleStatus): LiveTrip {
-            val start = LiveTrip(prev.fetchedAt, from, prev.energyNowKwh, prev.soc, prev.kwhCorrected, new.fetchedAt, last = End(new))
+            val start = LiveTrip(prev.fetchedAt, from, prev.energyNowKwh, prev.soc, prev.kwhCorrected, new.fetchedAt, last = End(new), left = maxOf(prev.fetchedAt, new.fetchedAt - ((to - from) * 60).toLong()))
             val charged = prev.charging || (new.soc ?: 0.0) > (prev.soc ?: 100.0) || (new.energyNowKwh ?: 0.0) > (prev.energyNowKwh ?: Double.MAX_VALUE)
             // The energy of the last minutes at the charger is not in the reading before.
             return if (!charged) start
