@@ -327,7 +327,7 @@ fun VehicleScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.
                 add { RoundAction(Ic.fan, stringResource(if (on) R.string.action_climate_running else R.string.action_climate), selected = on, enabled = ready && net, busy = busy == Command.CLIMATE_ON || busy == Command.CLIMATE_OFF, blocked = busy != null, anim = app.plumen.ui.ActionAnim.SPIN) {
                     vm.send(if (on) Command.CLIMATE_OFF else Command.CLIMATE_ON)
                 } }
-                val charging = s?.charging == true
+                val charging = true
                 add { RoundAction(Ic.bolt, stringResource(if (charging) R.string.state_charging else R.string.action_charge), selected = charging, enabled = ready && net && (s?.plugged == true || charging), busy = busy == Command.CHARGE_START || busy == Command.CHARGE_STOP, blocked = busy != null, anim = app.plumen.ui.ActionAnim.BREATHE) {
                     vm.send(if (charging) Command.CHARGE_STOP else Command.CHARGE_START)
                 } }
