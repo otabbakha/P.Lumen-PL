@@ -92,14 +92,7 @@ internal fun ChargerButton(
         // Half outside the ring, so it is not part of what is clipped.
         over = { grown -> Bolt(Modifier.offset(3.dp, -(BUTTON - 19.dp)).size(22.dp).graphicsLayer { alpha = 1 - grown; scaleX = 1 - 0.4f * grown; scaleY = scaleX }) },
         button = { Count(list, failed) { onOpen(true) } },
-    ) {
-        app.plumen.ui.ChipFlow(Modifier.padding(bottom = 4.dp)) {
-            app.plumen.ui.Chip(TmpT.all, !TmpT.fast) {}
-            app.plumen.ui.Chip(TmpT.from, TmpT.fast) {}
-        }
-        if (list?.isEmpty() == true) Txt(TmpT.none, size = 14, color = p.muted, modifier = Modifier.padding(vertical = 12.dp))
-        else ChargerList(list, failed, picked, maxList, onRetry, onPick)
-    }
+    ) { ChargerList(list, failed, picked, maxList, onRetry, onPick) }
 }
 
 /**

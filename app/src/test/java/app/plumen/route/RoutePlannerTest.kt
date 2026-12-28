@@ -57,7 +57,7 @@ class RoutePlannerTest {
         assertEquals(20.0, p.arriveSoc, 0.01)
     }
 
-    private val ionity = input.copy(preferred = setOf("Ionity"))
+    private val ionity = input.copy(preferred = setOf("Ionity"), otherPrice = 0.79)
     private fun liked(name: String, along: Double, kw: Double = 150.0) = cand(name, along, kw, "Ionity")
     private fun names(p: TripPlan) = p.stops.map { it.at.charger.name }
 
@@ -91,22 +91,73 @@ class RoutePlannerTest {
         assertEquals(listOf("Near", "Between", "Far"), names(RoutePlanner.plan(road(380.0), cands, ionity)))
     }
 
-    @Test fun preferredStopMayTakeAQuarterOfAnHourLonger() {
+    @Test fun preferredStopMayTakeLonger() {
+        // 138 minutes on the road: a fifth of it is 27.
         fun first(min: Double) = names(RoutePlanner.plan(road(230.0), listOf(liked("Near", 75.0).copy(roadMin = min), cand("Late", 150.0).copy(roadMin = 0.0)), ionity))
-        assertEquals(listOf("Near"), first(14.0))
-        assertEquals(listOf("Late"), first(18.0))
+        assertEquals(listOf("Near"), first(20.0))
+        assertEquals(listOf("Late"), first(40.0))
     }
 
-    @Test fun slowStationsOfThePreferredNetworkAreNotPreferred() {
-        for (kw in listOf(50.0, null)) {
-            val slow = liked("Own", 150.0).let { it.copy(charger = it.charger.copy(maxKw = kw)) }
-            val p = RoutePlanner.plan(road(230.0), listOf(slow, cand("Other", 100.0)), ionity)
-            assertEquals(listOf("Other"), names(p))
-            // It can still be chosen, and is taken when there is nothing else.
-            assertEquals(listOf(slow), p.stops.single().alternatives)
-            assertEquals(listOf("Own"), names(RoutePlanner.plan(road(230.0), listOf(slow, cand("Other", 100.0)), ionity, mapOf(0 to slow))))
-            assertEquals(listOf("Own"), names(RoutePlanner.plan(road(230.0), listOf(slow), ionity)))
-        }
+    private fun slow(name: String, along: Double, kw: Double?) = liked(name, along).let { it.copy(charger = it.charger.copy(maxKw = kw)) }
+
+    @Test fun slowStationsOfThePreferredNetworkOnlyForAShortStop() {
+        // 13 % at 50 kW, or at a station of unknown power, rather than another network.
+        for (kw in listOf(50.0, null)) assertEquals(listOf("Own"), names(RoutePlanner.plan(road(195.0), listOf(slow("Own", 100.0, kw), cand("Other", 100.0)), ionity)))
+        // Not an hour and a half at 22 kW.
+        val own = slow("Own", 150.0, 22.0)
+        val p = RoutePlanner.plan(road(300.0), listOf(own, cand("Other", 150.0)), ionity)
+        assertEquals(listOf("Other"), names(p))
+        // It can still be chosen, and is taken when there is nothing else.
+        assertEquals(listOf(own), p.stops.single().alternatives)
+        assertEquals(listOf("Own"), names(RoutePlanner.plan(road(300.0), listOf(own, cand("Other", 150.0)), ionity, mapOf(0 to own))))
+        assertEquals(listOf("Own"), names(RoutePlanner.plan(road(300.0), listOf(own), ionity)))
+    }
+
+    @Test fun aFastStationOfThePreferredNetworkIsWorthTheWay() {
+        val cands = listOf(slow("Slow", 140.0, 50.0).copy(roadMin = 0.0), liked("Fast", 140.0, 300.0).copy(roadMin = 10.0), cand("Other", 140.0).copy(roadMin = 0.0))
+        assertEquals(listOf("Fast"), names(RoutePlanner.plan(road(300.0), cands, ionity)))
+    }
+
+    @Test fun ninetyPercentCloseAGapMoreThanOnce() {
+        // 175 km between the preferred stations, 162 km with 80 %; others everywhere.
+        val cands = listOf(150.0, 325.0, 500.0).map { liked("L${it.toInt()}", it) } + (30..640 step 20).map { cand("O$it", it.toDouble()) }
+        val p = RoutePlanner.plan(road(650.0), cands, ionity)
+        assertEquals(listOf("L150", "L325", "L500"), names(p))
+        assertEquals(listOf(true, true, false), p.stops.map { it.more })
+        assertTrue(p.stops.all { it.departSoc <= 90.0 })
+    }
+
+    @Test fun oneStopAtAnotherNetworkWhereThereIsNoWayWithout() {
+        // 250 km without a preferred station: one other stop, no more than it takes to the next preferred one.
+        val cands = listOf(liked("A", 140.0), liked("B", 390.0)) + (20..530 step 10).map { cand("O$it", it.toDouble()) }
+        val p = RoutePlanner.plan(road(540.0), cands, ionity)
+        assertEquals(1, foreign(p).size)
+        assertEquals("A", names(p).first()); assertEquals("B", names(p).last())
+        // Hardly more than the reserve is left there.
+        assertTrue(p.stops.last().arriveSoc in 15.0..20.01)
+    }
+
+    @Test fun fiveMinutesAreNotWorthTenEuros() {
+        val dear = NetworkPrice("Dear", "Dear", 0.89); val fair = NetworkPrice("Fair", "Fair", 0.55)
+        // No preferred station on the way: the price decides between the others.
+        val cands = listOf(cand("Dear", 150.0, op = "Dear").copy(roadMin = 0.0), cand("Fair", 150.0, op = "Fair").copy(roadMin = 5.0))
+        fun plan(prices: List<NetworkPrice>) = RoutePlanner.plan(road(300.0), cands + liked("Far away", 295.0), ionity.copy(prices = prices))
+        assertEquals(listOf("Dear"), names(plan(emptyList())))
+        val p = plan(listOf(dear, fair))
+        assertEquals(listOf("Fair"), names(p))
+        assertEquals(p.stops.single().kwh * 0.55, p.stops.single().cost, 1e-9)
+        // A cheap price does not take the place of a preferred network.
+        assertEquals(listOf("Own"), names(RoutePlanner.plan(road(300.0), cands + liked("Own", 150.0).copy(roadMin = 0.0), ionity.copy(prices = listOf(fair)))))
+    }
+
+    @Test fun whatAKwhCosts() {
+        val i = ionity.copy(prices = listOf(NetworkPrice("IONITY GmbH", "IONITY GmbH", 0.39), NetworkPrice("Fair", "Fair", 0.55)))
+        assertEquals(0.39, i.price(liked("Ionity", 0.0).charger), 0.0)
+        assertEquals(0.55, i.price(cand("Fair \u00b7 Park", 0.0, op = "Fair").charger), 0.0)
+        assertEquals(0.79, i.price(cand("Other", 0.0).charger), 0.0)
+        assertEquals(0.5, ionity.price(liked("Ionity", 0.0).charger), 0.0)
+        // Without a preferred network the same everywhere, as before.
+        assertEquals(0.5, i.copy(preferred = emptySet()).price(cand("Fair", 0.0, op = "Fair").charger), 0.0)
     }
 
     @Test fun noStopForAFewPercent() {
@@ -175,12 +226,11 @@ class RoutePlannerTest {
         assertFalse(RoutePlanner.plan(road(320.0), cands, ionity.copy(maxChargeSoc = 100)).stops.any { it.more })
     }
 
-    @Test fun aShortPreferredStopComesBeforeMoreThanTheUsualLevel() {
-        // With 8 % at "Early" the car gets to "Later", and from there to the destination with 80 %.
+    @Test fun oneStopWithALittleMoreIsBetterThanTwo() {
         val cands = listOf(liked("Early", 20.0), liked("End", 150.0), liked("Later", 180.0), cand("Other", 200.0), cand("Next", 250.0))
         val p = RoutePlanner.plan(road(320.0), cands, ionity)
-        assertEquals(listOf("Early", "Later"), names(p))
-        assertTrue(p.stops.none { it.more || it.departSoc > 80.0 })
+        assertEquals(listOf("End"), names(p))
+        assertTrue(p.stops.single().more)
     }
 
     @Test fun afterMoreThanTheUsualLevelOnlyStationsThatCanBeChosen() {
@@ -194,11 +244,11 @@ class RoutePlannerTest {
     }
 
     @Test fun aSlowStopChosenByHandLeavesTheUsualLimitForTheRest() {
-        // After the slow stop the preferred station is 40 minutes out of the way, the other one next to the road.
+        // After the slow stop the preferred station may be far out of the way, the other one next to the road.
         val slow = cand("Slow", 100.0, 22.0)
         fun rest(min: Double) = names(RoutePlanner.plan(road(330.0), listOf(slow, cand("Other", 230.0).copy(roadMin = 0.0), liked("Own", 230.0).copy(roadMin = min)), ionity, mapOf(0 to slow)))
         assertEquals(listOf("Slow", "Own"), rest(10.0))
-        assertEquals(listOf("Slow", "Other"), rest(40.0))
+        assertEquals(listOf("Slow", "Other"), rest(70.0))
     }
 
     @Test fun afterAGapThePreferredNetworkComesBack() {

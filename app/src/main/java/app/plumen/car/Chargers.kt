@@ -237,11 +237,9 @@ class Chargers(private val http: OkHttpClient, private val files: ChargerFiles) 
          */
         fun places(list: List<Charger>, side: (Charger) -> Int = { 0 }): List<Charger> {
             class Place(val first: Charger, val name: List<String>, val side: Lazy<Int>) { val all = mutableListOf(first) }
-            // Only the operator: a name may be different at every charger.
-            fun operator(c: Charger) = words(c.name.substringBefore(" \u00B7 "))
             val found = mutableListOf<Place>()
             for (c in list.sortedWith(compareByDescending<Charger> { it.maxKw ?: 0.0 }.thenByDescending { it.points ?: 0 })) {
-                val name = operator(c)
+                val name = operator(c.name)
                 val at = lazy { side(c) }
                 val place = if (name.isEmpty()) null else found.firstOrNull { p ->
                     kotlin.math.abs(p.first.lat - c.lat) < 0.002 && p.name.isNotEmpty() && sameStart(p.name, name) &&
@@ -257,6 +255,15 @@ class Chargers(private val http: OkHttpClient, private val files: ChargerFiles) 
                     ccs = p.all.any { it.ccs }, type2 = p.all.any { it.type2 }, preferred = p.all.any { it.preferred },
                 )
             }
+        }
+
+        /** Only the operator: the rest of a name may be different at every charger. */
+        private fun operator(name: String) = words(name.substringBefore(" \u00B7 "))
+
+        /** Whether two stations, given by their names, are of the same operator; false when nobody has entered one. */
+        fun sameOperator(a: String, b: String): Boolean {
+            val x = operator(a); val y = operator(b)
+            return x.isNotEmpty() && y.isNotEmpty() && sameStart(x, y)
         }
 
         /** "EnBW" and "EnBW Energie Baden-W\u00FCrttemberg AG" are the same operator. */

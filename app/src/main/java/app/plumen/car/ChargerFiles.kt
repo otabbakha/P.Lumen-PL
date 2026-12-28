@@ -97,6 +97,15 @@ class ChargerFiles(
         found
     }
 
+    /** The fast stations within [radiusKm] of one of [points] in the countries on the phone; loads nothing. */
+    internal suspend fun onPhone(points: List<Pair<Double, Double>>, radiusKm: Double): List<Charger> = withContext(Dispatchers.IO) {
+        if (points.isEmpty()) return@withContext emptyList()
+        val list = index ?: runCatching { decode(File(dir, INDEX).readBytes()) }.getOrNull() ?: return@withContext emptyList()
+        countries(list, points, radiusKm).filter { file(it).exists() }.flatMap { cc ->
+            runCatching { read(file(cc).readBytes(), points, radiusKm, fast = true) }.getOrDefault(emptyList())
+        }
+    }
+
     private fun withNear(cc: String, found: List<Charger>): List<Charger> {
         val f = nearFiles(cc).maxByOrNull { it.name } ?: return found
         if (found.isEmpty()) return found

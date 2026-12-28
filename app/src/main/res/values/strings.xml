@@ -764,10 +764,10 @@
     <string name="route_note">Availability and prices of the charging stations are not live. Preferred networks are chosen first. No turn-by-turn navigation in P.Lumen.</string>
     <string name="route_networks_change">Adjust</string>
     <string name="route_networks_none">None selected</string>
-    <string name="route_first_sub">P.Lumen uses these networks as far as possible. It uses others when the trip would otherwise take much longer or not be possible.</string>
+    <string name="route_first_sub">P.Lumen uses these networks as far as possible. It uses others only where the trip is not possible without them or would take much longer.</string>
     <string name="route_own_first">Your networks for the first %1$s, then others</string>
     <string name="route_stop_more">Charge a bit more here, it saves you a stop elsewhere.</string>
-    <string name="route_charge_more_sub" formatted="false">At the last stop of your networks up to 90 %, if that saves a stop.</string>
+    <string name="route_charge_more_sub" formatted="false">At stops of your networks up to 90 %, if that saves a stop.</string>
     <string name="route_show_all">Show all stops</string>
     <string name="route_show_next">Show only the next one</string>
     <string name="route_done">Done</string>

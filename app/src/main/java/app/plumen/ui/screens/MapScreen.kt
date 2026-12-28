@@ -238,14 +238,17 @@ fun MapScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.flow
         }
     }
 
-    /** Plans the route to [d] at once (chips, dropped pin); on failure the planner opens with it and the error. */
+    /**
+     * The route to [d] (saved places, dropped pin): an electric car first asks for the levels, in the planner with
+     * the destination already in it. Others go at once; on failure the planner opens with it and the error.
+     */
     fun quickPlan(id: String, d: Found) {
         if (quickBusy != null) return
-        if (lat == null || lon == null) { quickDest = d; quickFailed = null; planOpen = true; return }
+        if (electric || lat == null || lon == null) { quickDest = d; quickFailed = null; planOpen = true; return }
         withConditions { on ->
             quickBusy = id
             scope.launch {
-                val result = planTrip(lat, lon, d, planInput(vm, settings, s, 15, 80, own), electric, vm.useAt(on, own))
+                val result = planTrip(lat, lon, d, planInput(vm, settings, s, settings.routeMinArrive, settings.routeMaxCharge, own), electric, vm.useAt(on, own))
                 quickBusy = null
                 result.onSuccess(::show).onFailure {
                     quickDest = d
@@ -816,8 +819,8 @@ private fun PlanSheet(
     val s = status
     var query by rememberSaveable { mutableStateOf(initial?.name ?: initialQuery ?: "") }
     var dest by remember { mutableStateOf(initial) }
-    var minArrive by rememberSaveable { mutableStateOf(15) }
-    var maxCharge by rememberSaveable { mutableStateOf(80) }
+    var minArrive by rememberSaveable { mutableStateOf(settings.routeMinArrive.coerceIn(ARRIVE.first(), ARRIVE.last())) }
+    var maxCharge by rememberSaveable { mutableStateOf(settings.routeMaxCharge.coerceIn(CHARGE.first(), CHARGE.last())) }
     var busy by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(initialFailed) }
     val now = System.currentTimeMillis() / 1000
@@ -844,9 +847,9 @@ private fun PlanSheet(
             Spacer(Modifier.height(14.dp))
             NetworkRow(settings.preferredNetworks) { networks = true }
             Spacer(Modifier.height(14.dp))
-            StepSlider(stringResource(R.string.route_arrive_min), minArrive, remember { (5..40 step 5).toList() }, { "$it %" }) { minArrive = it }
+            StepSlider(stringResource(R.string.route_arrive_min), minArrive, ARRIVE, { "$it %" }) { minArrive = it }
             Spacer(Modifier.height(6.dp))
-            StepSlider(stringResource(R.string.route_charge_max), maxCharge, remember { (50..100 step 5).toList() }, { "$it %" }) { maxCharge = it }
+            StepSlider(stringResource(R.string.route_charge_max), maxCharge, CHARGE, { "$it %" }) { maxCharge = it }
             if (settings.preferredNetworks.isNotEmpty() && maxCharge < app.plumen.route.RoutePlanner.MORE_SOC)
                 Txt(stringResource(R.string.route_charge_more_sub), size = 12, color = p.dim, modifier = Modifier.padding(start = 4.dp, end = 4.dp))
             Row(Modifier.padding(top = 6.dp, start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -870,6 +873,8 @@ private fun PlanSheet(
         PButton(stringResource(R.string.route_plan), Modifier.fillMaxWidth(), icon = Ic.route, enabled = dest != null && from != null && !busy, busy = busy) {
             val d = dest ?: return@PButton
             val (la, lo) = from ?: return@PButton
+            // The next route starts with the same levels.
+            if (electric) vm.update { it.copy(routeMinArrive = minArrive, routeMaxCharge = maxCharge) }
             withConditions { on ->
                 busy = true; failed = null
                 scope.launch {
@@ -918,11 +923,18 @@ internal fun NetworkSheet(chosen: Set<String>, onChosen: (Set<String>) -> Unit, 
     Txt(stringResource(R.string.route_first_sub), size = 12, color = P.c.dim, modifier = Modifier.padding(top = 10.dp, start = 4.dp, end = 4.dp))
 }
 
-private fun planInput(vm: MainViewModel, settings: app.plumen.data.AppSettings, s: app.plumen.domain.VehicleStatus?, minArrive: Int, maxCharge: Int, own: Stats.OwnUse?) = PlanInput(
+/** The levels to choose from (%): on arrival, and when charging. */
+private val ARRIVE = (5..40 step 5).toList()
+private val CHARGE = (50..100 step 5).toList()
+
+private suspend fun planInput(vm: MainViewModel, settings: app.plumen.data.AppSettings, s: app.plumen.domain.VehicleStatus?, minArrive: Int, maxCharge: Int, own: Stats.OwnUse?) = PlanInput(
     startSoc = s?.soc ?: 50.0, minArriveSoc = minArrive, maxChargeSoc = maxCharge,
     capacityKwh = own?.packKwh ?: vm.repo.capacityKwh ?: 50.0, consumption = own?.per100 ?: DEFAULT_CONSUMPTION,
     dcPrice = settings.dcPrice, preferred = settings.preferredNetworks, homePrice = app.plumen.domain.Pricing.typical(settings),
     startOdo = s?.odometerKm?.takeIf { s.soc != null },
+    // Only needed when some networks are preferred.
+    prices = if (settings.preferredNetworks.isEmpty()) emptyList() else vm.repo.networkPrices(),
+    otherPrice = app.plumen.route.NetworkPrices.foreign(settings.dcPrice, settings.currency),
 )
 
 /** Name shown for a saved place: Home and Work from the app texts, own places as typed. */
@@ -1063,7 +1075,7 @@ private fun StopSheet(pl: Planned, index: Int, onDismiss: () -> Unit, done: Bool
                             Txt(
                                 listOfNotNull(
                                     c.charger.maxKw?.let { Fmt.n(it) + " kW" } ?: stringResource(R.string.route_kw_unknown),
-                                    if ((TmpT.page == "food" || TmpT.page == "sheet") && !selected) TmpT.times[st.alternatives.indexOf(c)] else if (detourMin < 1) stringResource(R.string.route_on_route) else stringResource(R.string.route_detour, detourMin),
+                                    if (detourMin < 1) stringResource(R.string.route_on_route) else stringResource(R.string.route_detour, detourMin),
                                     if (c.charger.preferred) stringResource(R.string.route_preferred) else null,
                                 ).joinToString(" · "),
                                 size = 12, color = p.muted, maxLines = 1,
@@ -1078,7 +1090,6 @@ private fun StopSheet(pl: Planned, index: Int, onDismiss: () -> Unit, done: Bool
         if ((listOf(st.at) + st.alternatives).any { it.charger.near != 0 }) Txt(stringResource(R.string.near_note), size = 12, color = p.dim, modifier = Modifier.padding(top = 8.dp, start = 4.dp))
         Txt(stringResource(R.string.route_replan_note), size = 12, color = p.dim, modifier = Modifier.padding(top = 8.dp, start = 4.dp))
         Spacer(Modifier.height(14.dp))
-        if (TmpT.page == "sheet") { PButton(TmpT.open, Modifier.fillMaxWidth(), icon = Ic.link) {}; Spacer(Modifier.height(8.dp)) }
         PButton(stringResource(R.string.route_done_mark), Modifier.fillMaxWidth(), icon = Ic.check) { onDone(true) }
     }
 }
@@ -1270,72 +1281,4 @@ private fun openNav(ctx: Context, lat: Double, lon: Double, name: String, pkg: S
     val intent = Intent(Intent.ACTION_VIEW, uri)
     val chosen = pkg.isNotEmpty() && runCatching { ctx.startActivity(Intent(intent).setPackage(pkg)) }.isSuccess
     if (!chosen) runCatching { ctx.startActivity(intent) }
-}
-
-internal object TmpT {
-    var page = ""
-    private val de get() = java.util.Locale.getDefault().language == "de"
-    val fast get() = page != "list"
-    val all get() = if (de) "Alle" else "All"
-    val from get() = if (de) "Ab 100 kW" else "100 kW+"
-    val none get() = if (de) "Keine ab 100 kW in der N\u00e4he" else "None with 100 kW or more nearby"
-    val open get() = if (de) "EnBW-App \u00f6ffnen" else "Open the EnBW app"
-    val times get() = if (de) listOf("+5 min", "Gleiche Zeit", "+7 min") else listOf("+5 min", "Same time", "+7 min")
-    val eat get() = if (de) "Essen beim Laden?" else "Eat while charging?"
-    val text get() = if (de) "An einer anderen Ladestation gibt es Essen in der N\u00e4he. 5 min l\u00e4nger." else "Another station has food nearby. 5 min longer."
-    val change get() = if (de) "Stopp \u00e4ndern" else "Change stop"
-    val undo get() = if (de) "R\u00fcckg\u00e4ngig" else "Undo"
-    val changed get() = if (de) "Umgeplant: Essen in der N\u00e4he, 5 min l\u00e4nger." else "Changed: food nearby, 5 min longer."
-}
-
-@Composable internal fun TmpEat() {
-    val p = P.c
-    if (TmpT.page == "undo") Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Txt(TmpT.changed, size = 13, color = p.muted, modifier = Modifier.weight(1f)); Spacer(Modifier.width(10.dp))
-        PButton(TmpT.undo, compact = true) {}
-    }
-    if (TmpT.page != "route") return
-    val shape = RoundedCornerShape(14.dp)
-    Column(Modifier.padding(bottom = 10.dp).fillMaxWidth().clip(shape).background(p.surface).border(1.dp, p.border, shape).padding(12.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Txt(TmpT.eat, size = 15, weight = FontWeight.SemiBold, modifier = Modifier.weight(1f)); app.plumen.ui.CloseButton {}
-        }
-        Spacer(Modifier.height(4.dp)); Txt(TmpT.text, size = 13, color = p.muted); Spacer(Modifier.height(10.dp))
-        PButton(TmpT.change, Modifier.fillMaxWidth(), compact = true) {}
-    }
-}
-
-@Composable internal fun TmpStops(page: String) {
-    TmpT.page = page
-    val ctx = LocalContext.current
-    val food = 1 shl app.plumen.car.Nearby.FOOD.ordinal; val wc = 1 shl app.plumen.car.Nearby.TOILETS.ordinal; val cafe = 1 shl app.plumen.car.Nearby.CAFE.ordinal
-    fun ch(name: String, km: Double, kw: Double, near: Int = 0, dist: Double = 0.0) = Candidate(app.plumen.car.Charger(name, 50.0 + km / 1000, 10.0, dist, 8, kw, true, false, name, preferred = name == "EnBW", near = near), km, 0.4, 0.0)
-    val changed = page == "undo"
-    val second = ch("EnBW", if (changed) 268.0 else 285.0, 300.0, if (changed) food or wc else 0)
-    val all = listOf(ch("EnBW", 135.0, 300.0, wc or cafe), second, ch("Ladepark Beispielstadt", 270.0, 300.0, food or wc), ch("EnBW", 262.0, 150.0, food or cafe or wc), ch("Autohof Musterdorf", 255.0, 150.0, food), ch("EnBW", 420.0, 400.0, wc))
-    val road = app.plumen.route.Road(listOf(app.plumen.route.RoutePoint(50.0, 10.0, 0.0), app.plumen.route.RoutePoint(50.52, 10.0, 520.0)), 520.0, if (changed) 293.0 else 289.0)
-    val input = PlanInput(85.0, 15, 80, 46.0, 18.5, 0.51, setOf("EnBW"), homePrice = 0.30)
-    val pl = remember(page) {
-        val start = Planned.start(road, input, Found("Musterstadt", "", 50.52, 10.0), true)
-        val base = start.withStations(all); val c = mapOf(0 to all[0], 1 to second, 2 to all[5])
-        val plan = app.plumen.route.RoutePlanner.plan(road, all, input, c)
-        val few = plan.copy(stops = plan.stops.mapIndexed { i, s -> if (i == 1) s.copy(alternatives = all.subList(2, 5)) else s })
-        base.copy(plan = few, chosen = c)
-    }
-    Box(Modifier.fillMaxSize().background(Color(app.plumen.ui.mapGround(P.c.dark))).padding(top = 40.dp, bottom = 30.dp, start = 12.dp, end = 12.dp), contentAlignment = Alignment.BottomEnd) {
-        when {
-            page.startsWith("list") -> {
-                val near = listOf(ch("Stadtwerke Musterstadt", 0.0, 22.0, 0, 0.4), ch("EnBW", 0.0, 50.0, cafe, 0.9), ch("Ladepark Beispielstadt", 0.0, 300.0, food or wc, 1.8), ch("Parkhaus Mitte", 0.0, 11.0, 0, 2.1), ch("EnBW", 0.0, 300.0, food, 2.6), ch("Autohof Musterdorf", 0.0, 150.0, food or wc or cafe, 6.3)).map { it.charger }
-                ChargerButton(when (page) { "list" -> near; "list100" -> near.filter { (it.maxKw ?: 0.0) >= 100 }; else -> emptyList() }, false, null, true, 460.dp, {}, {}) {}
-            }
-            page == "notif" -> LaunchedEffect(Unit) {
-                val o = android.app.PendingIntent.getActivity(ctx, 1, android.content.Intent(ctx, app.plumen.MainActivity::class.java), android.app.PendingIntent.FLAG_IMMUTABLE)
-                val b = androidx.core.app.NotificationCompat.Builder(ctx, app.plumen.sync.Notifier.CH_CHARGING).setSmallIcon(R.drawable.ic_notification).setContentTitle(TmpT.eat).setContentText(TmpT.text)
-                    .setStyle(androidx.core.app.NotificationCompat.BigTextStyle().bigText(TmpT.text)).setContentIntent(o).addAction(0, TmpT.change, o)
-                @Suppress("MissingPermission") androidx.core.app.NotificationManagerCompat.from(ctx).notify(77, b.build())
-            }
-            else -> ResultPanel(pl, true, false, "Musternavi", Modifier.fillMaxWidth(), {}, {}, play = false) {}
-        }
-    }
-    if (page == "sheet" || page == "sheetno" || page == "food") StopSheet(pl, 1, {}, false, pl.arrivals(StopsDone(pl.at), null)[1], {}) {}
 }
