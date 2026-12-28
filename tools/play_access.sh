@@ -11,7 +11,7 @@ CONDITION="assertion.repository_id == '$REPO_ID' && assertion.ref == 'refs/heads
 PROJECT=$(gcloud projects list --filter="projectId:plumen-play-* AND lifecycleState:ACTIVE" --format="value(projectId)" --limit=1)
 if [ -z "$PROJECT" ]; then
   PROJECT="plumen-play-$(od -An -N4 -tx1 /dev/urandom | tr -d ' \n')"
-  gcloud projects create "$PROJECT" --name="P.Lumen Play"
+  gcloud projects create "$PROJECT" --name="P-Lumen Play"
 fi
 NUMBER=$(gcloud projects describe "$PROJECT" --format="value(projectNumber)")
 ACCOUNT="play-upload@$PROJECT.iam.gserviceaccount.com"
