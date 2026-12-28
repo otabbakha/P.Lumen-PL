@@ -48,7 +48,7 @@ class TmpShotTest {
             if (curve) g.drawBitmap(curvePic(c, dark), null, RectF(576f, 92f, 776f, 312f), Paint(Paint.FILTER_BITMAP_FLAG))
             else g.drawBitmap(CarPicture(c).get(PictureOf(dark, if (charging) 54.0 else 62.0, 80, charging, route)).copy(Bitmap.Config.ARGB_8888, true).also { b -> speed?.let { v -> Paint(Paint.ANTI_ALIAS_FLAG).run { textSize = 86f; color = if (dark) 0xFFB5BAC1.toInt() else 0xFF5C626B.toInt(); val w = measureText(v); all += "RES|$name|speed ${w.toInt()} of 720"; android.graphics.Canvas(b).drawText(v, (720 - w) / 2, if (high) 125f else 755f, this) } } }, null, RectF(576f, 92f, 776f, 312f), Paint(Paint.FILTER_BITMAP_FLAG))
             // The place of the two buttons.
-            val q = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = if (dark) 0xFF55585E.toInt() else 0xFFCFD3D8.toInt() }; g.drawRoundRect(24f, 323f, 394f, 387f, 32f, 32f, q); q.color = 0xFFF0C04A.toInt(); g.drawRoundRect(406f, 323f, 776f, 387f, 32f, 32f, q)
+            val q = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = if (dark) 0xFF55585E.toInt() else 0xFFCFD3D8.toInt() }; g.drawRoundRect(24f, 323f, 394f, 387f, 32f, 32f, q); q.color = if (dark) 0xFFF0C04A.toInt() else 0xFF3D8FE0.toInt(); g.drawRoundRect(406f, 323f, 776f, 387f, 32f, 32f, q)
             val word = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 24f; typeface = Typeface.create("sans-serif-medium", 0); textAlign = Paint.Align.CENTER; color = if (dark) -1 else 0xFF16181C.toInt() }
             g.drawText(c.getString(R.string.aa_route_planner), 209f, 363f, word); word.color = 0xFF16181C.toInt(); g.drawText(c.getString(R.string.aa_nearest), 591f, 363f, word)
             shot(name, bm)
@@ -76,8 +76,8 @@ class TmpShotTest {
                     rows(c, dark, "${name}_${lang}_$m", listOf(c.getString(R.string.aa_range) to x[0], c.getString(R.string.aa_trip) to x[1]), "Ø ≈ 96 km/h", high = true, route = route)
                 }
                 val gauge = Part(R.drawable.ic_a_gauge, Fmt.km(210.0), g)
-                page("rest_stopp", listOf(gauge, Part(R.drawable.ic_q_bolt, "≈ $rest · 38 %", g)), r)
-                page("rest_ziel", listOf(gauge, Part(R.drawable.ic_a_flag, "≈ " + Fmt.km(126.0) + " · 21 %", g)), r.copy(target = 2, done = setOf(0, 1), drivenKm = 305.0))
+                page("rest_stopp", listOf(gauge, Part(R.drawable.ic_q_bolt, "≈ $rest · 40 %", g)), r)
+                page("rest_ziel", listOf(gauge, Part(R.drawable.ic_a_flag, "≈ " + Fmt.km(126.0) + " · 25 %", g)), r.copy(target = 2, done = setOf(0, 1), drivenKm = 305.0))
                 page("ohne_route", listOf(gauge), null)
                 val x = CarText.lines(c, listOf(listOf(listOf(Part(R.drawable.ic_a_plug, "≈ 74 kW", g)), listOf(Part(R.drawable.ic_a_clock, c.getString(R.string.aa_at, "80 %", "23:02"), g))), listOf(listOf(Part(road, if (de) "154,2 km" else "154.2 km"), Part(cost, if (de) "≈ 13,90 €" else "≈ 13.90 €")))))
                 for (k in listOf(true, false)) rows(c, dark, (if (k) "laden_kurve" else "laden_heute") + "_${lang}_$m", listOf(c.getString(R.string.state_charging) to x[0], c.getString(R.string.aa_last_trip) to x[1]), curve = k, charging = true)
@@ -97,11 +97,11 @@ class TmpShotTest {
         fun x(s: Double) = (l + (r - l) * s / 100).toFloat()
         fun y(k: Double) = (base - (base - top) * k / 100).toFloat()
         q.color = grid; q.strokeWidth = 5f; for (k in listOf(0.0, 50.0, 100.0)) c.drawLine(l, y(k), r, y(k), q)
-        val pts = listOf(12.0 to 62.0, 16.0 to 94.0, 22.0 to 97.0, 30.0 to 95.0, 38.0 to 88.0, 46.0 to 80.0, 54.0 to 74.0)
-        val path = Path(); pts.forEachIndexed { i, (s, k) -> if (i == 0) path.moveTo(x(s), y(k)) else { val (a, d) = pts[i - 1]; val m = (x(a) + x(s)) / 2; path.cubicTo(m, y(d), m, y(k), x(s), y(k)) } }
+        val pts = listOf(12.0 to 62.0, 14.0 to 84.0, 16.0 to 94.0, 20.0 to 97.0, 25.0 to 97.0, 30.0 to 95.0, 35.0 to 91.5, 40.0 to 87.0, 45.0 to 82.0, 50.0 to 77.5, 54.0 to 74.0)
+        val path = Path(); pts.forEachIndexed { i, (s, k) -> if (i == 0) path.moveTo(x(s), y(k)) else { val (a, d) = pts[i - 1]; path.lineTo(x(s), y(k)) } }
         val area = Path(path).apply { lineTo(x(54.0), base); lineTo(x(12.0), base); close() }
         q.color = green; q.alpha = 70; c.drawPath(area, q); q.alpha = 255
-        q.style = Paint.Style.STROKE; q.strokeWidth = 16f; q.strokeCap = Paint.Cap.ROUND; c.drawPath(path, q); q.style = Paint.Style.FILL
+        q.style = Paint.Style.STROKE; q.strokeWidth = 16f; q.strokeCap = Paint.Cap.ROUND; q.strokeJoin = Paint.Join.ROUND; c.drawPath(path, q); q.style = Paint.Style.FILL
         c.drawCircle(x(54.0), y(74.0), 22f, q)
         q.color = accent; c.drawRoundRect(x(80.0) - 7, top - 10, x(80.0) + 7, base + 10, 7f, 7f, q)
         q.color = if (dark) 0xFFB5BAC1.toInt() else 0xFF5C626B.toInt(); q.typeface = Typeface.DEFAULT; q.textSize = 62f

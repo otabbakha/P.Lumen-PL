@@ -6,7 +6,7 @@ sh('pm','grant','app.plumen','android.permission.POST_NOTIFICATIONS')
 def go(page,lang,night,scale='1.0'): sh('setprop','debug.plumen.page',page); start(lang,night,scale); time.sleep(3)
 def key(lang,night,scale): return f"{lang}_{'dunkel' if night else 'hell'}"+('' if scale=='1.0' else '_150')
 D,H=True,False
-JOB={'c':[('upd_card','pt',D,'1.5'),('upd_card','fr',H,'1.5'),('upd_note','pt',D,'1.5')],'d':[]}[PART]
+JOB={'c':[('upd_card','pt',D,'1.5'),('upd_card','fr',H,'1.5'),('upd_card','de',D,'1.5')],'d':[]}[PART]
 if PART=='b':
     for lang in('en','de'):
         for night in(D,H):
@@ -47,7 +47,8 @@ for j in JOB:
         sh('cmd','statusbar','collapse'); continue
     if page.startswith('tips'): time.sleep(5)
     pic(page+'_'+key(lang,night,scale)); show('RES '+page)
-    if page=='upd_card' and scale!='1.0': sh('input','swipe','500','1500','500','900','500'); time.sleep(1)
+    if page=='upd_card' and scale!='1.0': sh('input','swipe','500','1500','500','700','600'); time.sleep(1.5)
+    if page=='upd_card' and lang=='pt': sh('input','swipe','500','1500','500','1100','600'); time.sleep(1.5)
     if page in('inv_card','upd_card') or page=='inv_sheet' and scale!='1.0' or page=='tips_few':
         sh('input','swipe','500','1700','500','900','500'); time.sleep(2); pic(page+'_'+key(lang,night,scale)+'_unten')
 if PART=='b':
