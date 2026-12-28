@@ -1063,7 +1063,7 @@ private fun StopSheet(pl: Planned, index: Int, onDismiss: () -> Unit, done: Bool
                             Txt(
                                 listOfNotNull(
                                     c.charger.maxKw?.let { Fmt.n(it) + " kW" } ?: stringResource(R.string.route_kw_unknown),
-                                    if (TmpT.page == "food" && !selected) TmpT.times[st.alternatives.indexOf(c)] else if (detourMin < 1) stringResource(R.string.route_on_route) else stringResource(R.string.route_detour, detourMin),
+                                    if ((TmpT.page == "food" || TmpT.page == "sheet") && !selected) TmpT.times[st.alternatives.indexOf(c)] else if (detourMin < 1) stringResource(R.string.route_on_route) else stringResource(R.string.route_detour, detourMin),
                                     if (c.charger.preferred) stringResource(R.string.route_preferred) else null,
                                 ).joinToString(" · "),
                                 size = 12, color = p.muted, maxLines = 1,
@@ -1277,15 +1277,15 @@ internal object TmpT {
     private val de get() = java.util.Locale.getDefault().language == "de"
     val fast get() = page != "list"
     val all get() = if (de) "Alle" else "All"
-    val from get() = if (de) "Ab 100 kW" else "From 100 kW"
-    val none get() = if (de) "Keine ab 100 kW in der N\u00e4he" else "None from 100 kW nearby"
-    val open get() = if (de) "In der EnBW-App \u00f6ffnen" else "Open in the EnBW app"
-    val times get() = if (de) listOf("+4 min", "Gleich schnell", "+7 min") else listOf("+4 min", "Same time", "+7 min")
+    val from get() = if (de) "Ab 100 kW" else "100 kW+"
+    val none get() = if (de) "Keine ab 100 kW in der N\u00e4he" else "None with 100 kW or more nearby"
+    val open get() = if (de) "EnBW-App \u00f6ffnen" else "Open the EnBW app"
+    val times get() = if (de) listOf("+5 min", "Gleiche Zeit", "+7 min") else listOf("+5 min", "Same time", "+7 min")
     val eat get() = if (de) "Essen beim Laden?" else "Eat while charging?"
-    val text get() = if (de) "An einer anderen S\u00e4ule gibt es Essen in der N\u00e4he. 4 min l\u00e4nger." else "Another station has food nearby. 4 min longer."
-    val change get() = if (de) "Umplanen" else "Change stop"
+    val text get() = if (de) "An einer anderen Ladestation gibt es Essen in der N\u00e4he. 5 min l\u00e4nger." else "Another station has food nearby. 5 min longer."
+    val change get() = if (de) "Stopp \u00e4ndern" else "Change stop"
     val undo get() = if (de) "R\u00fcckg\u00e4ngig" else "Undo"
-    val changed get() = if (de) "Umgeplant: Essen in der N\u00e4he, 4 min l\u00e4nger." else "Changed: food nearby, 4 min longer."
+    val changed get() = if (de) "Umgeplant: Essen in der N\u00e4he, 5 min l\u00e4nger." else "Changed: food nearby, 5 min longer."
 }
 
 @Composable internal fun TmpEat() {
@@ -1301,7 +1301,7 @@ internal object TmpT {
             Txt(TmpT.eat, size = 15, weight = FontWeight.SemiBold, modifier = Modifier.weight(1f)); app.plumen.ui.CloseButton {}
         }
         Spacer(Modifier.height(4.dp)); Txt(TmpT.text, size = 13, color = p.muted); Spacer(Modifier.height(10.dp))
-        PButton(TmpT.change, Modifier.fillMaxWidth(), compact = true, main = true) {}
+        PButton(TmpT.change, Modifier.fillMaxWidth(), compact = true) {}
     }
 }
 

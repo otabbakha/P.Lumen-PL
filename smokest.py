@@ -17,7 +17,7 @@ def start(lang,night,scale='1.0'):
     sh('am','force-stop','app.plumen'); sh('am','start','-W','-n','app.plumen/.MainActivity'); time.sleep(7)
 def find(part,n): return [b for t,b in n if part in t]
 def tapb(b): sh('input','tap',str((b[0]+b[2])//2),str((b[1]+b[3])//2)); time.sleep(3)
-JOB={'a':[('page','st_list','en',True,'1.0'),('page','st_list100','en',True,'1.0'),('page','st_listnone','en',True,'1.0'),('page','st_sheet','en',True,'1.0'),('page','st_sheetno','en',True,'1.0'),('page','st_route','en',True,'1.0'),('page','st_undo','en',True,'1.0'),('page','st_food','en',True,'1.0'),('page','st_notif','en',True,'1.0'),('page','st_list','en',False,'1.5'),('page','st_listnone','en',False,'1.5'),('page','st_sheetno','en',False,'1.5'),('page','st_undo','en',False,'1.5'),('page','st_notif','en',False,'1.5'),('page','st_list100','de',True,'1.0'),('page','st_route','de',True,'1.0')],'b':[('page','st_list','en',False,'1.0'),('page','st_list100','en',False,'1.0'),('page','st_listnone','en',False,'1.0'),('page','st_sheet','en',False,'1.0'),('page','st_sheetno','en',False,'1.0'),('page','st_route','en',False,'1.0'),('page','st_undo','en',False,'1.0'),('page','st_food','en',False,'1.0'),('page','st_notif','en',False,'1.0'),('page','st_list100','en',True,'1.5'),('page','st_sheet','en',True,'1.5'),('page','st_route','en',True,'1.5'),('page','st_food','en',True,'1.5')]}[PART]
+JOB={'a':[('page','st_'+x,'de',True,'1.0') for x in('list100','sheet','route','undo','notif')]}[PART]
 sh('pm','grant','app.plumen','android.permission.POST_NOTIFICATIONS')
 W={'de':('Fahrten','Standort','Einstellungen','Erweitert','Dezember','Karte'),'en':('Trips','Location','Settings','Advanced','December','Map'),'fr':('Trajets','','','','cembre','')}
 for kind,page,lang,night,scale in JOB:
