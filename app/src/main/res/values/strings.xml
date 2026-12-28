@@ -298,6 +298,11 @@
     <string name="update_available">Update available</string>
     <string name="version">Version</string>
     <string name="version_n">Version %1$s</string>
+    <string name="news_title">What\'s new in P.Lumen</string>
+    <string name="news_row">What\'s new</string>
+    <string name="news_new">New</string>
+    <string name="news_better">Better</string>
+    <string name="news_fixed">Fixed</string>
     <string name="channel">Channel</string>
     <string name="stable">Stable</string>
     <string name="beta">Beta</string>

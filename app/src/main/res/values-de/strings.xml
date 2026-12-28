@@ -297,6 +297,11 @@
     <string name="update_available">Update verfügbar</string>
     <string name="version">Version</string>
     <string name="version_n">Version %1$s</string>
+    <string name="news_title">Neu in P.Lumen</string>
+    <string name="news_row">Neuerungen</string>
+    <string name="news_new">Neu</string>
+    <string name="news_better">Besser</string>
+    <string name="news_fixed">Behoben</string>
     <string name="channel">Kanal</string>
     <string name="stable">Stabil</string>
     <string name="beta">Beta</string>

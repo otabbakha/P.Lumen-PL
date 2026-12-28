@@ -1460,6 +1460,9 @@ private fun UpdatesPage(vm: MainViewModel) {
 private fun HelpPage(vm: MainViewModel, open: (SettingsPage) -> Unit) {
     val p = P.c
     var legal by remember { mutableStateOf(false) }
+    var whatsNew by remember { mutableStateOf(false) }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val news = remember { NewsStore(context) }
     var setup by remember { mutableStateOf(false) }
     var report by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     // The report lists the car's contract services (which remote functions it has); read them once here.
@@ -1494,11 +1497,16 @@ private fun HelpPage(vm: MainViewModel, open: (SettingsPage) -> Unit) {
                     value = if (u.release != null) stringResource(R.string.update_available) else null, valueColor = p.gold,
                 ) { open(SettingsPage.UPDATES) }
             }
+            if (news.all.isNotEmpty()) {
+                Divider()
+                ListRow(Ic.info, stringResource(R.string.news_row)) { whatsNew = true }
+            }
             Divider()
             ListRow(Ic.doc, stringResource(R.string.terms_title)) { legal = true }
         }
     }
     if (legal) LegalSheet { legal = false }
+    if (whatsNew) NewsSheet(news.all) { whatsNew = false }
     if (report) ReportSheet(vm) { report = false }
     // Runs the setup assistant again; sign-in, trips and charges stay as they are.
     if (setup) Sheet(stringResource(R.string.run_setup_ask), { setup = false }) { RunSetup({ setup = false }) { setup = false; vm.update { it.copy(setupDone = false) } } }
