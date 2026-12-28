@@ -23,7 +23,7 @@ private val LONG = listOf(9.989912, 53.550067, 9.988013, 53.549202, 9.987467, 53
         if (scene == "3") { listOf(MapPoint(52.998923, 9.928763), MapPoint(52.000218, 10.156563)).forEachIndexed { i, s -> add(MapPin(s, "n$i$gold", app.plumen.ui.screens.pin(ctx, p.card.toArgb(), gold, gold, null, "${i + 1}"))) }
             add(MapPin(way.last(), "end$gold", app.plumen.ui.screens.spot(ctx, 13f, gold, ground, ground, app.plumen.ui.screens.FLAG))) }
         add(MapPin(at, sign.first, sign.second)) } }
-    VectorMap(map, if (way.size < 2) emptyList() else listOf(MapLine(way, ground, 18f), MapLine(way, gold, 11.5f)), pins, Modifier.fillMaxSize(), deep = scene != "3")
+    VectorMap(map, if (way.size < 2) emptyList() else listOf(MapLine(way, ground, 20f), MapLine(way, gold, 14f)), pins, Modifier.fillMaxSize(), deep = scene != "3")
     LaunchedEffect(map.style, cam) {
         val gl = map.map ?: return@LaunchedEffect; val secs = prop("debug.drive").toIntOrNull() ?: 0; if (secs == 0 || cam.size < 8 || map.style == null) return@LaunchedEffect
         kotlinx.coroutines.delay(15000)
@@ -50,7 +50,7 @@ private val LONG = listOf(9.989912, 53.550067, 9.988013, 53.549202, 9.987467, 53
         val eye = TmpCity.P(-Math.sin(b) * eyeFar * Math.sin(ti), -Math.cos(b) * eyeFar * Math.sin(ti)); val ahead = TmpCity.P(Math.sin(b) * 170, Math.cos(b) * 170)
         val f = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
             val hs = city.houses(raw); val dense = city.dense(way.map { city.m(it.lat, it.lon) }, 3.0).filter { Math.hypot(it.x, it.y) < 420 }
-            city.hide(hs, dense, eye, eyeFar * Math.cos(ti)); val t2 = System.nanoTime()
+            city.hide(hs, dense, eye, eyeFar * Math.cos(ti)); city.annex(hs); val t2 = System.nanoTime()
             val w = city.windows(hs, ahead, 300.0); val t3 = System.nanoTime(); val tr = city.trees(green.filter { it.getStringProperty("class") in listOf("grass", "wood") || it.getStringProperty("class")?.contains("park") == true }, hs, dense, car, ahead, 330.0)
             val sizes = "houses ${hs.size} see-through ${hs.count { it.hides }} windows ${w.second} trees ${tr.second} ms ${(t1 - t0) / 1000000} ${(t2 - t1) / 1000000} ${(t3 - t2) / 1000000} ${(System.nanoTime() - t3) / 1000000}"
             android.util.Log.i("TmpCity", sizes); listOf(city.walls(hs), w.first, tr.first, city.shade(tr.first))

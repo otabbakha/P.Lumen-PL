@@ -37,6 +37,10 @@ internal class TmpCity(private val lat0: Double, private val lon0: Double) {
         way.forEach { p -> val dx = eye.x - p.x; val dy = eye.y - p.y; val far = hypot(dx, dy); val near = hs.filter { !it.hides && it.x1 > minOf(p.x, eye.x) - 1 && it.x0 < maxOf(p.x, eye.x) + 1 && it.y1 > minOf(p.y, eye.y) - 1 && it.y0 < maxOf(p.y, eye.y) + 1 }
             var s = 0.0; while (s < far && high * s / far < top) { val x = p.x + dx * s / far; val y = p.y + dy * s / far; val z = high * s / far; near.forEach { if (!it.hides && z < it.h && it.has(x, y)) it.hides = true }; s += 1.5 } } }
 
+    /** A low part that touches a see-through house belongs to it. */
+    fun annex(hs: List<House>) { val main = hs.filter { it.hides }; hs.filter { h -> !h.hides && main.any { m -> h.h < m.h * .6 && h.x1 > m.x0 - 1 && h.x0 < m.x1 + 1 && h.y1 > m.y0 - 1 && h.y0 < m.y1 + 1 && (h.near(m) || m.near(h)) } }.forEach { it.hides = true } }
+    private fun House.near(o: House) = rings[0].any { p -> o.has(p.x, p.y) || o.rings[0].let { r -> r.indices.any { i -> val a = r[i]; val b = r[(i + 1) % r.size]; val dx = b.x - a.x; val dy = b.y - a.y
+        val t = (((p.x - a.x) * dx + (p.y - a.y) * dy) / (dx * dx + dy * dy)).coerceIn(0.0, 1.0); hypot(a.x + dx * t - p.x, a.y + dy * t - p.y) < 1 } } }
     fun walls(hs: List<House>): FeatureCollection = FeatureCollection.fromFeatures(hs.map { h -> Feature.fromGeometry(poly(h.rings.map { round(it, 1.1) })).apply { addNumberProperty("h", h.h); addNumberProperty("b", h.base); addNumberProperty("k", h.kind); addBooleanProperty("s", h.hides) } })
 
     /** A row of windows for each floor, none closer than 1.3 m to a corner, the ground or the roof. */
