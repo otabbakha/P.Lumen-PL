@@ -1,7 +1,11 @@
 package app.plumen.ui
 
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.foundation.layout.offset
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -124,6 +128,21 @@ fun Modifier.glow(color: Color, shape: Shape, radius: Dp = 9.dp, strength: Float
     for (i in steps downTo 1) {
         val w = radius.toPx() * 2f * i / steps
         drawOutline(outline, color.copy(alpha = strength * (1f - (i - 1f) / steps) / 2.2f), style = Stroke(width = w))
+    }
+}
+
+/** What is drawn outside the bounds and still fades with them, such as a [glow]. */
+private val FAINT_ROOM = 24.dp
+
+/** Makes everything fainter as one, a [glow] around it too. `Modifier.alpha` cuts off what lies outside the bounds. */
+internal fun Modifier.faint(alpha: () -> Float): Modifier = drawWithContent {
+    val a = alpha()
+    if (a >= 1f) drawContent()
+    else drawIntoCanvas {
+        val room = FAINT_ROOM.toPx()
+        it.saveLayer(Rect(-room, -room, size.width + room, size.height + room), Paint().apply { this.alpha = a })
+        drawContent()
+        it.restore()
     }
 }
 
@@ -296,7 +315,7 @@ fun RoundAction(
     val tint by androidx.compose.animation.animateColorAsState(
         when { lit -> p.active; enabled -> p.text; else -> p.dim }, tween(250), label = "tint",
     )
-    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(look.width.dp).alpha(if (blocked && !busy) 0.38f else 1f)) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(look.width.dp).faint { if (blocked && !busy) 0.38f else 1f }) {
         Box(
             Modifier
                 .size(look.circle.dp)
