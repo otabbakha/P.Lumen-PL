@@ -187,4 +187,31 @@ class CarTemplatesTest {
         // Its start is not known: dashes, nothing of the trip before.
         assertEquals(listOf("–", "–", "–"), CarText.trip(ctx, null, true).flatten().map { it.text })
     }
+
+    @Test fun theWayToTheNextStopStandsBesideTheRange() {
+        fun next(d: AutoHome) = CarText.range(d, true)[0].getOrNull(1)
+        val far = route.copy(restKm = 74.6)
+        assertEquals("\u2248 75 km · 18 %", next(home.copy(route = far))!!.text)
+        assertEquals(R.drawable.ic_q_bolt, next(home.copy(route = far))!!.icon)
+        // Each as far as it is known.
+        assertEquals("\u2248 18 %", next(home.copy(route = route))!!.text)
+        assertEquals("\u2248 75 km", next(home.copy(level = 5.0, route = far))!!.text)
+        assertEquals("\u2248 75 km · 34 %", next(home.copy(route = far.copy(target = stops.size)))!!.text)
+        assertEquals(R.drawable.ic_a_flag, next(home.copy(route = far.copy(target = stops.size)))!!.icon)
+        assertEquals(null, next(home))
+    }
+
+    @Test fun aFastChargeShowsItsCurveInsteadOfTheCapsule() {
+        val p = CarPicture(ctx); val none = PictureOf(true, 54.0, 80, true, null)
+        val steps = listOf(12.0 to 90.0, 22.0 to 95.0, 32.0 to 88.0, 43.0 to 74.0).map { (from, kw) -> app.plumen.domain.ChargeSections.Step(from, from + 11, kw, 0, 60) }
+        val with = p.get(none.copy(curve = steps)).copy(Bitmap.Config.ARGB_8888, false); val without = p.get(none)
+        fun Bitmap.filled(level: Int, y: Int) = getPixel(10 + 7 * level, y) ushr 24 > 0
+        // Coloured below the line, empty above it and beyond the level.
+        assertTrue(with.filled(30, 600)); assertTrue(!with.filled(5, 600)); assertTrue(!with.filled(70, 600))
+        // The capsule is as wide as the picture.
+        assertTrue(without.filled(70, 300)); assertTrue(!with.filled(70, 300))
+        assertTrue("the limit", with.filled(80, 600))
+        // Not charging any more: the capsule again.
+        assertTrue(p.get(none.copy(charging = false, curve = steps)).filled(70, 300))
+    }
 }

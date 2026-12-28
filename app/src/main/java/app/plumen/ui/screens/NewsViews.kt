@@ -1,8 +1,10 @@
 package app.plumen.ui.screens
 
 import android.content.Context
+import android.graphics.BitmapFactory
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -14,17 +16,19 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Icon
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -35,7 +39,7 @@ import app.plumen.R
 import app.plumen.domain.News
 import app.plumen.domain.NewsItem
 import app.plumen.ui.Divider
-import app.plumen.ui.Ic
+import app.plumen.ui.GlassColumn
 import app.plumen.ui.P
 import app.plumen.ui.PButton
 import app.plumen.ui.TallSheet
@@ -66,20 +70,12 @@ internal fun NewsList(items: List<NewsItem>, onClose: () -> Unit) {
     val p = P.c
     val language = LocalConfiguration.current.locales[0].language
     Column(Modifier.fillMaxWidth()) {
-        Row(Modifier.padding(start = 18.dp, end = 6.dp, bottom = 10.dp), verticalAlignment = Alignment.Top) {
-            Column(Modifier.weight(1f)) {
-                Txt(stringResource(R.string.news_title), size = 19, weight = FontWeight.SemiBold, modifier = Modifier.semantics { heading() })
-                Txt(stringResource(R.string.version_n, BuildConfig.VERSION_NAME), size = 13, color = p.muted)
-            }
-            Box(Modifier.size(44.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onClose), contentAlignment = Alignment.Center) {
-                Icon(Ic.close, stringResource(R.string.close), tint = p.muted, modifier = Modifier.size(20.dp))
-            }
-        }
-        Divider()
-        Column(Modifier.weight(1f, fill = false).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp).padding(top = 2.dp, bottom = 16.dp)) {
-            News.grouped(items).forEach { (kind, list) ->
-                Txt(stringResource(name(kind)), size = 16, weight = FontWeight.SemiBold, modifier = Modifier.padding(top = 16.dp, bottom = 4.dp).semantics { heading() })
-                list.forEach { NewsPoint(it.title(language), it.text(language)) }
+        GlassColumn(rememberScrollState(), title = { SheetTitle(stringResource(R.string.news_title), stringResource(R.string.version_n, BuildConfig.VERSION_NAME), onClose) }, Modifier.weight(1f, fill = false)) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp).padding(bottom = 16.dp)) {
+                News.grouped(items).forEachIndexed { i, (kind, list) ->
+                    Txt(stringResource(name(kind)), size = 16, weight = FontWeight.SemiBold, modifier = Modifier.padding(top = if (i == 0) 0.dp else 16.dp, bottom = 4.dp).semantics { heading() })
+                    list.forEach { NewsPoint(it.title(language), it.text(language)); if (it.picture) NewsPicture(it.id, language) }
+                }
             }
         }
         Divider()
@@ -93,6 +89,17 @@ private fun name(kind: NewsItem.Kind) = when (kind) {
     NewsItem.Kind.NEW -> R.string.news_new
     NewsItem.Kind.BETTER -> R.string.news_better
     NewsItem.Kind.FIXED -> R.string.news_fixed
+}
+
+/** What the point above looks like in the app, in the colours in use; in German or else in English. It comes with the app: nothing is loaded for it. */
+@Composable
+private fun NewsPicture(id: Int, language: String) {
+    val p = P.c
+    val ctx = LocalContext.current
+    val name = NewsItem.picture(id, p.dark, language)
+    val picture = remember(name) { runCatching { ctx.assets.open(name).use { BitmapFactory.decodeStream(it) } }.getOrNull()?.asImageBitmap() } ?: return
+    val shape = RoundedCornerShape(18.dp)
+    Image(picture, null, Modifier.padding(top = 6.dp, bottom = 10.dp).fillMaxWidth().clip(shape).border(1.dp, p.border, shape), contentScale = ContentScale.FillWidth)
 }
 
 @Composable

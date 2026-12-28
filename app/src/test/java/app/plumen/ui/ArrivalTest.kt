@@ -18,6 +18,7 @@ import app.plumen.ui.screens.Planned
 import app.plumen.ui.screens.Stations
 import app.plumen.ui.screens.arrivals
 import app.plumen.ui.screens.placeOnRoad
+import app.plumen.ui.screens.restKm
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -221,5 +222,21 @@ class ArrivalTest {
         val list = listOf(at(58.0), at(59.5), at(63.0), at(50.0), at(80.0))
         assertEquals(listOf("59.5", "63.0", "80.0", "58.0", "50.0"), app.plumen.car.aheadFirst(list, road, road.at(60.0)!!).map { it.name })
         assertEquals(300.0, road.at(400.0)!!.km, 0.0)
+    }
+
+    @Test fun `the rest of the way follows the mileage`() {
+        fun rest(target: Int, s: VehicleStatus, done: StopsDone = none, p: Planned = this.p, now: Long = 20_060) = p.restKm(target, done, s, now)
+        // Half of the detour of 5 km comes on top.
+        assertEquals(42.5, rest(0, car(60.0, 60.0))!!, 0.01)
+        assertEquals("after the last charge", 200 - 140 + 2.5, rest(1, car(60.0, 142.5), left(80.0))!!, 0.01)
+        assertEquals("the destination", 60.0, rest(2, car(60.0, 240.0), none.with(0).with(1))!!, 0.01)
+        assertEquals("just before the charger", 1.0, rest(0, car(60.0, 101.5))!!, 0.01)
+        // Rather nothing than something wrong.
+        assertNull("no mileage", rest(0, car(60.0, null)))
+        assertNull("not known at the start", rest(0, car(60.0, 60.0), p = planned(input.copy(startOdo = null))))
+        assertNull("not known at the last charge", rest(1, car(60.0, 142.5), left(80.0, odo = null)))
+        assertNull("an old one", rest(0, car(60.0, 60.0), now = 21_000))
+        assertNull("at a charger", rest(0, car(60.0, 100.0), none.copy(hold = StopsDone.Hold(39.0, 0, true))))
+        assertNull("far past it", rest(0, car(60.0, 130.0)))
     }
 }

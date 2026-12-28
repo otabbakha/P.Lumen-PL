@@ -66,6 +66,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
+import app.plumen.BuildConfig
 import app.plumen.R
 import app.plumen.api.LoginState
 import app.plumen.domain.Powertrain
@@ -355,11 +356,23 @@ fun VehicleScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.
         command?.let { c ->
             CommandCard(c, canSend = ready && net, onRetry = { vm.retryCommand() }, onClimateOff = { vm.send(Command.CLIMATE_OFF) }, onClose = { vm.closeCommand(c.id) })
         }
-        fault?.takeIf { command == null && ready && it.atMs != faultSeen }?.let { f ->
+        val failed = fault?.takeIf { command == null && ready && it.atMs != faultSeen }
+        failed?.let { f ->
             LastCommandFailed(f, onClose = { vm.closeFault(f) })
         }
         ask?.takeIf { it.onPage && settings.askPrice }?.let { a ->
             PriceAskCard(a, onClose = { vm.closePriceAsk(a) }, onOther = { vm.requestOpen(app.plumen.sync.Live.PRICE_TAB + a.startTs) }) { vm.answerPrice(a, it) }
+        }
+        if (BuildConfig.PLAY) {
+            val newest by vm.playUpdate.card.collectAsStateWithLifecycle()
+            // One thing at a time: a question or a failed command goes first.
+            newest?.takeIf { settings.autoUpdate && !settings.demo && command == null && failed == null && ask == null }?.let { PlayUpdateCard(it) { vm.playUpdate.close() } }
+        } else {
+            val playTest by vm.playTest.collectAsStateWithLifecycle()
+            val playCard by vm.playCard.collectAsStateWithLifecycle()
+            var joining by remember { mutableStateOf(false) }
+            if (playTest != null && playCard && !settings.demo && command == null && failed == null && ask == null) PlayTestCard({ vm.playTestLater() }) { joining = true }
+            playTest?.takeIf { joining }?.let { PlayTestSheet(vm, it) { joining = false } }
         }
         if (remote.block != RemoteBlock.NONE && login == LoginState.OK) {
             Spacer(Modifier.height(8.dp))

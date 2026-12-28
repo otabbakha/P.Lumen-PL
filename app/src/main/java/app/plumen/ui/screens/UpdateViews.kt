@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -48,8 +47,11 @@ import androidx.compose.ui.unit.sp
 import app.plumen.R
 import app.plumen.domain.Stats
 import app.plumen.ui.Card
+import app.plumen.ui.CloseButton
+import app.plumen.ui.Dismissible
 import app.plumen.ui.Divider
 import app.plumen.ui.Fmt
+import app.plumen.ui.GlassColumn
 import app.plumen.ui.Ic
 import app.plumen.ui.LevelBar
 import app.plumen.ui.P
@@ -58,6 +60,7 @@ import app.plumen.ui.TallSheet
 import app.plumen.ui.Txt
 import app.plumen.update.AppRelease
 import app.plumen.update.NoteBlock
+import app.plumen.update.PlayStore
 import app.plumen.update.ReleaseNotes
 import coil.compose.AsyncImagePainter
 import coil.compose.rememberAsyncImagePainter
@@ -102,33 +105,57 @@ internal fun UpdateCard(r: AppRelease, progress: Float?, onInstall: () -> Unit) 
     if (all) TallSheet({ all = false }) { close -> UpdateNotes(r, notes, progress, close, onInstall) }
 }
 
+/** On the vehicle page of the version from Google Play: a newer [version] waits there. */
+@Composable
+internal fun PlayUpdateCard(version: String, onClose: () -> Unit) {
+    val p = P.c
+    val ctx = LocalContext.current
+    Dismissible(version, true, onClose) { close ->
+        Card(Modifier.padding(top = 16.dp).border(1.5.dp, p.gold, RoundedCornerShape(18.dp)), padding = 16.dp) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Txt(stringResource(R.string.update_available).uppercase(), size = 11, color = p.gold, weight = FontWeight.SemiBold, letter = 1f, modifier = Modifier.weight(1f))
+                CloseButton(close)
+            }
+            Spacer(Modifier.height(6.dp))
+            Txt(stringResource(R.string.version_n, version), size = 20, weight = FontWeight.SemiBold)
+            Spacer(Modifier.height(12.dp))
+            PButton(stringResource(R.string.play_open), Modifier.fillMaxWidth(), main = true) { PlayStore.open(ctx) }
+        }
+    }
+}
+
 /** All changes, with the install button always in reach below them. */
 @Composable
 internal fun UpdateNotes(r: AppRelease, notes: List<NoteBlock>, progress: Float?, onClose: () -> Unit, onInstall: () -> Unit) {
     val p = P.c
     Column(Modifier.fillMaxWidth().fillMaxHeight()) {
-        Row(Modifier.padding(start = 18.dp, end = 6.dp, bottom = 10.dp), verticalAlignment = Alignment.Top) {
-            Column(Modifier.weight(1f)) {
-                Txt(stringResource(R.string.whats_new_in, r.version), size = 19, weight = FontWeight.SemiBold, modifier = Modifier.semantics { heading() })
-                Txt(sizeAndDate(r), size = 13, color = p.muted)
-            }
-            Box(Modifier.size(44.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onClose), contentAlignment = Alignment.Center) {
-                Icon(Ic.close, stringResource(R.string.close), tint = p.muted, modifier = Modifier.size(20.dp))
-            }
-        }
-        Divider()
-        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp).padding(top = 6.dp, bottom = 16.dp)) {
-            notes.forEach { b ->
-                when (b) {
-                    is NoteBlock.Heading -> Txt(b.text, size = 16, weight = FontWeight.SemiBold, modifier = Modifier.padding(top = 16.dp, bottom = 4.dp).semantics { heading() })
-                    is NoteBlock.Point -> NotePoint(b.text)
-                    is NoteBlock.Paragraph -> NoteText(b.text, p.muted, Modifier.padding(vertical = 6.dp))
-                    is NoteBlock.Picture -> NotePicture(b)
+        GlassColumn(rememberScrollState(), title = { SheetTitle(stringResource(R.string.whats_new_in, r.version), sizeAndDate(r), onClose) }, Modifier.weight(1f)) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp).padding(bottom = 16.dp)) {
+                notes.forEachIndexed { i, b ->
+                    when (b) {
+                        is NoteBlock.Heading -> Txt(b.text, size = 16, weight = FontWeight.SemiBold, modifier = Modifier.padding(top = if (i == 0) 0.dp else 16.dp, bottom = 4.dp).semantics { heading() })
+                        is NoteBlock.Point -> NotePoint(b.text)
+                        is NoteBlock.Paragraph -> NoteText(b.text, p.muted, Modifier.padding(vertical = 6.dp))
+                        is NoteBlock.Picture -> NotePicture(b)
+                    }
                 }
             }
         }
         Divider()
         Column(Modifier.padding(horizontal = 18.dp).padding(top = 10.dp, bottom = 14.dp).navigationBarsPadding()) { InstallButton(progress, onInstall) }
+    }
+}
+
+/** The title of a sheet with a cross to close it; [sub] stands below in small. */
+@Composable
+internal fun SheetTitle(title: String, sub: String, onClose: () -> Unit) = Row(Modifier.padding(start = 18.dp, end = 6.dp), verticalAlignment = Alignment.Top) {
+    val p = P.c
+    Column(Modifier.weight(1f)) {
+        Txt(title, size = 19, weight = FontWeight.SemiBold, modifier = Modifier.semantics { heading() })
+        Txt(sub, size = 13, color = p.muted)
+    }
+    Box(Modifier.size(44.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onClose), contentAlignment = Alignment.Center) {
+        Icon(Ic.close, stringResource(R.string.close), tint = p.muted, modifier = Modifier.size(20.dp))
     }
 }
 
