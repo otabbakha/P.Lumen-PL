@@ -88,7 +88,9 @@ internal data class OpenDay(val day: LocalDate, val trip: Long?)
 private class DayActions(val places: List<app.plumen.domain.MyPlace>, val folds: MutableMap<LocalDate, Boolean>, val open: (OpenDay) -> Unit)
 
 /** What the weeks need besides their trips. */
-internal class TripsContext(val charges: List<app.plumen.db.Charge>, val settings: app.plumen.data.AppSettings, val history: List<app.plumen.db.Trip>, val today: LocalDate) {
+internal class TripsContext(val charges: List<app.plumen.db.Charge>, val settings: app.plumen.data.AppSettings, val history: List<app.plumen.db.Trip>, val today: LocalDate, private val unsureEnd: Long? = null) {
+    /** The car may have driven on from the destination of [g]. */
+    fun unsure(g: TripGroup) = g.trips.last().id == unsureEnd
     fun stats(groups: List<TripGroup>) =
         Stats.summary(groups.flatMap { it.trips }, groups.size, charges, app.plumen.domain.Pricing.typical(settings), settings.fuelPrice)
 }
@@ -126,7 +128,8 @@ fun TripsScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.fl
     val today = LocalDate.now(Stats.zone)
     val groups = remember(trips, charges, filter, settings.mergePauseMinutes) { Stats.merge(trips.filter { filter == null || it.category == filter }, settings.mergePauseMinutes, charges) }
     val months = remember(groups) { TripMonths.byMonth(groups) }
-    val context = remember(charges, settings, comparable, today) { TripsContext(charges, settings, comparable, today) }
+    val unsureEnd by vm.unsureEnd.collectAsStateWithLifecycle()
+    val context = remember(charges, settings, comparable, today, unsureEnd?.id) { TripsContext(charges, settings, comparable, today, unsureEnd?.id) }
     val cards = listOf(YearMonth.from(today), YearMonth.from(today).minusMonths(1)).filter { it in months }
     val actions = DayActions(places, folds) { open = it }
     val suffix = filter?.let { " · " + categoryLabel(it) }.orEmpty()
@@ -447,7 +450,7 @@ private fun WeekBody(
                 app.plumen.ui.Unfold(isOpen) {
                     FirstTrips(list) { g ->
                         TripLine(
-                            g, actions.places, context.history,
+                            g, actions.places, context.history, context.unsure(g),
                             Modifier.clickable(role = androidx.compose.ui.semantics.Role.Button) { actions.open(OpenDay(day, g.first.id)) },
                         )
                     }

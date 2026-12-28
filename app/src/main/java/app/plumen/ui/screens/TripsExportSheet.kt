@@ -71,7 +71,7 @@ internal fun FilterSheet(filter: TripCategory?, groups: List<TripGroup>, context
     fun export(pdf: Boolean) = scope.launch {
         stop = false
         state = ExportState.Making
-        val addresses = if (withAddresses) withContext(Dispatchers.IO) { TripAddresses(out, places) { Places.saved(ctx, it.lat, it.lon) } } else null
+        val addresses = if (withAddresses) withContext(Dispatchers.IO) { TripAddresses(out, places, context::unsure) { Places.saved(ctx, it.lat, it.lon) } } else null
         addresses?.lookUp({ stop }, { n -> state = ExportState.Looking(n, addresses.toAsk) }) { Places.ask(ctx, it.lat, it.lon) }
         state = ExportState.Making
         state = try {

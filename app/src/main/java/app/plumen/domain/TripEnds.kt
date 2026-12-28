@@ -17,6 +17,13 @@ object TripEnds {
     /** The car's latest position; [at]: its time, null when the car did not say. */
     data class Parked(val lat: Double, val lon: Double, val alt: Double?, val at: Long?, val odometerKm: Double?)
 
+    /** The end of the newest trip [id] as it was reported, but the car may have driven on from there, see [unsure]. */
+    data class Unsure(val id: Long, val lat: Double, val lon: Double, val endOdo: Double?) {
+        /** The parked car is shown at just this place. */
+        fun isCar(p: Parked?): Boolean = p != null && MyPlaces.distanceM(lat, lon, p.lat, p.lon) <= AT_CHARGER_M &&
+            (p.odometerKm == null || endOdo == null || kotlin.math.abs(p.odometerKm - endOdo) <= SAME_KM)
+    }
+
     enum class Source { REPORTED, NEXT_START, PARKED, UNKNOWN }
 
     /** So close to the start that the end may just be a copy of it. */
@@ -33,11 +40,29 @@ object TripEnds {
     private const val CARRIED_KMH = 100.0
     /** The car charged at a place when it was this close to it. */
     private const val AT_CHARGER_M = 1000.0
+    /** From so long after the end on, a position is not the one sent with it. */
+    private const val LATER_SEC = 120L
+    /** On a way this long the last position can be from well before the end. */
+    private const val UNSURE_KM = 10.0
 
     /** [trips] in any order, with their ends put right; the order stays. */
     fun resolve(trips: List<Trip>, parked: Parked?, charges: List<Charge> = emptyList()): List<Trip> {
         val ends = sources(trips, parked, charges)
         return trips.map { t -> ends[t]?.second ?: t }
+    }
+
+    /**
+     * The newest trip, when its end is only what the car reported at its end. After a longer way that was often
+     * a place passed before, and neither its time nor anything else tells. Not even a charge there: its place is
+     * the same reported position. Sure is one of the user's own [places], a later position ([Source.PARKED]) and the next start.
+     */
+    fun unsure(trips: List<Trip>, parked: Parked?, charges: List<Charge>, places: List<MyPlace>): Unsure? {
+        // The neighbours are enough for the newest one.
+        val last = trips.sortedByDescending { it.startTs }.take(4)
+        val t = last.firstOrNull()?.takeIf { it.distanceKm >= UNSURE_KM } ?: return null
+        val (source, shown) = sources(last, parked, charges).getValue(t)
+        val at = point(shown.endLat, shown.endLon)
+        return if (source != Source.REPORTED || at == null || MyPlaces.near(places, at.lat, at.lon) != null) null else Unsure(t.id, at.lat, at.lon, t.endOdo)
     }
 
     /** What each trip's end is taken from, with the trip as it is to be shown. */
@@ -120,6 +145,7 @@ object TripEnds {
         val start = next?.let { point(it.startLat, it.startLon) }
         val on = odo != null && next?.startOdo != null && kotlin.math.abs(next.startOdo - odo) <= SAME_KM && next.startTs >= t.endTs - 60
         fun at(p: DayPlan.Point?, alt: Double?) = t.copy(endLat = p?.lat, endLon = p?.lon, endAlt = alt)
+        if (to != null && next == null) later(t, to, parked)?.let { return Source.PARKED to at(it, parked?.alt) }
         if (to != null && (!copied || t.distanceKm <= SHORT_KM))
             return if (on && start != null && late(t, next!!, to, start, placed)) Source.NEXT_START to at(start, next.startAlt) else Source.REPORTED to t
         if (next != null) {
@@ -130,6 +156,14 @@ object TripEnds {
             ?.let { DayPlan.Point(it.lat, it.lon) }?.takeIf { from == null || metres(from, it) > DayPlan.SAME_PLACE_M }
         return if (here != null) Source.PARKED to at(here, parked.alt) else Source.UNKNOWN to at(null, null)
     }
+
+    /**
+     * The car said clearly after the end, with the same mileage, that it stands somewhere else than [to].
+     * The position sent with the end itself often comes some seconds later and can be an old one.
+     */
+    private fun later(t: Trip, to: DayPlan.Point, parked: Parked?): DayPlan.Point? = parked
+        ?.takeIf { it.at != null && it.at >= t.endTs + LATER_SEC && it.odometerKm != null && t.endOdo != null && kotlin.math.abs(it.odometerKm - t.endOdo) <= SAME_KM }
+        ?.let { DayPlan.Point(it.lat, it.lon) }?.takeIf { metres(to, it) > AT_CHARGER_M }
 
     private fun point(lat: Double?, lon: Double?) = if (lat != null && lon != null) DayPlan.Point(lat, lon) else null
     private fun metres(a: DayPlan.Point, b: DayPlan.Point) = MyPlaces.distanceM(a.lat, a.lon, b.lat, b.lon)

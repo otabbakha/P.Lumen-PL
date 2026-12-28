@@ -124,4 +124,58 @@ class TripEndsTest {
         val file = trip(1, 10.0, 12.0, 100.0, 5.0).copy(source = TripFile.SOURCE)
         assertEquals(listOf(file, back), shown(listOf(file, back)))
     }
+    private val long = trip(2, work, 10.60, 150.0, 60.0)
+    private fun unsure(trips: List<Trip>, p: TripEnds.Parked? = null, places: List<MyPlace> = emptyList(), vararg c: app.plumen.db.Charge) = TripEnds.unsure(trips, p, c.toList(), places)
+
+    @Test fun theNewestEndAfterALongWayIsNotSure() {
+        val before = trip(1, home, work, 100.0, 50.0)
+        assertEquals(2L, unsure(listOf(long, before))!!.id)
+        // Exactly the limit, and below it.
+        assertEquals(2L, unsure(listOf(trip(2, work, 10.35, 150.0, 10.0)))!!.id)
+        assertNull(unsure(listOf(trip(2, work, 10.35, 150.0, 9.9))))
+        // The position sent at the end is the same one: it proves nothing.
+        assertEquals(2L, unsure(listOf(before, long), parked(10.60, 210.0, long.endTs))!!.id)
+        assertNull(unsure(emptyList()))
+    }
+
+    @Test fun anOwnPlaceMakesTheEndSureAChargeDoesNot() {
+        // The place of a charge is the same reported position, and as old.
+        assertEquals(2L, unsure(listOf(long), null, emptyList(), charge(10.60, long.endTs + 60, 210.0))!!.id)
+        assertNull(unsure(listOf(long), null, listOf(MyPlace("w", PlaceKind.WORK, lat = 10.601, lon = 20.0))))
+    }
+
+    @Test fun aLaterPositionIsTheEnd() {
+        val seen = parked(10.65, 210.0, long.endTs + 1800)
+        assertEquals(Source.PARKED to 10.65, TripEnds.sources(listOf(long), seen).getValue(long).let { it.first to it.second.endLat!! })
+        assertNull(unsure(listOf(long), seen))
+        // Just after the end it is still the position sent with it.
+        assertEquals(listOf(long), TripEnds.resolve(listOf(long), parked(10.65, 210.0, long.endTs + 119)))
+        assertEquals(2L, unsure(listOf(long), parked(10.65, 210.0, long.endTs + 119))!!.id)
+        assertEquals(10.65, TripEnds.resolve(listOf(long), parked(10.65, 210.0, long.endTs + 120)).single().endLat!!, 0.0)
+        // Older, close by, or after more kilometres: the reported end stays, and stays unsure.
+        listOf(parked(10.65, 210.0, long.endTs), parked(10.605, 210.0, long.endTs + 1800), parked(10.65, 215.0, long.endTs + 1800), parked(10.65, 210.0, null)).forEach {
+            assertEquals(listOf(long), TripEnds.resolve(listOf(long), it))
+            assertEquals(2L, unsure(listOf(long), it)!!.id)
+        }
+    }
+
+    @Test fun theNextTripSettlesTheOneBefore() {
+        val next = trip(3, 10.64, 10.65, 210.0, 2.0)
+        assertNull(unsure(listOf(long, next)))
+        // Only the newest one is ever marked.
+        assertEquals(3L, unsure(listOf(long, trip(3, 10.60, 10.90, 210.0, 40.0)))!!.id)
+    }
+
+    @Test fun theCarIsMarkedWhileItIsShownThere() {
+        val u = unsure(listOf(long))!!
+        assertEquals(true, u.isCar(parked(10.60, 210.0, long.endTs)))
+        assertEquals(false, u.isCar(parked(10.60, 212.0, long.endTs + 900)))
+        assertEquals(false, u.isCar(parked(10.65, 210.0, long.endTs + 900)))
+        assertEquals(false, u.isCar(null))
+    }
+
+    @Test fun ofAnUnsurePlaceOnlyTheTownIsNamed() {
+        assertEquals("≈ Exampletown", DayPlan.aboutTown("Exampletown, Example Street"))
+        assertEquals("≈ Exampletown", DayPlan.aboutTown("Exampletown"))
+    }
 }

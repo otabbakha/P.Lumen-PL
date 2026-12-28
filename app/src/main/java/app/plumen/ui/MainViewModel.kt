@@ -207,6 +207,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val trips: StateFlow<List<Trip>> = kotlinx.coroutines.flow.combine(savedTrips, status.map { parked(it) }.distinctUntilChanged(), vehicleId.flatMapLatest { repo.db.charges().observe(it) }) { list, at, charges -> TripEnds.resolve(list, at, charges) }
         .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    /** The newest trip while its end is not sure; nothing of it is saved. The places of the demo are all right. */
+    val unsureEnd: StateFlow<TripEnds.Unsure?> = kotlinx.coroutines.flow.combine(
+        savedTrips, status.map { parked(it) }.distinctUntilChanged(), vehicleId.flatMapLatest { repo.db.charges().observe(it) }, repo.places, settings.map { it.demo }.distinctUntilChanged(),
+    ) { list, at, charges, places, demo -> if (demo) null else TripEnds.unsure(list, at, charges, places) }
+        .flowOn(Dispatchers.Default).distinctUntilChanged()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+    /** Set while the car is shown at that place. */
+    val unsureCar: StateFlow<TripEnds.Unsure?> = kotlinx.coroutines.flow.combine(unsureEnd, status) { u, s -> u?.takeIf { it.isCar(parked(s)) } }.distinctUntilChanged()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
     val tripEnergy: StateFlow<TripEnergy> = repo.tripEnergy.distinctUntilChanged()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), TripEnergy(null, 0))
     /** [trips] for comparisons and forecasts: their energy worked out with the same battery size. */
@@ -773,6 +782,56 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 failed(e)
             }
         }
+    }
+
+    /** Missing temperatures of trips: the preview; nothing is changed yet. */
+    data class TempsUi(val plan: app.plumen.domain.TripTemps.Plan, val busy: Boolean = false, val error: Int? = null)
+    private val _temps = MutableStateFlow<TempsUi?>(null)
+    val temps = _temps.asStateFlow()
+    /** What was done just now: so many were added, or taken back when negative; shown until the page is left. */
+    private val _tempsDone = MutableStateFlow<Int?>(null)
+    val tempsDone = _tempsDone.asStateFlow()
+
+    fun startTemps() {
+        if (_temps.value != null) return
+        _tempsDone.value = null
+        viewModelScope.launch { runCatching { repo.temperaturePlan() }.getOrNull()?.let { _temps.value = TempsUi(it) } }
+    }
+
+    fun closeTemps() { if (_temps.value?.busy != true) _temps.value = null }
+    fun leaveTemps() { _tempsDone.value = null }
+
+    /** A checked backup first, then all at once. */
+    fun confirmTemps() {
+        val t = _temps.value ?: return
+        if (t.busy || t.plan.changes.isEmpty()) return
+        _temps.value = t.copy(busy = true, error = null)
+        viewModelScope.launch {
+            try {
+                check(backup.writeSafe().trips.containsAll(t.plan.changes.map { it.first })) { "backup incomplete" }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _temps.value = t.copy(error = R.string.dup_backup_failed)
+                return@launch
+            }
+            loadBackupUi()
+            try {
+                if (withContext(Dispatchers.IO) { repo.applyTemperatures(t.plan.changes) }) {
+                    _temps.value = null; _tempsDone.value = t.plan.changes.size
+                } else _temps.value = TempsUi(repo.temperaturePlan(), error = R.string.recalc_changed)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _temps.value = null
+                failed(e)
+            }
+        }
+    }
+
+    fun removeTemps() = viewModelScope.launch {
+        try { _tempsDone.value = -withContext(Dispatchers.IO) { repo.removeTemperatures() } }
+        catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { failed(e) }
     }
 
     private val _recalc = MutableStateFlow<RecalcUi?>(null)

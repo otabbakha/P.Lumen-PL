@@ -966,21 +966,26 @@ class Repository(
         val sizes = datedSizes()
         // One day more than the log reaches back, so a chain is never cut at its start.
         val trips = db.trips().since(vehicleId, minOf(now - SocLog.USE_SEC, log.first().ts) - 86400)
-        val est = SocLog.estimateAll(log, trips, sizes.now)
+        // On the scale of the measured trips, where there are enough of them.
+        val pack = if (fixedSize) null else Stats.packNow(db.trips().since(vehicleId, now - 366 * 86400L), now, sizes.now)
+        val est = SocLog.estimateAll(log, trips, pack ?: sizes.now)
         // Trips from before the size was worked out from the charges keep what they were estimated with.
-        val earlier = if (sizes.before != sizes.now) SocLog.estimateAll(log, trips, sizes.before) else est
+        val earlier = if (pack == null && sizes.before != sizes.now) SocLog.estimateAll(log, trips, sizes.before) else est
         // A trip that may still go on has no level at its end yet.
         // Trips of an older app version keep what was calculated with the nominal battery size.
         val since = chargesSince()
         val changed = trips.filter { (it.endTs <= now - TripImporter.RUNNING_SEC || SocLog.over(log, it)) && (it.startTs >= since || !it.kwhEstimated) }
             .mapNotNull { t ->
                 val new = SocLog.apply(t, (if (t.startTs < sizes.chargesFrom) earlier else est)[t.id])?.let {
-                    if (it.startTs < since && it.kwhEstimated) it.copy(packKwh = if (it.startTs < sizes.chargesFrom) sizes.before else sizes.now) else it
+                    if (it.startTs < since && it.kwhEstimated) it.copy(packKwh = pack ?: if (it.startTs < sizes.chargesFrom) sizes.before else sizes.now) else it
                 } ?: t
                 new.takeIf { it != t }
             }
         updateTrips(changed)
     }
+
+    /** The battery size counts as it is: typed in, or the trips of this car measure too little (see [Stats.fullKwh]). */
+    val fixedSize: Boolean get() = settings.value.batteryKwh > 0 || _levelUse.value.on
 
     /** Every car: the trip history does not say how warm it was, the car does on the way. */
     suspend fun fillTemperatures(now: Long = nowSec()) {
@@ -989,6 +994,42 @@ class Repository(
         val first = log.minOfOrNull { it.ts } ?: return
         updateTrips(db.trips().since(vehicleId, first - 86400).filter { it.temp == null && it.endTs <= now - TripImporter.RUNNING_SEC }
             .mapNotNull { t -> SocLog.temperature(log, t)?.let { t.copy(temp = it) } })
+    }
+
+    /** Trips without a temperature, with the one the car reported on the way. Reads only. */
+    suspend fun temperaturePlan(): app.plumen.domain.TripTemps.Plan = withContext(Dispatchers.IO) {
+        val now = nowSec(); val id = vehicleId
+        val none = app.plumen.domain.TripTemps.Plan(emptyList(), 0)
+        if (demo || id.isEmpty()) return@withContext none
+        val trips = db.trips().since(id, now - (app.plumen.domain.RawLog.DAYS + 1) * 86400L).filter { it.endTs <= now - TripImporter.RUNNING_SEC }
+        if (trips.none { it.temp == null }) return@withContext none
+        app.plumen.domain.TripTemps.plan(trips, rawStore.read(RawKind.STATUS, id, now))
+    }
+
+    /** Saves the [changes] of the preview, all or nothing; false when one of the trips changed in the meantime. Which ones is kept, to take them back. */
+    suspend fun applyTemperatures(changes: List<Pair<app.plumen.db.Trip, app.plumen.db.Trip>>): Boolean = db.withTransaction {
+        val key = "${app.plumen.domain.TripTemps.KEY}:$vehicleId"
+        if (changes.isEmpty() || !db.trips().byIds(changes.map { it.first.id }).containsAll(changes.map { it.first })) return@withTransaction false
+        changes.forEach { db.trips().update(it.second) }
+        putKv(key, app.plumen.domain.TripTemps.encode(nowSec(), app.plumen.domain.TripTemps.decode(kv(key)).second + changes.associate { it.second.id to it.second.temp!! }))
+        true
+    }
+
+    /** How many temperatures were added that way in the last 14 days and are still there. */
+    suspend fun addedTemperatures(): Int = added().size
+
+    private suspend fun added(): List<app.plumen.db.Trip> {
+        val (at, temps) = app.plumen.domain.TripTemps.decode(kv("${app.plumen.domain.TripTemps.KEY}:$vehicleId"))
+        if (temps.isEmpty() || nowSec() - at > app.plumen.domain.TripTemps.UNDO_SEC) return emptyList()
+        return db.trips().byIds(temps.keys.toList()).filter { it.vehicleId == vehicleId && it.temp == temps[it.id] }
+    }
+
+    /** Takes them all back; a value that changed since stays. */
+    suspend fun removeTemperatures(): Int = db.withTransaction {
+        val list = added()
+        list.forEach { db.trips().update(it.copy(temp = null)) }
+        putKv("${app.plumen.domain.TripTemps.KEY}:$vehicleId", "")
+        list.size
     }
 
     /** Decides for the selected car whether its trips use the battery level, and does so for the new ones. */
