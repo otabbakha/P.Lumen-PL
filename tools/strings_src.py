@@ -1053,6 +1053,7 @@ S = {
 "log_programs_changed": ('Active climate programs: %1$s before, %2$s now', 'Aktive Klima-Programme: vorher %1$s, jetzt %2$s'),
 "log_last_command": ('last climate command', 'letzter Klima-Befehl'),
 "log_backup_saved": ('Backup saved · %1$s', 'Sicherung gespeichert · %1$s'),
+"log_map_houses": ('New 3D buildings · drawn: %1$s times, longest query %2$s ms, longest calculation %3$s ms', 'Neue 3D-Gebäude · %1$s-mal gezeichnet, längste Abfrage %2$s ms, längste Berechnung %3$s ms'),
 "log_action_failed": ('Something in the app failed', 'In der App ist etwas fehlgeschlagen'),
 "log_backup_failed": ('Backup failed', 'Sicherung fehlgeschlagen'),
 "log_crash": ('Crash · %1$s', 'Absturz · %1$s'),

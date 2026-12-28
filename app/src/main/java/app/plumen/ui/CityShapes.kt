@@ -34,6 +34,9 @@ internal class CityShapes(private val lat0: Double, private val lon0: Double) {
         val south = rings[0].minOf { it.y }
         val north = rings[0].maxOf { it.y }
 
+        /** It goes on in the next tile. */
+        val cut = own != Own()
+
         /** It stands between the camera and the route. */
         var hides = false
             internal set
@@ -181,24 +184,39 @@ internal class CityShapes(private val lat0: Double, private val lon0: Double) {
     })
 
     /**
-     * The windows of the houses less than [within] metres from [near], one row for each floor and one in ten lit ("l").
+     * The windows of the houses less than [within] metres from [near], the nearest first and no more than [most]: a house
+     * has all of its windows or none. One row for each floor and one in ten lit ("l").
      * Only on walls that [eye] can see. The same house always has the same windows lit.
      */
-    fun windows(houses: List<House>, near: Spot, eye: Spot, within: Double = WINDOWS): FeatureCollection = FeatureCollection.fromFeatures(
-        houses.filter { it.height - it.base >= TWO_FLOORS && it.away(near) < within }.flatMap { h ->
-            val room = h.height - h.base - 2 * EDGE
-            val floors = floor(room / FLOOR).toInt().coerceAtLeast(1)
-            val panes = h.rings.flatMapIndexed { i, ring -> panes(ring, outer = i == 0, eye) }.filter { h.owns(it.ring[0]) }
-            (0 until floors).flatMap { floor ->
-                val sill = h.base + EDGE + room / floors * floor + (room / floors - TALL) / 2
-                panes.groupBy({ lit(it.number, floor) }, { it.ring }).map { (lit, some) ->
-                    Feature.fromGeometry(MultiPolygon.fromPolygons(some.map { polygon(listOf(it)) })).apply {
-                        addNumberProperty("b", sill); addNumberProperty("h", sill + TALL); addBooleanProperty("l", lit); addBooleanProperty("s", h.hides)
-                    }
-                }
+    fun windows(houses: List<House>, near: Spot, eye: Spot, within: Double = WINDOWS, most: Int = MOST): FeatureCollection {
+        // A house on the edge of a tile comes in parts: they get their windows together.
+        val whole = ArrayList<MutableList<House>>()
+        houses.filter { it.height - it.base >= TWO_FLOORS }.sortedBy { it.away(near) }.forEach { h ->
+            val rest = if (h.cut) whole.firstOrNull { it[0].cut && it[0].height == h.height && it[0].base == h.base && it.any { part -> part.touches(h) } } else null
+            if (rest != null) rest += h else if (h.away(near) < within) whole += mutableListOf(h)
+        }
+        val drawn = ArrayList<Feature>()
+        var left = most
+        for (parts in whole) {
+            val rows = parts.map { h -> Triple(h, h.floors(), h.rings.flatMapIndexed { i, ring -> panes(ring, outer = i == 0, eye) }.filter { h.owns(it.ring[0]) }) }
+            left -= rows.sumOf { (_, floors, panes) -> floors * panes.size }
+            if (left < 0) break
+            rows.forEach { (h, floors, panes) -> drawn += rows(h, floors, panes) }
+        }
+        return FeatureCollection.fromFeatures(drawn)
+    }
+
+    private fun House.floors() = floor((height - base - 2 * EDGE) / FLOOR).toInt().coerceAtLeast(1)
+
+    private fun rows(h: House, floors: Int, panes: List<Pane>): List<Feature> = (0 until floors).flatMap { floor ->
+        val room = (h.height - h.base - 2 * EDGE) / floors
+        val sill = h.base + EDGE + room * floor + (room - TALL) / 2
+        panes.groupBy({ lit(it.number, floor) }, { it.ring }).map { (lit, some) ->
+            Feature.fromGeometry(MultiPolygon.fromPolygons(some.map { polygon(listOf(it)) })).apply {
+                addNumberProperty("b", sill); addNumberProperty("h", sill + TALL); addBooleanProperty("l", lit); addBooleanProperty("s", h.hides)
             }
-        },
-    )
+        }
+    }
 
     /** [number] stays the same wherever the map and the camera are: it comes from the place of the wall in the world. */
     private class Pane(val number: Int, val ring: List<Spot>)
@@ -350,5 +368,6 @@ internal class CityShapes(private val lat0: Double, private val lon0: Double) {
         /** So far round corners and windows can be told apart. */
         const val SOFT = 150.0
         const val WINDOWS = 300.0
+        const val MOST = 4500
     }
 }

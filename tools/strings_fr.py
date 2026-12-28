@@ -1037,6 +1037,7 @@ FR = {
 'log_last_command': 'dernière commande de climatisation',
 'log_backup_saved': 'Sauvegarde enregistrée · %1$s',
 'log_action_failed': "Une action de l'application a échoué",
+'log_map_houses': 'Nouveaux bâtiments 3D · dessinés\xa0: %1$s fois, requête la plus longue %2$s ms, calcul le plus long %3$s ms',
 'log_backup_failed': 'Échec de la sauvegarde',
 'log_crash': 'Plantage · %1$s',
 'log_fetch_failed': 'Échec de la récupération',

@@ -1038,6 +1038,7 @@
     <string name="log_programs_changed">Aktive Klima-Programme: vorher %1$s, jetzt %2$s</string>
     <string name="log_last_command">letzter Klima-Befehl</string>
     <string name="log_backup_saved">Sicherung gespeichert · %1$s</string>
+    <string name="log_map_houses">Neue 3D-Gebäude · %1$s-mal gezeichnet, längste Abfrage %2$s ms, längste Berechnung %3$s ms</string>
     <string name="log_action_failed">In der App ist etwas fehlgeschlagen</string>
     <string name="log_backup_failed">Sicherung fehlgeschlagen</string>
     <string name="log_crash">Absturz · %1$s</string>

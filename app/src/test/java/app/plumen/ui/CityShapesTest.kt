@@ -62,6 +62,15 @@ class CityShapesTest {
         assertEquals(24, city.windows(h, here, here).outlines().size)
     }
 
+    @Test fun theNearestHousesGetTheirWindowsFirstAndAlwaysAllOfThem() {
+        val h = city.houses(listOf(house(30.0, 130.0), house(30.0, 30.0), house(30.0, 80.0)))
+        val south = CityShapes.Spot(40.0, -400.0)
+        fun rows(most: Int) = city.windows(h, here, south, most = most).outlines().groupBy { r -> Math.round(r.minOf { it.y } / 10) * 10 }.mapValues { it.value.size }
+        assertEquals(mapOf(30L to 18, 80L to 18, 130L to 18), rows(54))
+        assertEquals(mapOf(30L to 18, 80L to 18), rows(53))
+        assertEquals(emptyMap<Long, Int>(), rows(17))
+    }
+
     @Test fun theSameWindowsAreLitWhereverTheMapAndTheCameraAre() {
         val town = (0 until 8).map { house(30.0, 30.0 + 25 * it, 21.0) }
         fun lit(c: CityShapes, eye: CityShapes.Spot) = c.windows(c.houses(town), c.spot(lat, lon), eye).features()!!.filter { it.getBooleanProperty("l") }.flatMap { f ->
@@ -98,6 +107,8 @@ class CityShapesTest {
         val both = cut.houses(listOf(part(-0.0007, strip), part(-strip, 0.0007)))
         assertEquals(2, both.size)
         val rows = cut.windows(both, here, CityShapes.Spot(0.0, -200.0)).features()!!.groupBy { it.getNumberProperty("b").toDouble() }
+        // Both parts have their windows or none has.
+        assertEquals(0, cut.windows(both, here, CityShapes.Spot(0.0, -200.0), most = rows.values.flatten().sumOf { (it.geometry() as MultiPolygon).coordinates().size } - 1).features()!!.size)
         val xs = rows.values.first().flatMap { (it.geometry() as MultiPolygon).coordinates() }.map { cut.spot(it[0][0].latitude(), it[0][0].longitude()).x }.sorted()
         assertTrue(xs.zipWithNext().all { (a, b) -> b - a > 1.5 })
         assertTrue(xs.zipWithNext().all { (a, b) -> b - a < 5 })

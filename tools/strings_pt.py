@@ -1480,6 +1480,7 @@ PT = {
 'update_failed_plain': 'Não foi possível procurar atualizações',
 'restore_failed': 'Não foi possível carregar a cópia de segurança.',
 'log_action_failed': 'Algo falhou na app',
+'log_map_houses': 'Novos edifícios 3D · desenhados: %1$s vezes, consulta mais longa %2$s ms, cálculo mais longo %3$s ms',
 'charge_worked_out': 'A P.Lumen calculou isto a partir do nível da bateria.',
 'charge_worked_out_line': 'A P.Lumen calculou isto a partir do nível da bateria. Toca na linha para veres os detalhes.',
 'charging_time': 'Tempo de carregamento',

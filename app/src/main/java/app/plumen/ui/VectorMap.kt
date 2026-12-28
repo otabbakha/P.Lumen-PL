@@ -85,6 +85,7 @@ import kotlin.math.cos
 import kotlin.math.floor
 import kotlin.math.hypot
 import kotlin.math.log2
+import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.pow
 import kotlin.math.sin
@@ -219,7 +220,7 @@ private val PLAIN = listOf("building", "building_3d") +
     listOf("service", "minor", "tertiary", "secondary", "primary", "trunk", "motorway").flatMap { listOf("case_$it", "road_$it") }
 
 /** The app's own view of a town: houses, trees, shadows and roads as wide as they are. */
-private fun Style.own() = layers.map { it.id }.filter { it.startsWith("city_") && !(tmpKind == "c" && (it.startsWith("city_case") || it.startsWith("city_road") || it == "city_middle")) && !(tmpKind in "efg" && it == "city_roof") && !(tmpKind in "fg" && it == "city_foot") && !(tmpKind == "g" && it == "city_shade_high") && !(tmpKind == "d" && it in listOf("city_shade_low", "city_shade_high", "city_foot")) }
+private fun Style.own() = layers.map { it.id }.filter { it.startsWith("city_") }
 
 private fun Style.show(layers: List<String>, on: Boolean) =
     layers.forEach { getLayer(it)?.setProperties(PropertyFactory.visibility(if (on) Property.VISIBLE else Property.NONE)) }
@@ -247,7 +248,7 @@ internal var tmpFrame: (() -> Unit)? = null
 internal fun tmpProp(n: String) = Runtime.getRuntime().exec(arrayOf("getprop", n)).inputStream.bufferedReader().readText().trim()
 internal val tmpKind by lazy { tmpProp("debug.kind") }
 internal fun tmpLog(s: String) = android.util.Log.i("TmpCity", s)
-private suspend fun MapState.town(style: Style, way: List<MapPoint>, light: Float) {
+private suspend fun MapState.town(style: Style, way: List<MapPoint>, light: Float, pace: Pace) {
     // What the houses on the map were made from: the map comes to rest once more when they are drawn.
     var made: Pair<CameraPosition, Int>? = null
     // While the map is pushed far, too: new parts of it come into view on the way.
@@ -260,8 +261,9 @@ private suspend fun MapState.town(style: Style, way: List<MapPoint>, light: Floa
         val source = style.getSourceAs<VectorSource>("map") ?: return@collectLatest
         // Only the main thread may ask the map: one thing for each frame, so that nothing stands still.
         suspend fun find(layer: String, only: Expression? = null): List<Feature> {
-            withFrameNanos { }; val a = System.nanoTime()
-            return source.querySourceFeatures(arrayOf(layer), only).also { tmpLog("query $layer ${it.size} ${(System.nanoTime() - a) / 1000000} ms") }
+            withFrameNanos { }
+            val from = System.nanoTime()
+            return source.querySourceFeatures(arrayOf(layer), only).also { pace.query(from); tmpLog("query $layer ${it.size} ${(System.nanoTime() - from) / 1000000} ms") }
         }
         val t0 = System.nanoTime(); val close = camera.zoom >= WINDOW_ZOOM
         val found = find("building")
@@ -283,6 +285,7 @@ private suspend fun MapState.town(style: Style, way: List<MapPoint>, light: Floa
         val far = size.height / density * 1.5 * metresPerDp(target.latitude, camera.zoom)
         val toward = Math.toRadians(camera.bearing); val slant = Math.toRadians(camera.tilt)
         val eye = CityShapes.Spot(middle.x - sin(toward) * sin(slant) * far, middle.y - cos(toward) * sin(slant) * far)
+        val from = System.nanoTime()
         val drawn = withContext(Dispatchers.Default) {
             val all = shapes.houses(found).filter { it.away(middle) < reach }
             ensureActive()
@@ -291,17 +294,32 @@ private suspend fun MapState.town(style: Style, way: List<MapPoint>, light: Floa
             ensureActive()
             val walls = shapes.walls(all, middle)
             ensureActive()
-            val windows = if (close) (if (tmpKind == "k") shapes.windows(all, middle, eye, 200.0) else shapes.windows(all, middle, eye)) else NOTHING
+            val windows = if (close) shapes.windows(all, middle, eye, most = if (tmpKind in listOf("c", "n")) 3500 else 4500) else NOTHING
             ensureActive()
-            val (trees, shade) = if (close && tmpKind != "b") shapes.trees(green, water, all, roads, route, middle) else NOTHING to NOTHING
+            val (trees, shade) = if (close) shapes.trees(green, water, all, roads, route, middle) else NOTHING to NOTHING
             Town(walls, windows, trees, shade)
         }
         made = now; val t1 = System.nanoTime()
+        pace.work(from)
         style.set("city_walls", drawn.walls); style.set("city_windows", drawn.windows); style.set("city_trees", drawn.trees); style.set("city_tree_shade", drawn.shade)
         style.show(style.own(), true)
         style.light?.setIntensity(light)
         tmpLog("made $tmpKind ${found.size} found ${roads.size} roads, windows ${drawn.windows.features()!!.sumOf { (it.geometry() as org.maplibre.geojson.MultiPolygon).coordinates().size }}, trees ${drawn.shade.features()!!.size}, main ${(tq - t0) / 1000000} ms, work ${(t1 - tq) / 1000000} ms zoom ${camera.zoom}")
         swap(style, drawn.walls.features().isNullOrEmpty())
+    }
+}
+
+/** How long the own houses take, for the app log: only numbers, no places. */
+private class Pace {
+    private var times = 0
+    private var query = 0L
+    private var work = 0L
+
+    fun query(from: Long) { query = max(query, (System.nanoTime() - from) / 1_000_000) }
+    fun work(from: Long) { work = max(work, (System.nanoTime() - from) / 1_000_000); if (++times == PACE) log() }
+    fun log() {
+        if (times > 0) AppLog.add(LogEvent.MAP_HOUSES, "$times", "$query", "$work")
+        times = 0; query = 0; work = 0
     }
 }
 
@@ -329,6 +347,8 @@ private val NOTHING = FeatureCollection.fromFeatures(emptyList<Feature>())
 private const val SETTLE = 120L
 private const val FRAME = 100L
 private const val TRIES = 30
+/** After so many times the app log gets a line, even if the map stays open. */
+private const val PACE = 30
 /** So many metres the map can be pushed before the houses are worked out again. */
 private const val STEP = 400.0
 /** Houses let the route shine through so many metres around the middle of the map. */
@@ -595,7 +615,7 @@ internal fun VectorMap(state: MapState, lines: List<MapLine>, pins: List<MapPin>
     val map = state.map
     LaunchedEffect(map, dark) {
         state.style = null
-        map?.setStyle(Style.Builder().fromJson(mapStyle(asset(ctx, "map_style.json"), asset(ctx, "map_colors.json"), dark).let { if (tmpKind == "h") it.replace("\"maxzoom\": 15", "\"maxzoom\": 14") else it })) { state.style = it }
+        map?.setStyle(Style.Builder().fromJson(mapStyle(asset(ctx, "map_style.json"), asset(ctx, "map_colors.json"), dark).let { if (tmpKind in listOf("b", "c", "n")) it.replace("\"maxzoom\": 17", "\"maxzoom\": 16") else it }.let { if (tmpKind == "n") it.replace("\"tertiary\", \"minor\", \"service\"], true, false]], \"minzoom\": 13", "\"tertiary\"], true, false]], \"minzoom\": 13") else it })) { state.style = it }
     }
     // A style that is being replaced can not be changed any more.
     val style = state.style
@@ -610,11 +630,13 @@ internal fun VectorMap(state: MapState, lines: List<MapLine>, pins: List<MapPin>
         val own = raised && houses && !small
         // A new route: the own houses stay until those for it are there.
         if (!own || !s.shows("city_wall")) s.plain(raised)
-        if (own) try { state.town(s, way, if (dark) 0.34f else 0.36f) } catch (e: CancellationException) { throw e } catch (e: Exception) {
+        if (!own) return@LaunchedEffect
+        val pace = Pace()
+        try { state.town(s, way, if (dark) 0.34f else 0.36f, pace) } catch (e: CancellationException) { throw e } catch (e: Exception) {
             // The map goes on with its plain houses.
             AppLog.add(LogEvent.ACTION_FAILED, AppLog.place(e))
             s.takeIf { it.isFullyLoaded }?.plain(raised)
-        }
+        } finally { pace.log() }
     }
     // The pictures the style has, the longest unused one first.
     val known = remember(style) { linkedSetOf<String>() }
