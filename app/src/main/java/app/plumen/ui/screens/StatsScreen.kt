@@ -44,6 +44,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.plumen.R
 import app.plumen.db.TripCategory
@@ -145,7 +146,7 @@ fun StatsScreen(vm: MainViewModel, again: kotlinx.coroutines.flow.Flow<*>) {
                 }
             } else {
                 val since = remember(trips, charges, status?.soc, cap, status?.odometerKm) { Stats.sinceLastCharge(trips, charges, status?.soc, cap, status?.odometerKm) }
-                val from = since.charge?.let { it.endTs ?: it.startTs } ?: 0
+                val from = since.from
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     SinceFigure(Ic.route, stringResource(R.string.driven), if (since.charge == null) "–" else distance(since.drivenKm), Units.distance.short, Modifier.weight(1f))
                     SinceFigure(Ic.battery, stringResource(R.string.battery_used), Fmt.n(since.socUsed), "%", Modifier.weight(1f), sub = since.kwhUsed?.let { Fmt.approx(since.rough, Fmt.kwh(it)) })
@@ -281,7 +282,7 @@ private fun EstimateSheet(cycles: List<Cycle>, trips: List<app.plumen.db.Trip>, 
 
 @Composable
 private fun CyclesSheet(cycles: List<Cycle>, trips: List<app.plumen.db.Trip>, groups: List<app.plumen.domain.TripGroup>, today: LocalDate, energy: app.plumen.domain.TripEnergy, vm: MainViewModel, onDismiss: () -> Unit) {
-    var span by remember { mutableStateOf(CycleSpan.WEEKS) }
+    var span by remember { mutableStateOf(if (app.plumen.tmpPage == "months") CycleSpan.MONTHS else CycleSpan.WEEKS) }
     var open by remember { mutableStateOf<app.plumen.db.Charge?>(null) }
     Sheet(stringResource(R.string.cycles_title), onDismiss) {
         Segmented(
@@ -323,13 +324,12 @@ private fun CyclesWeeks(cycles: List<Cycle>, onOpen: (app.plumen.db.Charge) -> U
         years.forEach { y -> Chip(y.toString(), yearSel == y) { yearSel = y } }
     }
     Spacer(Modifier.height(12.dp))
-    val withCons = sel.filter { it.kwhPer100 != null && it.drivenKm > 0 }
+    val withCons = Stats.counted(sel)
     val cons = cyclesPer100(withCons)
-    val done = sel.filter { it.next != null }
     val (real, _) = Stats.rangeAt100(sel)
     TileGrid(
         { m -> StatTile(stringResource(avgUseName()), Fmt.approx(withCons.any { it.rough }, kwh100(cons)), sub = Units.distance.useLong, modifier = m) },
-        { m -> StatTile(stringResource(R.string.avg_km_charge, Units.distance.short), Fmt.dist(done.map { it.drivenKm }.average().takeIf { !it.isNaN() }), sub = Units.distance.short, modifier = m) },
+        { m -> StatTile(stringResource(R.string.avg_km_charge, Units.distance.short), Fmt.dist(Stats.kmPerCharge(sel)), sub = Units.distance.short, modifier = m) },
         { m -> StatTile(stringResource(R.string.range_at_100), Fmt.dist(real), sub = Units.distance.short, modifier = m) },
         { m -> StatTile(stringResource(R.string.charges_count), sel.size.toString(), sub = yearSel?.toString() ?: stringResource(R.string.all), modifier = m) },
     )
@@ -339,7 +339,7 @@ private fun CyclesWeeks(cycles: List<Cycle>, onOpen: (app.plumen.db.Charge) -> U
     Stats.byWeek(sel.sortedByDescending { it.charge.startTs }) { it.charge.startTs }.forEachIndexed { index, w ->
         val key = w.year * 100 + w.week
         val isOpen = expanded[key] ?: (index == 0)
-        val wc = w.items.filter { it.kwhPer100 != null && it.drivenKm > 0 }
+        val wc = Stats.counted(w.items)
         val wCons = cyclesPer100(wc)
         val perDay = remember(w) { (0L..6L).map { d -> val day = w.from.plusDays(d); w.items.filter { Stats.date(it.charge.startTs) == day }.sumOf { it.drivenKm } } }
         WeekCardShell(
@@ -395,7 +395,7 @@ private fun CycleEntry(c: Cycle, onClick: () -> Unit) {
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Txt(stringResource(if (running) R.string.since_charge else R.string.cycle), size = 14, weight = FontWeight.Medium, maxLines = 1)
-                Txt(" · " + stringResource(R.string.days_value, Fmt.n(c.days, 1)), size = 14, color = p.dim, maxLines = 1)
+                Txt(" · " + if (c.days < 1) Fmt.duration((c.days * 86400).toLong()) else stringResource(R.string.days_value, Fmt.n(c.days, 1)), size = 14, color = p.dim, maxLines = 1)
                 if (running) {
                     Spacer(Modifier.width(6.dp))
                     Box(
@@ -473,6 +473,16 @@ private fun CyclesMonths(cycles: List<Cycle>, trips: List<app.plumen.db.Trip>, g
     )
     Spacer(Modifier.height(12.dp))
     val months = remember(trips) { trips.map { val d = Stats.date(it.startTs); d.year * 100 + d.monthValue }.distinct().sortedDescending() }
+    fun change(k: Int): String {
+        val from = LocalDate.of(k / 100, k % 100, 1)
+        val now = periods.month(from).kwhPer100; val prev = periods.month(from.minusMonths(1)).kwhPer100
+        return if (now == null || prev == null || prev <= 0) "–"
+            else Fmt.approx(energy.mixed(Stats.tripsIn(trips, from.minusMonths(1), from.plusMonths(1))), Fmt.signedPct(Units.usePct((now - prev) / prev * 100)))
+    }
+    fun use(k: Int) = periods.month(LocalDate.of(k / 100, k % 100, 1)).let { Fmt.approx(it.kwhEstimated, kwh100(it.kwhPer100)) } + useShort()
+    // The same width in every row, so that the bars all begin at the same place.
+    val useWidth = widest(months.map(::use), 14, FontWeight.Normal)
+    val changeWidth = widest(months.map(::change), 13, FontWeight.SemiBold)
     val maxCons = months.mapNotNull { k -> periods.month(LocalDate.of(k / 100, k % 100, 1)).kwhPer100?.let { Units.use(it) } }.maxOrNull() ?: 1.0
     months.forEach { k ->
         val from = LocalDate.of(k / 100, k % 100, 1)
@@ -487,9 +497,9 @@ private fun CyclesMonths(cycles: List<Cycle>, trips: List<app.plumen.db.Trip>, g
                 Txt(if (from.year == today.year) Fmt.monthName(from.monthValue) else Fmt.month(from.year, from.monthValue), size = 15, weight = FontWeight.Medium, modifier = Modifier.weight(1f))
                 Box(Modifier.width(56.dp)) { MiniBar(((st.kwhPer100?.let { Units.use(it) } ?: 0.0) / maxCons).toFloat(), p.blue) }
                 Spacer(Modifier.width(8.dp))
-                Txt(Fmt.approx(st.kwhEstimated, kwh100(st.kwhPer100)) + useShort(), size = 14)
+                Txt(use(k), size = 14, maxLines = 1, align = androidx.compose.ui.text.style.TextAlign.End, modifier = Modifier.width(useWidth))
                 Spacer(Modifier.width(10.dp))
-                Txt(ch?.let { Fmt.approx(rough, Fmt.signedPct(Units.usePct(it))) } ?: "–", size = 13, weight = FontWeight.SemiBold,
+                Txt(change(k), size = 13, weight = FontWeight.SemiBold, maxLines = 1, align = androidx.compose.ui.text.style.TextAlign.End, modifier = Modifier.width(changeWidth),
                     color = when { ch == null -> p.dim; rough -> p.muted; ch > 5 -> p.red; ch < -5 -> p.green; else -> p.muted })
             }
             Txt(
@@ -502,6 +512,18 @@ private fun CyclesMonths(cycles: List<Cycle>, trips: List<app.plumen.db.Trip>, g
         Divider()
     }
     Txt(stringResource(R.string.cycles_months_note), size = 12, color = p.dim, modifier = Modifier.padding(top = 8.dp))
+}
+
+/** The width the longest of [texts] needs in this size, also with a large system font. */
+@Composable
+private fun widest(texts: List<String>, size: Int, weight: FontWeight): androidx.compose.ui.unit.Dp {
+    val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+    val style = androidx.compose.material3.LocalTextStyle.current
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val px = remember(texts, size, weight, style, density) {
+        texts.distinct().maxOfOrNull { measurer.measure(it, style.copy(fontSize = size.sp, fontWeight = weight, letterSpacing = 0.sp), softWrap = false, maxLines = 1).size.width } ?: 0
+    }
+    return with(density) { (px + 1).toDp() }
 }
 
 @Composable
@@ -803,3 +825,22 @@ private fun TemperatureRow(label: String, use: Stats.TempUse?, value: Double?, m
 
 /** Share of the row that the longest bar takes; the rest is for calibrating past the value and the end mark. */
 private const val BAR_ROOM = 0.86f
+
+private val DAY = listOf(app.plumen.domain.DayPlan.Point(52.52, 13.40), app.plumen.domain.DayPlan.Point(52.39, 13.06))
+@Composable internal fun TmpStats(vm: MainViewModel, page: String) {
+    val trips by vm.trips.collectAsStateWithLifecycle(); val charges by vm.charges.collectAsStateWithLifecycle()
+    val status by vm.status.collectAsStateWithLifecycle(); val energy by vm.tripEnergy.collectAsStateWithLifecycle()
+    Box(Modifier.fillMaxSize().background(P.c.background))
+    val store = NewsStore(androidx.compose.ui.platform.LocalContext.current)
+    when (page) {
+        "news" -> NewsSheet(store.all) {}
+        "news3" -> NewsSheet(store.all.takeLast(3)) {}
+        "day" -> Column(Modifier.padding(16.dp).padding(top = 60.dp)) { app.plumen.ui.DayMap(listOf(app.plumen.ui.DayRoute(1, listOf(app.plumen.ui.DayLine(DAY, false)), DAY)), listOf(app.plumen.ui.DayStop(DAY[0], "Berlin"), app.plumen.ui.DayStop(DAY[1], "Potsdam")), null, Modifier.fillMaxWidth().height(230.dp).clip(RoundedCornerShape(18.dp)), hint = "2 Fahrten") }
+        else -> if (trips.isNotEmpty() && status != null) {
+            val t = trips.map { if (it.id % 9 == 0L) it.copy(kwhEstimated = true) else it }
+            val day = t.maxOf { it.startTs }
+            val more = charges + app.plumen.db.Charge(vehicleId = "x", startTs = day - 20000, endTs = day - 12000, socStart = 50.0, socEnd = 80.0) + app.plumen.db.Charge(vehicleId = "x", startTs = day - 40000, endTs = day - 32000, socStart = 60.0, socEnd = 62.0)
+            CyclesSheet(Stats.cycles(t, more, status?.soc, vm.repo.capacityKwh, System.currentTimeMillis() / 1000), t, Stats.merge(t, 15), LocalDate.now(), energy, vm) {}
+        }
+    }
+}

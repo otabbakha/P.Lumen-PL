@@ -194,7 +194,7 @@
     <string name="road_calculated">Calculated route</string>
     <string name="road_none">No road route found · straight line</string>
     <string name="road_nothing">No route to show for this trip</string>
-    <string name="road_legend">no route found</string>
+    <string name="road_legend">way not known</string>
     <string name="outside">Outside</string>
     <string name="data_source">Source</string>
     <string name="source_log">Another trip log</string>
@@ -298,6 +298,11 @@
     <string name="update_available">Update available</string>
     <string name="version">Version</string>
     <string name="version_n">Version %1$s</string>
+    <string name="news_title">What\'s new in P.Lumen</string>
+    <string name="news_row">What\'s new</string>
+    <string name="news_new">New</string>
+    <string name="news_better">Better</string>
+    <string name="news_fixed">Fixed</string>
     <string name="channel">Channel</string>
     <string name="stable">Stable</string>
     <string name="beta">Beta</string>

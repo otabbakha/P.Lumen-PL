@@ -966,6 +966,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** A place to show, requested from outside (shortcut "stats" or "location"). */
     private val _openRequest = MutableStateFlow<String?>(null)
     val openRequest = _openRequest.asStateFlow()
+    /** False while the app is open for something: a notification, a shortcut, a shared place or the way back from the sign-in. */
+    val openedPlainly = MutableStateFlow(false)
     fun requestOpen(where: String) { _openRequest.value = where }
     fun consumeOpen() { _openRequest.value = null }
 

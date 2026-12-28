@@ -11,6 +11,7 @@ import app.plumen.core.AppLog
 import app.plumen.data.SecureStore
 import app.plumen.data.Settings
 import app.plumen.data.KwhCorrection
+import app.plumen.domain.Stats
 import app.plumen.db.Charge
 import app.plumen.db.Trip
 import app.plumen.db.AppDatabase
@@ -78,7 +79,8 @@ class TravelDayTest {
         repo.refresh(force = true)
     }
 
-    private suspend fun drive() {
+    /** [measured]: the history says what the trips used, except for the third. */
+    private suspend fun drive(measured: Boolean = false) {
         var soc = 90; var odo = 1000.0
         report(90.0, odo)
         legs.forEachIndexed { i, leg ->
@@ -90,7 +92,8 @@ class TravelDayTest {
                 soc -= step; odo += step * 2.5; at += step * 60
                 report(soc.toDouble(), odo)
             }
-            db.trips().insert(Trip(vehicleId = "one", startTs = from, endTs = at, distanceKm = odo - start, startOdo = start, endOdo = odo))
+            db.trips().insert(Trip(vehicleId = "one", startTs = from, endTs = at, distanceKm = odo - start, startOdo = start, endOdo = odo,
+                kwh = if (measured && i != 2) (odo - start) / 2.5 * kwhPerPercent else null))
             at += leg.gapMin * 60
             var level = leg.arrive + leg.gapMin * 2.5
             while (level < leg.to) { report(level, odo, charging = true); at += 120; level += 5 }
@@ -106,7 +109,7 @@ class TravelDayTest {
     @Test fun chargesBeginWhereTheTripEnded() = runBlocking {
         settings.update { it.copy(kwhCorrection = KwhCorrection.OFF) }
         drive()
-        repo.estimateTrips()
+        repo.estimateTrips(); repo.fillTemperatures()
         val all = charges(); val trips = db.trips().all("one").sortedBy { it.startTs }
         assertEquals(legs.map { it.arrive.toDouble() }, all.map { it.socStart })
         assertEquals(legs.map { it.to.toDouble() }, all.map { it.socEnd })
@@ -121,6 +124,42 @@ class TravelDayTest {
         assertTrue("when it began is only known roughly", repo.chargeCourse(all[0]).traced)
         assertEquals(24.0, repo.chargeCourse(all[0]).sections.first().levelFrom, 0.01)
         assertEquals("nothing is left to complete", emptyList<Any>(), repo.completePlan())
+    }
+
+    /** One value for the same drive, wherever it stands: list, day, month and the time between two charges. */
+    @Test fun everyPageShowsTheSame() = runBlocking {
+        settings.update { it.copy(kwhCorrection = KwhCorrection.OFF) }
+        drive(measured = true)
+        repo.estimateTrips()
+        val all = charges(); val trips = db.trips().all("one").sortedBy { it.startTs }
+        assertEquals(listOf(false, false, true, false, false), trips.map { it.kwhEstimated })
+        val now = System.currentTimeMillis() / 1000
+        val last = repo.status.value!!
+        val cycles = Stats.cycles(trips, all, last.soc, repo.capacityKwh, now, last.odometerKm).reversed()
+        assertEquals("each ends with the level the next charge begins with", all.drop(1).map { it.socStart }, cycles.dropLast(1).map { it.charge.socEnd!! - it.socUsed!! })
+        // The first trip was before the first charge.
+        trips.drop(1).zip(cycles).forEach { (t, c) ->
+            assertEquals(t.distanceKm, c.drivenKm, 0.1)
+            assertEquals(t.kwh!!, c.kwhUsed!!, 0.01)
+            assertEquals("≈ in both", t.kwhEstimated, c.rough)
+            assertTrue(c.fits)
+        }
+        val groups = Stats.merge(trips, 0, all)
+        val days = trips.map { Stats.date(it.startTs) }
+        val span = Stats.period(groups, all, days.first(), days.last().plusDays(1), 0.3, 1.7)
+        val rest = cycles.dropLast(1)
+        assertEquals(span.distanceKm, trips[0].distanceKm + rest.sumOf { it.drivenKm }, 0.1)
+        assertEquals(span.kwh, trips[0].kwh!! + rest.sumOf { it.kwhUsed!! }, 0.01)
+        assertEquals(span.kwh, groups.sumOf { it.kwh!! }, 0.001)
+        assertTrue(span.kwhEstimated)
+        // What a drive costs: its energy at the price of the charge before it.
+        val cost = trips.sumOf { t -> t.kwh!! * (all.lastOrNull { it.startTs <= t.startTs }?.pricePerKwh ?: 0.3) }
+        assertEquals(cost, span.cost, 0.001)
+        val (real, est) = Stats.rangeAt100(rest)
+        val same = rest.filter { it.estimateKm != null }
+        assertTrue(same.isNotEmpty())
+        assertEquals(same.sumOf { it.drivenKm } / same.sumOf { it.socUsed!! } * 100, real!!, 0.001)
+        assertEquals(same.sumOf { it.estimateKm!! } / same.sumOf { it.socUsed!! } * 100, est!!, 0.001)
     }
 
     @Test fun olderChargesAreCompletedOnlyAfterTheirPreview() = runBlocking {

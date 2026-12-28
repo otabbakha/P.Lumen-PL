@@ -193,7 +193,7 @@
     <string name="road_calculated">Berechnete Route</string>
     <string name="road_none">Keine Straßenroute gefunden · gerade Linie</string>
     <string name="road_nothing">Für diese Fahrt gibt es keine Route</string>
-    <string name="road_legend">keine Route gefunden</string>
+    <string name="road_legend">Weg nicht bekannt</string>
     <string name="outside">Außen</string>
     <string name="data_source">Quelle</string>
     <string name="source_log">Andere Fahrtenliste</string>
@@ -297,6 +297,11 @@
     <string name="update_available">Update verfügbar</string>
     <string name="version">Version</string>
     <string name="version_n">Version %1$s</string>
+    <string name="news_title">Neu in P.Lumen</string>
+    <string name="news_row">Neuerungen</string>
+    <string name="news_new">Neu</string>
+    <string name="news_better">Besser</string>
+    <string name="news_fixed">Behoben</string>
     <string name="channel">Kanal</string>
     <string name="stable">Stabil</string>
     <string name="beta">Beta</string>

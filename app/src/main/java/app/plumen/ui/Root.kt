@@ -169,7 +169,9 @@ fun PLumenRoot(vm: MainViewModel) {
     val settings by vm.settings.collectAsStateWithLifecycle()
     // Loading screen for 2 s each time the app is opened fresh (logo, "Made by Omar Tabbakha").
     var splash by rememberSaveable { mutableStateOf(true) }
+    val news = remember { app.plumen.ui.screens.NewsStore(ctx) }
     if (!settings.setupDone) {
+        LaunchedEffect(Unit) { news.firstStart() }
         // The setup begins with it; once is enough.
         LaunchedEffect(Unit) { splash = false }
         Box(Modifier.fillMaxSize()) {
@@ -178,6 +180,8 @@ fun PLumenRoot(vm: MainViewModel) {
         }
         return
     }
+    var unseen by remember { mutableStateOf(news.unseen()) }
+    val plain by vm.openedPlainly.collectAsStateWithLifecycle()
     if (splash) {
         Box(Modifier.fillMaxSize().background(p.background)) { app.plumen.ui.screens.Splash { splash = false } }
         return
@@ -243,6 +247,8 @@ fun PLumenRoot(vm: MainViewModel) {
         // Changed terms: shown once to people who accepted an older version.
         // In the demo nothing was accepted yet; the setup asks for it.
         else if (!settings.demo && settings.termsAccepted < app.plumen.ui.screens.TERMS_VERSION) app.plumen.ui.screens.TermsUpdateDialog(vm)
+        // After an update, once. Not over what somebody opened the app for: then the next time.
+        else if (!settings.demo && plain && unseen.isNotEmpty()) app.plumen.ui.screens.NewsSheet(unseen) { news.seen(); unseen = emptyList() }
         else if (tab == Tab.VEHICLE && !settings.demo && !settings.notesAsked) app.plumen.ui.screens.NotesQuestion { vm.update { it.copy(notesAsked = true) } }
     }
 }

@@ -1425,7 +1425,7 @@ private fun UpdatesPage(vm: MainViewModel) {
     LaunchedEffect(Unit) { if (u.release == null && !u.upToDate) vm.checkUpdate() }
 
     Card(padding = 8.dp) {
-        ListRow(null, stringResource(R.string.version), value = "0.3.10-beta.13", chevron = false)
+        ListRow(null, stringResource(R.string.version), value = BuildConfig.VERSION_NAME, chevron = false)
         Divider()
         Row(Modifier.fillMaxWidth().padding(vertical = 8.dp, horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Txt(stringResource(R.string.channel), size = 15, modifier = Modifier.weight(1f))
@@ -1457,9 +1457,12 @@ private fun UpdatesPage(vm: MainViewModel) {
 }
 
 @Composable
-internal fun HelpPage(vm: MainViewModel, open: (SettingsPage) -> Unit) {
+private fun HelpPage(vm: MainViewModel, open: (SettingsPage) -> Unit) {
     val p = P.c
     var legal by remember { mutableStateOf(false) }
+    var whatsNew by remember { mutableStateOf(false) }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val news = remember { NewsStore(context) }
     var setup by remember { mutableStateOf(false) }
     var report by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     // The report lists the car's contract services (which remote functions it has); read them once here.
@@ -1484,7 +1487,7 @@ internal fun HelpPage(vm: MainViewModel, open: (SettingsPage) -> Unit) {
         }
         Spacer(Modifier.height(10.dp))
         Card(padding = 8.dp) {
-            if (true) ListRow(null, stringResource(R.string.version), sub = stringResource(R.string.updates_play), value = "0.3.10-beta.13", chevron = false)
+            if (BuildConfig.PLAY) ListRow(null, stringResource(R.string.version), sub = stringResource(R.string.updates_play), value = BuildConfig.VERSION_NAME, chevron = false)
             else {
                 val s by vm.settings.collectAsStateWithLifecycle()
                 val u by vm.updateUi.collectAsStateWithLifecycle()
@@ -1494,13 +1497,16 @@ internal fun HelpPage(vm: MainViewModel, open: (SettingsPage) -> Unit) {
                     value = if (u.release != null) stringResource(R.string.update_available) else null, valueColor = p.gold,
                 ) { open(SettingsPage.UPDATES) }
             }
-            Divider()
-            ListRow(Ic.info, stringResource(R.string.whats_new_in, "").trim().let { if (it.startsWith("Neu")) "Neuerungen" else "What's new" }) { }
+            if (news.all.isNotEmpty()) {
+                Divider()
+                ListRow(Ic.info, stringResource(R.string.news_row)) { whatsNew = true }
+            }
             Divider()
             ListRow(Ic.doc, stringResource(R.string.terms_title)) { legal = true }
         }
     }
     if (legal) LegalSheet { legal = false }
+    if (whatsNew) NewsSheet(news.all) { whatsNew = false }
     if (report) ReportSheet(vm) { report = false }
     // Runs the setup assistant again; sign-in, trips and charges stay as they are.
     if (setup) Sheet(stringResource(R.string.run_setup_ask), { setup = false }) { RunSetup({ setup = false }) { setup = false; vm.update { it.copy(setupDone = false) } } }

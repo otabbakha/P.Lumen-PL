@@ -20,6 +20,8 @@ data class BatteryLoad(val residualWh: Double?, val capacityWh: Double?, val hea
  */
 object SocLog {
     const val KEY = "soc_log"
+    /** Only the temperature outside, for cars that report no battery level. */
+    const val TEMP_KEY = "temp_log"
     /** Kept for a problem report. */
     const val KEEP_SEC = 14 * 86400L
     /** What the app calculates with, see [recent]. */

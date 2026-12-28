@@ -193,7 +193,7 @@
     <string name="road_calculated">Percurso calculado</string>
     <string name="road_none">Nenhum percurso por estrada encontrado · linha reta</string>
     <string name="road_nothing">Sem percurso para mostrar nesta viagem</string>
-    <string name="road_legend">nenhum percurso encontrado</string>
+    <string name="road_legend">percurso desconhecido</string>
     <string name="outside">Exterior</string>
     <string name="data_source">Origem</string>
     <string name="source_log">Outro registo de viagens</string>
@@ -297,6 +297,11 @@
     <string name="update_available">Atualização disponível</string>
     <string name="version">Versão</string>
     <string name="version_n">Versão %1$s</string>
+    <string name="news_title">Novidades da P.Lumen</string>
+    <string name="news_row">Novidades</string>
+    <string name="news_new">Novo</string>
+    <string name="news_better">Melhorado</string>
+    <string name="news_fixed">Corrigido</string>
     <string name="channel">Canal</string>
     <string name="stable">Estável</string>
     <string name="beta">Beta</string>

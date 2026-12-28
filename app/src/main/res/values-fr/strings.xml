@@ -193,7 +193,7 @@
     <string name="road_calculated">Itinéraire calculé</string>
     <string name="road_none">Aucun itinéraire routier trouvé · ligne droite</string>
     <string name="road_nothing">Aucun itinéraire à afficher pour ce trajet</string>
-    <string name="road_legend">aucun itinéraire trouvé</string>
+    <string name="road_legend">trajet inconnu</string>
     <string name="outside">Extérieur</string>
     <string name="data_source">Source</string>
     <string name="source_log">Autre carnet de trajets</string>
@@ -297,6 +297,11 @@
     <string name="update_available">Mise à jour disponible</string>
     <string name="version">Version</string>
     <string name="version_n">Version %1$s</string>
+    <string name="news_title">Nouveautés de P.Lumen</string>
+    <string name="news_row">Nouveautés</string>
+    <string name="news_new">Nouveau</string>
+    <string name="news_better">Amélioré</string>
+    <string name="news_fixed">Corrigé</string>
     <string name="channel">Canal</string>
     <string name="stable">Stable</string>
     <string name="beta">Bêta</string>

@@ -15,6 +15,16 @@ class CarAlertsTest {
     private fun alert(id: String?, at: String, active: Boolean) =
         """{${if (id != null) "\"id\":\"$id\"," else ""}"type":"parkingBreakFault","active":$active,"startedAt":"$at"}"""
 
+    @Test fun aCarWithoutAlertsIsAskedOnceADay() {
+        val day = 86400L
+        assertEquals(day, CarAlerts.wait("HTTP 404 · 40400", null, "yes", had = false))
+        assertEquals(day, CarAlerts.wait("", "none (HTTP 404 · 40499)", "no", had = false))
+        assertEquals("the first alert must not come late", 0L, CarAlerts.wait("", "none (HTTP 404 · 40499)", "yes", had = false))
+        assertEquals("there were some before", 0L, CarAlerts.wait("HTTP 404 · 40400", null, "yes", had = true))
+        assertEquals("another failure", 0L, CarAlerts.wait("HTTP 500", null, "no", had = false))
+        assertEquals(0L, CarAlerts.wait(null, null, null, had = false))
+    }
+
     @Test fun shortAlertIsStillTold() {
         val u = CarAlerts.update(answer(alert("1", "2026-12-22T18:11:00Z", false)), "v", emptyList(), now)
         assertEquals(1, u.news.size)

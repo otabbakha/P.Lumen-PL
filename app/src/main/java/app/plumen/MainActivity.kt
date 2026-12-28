@@ -23,20 +23,16 @@ import app.plumen.ui.PLumenTheme
 
 val tmpPage by lazy { Runtime.getRuntime().exec(arrayOf("getprop", "debug.plumen.page")).inputStream.bufferedReader().readText().trim() }
 
-val tmpMatch by lazy {
-    val now = System.currentTimeMillis() / 1000
-    fun c(ago: Int, from: Double, to: Double, kwh: Double, own: Boolean = false) = app.plumen.db.Charge(vehicleId = "v", startTs = now - ago * 3600, endTs = now - ago * 3600 + 1800, socStart = from, socEnd = to, kwh = kwh, pricePerKwh = 0.49, priceManual = own, source = "level", dc = true)
-    app.plumen.ui.MatchUi(busy = false, starts = true, off = setOf(2), plan = app.plumen.domain.ChargeMatch.Plan(listOf(
-        c(5, 41.0, 80.0, 16.2) to c(5, 32.0, 80.0, 19.9), c(9, 55.0, 85.0, 12.5, true) to c(9, 28.0, 85.0, 23.7, true), c(30, 22.0, 70.0, 19.9) to c(30, 20.0, 70.0, 20.8),
-    ).map { app.plumen.domain.ChargeMatch.Row(it.first, it.second) }, emptyList()))
-}
-
 class MainActivity : AppCompatActivity() {
     private val vm: MainViewModel by viewModels()
+    /** Opened for something since the app was last left, see [MainViewModel.openedPlainly]. */
+    private var forSomething = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        if (tmpPage.startsWith("flow")) vm.update { it.copy(demo = false, setupDone = true, termsAccepted = if (tmpPage == "flow0") 12 else 13, notesAsked = true) }
+        if (tmpPage in listOf("flow0", "flow1")) getSharedPreferences("news", MODE_PRIVATE).edit().putInt("seen", 0).commit()
         handleRedirect(intent)
         handleQuick()
         handleShare(intent)
@@ -50,7 +46,7 @@ class MainActivity : AppCompatActivity() {
         if (savedInstanceState == null) vm.refresh(app.plumen.core.LogText.OPENED)
         setContent {
             val s by vm.settings.collectAsStateWithLifecycle()
-            PLumenTheme(s.theme) { if (tmpPage == "starts") app.plumen.ui.screens.MatchSheet(tmpMatch, vm) else if (tmpPage.startsWith("news") || tmpPage == "about") app.plumen.ui.screens.NewsTmp(vm, tmpPage) else PLumenRoot(vm) }
+            PLumenTheme(s.theme) { if (tmpPage in listOf("months", "cycles", "news", "news3", "day")) app.plumen.ui.screens.TmpStats(vm, tmpPage) else PLumenRoot(vm) }
         }
     }
 
@@ -70,9 +66,20 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    override fun onResume() {
+        super.onResume()
+        vm.openedPlainly.value = !forSomething
+    }
+
+    override fun onStop() {
+        super.onStop()
+        forSomething = false
+    }
+
     /** Shortcuts, widgets, tiles and notification buttons open the app with a command or a place to show. */
     private fun handleQuick() {
         val r = QuickCommand.take() ?: return
+        forSomething = true
         r.command?.let { vm.send(it) }
         r.tab?.let { vm.requestOpen(it) }
     }
@@ -87,6 +94,7 @@ class MainActivity : AppCompatActivity() {
             i.action == Intent.ACTION_VIEW && i.data?.scheme.equals("geo", ignoreCase = true) -> i.data.toString()
             else -> return
         }
+        forSomething = true
         vm.openShared(text)
         setIntent(Intent(this, MainActivity::class.java))
     }
@@ -95,6 +103,7 @@ class MainActivity : AppCompatActivity() {
     private fun handleRedirect(intent: Intent?) {
         val data = intent?.data ?: return
         if (data.host == "oauth2redirect" && data.getQueryParameter("code") != null) {
+            forSomething = true
             vm.signInCame(data.toString())
             setIntent(Intent(this, MainActivity::class.java))
         }
