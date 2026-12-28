@@ -3,22 +3,26 @@ package app.plumen.ui
 import org.maplibre.geojson.Feature
 import org.maplibre.geojson.FeatureCollection
 import org.maplibre.geojson.Geometry
+import org.maplibre.geojson.LineString
+import org.maplibre.geojson.MultiLineString
 import org.maplibre.geojson.MultiPolygon
 import org.maplibre.geojson.Point
 import org.maplibre.geojson.Polygon
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.atan
+import kotlin.math.ceil
 import kotlin.math.cos
 import kotlin.math.floor
 import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.sin
 import kotlin.math.sinh
 
 /**
- * Houses for the tilted map, worked out from the outlines the map already has: soft corners near by, and
- * windows that keep away from corners, ground and roof. All lengths are metres around ([lat0], [lon0]).
+ * Houses and trees for the tilted map, worked out from what the map already has: soft corners near by, windows
+ * that keep away from corners, ground and roof, and houses that let the route behind them shine through. All lengths are metres around ([lat0], [lon0]).
  */
 internal class CityShapes(private val lat0: Double, private val lon0: Double) {
     data class Spot(val x: Double, val y: Double)
@@ -30,11 +34,17 @@ internal class CityShapes(private val lat0: Double, private val lon0: Double) {
         val south = rings[0].minOf { it.y }
         val north = rings[0].maxOf { it.y }
 
+        /** It stands between the camera and the route. */
+        var hides = false
+            internal set
+
         /** One of four greys, so that neighbours can be told apart. */
         val tone get() = floor(height * 1.7).toInt() % 4
 
         /** Not in the strip that the neighbouring tile draws as well. */
         fun owns(at: Spot) = at.x in own.west..own.east && at.y in own.south..own.north
+
+        fun has(at: Spot) = at.x in west..east && at.y in south..north && inside(rings[0], at) && rings.drop(1).none { inside(it, at) }
 
         fun away(from: Spot) = hypot(max(0.0, max(west - from.x, from.x - east)), max(0.0, max(south - from.y, from.y - north)))
     }
@@ -60,10 +70,112 @@ internal class CityShapes(private val lat0: Double, private val lon0: Double) {
         }
     }
 
+    /** Marks the [houses] that the [way] is hidden behind, seen from [eye], which is [high] above the ground. */
+    fun hide(houses: List<House>, way: List<Spot>, eye: Spot, high: Double) {
+        val top = houses.maxOfOrNull { it.height } ?: return
+        dense(way).forEach { p ->
+            val far = hypot(eye.x - p.x, eye.y - p.y).coerceAtLeast(1.0)
+            // Only so far is the line of sight lower than the highest house.
+            val low = min(far, far * top / high)
+            val end = Spot(p.x + (eye.x - p.x) * low / far, p.y + (eye.y - p.y) * low / far)
+            val near = houses.filter { !it.hides && it.east > min(p.x, end.x) && it.west < max(p.x, end.x) && it.north > min(p.y, end.y) && it.south < max(p.y, end.y) }
+            if (near.isNotEmpty()) for (step in 0..(low / SIGHT).toInt()) {
+                val part = step * SIGHT / far
+                val at = Spot(p.x + (eye.x - p.x) * part, p.y + (eye.y - p.y) * part)
+                near.forEach { if (!it.hides && high * part < it.height && it.has(at)) it.hides = true }
+            }
+        }
+        // A low part that touches such a house belongs to it.
+        val main = houses.filter { it.hides }
+        houses.filter { h -> !h.hides && main.any { m -> h.height < m.height * 0.6 && h.touches(m) } }.forEach { it.hides = true }
+    }
+
+    private fun House.touches(o: House) = east > o.west - 1 && west < o.east + 1 && north > o.south - 1 && south < o.north + 1 &&
+        (rings[0].any { o.has(it) || beside(o.rings[0] + o.rings[0][0], it) < 1 } || o.rings[0].any { has(it) || beside(rings[0] + rings[0][0], it) < 1 })
+
+    /** A spot every few metres along a line. */
+    private fun dense(line: List<Spot>) = line.zipWithNext().flatMap { (a, b) ->
+        val n = ceil(hypot(b.x - a.x, b.y - a.y) / 3).toInt().coerceAtLeast(1)
+        (0 until n).map { Spot(a.x + (b.x - a.x) * it / n, a.y + (b.y - a.y) * it / n) }
+    }
+
+    /** How far a place is from a line. */
+    private fun beside(line: List<Spot>, at: Spot) = line.zipWithNext().minOfOrNull { (a, b) ->
+        val dx = b.x - a.x; val dy = b.y - a.y
+        val t = (((at.x - a.x) * dx + (at.y - a.y) * dy) / max(dx * dx + dy * dy, 1e-4)).coerceIn(0.0, 1.0)
+        hypot(a.x + dx * t - at.x, a.y + dy * t - at.y)
+    } ?: FAR
+
+    /**
+     * The [most] nearest trees on [green] ground and their shadows, none close to a house, one of the [roads] or the
+     * [way]. The map does not know single trees: these are only for the looks. A place always has the same tree.
+     */
+    fun trees(green: List<Feature>, houses: List<House>, roads: List<Feature>, way: List<Spot>, near: Spot, most: Int = TREES): Pair<FeatureCollection, FeatureCollection> {
+        val lines = (roads.flatMap { f -> lines(f.geometry()) } + listOf(way)).filter { it.size > 1 }.map { l ->
+            Reach(l, l.minOf { it.x } - CLEAR, l.maxOf { it.x } + CLEAR, l.minOf { it.y } - CLEAR, l.maxOf { it.y } + CLEAR)
+        }.filter { it.west < near.x + WOODS && it.east > near.x - WOODS && it.south < near.y + WOODS && it.north > near.y - WOODS }
+        val places = green.flatMap { outlines(it.geometry()) }.flatMap { (rings, _) ->
+            val o = rings[0]
+            fun steps(from: Double, to: Double, middle: Double, start: Double, wide: Double) =
+                floor((max(from, middle - WOODS) + start) / wide).toInt()..ceil((min(to, middle + WOODS) + start) / wide).toInt()
+            steps(o.minOf { it.y }, o.maxOf { it.y }, near.y, lat0 * METRES, GRID).flatMap { j -> steps(o.minOf { it.x }, o.maxOf { it.x }, near.x, lon0 * perLon, column).map { it to j } }
+                .filter { (i, j) -> chance(i, j) % 5 <= 2 }
+                .map { (i, j) -> val n = chance(i, j); Triple(n, Spot((i + n % 89 / 89.0 * 0.8) * column - lon0 * perLon, (j + n % 97 / 97.0 * 0.8) * GRID - lat0 * METRES), rings) }
+                .filter { (_, at, r) -> hypot(at.x - near.x, at.y - near.y) < WOODS && inside(r[0], at) && r.drop(1).none { inside(it, at) } }
+        }.distinctBy { it.second }.sortedBy { (_, at, _) -> hypot(at.x - near.x, at.y - near.y) }
+        val chosen = places.asSequence().filter { (_, at, _) ->
+            houses.none { h -> h.away(at) < 4 && (h.has(at) || beside(h.rings[0] + h.rings[0][0], at) < 4) } &&
+                lines.none { at.x in it.west..it.east && at.y in it.south..it.north && beside(it.line, at) < CLEAR }
+        }.take(most).toList()
+        return FeatureCollection.fromFeatures(chosen.flatMap { (n, at, _) -> tree(n, at) }) to FeatureCollection.fromFeatures(chosen.map { (n, at, _) -> shadow(n, at) })
+    }
+
+    private class Reach(val line: List<Spot>, val west: Double, val east: Double, val south: Double, val north: Double)
+
+    /** The trees stand in a grid that stays where it is when the map moves: so wide is its column here, in metres. */
+    private val column = GRID / cos(Math.toRadians(Math.rint(lat0))) * cos(Math.toRadians(lat0))
+
+    private fun chance(i: Int, j: Int) = ((i * 73856093) xor (j * 19349663)).let { it xor (it ushr 13) } and 0xFFFF
+
+    private fun kind(n: Int) = KINDS[n / 7 % KINDS.size]
+    private fun scale(n: Int) = 0.72 + n % 37 / 68.0
+
+    /** The trunk and, one above the other, the parts of the crown. */
+    private fun tree(n: Int, at: Spot): List<Feature> {
+        val s = scale(n)
+        return kind(n).parts.mapIndexed { part, (wide, low, high) ->
+            val ring = (0 until SIDES).map { k ->
+                val far = wide * s * if (part == 0) 1.0 else 0.86 + (n * (k + 3) * 31 + part * 170) % 29 / 100.0
+                Spot(at.x + far * cos(2 * PI * k / SIDES + n), at.y + far * sin(2 * PI * k / SIDES + n))
+            }
+            Feature.fromGeometry(polygon(listOf(ring))).apply {
+                addNumberProperty("b", low * s); addNumberProperty("h", high * s)
+                addNumberProperty("tone", if (part == 0) 0 else (if (part == 3) 2 else 1) + 2 * (n / 53 % 3) + if (kind(n).dark) 6 else 0)
+            }
+        }
+    }
+
+    /** From the foot of the trunk away from the sun. */
+    private fun shadow(n: Int, at: Spot): Feature {
+        val s = scale(n); val k = kind(n)
+        fun arc(x: Double, y: Double, wide: Double, from: Double) = (0..8).map { val t = from + PI * it / 8; Spot(x + wide * sin(t), y + wide * cos(t)) }
+        val ring = arc(at.x, at.y, 0.5 * s, SUN + PI / 2) + arc(at.x + sin(SUN) * k.shade * s, at.y + cos(SUN) * k.shade * s, k.parts.maxOf { it.first } * 0.85 * s, SUN - PI / 2)
+        return Feature.fromGeometry(polygon(listOf(ring)))
+    }
+
+    /** The [parts] of a tree from below: how wide, from and to which height. */
+    private class Kind(val shade: Double, val dark: Boolean, val parts: List<Triple<Double, Double, Double>>)
+
+    private fun lines(g: Geometry?): List<List<Spot>> = when (g) {
+        is LineString -> listOf(g.coordinates())
+        is MultiLineString -> g.coordinates()
+        else -> emptyList()
+    }.map { l -> l.map { spot(it.latitude(), it.longitude()) } }
+
     /** The walls of [houses]; those less than [soft] metres from [near] get round corners. */
     fun walls(houses: List<House>, near: Spot, soft: Double = SOFT): FeatureCollection = FeatureCollection.fromFeatures(houses.map { h ->
         val rings = if (h.away(near) < soft) h.rings.map(::rounded) else h.rings
-        Feature.fromGeometry(polygon(rings)).apply { addNumberProperty("h", h.height); addNumberProperty("b", h.base); addNumberProperty("tone", h.tone) }
+        Feature.fromGeometry(polygon(rings)).apply { addNumberProperty("h", h.height); addNumberProperty("b", h.base); addNumberProperty("tone", h.tone); addBooleanProperty("s", h.hides) }
     })
 
     /**
@@ -80,7 +192,7 @@ internal class CityShapes(private val lat0: Double, private val lon0: Double) {
                 val sill = h.base + EDGE + room / floors * floor + (room / floors - TALL) / 2
                 panes.withIndex().groupBy({ lit(it.index, floor, seed) }, { it.value }).map { (lit, some) ->
                     Feature.fromGeometry(MultiPolygon.fromPolygons(some.map { polygon(listOf(it)) })).apply {
-                        addNumberProperty("b", sill); addNumberProperty("h", sill + TALL); addBooleanProperty("l", lit)
+                        addNumberProperty("b", sill); addNumberProperty("h", sill + TALL); addBooleanProperty("l", lit); addBooleanProperty("s", h.hides)
                     }
                 }
             }
@@ -177,6 +289,31 @@ internal class CityShapes(private val lat0: Double, private val lon0: Double) {
     private fun shown(height: Double) = min(height, TOWER) + max(0.0, height - TOWER) * 0.4
 
     companion object {
+        private fun inside(ring: List<Spot>, at: Spot): Boolean {
+            var odd = false
+            ring.indices.forEach { i ->
+                val a = ring[i]; val b = ring[(i + 1) % ring.size]
+                if ((a.y > at.y) != (b.y > at.y) && at.x < (b.x - a.x) * (at.y - a.y) / (b.y - a.y) + a.x) odd = !odd
+            }
+            return odd
+        }
+
+        private val ROUND_TREE = Kind(4.0, false, listOf(Triple(0.4, 0.0, 2.8), Triple(1.45, 2.4, 3.1), Triple(2.0, 3.1, 4.7), Triple(1.3, 4.7, 5.8)))
+        private val FIR = Kind(5.4, true, listOf(Triple(0.36, 0.0, 1.7), Triple(1.9, 1.5, 3.1), Triple(1.3, 3.1, 4.9), Triple(0.65, 4.9, 6.9)))
+        private val SLIM = Kind(5.4, false, listOf(Triple(0.34, 0.0, 2.3), Triple(1.0, 2.0, 4.4), Triple(1.2, 4.4, 6.4), Triple(0.7, 6.4, 7.7)))
+        private val BROAD = Kind(4.0, false, listOf(Triple(0.5, 0.0, 2.3), Triple(2.1, 2.1, 3.0), Triple(2.7, 3.0, 4.0), Triple(1.7, 4.0, 4.8)))
+        /** How often each kind comes. */
+        private val KINDS = listOf(ROUND_TREE, ROUND_TREE, ROUND_TREE, FIR, FIR, SLIM, BROAD, BROAD)
+        private const val SIDES = 9
+        /** One tree at most in a square of so many metres, and none farther away than this. */
+        private const val GRID = 17.0
+        private const val WOODS = 330.0
+        private const val TREES = 40
+        /** From the middle of a road. */
+        private const val CLEAR = 9.0
+        /** Shadows fall to the north-east. */
+        private const val SUN = PI / 6
+        private const val SIGHT = 1.5
         private const val METRES = 111_320.0
         private const val FAR = 1e9
         /** The map's most detailed tiles: so many side by side around the world, each with a strip of 1/64 more. */

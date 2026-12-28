@@ -63,6 +63,7 @@ import org.maplibre.android.module.http.HttpRequestUtil
 import org.maplibre.android.offline.OfflineManager
 import org.maplibre.android.style.layers.Property
 import org.maplibre.android.style.layers.PropertyFactory
+import org.maplibre.android.style.expressions.Expression
 import org.maplibre.android.style.light.Position
 import org.maplibre.android.style.sources.GeoJsonSource
 import org.maplibre.android.style.sources.VectorSource
@@ -80,6 +81,7 @@ import kotlin.math.cos
 import kotlin.math.floor
 import kotlin.math.hypot
 import kotlin.math.log2
+import kotlin.math.min
 import kotlin.math.pow
 import kotlin.math.sin
 import kotlin.math.sinh
@@ -208,24 +210,36 @@ internal fun mapBitmap(ctx: Context, width: Float, height: Float, draw: (Canvas)
     return b
 }
 
-/** The app's own houses. */
-private val CITY = listOf("city_wall", "city_window", "city_roof")
+/** What the app's own view of a town takes the place of. */
+private val PLAIN = listOf("building_3d") +
+    listOf("service", "minor", "tertiary", "secondary", "primary", "trunk", "motorway").flatMap { listOf("case_$it", "road_$it") }
+
+/** The app's own view of a town: houses, trees, shadows and roads as wide as they are. */
+private fun Style.own() = layers.map { it.id }.filter { it.startsWith("city_") && !(tmpKind == "c" && (it.startsWith("city_case") || it.startsWith("city_road") || it == "city_middle")) && !(tmpKind == "d" && it in listOf("city_shade_low", "city_shade_high", "city_foot")) }
 
 private fun Style.show(layers: List<String>, on: Boolean) =
     layers.forEach { getLayer(it)?.setProperties(PropertyFactory.visibility(if (on) Property.VISIBLE else Property.NONE)) }
 
+private fun Style.shows(layer: String) = getLayer(layer)?.visibility?.value == Property.VISIBLE
+
 /** The light on the houses from the south-west, [low] degrees down from straight above. */
 private fun Style.sun(strength: Float, low: Float) = light?.run { setIntensity(strength); setPosition(Position(1.15f, 210f, low)) }
 
+/** The plain map with (or without) plain houses. */
+private fun Style.plain(raised: Boolean) { show(PLAIN, true); show(listOf("building_3d"), raised); show(own(), false) }
+
+private class Town(val walls: FeatureCollection, val windows: FeatureCollection, val trees: FeatureCollection, val shade: FeatureCollection)
+
 /**
- * Draws the app's own houses for the part of the map in view, until cancelled. The map's plain houses stay until the
- * own ones are really there, and come back wherever there are none. A new view ends the work for the former one.
+ * Draws the app's own houses and trees for the part of the map in view, until cancelled. The map's plain houses stay
+ * until the own ones are really there, and come back wherever there are none. A new view ends the work for the former
+ * one. Houses in front of the [way] let it shine through.
  */
 internal var tmpFrame: (() -> Unit)? = null
 internal fun tmpProp(n: String) = Runtime.getRuntime().exec(arrayOf("getprop", n)).inputStream.bufferedReader().readText().trim()
 internal val tmpKind by lazy { tmpProp("debug.kind") }
 internal fun tmpLog(s: String) = android.util.Log.i("TmpCity", s)
-private suspend fun MapState.city(style: Style) {
+private suspend fun MapState.town(style: Style, way: List<MapPoint>) {
     // What the houses on the map were made from: the map comes to rest once more when they are drawn.
     var made: Pair<CameraPosition, Int>? = null
     // While the map is pushed far, too: new parts of it come into view on the way.
@@ -234,47 +248,59 @@ private suspend fun MapState.city(style: Style) {
         val m = map ?: return@collectLatest
         val camera = m.cameraPosition
         val target = camera.target ?: return@collectLatest
-        val found = if (camera.zoom < CITY_ZOOM) emptyList() else
-            style.getSourceAs<VectorSource>("map")?.querySourceFeatures(arrayOf("building"), null).orEmpty()
-        if (made == camera to found.size) { swap(style); return@collectLatest }
-        val t0 = System.nanoTime(); val shapes = CityShapes(target.latitude, target.longitude)
+        if (camera.zoom < TOWN_ZOOM) { made = null; style.plain(raised = true); return@collectLatest }
+        val source = style.getSourceAs<VectorSource>("map") ?: return@collectLatest
+        val t0 = System.nanoTime(); fun find(vararg layers: String, only: Expression? = null) = source.querySourceFeatures(arrayOf(*layers), only)
+        val found = find("building"); val green = find("landcover", "park"); val roads = find("transportation", only = ROADS)
+        val tq = System.nanoTime()
+        if (roads.isEmpty() && found.isEmpty()) { made = null; style.plain(raised = true); return@collectLatest }
+        val now = camera to found.size + green.size + roads.size
+        if (made == now) { swap(style); return@collectLatest }
+        val shapes = CityShapes(target.latitude, target.longitude)
         val middle = shapes.spot(target.latitude, target.longitude)
+        fun away(at: CityShapes.Spot) = hypot(at.x - middle.x, at.y - middle.y)
         // No house beyond the farthest corner of the view, whichever way it turns.
-        val reach = 1.1 * m.projection.visibleRegion.let { v -> listOfNotNull(v.farLeft, v.farRight, v.nearLeft, v.nearRight) }
-            .maxOf { p -> shapes.spot(p.latitude, p.longitude).let { hypot(it.x - middle.x, it.y - middle.y) } } + STEP
-        // The camera stands behind the middle of the map, so many metres away on the ground.
-        val back = size.height / density * 1.5 * metresPerDp(target.latitude, camera.zoom) * sin(Math.toRadians(camera.tilt))
-        val toward = Math.toRadians(camera.bearing)
-        val eye = CityShapes.Spot(middle.x - sin(toward) * back, middle.y - cos(toward) * back)
+        val reach = STEP + 1.1 * m.projection.visibleRegion.let { v -> listOfNotNull(v.farLeft, v.farRight, v.nearLeft, v.nearRight) }.maxOf { away(shapes.spot(it.latitude, it.longitude)) }
+        // The camera stands behind the middle of the map.
+        val far = size.height / density * 1.5 * metresPerDp(target.latitude, camera.zoom)
+        val toward = Math.toRadians(camera.bearing); val slant = Math.toRadians(camera.tilt)
+        val eye = CityShapes.Spot(middle.x - sin(toward) * sin(slant) * far, middle.y - cos(toward) * sin(slant) * far)
+        val close = camera.zoom >= WINDOW_ZOOM
         val drawn = withContext(Dispatchers.Default) {
             val all = shapes.houses(found).filter { it.away(middle) < reach }
             ensureActive()
-            val walls = shapes.walls(all, middle, if (tmpKind == "e") 0.0 else 150.0)
+            val route = way.map { shapes.spot(it.lat, it.lon) }.zipWithNext().filter { (a, b) -> min(away(a), away(b)) < ROUTE }.flatMap { it.toList() }
+            shapes.hide(all, route, eye, far * cos(slant))
             ensureActive()
-            if (all.isEmpty()) null else walls to if (tmpKind == "h" || camera.zoom < WINDOW_ZOOM) NOTHING else shapes.windows(all, middle, eye, if (tmpKind == "w2") 200.0 else 300.0)
+            val walls = shapes.walls(all, middle)
+            ensureActive()
+            val windows = if (close) shapes.windows(all, middle, eye) else NOTHING
+            ensureActive()
+            val (trees, shade) = if (close && tmpKind != "b") shapes.trees(green.filter(::hasTrees), all, roads, route, middle) else NOTHING to NOTHING
+            Town(walls, windows, trees, shade)
         }
-        made = camera to found.size
-        if (drawn == null) {
-            style.show(listOf("building_3d"), true); style.show(CITY, false)
-            return@collectLatest
-        }
-        val t1 = System.nanoTime()
-        style.getSourceAs<GeoJsonSource>("city_walls")?.setGeoJson(drawn.first)
-        style.getSourceAs<GeoJsonSource>("city_windows")?.setGeoJson(drawn.second)
-        style.show(CITY, true)
-        tmpLog("made ${found.size} found, windows ${drawn.second.features()!!.sumOf { (it.geometry() as org.maplibre.geojson.MultiPolygon).coordinates().size }}, work ${(t1 - t0) / 1000000} ms, set ${(System.nanoTime() - t1) / 1000000} ms zoom ${camera.zoom}")
-        swap(style)
+        made = now; val t1 = System.nanoTime()
+        fun set(source: String, to: FeatureCollection) = style.getSourceAs<GeoJsonSource>(source)?.setGeoJson(to)
+        set("city_walls", drawn.walls); set("city_windows", drawn.windows); set("city_trees", drawn.trees); set("city_tree_shade", drawn.shade)
+        style.show(style.own(), true)
+        tmpLog("made $tmpKind ${found.size} found ${roads.size} roads, windows ${drawn.windows.features()!!.sumOf { (it.geometry() as org.maplibre.geojson.MultiPolygon).coordinates().size }}, trees ${drawn.shade.features()!!.size}, main ${(tq - t0) / 1000000} ms, work ${(t1 - tq) / 1000000} ms zoom ${camera.zoom}")
+        swap(style, drawn.walls.features().isNullOrEmpty())
     }
 }
 
-/** Takes the plain houses away once the own ones are on the screen. If they never are, the plain ones stay. */
-private suspend fun MapState.swap(style: Style) {
+private val ROADS = Expression.match(Expression.get("class"), Expression.literal(false),
+    *listOf("motorway", "trunk", "primary", "secondary", "tertiary", "minor", "service", "busway", "rail").map { Expression.stop(it, true) }.toTypedArray())
+
+private fun hasTrees(f: Feature) = f.getStringProperty("class").let { it == "grass" || it == "wood" || it != null && "park" in it }
+
+/** Takes the plain houses and roads away once the own houses are on the screen, or at once where there are [none]. */
+private suspend fun MapState.swap(style: Style, none: Boolean = false) {
     val m = map ?: return
     val all = RectF(0f, 0f, size.width.toFloat(), size.height.toFloat())
     repeat(TRIES) {
-        if (style.getLayer("building_3d")?.visibility?.value == Property.NONE || style.getLayer("city_wall")?.visibility?.value == Property.NONE) return
-        delay(FRAME)
-        if (m.queryRenderedFeatures(all, "city_wall").isNotEmpty()) { tmpLog("swapped"); style.show(listOf("building_3d"), false) }
+        if (!style.shows("city_wall") || !style.shows("building_3d")) return
+        if (!none) delay(FRAME)
+        if (none || m.queryRenderedFeatures(all, "city_wall").isNotEmpty()) { tmpLog("swapped"); style.show(PLAIN, false) }
     }
 }
 
@@ -286,8 +312,10 @@ private const val FRAME = 100L
 private const val TRIES = 30
 /** So many metres the map can be pushed before the houses are worked out again. */
 private const val STEP = 400.0
+/** Houses let the route shine through so many metres around the middle of the map. */
+private const val ROUTE = 420.0
 /** From here on the tilted map shows houses, and windows. */
-private const val CITY_ZOOM = 15.0
+private const val TOWN_ZOOM = 15.0
 private const val WINDOW_ZOOM = 16.0
 
 /** The camera of a [VectorMap] and what is known about it. */
@@ -485,7 +513,7 @@ internal data class MapFree(val left: Int, val top: Int, val right: Int, val bot
 /**
  * The map in the app's own colours, drawn from map data and so sharp at any size, with [lines] below
  * and [pins] above its names. [onTap]: a tap beside every pin. Not [interactive]: it does not move at all.
- * It can be turned and tilted only when it is [deep]. [houses]: with the app's own houses when it is tilted.
+ * It can be turned and tilted only when it is [deep]. [houses]: with the app's own houses, trees and roads when it is tilted.
  */
 @Composable
 internal fun VectorMap(state: MapState, lines: List<MapLine>, pins: List<MapPin>, modifier: Modifier = Modifier, interactive: Boolean = true, deep: Boolean = false, houses: Boolean = false, onLongPress: ((MapPoint) -> Unit)? = null, onTap: (() -> Unit)? = null) {
@@ -556,12 +584,14 @@ internal fun VectorMap(state: MapState, lines: List<MapLine>, pins: List<MapPin>
         style?.takeIf { it.isFullyLoaded }?.getSourceAs<GeoJsonSource>("lines")?.setGeoJson(linesJson(lines))
     }
     val raised = state.raised
-    LaunchedEffect(style, raised, houses, dark) {
+    val way = remember(lines) { lines.maxByOrNull { it.points.size }?.points.orEmpty() }
+    LaunchedEffect(style, raised, houses, way) {
         val s = style?.takeIf { it.isFullyLoaded } ?: return@LaunchedEffect
-        s.show(listOf("building_3d"), raised)
-        s.show(CITY, false)
-        s.sun(if (houses) (if (dark) 0.34f else 0.27f) else 0.22f, if (houses) 58f else 30f)
-        if (raised && houses) state.city(s)
+        val own = raised && houses
+        // A new route: the own houses stay until those for it are there.
+        if (!own || !s.shows("city_wall")) s.plain(raised)
+        s.sun(if (!own) 0.22f else if (dark) 0.34f else 0.27f, if (own) 58f else 30f)
+        if (own) state.town(s, way)
     }
     // The pictures the style has, the longest unused one first.
     val known = remember(style) { linkedSetOf<String>() }

@@ -90,4 +90,39 @@ class CityShapesTest {
         assertTrue(xs.zipWithNext().all { (a, b) -> b - a < 5 })
         assertTrue(hypot(xs.first() + 50, 0.0) < 5 && hypot(xs.last() - 50, 0.0) < 5)
     }
+
+    private fun meadow(): Feature {
+        val r = listOf(-0.004 to -0.003, 0.004 to -0.003, 0.004 to 0.003, -0.004 to 0.003, -0.004 to -0.003)
+        return Feature.fromGeometry(Polygon.fromLngLats(listOf(r.map { Point.fromLngLat(lon + it.first, lat + it.second) })))
+    }
+
+    @Test fun aHouseBetweenTheCameraAndTheRouteLetsItShineThrough() {
+        // The camera stands 300 m south and 200 m high; the route runs from west to east behind the first house.
+        val h = city.houses(listOf(house(0.0, 0.0, 20.0), house(0.0, 60.0, 20.0), house(0.0, -20.0, 5.0), house(200.0, 0.0, 20.0)))
+        city.hide(h, listOf(CityShapes.Spot(-20.0, 20.0), CityShapes.Spot(40.0, 20.0)), CityShapes.Spot(10.0, -300.0), 200.0)
+        assertEquals(listOf(true, false, false, false), h.map { it.hides })
+    }
+
+    @Test fun aLowPartOfSuchAHouseShinesThroughToo() {
+        val h = city.houses(listOf(house(0.0, 0.0, 20.0), house(0.0, -10.0, 4.0)))
+        city.hide(h, listOf(CityShapes.Spot(-20.0, 20.0), CityShapes.Spot(40.0, 20.0)), CityShapes.Spot(10.0, -300.0), 200.0)
+        assertTrue(h.all { it.hides })
+    }
+
+    @Test fun treesKeepAwayFromHousesAndTheRoute() {
+        val way = listOf(CityShapes.Spot(-300.0, 0.0), CityShapes.Spot(300.0, 0.0))
+        val h = city.houses(listOf(house(20.0, 20.0, wide = 60.0)))
+        val (trees, shadows) = city.trees(listOf(meadow()), h, emptyList(), way, here, most = 500)
+        assertTrue(shadows.features()!!.size > 100)
+        assertEquals(4 * shadows.features()!!.size, trees.features()!!.size)
+        trees.outlines().forEach { t -> val x = t.dropLast(1).map { it.x }.average(); val y = t.dropLast(1).map { it.y }.average(); assertTrue(kotlin.math.abs(y) > 8 && !(x in 17.0..83.0 && y in 17.0..33.0)) }
+        assertEquals(40, city.trees(listOf(meadow()), h, emptyList(), way, here).second.features()!!.size)
+    }
+
+    @Test fun treesStayWhereTheyAreWhenTheMapMoves() {
+        fun places(c: CityShapes) = c.trees(listOf(meadow()), emptyList(), emptyList(), emptyList(), c.spot(lat, lon), most = 500).first.features()!!
+            .map { (it.geometry() as Polygon).coordinates()[0][0] }.map { Math.round(it.longitude() * 1e5) to Math.round(it.latitude() * 1e5) }.toSet()
+        val a = places(city); val b = places(CityShapes(lat + 0.0013, lon + 0.0021))
+        assertTrue(a.size > 400 && (a intersect b).size > a.size * 0.9)
+    }
 }

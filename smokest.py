@@ -17,7 +17,7 @@ night=True
 where={'stadt':'53.572478_9.9812_266_17.3','wohnen':'53.6497_10.1660_266_17.3'}[PART]
 def out(): return [l.split('TmpCity : ')[-1] for l in subprocess.run(['adb','logcat','-d','-s','TmpCity'],capture_output=True,text=True).stdout.splitlines() if 'TmpCity : ' in l]
 sh('setprop','debug.cam',where)
-for k in ('0','w2','w3','0','w3'):
+for k in ('0','a','b','c','d','0'):
     sh('logcat','-c'); sh('setprop','debug.kind',k); sh('setprop','debug.drive','3'); start('en',night)
     t=time.time()
     while time.time()-t<150 and not any('run end' in l for l in out()): time.sleep(3)
@@ -27,9 +27,9 @@ for k in ('0','w2','w3','0','w3'):
 sh('setprop','debug.drive','0')
 for nm,cam in (('ort',where),('grenze','53.572478_9.97559_0_17.6')) if PART=='stadt' else (('ort',where),):
     sh('setprop','debug.cam',cam)
-    for k in ('0','w3'):
+    for k in ('0','a'):
         for nn in (True,False):
             sh('setprop','debug.kind',k); start('en',nn); time.sleep(22); big(f'{nm}_{k}_{"dunkel" if nn else "hell"}')
-sh('setprop','debug.kind','w3'); sh('setprop','debug.drive','1'); sh('setprop','debug.cam',where); start('en',True); time.sleep(16)
+sh('setprop','debug.kind','a'); sh('setprop','debug.drive','1'); sh('setprop','debug.cam',where); start('en',True); time.sleep(16)
 for i in range(6): big(f'fahrt{i}'); time.sleep(1)
 print('RES done')
