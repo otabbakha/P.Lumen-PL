@@ -1549,4 +1549,7 @@
     <string name="svc_due">%1$s · fällig %2$s</string>
     <string name="svc_notif_title">Erinnerung aus deinem Serviceheft</string>
     <string name="svc_notif_text">%1$s: fällig %2$s</string>
+    <string name="play_open">Google Play öffnen</string>
+    <string name="notif_update_play">Tippe, um Google Play zu öffnen.</string>
+    <string name="updates_look">Neue Versionen melden</string>
 </resources>

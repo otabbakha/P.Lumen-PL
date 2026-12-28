@@ -1566,6 +1566,9 @@ S = {
 "svc_due": ('%1$s · due %2$s', '%1$s · fällig %2$s'),
 "svc_notif_title": ('Reminder from your service log', 'Erinnerung aus deinem Serviceheft'),
 "svc_notif_text": ('%1$s: due %2$s', '%1$s: fällig %2$s'),
+"play_open": ('Open Google Play', 'Google Play öffnen'),
+"notif_update_play": ('Tap to open Google Play.', 'Tippe, um Google Play zu öffnen.'),
+"updates_look": ('Tell me about new versions', 'Neue Versionen melden'),
 }
 
 def esc(t):
