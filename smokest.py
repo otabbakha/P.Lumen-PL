@@ -19,31 +19,35 @@ def start(lang,night,scale='1.0'):
 def find(part,n): return [b for t,b in n if part in t]
 def tapb(b): sh('input','tap',str((b[0]+b[2])//2),str((b[1]+b[3])//2)); time.sleep(3)
 
-sh('setprop','debug.plumen.page','none'); sh('settings','put','global','auto_time','0'); sh('setprop','persist.sys.timezone','UTC')
-print('RES date',sh('date','122810302026.00'))
-def part(t,wait=4,last=False):
-    h=[b for x,b in nodes() if t in x]
-    if not h: print('RES !! not found',t,'|',' / '.join(x.replace(chr(10),' ')[:40] for x,_ in nodes())[:700]); return False
-    b=h[-1 if last else 0]; sh('input','tap',str((b[0]+b[2])//2),str((b[1]+b[3])//2)); time.sleep(wait); return True
-def res(k): print('RES',k,'|',' / '.join(x.replace(chr(10),' ')[:60]+str(b[1:4:2]) for x,b in nodes())[:1500])
-def plan(first,wait):
-    tap('Map',last=True); time.sleep(6)
-    tap('Close'); part('Where to?')
-    part('City, address or place',2); sh('input','text','Hambur'); time.sleep(1); sh('input','text','g'); time.sleep(6); sh('input','keyevent','4'); time.sleep(1)
-    h=[b for x,b in nodes() if x=='Hamburg' and b[1]>500 and b[0]>60]
-    print('RES hits',h)
-    if h: tapb(h[0])
-    for _ in range(4): sh('input','swipe','500','1500','500','700','300'); time.sleep(1)
-    part('Plan route',1,last=True)
-    if first: part('Not now',1)
-    time.sleep(wait)
-if PART=='c':
-    start('en',False); plan(True,3); pic('r1_frueh'); time.sleep(40); pic('r2_ganz'); res('ganz')
-    part('3D',4); pic('r3_schraeg'); part('from above',5); pic('r4_zurueck'); res('zurueck')
-    sh('input','swipe','500','600','300','400','400'); time.sleep(2); pic('r5_geschoben')
-    part('Go to my car',3); pic('r6_auto')
-    tap('Close'); time.sleep(2); plan(False,2); sh('input','swipe','500','600','300','450','300'); pic('r7_frueh_geschoben'); time.sleep(40); pic('r8_bleibt'); res('bleibt')
-if PART=='d':
-    sh('wm','size','1080x1920'); sh('wm','density','480'); start('en',True,'1.5'); plan(True,45); pic('s1_klein150'); res('klein')
-    sh('wm','size','reset'); sh('wm','density','reset'); start('de',True); time.sleep(3); tap('Karte',last=True); time.sleep(8); pic('s2_neustart'); res('neu')
+def vid(n,secs,f):
+    r=subprocess.Popen(['adb','shell','screenrecord','--size','540x1200','--bit-rate','1500000','--time-limit',str(secs),'/sdcard/s.mp4']); time.sleep(1.5); f(); r.wait(); time.sleep(1)
+    subprocess.run(['adb','pull','/sdcard/s.mp4','s.mp4']); s=base64.b64encode(open('s.mp4','rb').read()).decode()
+    for i in range(0,len(s),4000): print(f'SHOT|v_{n}|{i//4000}|{s[i:i+4000]}')
+def sw(a,b,ms=350): sh('input','swipe','500',str(a),'500',str(b),str(ms))
+def key(l,n,z): return f"{l}_{'dunkel' if n else 'hell'}"+('' if z=='1.0' else '_150')
+def size(w=None):
+    if w: sh('wm','size',w[0]); sh('wm','density',w[1])
+    else: sh('wm','size','reset'); sh('wm','density','reset')
+    time.sleep(3)
+JOB=[]
+if PART=='e':
+    JOB=[('bt','411',l,n,z) for l,n,z in (('de',True,'1.0'),('de',False,'1.0'),('en',True,'1.5'),('de',True,'1.5'))]+[('bt_on','411',l,True,'1.0') for l in ('fr','pt','de')]+[('bt','360',l,n,'1.0') for l,n in (('de',True),('de',False),('en',True))]+[('bt_on','360',l,n,'1.0') for l,n in (('fr',True),('pt',False),('de',True))]+[('bt_on','360','fr',False,'1.5'),('bt_on','360','pt',True,'1.5')]
+    last=None
+    for page,w,l,n,z in JOB:
+        if w!=last: size(('1080x2400','480') if w=='360' else None); last=w
+        sh('setprop','debug.plumen.page',page); start(l,n,z); time.sleep(1)
+        if w=='360' or z!='1.0': sh('input','swipe','500','1500','500','900' if z=='1.0' else '700','600'); time.sleep(1.5)
+        pic(f"knoepfe_{page[2:].strip('_') or 'normal'}_{w}_{key(l,n,z)}")
+    print('RES log',sh('logcat','-d','-s','TMPROUND')[-2500:].replace(chr(10),chr(10)+'RES '))
+if PART=='f':
+    for v in 'AB':
+        for l,n,z in (('de',True,'1.0'),('de',False,'1.0'),('de',True,'1.5')):
+            sh('setprop','debug.plumen.page','rb_'+v); start(l,n,z); time.sleep(9)
+            if v=='A': pic('blatt_normal_'+key(l,n,z))
+            b=[b for t,b in nodes() if t in('Strecke','Distance')]; y=b[0][1]+20 if b else 1000; print('RES tile',b)
+            sw(y,y+800); time.sleep(5); pic(f'blatt_{v}_klein_'+key(l,n,z)); show('RES small')
+    def tour():
+        time.sleep(1); b=[b for t,b in nodes() if t in('Strecke','Distance')]; y=b[0][1]+20 if b else 1000
+        sw(y,y+800,700); time.sleep(2.2); sw(1800,1000,600); time.sleep(2); sh('input','tap','300','600'); time.sleep(2.4); sh('input','tap','500','1850'); time.sleep(2)
+    for v in 'AB': sh('setprop','debug.plumen.page','rb_'+v); start('de',True); time.sleep(9); vid('blatt_'+v,17,tour)
 show('ende')

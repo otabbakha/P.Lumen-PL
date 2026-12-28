@@ -293,10 +293,10 @@ fun RoundAction(
     val tint by androidx.compose.animation.animateColorAsState(
         when { lit -> p.active; enabled -> p.text; else -> p.dim }, tween(250), label = "tint",
     )
-    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(66.dp).alpha(if (blocked && !busy) 0.38f else 1f)) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(LocalRound.current.width).alpha(if (blocked && !busy) 0.38f else 1f)) {
         Box(
             Modifier
-                .size(54.dp)
+                .size(LocalRound.current.circle)
                 .then(if (lit) Modifier.glow(p.active, CircleShape, radius = 10.dp, strength = 0.34f) else Modifier)
                 .border(BorderStroke(1.5.dp, ring), CircleShape)
                 .clip(CircleShape)
@@ -316,11 +316,7 @@ fun RoundAction(
             if (inn > 0f) DotSpinner(26.dp, p.active, Modifier.scale(0.3f + 0.7f * inn).alpha(inn))
         }
         Spacer(Modifier.height(6.dp))
-        FitTxt(
-            label, size = 12,
-            color = when { !enabled -> p.dim; lit -> p.text; else -> p.muted },
-            weight = if (lit) FontWeight.SemiBold else FontWeight.Normal,
-        )
+        Text(tmpShort(label), color = when { !enabled -> p.dim; lit -> p.text; else -> p.muted }, fontSize = LocalRound.current.sp.sp, lineHeight = (LocalRound.current.sp * 1.25f).sp, letterSpacing = 0.sp, fontWeight = if (lit) FontWeight.SemiBold else FontWeight.Normal, textAlign = androidx.compose.ui.text.style.TextAlign.Center, maxLines = 2)
     }
 }
 

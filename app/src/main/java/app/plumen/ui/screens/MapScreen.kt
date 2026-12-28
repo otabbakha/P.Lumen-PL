@@ -51,6 +51,8 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.foundation.gestures.draggable
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.graphics.graphicsLayer
@@ -172,6 +174,9 @@ fun MapScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.flow
 
     var planOpen by rememberSaveable { mutableStateOf(false) }
     var planned by remember { mutableStateOf<Planned?>(null) }
+    val rb = app.plumen.tmpPage.startsWith("rb")
+    val step = remember { Animatable(0f) }
+    LaunchedEffect(Unit) { if (rb) { delay(2500); planned = tmpRoute(vm.repo.let { ctx }) } }
     // Kept for a day, so the next stop is still there after charging. Closing the route deletes it.
     val routeStore = remember { RouteStore(ctx.applicationContext) }
     var savedRead by remember { mutableStateOf(false) }
@@ -311,7 +316,7 @@ fun MapScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.flow
     val tipPrefs = remember { ctx.getSharedPreferences("ui", Context.MODE_PRIVATE) }
     var showTip by remember { mutableStateOf(!tipPrefs.getBoolean("tip_drop_pin", false)) }
 
-    val navName = remember(settings.navApp, active) { NavApps.label(ctx, settings.navApp) }
+    val navName = remember(settings.navApp, active) { if (rb) "Waze" else NavApps.label(ctx, settings.navApp) }
     fun seen(route: Planned, gone: Set<Int>) { scope.launch { vm.repo.changeStops(route.at) { it.copy(seen = it.seen + gone) } } }
     /** Hands over all stops at once; false when the app takes one at a time or did not open. */
     fun openAll(route: Planned): Boolean {
@@ -356,7 +361,7 @@ fun MapScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.flow
             done = planned?.let { doneOf(it).done }.orEmpty(),
             picked = picked,
             onCharger = { c -> if (picked == c) navigate(c.lat, c.lon, c.name.ifEmpty { unnamed }) else picked = c },
-            onTap = { picked = null; open = null },
+            onTap = { picked = null; open = null; if (rb && planned != null) scope.launch { step.animateTo(1f, tween(320)) } },
             toCar = toCar,
             toPicked = toPicked,
             overview = overview,
@@ -475,13 +480,14 @@ fun MapScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.flow
                         // Exactly the plan from before, and no second question.
                         onUndo = { u -> changing?.cancel(); planned = u.before.copy(mealsSeen = pl.mealsSeen + u.key) },
                     )
-                    ResultPanel(pl, electric, settings.fahrenheit, navName, Modifier.heightIn(max = maxPanel).onGloballyPositioned { panel -> frame?.takeIf { it.isAttached }?.let { covered = it.size.height - it.localPositionOf(panel, Offset.Zero).y.toInt() } }, onStop = { stopOpen = it }, done = doneOf(pl), arrive = arriveOf(pl), play = active && !navStops && stopOpen == null, onGone = { seen(pl, it) }, onRetry = { planned = pl.copy(stations = Stations.LOADING) }, eat = eating) {
+                    TmpTwoStep(step, maxPanel, pl, electric, navName, Modifier.onGloballyPositioned { panel -> frame?.takeIf { it.isAttached }?.let { covered = it.size.height - it.localPositionOf(panel, Offset.Zero).y.toInt() } }) { ResultPanel(pl, electric, settings.fahrenheit, navName, Modifier, onStop = { stopOpen = it }, done = doneOf(pl), arrive = arriveOf(pl), play = active && !navStops && stopOpen == null, onGone = { seen(pl, it) }, onRetry = { planned = pl.copy(stations = Stations.LOADING) }, eat = eating) {
                         when {
                             doneOf(pl).firstOpen(pl.plan.stops.size) == pl.plan.stops.size -> navigate(pl.dest.lat, pl.dest.lon, pl.dest.name)
                             navName == null -> navStops = true
                             NavApps.takes(settings.navApp) == NavApps.Takes.ALL_ASK -> navAsk = true
                             else -> navStops = !openAll(pl)
                         }
+                    }
                     }
                 } else if (lat == null || lon == null) {
                     Card(padding = 14.dp) { Txt(stringResource(R.string.map_no_position), size = 14, color = p.muted) }
@@ -645,7 +651,8 @@ internal fun ResultPanel(pl: Planned, electric: Boolean, fahrenheit: Boolean, na
     val arrives = if (alone) (end.soc ?: -1.0) >= 0 else plan.reachable
     // Only a plan that arrives knows how long all of its charging takes.
     val charging = !alone && plan.reachable && plan.stops.isNotEmpty()
-    Card(modifier, padding = 12.dp) {
+    Card(modifier.padding(start = 12.dp, end = 12.dp, bottom = 12.dp), padding = 0.dp, background = Color.Transparent, borderColor = Color.Transparent) {
+        TmpHandle()
         Column(Modifier.verticalScroll(rememberScrollState())) {
             val distance = Stat(stringResource(R.string.route_distance), Fmt.km(if (alone || plan.reachable) plan.distanceKm else plan.road.km))
             if (electric) StatRow(
@@ -1342,4 +1349,51 @@ private fun openNav(ctx: Context, lat: Double, lon: Double, name: String, pkg: S
     val intent = Intent(Intent.ACTION_VIEW, uri)
     val chosen = pkg.isNotEmpty() && runCatching { ctx.startActivity(Intent(intent).setPackage(pkg)) }.isSuccess
     if (!chosen) runCatching { ctx.startActivity(intent) }
+}
+
+@Composable private fun TmpHandle() { val p = P.c; Box(Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 9.dp), contentAlignment = Alignment.Center) { Box(Modifier.width(36.dp).height(4.dp).clip(RoundedCornerShape(2.dp)).background(p.silver.copy(alpha = 0.7f))) } }
+
+private val TMP_LAT = doubleArrayOf(49.487, 49.4799, 49.4727, 49.4658, 49.4595, 49.4738, 49.4875, 49.5006, 49.5155, 49.5301, 49.5477, 49.5628, 49.5776, 49.5926, 49.6076, 49.6339, 49.6492, 49.6642, 49.679, 49.6935, 49.71, 49.7244, 49.7398, 49.7579, 49.7722, 49.7881, 49.8029, 49.8192, 49.833, 49.8476, 49.8626, 49.8769, 49.8938, 49.9087, 49.9238, 49.9382, 49.9541, 49.969, 49.9838, 49.9983, 50.0129, 50.0286, 50.0435, 50.0576, 50.0727, 50.0873, 50.1011, 50.1143, 50.1278, 50.1424, 50.1564, 50.1701, 50.1837, 50.1945, 50.2059, 50.2187, 50.2334, 50.2479, 50.263, 50.2774, 50.2945, 50.3083, 50.3212, 50.3356, 50.3499, 50.3636, 50.3778, 50.393, 50.4075, 50.4224, 50.437, 50.4499, 50.4599, 50.4738, 50.4877, 50.5023, 50.5154, 50.5287, 50.5414, 50.5551, 50.5695, 50.5837, 50.5976, 50.6102, 50.6121, 50.6139, 50.6214, 50.6287, 50.6353, 50.6395, 50.6419, 50.6478, 50.6581, 50.6796, 50.6927, 50.7046, 50.7139, 50.7201, 50.7316, 50.7453, 50.7542, 50.7672, 50.781, 50.7941, 50.8063, 50.8153, 50.8268, 50.8406, 50.8524, 50.8568, 50.8636, 50.8696, 50.8829, 50.8957, 50.9042, 50.918, 50.9305, 50.9435, 50.9565, 50.9712, 50.985, 51.0002, 51.0127, 51.0248, 51.0387, 51.0536, 51.0681, 51.0803, 51.0892, 51.0983, 51.1094, 51.1233, 51.1392, 51.1534, 51.1637, 51.1716, 51.1786, 51.1855, 51.1915, 51.2032, 51.2168, 51.2296, 51.2431, 51.2561, 51.2684, 51.2768, 51.2864, 51.2863, 51.2764, 51.2838, 51.2936, 51.3077, 51.3231, 51.335, 51.3459, 51.3601, 51.3684, 51.3763, 51.3905, 51.3986, 51.4001, 51.4074, 51.4058, 51.3978, 51.3972, 51.4048, 51.4125, 51.4239, 51.4381, 51.4516, 51.4651, 51.4803, 51.4956, 51.5127, 51.5301, 51.5469, 51.5615, 51.5698, 51.5797, 51.5931, 51.6073, 51.6233, 51.637, 51.6542, 51.6701, 51.6842, 51.6973, 51.7116, 51.7248, 51.7329, 51.7383, 51.7476, 51.7618, 51.775, 51.7864, 51.792, 51.7992, 51.8118, 51.8256, 51.8399, 51.856, 51.8725, 51.8872, 51.9036, 51.918, 51.9316, 51.9461, 51.9605, 51.9739, 51.9885, 52.0028, 52.0163, 52.0305, 52.0453, 52.0589, 52.0734, 52.087, 52.0962, 52.1052, 52.1158, 52.1208, 52.1208, 52.1245, 52.1319, 52.1363, 52.1461, 52.1603, 52.1744, 52.186, 52.1955, 52.208, 52.2232, 52.2374, 52.2511, 52.2676, 52.2817, 52.2941, 52.3053, 52.3188, 52.3335, 52.3479, 52.3597, 52.374, 52.3884, 52.4034, 52.4178, 52.4309, 52.4429, 52.4561, 52.4706, 52.4838, 52.4965, 52.51, 52.5245, 52.538, 52.552, 52.5667, 52.5795, 52.5908, 52.6064, 52.6225, 52.6369, 52.6514, 52.6655, 52.6799, 52.6975, 52.7121, 52.7267, 52.741, 52.7556, 52.7701, 52.7858, 52.8042, 52.8192, 52.8352, 52.8492, 52.8583, 52.8659, 52.8799, 52.8908, 52.9012, 52.9132, 52.9232, 52.9312, 52.9389, 52.9496, 52.9611, 52.9714, 52.9832, 52.9982, 53.0126, 53.0295, 53.0431, 53.0587, 53.073, 53.087, 53.1009, 53.1148, 53.1292, 53.1413, 53.1486, 53.1546, 53.1643, 53.1771, 53.1921, 53.2071, 53.2219, 53.2365, 53.2503, 53.2662, 53.2812, 53.2965, 53.3107, 53.3231, 53.3349, 53.3492, 53.3638, 53.3756, 53.3892, 53.407, 53.4218, 53.4376, 53.4529, 53.4672, 53.4818, 53.4953, 53.5093, 53.5231, 53.5344, 53.5407, 53.5519, 53.5511)
+private val TMP_LON = doubleArrayOf(8.4655, 8.4858, 8.5046, 8.5241, 8.5404, 8.5426, 8.55, 8.56, 8.5605, 8.5598, 8.559, 8.5588, 8.5602, 8.5607, 8.5584, 8.5543, 8.5521, 8.5552, 8.5544, 8.5506, 8.5462, 8.5429, 8.5433, 8.5438, 8.5479, 8.5616, 8.5719, 8.5829, 8.5921, 8.5959, 8.5992, 8.6021, 8.6052, 8.6081, 8.6126, 8.6122, 8.6084, 8.6048, 8.6013, 8.5978, 8.5943, 8.5932, 8.5996, 8.6066, 8.6142, 8.6181, 8.6099, 8.5993, 8.5908, 8.5951, 8.6029, 8.6104, 8.6182, 8.6342, 8.654, 8.6634, 8.6632, 8.663, 8.6628, 8.6671, 8.673, 8.6832, 8.6929, 8.6962, 8.693, 8.6999, 8.7057, 8.7031, 8.7005, 8.6979, 8.6954, 8.7023, 8.719, 8.7266, 8.7339, 8.7416, 8.752, 8.7651, 8.7785, 8.789, 8.7986, 8.8073, 8.8147, 8.8266, 8.8495, 8.8717, 8.8917, 8.9131, 8.9336, 8.9564, 8.9798, 9.001, 9.0167, 9.0307, 9.0406, 9.0533, 9.0629, 9.0436, 9.0288, 9.0269, 9.0442, 9.0369, 9.0268, 9.0194, 9.0196, 9.0392, 9.0498, 9.0425, 9.0542, 9.077, 9.0976, 9.1184, 9.1253, 9.1353, 9.1532, 9.1548, 9.1655, 9.1744, 9.1846, 9.1886, 9.1979, 9.201, 9.2152, 9.2292, 9.237, 9.2398, 9.2371, 9.2487, 9.2679, 9.2877, 9.3024, 9.3078, 9.3005, 9.2976, 9.3127, 9.3327, 9.3534, 9.375, 9.3954, 9.409, 9.4158, 9.4261, 9.4325, 9.4429, 9.4556, 9.4738, 9.4889, 9.5121, 9.5284, 9.5431, 9.5601, 9.5602, 9.5691, 9.5864, 9.6019, 9.616, 9.636, 9.6553, 9.6641, 9.6814, 9.7031, 9.723, 9.7461, 9.7654, 9.7869, 9.8109, 9.8303, 9.8441, 9.85, 9.863, 9.8706, 9.8743, 9.8778, 9.8786, 9.8793, 9.8793, 9.8795, 9.8962, 9.9119, 9.9056, 9.907, 9.9144, 9.921, 9.9166, 9.9214, 9.9275, 9.9375, 9.9395, 9.9516, 9.9712, 9.9932, 10.009, 10.0168, 10.0291, 10.0437, 10.0673, 10.0864, 10.1003, 10.1121, 10.1194, 10.1249, 10.1271, 10.1307, 10.1336, 10.1368, 10.1448, 10.1436, 10.1403, 10.1489, 10.1549, 10.1576, 10.1662, 10.1725, 10.1825, 10.1923, 10.1929, 10.1809, 10.1624, 10.1423, 10.1262, 10.1044, 10.0807, 10.0582, 10.0376, 10.0148, 9.9962, 9.9881, 9.9804, 9.966, 9.9479, 9.9353, 9.9338, 9.9307, 9.9222, 9.9151, 9.9073, 9.892, 9.8753, 9.8653, 9.864, 9.872, 9.8868, 9.8957, 9.8996, 9.899, 9.8934, 9.8834, 9.8697, 9.8602, 9.8564, 9.845, 9.8314, 9.8217, 9.8142, 9.8037, 9.7944, 9.7852, 9.7716, 9.7559, 9.7414, 9.7283, 9.7167, 9.7057, 9.6973, 9.6912, 9.6867, 9.6836, 9.6784, 9.6706, 9.6658, 9.6667, 9.6718, 9.678, 9.683, 9.6863, 9.6931, 9.7116, 9.733, 9.7524, 9.7681, 9.785, 9.7992, 9.817, 9.8391, 9.8602, 9.8784, 9.8964, 9.9131, 9.9277, 9.929, 9.9314, 9.9435, 9.9517, 9.9542, 9.9587, 9.968, 9.9773, 9.9861, 9.9915, 10.0059, 10.0275, 10.0496, 10.0682, 10.0797, 10.083, 10.0788, 10.0759, 10.079, 10.0866, 10.0863, 10.0804, 10.0757, 10.0703, 10.0551, 10.0409, 10.0382, 10.0361, 10.0206, 10.022, 10.0283, 10.0328, 10.0316, 10.0286, 10.0246, 10.024, 10.0352, 10.0358, 10.0238, 10.0252, 10.0073, 10.0059, 9.9937)
+private val TMP_KM = doubleArrayOf(0.0, 1.7, 3.3, 4.9, 6.5, 8.1, 9.7, 11.4, 13.0, 14.7, 16.6, 18.3, 20.0, 21.6, 23.3, 26.3, 28.0, 29.7, 31.3, 33.0, 34.8, 36.4, 38.2, 40.2, 41.8, 43.8, 45.6, 47.6, 49.3, 51.0, 52.6, 54.2, 56.1, 57.8, 59.5, 61.1, 62.9, 64.6, 66.3, 67.9, 69.5, 71.3, 73.0, 74.7, 76.4, 78.1, 79.8, 81.5, 83.1, 84.8, 86.4, 88.0, 89.6, 91.3, 93.2, 94.8, 96.5, 98.1, 99.8, 101.4, 103.3, 105.1, 106.7, 108.3, 109.9, 111.5, 113.2, 114.9, 116.5, 118.2, 119.8, 121.5, 123.1, 124.8, 126.4, 128.1, 129.8, 131.5, 133.2, 134.9, 136.7, 138.4, 140.0, 141.6, 143.3, 144.9, 146.6, 148.3, 149.9, 151.6, 153.3, 154.9, 156.5, 159.1, 160.8, 162.4, 164.0, 165.7, 167.4, 169.0, 170.6, 172.3, 174.0, 175.6, 177.2, 179.0, 180.6, 182.2, 183.8, 185.5, 187.2, 188.8, 190.4, 192.0, 193.7, 195.3, 196.9, 198.6, 200.2, 201.9, 203.6, 205.3, 207.1, 208.7, 210.4, 212.1, 213.7, 215.3, 217.0, 218.7, 220.3, 221.9, 223.8, 225.4, 227.0, 228.7, 230.4, 232.1, 233.7, 235.4, 237.0, 238.6, 240.2, 241.8, 243.5, 245.1, 246.7, 248.4, 250.0, 251.9, 253.5, 255.1, 257.0, 258.8, 260.4, 262.3, 264.0, 265.6, 267.3, 268.9, 270.6, 272.2, 273.8, 275.4, 277.1, 278.9, 280.5, 282.1, 283.8, 285.5, 287.1, 288.9, 290.6, 292.5, 294.4, 296.3, 297.9, 299.5, 301.1, 302.7, 304.4, 306.2, 307.8, 309.8, 311.6, 313.3, 314.9, 316.5, 318.2, 319.9, 321.5, 323.1, 324.8, 326.5, 328.2, 329.9, 331.5, 333.2, 335.0, 336.7, 338.5, 340.3, 342.0, 343.8, 345.4, 347.1, 348.7, 350.3, 351.9, 353.6, 355.2, 356.8, 358.5, 360.3, 361.9, 363.6, 365.3, 366.9, 368.7, 370.3, 371.9, 373.5, 375.1, 376.8, 378.4, 380.1, 381.8, 383.4, 385.1, 386.7, 388.4, 390.0, 391.7, 393.3, 395.2, 396.9, 398.6, 400.3, 401.9, 403.6, 405.3, 406.9, 408.7, 410.3, 412.0, 413.6, 415.2, 416.9, 418.5, 420.1, 421.8, 423.5, 425.1, 426.8, 428.5, 430.2, 431.9, 433.6, 435.3, 437.2, 439.2, 441.0, 442.8, 444.5, 446.1, 448.1, 449.8, 451.4, 453.1, 454.8, 456.4, 458.2, 460.3, 462.0, 463.8, 465.4, 467.0, 468.7, 470.7, 472.4, 474.0, 475.6, 477.3, 479.0, 480.6, 482.4, 484.1, 485.7, 487.4, 489.1, 490.7, 492.7, 494.3, 496.1, 497.7, 499.4, 501.1, 502.7, 504.4, 506.0, 507.7, 509.3, 511.0, 512.6, 514.3, 516.0, 517.7, 519.3, 520.9, 522.7, 524.4, 526.2, 527.8, 529.5, 531.1, 532.8, 534.4, 536.1, 537.7, 539.7, 541.4, 543.2, 544.9, 546.5, 548.2, 549.9, 551.5, 553.2, 554.9, 556.5, 558.1, 559.5)
+
+private fun tmpRoute(ctx: Context): Planned {
+    val points = TMP_LAT.indices.map { app.plumen.route.RoutePoint(TMP_LAT[it], TMP_LON[it], TMP_KM[it]) }
+    val road = app.plumen.route.Road(points, 559.5, 330.0)
+    val food = 1 shl app.plumen.car.Nearby.FOOD.ordinal; val wc = 1 shl app.plumen.car.Nearby.TOILETS.ordinal; val cafe = 1 shl app.plumen.car.Nearby.CAFE.ordinal
+    fun ch(name: String, km: Double, kw: Double, near: Int = 0): Candidate { val at = points.minBy { kotlin.math.abs(it.km - km) }; return Candidate(app.plumen.car.Charger(name, at.lat, at.lon, 0.0, 8, kw, true, false, name, preferred = true, near = near), at.km, 0.4, 0.6) }
+    val input = PlanInput(80.0, 15, 80, 46.0, 18.5, 0.51, setOf("Ladepark"), homePrice = 0.30, otherPrice = 0.79)
+    return Planned.start(road, input, Found("Musterstadt", "", points.last().lat, points.last().lon), true).withStations(listOf(ch("Ladepark Beispielstadt", 142.0, 300.0, wc or cafe), ch("Ladepark Musterdorf", 288.0, 300.0, food or wc), ch("Ladepark Neudorf", 425.0, 400.0, wc)))
+}
+
+@Composable private fun TmpTwoStep(step: Animatable<Float, androidx.compose.animation.core.AnimationVector1D>, max: androidx.compose.ui.unit.Dp, pl: Planned, electric: Boolean, navApp: String?, modifier: Modifier, full: @Composable () -> Unit) {
+    val p = P.c; val shape = RoundedCornerShape(18.dp); val scope = rememberCoroutineScope()
+    val span = remember { floatArrayOf(1f) }
+    fun drag(dy: Float) { scope.launch { step.snapTo((step.value + dy / span[0]).coerceIn(0f, 1f)) } }
+    fun settle(v: Float) { val to = if (v > 900) 1f else if (v < -900) 0f else if (step.value > 0.5f) 1f else 0f; scope.launch { step.animateTo(to, tween(280)) } }
+    val nested = remember { object : androidx.compose.ui.input.nestedscroll.NestedScrollConnection {
+        override fun onPreScroll(available: Offset, source: androidx.compose.ui.input.nestedscroll.NestedScrollSource): Offset = if (step.value > 0f) { drag(available.y); Offset(0f, available.y) } else Offset.Zero
+        override fun onPostScroll(consumed: Offset, available: Offset, source: androidx.compose.ui.input.nestedscroll.NestedScrollSource): Offset = if (available.y > 0 && source == androidx.compose.ui.input.nestedscroll.NestedScrollSource.UserInput) { drag(available.y); Offset(0f, available.y) } else Offset.Zero
+        override suspend fun onPreFling(available: androidx.compose.ui.unit.Velocity): androidx.compose.ui.unit.Velocity = if (step.value > 0f) { settle(available.y); available } else androidx.compose.ui.unit.Velocity.Zero
+    } }
+    val drags = androidx.compose.foundation.gestures.rememberDraggableState { drag(it) }
+    val plan = pl.plan
+    val time = Fmt.durationShort((plan.totalMin * 60).toLong()); val arrive = pl.arrivals(StopsDone(pl.at), null).last().text(plan.reachable)
+    androidx.compose.ui.layout.Layout(content = {
+        Box { full() }
+        Column(Modifier.background(p.card).clickable { scope.launch { step.animateTo(0f, tween(320)) } }) {
+            TmpHandle()
+            if (app.plumen.tmpPage == "rb_B") {
+                val each: @Composable (androidx.compose.ui.graphics.vector.ImageVector, String) -> Unit = { icon, text -> Row(verticalAlignment = Alignment.CenterVertically) { Icon(icon, null, tint = p.muted, modifier = Modifier.size(17.dp)); Spacer(Modifier.width(7.dp)); Txt(text, size = 17, weight = FontWeight.Medium, maxLines = 1) } }
+                Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 14.dp), horizontalArrangement = Arrangement.SpaceEvenly) { each(Ic.route, Fmt.km(plan.distanceKm)); each(Ic.clock, time); each(Ic.flag, arrive) }
+            } else Column(Modifier.padding(start = 12.dp, end = 12.dp, bottom = 12.dp)) {
+                StatRow(Stat(stringResource(R.string.route_distance), Fmt.km(plan.distanceKm)), Stat(stringResource(R.string.route_incl_charging), time), Stat(stringResource(R.string.route_on_arrival), arrive))
+                if (!app.plumen.ui.largeFont) { Spacer(Modifier.height(12.dp)); PButton(stringResource(R.string.route_open_in, navApp ?: ""), Modifier.fillMaxWidth(), icon = Ic.route, main = true, onClick = {}) }
+            }
+        }
+    }, modifier = modifier.clip(shape).background(p.card).border(1.dp, p.border.copy(alpha = 0.6f), shape).nestedScroll(nested).draggable(drags, androidx.compose.foundation.gestures.Orientation.Vertical, onDragStopped = { settle(it) })) { m, c ->
+        val a = m[0].measure(c.copy(minWidth = c.maxWidth, minHeight = 0, maxHeight = max.roundToPx())); val b = m[1].measure(c.copy(minWidth = c.maxWidth, minHeight = 0))
+        span[0] = (a.height - b.height).coerceAtLeast(1).toFloat(); val t = step.value
+        layout(c.maxWidth, (a.height + (b.height - a.height) * t).toInt()) { if (t < 1f) a.place(0, 0); if (t > 0f) b.placeWithLayer(0, 0) { alpha = (2 * t).coerceAtMost(1f) } }
+    }
 }
