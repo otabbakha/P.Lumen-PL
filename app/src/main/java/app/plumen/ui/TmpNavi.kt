@@ -14,8 +14,8 @@ private fun way0(scene: String) = (when (scene) { "1" -> WAY; "2" -> REST; "3" -
 private fun upTo(l: List<TmpCity.P>, f: TmpCity.P): Int = l.indices.minByOrNull { Math.hypot(l[it].x - f.x, l[it].y - f.y) } ?: 0
 private fun sums(l: List<TmpCity.P>): List<Double> { var s = 0.0; return l.indices.map { i -> if (i > 0) s += Math.hypot(l[i].x - l[i - 1].x, l[i].y - l[i - 1].y); s } }
 /** Four lanes before the fork, as the route service says. */
-private fun lanes(city: TmpCity, way: List<MapPoint>): Pair<TmpCity.Road, List<List<TmpCity.P>>> { val l = city.smooth(way.map { city.m(it.lat, it.lon) }); val i = upTo(l, city.m(53.43985, 9.921085)); val s = sums(l)
-    val part = l.filterIndexed { k, _ -> k <= i && s[i] - s[k] < 320 }; return TmpCity.Road(part, 16.0, 6, false) to listOf(-3.6, 0.0, 3.6).map { o -> city.aside(part) { o } } }
+private fun lanes(city: TmpCity, way: List<MapPoint>): Pair<List<TmpCity.Road>, List<List<TmpCity.P>>> { val l = city.smooth(way.map { city.m(it.lat, it.lon) }); val i = upTo(l, city.m(53.43985, 9.921085)); val s = sums(l)
+    val part = l.filterIndexed { k, _ -> k <= i && s[i] - s[k] < 320 }; return (listOf(TmpCity.Road(part, 16.0, 6, false)) + city.narrow(l.drop(i), 16.0, 11.5, 70.0)) to listOf(-3.6, 0.0, 3.6).map { o -> city.aside(part) { o } } }
 private fun shown(scene: String, way: List<MapPoint>, at: MapPoint): Pair<List<MapPoint>, MapPoint> { if (way.size < 2 || scene == "3") return way to at
     val city = TmpCity(at.lat, at.lon); var l = city.smooth(way.map { city.m(it.lat, it.lon) })
     if (scene == "5") { val i = upTo(l, city.m(53.43985, 9.921085)); val f = sums(l)[i]; l = city.aside(l) { s -> if (s <= f) -3.6 else -3.6 * (1 - ((s - f) / 90).coerceAtMost(1.0)) } }
@@ -63,14 +63,14 @@ private fun shown(scene: String, way: List<MapPoint>, at: MapPoint): Pair<List<M
         val eye = TmpCity.P(-Math.sin(b) * eyeFar * Math.sin(ti), -Math.cos(b) * eyeFar * Math.sin(ti)); val ahead = TmpCity.P(Math.sin(b) * 170, Math.cos(b) * 170)
         val f = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
             val hs = city.houses(raw); val dense = city.dense(way.map { city.m(it.lat, it.lon) }, 3.0).filter { Math.hypot(it.x, it.y) < 420 }
-            city.hide(hs, dense, eye, eyeFar * Math.cos(ti)); city.annex(hs); val l5 = if (scene == "5") lanes(city, way) else null; val rs = city.roads(street) + listOfNotNull(l5?.first); val t2 = System.nanoTime()
+            city.hide(hs, dense, eye, eyeFar * Math.cos(ti)); city.annex(hs); val l5 = if (scene == "5") lanes(city, way) else null; val rs = city.roads(street) + l5?.first.orEmpty(); val t2 = System.nanoTime()
             val w = city.windows(hs, ahead, 300.0); val t3 = System.nanoTime(); val tr = city.trees(green.filter { it.getStringProperty("class") in listOf("grass", "wood") || it.getStringProperty("class")?.contains("park") == true }, hs, dense, car, ahead, 330.0, rs)
             val sizes = "houses ${hs.size} see-through ${hs.count { it.hides }} windows ${w.second} trees ${tr.second} ms ${(t1 - t0) / 1000000} ${(t2 - t1) / 1000000} ${(t3 - t2) / 1000000} ${(System.nanoTime() - t3) / 1000000}"
-            android.util.Log.i("TmpCity", sizes); listOf(city.walls(hs), w.first, tr.first, city.shade(), city.roadShapes(rs, l5?.second.orEmpty()))
+            android.util.Log.i("TmpCity", sizes + " streets ${street.size} -> ${rs.size} zoom ${c.zoom}"); listOf(city.walls(hs), w.first, tr.first, city.shade(), city.roadShapes(rs, l5?.second.orEmpty()))
         }
         val t4 = System.nanoTime(); listOf("city_walls", "city_windows", "city_trees", "city_shade", "city_roads").forEachIndexed { i, n -> st.getSourceAs<org.maplibre.android.style.sources.GeoJsonSource>(n)?.setGeoJson(f[i]) }
         android.util.Log.i("TmpCity", "set ${(System.nanoTime() - t4) / 1000000} ms")
-        (listOf("building_3d", "building_win", "building_roof", "mid_line") + listOf("service", "minor", "tertiary", "secondary", "primary", "trunk", "motorway").flatMap { listOf("case_$it", "road_$it") }).forEach { st.getLayer(it)?.setProperties(org.maplibre.android.style.layers.PropertyFactory.visibility("none")) }
+        st.removeLayer("mid_line"); (listOf("building_3d", "building_win", "building_roof") + listOf("service", "minor", "tertiary", "secondary", "primary", "trunk", "motorway").flatMap { listOf("case_$it", "road_$it") }).forEach { st.getLayer(it)?.setProperties(org.maplibre.android.style.layers.PropertyFactory.visibility("none")) }
     }
     androidx.compose.foundation.layout.Box(Modifier.fillMaxSize(), androidx.compose.ui.Alignment.BottomStart) { MapCredit(links = false, faint = 0.8f) }
 }

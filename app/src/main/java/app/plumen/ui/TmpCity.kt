@@ -108,7 +108,28 @@ internal class TmpCity(private val lat0: Double, private val lon0: Double) {
         fun key(p: P) = Math.round(p.x) * 1000003L + Math.round(p.y)
         val ends = HashMap<Long, MutableList<P>>(); raw.forEach { ends.getOrPut(key(it.pts[0])) { ArrayList() }.add(it.pts[1]); ends.getOrPut(key(it.pts.last())) { ArrayList() }.add(it.pts[it.pts.size - 2]) }
         fun next(end: P, from: P) = ends[key(end)].orEmpty().filter { hypot(it.x - from.x, it.y - from.y) > .5 }.minByOrNull { turn(from, end, it) }?.takeIf { turn(from, end, it) < .6 }
-        return raw.map { Road(smooth(it.pts, next(it.pts[0], it.pts[1]), next(it.pts.last(), it.pts[it.pts.size - 2])), it.w, it.rank, it.mid) } }
+        // a piece cut at the edge of a map tile goes on to the next real point of its other half, so both draw the same curve
+        fun on(r: Raw, l: List<P>): Pair<P, P?>? { val p = l.last(); val v = l[l.size - 2]; val u = hypot(p.x - v.x, p.y - v.y).coerceAtLeast(.01)
+            raw.forEach { o -> if (o !== r && o.rank == r.rank && o.w == r.w) for (i in 0 until o.pts.size - 1) { val a = o.pts[i]; val b = o.pts[i + 1]; if (p.x < minOf(a.x, b.x) - 1 || p.x > maxOf(a.x, b.x) + 1 || p.y < minOf(a.y, b.y) - 1 || p.y > maxOf(a.y, b.y) + 1) continue
+                val dx = b.x - a.x; val dy = b.y - a.y; val q = hypot(dx, dy).coerceAtLeast(.01); if (abs(dx * (p.y - a.y) - dy * (p.x - a.x)) / q > .7) continue
+                val co = ((p.x - v.x) * dx + (p.y - v.y) * dy) / (u * q); if (abs(co) < .995) continue
+                val t = if (co > 0) b else a; if (hypot(t.x - p.x, t.y - p.y) < .7) continue; return t to o.pts.getOrNull(if (co > 0) i + 2 else i - 1) } }
+            return null }
+        fun alone(p: P) = (ends[key(p)]?.size ?: 0) < 2
+        return once(raw.map { r -> var l = r.pts; var after = next(l.last(), l[l.size - 2]); var before = next(l[0], l[1])
+            if (alone(l.last())) on(r, l)?.let { (t, n) -> l = l.dropLast(1) + t; after = n }
+            if (alone(l[0])) on(r, l.reversed())?.let { (t, n) -> l = listOf(t) + l.drop(1); before = n }
+            Road(smooth(l, before, after), r.w, r.rank, r.mid) }) }
+    /** Two map tiles both hold what lies at their border: each stretch only once. */
+    private fun once(rs: List<Road>): List<Road> { class S(val a: P, val b: P, val rank: Int, val w: Double); val grid = HashMap<Long, ArrayList<S>>(); fun cell(x: Int, y: Int) = x * 4000037L + y
+        fun held(p: P, r: Road): Boolean { val i = floor(p.x / 12).toInt(); val j = floor(p.y / 12).toInt(); for (di in -1..1) for (dj in -1..1) grid[cell(i + di, j + dj)]?.forEach { s -> if (s.rank == r.rank && s.w == r.w) { val dx = s.b.x - s.a.x; val dy = s.b.y - s.a.y
+            val t = (((p.x - s.a.x) * dx + (p.y - s.a.y) * dy) / (dx * dx + dy * dy).coerceAtLeast(.0001)).coerceIn(0.0, 1.0); if (hypot(s.a.x + dx * t - p.x, s.a.y + dy * t - p.y) < 3.0) return true } }; return false }
+        return rs.sortedByDescending { it.pts.size }.flatMap { r -> val off = r.pts.map { held(it, r) }; val out = ArrayList<Road>(); var i = 0
+            while (i < off.size) { if (off[i]) { i++; continue }; var j = i; while (j + 1 < off.size && !off[j + 1]) j++; val part = r.pts.subList(maxOf(0, i - 1), minOf(off.size, j + 2)).toList(); if (part.size > 1) out += Road(part, r.w, r.rank, r.mid); i = j + 1 }
+            out.forEach { q -> q.pts.zipWithNext().forEach { (a, b) -> val s = S(a, b, r.rank, r.w); setOf(cell(floor(a.x / 12).toInt(), floor(a.y / 12).toInt()), cell(floor(b.x / 12).toInt(), floor(b.y / 12).toInt())).forEach { grid.getOrPut(it) { ArrayList() }.add(s) } } }
+            out } }
+    /** From one width to another along a line. */
+    fun narrow(l: List<P>, from: Double, to: Double, over: Double): List<Road> { var s = 0.0; val out = ArrayList<Road>(); for (i in 0 until l.size - 1) { if (s >= over) break; out += Road(listOf(l[i], l[i + 1]), from + (to - from) * s / over, 6, false); s += hypot(l[i + 1].x - l[i].x, l[i + 1].y - l[i].y) }; return out }
     fun roadShapes(rs: List<Road>, lanes: List<List<P>>): FeatureCollection = FeatureCollection.fromFeatures(rs.map { r -> Feature.fromGeometry(LineString.fromLngLats(r.pts.map { it.g() })).apply { addNumberProperty("w", r.w); addNumberProperty("r", r.rank); addBooleanProperty("m", r.mid) } } +
         lanes.map { l -> Feature.fromGeometry(LineString.fromLngLats(l.map { it.g() })).apply { addNumberProperty("w", 0); addNumberProperty("r", 9); addBooleanProperty("m", false) } })
     fun offRoad(rs: List<Road>, x: Double, y: Double) = rs.none { r -> val far = r.w / 2 + 4; x > r.x0 - far && x < r.x1 + far && y > r.y0 - far && y < r.y1 + far && r.pts.zipWithNext().any { (a, b) -> val dx = b.x - a.x; val dy = b.y - a.y; val t = (((x - a.x) * dx + (y - a.y) * dy) / (dx * dx + dy * dy).coerceAtLeast(.0001)).coerceIn(0.0, 1.0); hypot(a.x + dx * t - x, a.y + dy * t - y) < far } }
