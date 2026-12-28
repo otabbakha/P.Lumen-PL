@@ -183,4 +183,14 @@ class SinceChargeTest {
         assertEquals(null, versus(earlier(4, 5.0, 20.0, daysAgo = 60) + now(25.0), 20.0))
         assertEquals(null, versus(listOf(now(25.0)), 20.0))
     }
+
+    /** Estimates stand on the scale of the measured trips and never move it. */
+    @Test fun estimatesDoNotFeedTheirOwnScale() {
+        val pack = Stats.fullKwh(drive, 9000, 35.3, fixed = false)!!
+        assertEquals(45.0, pack, 1e-9)
+        val guess = drive.first().copy(id = 99, startTs = 8000, endTs = 8500, startSoc = 80.0, endSoc = 40.0, kwh = 40 * 35.3 / 100, kwhEstimated = true)
+        assertEquals(pack, Stats.fullKwh(drive + guess, 9000, 35.3, fixed = false)!!, 1e-9)
+        assertEquals(35.3, Stats.fullKwh(listOf(guess), 9000, 35.3, fixed = false)!!, 1e-9)
+        assertEquals("typed in, or a car whose trips measure too little", 35.3, Stats.fullKwh(drive, 9000, 35.3, fixed = true)!!, 1e-9)
+    }
 }
