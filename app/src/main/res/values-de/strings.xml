@@ -678,6 +678,7 @@
     <string name="aa_where_to">Wohin?</string>
     <string name="aa_where_to_empty">Plane eine Route in P.Lumen auf deinem Handy. Sie erscheint dann hier.</string>
     <string name="aa_from_parking">Ab deinem letzten Parkplatz</string>
+    <string name="aa_along_route">Auf deiner Route</string>
     <string name="aa_chargers">Ladestationen</string>
     <string name="pref_networks">Bevorzugte Ladenetze</string>
     <string name="pref_network_short">Bevorzugt</string>

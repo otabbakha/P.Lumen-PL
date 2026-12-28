@@ -1,9 +1,12 @@
 package app.plumen.ui.screens
 
 import app.plumen.car.AutoRoute
+import app.plumen.car.Chargers
+import app.plumen.domain.ChargeTarget
 import app.plumen.domain.StopsDone
 import app.plumen.domain.VehicleStatus
 import app.plumen.route.RoutePlanner
+import app.plumen.route.RoutePoint
 
 /**
  * The battery level (%) on arrival at one place of the route. [about]: worked out from how the drive went so far.
@@ -22,6 +25,8 @@ private const val STUCK_SOC = 5.0
 private const val FELL_SOC = 1.0
 /** A position this much older (s) than the mileage lies too far back. */
 private const val SAME_TIME_SEC = 120L
+/** A mileage this old (s) no longer tells where the car is now. */
+private const val FRESH_SEC = 300L
 
 /**
  * The level on arrival at every stop and, last, at the destination. The next open place follows the car ([s]): what is in the
@@ -58,6 +63,49 @@ private fun Planned.low(soc: Double) = Math.round(soc) < input.minArriveSoc
 
 private fun Planned.level(soc: Double) = Arrival(soc.coerceAtMost(100.0).takeIf { it >= 0 }, about = true, low = low(soc))
 
+/**
+ * How far the car is along the road ([km]), out of its position when it is new ([seen]), else out of its mileage. [gone]: the way
+ * since the start or the last charge, [back] of it from that stop back to the road.
+ */
+private class Way(val km: Double, val gone: Double?, val back: Double, val seen: Boolean)
+
+/** Null when the car does not say enough. */
+private fun Planned.way(done: StopsDone, s: VehicleStatus): Way? {
+    val from = done.from
+    val fromKm = if (from == null) 0.0 else from.km
+    val fromOdo = if (from == null) input.startOdo else from.odoKm
+    val back = from?.stop?.let { plan.stops.getOrNull(it) }?.let { it.at.detourKm / 2 } ?: 0.0
+    val gone = if (fromOdo == null) null else s.odometerKm?.let { (it - fromOdo).coerceAtLeast(0.0) }
+    val seen = AutoRoute.driven(this, s.latitude, s.longitude)?.takeIf {
+        val at = s.positionAt
+        at != null && at > this.at && at >= (s.odometerAt ?: s.updatedAt ?: Long.MAX_VALUE) - SAME_TIME_SEC && it >= (fromKm ?: 0.0) - BEYOND_KM
+    }
+    val pos = seen ?: if (fromKm == null || gone == null) return null else fromKm + (gone - back).coerceAtLeast(0.0)
+    return Way(pos, gone, back, seen != null)
+}
+
+/**
+ * The place on the planned road the car has come to by its mileage and the usual speed since then, while its last position lies further back. Null when
+ * the position is as new as the mileage, and when it is not certain that the car is still on that road.
+ */
+internal fun Planned.placeOnRoad(done: StopsDone, s: VehicleStatus, now: Long): RoutePoint? {
+    val odoAt = s.odometerAt ?: return null
+    val posAt = s.positionAt ?: return null
+    if (done.hold != null || now - odoAt > FRESH_SEC || posAt >= odoAt - SAME_TIME_SEC) return null
+    val lat = s.latitude ?: return null; val lon = s.longitude ?: return null
+    // A station it charged at can lie further from the road.
+    val last = AutoRoute.driven(this, lat, lon)
+        ?: places().firstOrNull { Chargers.distanceKm(lat, lon, it.lat, it.lon) <= ChargeTarget.AT_STOP_KM }?.km ?: return null
+    val way = way(done, s) ?: return null
+    if ((way.gone ?: 0.0) < StopsDone.MOVED_KM || last > way.km + BEYOND_KM) return null
+    val stop = plan.stops.getOrNull(done.firstOpen(plan.stops.size))
+    // Much further than the next stop: it went another way, or past it.
+    if (way.km > (stop?.at?.let { it.alongKm + it.detourKm / 2 } ?: plan.road.km) + BEYOND_KM) return null
+    // It has driven on since the mileage: a station it has passed is worse at the top than one too many at the end.
+    val since = (now - odoAt).coerceAtLeast(0) / 60.0 * plan.road.km / plan.road.minutes.coerceAtLeast(1.0)
+    return plan.road.at((way.km + since).coerceAtMost(maxOf(way.km, stop?.at?.alongKm ?: plan.road.km)))
+}
+
 /** Null when the car does not say enough. */
 private fun Planned.following(next: Int, done: StopsDone, s: VehicleStatus?): Arrival? {
     val hold = done.hold
@@ -71,13 +119,8 @@ private fun Planned.following(next: Int, done: StopsDone, s: VehicleStatus?): Ar
     val from = done.from
     val fromKm = if (from == null) 0.0 else from.km
     val fromOdo = if (from == null) input.startOdo else from.odoKm
-    val back = from?.stop?.let { plan.stops.getOrNull(it) }?.let { it.at.detourKm / 2 } ?: 0.0
-    val gone = if (fromOdo == null) null else s.odometerKm?.let { (it - fromOdo).coerceAtLeast(0.0) }
-    val seen = AutoRoute.driven(this, s.latitude, s.longitude)?.takeIf {
-        val at = s.positionAt
-        at != null && at > this.at && at >= (s.odometerAt ?: s.updatedAt ?: Long.MAX_VALUE) - SAME_TIME_SEC && it >= (fromKm ?: 0.0) - BEYOND_KM
-    }
-    val pos = seen ?: if (fromKm == null || gone == null) return null else fromKm + (gone - back).coerceAtLeast(0.0)
+    val way = way(done, s) ?: return null
+    val pos = way.km; val gone = way.gone; val back = way.back
     val moved = (gone ?: (pos - (fromKm ?: 0.0))) >= StopsDone.MOVED_KM
     if (from == null && !moved && soc == input.startSoc) return null
 

@@ -17,6 +17,7 @@ import app.plumen.ui.screens.Arrival
 import app.plumen.ui.screens.Planned
 import app.plumen.ui.screens.Stations
 import app.plumen.ui.screens.arrivals
+import app.plumen.ui.screens.placeOnRoad
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -175,5 +176,50 @@ class ArrivalTest {
         assertEquals("elsewhere", 50.0, other.from!!.km!!, 0.01); assertNull(other.hold); assertNull(other.from!!.stop)
         val saved = none.with(0).charged(first)
         assertEquals(saved, AppJson.decodeFromString(StopsDone.serializer(), AppJson.encodeToString(StopsDone.serializer(), saved)))
+    }
+
+    /** The car has driven [km] of road and detours by its mileage; its position is from [seenKm] and [age] s old. */
+    private fun silent(km: Double?, seenKm: Double = 0.0, age: Long = 1500, lat: Double = 0.0) =
+        car(60.0, km).copy(latitude = lat, longitude = seenKm * perKm, positionAt = 20_060 - age)
+    private fun place(s: VehicleStatus, done: StopsDone = none, p: Planned = this.p, now: Long = 20_000) = p.placeOnRoad(done, s, now)?.km
+
+    @Test fun `by its mileage the car is further along the road than its last position`() {
+        assertEquals(60.4, place(silent(60.4, 20.0))!!, 0.01)
+        assertEquals(60.4 * perKm, p.placeOnRoad(none, silent(60.4, 20.0), 20_000)!!.lon, 1e-6)
+        assertEquals("a newer position counts", null, place(silent(60.0, 58.0, age = 90)))
+        assertEquals("it lies further than the mileage", null, place(silent(30.0, 58.0)))
+    }
+
+    @Test fun `what the car drove since its mileage counts too`() {
+        // 100 km/h on this road: 6.7 km in the 4 minutes since.
+        val here = p.placeOnRoad(none, silent(60.0, 20.0), 20_240)!!
+        assertEquals(66.67, here.km, 0.01)
+        assertEquals("5 km further is passed by now", true, road.isBehind(0.0, 65 * perKm, here))
+        assertEquals("not beyond the next stop", 100.0, place(silent(95.0, 20.0), now = 20_240)!!, 0.01)
+        assertEquals("nor beyond the destination", 300.0, place(silent(295.0, 210.0), none.with(0).with(1), now = 20_240)!!, 0.01)
+    }
+
+    @Test fun `after a stop the way back to the road does not count`() {
+        assertEquals(140.0, place(silent(142.5, 100.0), left(80.0))!!, 0.01)
+        assertEquals("the station is off the road", 140.0, place(silent(142.5, 100.0, lat = 2.5 * perKm), left(80.0), planned(stops = listOf(
+            stop(100.0, 39.0, 70.0).let { it.copy(at = it.at.copy(charger = it.at.charger.copy(lat = 2.5 * perKm))) }, stop(200.0, 28.0, 70.0))))!!, 0.01)
+        assertNull("while charging", place(silent(102.0, 100.0), none.copy(hold = StopsDone.Hold(44.0, 0, true))))
+    }
+
+    @Test fun `without certainty there is no place on the road`() {
+        assertNull("off the route", place(silent(60.0, 20.0, lat = 0.5)))
+        assertNull("much further than the next stop", place(silent(130.0, 20.0)))
+        assertNull("start not known", place(silent(60.0), p = planned(input.copy(startOdo = null))))
+        assertNull("no mileage", place(silent(null)))
+        assertNull("an old one", place(silent(60.0), now = 20_400))
+        assertNull("not driven yet", place(silent(0.2)))
+        assertNull("no position at all", place(car(60.0, 60.0)))
+    }
+
+    @Test fun `stations behind the car come last`() {
+        fun at(km: Double) = Charger("$km", 0.01, km * perKm, 0.0, 4, 150.0, true, false)
+        val list = listOf(at(58.0), at(59.5), at(63.0), at(50.0), at(80.0))
+        assertEquals(listOf("59.5", "63.0", "80.0", "58.0", "50.0"), app.plumen.car.aheadFirst(list, road, road.at(60.0)!!).map { it.name })
+        assertEquals(300.0, road.at(400.0)!!.km, 0.0)
     }
 }

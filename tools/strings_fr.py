@@ -676,6 +676,7 @@ FR = {
 'aa_where_to': "Où aller\xa0?",
 'aa_where_to_empty': "Planifiez un itinéraire dans P.Lumen sur votre téléphone. Il s'affichera ici.",
 'aa_from_parking': "Depuis votre dernier stationnement",
+'aa_along_route': "Sur votre itinéraire",
 'aa_chargers': 'Bornes',
 'pref_networks': 'Réseaux de recharge préférés',
 'pref_network_short': 'Préféré',

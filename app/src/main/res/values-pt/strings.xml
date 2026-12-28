@@ -678,6 +678,7 @@
     <string name="aa_where_to">Para onde?</string>
     <string name="aa_where_to_empty">Planeia um percurso na P.Lumen no telemóvel. Vai aparecer aqui.</string>
     <string name="aa_from_parking">A partir do teu último estacionamento</string>
+    <string name="aa_along_route">No teu percurso</string>
     <string name="aa_chargers">Carregadores</string>
     <string name="pref_networks">Redes preferidas</string>
     <string name="pref_network_short">Preferida</string>

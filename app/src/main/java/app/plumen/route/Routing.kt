@@ -28,7 +28,24 @@ fun Road.startsToward(): Double? {
 
 /** A driving route: the road geometry, its length (km) and the driving time (minutes). */
 @kotlinx.serialization.Serializable
-data class Road(val points: List<RoutePoint>, val km: Double, val minutes: Double)
+data class Road(val points: List<RoutePoint>, val km: Double, val minutes: Double) {
+    /** The place [km] along the road, at most its end. */
+    fun at(km: Double): RoutePoint? {
+        val b = points.firstOrNull { it.km >= km } ?: return points.lastOrNull()
+        val a = points.lastOrNull { it.km < km } ?: return b
+        val f = (km - a.km) / (b.km - a.km)
+        return RoutePoint(a.lat + (b.lat - a.lat) * f, a.lon + (b.lon - a.lon) * f, km)
+    }
+
+    /** Whether the part of the road nearest to a place was driven already at [here]. */
+    fun isBehind(lat: Double, lon: Double, here: RoutePoint): Boolean {
+        val beside = points.minByOrNull { app.plumen.car.Chargers.distanceKm(lat, lon, it.lat, it.lon) } ?: return false
+        return beside.km < here.km - BEHIND_KM
+    }
+}
+
+/** So near (km) a place may lie on either side of the car: its own place is only worked out. */
+private const val BEHIND_KM = 1.0
 
 /**
  * Driving routes from OpenStreetMap data: the OSRM car router run by FOSSGIS for openstreetmap.org
