@@ -16,26 +16,36 @@ def start(lang,night,scale='1.0'):
     sh('settings','put','system','font_scale',scale); sh('cmd','uimode','night','yes' if night else 'no'); sh('cmd','locale','set-app-locales','app.plumen','--user','0','--locales',{'de':'de-DE','en':'en-GB','fr':'fr-FR','pt':'pt-PT'}[lang])
     sh('am','force-stop','app.plumen'); sh('am','start','-W','-n','app.plumen/.MainActivity'); time.sleep(7)
 def find(part,n): return [b for t,b in n if part in t]
-for lang,night,scale in {"dd":[("de",True,"1.0")],"dh":[("de",False,"1.0")],"eh":[("en",False,"1.0"),("de",True,"1.5")]}[PART]:
+def tapb(b): sh('input','tap',str((b[0]+b[2])//2),str((b[1]+b[3])//2)); time.sleep(3)
+JOB={'stat':[('page','cycles','de',True,'1.0'),('page','cycles','de',False,'1.5'),('page','cycles','fr',True,'1.0'),('page','cycles','pt',False,'1.5'),('page','cycles','en',True,'1.0'),('page','months','de',True,'1.0'),('page','months','en',False,'1.0'),('page','temps','de',True,'1.0'),('page','temps','en',False,'1.0'),('page','temps','fr',True,'1.0'),('page','temps','pt',False,'1.5')],
+'trip':[('trip','','de',True,'1.0'),('trip','','de',False,'1.0'),('trip','','en',True,'1.0')],
+'adv':[('adv','','de',True,'1.0'),('loc','','de',True,'1.0'),('loc','','de',False,'1.0'),('trip','','fr',False,'1.5')]}[PART]
+W={'de':('Fahrten','Standort','Einstellungen','Erweitert','Dezember','Karte'),'en':('Trips','Location','Settings','Advanced','December','Map'),'fr':('Trajets','','','','cembre','')}
+for kind,page,lang,night,scale in JOB:
     k=f"{lang}_{'dunkel' if night else 'hell'}"+('' if scale=='1.0' else '_150')
-    start(lang,night,scale); tr,loc,mp,car=L[lang]
-    n=show('RES vehicle')
-    for x,b in n:
-        if x in ('OK',): sh('input','tap',str((b[0]+b[2])//2),str((b[1]+b[3])//2)); time.sleep(2)
-    for i in range(5):
-        n=nodes()
-        h=[b for t,b in n if t==loc and b[3]<1950]
-        if h: break
-        sh('input','swipe','500','1500','500','900','400'); time.sleep(1.5)
-    pic('zeile_'+k); tap(loc); show('RES sheet'); pic('standort_'+k); sh('input','keyevent','4'); time.sleep(2)
-    tap(tr,last=True); time.sleep(3)
-    for i in range(6):
-        n=nodes(); h=find('≈ Musterstadt',n)
-        if h and h[0][3]<1900: break
-        sh('input','swipe','500','1500','500','900','400'); time.sleep(1.5)
-    print('RES list', [t for t,_ in n if 'Musterstadt' in t]); pic('liste_'+k)
-    if h:
-        b=h[0]; sh('input','tap',str((b[0]+b[2])//2),str((b[1]+b[3])//2)); time.sleep(6); show('RES day'); pic('tag_'+k)
-        sh('input','swipe','500','1600','500','700','400'); time.sleep(2); pic('tag2_'+k); sh('input','keyevent','4'); time.sleep(2)
-    tap(mp,last=True); time.sleep(7); show('RES map'); pic('karte_'+k)
+    sh('setprop','debug.plumen.page',page); start(lang,night,scale)
+    if kind=='page': pic(page+'_'+k); continue
+    w=W[lang]
+    def seek(part,low=1850):
+        for i in range(8):
+            n=nodes(); h=[b for b in find(part,n) if b[3]<low and b[1]>150]
+            if h: return h[0]
+            sh('input','swipe','500','1500','500','900','500'); time.sleep(1.5)
+        print('RES !! not seen',part,k,[t for t,_ in n][:60]); return None
+    if kind=='trip':
+        tap(w[0],last=True); time.sleep(2)
+        b=seek(w[4]); 
+        if b: tapb(b)
+        b=seek('≈ Musterstadt',1800)
+        pic('liste_'+k)
+        if b:
+            tapb(b); time.sleep(5); show('RES day'); pic('tag_'+k)
+            sh('input','swipe','500','1600','500','800','500'); time.sleep(2); pic('tag2_'+k)
+    if kind=='adv':
+        tap(w[2],last=True); b=seek(w[3])
+        if b: tapb(b)
+        seek('Ergänzte Temp'); pic('erweitert_'+k)
+    if kind=='loc':
+        seek(w[1],1950); pic('zeile_'+k); tap(w[1]); pic('standort_'+k); sh('input','keyevent','4'); time.sleep(2)
+        tap(w[5],last=True); time.sleep(7); pic('karte_'+k)
 show('ende')

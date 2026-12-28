@@ -100,8 +100,10 @@ fun StatsScreen(vm: MainViewModel, again: kotlinx.coroutines.flow.Flow<*>) {
 
     val combustion = status?.powertrain == Powertrain.COMBUSTION
     val today = LocalDate.now(Stats.zone)
-    val cap = vm.repo.capacityKwh
     val now = System.currentTimeMillis() / 1000
+    val cap = vm.repo.capacityKwh
+    // 100 % of the battery in kWh, on the scale of the measured trips.
+    val full = remember(trips, cap, settings.batteryKwh, vm.repo.fixedSize) { Stats.fullKwh(trips, now, cap, vm.repo.fixedSize) }
 
     val scroll = rememberScrollState()
     app.plumen.ui.ScrollUpOn(again, scroll)
@@ -145,7 +147,7 @@ fun StatsScreen(vm: MainViewModel, again: kotlinx.coroutines.flow.Flow<*>) {
                     StatLine(Ic.money, stringResource(R.string.fuel_price_short), Fmt.price(last?.pricePerKwh ?: settings.fuelPrice, "L"))
                 }
             } else {
-                val since = remember(trips, charges, status?.soc, cap, status?.odometerKm) { Stats.sinceLastCharge(trips, charges, status?.soc, cap, status?.odometerKm) }
+                val since = remember(trips, charges, status?.soc, full, status?.odometerKm) { Stats.sinceLastCharge(trips, charges, status?.soc, full, status?.odometerKm) }
                 val from = since.from
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     SinceFigure(Ic.route, stringResource(R.string.driven), if (since.charge == null) "–" else distance(since.drivenKm), Units.distance.short, Modifier.weight(1f))
@@ -171,9 +173,9 @@ fun StatsScreen(vm: MainViewModel, again: kotlinx.coroutines.flow.Flow<*>) {
                     val measured by vm.repo.usable.collectAsStateWithLifecycle()
                     val capacity by vm.repo.capacity.collectAsStateWithLifecycle()
                     if (since.kwhUsed != null && !since.rough) Txt(stringResource(R.string.versus_note), size = 12, color = p.dim, modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp))
-                    else if (since.charge != null) cap?.let {
-                        val note = if (settings.batteryKwh > 0) R.string.size_note_own else if ((capacity ?: measured) != null && !settings.demo) R.string.size_note_measured else R.string.size_note_nominal
-                        Txt(stringResource(note, if (note == R.string.size_note_measured && capacity != null) Fmt.aboutKwh(it) else Fmt.kwh(it)), size = 12, color = p.dim, modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp))
+                    else if (since.charge != null) full?.let {
+                        val note = if (settings.batteryKwh > 0) R.string.size_note_own else if (it != cap) R.string.size_note_trips else if ((capacity ?: measured) != null && !settings.demo) R.string.size_note_measured else R.string.size_note_nominal
+                        Txt(stringResource(note, if (note == R.string.size_note_trips || note == R.string.size_note_measured && capacity != null) Fmt.aboutKwh(it) else Fmt.kwh(it)), size = 12, color = p.dim, modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp))
                     }
                 }
             }
@@ -262,8 +264,8 @@ fun StatsScreen(vm: MainViewModel, again: kotlinx.coroutines.flow.Flow<*>) {
 
     if (chargesOpen) ChargesSheet(charges, vm) { chargesOpen = false }
     // The time only counts for the cycle that is still running: by the minute is enough.
-    val cycles = if (cyclesOpen || estimateOpen) remember(trips, charges, status?.soc, cap, status?.odometerKm, now / 60) {
-        Stats.cycles(trips, charges, status?.soc, cap, now, status?.odometerKm)
+    val cycles = if (cyclesOpen || estimateOpen) remember(trips, charges, status?.soc, full, status?.odometerKm, now / 60) {
+        Stats.cycles(trips, charges, status?.soc, full, now, status?.odometerKm)
     } else emptyList()
     if (cyclesOpen) CyclesSheet(cycles, trips, groups, today, energy, vm) { cyclesOpen = false }
     if (estimateOpen) EstimateSheet(cycles, trips, groups, today, energy) { estimateOpen = false }
@@ -282,7 +284,7 @@ private fun EstimateSheet(cycles: List<Cycle>, trips: List<app.plumen.db.Trip>, 
 
 @Composable
 private fun CyclesSheet(cycles: List<Cycle>, trips: List<app.plumen.db.Trip>, groups: List<app.plumen.domain.TripGroup>, today: LocalDate, energy: app.plumen.domain.TripEnergy, vm: MainViewModel, onDismiss: () -> Unit) {
-    var span by remember { mutableStateOf(CycleSpan.WEEKS) }
+    var span by remember { mutableStateOf(if (app.plumen.tmpPage == "months") CycleSpan.MONTHS else CycleSpan.WEEKS) }
     var open by remember { mutableStateOf<app.plumen.db.Charge?>(null) }
     Sheet(stringResource(R.string.cycles_title), onDismiss) {
         Segmented(
@@ -358,7 +360,7 @@ private fun CyclesWeeks(cycles: List<Cycle>, onOpen: (app.plumen.db.Charge) -> U
     }
 }
 
-/** Estimate colour: green = got further than estimated, gold = up to 10 % short, red = more. */
+/** Estimate colour: green = got further than estimated, gold = up to 10 % short, red = more. The same for cycles, months and the year. */
 @Composable
 private fun scoreColor(score: Double?): androidx.compose.ui.graphics.Color = when {
     score == null -> P.c.muted
@@ -394,8 +396,15 @@ private fun CycleEntry(c: Cycle, onClick: () -> Unit) {
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Txt(stringResource(if (running) R.string.since_charge else R.string.cycle), size = 14, weight = FontWeight.Medium, maxLines = 1)
-                Txt(" · " + if (c.days < 1) Fmt.duration((c.days * 86400).toLong().coerceAtLeast(0)) else stringResource(R.string.days_value, Fmt.n(c.days, 1)), size = 14, color = p.dim, maxLines = 1)
+                val long = if (c.days < 1) Fmt.duration((c.days * 86400).toLong().coerceAtLeast(0)) else stringResource(R.string.days_value, Fmt.n(c.days, 1))
+                // The pill keeps its width; this goes on in a second line.
+                androidx.compose.material3.Text(
+                    androidx.compose.ui.text.buildAnnotatedString {
+                        append(stringResource(if (running) R.string.since_charge else R.string.cycle))
+                        pushStyle(androidx.compose.ui.text.SpanStyle(p.dim, fontWeight = FontWeight.Normal)); append(" ·\u00a0" + long.replace(' ', '\u00a0'))
+                    },
+                    color = p.text, fontSize = 14.sp, lineHeight = 19.sp, fontWeight = FontWeight.Medium, maxLines = 3, modifier = Modifier.weight(1f, fill = false),
+                )
                 if (running) {
                     Spacer(Modifier.width(6.dp))
                     Box(
@@ -528,7 +537,7 @@ private fun widest(texts: List<String>, size: Int, weight: FontWeight): androidx
 
 @Composable
 private fun rangeColor(real: Double?, est: Double?): androidx.compose.ui.graphics.Color =
-    if (real == null || est == null) P.c.text else if (real >= est) P.c.green else P.c.red
+    if (real == null || est == null || est <= 0) P.c.text else scoreColor((real - est) / est * 100)
 
 /** Year: one year against another, month by month. */
 @Composable
@@ -825,3 +834,17 @@ private fun TemperatureRow(label: String, use: Stats.TempUse?, value: Double?, m
 
 /** Share of the row that the longest bar takes; the rest is for calibrating past the value and the end mark. */
 private const val BAR_ROOM = 0.86f
+
+@Composable internal fun TmpStats(vm: MainViewModel, page: String) {
+    val trips by vm.trips.collectAsStateWithLifecycle(); val charges by vm.charges.collectAsStateWithLifecycle()
+    val status by vm.status.collectAsStateWithLifecycle(); val energy by vm.tripEnergy.collectAsStateWithLifecycle()
+    Box(Modifier.fillMaxSize().background(P.c.background))
+    if (trips.isNotEmpty() && status != null) {
+        val now = System.currentTimeMillis() / 1000
+        if (page == "temps") TempsSheet(MainViewModel.TempsUi(app.plumen.domain.TripTemps.Plan(trips.sortedByDescending { it.startTs }.take(4).mapIndexed { i, t -> t to t.copy(temp = 4.0 + i * 1.6) }, 3)), vm)
+        else {
+            val more = charges + app.plumen.db.Charge(vehicleId = "x", startTs = now - 60000, endTs = now - 47830, socStart = 50.0, socEnd = 85.0)
+            CyclesSheet(Stats.cycles(trips, more, status?.soc, Stats.fullKwh(trips, now, vm.repo.capacityKwh, false), now), trips, Stats.merge(trips, 15), LocalDate.now(), energy, vm) {}
+        }
+    }
+}

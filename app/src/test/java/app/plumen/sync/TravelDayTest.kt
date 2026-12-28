@@ -126,6 +126,21 @@ class TravelDayTest {
         assertEquals("nothing is left to complete", emptyList<Any>(), repo.completePlan())
     }
 
+    @Test fun addedTemperaturesCanBeTakenBack() = runBlocking {
+        drive()
+        val open = db.trips().all("one").map { it.copy(temp = null) }
+        open.forEach { db.trips().update(it) }
+        val changes = open.map { it to it.copy(temp = 6.5) }
+        assertTrue(repo.applyTemperatures(changes))
+        assertEquals(5, repo.addedTemperatures())
+        assertEquals("the preview is out of date", false, repo.applyTemperatures(changes))
+        // One got another value since: that one stays.
+        db.trips().update(changes[0].second.copy(temp = 9.0))
+        assertEquals(4, repo.removeTemperatures())
+        assertEquals(listOf(9.0) + List(4) { null }, db.trips().byIds(open.map { it.id }).sortedBy { t -> open.indexOfFirst { it.id == t.id } }.map { it.temp })
+        assertEquals(0, repo.addedTemperatures())
+    }
+
     /** One value for the same drive, wherever it stands: list, day, month and the time between two charges. */
     @Test fun everyPageShowsTheSame() = runBlocking {
         settings.update { it.copy(kwhCorrection = KwhCorrection.OFF) }

@@ -73,7 +73,7 @@ internal fun rememberNames(points: List<DayPlan.Point?>, places: List<MyPlace>, 
 /** Below a place that is not sure. */
 @Composable
 internal fun DrivenOnNote(modifier: Modifier = Modifier) = Row(modifier, verticalAlignment = Alignment.Top) {
-    Icon(Ic.info, null, tint = P.c.muted, modifier = Modifier.padding(top = 1.dp).size(14.dp))
+    Icon(Ic.info, null, tint = P.c.muted, modifier = Modifier.padding(top = 2.dp).size(14.dp))
     Spacer(Modifier.width(8.dp))
     Txt(stringResource(R.string.may_have_driven_on), size = 12, color = P.c.muted)
 }

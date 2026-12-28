@@ -531,7 +531,7 @@
     <string name="avg_speed_short">Ø %1$s</string>
     <string name="versus">ggü.</string>
     <string name="no_second_year">kein zweites Jahr</string>
-    <string name="cycles_months_note" formatted="false">Schätzung: was vorher für die Ladungen des Monats erwartet wurde (Temperatur, dein Verbrauch). Tatsächlich: wirklich gefahren, auf 100 % hochgerechnet; grün, wenn mehr als geschätzt.</string>
+    <string name="cycles_months_note" formatted="false">Schätzung: was vorher für die Ladungen des Monats erwartet wurde (Temperatur, dein Verbrauch). Tatsächlich: wirklich gefahren, auf 100 % hochgerechnet. Grün: mehr als geschätzt. Rot: über 10 % weniger.</string>
     <string name="cycles_year_note" formatted="false">Kacheln: ganzes Jahr. Prozente zeigen den Unterschied zum selben Monat des anderen Jahres; grün heißt effizienter. Reichweite: tatsächlich gefahren, auf 100 % hochgerechnet.</string>
     <string name="all_years">Alle Jahre</string>
     <string name="action_climate_on">Klima an</string>
@@ -1196,6 +1196,16 @@
     <string name="versus_month_like">Wie in den letzten 30 Tagen (Ø %1$s)</string>
     <string name="versus_too_short">Noch zu wenig gefahren für einen Vergleich</string>
     <string name="versus_no_data">Noch zu wenige frühere Fahrten zum Vergleichen</string>
+    <string name="size_note_trips">Die kWh sind aus deinen Fahrten berechnet: 100 %% sind %1$s.</string>
+    <string name="temps_title">Fehlende Temperaturen ergänzen</string>
+    <string name="temps_sub">Fahrten der letzten 7 Tage</string>
+    <string name="temps_explain">Dein Auto hat diese Temperaturen unterwegs gemessen. P.Lumen trägt sie bei den Fahrten ein.</string>
+    <string name="temps_missing">Für %1$d Fahrten gibt es keine Werte.</string>
+    <string name="temps_missing_one">Für 1 Fahrt gibt es keine Werte.</string>
+    <string name="temps_note">Vorher wird eine Sicherung gespeichert. Nur Fahrten ohne Temperatur ändern sich. Du kannst die Werte 14 Tage lang wieder entfernen.</string>
+    <string name="temps_undo">Ergänzte Temperaturen entfernen</string>
+    <string name="temps_done">Temperaturen ergänzt: %1$d</string>
+    <string name="temps_removed">Temperaturen entfernt: %1$d</string>
     <string name="size_note_measured">Die kWh sind mit der nutzbaren Akkugröße berechnet (%1$s).</string>
     <string name="size_note_own">Die kWh sind mit der von dir eingetragenen Akkugröße berechnet (%1$s).</string>
     <string name="size_note_nominal">Die kWh sind mit der Nenngröße des Akkus berechnet (%1$s), bis die nutzbare Größe bekannt ist.</string>

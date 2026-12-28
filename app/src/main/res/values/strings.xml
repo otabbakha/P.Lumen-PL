@@ -532,7 +532,7 @@
     <string name="avg_speed_short">Ø %1$s</string>
     <string name="versus">vs.</string>
     <string name="no_second_year">no second year</string>
-    <string name="cycles_months_note" formatted="false">Estimate: what was predicted for the month\'s charges beforehand (temperature, your consumption). Actual: what you really drove, scaled to 100 %; green when above the estimate.</string>
+    <string name="cycles_months_note" formatted="false">Estimate: what was predicted for the month\'s charges beforehand (temperature, your consumption). Actual: what you really drove, scaled to 100 %. Green: above the estimate. Red: more than 10 % below it.</string>
     <string name="cycles_year_note" formatted="false">Tiles: whole year. Percentages show the difference from the same month of the other year; green means more efficient. Range: what you actually drove, scaled to 100 %.</string>
     <string name="all_years">All years</string>
     <string name="action_climate_on">Climate on</string>
@@ -1197,6 +1197,16 @@
     <string name="versus_month_like">As in the last 30 days (Ø %1$s)</string>
     <string name="versus_too_short">Not driven enough yet for a comparison</string>
     <string name="versus_no_data">Not enough earlier trips to compare with yet</string>
+    <string name="size_note_trips">kWh are worked out from your trips: 100%% is %1$s.</string>
+    <string name="temps_title">Add missing temperatures</string>
+    <string name="temps_sub">Trips of the last 7 days</string>
+    <string name="temps_explain">Your car measured these temperatures on the way. P.Lumen adds them to the trips.</string>
+    <string name="temps_missing">For %1$d trips there are no values.</string>
+    <string name="temps_missing_one">For 1 trip there are no values.</string>
+    <string name="temps_note">A backup is saved first. Only trips without a temperature change. You can remove the values again for 14 days.</string>
+    <string name="temps_undo">Remove added temperatures</string>
+    <string name="temps_done">Temperatures added: %1$d</string>
+    <string name="temps_removed">Temperatures removed: %1$d</string>
     <string name="size_note_measured">kWh are worked out with the usable battery size (%1$s).</string>
     <string name="size_note_own">kWh are worked out with the battery size you entered (%1$s).</string>
     <string name="size_note_nominal">kWh are worked out with the nominal battery size (%1$s) until the usable size is known.</string>

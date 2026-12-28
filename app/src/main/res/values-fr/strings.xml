@@ -531,7 +531,7 @@
     <string name="avg_speed_short">Ø %1$s</string>
     <string name="versus">vs</string>
     <string name="no_second_year">pas de deuxième année</string>
-    <string name="cycles_months_note" formatted="false">Estimation : ce qui était prévu à l\'avance pour les recharges du mois (température, votre consommation). Réel : ce que vous avez vraiment parcouru, ramené à 100 % ; en vert quand c\'est au-dessus de l\'estimation.</string>
+    <string name="cycles_months_note" formatted="false">Estimation : ce qui était prévu à l\'avance pour les recharges du mois (température, votre consommation). Réel : ce que vous avez vraiment parcouru, ramené à 100 %. Vert : plus que l\'estimation. Rouge : plus de 10 % en dessous.</string>
     <string name="cycles_year_note" formatted="false">Tuiles : année entière. Les pourcentages indiquent l\'écart avec le même mois de l\'autre année ; le vert signifie plus économe. Autonomie : ce que vous avez vraiment parcouru, ramené à 100 %.</string>
     <string name="all_years">Toutes les années</string>
     <string name="action_climate_on">Allumer la clim</string>
@@ -1196,6 +1196,16 @@
     <string name="versus_month_like">Comme sur les 30 derniers jours (Ø %1$s)</string>
     <string name="versus_too_short">Distance encore trop courte pour comparer</string>
     <string name="versus_no_data">Pas encore assez de trajets antérieurs pour comparer</string>
+    <string name="size_note_trips">Les kWh sont calculés d\'après vos trajets : 100 %% font %1$s.</string>
+    <string name="temps_title">Ajouter les températures manquantes</string>
+    <string name="temps_sub">Trajets des 7 derniers jours</string>
+    <string name="temps_explain">Votre voiture a mesuré ces températures en route. P.Lumen les ajoute aux trajets.</string>
+    <string name="temps_missing">Pour %1$d trajets, il n\'y a pas de valeurs.</string>
+    <string name="temps_missing_one">Pour 1 trajet, il n\'y a pas de valeurs.</string>
+    <string name="temps_note">Une sauvegarde est d\'abord enregistrée. Seuls les trajets sans température changent. Vous pouvez retirer ces valeurs pendant 14 jours.</string>
+    <string name="temps_undo">Retirer les températures ajoutées</string>
+    <string name="temps_done">Températures ajoutées : %1$d</string>
+    <string name="temps_removed">Températures retirées : %1$d</string>
     <string name="size_note_measured">Les kWh sont calculés avec la capacité utile de la batterie (%1$s).</string>
     <string name="size_note_own">Les kWh sont calculés avec la capacité de batterie que vous avez saisie (%1$s).</string>
     <string name="size_note_nominal">Les kWh sont calculés avec la capacité nominale de la batterie (%1$s) tant que la capacité utile n\'est pas connue.</string>

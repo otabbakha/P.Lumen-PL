@@ -187,16 +187,15 @@ fun DayMap(routes: List<DayRoute>, stops: List<DayStop>, selected: Long?, modifi
             if (hint != null) Txt(hint, size = 12, color = p.muted, modifier = Modifier.padding(top = 2.dp))
             MapCredit(Modifier.padding(top = 2.dp).offset(x = (-6).dp), plain = true)
         }
-        // Both in one row, whose place the names keep free.
-        else Row(Modifier.align(Alignment.BottomStart).fillMaxWidth().onSizeChanged { foot = it.height }.padding(start = 8.dp, end = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.Bottom) {
+        // Both on one strip down to the edge: no name of the map looks out below it. The names of the stops keep its place free.
+        else Row(Modifier.align(Alignment.BottomStart).fillMaxWidth().onSizeChanged { foot = it.height }.background(p.card).padding(start = 12.dp, end = 8.dp, top = 2.dp, bottom = 3.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.weight(1f)) {
                 if (hint != null) Txt(
                     hint, size = 11, color = p.muted,
-                    modifier = Modifier.padding(end = 6.dp).clip(RoundedCornerShape(8.dp)).background(p.card.copy(alpha = 0.88f)).padding(horizontal = 8.dp, vertical = 1.dp),
+                    modifier = Modifier.padding(end = 6.dp),
                 )
             }
-            // On the same ground as the hint: names on the map run below it.
-            MapCredit(Modifier.clip(RoundedCornerShape(8.dp)).background(p.card.copy(alpha = 0.88f)).padding(horizontal = 4.dp, vertical = 1.dp), links = false, plain = true)
+            MapCredit(links = false, plain = true)
         }
     }
 }
