@@ -67,9 +67,10 @@ if PART=='c':
     tap('Map',last=True); time.sleep(8)
     part('Nearby charging stations',5); pic('e1_liste'); part('100 kW+',2); pic('e2_liste100'); res('list'); tap('Close'); time.sleep(2)
     part('Where to?'); res('planner')
-    part('City, address or place',2); sh('input','text','Hamburg'); time.sleep(6); sh('input','keyevent','4'); time.sleep(1); res('search')
+    part('City, address or place',2); sh('input','text','Hambur'); time.sleep(1); sh('input','text','g'); time.sleep(6); sh('input','keyevent','4'); time.sleep(1); res('search')
     h=[b for x,b in nodes() if 'Hamburg' in x]; print('RES hits',h)
-    if len(h)>1: tapb(h[1])
+    h=[b for x,b in nodes() if x=='Hamburg' and b[1]>600 and b[0]>100]
+    if h: tapb(h[0])
     part('Adjust',2); part('EnBW',1); sh('input','keyevent','4'); time.sleep(2)
     for _ in range(3): sh('input','swipe','500','1700','500','800','300'); time.sleep(1)
     res('ready'); part('Plan route',4,last=True); part('Not now',45); res('plan'); pic('e3_route')
