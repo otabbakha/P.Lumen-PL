@@ -783,10 +783,12 @@ fun TallSheet(onDismiss: () -> Unit, fit: Boolean = false, content: @Composable 
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = state, containerColor = p.card, contentColor = p.text, dragHandle = { SheetHandle(state) }, modifier = Modifier.belowStatusBar()) {
         val close: () -> Unit = { scope.launch { state.hide() }.invokeOnCompletion { if (!state.isVisible) onDismiss() } }
-        if (fit) androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) { Box(Modifier.heightIn(max = maxHeight * 0.94f)) { content(close) } }
-        else Box(Modifier.fillMaxWidth().fillMaxHeight(0.94f)) {
-            content(close)
+        // Not measured in a second pass: a low sheet then came up without the room for the navigation bar.
+        val upTo = Modifier.layout { m, c ->
+            val box = m.measure(c.copy(minHeight = 0, maxHeight = (c.maxHeight * 0.94f).toInt()))
+            layout(box.width, box.height) { box.place(0, 0) }
         }
+        Box(Modifier.fillMaxWidth().then(if (fit) upTo else Modifier.fillMaxHeight(0.94f))) { content(close) }
     }
 }
 

@@ -395,7 +395,7 @@ private fun CycleEntry(c: Cycle, onClick: () -> Unit) {
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Txt(stringResource(if (running) R.string.since_charge else R.string.cycle), size = 14, weight = FontWeight.Medium, maxLines = 1)
-                Txt(" · " + if (c.days < 1) Fmt.duration((c.days * 86400).toLong()) else stringResource(R.string.days_value, Fmt.n(c.days, 1)), size = 14, color = p.dim, maxLines = 1)
+                Txt(" · " + if (c.days < 1) Fmt.duration((c.days * 86400).toLong().coerceAtLeast(0)) else stringResource(R.string.days_value, Fmt.n(c.days, 1)), size = 14, color = p.dim, maxLines = 1)
                 if (running) {
                     Spacer(Modifier.width(6.dp))
                     Box(
