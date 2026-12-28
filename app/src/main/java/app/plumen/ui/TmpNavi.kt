@@ -54,7 +54,7 @@ private val LONG = listOf(9.989912, 53.550067, 9.988013, 53.549202, 9.987467, 53
             city.hide(hs, dense, eye, eyeFar * Math.cos(ti)); city.annex(hs); val t2 = System.nanoTime()
             val w = city.windows(hs, ahead, 300.0); val t3 = System.nanoTime(); val tr = city.trees(green.filter { it.getStringProperty("class") in listOf("grass", "wood") || it.getStringProperty("class")?.contains("park") == true }, hs, dense, car, ahead, 330.0)
             val sizes = "houses ${hs.size} see-through ${hs.count { it.hides }} windows ${w.second} trees ${tr.second} ms ${(t1 - t0) / 1000000} ${(t2 - t1) / 1000000} ${(t3 - t2) / 1000000} ${(System.nanoTime() - t3) / 1000000}"
-            android.util.Log.i("TmpCity", sizes); listOf(city.walls(hs), w.first, tr.first, city.shade(tr.first))
+            android.util.Log.i("TmpCity", sizes); listOf(city.walls(hs), w.first, tr.first, city.shade())
         }
         val t4 = System.nanoTime(); listOf("city_walls", "city_windows", "city_trees", "city_shade").forEachIndexed { i, n -> st.getSourceAs<org.maplibre.android.style.sources.GeoJsonSource>(n)?.setGeoJson(f[i]) }
         android.util.Log.i("TmpCity", "set ${(System.nanoTime() - t4) / 1000000} ms")

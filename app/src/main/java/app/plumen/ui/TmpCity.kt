@@ -68,9 +68,15 @@ internal class TmpCity(private val lat0: Double, private val lon0: Double) {
                 val d = hypot(x - car.x, y - car.y); if (d < 40 || way.any { hypot(it.x - x, it.y - y) < 11 }) continue
                 val s = .8 + (a % 31) / 70.0; count++
                 fun disc(rad: Double, z0: Double, z1: Double, part: Int) = out.add(Feature.fromGeometry(poly(listOf((0 until 10).map { k -> P(x + rad * s * cos(k * PI / 5), y + rad * s * sin(k * PI / 5)) }))).apply { addNumberProperty("b", z0 * s); addNumberProperty("h", z1 * s); addNumberProperty("p", part); addBooleanProperty("n", d < 65) })
-                disc(.3, 0.0, 2.2, 0); disc(1.7, 1.9, 2.6, 1); disc(2.5, 2.6, 4.2, 1); disc(2.1, 4.2, 5.4, 2); disc(1.3, 5.4, 6.3, 2)
+                disc(.42, 0.0, 2.9, 0); disc(1.35, 2.5, 3.1, 1); disc(1.95, 3.1, 4.6, 1); disc(1.35, 4.6, 5.7, 2)
+                // the shadow starts at the foot of the trunk and runs away from the sun
+                val sx = sin(SHADE); val sy = cos(SHADE); val long = 4.2 * s
+                val dark = (0..6).map { k -> val t = SHADE + PI / 2 + k * PI / 6; P(x + .5 * s * sin(t), y + .5 * s * cos(t)) } + (0..10).map { k -> val t = SHADE - PI / 2 + k * PI / 10; P(x + sx * long + 1.7 * s * sin(t), y + sy * long + 1.7 * s * cos(t)) }
+                shades.add(Feature.fromGeometry(poly(listOf(dark))).apply { addBooleanProperty("n", d < 65) })
             } }
         return FeatureCollection.fromFeatures(out) to count }
-    fun shade(t: FeatureCollection) = FeatureCollection.fromFeatures(t.features()!!.filter { it.getNumberProperty("b").toDouble() in 1.9..3.5 && it.getNumberProperty("p").toInt() == 1 })
+    private val shades = ArrayList<Feature>()
+    fun shade(): FeatureCollection = FeatureCollection.fromFeatures(shades)
+    private companion object { const val SHADE = PI / 6 }
     fun dense(way: List<P>, gap: Double) = way.zipWithNext().flatMap { (a, b) -> val l = hypot(b.x - a.x, b.y - a.y); val n = ceil(l / gap).toInt().coerceAtLeast(1); (0 until n).map { P(a.x + (b.x - a.x) * it / n, a.y + (b.y - a.y) * it / n) } }
 }
