@@ -1546,4 +1546,23 @@
     <string name="svc_due">%1$s · due %2$s</string>
     <string name="svc_notif_title">Reminder from your service log</string>
     <string name="svc_notif_text">%1$s: due %2$s</string>
+    <string name="play_auto_title">Use P.Lumen in your car</string>
+    <string name="play_auto_text">Android Auto only shows apps like P.Lumen when they come from Google Play. Your version is from GitHub. Become a tester, then you see your trip and charging stops in the car too (test version).</string>
+    <string name="play_become">Become a tester</string>
+    <string name="play_card_title">Help test P.Lumen in Google Play</string>
+    <string name="play_card_text">As a tester you can use P.Lumen in Android Auto too.</string>
+    <string name="play_later">Later</string>
+    <string name="play_more">Find out more</string>
+    <string name="play_sheet_title">Become a tester in Google Play</string>
+    <string name="play_row_sub">With P.Lumen in Android Auto</string>
+    <string name="play_backup">Save a backup</string>
+    <string name="play_backup_text">Your trips, charges and settings, just in case.</string>
+    <string name="play_sign_up">Sign up as a tester</string>
+    <string name="play_sign_up_text">First join the group, then sign up. Use the Google account of your Play Store for both.</string>
+    <string name="play_group">Join the group</string>
+    <string name="play_join">Sign up</string>
+    <string name="play_update">Update P.Lumen</string>
+    <string name="play_update_text">Open P.Lumen in Google Play and tap “Update”.</string>
+    <string name="play_open">Open Google Play</string>
+    <string name="play_keep">Please don\'t uninstall P.Lumen. Otherwise your data on this phone is deleted and you have to sign in again.</string>
 </resources>
