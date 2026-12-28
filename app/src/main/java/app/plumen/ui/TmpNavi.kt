@@ -24,6 +24,20 @@ private val LONG = listOf(9.989912, 53.550067, 9.988013, 53.549202, 9.987467, 53
             add(MapPin(way.last(), "end$gold", app.plumen.ui.screens.spot(ctx, 13f, gold, ground, ground, app.plumen.ui.screens.FLAG))) }
         add(MapPin(at, sign.first, sign.second)) } }
     VectorMap(map, if (way.size < 2) emptyList() else listOf(MapLine(way, ground, 18f), MapLine(way, gold, 11.5f)), pins, Modifier.fillMaxSize(), deep = scene != "3")
+    LaunchedEffect(map.style, cam) {
+        val gl = map.map ?: return@LaunchedEffect; val secs = prop("debug.drive").toIntOrNull() ?: 0; if (secs == 0 || cam.size < 8 || map.style == null) return@LaunchedEffect
+        kotlinx.coroutines.delay(15000)
+        val fps = ArrayList<Double>(); gl.setOnFpsChangedListener { fps += it }
+        val from = way.indexOfFirst { it.lon < cam[1] }.coerceAtLeast(1); val start = System.nanoTime(); var frames = 0; var worst = 0L; var before = start
+        while (System.nanoTime() - start < secs * 1000000000L) {
+            androidx.compose.runtime.withFrameNanos { }
+            val now = System.nanoTime(); worst = maxOf(worst, now - before); before = now; frames++
+            val t = (now - start) / 1e9 * 12.0 / 66000
+            gl.moveCamera(org.maplibre.android.camera.CameraUpdateFactory.newLatLng(org.maplibre.android.geometry.LatLng(cam[0], cam[1] - t)))
+        }
+        gl.setOnFpsChangedListener(null)
+        android.util.Log.i("TmpCity", "drive ${prop("debug.kind")} ui frames $frames in $secs s, map fps ${fps.sorted().let { l -> if (l.isEmpty()) "none" else "median %.1f low %.1f n %d".format(l[l.size / 2], l[l.size / 10], l.size) }}, longest gap ${worst / 1000000} ms")
+    }
     val style = map.style
     LaunchedEffect(style, scene, cam) {
         val st = style ?: return@LaunchedEffect; val gl = map.map ?: return@LaunchedEffect
