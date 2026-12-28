@@ -1,5 +1,5 @@
 python3 - "$1" <<X
-import sys; s=open("smokepk14.py").read(); open("smokepk14.py","w").write(s.replace("PART",{"dd":"[(de,True,1.0)]","dh":"[(de,False,1.0)]","eh":"[(en,False,1.0),(de,True,1.5)]"}[sys.argv[1]]))
+import sys; s=open("smokepk14.py").read(); open("smokepk14.py","w").write(s.replace("PART",repr(sys.argv[1])))
 X
 export PATH=$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH
 export ANDROID_AVD_HOME=$HOME/.android/avd ANDROID_SDK_ROOT=$ANDROID_HOME; mkdir -p $ANDROID_AVD_HOME

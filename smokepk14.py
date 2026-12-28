@@ -16,7 +16,7 @@ def start(lang,night,scale='1.0'):
     sh('settings','put','system','font_scale',scale); sh('cmd','uimode','night','yes' if night else 'no'); sh('cmd','locale','set-app-locales','app.plumen','--user','0','--locales',{'de':'de-DE','en':'en-GB','fr':'fr-FR','pt':'pt-PT'}[lang])
     sh('am','force-stop','app.plumen'); sh('am','start','-W','-n','app.plumen/.MainActivity'); time.sleep(7)
 def find(part,n): return [b for t,b in n if part in t]
-for lang,night,scale in PART:
+for lang,night,scale in {"dd":[("de",True,"1.0")],"dh":[("de",False,"1.0")],"eh":[("en",False,"1.0"),("de",True,"1.5")]}[PART]:
     k=f"{lang}_{'dunkel' if night else 'hell'}"+('' if scale=='1.0' else '_150')
     start(lang,night,scale); tr,loc,mp,car=L[lang]
     n=show('RES vehicle')
