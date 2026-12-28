@@ -92,6 +92,9 @@ import app.plumen.ui.MainViewModel
 import app.plumen.ui.P
 import app.plumen.ui.PButton
 import app.plumen.ui.RoundAction
+import app.plumen.ui.RoundButton
+import app.plumen.ui.RoundLook
+import app.plumen.ui.RoundRow
 import app.plumen.ui.Segmented
 import app.plumen.ui.Sheet
 import app.plumen.ui.Txt
@@ -321,34 +324,33 @@ fun VehicleScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.
         // Remote buttons are greyed out until remote control works (set up, logged in, not rejected).
         // Refreshing is pull-down only. Optional functions appear only when the vehicle has them
         // (doors: it reports a lock state; horn/lights: until it refuses them).
-        val actions = buildList<@Composable () -> Unit> {
+        val climateOff = stringResource(R.string.action_climate); val climateOn = stringResource(R.string.action_climate_running)
+        val charge = stringResource(R.string.action_charge); val charges = stringResource(R.string.state_charging)
+        val wake = stringResource(R.string.action_wake); val horn = stringResource(R.string.action_horn); val lights = stringResource(R.string.action_lights)
+        val shut = stringResource(R.string.action_locked_short); val open = stringResource(R.string.action_unlocked_short)
+        val actions = buildList<RoundButton> {
+            fun button(vararg words: String, show: @Composable (RoundLook) -> Unit) = add(RoundButton(words.toList(), show))
             if (electric) {
                 val on = s?.preconditioning == true
-                add { RoundAction(Ic.fan, stringResource(if (on) R.string.action_climate_running else R.string.action_climate), selected = on, enabled = ready && net, busy = busy == Command.CLIMATE_ON || busy == Command.CLIMATE_OFF, blocked = busy != null, anim = app.plumen.ui.ActionAnim.SPIN) {
+                button(climateOn, climateOff) { RoundAction(Ic.fan, if (on) climateOn else climateOff, it, selected = on, enabled = ready && net, busy = busy == Command.CLIMATE_ON || busy == Command.CLIMATE_OFF, blocked = busy != null, anim = app.plumen.ui.ActionAnim.SPIN) {
                     vm.send(if (on) Command.CLIMATE_OFF else Command.CLIMATE_ON)
                 } }
                 val charging = s?.charging == true
-                add { RoundAction(Ic.bolt, stringResource(if (charging) R.string.state_charging else R.string.action_charge), selected = charging, enabled = ready && net && (s?.plugged == true || charging), busy = busy == Command.CHARGE_START || busy == Command.CHARGE_STOP, blocked = busy != null, anim = app.plumen.ui.ActionAnim.BREATHE) {
+                button(charges, charge) { RoundAction(Ic.bolt, if (charging) charges else charge, it, selected = charging, enabled = ready && net && (s?.plugged == true || charging), busy = busy == Command.CHARGE_START || busy == Command.CHARGE_STOP, blocked = busy != null, anim = app.plumen.ui.ActionAnim.BREATHE) {
                     vm.send(if (charging) Command.CHARGE_STOP else Command.CHARGE_START)
                 } }
-                add { RoundAction(Ic.remote, stringResource(R.string.action_wake), enabled = ready && net, busy = busy == Command.WAKE, blocked = busy != null, anim = app.plumen.ui.ActionAnim.RISE) { vm.send(Command.WAKE) } }
+                button(wake) { RoundAction(Ic.remote, wake, it, enabled = ready && net, busy = busy == Command.WAKE, blocked = busy != null, anim = app.plumen.ui.ActionAnim.RISE) { vm.send(Command.WAKE) } }
             }
             if (s?.doorsLocked != null && "DOORS" !in hidden) {
                 val locked = s.doorsLocked == true
-                add { RoundAction(if (locked) Ic.lock else Ic.unlock, stringResource(if (locked) R.string.action_locked else R.string.action_unlocked), selected = !locked, enabled = ready && net, busy = busy == Command.LOCK || busy == Command.UNLOCK, blocked = busy != null) {
+                button(shut, open) { RoundAction(if (locked) Ic.lock else Ic.unlock, if (locked) shut else open, it, spoken = stringResource(if (locked) R.string.action_locked else R.string.action_unlocked), selected = !locked, enabled = ready && net, busy = busy == Command.LOCK || busy == Command.UNLOCK, blocked = busy != null) {
                     vm.send(if (locked) Command.UNLOCK else Command.LOCK)
                 } }
             }
-            if (s != null && "HORN" !in hidden) add { RoundAction(Ic.horn, stringResource(R.string.action_horn), enabled = ready && net, busy = busy == Command.HORN, blocked = busy != null, anim = app.plumen.ui.ActionAnim.SOUND) { vm.send(Command.HORN) } }
-            if (s != null && "LIGHTS" !in hidden) add { RoundAction(Ic.lights, stringResource(R.string.action_lights), enabled = ready && net, busy = busy == Command.LIGHTS, blocked = busy != null, anim = app.plumen.ui.ActionAnim.BEAM) { vm.send(Command.LIGHTS) } }
+            if (s != null && "HORN" !in hidden) button(horn) { RoundAction(Ic.horn, horn, it, enabled = ready && net, busy = busy == Command.HORN, blocked = busy != null, anim = app.plumen.ui.ActionAnim.SOUND) { vm.send(Command.HORN) } }
+            if (s != null && "LIGHTS" !in hidden) button(lights) { RoundAction(Ic.lights, lights, it, enabled = ready && net, busy = busy == Command.LIGHTS, blocked = busy != null, anim = app.plumen.ui.ActionAnim.BEAM) { vm.send(Command.LIGHTS) } }
         }
-        // Up to five per row, always spread evenly over the full width (three supported → three across).
-        actions.chunked(5).forEachIndexed { i, rowItems ->
-            if (i > 0) Spacer(Modifier.height(14.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                rowItems.forEach { it() }
-            }
-        }
+        RoundRow(actions)
         // How far the last command is, so a tap never looks like nothing happened.
         command?.let { c ->
             CommandCard(c, canSend = ready && net, onRetry = { vm.retryCommand() }, onClimateOff = { vm.send(Command.CLIMATE_OFF) }, onClose = { vm.closeCommand(c.id) })
