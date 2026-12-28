@@ -32,8 +32,6 @@
             <action android:name="android.intent.action.SENDTO" />
             <data android:scheme="mailto" />
         </intent>
-        <!-- Google Play, to invite to the test there (PlayTest.kt). -->
-        <package android:name="com.android.vending" />
         <!-- Apps of the charging networks (NetworkApps.kt), for a button at a charging stop. -->
         <package android:name="com.enbw.ev" />
         <package android:name="com.cleevio.ionity.android.app" />

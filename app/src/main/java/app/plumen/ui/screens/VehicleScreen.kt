@@ -359,12 +359,6 @@ fun VehicleScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.
         ask?.takeIf { it.onPage && settings.askPrice }?.let { a ->
             PriceAskCard(a, onClose = { vm.closePriceAsk(a) }, onOther = { vm.requestOpen(app.plumen.sync.Live.PRICE_TAB + a.startTs) }) { vm.answerPrice(a, it) }
         }
-        val playTest by vm.playTest.collectAsStateWithLifecycle()
-        val playCard by vm.playCard.collectAsStateWithLifecycle()
-        var joining by remember { mutableStateOf(false) }
-        // One thing at a time: a question or a failed command goes first.
-        if (playTest != null && playCard && command == null && ask == null) PlayTestCard({ vm.playTestLater() }) { joining = true }
-        playTest?.takeIf { joining }?.let { PlayTestSheet(vm, it) { joining = false } }
         if (remote.block != RemoteBlock.NONE && login == LoginState.OK) {
             Spacer(Modifier.height(8.dp))
             Txt(
