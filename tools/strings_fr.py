@@ -646,6 +646,7 @@ FR = {
 'copied': 'Copié',
 'close': 'Fermer',
 'week_label': 'Semaine',
+'may_have_driven_on': "La voiture a peut-être roulé plus loin.",
 'place_unknown': 'Inconnu',
 'destination': 'Destination',
 'made_by': 'Créé par Omar Tabbakha',

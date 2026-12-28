@@ -21,8 +21,6 @@ import app.plumen.ui.MainViewModel
 import app.plumen.ui.PLumenRoot
 import app.plumen.ui.PLumenTheme
 
-val tmpPage by lazy { Runtime.getRuntime().exec(arrayOf("getprop", "debug.plumen.page")).inputStream.bufferedReader().readText().trim() }
-
 class MainActivity : AppCompatActivity() {
     private val vm: MainViewModel by viewModels()
     /** Opened for something since the app was last left, see [MainViewModel.openedPlainly]. */
@@ -31,8 +29,7 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
-        if (tmpPage.startsWith("flow")) vm.update { it.copy(demo = false, setupDone = true, termsAccepted = if (tmpPage == "flow0") 12 else 13, notesAsked = true) }
-        if (tmpPage in listOf("flow0", "flow1")) getSharedPreferences("news", MODE_PRIVATE).edit().putInt("seen", 0).commit()
+        getSharedPreferences("places", MODE_PRIVATE).edit().putString("49.3000,8.5500", "Musterstadt, Beispielallee").commit()
         handleRedirect(intent)
         handleQuick()
         handleShare(intent)
@@ -46,7 +43,7 @@ class MainActivity : AppCompatActivity() {
         if (savedInstanceState == null) vm.refresh(app.plumen.core.LogText.OPENED)
         setContent {
             val s by vm.settings.collectAsStateWithLifecycle()
-            PLumenTheme(s.theme) { if (tmpPage in listOf("months", "cycles", "news", "news3", "day")) app.plumen.ui.screens.TmpStats(vm, tmpPage) else PLumenRoot(vm) }
+            PLumenTheme(s.theme) { PLumenRoot(vm) }
         }
     }
 

@@ -105,6 +105,8 @@ internal fun PlaceSheet(vm: MainViewModel, start: MyPlace, isNew: Boolean, onDis
                 }
             }
         }
+        val unsureCar by vm.unsureCar.collectAsStateWithLifecycle()
+        if (unsureCar != null) DrivenOnNote(Modifier.padding(top = 10.dp, start = 4.dp, end = 4.dp))
         if (picking) {
             // Start at the chosen point, else at the car, else in the middle of Europe.
             val start = chosen?.let { it.lat to it.lon } ?: carAt

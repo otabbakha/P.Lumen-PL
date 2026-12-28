@@ -159,6 +159,7 @@ fun VehicleScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.
     val electric = s?.powertrain != Powertrain.COMBUSTION
     // The last value the car sent, also when its newest answer has none.
     val kept by vm.repo.health.collectAsStateWithLifecycle()
+    val unsureCar by vm.unsureCar.collectAsStateWithLifecycle()
     val health = if (settings.demo) s?.soh?.let { BatteryHealth(it, s.updatedAt ?: System.currentTimeMillis() / 1000) } else kept
     val online by vm.online.collectAsStateWithLifecycle()
     // Car buttons need the network; offline they are grey like before setup.
@@ -373,7 +374,9 @@ fun VehicleScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.
             val places by vm.places.collectAsStateWithLifecycle()
             val atHome = app.plumen.domain.MyPlaces.atHome(app.plumen.domain.MyPlaces.home(places), s?.latitude, s?.longitude)
             if (s?.latitude != null) {
-                ListRow(Ic.pin, stringResource(R.string.row_location), value = stringResource(if (atHome == true) R.string.place_home else R.string.show)) { sheet = VSheet.LOCATION }
+                // Only a name that is on the phone already: nothing is asked for it here.
+                val about = remember(unsureCar) { unsureCar?.let { app.plumen.ui.Places.saved(ctx, it.lat, it.lon) }?.let(app.plumen.domain.DayPlan::aboutTown) }
+                ListRow(Ic.pin, stringResource(R.string.row_location), value = about ?: stringResource(if (atHome == true) R.string.place_home else R.string.show)) { sheet = VSheet.LOCATION }
                 Divider()
             }
             if (electric) {
@@ -428,9 +431,10 @@ fun VehicleScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.
         }
         VSheet.LOCATION -> Sheet(stringResource(R.string.row_location), { sheet = null }) {
             SheetCard {
-                row { SheetLine(stringResource(R.string.coordinates), "${Fmt.n(s?.latitude, 5)}, ${Fmt.n(s?.longitude, 5)}", icon = Ic.pin) }
+                row { SheetLine(stringResource(R.string.coordinates), (if (unsureCar != null) "≈ " else "") + "${Fmt.n(s?.latitude, 5)}, ${Fmt.n(s?.longitude, 5)}", icon = Ic.pin) }
                 s?.altitude?.let { alt -> row { SheetLine(stringResource(R.string.altitude), Fmt.n(alt) + " m", icon = Ic.mountain) } }
             }
+            if (unsureCar != null) DrivenOnNote(Modifier.padding(top = 10.dp, start = 4.dp, end = 4.dp))
             Spacer(Modifier.height(14.dp))
             PButton(stringResource(R.string.open_in_maps), Modifier.fillMaxWidth(), icon = Ic.pin) {
                 val uri = Uri.parse("geo:${s?.latitude},${s?.longitude}?q=${s?.latitude},${s?.longitude}")

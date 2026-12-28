@@ -52,9 +52,12 @@ import app.plumen.ui.Places
 import app.plumen.ui.Txt
 import app.plumen.ui.largeFont
 
-/** Names for [points]: saved places by their own name, the others looked up one after another (null until then). */
+/**
+ * Names for [points]: saved places by their own name, the others looked up one after another (null until then).
+ * The one at [about] is not sure: only its town, with "≈".
+ */
 @Composable
-internal fun rememberNames(points: List<DayPlan.Point?>, places: List<MyPlace>): List<String?> {
+internal fun rememberNames(points: List<DayPlan.Point?>, places: List<MyPlace>, about: Int? = null): List<String?> {
     val ctx = LocalContext.current
     val saved = points.map { pt -> pt?.let { MyPlaces.near(places, it.lat, it.lon) }?.let { placeName(it) } }
     val open = points.filterIndexed { i, pt -> pt != null && saved[i] == null }.filterNotNull().distinct()
@@ -63,21 +66,29 @@ internal fun rememberNames(points: List<DayPlan.Point?>, places: List<MyPlace>):
         value = start
         open.filter { it !in start }.forEach { pt -> Places.name(ctx, pt.lat, pt.lon)?.let { value = value + (pt to it) } }
     }
-    val short = DayPlan.shortNames(points.mapIndexed { i, pt -> if (saved[i] == null) found[pt] else null })
-    return points.indices.map { saved[it] ?: short[it] }
+    val short = DayPlan.shortNames(points.mapIndexed { i, pt -> if (saved[i] == null && i != about) found[pt] else null })
+    return points.indices.map { saved[it] ?: if (it == about) found[points[it]]?.let(DayPlan::aboutTown) else short[it] }
+}
+
+/** Below a place that is not sure. */
+@Composable
+internal fun DrivenOnNote(modifier: Modifier = Modifier) = Row(modifier, verticalAlignment = Alignment.Top) {
+    Icon(Ic.info, null, tint = P.c.muted, modifier = Modifier.padding(top = 1.dp).size(14.dp))
+    Spacer(Modifier.width(8.dp))
+    Txt(stringResource(R.string.may_have_driven_on), size = 12, color = P.c.muted)
 }
 
 /**
  * One shown trip: when it started, start above destination so that no place is cut, and the
  * kilometres large on the right. Trips shown as one are a chain with a number for every stop,
- * the time there and what each part took.
+ * the time there and what each part took. [unsure]: the car may have driven on from the destination.
  */
 @Composable
-internal fun TripLine(g: TripGroup, places: List<MyPlace>, history: List<Trip>, modifier: Modifier = Modifier) {
+internal fun TripLine(g: TripGroup, places: List<MyPlace>, history: List<Trip>, unsure: Boolean, modifier: Modifier = Modifier) {
     val p = P.c
     val stations = remember(g) { DayPlan.stations(g) }
     val written = remember(g) { DayPlan.addresses(g) }
-    val names = rememberNames(stations, places).mapIndexed { i, n -> n ?: written[i].takeIf { stations[i] == null } }
+    val names = rememberNames(stations, places, about = stations.lastIndex.takeIf { unsure }).mapIndexed { i, n -> n ?: written[i].takeIf { stations[i] == null } }
     val chain = g.count > 1
     // On a very short trip the consumption says nothing.
     val cons = if (g.distanceKm < 2) null

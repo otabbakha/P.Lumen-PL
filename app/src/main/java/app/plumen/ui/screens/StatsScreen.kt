@@ -282,7 +282,7 @@ private fun EstimateSheet(cycles: List<Cycle>, trips: List<app.plumen.db.Trip>, 
 
 @Composable
 private fun CyclesSheet(cycles: List<Cycle>, trips: List<app.plumen.db.Trip>, groups: List<app.plumen.domain.TripGroup>, today: LocalDate, energy: app.plumen.domain.TripEnergy, vm: MainViewModel, onDismiss: () -> Unit) {
-    var span by remember { mutableStateOf(if (app.plumen.tmpPage == "months") CycleSpan.MONTHS else CycleSpan.WEEKS) }
+    var span by remember { mutableStateOf(CycleSpan.WEEKS) }
     var open by remember { mutableStateOf<app.plumen.db.Charge?>(null) }
     Sheet(stringResource(R.string.cycles_title), onDismiss) {
         Segmented(
@@ -825,22 +825,3 @@ private fun TemperatureRow(label: String, use: Stats.TempUse?, value: Double?, m
 
 /** Share of the row that the longest bar takes; the rest is for calibrating past the value and the end mark. */
 private const val BAR_ROOM = 0.86f
-
-private val DAY = listOf(app.plumen.domain.DayPlan.Point(52.52, 13.40), app.plumen.domain.DayPlan.Point(52.39, 13.06))
-@Composable internal fun TmpStats(vm: MainViewModel, page: String) {
-    val trips by vm.trips.collectAsStateWithLifecycle(); val charges by vm.charges.collectAsStateWithLifecycle()
-    val status by vm.status.collectAsStateWithLifecycle(); val energy by vm.tripEnergy.collectAsStateWithLifecycle()
-    Box(Modifier.fillMaxSize().background(P.c.background))
-    val store = NewsStore(androidx.compose.ui.platform.LocalContext.current)
-    when (page) {
-        "news" -> NewsSheet(store.all) {}
-        "news3" -> NewsSheet(store.all.takeLast(3)) {}
-        "day" -> Column(Modifier.padding(16.dp).padding(top = 60.dp)) { app.plumen.ui.DayMap(listOf(app.plumen.ui.DayRoute(1, listOf(app.plumen.ui.DayLine(DAY, false)), DAY)), listOf(app.plumen.ui.DayStop(DAY[0], "Berlin"), app.plumen.ui.DayStop(DAY[1], "Potsdam")), null, Modifier.fillMaxWidth().height(230.dp).clip(RoundedCornerShape(18.dp)), hint = "2 Fahrten") }
-        else -> if (trips.isNotEmpty() && status != null) {
-            val t = trips.map { if (it.id % 9 == 0L) it.copy(kwhEstimated = true) else it }
-            val day = t.maxOf { it.startTs }
-            val more = charges + app.plumen.db.Charge(vehicleId = "x", startTs = day - 20000, endTs = day - 12000, socStart = 50.0, socEnd = 80.0) + app.plumen.db.Charge(vehicleId = "x", startTs = day - 40000, endTs = day - 32000, socStart = 60.0, socEnd = 62.0)
-            CyclesSheet(Stats.cycles(t, more, status?.soc, vm.repo.capacityKwh, System.currentTimeMillis() / 1000), t, Stats.merge(t, 15), LocalDate.now(), energy, vm) {}
-        }
-    }
-}

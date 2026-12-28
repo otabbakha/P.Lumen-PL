@@ -661,6 +661,7 @@ S = {
 
 "week_label": ("Week", "KW"),
 "destination": ("Destination", "Ziel"),
+"may_have_driven_on": ("The car may have driven on from here.", "Das Auto kann von hier noch weitergefahren sein."),
 "place_unknown": ("Unknown", "Unbekannt"),
 "made_by": ('Made by Omar Tabbakha', 'Entwickelt von Omar Tabbakha'),
 "setup_loading": ("Loading…", "Wird geladen\xa0…"),

@@ -62,6 +62,13 @@ class TripsExportTest {
         assertEquals("Example Street 1, 12345 Exampletown" to "Street, Town", a.of(g[0]))
     }
 
+    @Test fun anUnsureDestinationHasNoStreet() {
+        val g = listOf(trip(dec, 8, 50.0, from = north(100.0), to = north(3000.0)), trip(dec, 7, 50.0, from = north(100.0), to = north(3000.0)))
+        val a = TripAddresses(g, emptyList(), { it === g[0] }) { "Town, Street" }
+        assertEquals("Street, Town" to "≈ Town", a.of(g[0]))
+        assertEquals("Street, Town" to "Street, Town", a.of(g[1]))
+    }
+
     /** Saved without network, a place only has its position, which never goes into the file. */
     @Test fun aPositionIsNoAddress() {
         fun p(address: String, detail: String = "") = TripAddresses.ownAddress(MyPlace("x", PlaceKind.CUSTOM, "Mine", address, detail, 10.0, 20.0))
