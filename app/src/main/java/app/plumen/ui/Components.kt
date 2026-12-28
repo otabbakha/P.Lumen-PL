@@ -754,34 +754,29 @@ fun Sheet(title: String, onDismiss: () -> Unit, scroll: androidx.compose.foundat
         // Going back hides the sheet without asking first; then it comes up again.
         onDismissRequest = { if (may()) onDismiss() else scope.launch { state.show() } }, sheetState = state, containerColor = p.card, contentColor = p.text,
         // Own handle: grows with the drag down (wider, thicker, silver to gold) and shrinks back up again.
-        dragHandle = { SheetHandle(state) }, modifier = Modifier.belowStatusBar(),
+        // It lies on the glass of the title.
+        dragHandle = null, modifier = Modifier.belowStatusBar(),
     ) {
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .verticalScroll(scroll)
-                .padding(horizontal = 8.dp)
-                .padding(bottom = 24.dp)
-                .navigationBarsPadding(),
-        ) {
-            if (action == null && icon == null) Txt(title, size = 20, weight = FontWeight.SemiBold)
-            else Row(verticalAlignment = Alignment.CenterVertically) {
-                if (icon != null) {
-                    Icon(icon, null, tint = p.active, modifier = Modifier.size(22.dp))
-                    Spacer(Modifier.width(10.dp))
+        androidx.compose.runtime.CompositionLocalProvider(LocalSheetHandle provides { SheetHandle(state) }) {
+            GlassColumn(scroll, title = {
+                Row(Modifier.padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    if (icon != null) {
+                        Icon(icon, null, tint = p.active, modifier = Modifier.size(22.dp))
+                        Spacer(Modifier.width(10.dp))
+                    }
+                    Txt(title, size = 20, weight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                    action?.invoke()
                 }
-                Txt(title, size = 20, weight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                action?.invoke()
+            }) {
+                Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp).padding(bottom = 24.dp).navigationBarsPadding(), content = content)
             }
-            Spacer(Modifier.height(14.dp))
-            content()
         }
     }
 }
 
 /**
  * Sheet of almost full height that arranges its own content, for example with a button that stays below
- * a long text. The content gets a function that closes it as a swipe does. [fit]: only as high as the content.
+ * a long text, below a title in a [GlassColumn], which also draws the handle. The content gets a function that closes it as a swipe does. [fit]: only as high as the content.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -789,14 +784,16 @@ fun TallSheet(onDismiss: () -> Unit, fit: Boolean = false, content: @Composable 
     val p = P.c
     val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = androidx.compose.runtime.rememberCoroutineScope()
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = state, containerColor = p.card, contentColor = p.text, dragHandle = { SheetHandle(state) }, modifier = Modifier.belowStatusBar()) {
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = state, containerColor = p.card, contentColor = p.text, dragHandle = null, modifier = Modifier.belowStatusBar()) {
         val close: () -> Unit = { scope.launch { state.hide() }.invokeOnCompletion { if (!state.isVisible) onDismiss() } }
         // Not measured in a second pass: a low sheet then came up without the room for the navigation bar.
         val upTo = Modifier.layout { m, c ->
             val box = m.measure(c.copy(minHeight = 0, maxHeight = (c.maxHeight * 0.94f).toInt()))
             layout(box.width, box.height) { box.place(0, 0) }
         }
-        Box(Modifier.fillMaxWidth().then(if (fit) upTo else Modifier.fillMaxHeight(0.94f))) { content(close) }
+        Box(Modifier.fillMaxWidth().then(if (fit) upTo else Modifier.fillMaxHeight(0.94f))) {
+            androidx.compose.runtime.CompositionLocalProvider(LocalSheetHandle provides { SheetHandle(state) }) { content(close) }
+        }
     }
 }
 
