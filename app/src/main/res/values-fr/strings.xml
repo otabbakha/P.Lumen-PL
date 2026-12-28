@@ -191,7 +191,7 @@
     <string name="roads_note">Les itinéraires sont calculés le long des routes, du départ à l\'arrivée. Votre trajet réel peut être différent. Vous pouvez désactiver cette option dans Réglages › Navigation et carte.</string>
     <string name="roads_off_note">Lignes droites entre le départ et l\'arrivée.</string>
     <string name="road_calculated">Itinéraire calculé</string>
-    <string name="road_none">Aucun itinéraire routier trouvé · ligne droite</string>
+    <string name="road_none">Trajet inconnu · ligne droite</string>
     <string name="road_nothing">Aucun itinéraire à afficher pour ce trajet</string>
     <string name="road_legend">trajet inconnu</string>
     <string name="outside">Extérieur</string>
@@ -420,6 +420,7 @@
     <string name="logo_fetch">Récupérer le logo de votre marque</string>
     <string name="logo_own">Choisir votre propre image</string>
     <string name="est_from_battery">Calculé à partir du niveau de batterie</string>
+    <string name="est_some_from_battery">Les valeurs avec ≈ sont calculées à partir du niveau de batterie</string>
     <string name="hide_again">Masquer à nouveau</string>
     <string name="show_hidden_functions">Réafficher les fonctions masquées</string>
     <string name="delete_program">Supprimer le programme</string>
@@ -891,6 +892,7 @@
     <string name="msg_no_vehicle_data">Pas encore de données du véhicule. Veuillez réessayer plus tard.</string>
     <string name="soc_title">Niveau de batterie</string>
     <string name="soc_enter">Saisir</string>
+    <string name="soc_too_little">Votre voiture a mesuré plus d\'énergie en route. Veuillez vérifier les niveaux de batterie.</string>
     <string name="soc_order">Le niveau à l\'arrivée doit être inférieur au niveau au départ.</string>
     <string name="soc_hint">Si vous ne saisissez rien, l\'application calcule la valeur automatiquement.</string>
     <string name="soc_replaced">Saisi par vous. Stellantis a transmis la valeur mesurée, ce niveau ne modifie donc plus l\'énergie.</string>
@@ -1197,15 +1199,6 @@
     <string name="versus_too_short">Distance encore trop courte pour comparer</string>
     <string name="versus_no_data">Pas encore assez de trajets antérieurs pour comparer</string>
     <string name="size_note_trips">Les kWh sont calculés d\'après vos trajets : 100 %% font %1$s.</string>
-    <string name="temps_title">Ajouter les températures manquantes</string>
-    <string name="temps_sub">Trajets des 7 derniers jours</string>
-    <string name="temps_explain">Votre voiture a mesuré ces températures en route. P.Lumen les ajoute aux trajets.</string>
-    <string name="temps_missing">Pour %1$d trajets, il n\'y a pas de valeurs.</string>
-    <string name="temps_missing_one">Pour 1 trajet, il n\'y a pas de valeurs.</string>
-    <string name="temps_note">Une sauvegarde est d\'abord enregistrée. Seuls les trajets sans température changent. Vous pouvez retirer ces valeurs pendant 14 jours.</string>
-    <string name="temps_undo">Retirer les températures ajoutées</string>
-    <string name="temps_done">Températures ajoutées : %1$d</string>
-    <string name="temps_removed">Températures retirées : %1$d</string>
     <string name="size_note_measured">Les kWh sont calculés avec la capacité utile de la batterie (%1$s).</string>
     <string name="size_note_own">Les kWh sont calculés avec la capacité de batterie que vous avez saisie (%1$s).</string>
     <string name="size_note_nominal">Les kWh sont calculés avec la capacité nominale de la batterie (%1$s) tant que la capacité utile n\'est pas connue.</string>

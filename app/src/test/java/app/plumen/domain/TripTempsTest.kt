@@ -16,29 +16,19 @@ class TripTempsTest {
     @Test fun onlyEmptyOnesWithTwoValuesOnTheWay() {
         val answers = listOf(answer(0, 1.0), answer(12, 4.0), answer(20, 5.0), answer(50, 9.0), answer(55, null), answer(80, 7.0), answer(90, 8.0))
         val trips = listOf(trip(1, 10, 30), trip(2, 45, 60), trip(3, 75, 95, temp = 2.0))
-        val p = TripTemps.plan(trips, answers)
-        assertEquals(listOf(trips[0] to trips[0].copy(temp = 4.5)), p.changes)
-        assertEquals("one value says too little", 1, p.missing)
+        assertEquals("one value says too little", mapOf(1L to 4.5), TripTemps.find(trips, answers))
     }
 
     /** A repeated answer has no time of its own, and on a full day only the time was kept. */
-    @Test fun answersWithoutTheirTextCountAsMissing() {
+    @Test fun answersWithoutTheirTextDoNotCount() {
         val full = listOf(answer(0, 1.0), answer(12, 4.0), answer(20, null, text = false), answer(25, null, text = false))
-        assertEquals(TripTemps.Plan(emptyList(), 1), TripTemps.plan(listOf(trip(1, 10, 30)), full))
+        assertEquals(emptyMap<Long, Double>(), TripTemps.find(listOf(trip(1, 10, 30)), full))
         val same = listOf(answer(0, 1.0), answer(12, 4.0), answer(12, 4.0).copy(at = day + 1200, changed = false))
-        assertEquals(0, TripTemps.plan(listOf(trip(1, 10, 30)), same).changes.size)
-        // From before the first kept answer: not even counted.
-        assertEquals(TripTemps.Plan(emptyList(), 0), TripTemps.plan(listOf(trip(1, -60, -30)), full))
+        assertEquals(emptyMap<Long, Double>(), TripTemps.find(listOf(trip(1, 10, 30)), same))
     }
 
     @Test fun onlyAnswersFromTheTimeOfTheTripsAreRead() {
         val answers = listOf(answer(0, 1.0), answer(12, 4.0), answer(20, 5.0), answer(300, 9.0))
         assertEquals(listOf(4.0, 5.0), TripTemps.readings(answers, listOf(trip(1, 10, 30))).map { it.temp })
-    }
-
-    @Test fun whatWasAddedIsKept() {
-        assertEquals(7L to mapOf(1L to -2.5, 9L to 11.0), TripTemps.decode(TripTemps.encode(7, mapOf(1L to -2.5, 9L to 11.0))))
-        assertEquals(0L to emptyMap<Long, Double>(), TripTemps.decode(""))
-        assertEquals(0L to emptyMap<Long, Double>(), TripTemps.decode(null))
     }
 }

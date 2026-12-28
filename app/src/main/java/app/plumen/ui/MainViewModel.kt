@@ -784,56 +784,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** Missing temperatures of trips: the preview; nothing is changed yet. */
-    data class TempsUi(val plan: app.plumen.domain.TripTemps.Plan, val busy: Boolean = false, val error: Int? = null)
-    private val _temps = MutableStateFlow<TempsUi?>(null)
-    val temps = _temps.asStateFlow()
-    /** What was done just now: so many were added, or taken back when negative; shown until the page is left. */
-    private val _tempsDone = MutableStateFlow<Int?>(null)
-    val tempsDone = _tempsDone.asStateFlow()
-
-    fun startTemps() {
-        if (_temps.value != null) return
-        _tempsDone.value = null
-        viewModelScope.launch { runCatching { repo.temperaturePlan() }.getOrNull()?.let { _temps.value = TempsUi(it) } }
-    }
-
-    fun closeTemps() { if (_temps.value?.busy != true) _temps.value = null }
-    fun leaveTemps() { _tempsDone.value = null }
-
-    /** A checked backup first, then all at once. */
-    fun confirmTemps() {
-        val t = _temps.value ?: return
-        if (t.busy || t.plan.changes.isEmpty()) return
-        _temps.value = t.copy(busy = true, error = null)
-        viewModelScope.launch {
-            try {
-                check(backup.writeSafe().trips.containsAll(t.plan.changes.map { it.first })) { "backup incomplete" }
-            } catch (e: kotlinx.coroutines.CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                _temps.value = t.copy(error = R.string.dup_backup_failed)
-                return@launch
-            }
-            loadBackupUi()
-            try {
-                if (withContext(Dispatchers.IO) { repo.applyTemperatures(t.plan.changes) }) {
-                    _temps.value = null; _tempsDone.value = t.plan.changes.size
-                } else _temps.value = TempsUi(repo.temperaturePlan(), error = R.string.recalc_changed)
-            } catch (e: kotlinx.coroutines.CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                _temps.value = null
-                failed(e)
-            }
-        }
-    }
-
-    fun removeTemps() = viewModelScope.launch {
-        try { _tempsDone.value = -withContext(Dispatchers.IO) { repo.removeTemperatures() } }
-        catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { failed(e) }
-    }
-
     private val _recalc = MutableStateFlow<RecalcUi?>(null)
     val recalc = _recalc.asStateFlow()
     /** How many trips were worked out again just now; shown until the page is left. */
@@ -842,7 +792,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private suspend fun recalcPlan(byLevel: Boolean) = withContext(Dispatchers.Default) {
         if (byLevel) LevelUse.plan(savedTrips.value, levelUse.value.since, repo.capacityKwh)
-        else app.plumen.domain.TripRecalc.plan(savedTrips.value, tripEnergy.value, repo.nominalKwh)
+        else app.plumen.domain.TripRecalc.plan(savedTrips.value, tripEnergy.value, repo.nominalKwh, repo.db.charges().all(repo.vehicleId))
     }
 
     val levelUse = repo.levelUse
@@ -969,6 +919,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             appendLine("Alerts: ${alerts?.get(0) ?: "–"} · offered for this car: ${alerts?.get(1) ?: "–"}")
             appendLine("Not read: alerts ${part?.get(0)?.ifEmpty { null } ?: "–"} · maintenance ${part?.get(1)?.ifEmpty { null } ?: "–"} · ignition ${s?.ignition?.ifEmpty { null } ?: "–"} · state ${s?.state() ?: "–"}")
             appendLine("Usable capacity: " + (repo.capacity.value?.let { "%.1f kWh from %d charges".format(java.util.Locale.ROOT, it.kwh, it.charges) } ?: "–"))
+            appendLine("Measured trips per 100 %: " + (app.plumen.domain.Stats.packNow(trips.value, System.currentTimeMillis() / 1000, repo.capacityKwh)?.let { "$it kWh" } ?: "–") + if (repo.fixedSize) " (not used)" else "")
             appendLine("Last error: ${repo.lastError.value ?: "–"}")
             // Services of the car's contract (which remote functions it has); no VIN, see the mask below.
             val rights = runCatching { repo.kv("raw:rights:${st.selectedVehicleId}") }.getOrNull()

@@ -987,22 +987,10 @@ private fun AdvancedPage(vm: MainViewModel, open: (SettingsPage) -> Unit) {
             Divider()
             ListRow(Ic.bolt, stringResource(R.string.starts_title), sub = stringResource(R.string.starts_sub), value = starts.toString()) { vm.startComplete() }
         }
-        // Only while there are some to add, or some that were added not long ago.
-        val tempsDone by vm.tempsDone.collectAsStateWithLifecycle()
-        val temps by androidx.compose.runtime.produceState(0 to 0, tempsDone, s.selectedVehicleId) {
-            value = runCatching { vm.repo.temperaturePlan().changes.size to vm.repo.addedTemperatures() }.getOrDefault(0 to 0)
-        }
-        if (temps.first > 0) {
-            Divider()
-            ListRow(Ic.thermo, stringResource(R.string.temps_title), sub = stringResource(R.string.temps_sub), value = temps.first.toString()) { vm.startTemps() }
-        }
-        if (temps.second > 0) {
-            Divider()
-            ListRow(Ic.thermo, stringResource(R.string.temps_undo), value = temps.second.toString(), chevron = false) { vm.removeTemps() }
-        }
         // Only with a measured size and trips it changes.
         val energy by vm.tripEnergy.collectAsStateWithLifecycle()
-        val again = remember(trips, energy, status) { app.plumen.domain.TripRecalc.plan(trips, energy, vm.repo.nominalKwh) }
+        val charges by vm.charges.collectAsStateWithLifecycle()
+        val again = remember(trips, energy, status, charges) { app.plumen.domain.TripRecalc.plan(trips, energy, vm.repo.nominalKwh, charges) }
         if (again != null) {
             Divider()
             ListRow(Ic.trips, stringResource(R.string.recalc_title), sub = stringResource(R.string.recalc_sub, Fmt.aboutKwh(again.usableKwh))) { vm.startRecalc() }
@@ -1016,11 +1004,7 @@ private fun AdvancedPage(vm: MainViewModel, open: (SettingsPage) -> Unit) {
     matched?.let { ResultLine(true, if (it == 1) stringResource(R.string.match_done_one) else stringResource(R.string.match_done, it)) }
     val completed by vm.completed.collectAsStateWithLifecycle()
     completed?.let { ResultLine(true, if (it == 1) stringResource(R.string.starts_done_one) else stringResource(R.string.starts_done, it)) }
-    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { vm.leaveMatch(); vm.leaveRecalc(); vm.leaveTemps() } }
-    val tempsDone by vm.tempsDone.collectAsStateWithLifecycle()
-    tempsDone?.let { ResultLine(true, stringResource(if (it > 0) R.string.temps_done else R.string.temps_removed, kotlin.math.abs(it))) }
-    val temps by vm.temps.collectAsStateWithLifecycle()
-    temps?.let { TempsSheet(it, vm) }
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { vm.leaveMatch(); vm.leaveRecalc() } }
     val match by vm.match.collectAsStateWithLifecycle()
     match?.let { MatchSheet(it, vm) }
     val cleanup by vm.cleanup.collectAsStateWithLifecycle()

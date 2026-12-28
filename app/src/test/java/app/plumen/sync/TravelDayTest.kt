@@ -126,19 +126,49 @@ class TravelDayTest {
         assertEquals("nothing is left to complete", emptyList<Any>(), repo.completePlan())
     }
 
-    @Test fun addedTemperaturesCanBeTakenBack() = runBlocking {
-        drive()
-        val open = db.trips().all("one").map { it.copy(temp = null) }
-        open.forEach { db.trips().update(it) }
-        val changes = open.map { it to it.copy(temp = 6.5) }
-        assertTrue(repo.applyTemperatures(changes))
-        assertEquals(5, repo.addedTemperatures())
-        assertEquals("the preview is out of date", false, repo.applyTemperatures(changes))
-        // One got another value since: that one stays.
-        db.trips().update(changes[0].second.copy(temp = 9.0))
-        assertEquals(4, repo.removeTemperatures())
-        assertEquals(listOf(9.0) + List(4) { null }, db.trips().byIds(open.map { it.id }).sortedBy { t -> open.indexOfFirst { it.id == t.id } }.map { it.temp })
-        assertEquals(0, repo.addedTemperatures())
+    /** Trips from before the readings had a temperature get it from the raw answers, without being asked for. */
+    @Test fun olderTripsGetTheirTemperatureByThemselves() = runBlocking {
+        val end = System.currentTimeMillis() / 1000 - 3600
+        suspend fun trip(from: Int, temp: Double? = null) =
+            db.trips().insert(Trip(vehicleId = "one", startTs = end - from * 60L, endTs = end - (from - 30) * 60L, distanceKm = 20.0, temp = temp))
+        val ids = listOf(trip(300), trip(200, temp = 2.0), trip(100))
+        // Every 10 minutes one, but only one during the last trip.
+        for (min in 300 downTo 90 step 10) {
+            val t = end - min * 60L
+            val json = """{"updatedAt":"${java.time.Instant.ofEpochSecond(t)}","environment":{"air":{"temp":${if (min % 20 == 0) 6 else 7}}}}"""
+            if (min != 100) repo.rawStore.add(app.plumen.domain.RawKind.STATUS, "one", app.plumen.core.AppJson.parseToJsonElement(json), t)
+        }
+        suspend fun temps() = db.trips().byIds(ids).associateBy { it.id }.let { m -> ids.map { m.getValue(it).temp } }
+        repo.fillTemperatures()
+        assertEquals("nothing to compare with yet", listOf(null, 2.0, null), temps())
+        repo.putKv("${app.plumen.domain.SocLog.KEY}:one", app.plumen.domain.SocLog.encode(listOf(app.plumen.domain.SocPoint(end, 60.0, temp = 9.0))))
+        repo.fillTemperatures()
+        assertEquals(listOf(6.5, 2.0, null), temps())
+        // Each is looked up only once.
+        db.trips().update(db.trips().byIds(ids.take(1)).single().copy(temp = null))
+        repo.fillTemperatures()
+        assertEquals(listOf(null, 2.0, null), temps())
+    }
+
+    /** An estimate of an older version is worked out again; levels the user typed in stay until they are cleared. */
+    @Test fun anOldEstimateIsReplacedTypedLevelsAreNot() = runBlocking {
+        settings.update { it.copy(kwhCorrection = KwhCorrection.OFF) }
+        repo.putKv("charges:since", "0")
+        drive(measured = true)
+        repo.estimateTrips()
+        suspend fun third() = db.trips().all("one").sortedBy { it.startTs }[2]
+        val right = third()
+        assertEquals(45.0, right.endSoc!!, 0.0)
+        // Up to the first reading at the charger, which was higher already.
+        db.trips().update(right.copy(endSoc = 60.0, kwh = right.kwh!! * 20 / 35))
+        repo.estimateTrips()
+        assertEquals(right, third())
+        repo.setTripSoc(listOf(right.id), 80.0 to 60.0)
+        repo.estimateTrips()
+        assertEquals(60.0, third().endSoc!!, 0.0)
+        assertTrue(third().kwh!! < right.kwh!!)
+        repo.setTripSoc(listOf(right.id), null)
+        assertEquals(right, third())
     }
 
     /** One value for the same drive, wherever it stands: list, day, month and the time between two charges. */
@@ -175,6 +205,23 @@ class TravelDayTest {
         assertTrue(same.isNotEmpty())
         assertEquals(same.sumOf { it.drivenKm } / same.sumOf { it.socUsed!! } * 100, real!!, 0.001)
         assertEquals(same.sumOf { it.estimateKm!! } / same.sumOf { it.socUsed!! } * 100, est!!, 0.001)
+    }
+
+    /** Typed in for a drive with five charges: only the open stretch changes, on the scale of the measured trips, and "Clear" brings all back. */
+    @Test fun typedLevelsStayBetweenTwoCharges() = runBlocking {
+        settings.update { it.copy(kwhCorrection = KwhCorrection.OFF) }
+        repo.putKv("charges:since", "0")
+        drive(measured = true)
+        repo.estimateTrips()
+        val before = db.trips().all("one").sortedBy { it.startTs }
+        val part = app.plumen.domain.ManualSoc.editable(before, charges())!!
+        assertEquals(listOf(before[2]), part)
+        repo.setTripSoc(part.map { it.id }, 80.0 to 50.0)
+        val after = db.trips().all("one").sortedBy { it.startTs }
+        assertEquals(before - before[2], after - after[2])
+        assertEquals("like the estimates", before[2].kwh!! / 35 * 30, after[2].kwh!!, 0.02)
+        repo.setTripSoc(app.plumen.domain.ManualSoc.entryOf(part.map { after[2] }, after).map { it.id }, null)
+        assertEquals(before, db.trips().all("one").sortedBy { it.startTs })
     }
 
     @Test fun olderChargesAreCompletedOnlyAfterTheirPreview() = runBlocking {

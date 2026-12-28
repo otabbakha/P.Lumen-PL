@@ -191,7 +191,7 @@
     <string name="roads_note">Die Routen sind entlang der Straßen von Start bis Ziel berechnet. Dein wirklicher Weg kann abweichen. Ausschalten unter Einstellungen › Navigation und Karte.</string>
     <string name="roads_off_note">Gerade Linien zwischen Start und Ziel.</string>
     <string name="road_calculated">Berechnete Route</string>
-    <string name="road_none">Keine Straßenroute gefunden · gerade Linie</string>
+    <string name="road_none">Weg nicht bekannt · gerade Linie</string>
     <string name="road_nothing">Für diese Fahrt gibt es keine Route</string>
     <string name="road_legend">Weg nicht bekannt</string>
     <string name="outside">Außen</string>
@@ -420,6 +420,7 @@
     <string name="logo_fetch">Logo deiner Marke laden</string>
     <string name="logo_own">Eigenes Bild wählen</string>
     <string name="est_from_battery">Aus dem Akkustand berechnet</string>
+    <string name="est_some_from_battery">Werte mit ≈ sind aus dem Akkustand berechnet</string>
     <string name="hide_again">Wieder ausblenden</string>
     <string name="show_hidden_functions">Ausgeblendete Funktionen wieder anzeigen</string>
     <string name="delete_program">Programm löschen</string>
@@ -891,6 +892,7 @@
     <string name="msg_no_vehicle_data">Noch keine Fahrzeugdaten. Bitte versuche es später noch einmal.</string>
     <string name="soc_title">Akkustand</string>
     <string name="soc_enter">Eingeben</string>
+    <string name="soc_too_little">Dein Auto hat unterwegs mehr Energie gemessen. Bitte prüfe die Akkustände.</string>
     <string name="soc_order">Der Stand am Ende muss niedriger sein als der am Start.</string>
     <string name="soc_hint">Wenn du nichts einträgst, berechnet die App den Wert automatisch.</string>
     <string name="soc_replaced">Von dir eingetragen. Stellantis hat den gemessenen Wert geliefert, deshalb ändert der Akkustand die Energie nicht mehr.</string>
@@ -1197,15 +1199,6 @@
     <string name="versus_too_short">Noch zu wenig gefahren für einen Vergleich</string>
     <string name="versus_no_data">Noch zu wenige frühere Fahrten zum Vergleichen</string>
     <string name="size_note_trips">Die kWh sind aus deinen Fahrten berechnet: 100 %% sind %1$s.</string>
-    <string name="temps_title">Fehlende Temperaturen ergänzen</string>
-    <string name="temps_sub">Fahrten der letzten 7 Tage</string>
-    <string name="temps_explain">Dein Auto hat diese Temperaturen unterwegs gemessen. P.Lumen trägt sie bei den Fahrten ein.</string>
-    <string name="temps_missing">Für %1$d Fahrten gibt es keine Werte.</string>
-    <string name="temps_missing_one">Für 1 Fahrt gibt es keine Werte.</string>
-    <string name="temps_note">Vorher wird eine Sicherung gespeichert. Nur Fahrten ohne Temperatur ändern sich. Du kannst die Werte 14 Tage lang wieder entfernen.</string>
-    <string name="temps_undo">Ergänzte Temperaturen entfernen</string>
-    <string name="temps_done">Temperaturen ergänzt: %1$d</string>
-    <string name="temps_removed">Temperaturen entfernt: %1$d</string>
     <string name="size_note_measured">Die kWh sind mit der nutzbaren Akkugröße berechnet (%1$s).</string>
     <string name="size_note_own">Die kWh sind mit der von dir eingetragenen Akkugröße berechnet (%1$s).</string>
     <string name="size_note_nominal">Die kWh sind mit der Nenngröße des Akkus berechnet (%1$s), bis die nutzbare Größe bekannt ist.</string>

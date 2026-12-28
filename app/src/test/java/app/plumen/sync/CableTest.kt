@@ -89,7 +89,7 @@ class CableTest {
         assertEquals(emptyList<String?>(), notes())
     }
 
-    @Test fun aRealChargeIsRecordedAndBringsTrustBack() = runBlocking {
+    @Test fun realChargesAreRecordedAndThreeBringTrustBack() = runBlocking {
         read("false")
         repeat(2) { read("true"); read("false") }
         assertFalse(read("true").connected)
@@ -98,7 +98,13 @@ class CableTest {
         assertTrue(read("true", "Disconnected", 70).cable)
         read("false", soc = 70)
         assertNull(db.charges().running("one"))
-        assertTrue(read("true", soc = 70).cable)
+        // One charge is not enough to believe the car again, three in a row are.
+        assertFalse(read("true", soc = 70).cable)
+        for (soc in listOf(71, 81)) {
+            assertTrue(read("true", "InProgress", soc).cable)
+            read("true", "Disconnected", soc + 4); read("false", soc = soc + 4)
+            assertEquals(soc == 81, read("true", soc = soc + 4).cable)
+        }
     }
 
     @Test fun theSummaryOfAChargeComesOnce() = runBlocking {

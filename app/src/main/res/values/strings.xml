@@ -192,7 +192,7 @@
     <string name="roads_note">Routes are calculated along the roads from start to destination. The way you actually drove may differ. Turn off in Settings › Navigation and map.</string>
     <string name="roads_off_note">Straight lines between start and destination.</string>
     <string name="road_calculated">Calculated route</string>
-    <string name="road_none">No road route found · straight line</string>
+    <string name="road_none">Way not known · straight line</string>
     <string name="road_nothing">No route to show for this trip</string>
     <string name="road_legend">way not known</string>
     <string name="outside">Outside</string>
@@ -421,6 +421,7 @@
     <string name="logo_fetch">Fetch logo for your brand</string>
     <string name="logo_own">Choose own image</string>
     <string name="est_from_battery">Calculated from the battery level</string>
+    <string name="est_some_from_battery">Values with ≈ are calculated from the battery level</string>
     <string name="hide_again">Hide again</string>
     <string name="show_hidden_functions">Show hidden functions again</string>
     <string name="delete_program">Delete program</string>
@@ -892,6 +893,7 @@
     <string name="msg_no_vehicle_data">No vehicle data yet. Please try again later.</string>
     <string name="soc_title">Battery level</string>
     <string name="soc_enter">Enter</string>
+    <string name="soc_too_little">Your car measured more energy than that on the way. Please check the levels.</string>
     <string name="soc_order">The end level must be below the start level.</string>
     <string name="soc_hint">Leave it empty and the app calculates it automatically.</string>
     <string name="soc_replaced">Entered by you. Stellantis sent the measured value, so it no longer changes the energy.</string>
@@ -1198,15 +1200,6 @@
     <string name="versus_too_short">Not driven enough yet for a comparison</string>
     <string name="versus_no_data">Not enough earlier trips to compare with yet</string>
     <string name="size_note_trips">kWh are worked out from your trips: 100%% is %1$s.</string>
-    <string name="temps_title">Add missing temperatures</string>
-    <string name="temps_sub">Trips of the last 7 days</string>
-    <string name="temps_explain">Your car measured these temperatures on the way. P.Lumen adds them to the trips.</string>
-    <string name="temps_missing">For %1$d trips there are no values.</string>
-    <string name="temps_missing_one">For 1 trip there are no values.</string>
-    <string name="temps_note">A backup is saved first. Only trips without a temperature change. You can remove the values again for 14 days.</string>
-    <string name="temps_undo">Remove added temperatures</string>
-    <string name="temps_done">Temperatures added: %1$d</string>
-    <string name="temps_removed">Temperatures removed: %1$d</string>
     <string name="size_note_measured">kWh are worked out with the usable battery size (%1$s).</string>
     <string name="size_note_own">kWh are worked out with the battery size you entered (%1$s).</string>
     <string name="size_note_nominal">kWh are worked out with the nominal battery size (%1$s) until the usable size is known.</string>
