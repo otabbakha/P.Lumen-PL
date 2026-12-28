@@ -55,6 +55,9 @@ object DayPlan {
         return names.map { it?.substringAfter(", ") }
     }
 
+    /** A looked up place ("Town, Street") that is not sure: only its town. */
+    fun aboutTown(name: String): String = "≈ " + name.substringBefore(", ")
+
     private fun point(lat: Double?, lon: Double?) = if (lat != null && lon != null) Point(lat, lon) else null
     private fun metres(a: Point, b: Point) = MyPlaces.distanceM(a.lat, a.lon, b.lat, b.lon)
 }

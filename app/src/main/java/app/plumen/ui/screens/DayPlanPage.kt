@@ -93,7 +93,7 @@ internal fun DayPlanPage(vm: MainViewModel, opened: OpenDay, groups: List<TripGr
             Spacer(Modifier.width(8.dp))
             Txt(Fmt.dayTitle(opened.day), size = 22, weight = FontWeight.SemiBold, maxLines = 1)
         }
-        PlanMap(vm, groups, places, selected)
+        PlanMap(vm, groups, context, places, selected)
         DayNumbers(remember(groups, context) { context.stats(groups) }, groups.size)
         Spacer(Modifier.height(10.dp))
         Card(padding = 6.dp) {
@@ -106,9 +106,10 @@ internal fun DayPlanPage(vm: MainViewModel, opened: OpenDay, groups: List<TripGr
                 val fill by animateColorAsState(p.active.copy(alpha = if (on) 0.06f else 0f), tween(250), label = "fill")
                 Column(Modifier.fillMaxWidth().padding(vertical = 3.dp).clip(shape).background(fill).border(1.5.dp, frame, shape)) {
                     TripLine(
-                        g, places, context.history,
+                        g, places, context.history, context.unsure(g),
                         Modifier.selectable(on, role = Role.Button) { picked = if (on) null else g.first.id }.padding(horizontal = 8.dp),
                     )
+                    if (context.unsure(g)) DrivenOnNote(Modifier.padding(start = 10.dp, end = 10.dp, bottom = 10.dp))
                     Unfold(on) { TripDetails(g, vm, context, openRaw) }
                 }
             }
@@ -147,7 +148,7 @@ private fun rememberRoads(legs: List<DayPlan.Leg>, on: Boolean): LegRoads {
 
 /** The day on a map; a tap on it opens it over the whole screen. Nothing while no position is known. */
 @Composable
-private fun PlanMap(vm: MainViewModel, groups: List<TripGroup>, places: List<MyPlace>, selected: Long?) {
+private fun PlanMap(vm: MainViewModel, groups: List<TripGroup>, context: TripsContext, places: List<MyPlace>, selected: Long?) {
     val p = P.c
     val settings by vm.settings.collectAsStateWithLifecycle()
     val on = settings.dayRoads
@@ -161,7 +162,8 @@ private fun PlanMap(vm: MainViewModel, groups: List<TripGroup>, places: List<MyP
     val routes = remember(ways, roads) {
         ways.map { (id, legs) -> DayRoute(id, legs.map { leg -> roads.lines[leg]?.let { DayLine(it, road = true) } ?: DayLine(listOf(leg.from, leg.to), road = false) }, listOfNotNull(legs.firstOrNull()?.from, legs.lastOrNull()?.to)) }
     }
-    val names = rememberNames(stops, places)
+    val about = remember(groups, context) { groups.firstOrNull(context::unsure)?.let { DayPlan.stations(it).last() }?.let { stops.indexOf(DayPlan.stopOf(it, stops)) } }
+    val names = rememberNames(stops, places, about)
     val shown = stops.mapIndexed { i, s -> DayStop(s, names[i]) }
     val picked = routes.firstOrNull { it.id == selected }
     val hint = when {

@@ -207,6 +207,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val trips: StateFlow<List<Trip>> = kotlinx.coroutines.flow.combine(savedTrips, status.map { parked(it) }.distinctUntilChanged(), vehicleId.flatMapLatest { repo.db.charges().observe(it) }) { list, at, charges -> TripEnds.resolve(list, at, charges) }
         .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    /** The newest trip while its end is not sure; nothing of it is saved. The places of the demo are all right. */
+    val unsureEnd: StateFlow<TripEnds.Unsure?> = kotlinx.coroutines.flow.combine(
+        savedTrips, status.map { parked(it) }.distinctUntilChanged(), vehicleId.flatMapLatest { repo.db.charges().observe(it) }, repo.places, settings.map { it.demo }.distinctUntilChanged(),
+    ) { list, at, charges, places, demo -> if (demo) null else TripEnds.unsure(list, at, charges, places) }
+        .flowOn(Dispatchers.Default).distinctUntilChanged()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+    /** Set while the car is shown at that place. */
+    val unsureCar: StateFlow<TripEnds.Unsure?> = kotlinx.coroutines.flow.combine(unsureEnd, status) { u, s -> u?.takeIf { it.isCar(parked(s)) } }.distinctUntilChanged()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
     val tripEnergy: StateFlow<TripEnergy> = repo.tripEnergy.distinctUntilChanged()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), TripEnergy(null, 0))
     /** [trips] for comparisons and forecasts: their energy worked out with the same battery size. */

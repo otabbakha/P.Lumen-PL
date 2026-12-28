@@ -643,6 +643,7 @@ PT = {
 'close': 'Fechar',
 'week_label': 'Semana',
 'destination': 'Destino',
+'may_have_driven_on': 'O carro pode ter seguido mais adiante.',
 'place_unknown': 'Desconhecido',
 'made_by': 'Feito por Omar Tabbakha',
 'setup_loading': 'A carregar…',

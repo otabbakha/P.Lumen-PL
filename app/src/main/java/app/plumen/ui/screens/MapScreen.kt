@@ -126,6 +126,10 @@ fun MapScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.flow
     val s = status
     val lat = s?.latitude
     val lon = s?.longitude
+    /** The car may have driven on from where the map shows it. */
+    val unsureCar by vm.unsureCar.collectAsStateWithLifecycle()
+    /** The trip whose note was tapped away. */
+    var noteSeen by rememberSaveable { mutableStateOf<Long?>(null) }
     val drive = settings.priceDrive ?: s?.powertrain ?: Powertrain.ELECTRIC
     val electric = drive == Powertrain.ELECTRIC
     val pluggable = drive != Powertrain.COMBUSTION
@@ -347,8 +351,19 @@ fun MapScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.flow
                     Icon(Ic.close, null, tint = p.muted, modifier = Modifier.size(20.dp).clip(CircleShape).clickable { planned = null })
                 }
             }
+            val note = unsureCar?.id?.takeIf { it != noteSeen && planned == null }
+            if (note != null) Row(
+                Modifier.padding(start = 16.dp, end = 16.dp, bottom = 6.dp).clip(RoundedCornerShape(12.dp))
+                    .background(p.card.copy(alpha = 0.9f)).clickable { noteSeen = note }
+                    .padding(start = 10.dp, end = 6.dp, top = 5.dp, bottom = 5.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                DrivenOnNote(Modifier.weight(1f, fill = false))
+                Spacer(Modifier.width(6.dp))
+                Icon(Ic.close, null, tint = p.muted, modifier = Modifier.size(14.dp))
+            }
             // Shown until the first pin is dropped or the tip is tapped away.
-            if (showTip && planned == null) {
+            if (showTip && planned == null && note == null) {
                 Row(
                     Modifier.padding(start = 16.dp, end = 16.dp, bottom = 6.dp).clip(RoundedCornerShape(12.dp))
                         .background(p.card.copy(alpha = 0.9f))
@@ -398,7 +413,7 @@ fun MapScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.flow
                             if (deep) tilt(animate = !still) else { map.flat(animate = !still); if (planned != null) overview++ }
                         }
                         if (lat != null && lon != null) Box(
-                            Modifier.size(48.dp).clip(CircleShape).background(p.card).border(1.5.dp, p.border, CircleShape).clickable(role = Role.Button) { toCar++ },
+                            Modifier.size(48.dp).clip(CircleShape).background(p.card).border(1.5.dp, p.border, CircleShape).clickable(role = Role.Button) { toCar++; noteSeen = null },
                             contentAlignment = Alignment.Center,
                         ) { Icon(Ic.car, stringResource(R.string.map_to_car), tint = p.text, modifier = Modifier.size(22.dp)) }
                     }
