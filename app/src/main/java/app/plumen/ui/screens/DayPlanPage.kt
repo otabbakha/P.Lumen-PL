@@ -170,7 +170,8 @@ private fun PlanMap(vm: MainViewModel, groups: List<TripGroup>, context: TripsCo
         !on -> null
         picked == null -> stringResource(R.string.tap_trip_route)
         picked.lines.isEmpty() -> stringResource(R.string.road_nothing)
-        picked.lines.all { it.road } -> stringResource(R.string.road_calculated)
+        // Which part of it has no known way is said below the map.
+        picked.lines.all { it.road } || roads.done && picked.lines.any { it.road } -> stringResource(R.string.road_calculated)
         roads.done -> stringResource(R.string.road_none)
         else -> null
     }
@@ -286,6 +287,8 @@ private fun TripDetails(g: TripGroup, vm: MainViewModel, context: TripsContext, 
     var cat by remember(g) { mutableStateOf(g.category) }
     val known = g.startSoc != null && g.endSoc != null
     val editable = electric && g.kwhOpen
+    // Levels are typed in for one stretch between two charges.
+    val stretch = remember(g, context) { app.plumen.domain.ManualSoc.editable(g.trips, context.charges) }
     val kwh = g.kwh
     val fuel = g.fuelL
     val none = kwh == null && fuel == null
@@ -316,9 +319,9 @@ private fun TripDetails(g: TripGroup, vm: MainViewModel, context: TripsContext, 
         val level = if (known) "${Fmt.n(g.startSoc)} → ${Fmt.n(g.endSoc)} %" else null
         // With a measured consumption the levels can be corrected too, but no longer change the energy.
         if (electric) Detail(
-            Ic.battery, stringResource(R.string.battery), level ?: stringResource(R.string.soc_enter), if (known) p.text else p.muted,
-            action = Ic.pen, actionLabel = stringResource(R.string.edit),
-        ) { levels = true }
+            Ic.battery, stringResource(R.string.battery), level ?: if (stretch != null) stringResource(R.string.soc_enter) else "–", if (known) p.text else p.muted,
+            action = Ic.pen.takeIf { stretch != null }, actionLabel = stringResource(R.string.edit), onClick = if (stretch != null) ({ levels = true }) else null,
+        )
         else if (level != null) Detail(Ic.battery, stringResource(R.string.battery), level)
         if (electric && g.socManual && !editable && !g.byLevel) Txt(stringResource(R.string.soc_replaced), size = 12, color = p.dim, modifier = Modifier.padding(start = 24.dp, bottom = 6.dp))
         g.temp?.let { Detail(Ic.cloudSun, stringResource(R.string.outside), Fmt.n(it) + " °C") }
@@ -345,9 +348,11 @@ private fun TripDetails(g: TripGroup, vm: MainViewModel, context: TripsContext, 
             Txt(stringResource(R.string.est_from_battery), size = 12, color = p.dim, modifier = Modifier.weight(1f, fill = false))
             Spacer(Modifier.width(6.dp))
             Icon(Ic.info, null, tint = p.dim, modifier = Modifier.size(14.dp))
-        } else if (kwh != null && g.kwhEstimated) Txt(stringResource(R.string.est_from_battery), size = 12, color = p.dim, modifier = Modifier.padding(start = 24.dp, bottom = 6.dp))
+        } else if (kwh != null && g.kwhEstimated) Txt(
+            stringResource(if (g.trips.all { it.kwhEstimated }) R.string.est_from_battery else R.string.est_some_from_battery), size = 12, color = p.dim, modifier = Modifier.padding(start = 24.dp, bottom = 6.dp),
+        )
     }
-    if (levels) SocSheet(g, vm) { levels = false }
+    if (levels && stretch != null) SocSheet(remember(stretch) { TripGroup(stretch) }, app.plumen.domain.ManualSoc.entryOf(stretch, g.trips).map { it.id }, vm) { levels = false }
     if (how) LevelSheet(g.trips.firstNotNullOfOrNull { t -> t.packKwh.takeIf { t.byLevel } } ?: 0.0, vm.levelUse.collectAsStateWithLifecycle().value.chargesLeft) { how = false }
 }
 
@@ -367,9 +372,9 @@ private fun Detail(icon: ImageVector, label: String, value: String, color: Color
     }
 }
 
-/** Battery levels typed in for a trip without a measured consumption; the energy follows from them. */
+/** Battery levels typed in for a trip without a measured consumption, or its stretch [g] between two charges; the energy follows from them. [entered]: the trips that "Clear" hands back. */
 @Composable
-private fun SocSheet(g: TripGroup, vm: MainViewModel, onDismiss: () -> Unit) {
+private fun SocSheet(g: TripGroup, entered: List<Long>, vm: MainViewModel, onDismiss: () -> Unit) {
     val p = P.c
     // -1 = empty, shown as a dash at the left end.
     val stops = remember { (-1..100).toList() }
@@ -380,6 +385,11 @@ private fun SocSheet(g: TripGroup, vm: MainViewModel, onDismiss: () -> Unit) {
     var endNow by remember { mutableStateOf(end) }
     val both = startNow >= 0 && endNow >= 0
     val format: (Int) -> String = { if (it < 0) "–" else "$it %" }
+    val trips by vm.trips.collectAsStateWithLifecycle()
+    val capacity = vm.repo.capacityKwh; val fixed = vm.repo.fixedSize
+    val size = remember(trips, capacity, fixed) { Stats.fullKwh(trips, System.currentTimeMillis() / 1000, capacity, fixed) }
+    val kwh = if (both) app.plumen.domain.ManualSoc.kwh(startNow.toDouble(), endNow.toDouble(), size) else null
+    val fits = kwh == null || app.plumen.domain.ManualSoc.fits(g.trips, kwh)
     Sheet(stringResource(R.string.soc_title), onDismiss) {
         Txt(
             Fmt.weekday(Stats.date(g.startTs)) + ", " + Fmt.shortDate(Stats.date(g.startTs)) + " · " + Fmt.time(g.startTs) + " → " + Fmt.time(g.endTs) + " · " + Fmt.km(g.distanceKm, 1),
@@ -398,20 +408,18 @@ private fun SocSheet(g: TripGroup, vm: MainViewModel, onDismiss: () -> Unit) {
             ) { end = it; endNow = it }
             Spacer(Modifier.height(8.dp))
             if (both && endNow >= startNow) Txt(stringResource(R.string.soc_order), size = 13, color = p.yellow)
-            else if (g.kwhOpen) {
-                val kwh = if (both) app.plumen.domain.ManualSoc.kwh(startNow.toDouble(), endNow.toDouble(), vm.repo.capacityKwh) else null
-                Txt(
-                    kwh?.let { "\u2248 " + Fmt.kwh(it) + " · \u2248 " + Fmt.useUnit(it / g.distanceKm.coerceAtLeast(0.1) * 100) } ?: "–",
-                    size = 14, weight = FontWeight.SemiBold, color = if (kwh != null) p.text else p.dim,
-                )
-            }
+            else if (!fits) Txt(stringResource(R.string.soc_too_little), size = 13, color = p.yellow)
+            else if (g.kwhOpen) Txt(
+                kwh?.let { "\u2248 " + Fmt.kwh(it) + " · \u2248 " + Fmt.useUnit(it / g.distanceKm.coerceAtLeast(0.1) * 100) } ?: "–",
+                size = 14, weight = FontWeight.SemiBold, color = if (kwh != null) p.text else p.dim,
+            )
         }
         Spacer(Modifier.height(8.dp))
         Txt(stringResource(if (g.kwhOpen) R.string.soc_hint else R.string.soc_measured), size = 12, color = p.dim)
         Spacer(Modifier.height(14.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            PButton(stringResource(R.string.clear), Modifier.weight(1f), enabled = g.socManual) { vm.setTripSoc(g.ids, null); onDismiss() }
-            val ok = both && startNow > endNow
+            PButton(stringResource(R.string.clear), Modifier.weight(1f), enabled = entered.isNotEmpty()) { vm.setTripSoc(entered, null); onDismiss() }
+            val ok = both && startNow > endNow && fits
             PButton(stringResource(R.string.save), Modifier.weight(1f), selected = ok, enabled = ok) { vm.setTripSoc(g.ids, startNow.toDouble() to endNow.toDouble()); onDismiss() }
         }
     }

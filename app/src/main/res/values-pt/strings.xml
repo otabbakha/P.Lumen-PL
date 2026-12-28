@@ -191,7 +191,7 @@
     <string name="roads_note">Os percursos são calculados ao longo das estradas, do início ao destino. O caminho que realmente fizeste pode ser diferente. Desativa em Definições › Navegação e mapa.</string>
     <string name="roads_off_note">Linhas retas entre o início e o destino.</string>
     <string name="road_calculated">Percurso calculado</string>
-    <string name="road_none">Nenhum percurso por estrada encontrado · linha reta</string>
+    <string name="road_none">Percurso desconhecido · linha reta</string>
     <string name="road_nothing">Sem percurso para mostrar nesta viagem</string>
     <string name="road_legend">percurso desconhecido</string>
     <string name="outside">Exterior</string>
@@ -420,6 +420,7 @@
     <string name="logo_fetch">Obter o logótipo da tua marca</string>
     <string name="logo_own">Escolher imagem própria</string>
     <string name="est_from_battery">Calculado a partir do nível da bateria</string>
+    <string name="est_some_from_battery">Os valores com ≈ são calculados a partir do nível da bateria</string>
     <string name="hide_again">Ocultar de novo</string>
     <string name="show_hidden_functions">Mostrar de novo as funções ocultas</string>
     <string name="delete_program">Eliminar programa</string>
@@ -891,6 +892,7 @@
     <string name="msg_no_vehicle_data">Ainda sem dados do veículo. Tenta de novo mais tarde.</string>
     <string name="soc_title">Nível da bateria</string>
     <string name="soc_enter">Introduzir</string>
+    <string name="soc_too_little">O teu carro mediu mais energia durante a viagem. Verifica os níveis da bateria.</string>
     <string name="soc_order">O nível final tem de ser inferior ao nível inicial.</string>
     <string name="soc_hint">Deixa vazio e a app calcula-o automaticamente.</string>
     <string name="soc_replaced">Introduzido por ti. A Stellantis enviou o valor medido, por isso já não altera a energia.</string>
@@ -1197,15 +1199,6 @@
     <string name="versus_too_short">Ainda não conduziste o suficiente para comparar</string>
     <string name="versus_no_data">Ainda não há viagens anteriores suficientes para comparar</string>
     <string name="size_note_trips">Os kWh são calculados a partir das tuas viagens: 100 %% são %1$s.</string>
-    <string name="temps_title">Adicionar temperaturas em falta</string>
-    <string name="temps_sub">Viagens dos últimos 7 dias</string>
-    <string name="temps_explain">O teu carro mediu estas temperaturas durante a viagem. A P.Lumen adiciona-as às viagens.</string>
-    <string name="temps_missing">Para %1$d viagens não há valores.</string>
-    <string name="temps_missing_one">Para 1 viagem não há valores.</string>
-    <string name="temps_note">Primeiro é guardada uma cópia de segurança. Só mudam as viagens sem temperatura. Podes remover os valores durante 14 dias.</string>
-    <string name="temps_undo">Remover as temperaturas adicionadas</string>
-    <string name="temps_done">Temperaturas adicionadas: %1$d</string>
-    <string name="temps_removed">Temperaturas removidas: %1$d</string>
     <string name="size_note_measured">Os kWh são calculados com o tamanho útil da bateria (%1$s).</string>
     <string name="size_note_own">Os kWh são calculados com o tamanho da bateria que introduziste (%1$s).</string>
     <string name="size_note_nominal">Os kWh são calculados com o tamanho nominal da bateria (%1$s) até o tamanho útil ser conhecido.</string>

@@ -28,7 +28,7 @@ class CableTrustTest {
         assertFalse(read(100, true).doubt)
         read(110, false)
         assertTrue(read(200, true).doubt)
-        assertEquals("\"plugged in\" alone counts: no · without charging, in a row: 2 · now: not charged", trust.summary())
+        assertEquals("\"plugged in\" alone counts: no · without charging, in a row: 2 · then charged, in a row: 0 · now: not charged", trust.summary())
     }
 
     @Test fun silenceIsNoEnd() {
@@ -40,19 +40,38 @@ class CableTrustTest {
         assertNull(trust.session)
     }
 
-    @Test fun chargingCountsForItselfButOnlyAnnouncedChargingBringsTrustBack() {
+    /** Announced by "plugged in", then charged, then unplugged. */
+    private fun realCharge(min: Int) { read(min, true); assertFalse(read(min + 10, true, charging = true).doubt); read(min + 60, false) }
+
+    @Test fun onlyThreeAnnouncedChargesInARowBringTrustBack() {
+        falseAlarm(0); falseAlarm(20)
+        realCharge(100)
+        assertTrue("after one charge still not shown", read(200, true).doubt); read(210, false)
+        assertEquals("a wrong one starts the count anew", 0, trust.right)
+        realCharge(300); realCharge(400)
+        assertTrue(trust.off); assertEquals(2, trust.right)
+        realCharge(500)
+        // Believed again, but now once is enough.
+        assertFalse(read(600, true).doubt); assertEquals(1, trust.wrong)
+        assertTrue(read(610, false).off); assertEquals(0, trust.right)
+    }
+
+    @Test fun whatWasSavedBeforeStaysReadable() {
+        val old = app.plumen.core.AppJson.decodeFromString(CableTrust.serializer(), """{"wrong":2,"off":true}""")
+        assertEquals(CableTrust(2, true), old)
+    }
+
+    @Test fun aChargeCountsForItselfButOnlyAnnouncedForTheNextOnes() {
         falseAlarm(0); falseAlarm(20)
         // Said nothing before: this charge is real to its end, the next "plugged in" is still doubted.
         assertFalse(read(100, true, charging = true).doubt)
         assertFalse(read(110, true, soc = 80.0).doubt); assertTrue(read(115, true, soc = 80.0).off)
         read(120, false, soc = 80.0)
         assertTrue(read(200, true, soc = 80.0).doubt)
-        // Now the same session charges after it was announced.
-        assertFalse(read(210, true, charging = true, soc = 80.0).off)
-        read(290, true, soc = 90.0); read(300, false, soc = 90.0)
-        // Believed again, but now once is enough.
-        assertFalse(read(400, true, soc = 90.0).doubt); assertEquals(1, trust.wrong)
-        assertTrue(read(410, false, soc = 90.0).off)
+        assertEquals(0, trust.right)
+        // Now the same session charges after it was announced: shown, and counted once.
+        assertFalse(read(210, true, charging = true, soc = 80.0).doubt)
+        read(290, true, soc = 90.0); assertEquals(1, trust.right)
     }
 
     @Test fun aCarThatWasNeverDoubtedStartsAtZeroAfterACharge() {
