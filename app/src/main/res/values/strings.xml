@@ -1546,4 +1546,7 @@
     <string name="svc_due">%1$s · due %2$s</string>
     <string name="svc_notif_title">Reminder from your service log</string>
     <string name="svc_notif_text">%1$s: due %2$s</string>
+    <string name="play_open">Open Google Play</string>
+    <string name="notif_update_play">Tap to open Google Play.</string>
+    <string name="updates_look">Tell me about new versions</string>
 </resources>

@@ -1545,4 +1545,7 @@ PT = {
 'svc_due': '%1$s · a repetir em %2$s',
 'svc_notif_title': 'Lembrete do teu livro de revisões',
 'svc_notif_text': '%1$s: a repetir em %2$s',
+'play_open': 'Abrir o Google Play',
+'notif_update_play': 'Toca para abrir o Google Play.',
+'updates_look': 'Avisar de novas versões',
 }

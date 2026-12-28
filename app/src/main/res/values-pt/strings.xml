@@ -1545,4 +1545,7 @@
     <string name="svc_due">%1$s · a repetir em %2$s</string>
     <string name="svc_notif_title">Lembrete do teu livro de revisões</string>
     <string name="svc_notif_text">%1$s: a repetir em %2$s</string>
+    <string name="play_open">Abrir o Google Play</string>
+    <string name="notif_update_play">Toca para abrir o Google Play.</string>
+    <string name="updates_look">Avisar de novas versões</string>
 </resources>
