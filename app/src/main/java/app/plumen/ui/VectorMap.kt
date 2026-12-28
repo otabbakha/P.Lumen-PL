@@ -455,7 +455,7 @@ internal fun VectorMap(state: MapState, lines: List<MapLine>, pins: List<MapPin>
     val lines = if (way == "1") wayLines(TMP_WAY.chunked(2).map { MapPoint(it[1], it[0]) }, gold, ground) else lines
     LaunchedEffect(map, dark, kind) {
         state.style = null
-        map?.setStyle(Style.Builder().fromJson(mapStyle(asset(ctx, if (kind in "123" && kind != "") "style_${kind}_${if (dark) "dark" else "light"}.json" else "map_style.json"), asset(ctx, if (kind in "123" && kind != "") "colors_${kind}_${if (dark) "dark" else "light"}.json" else "map_colors.json"), dark))) { state.style = it }
+        map?.setStyle(Style.Builder().fromJson(mapStyle(asset(ctx, if (kind in "ab" && kind != "") "style_${kind}_${if (dark) "dark" else "light"}.json" else "map_style.json"), asset(ctx, if (kind in "ab" && kind != "") "colors_${kind}_${if (dark) "dark" else "light"}.json" else "map_colors.json"), dark))) { it.addImage("windows", tmpWindows(dark)); state.style = it }
     }
     // A style that is being replaced can not be changed any more.
     val style = state.style
@@ -464,7 +464,7 @@ internal fun VectorMap(state: MapState, lines: List<MapLine>, pins: List<MapPin>
     }
     val raised = state.raised
     LaunchedEffect(style, raised) {
-        for (id in listOf("building_3d", "shadow_low", "shadow_high", "building_roof")) style?.takeIf { it.isFullyLoaded }?.getLayer(id)?.setProperties(PropertyFactory.visibility(if (raised) Property.VISIBLE else Property.NONE))
+        for (id in listOf("building_3d", "shadow_low", "shadow_high", "building_foot", "building_win", "building_roof")) style?.takeIf { it.isFullyLoaded }?.getLayer(id)?.setProperties(PropertyFactory.visibility(if (raised) Property.VISIBLE else Property.NONE))
     }
     // The pictures the style has, the longest unused one first.
     val known = remember(style) { linkedSetOf<String>() }
@@ -479,3 +479,9 @@ internal fun VectorMap(state: MapState, lines: List<MapLine>, pins: List<MapPin>
 }
 
 private val TMP_WAY = listOf(9.975721, 53.578535, 9.976062, 53.57828, 9.976447, 53.578077, 9.976934, 53.577812, 9.977256, 53.577541, 9.977557, 53.577284, 9.977786, 53.577059, 9.977896, 53.576906, 9.977945, 53.576628, 9.977893, 53.576421, 9.977768, 53.576103, 9.977623, 53.57573, 9.977486, 53.575382, 9.977368, 53.575012, 9.9773, 53.574502, 9.97734, 53.574281, 9.977479, 53.573891, 9.977644, 53.573549, 9.977928, 53.573096, 9.978128, 53.572721)
+
+private fun tmpWindows(dark: Boolean): android.graphics.Bitmap = android.graphics.Bitmap.createBitmap(64, 64, android.graphics.Bitmap.Config.ARGB_8888).also { b ->
+    val c = android.graphics.Canvas(b); c.drawColor(if (dark) 0xFF5B5349.toInt() else 0xFFEADCC4.toInt())
+    val q = android.graphics.Paint(); val glass = if (dark) intArrayOf(0xFF3B3732.toInt(), 0xFF433E38.toInt(), 0xFF3B3732.toInt(), 0xFF6E6250.toInt()) else intArrayOf(0xFFB9B4AC.toInt(), 0xFFC4BEB4.toInt(), 0xFFAEABA6.toInt(), 0xFFB9B4AC.toInt())
+    for (i in 0..3) { q.color = glass[i]; val x = 8f + 32 * (i % 2); val y = 7f + 32 * (i / 2); c.drawRect(x, y, x + 16, y + 18, q) }
+}
