@@ -188,11 +188,10 @@ internal class CityShapes(private val lat0: Double, private val lon0: Double) {
         houses.filter { it.height - it.base >= TWO_FLOORS && it.away(near) < within }.flatMap { h ->
             val room = h.height - h.base - 2 * EDGE
             val floors = floor(room / FLOOR).toInt().coerceAtLeast(1)
-            val panes = h.rings.flatMapIndexed { i, ring -> panes(ring, outer = i == 0, eye) }.filter { h.owns(it[0]) }
-            val seed = (h.west * 31).toInt()
+            val panes = h.rings.flatMapIndexed { i, ring -> panes(ring, outer = i == 0, eye) }.filter { h.owns(it.ring[0]) }
             (0 until floors).flatMap { floor ->
                 val sill = h.base + EDGE + room / floors * floor + (room / floors - TALL) / 2
-                panes.withIndex().groupBy({ lit(it.index, floor, seed) }, { it.value }).map { (lit, some) ->
+                panes.groupBy({ lit(it.number, floor) }, { it.ring }).map { (lit, some) ->
                     Feature.fromGeometry(MultiPolygon.fromPolygons(some.map { polygon(listOf(it)) })).apply {
                         addNumberProperty("b", sill); addNumberProperty("h", sill + TALL); addBooleanProperty("l", lit); addBooleanProperty("s", h.hides)
                     }
@@ -201,28 +200,33 @@ internal class CityShapes(private val lat0: Double, private val lon0: Double) {
         },
     )
 
+    /** [number] stays the same wherever the map and the camera are: it comes from the place of the wall in the world. */
+    private class Pane(val number: Int, val ring: List<Spot>)
+
     /** The windows of one floor as seen from above: thin wedges that reach a little out of the wall. */
-    private fun panes(ring: List<Spot>, outer: Boolean, eye: Spot): List<List<Spot>> {
+    private fun panes(ring: List<Spot>, outer: Boolean, eye: Spot): List<Pane> {
         // The outside is to the right when the outline runs against the clock; around a courtyard it is the other way.
         val side = if ((area(ring) > 0) == outer) 1 else -1
         return ring.indices.flatMap { i ->
             val a = ring[i]; val b = ring[(i + 1) % ring.size]
             val long = hypot(b.x - a.x, b.y - a.y)
-            val count = floor((long - 2 * CORNER) / STEP).toInt()
+            // A little to spare: a wall is a hair longer or shorter depending on where the middle of the map is.
+            val count = floor((long - 2 * CORNER) / STEP + 0.01).toInt()
             val seen = ((b.y - a.y) * (eye.x - a.x) - (b.x - a.x) * (eye.y - a.y)) * side > 0
             if (count < 1 || !seen) return@flatMap emptyList()
             val ux = (b.x - a.x) / long; val uy = (b.y - a.y) / long
             fun at(along: Double, out: Double) = Spot(a.x + ux * along + uy * side * out, a.y + uy * along - ux * side * out)
+            val wall = a.point().let { (floor(it.longitude() * METRE).toInt() * 73856093) xor (floor(it.latitude() * METRE).toInt() * 19349663) }
             (0 until count).map { k ->
                 val middle = CORNER + (long - 2 * CORNER) / count * (k + 0.5)
-                listOf(at(middle, -DEEP), at(middle - WIDE / 2, OUT), at(middle + WIDE / 2, OUT)).let { if (side > 0) it else it.reversed() }
+                Pane(wall xor (k * 83492791), listOf(at(middle, -DEEP), at(middle - WIDE / 2, OUT), at(middle + WIDE / 2, OUT)).let { if (side > 0) it else it.reversed() })
             }
         }
     }
 
-    private fun lit(pane: Int, floor: Int, seed: Int): Boolean {
-        val n = (pane * 73856093) xor (floor * 19349663) xor seed
-        return ((n xor (n ushr 11)) and Int.MAX_VALUE) % 10 == 0
+    private fun lit(pane: Int, floor: Int): Boolean {
+        val n = (pane xor (floor * 50331653)) * -1640531527
+        return (n ushr 8) % 10 == 0
     }
 
     private fun outlines(g: Geometry?): List<Pair<List<List<Spot>>, Own>> = when (g) {
@@ -317,6 +321,8 @@ internal class CityShapes(private val lat0: Double, private val lon0: Double) {
         /** Shadows fall to the north-east. */
         private const val SUN = PI / 6
         private const val SIGHT = 1.5
+        /** So many steps of about a metre in one degree. */
+        private const val METRE = 1e5
         private const val METRES = 111_320.0
         private const val FAR = 1e9
         /** The map's most detailed tiles: so many side by side around the world, each with a strip of 1/64 more. */

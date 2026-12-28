@@ -62,6 +62,19 @@ class CityShapesTest {
         assertEquals(24, city.windows(h, here, here).outlines().size)
     }
 
+    @Test fun theSameWindowsAreLitWhereverTheMapAndTheCameraAre() {
+        val town = (0 until 8).map { house(30.0, 30.0 + 25 * it, 21.0) }
+        fun lit(c: CityShapes, eye: CityShapes.Spot) = c.windows(c.houses(town), c.spot(lat, lon), eye).features()!!.filter { it.getBooleanProperty("l") }.flatMap { f ->
+            (f.geometry() as MultiPolygon).coordinates().map { p -> Triple(Math.round(p[0].map { it.longitude() }.average() * 2e5), Math.round(p[0].map { it.latitude() }.average() * 2e5), Math.round(f.getNumberProperty("b").toDouble())) }
+        }.toSet()
+        val south = lit(city, CityShapes.Spot(40.0, -400.0))
+        assertTrue(south.size in 10..60)
+        val moved = CityShapes(lat + 0.0007, lon - 0.0011)
+        // Seen from the south-west the western walls come in addition; nothing changes on the southern ones.
+        val turned = lit(moved, moved.spot(lat - 0.0036, lon - 0.0056))
+        assertTrue(turned.containsAll(south)); assertTrue(turned.size > south.size)
+    }
+
     @Test fun windowsStayAwayFromGroundAndRoof() {
         val f = city.windows(city.houses(listOf(house(30.0, 30.0))), here, here).features()!!
         assertTrue(f.all { it.getNumberProperty("b").toDouble() >= 0.7 && it.getNumberProperty("h").toDouble() <= 11.3 })

@@ -3,6 +3,7 @@ package app.plumen.ui
 import android.content.ComponentCallbacks
 import android.content.Context
 import android.content.res.Configuration
+import android.app.ActivityManager
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.PointF
@@ -32,6 +33,9 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import app.plumen.api.Http
 import app.plumen.domain.DayPlan
+import app.plumen.core.AppLog
+import app.plumen.core.LogEvent
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
@@ -222,21 +226,28 @@ private fun Style.show(layers: List<String>, on: Boolean) =
 
 private fun Style.shows(layer: String) = getLayer(layer)?.visibility?.value == Property.VISIBLE
 
-/** The plain map with (or without) plain houses. */
-private fun Style.plain(raised: Boolean) { show(PLAIN, true); show(listOf("building_3d"), raised); show(own(), false) }
+private fun Style.set(source: String, to: FeatureCollection) = getSourceAs<GeoJsonSource>(source)?.setGeoJson(to)
+
+/** The plain map with (or without) plain houses. What was drawn before gives its memory back. */
+private fun Style.plain(raised: Boolean) {
+    val own = shows("city_wall")
+    show(PLAIN, true); show(listOf("building_3d"), raised); show(own(), false)
+    light?.setIntensity(0.22f)
+    if (own) listOf("city_walls", "city_windows", "city_trees", "city_tree_shade").forEach { set(it, NOTHING) }
+}
 
 private class Town(val walls: FeatureCollection, val windows: FeatureCollection, val trees: FeatureCollection, val shade: FeatureCollection)
 
 /**
  * Draws the app's own houses and trees for the part of the map in view, until cancelled. The map's plain houses stay
  * until the own ones are really there, and come back wherever there are none. A new view ends the work for the former
- * one. Houses in front of the [way] let it shine through.
+ * one. Houses in front of the [way] let it shine through. [light] is how strong the sun is on the own houses.
  */
 internal var tmpFrame: (() -> Unit)? = null
 internal fun tmpProp(n: String) = Runtime.getRuntime().exec(arrayOf("getprop", n)).inputStream.bufferedReader().readText().trim()
 internal val tmpKind by lazy { tmpProp("debug.kind") }
 internal fun tmpLog(s: String) = android.util.Log.i("TmpCity", s)
-private suspend fun MapState.town(style: Style, way: List<MapPoint>) {
+private suspend fun MapState.town(style: Style, way: List<MapPoint>, light: Float) {
     // What the houses on the map were made from: the map comes to rest once more when they are drawn.
     var made: Pair<CameraPosition, Int>? = null
     // While the map is pushed far, too: new parts of it come into view on the way.
@@ -280,15 +291,15 @@ private suspend fun MapState.town(style: Style, way: List<MapPoint>) {
             ensureActive()
             val walls = shapes.walls(all, middle)
             ensureActive()
-            val windows = if (close) shapes.windows(all, middle, eye) else NOTHING
+            val windows = if (close) (if (tmpKind == "k") shapes.windows(all, middle, eye, 200.0) else shapes.windows(all, middle, eye)) else NOTHING
             ensureActive()
             val (trees, shade) = if (close && tmpKind != "b") shapes.trees(green, water, all, roads, route, middle) else NOTHING to NOTHING
             Town(walls, windows, trees, shade)
         }
         made = now; val t1 = System.nanoTime()
-        fun set(source: String, to: FeatureCollection) = style.getSourceAs<GeoJsonSource>(source)?.setGeoJson(to)
-        set("city_walls", drawn.walls); set("city_windows", drawn.windows); set("city_trees", drawn.trees); set("city_tree_shade", drawn.shade)
+        style.set("city_walls", drawn.walls); style.set("city_windows", drawn.windows); style.set("city_trees", drawn.trees); style.set("city_tree_shade", drawn.shade)
         style.show(style.own(), true)
+        style.light?.setIntensity(light)
         tmpLog("made $tmpKind ${found.size} found ${roads.size} roads, windows ${drawn.windows.features()!!.sumOf { (it.geometry() as org.maplibre.geojson.MultiPolygon).coordinates().size }}, trees ${drawn.shade.features()!!.size}, main ${(tq - t0) / 1000000} ms, work ${(t1 - tq) / 1000000} ms zoom ${camera.zoom}")
         swap(style, drawn.walls.features().isNullOrEmpty())
     }
@@ -592,14 +603,18 @@ internal fun VectorMap(state: MapState, lines: List<MapLine>, pins: List<MapPin>
         style?.takeIf { it.isFullyLoaded }?.getSourceAs<GeoJsonSource>("lines")?.setGeoJson(linesJson(lines))
     }
     val raised = state.raised
+    val small = remember { ctx.getSystemService(ActivityManager::class.java)?.isLowRamDevice == true }
     val way = remember(lines) { lines.maxByOrNull { it.points.size }?.points.orEmpty() }
     LaunchedEffect(style, raised, houses, way) {
         val s = style?.takeIf { it.isFullyLoaded } ?: return@LaunchedEffect
-        val own = raised && houses
+        val own = raised && houses && !small
         // A new route: the own houses stay until those for it are there.
         if (!own || !s.shows("city_wall")) s.plain(raised)
-        s.light?.setIntensity(if (!own) 0.22f else if (dark) 0.34f else 0.36f)
-        if (own) state.town(s, way)
+        if (own) try { state.town(s, way, if (dark) 0.34f else 0.36f) } catch (e: CancellationException) { throw e } catch (e: Exception) {
+            // The map goes on with its plain houses.
+            AppLog.add(LogEvent.ACTION_FAILED, AppLog.place(e))
+            s.takeIf { it.isFullyLoaded }?.plain(raised)
+        }
     }
     // The pictures the style has, the longest unused one first.
     val known = remember(style) { linkedSetOf<String>() }

@@ -17,19 +17,23 @@ night=True
 where={'stadt':'53.572478_9.9812_266_17.3','wohnen':'53.6497_10.1660_266_17.3'}[PART]
 def out(): return [l.split('TmpCity : ')[-1] for l in subprocess.run(['adb','logcat','-d','-s','TmpCity'],capture_output=True,text=True).stdout.splitlines() if 'TmpCity : ' in l]
 sh('setprop','debug.cam',where)
-for k in ('0','f','h','0','f','h'):
+for k in ('0','f','k')*3:
     sh('logcat','-c'); sh('setprop','debug.kind',k); sh('setprop','debug.drive','2'); start('en',night)
     t=time.time()
-    while time.time()-t<110 and not any('run end' in l for l in out()): time.sleep(3)
+    while time.time()-t<130 and not any('run end' in l for l in out()): time.sleep(3)
     for l in out(): print('RES',PART,k,l)
-    m=subprocess.run("adb shell dumpsys meminfo app.plumen 2>/dev/null | grep -E 'TOTAL PSS|Native Heap|GL mtrack' | head -4",shell=True,capture_output=True,text=True).stdout
-    print('RES mem',PART,k,' '.join(m.split())[:260])
+    def mem(w):
+        m=subprocess.run("adb shell dumpsys meminfo app.plumen 2>/dev/null | grep -E 'TOTAL PSS|Native Heap|GL mtrack' | head -4",shell=True,capture_output=True,text=True).stdout
+        print('RES mem',PART,k+w,' '.join(m.split())[:260])
+    mem('')
+    t=time.time()
+    while time.time()-t<45 and not any(l.endswith('left') for l in out()): time.sleep(2)
+    mem('_weg')
 sh('setprop','debug.drive','0')
 for nm,cam in (('ort',where),('grenze','53.572478_9.97559_0_17.6')) if PART=='stadt' else (('ort',where),):
     sh('setprop','debug.cam',cam)
-    for k in ('f','h'):
+    for k in ('f','k'):
         for nn in (True,False):
             sh('setprop','debug.kind',k); start('en',nn); time.sleep(22); big(f'{nm}_{k}_{"dunkel" if nn else "hell"}')
-sh('setprop','debug.kind','f'); sh('setprop','debug.drive','1'); sh('setprop','debug.cam',where); start('en',True); time.sleep(16)
-for i in range(6): big(f'fahrt{i}'); time.sleep(1)
+print('RES crash',subprocess.run('adb logcat -d -b crash',shell=True,capture_output=True,text=True).stdout[-1500:])
 print('RES done')
