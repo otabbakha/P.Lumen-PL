@@ -7,17 +7,17 @@ def tapt(t):
     h=[b for x,b in nodes() if x==t]
     if h: tapb(h[-1])
 night=PART=='dunkel'
+def big(n):
+    d=subprocess.run(['adb','exec-out','screencap','-p'],capture_output=True).stdout
+    im=Image.open(io.BytesIO(d)).convert('RGB'); print('RES size',n,im.size); im=im.resize((1600,960),Image.LANCZOS); o=io.BytesIO(); im.save(o,'JPEG',quality=92,subsampling=0); s=base64.b64encode(o.getvalue()).decode()
+    for i in range(0,len(s),4000): print(f'SHOT|p_{n}|{i//4000}|{s[i:i+4000]}')
 sh('settings','put','secure','immersive_mode_confirmations','confirmed')
-sh('wm','size','1600x960'); sh('wm','density','320'); sh('setprop','debug.plumen.page','navi'); sh('setprop','debug.way','0'); sh('setprop','debug.kind','n'); sh('setprop','debug.scene','1')
-R='53.115012_9.985908'
-CAM=[('1','bild1','n','53.572478_9.9812_17.2_60_266_-0.2_0.5_270'),('1','bild1b','n','53.572478_9.9812_17.0_58_262_-0.2_0.5_270'),('1','bild1_heute','0','53.572478_9.9812_17.2_60_266_-0.2_0.5_270'),('2','bild2','n',R+'_16.0_60_205_-0.2_0.5_194'),('2','bild2b','n',R+'_16.5_60_205_-0.2_0.5_194'),('3','bild3','n','52.44342_8.61623_6.26_0_0_0.0_0.0_180'),
- ('4','bild4','n','53.572478_9.9812_16.6_60_30_0.0_0.2_30'),('4','bild4b','n','53.5757_9.97745_16.6_58_60_0.0_0.2_345'),('4','bild4_heute','0','53.572478_9.9812_16.6_60_30_0.0_0.2_30')]
-sh('setprop','debug.cam',CAM[0][3]); start('en',night); time.sleep(14)
-for sc,n,k,cam in CAM:
-    sh('setprop','debug.scene',sc); sh('setprop','debug.kind',k); sh('setprop','debug.cam',cam); time.sleep(14); pic(n+'_'+PART)
-sh('wm','size','reset'); sh('wm','density','reset'); sh('setprop','debug.plumen.page','x'); sh('setprop','debug.kind','0'); sh('setprop','debug.cam','""'); start('en',night); tapt('Map'); time.sleep(12); part('Show the map in 3D'); time.sleep(8)
-for name,cam in (('nah','53.5762_9.9800_17.3_55_330'),('route','53.5757_9.9790_16.5_55_285'),('route_nah','53.5757_9.9790_17.3_55_285')):
-    sh('setprop','debug.cam',cam); sh('setprop','debug.way','1' if 'route' in name else '0')
-    for k in 'ab': sh('setprop','debug.kind',k); time.sleep(11); pic(f"{name}_3{k}_{PART}")
-for z in ('169','170','171','172','179','181'): sh('setprop','debug.cam',f'53.5762_9.9800_{z[:2]}.{z[2]}_55_330'); sh('setprop','debug.way','0'); time.sleep(8); pic(f'zoom{z}_3b_{PART}')
+sh('setprop','debug.plumen.page','navi'); sh('setprop','debug.way','0'); sh('setprop','debug.scene','1')
+CAM=[('neu','53.572478_9.9812_17.2_60_266_-0.2_0.5_270'),('weiter','53.572478_9.9812_16.9_60_264_-0.2_0.5_270')]
+for w,d,t in (('3200x1920','640','glatt'),('1600x960','320','normal')):
+    sh('wm','size',w); sh('wm','density',d); sh('setprop','debug.kind','c'); sh('setprop','debug.cam',CAM[0][1]); start('en',night); time.sleep(20)
+    for n,cam in CAM[:2 if t=='glatt' else 1]:
+        sh('setprop','debug.cam',cam); time.sleep(40 if t=='glatt' else 25); big(f'eigen_{n}_{t}_{PART}')
+    print('RES log',subprocess.run(['adb','logcat','-d','-s','TmpCity'],capture_output=True,text=True).stdout[-900:].replace(chr(10),' ~ '))
+print('RES mbgl',subprocess.run("adb logcat -d | grep -i 'mbgl\|maplibre' | grep -iE 'warn|error| E | W ' | tail -8",shell=True,capture_output=True,text=True).stdout[:1200].replace(chr(10),' ~ '))
 print('RES done')

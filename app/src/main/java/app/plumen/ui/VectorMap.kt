@@ -455,7 +455,7 @@ internal fun VectorMap(state: MapState, lines: List<MapLine>, pins: List<MapPin>
     val lines = if (way == "1") wayLines(TMP_WAY.chunked(2).map { MapPoint(it[1], it[0]) }, gold, ground) else lines
     LaunchedEffect(map, dark, kind) {
         state.style = null
-        map?.setStyle(Style.Builder().fromJson(mapStyle(asset(ctx, if (kind in "abn" && kind != "") "style_${kind}_${if (dark) "dark" else "light"}.json" else "map_style.json"), asset(ctx, if (kind in "abn" && kind != "") "colors_${kind}_${if (dark) "dark" else "light"}.json" else "map_colors.json"), dark))) { it.addImage("windows", tmpWindows(dark)); state.style = it }
+        map?.setStyle(Style.Builder().fromJson(mapStyle(asset(ctx, if (kind in "abnc" && kind != "") "style_${kind}_${if (dark) "dark" else "light"}.json" else "map_style.json"), asset(ctx, if (kind in "abnc" && kind != "") "colors_${kind}_${if (dark) "dark" else "light"}.json" else "map_colors.json"), dark))) { it.addImage("windows", tmpWindows(dark)); state.style = it }
     }
     // A style that is being replaced can not be changed any more.
     val style = state.style
@@ -484,7 +484,7 @@ private fun tmpWindows(dark: Boolean): android.graphics.Bitmap {
     val d = android.content.res.Resources.getSystem().displayMetrics.density.let { if (it == 2.625f) it else Math.round(it).toFloat() }
     val b = android.graphics.Bitmap.createBitmap((64 * d).toInt(), (32 * d).toInt(), android.graphics.Bitmap.Config.ARGB_8888)
     val c = android.graphics.Canvas(b); val q = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
-    val glass = if (dark) 0x5E14120F else 0x4A4A443C; val soft = if (dark) 0x4414120F else 0x344A443C; val lit = if (dark) 0x4AD9A85A else soft
+    val glass = if (dark) 0xA0282C32.toInt() else 0x90292D33.toInt(); val soft = if (dark) 0x88282C32.toInt() else 0x78292D33; val lit = if (dark) 0xD8E0B347.toInt() else 0xD84A88EE.toInt()
     for (row in 0..3) for (col in 0..7) {
         q.color = when ((row * 5 + col * 3) % 11) { 0 -> lit; 3, 7 -> soft; else -> glass }
         val x = (col * 8 + 2.3f) * d; val y = (row * 8 + 1.8f) * d; c.drawRect(x, y, x + 3.4f * d, y + 4.2f * d, q)
