@@ -23,7 +23,7 @@ import kotlin.math.roundToInt
 
 /** What is kept of one country, for the list of stored data. */
 @Serializable
-data class StoredCountry(val code: String, val date: String, val stations: Int, val bytes: Long)
+data class StoredCountry(val code: String, val date: String, val stations: Int, val bytes: Long, /** The name of its file at the source, when it is not the code. */ val file: String? = null)
 
 /** A file on its way: how much of it is here (0–1), or that the last try [failed] and the old one stays in use. */
 data class ChargerLoad(val part: Float = 0f, val failed: Boolean = false)
@@ -32,14 +32,16 @@ data class ChargerLoad(val part: Float = 0f, val failed: Boolean = false)
 @Serializable
 internal data class ChargerIndex(val version: Int, val countries: Map<String, Entry>) {
     @Serializable
-    data class Entry(val date: String, val stations: Int, val cells: List<String>, /** Date of the file about what is near the fast stations. */ val near: String? = null) {
+    data class Entry(val date: String, val stations: Int, val cells: List<String>, /** Date of the file about what is near the fast stations. */ val near: String? = null,
+        /** The name of the file at the source, when it is not the code of the country. */ val file: String? = null,
+        /** A file that also has the stations of an official register, instead of this one; older versions of the app do not know it. */ val more: Entry? = null) {
         val squares by lazy { cells.toHashSet() }
     }
 }
 
 /**
  * The charging stations of whole countries, kept on the phone (tools/chargers.py makes the files from
- * OpenStreetMap once a week). Which country a place is in follows from the squares with stations in the
+ * OpenStreetMap once a week, for the Netherlands also from the official register). Which country a place is in follows from the squares with stations in the
  * list, so nobody has to be asked, and near a border the neighbour comes along. Stored stations are used
  * at once, whatever their age; a newer file is fetched in the background, only for countries in use.
  */
@@ -112,12 +114,13 @@ class ChargerFiles(
     private suspend fun loadNear(cc: String) = lock.withLock { fetchNear(cc) }
 
     private suspend fun fetchNear(cc: String) {
-        val date = index?.countries?.get(cc)?.near ?: return
-        val f = File(dir, "$cc.near.$date")
+        val entry = index?.countries?.get(cc) ?: return
+        val date = entry.near ?: return
+        val f = File(dir, "$cc.near.$date${entry.file?.let { "-$it" }.orEmpty()}")
         if (f.exists() || !file(cc).exists() || now() - (nearTried[cc] ?: 0) < HOUR_MS) return
         nearTried[cc] = now()
         try {
-            val b = fetch("$cc.near.tsv.gz") {}
+            val b = fetch("${entry.file ?: cc}.near.tsv.gz") {}
             lines(b) {}
             val before = nearFiles(cc)
             put(f, b)
@@ -157,6 +160,7 @@ class ChargerFiles(
     }
 
     private fun decode(b: ByteArray) = AppJson.decodeFromString(ChargerIndex.serializer(), b.decodeToString()).also { require(it.version == VERSION && it.countries.isNotEmpty()) }
+        .let { list -> list.copy(countries = list.countries.mapValues { (_, e) -> e.more ?: e }) }
 
     private suspend fun loadIndex(): ChargerIndex {
         val b = fetch(INDEX) {}
@@ -166,12 +170,12 @@ class ChargerFiles(
     private suspend fun load(cc: String) = lock.withLock {
         val entry = index?.countries?.get(cc) ?: throw IOException("no file for $cc")
         val was = runCatching { AppJson.decodeFromString(StoredCountry.serializer(), about(cc).readText()) }.getOrNull()
-        if (file(cc).exists() && was != null && was.date >= entry.date) return@withLock
+        if (file(cc).exists() && was != null && was.date >= entry.date && was.file == entry.file) return@withLock
         if (now() - (incomplete[cc] ?: 0) < HOUR_MS) throw IOException("$cc was incomplete")
         _loads.update { it + (cc to ChargerLoad()) }
         var done = false
         try {
-            store(cc, entry, fetch("$cc.tsv.gz") { part -> _loads.update { it + (cc to ChargerLoad(part)) } })
+            store(cc, entry, fetch("${entry.file ?: cc}.tsv.gz") { part -> _loads.update { it + (cc to ChargerLoad(part)) } })
             fetchNear(cc)
             done = true
         } catch (e: kotlinx.coroutines.CancellationException) {
@@ -191,7 +195,7 @@ class ChargerFiles(
             throw IOException("$cc: $n of ${entry.stations} stations")
         }
         put(file(cc), b)
-        put(about(cc), AppJson.encodeToString(StoredCountry.serializer(), StoredCountry(cc, entry.date, n, b.size.toLong())).toByteArray())
+        put(about(cc), AppJson.encodeToString(StoredCountry.serializer(), StoredCountry(cc, entry.date, n, b.size.toLong(), entry.file)).toByteArray())
         deleted(cc).delete()
     }
 
@@ -205,8 +209,8 @@ class ChargerFiles(
         runCatching {
             lock.withLock {
                 val t = now()
-                // A list from before there were files about what is near is renewed sooner.
-                val keep = if (index?.countries?.values?.any { it.near != null } == true) WEEK_MS else DAY_MS
+                // A list from before there were files with an official register is renewed sooner.
+                val keep = if (index?.countries?.values?.any { it.file != null } == true) WEEK_MS else DAY_MS
                 if (t - File(dir, INDEX).lastModified() < keep || t - triedAt < HOUR_MS) return@withLock
                 triedAt = t
                 index = loadIndex()

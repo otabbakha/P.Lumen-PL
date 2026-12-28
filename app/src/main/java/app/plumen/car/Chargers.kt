@@ -12,7 +12,7 @@ import kotlinx.serialization.json.doubleOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
 
-/** A public charging station from OpenStreetMap. */
+/** A public charging station from OpenStreetMap or an official register. */
 @kotlinx.serialization.Serializable
 data class Charger(
     /** Empty when nobody has entered one; shown with [app.plumen.ui.label]. */
@@ -62,11 +62,12 @@ class Chargers(private val http: OkHttpClient, private val files: ChargerFiles) 
     /**
      * Nearest stations; those of a [preferred] network come first (still nearest first among them).
      * [minKw] > 0 keeps only stations known to deliver at least that power; [plug] keeps only
-     * stations with that socket. The circle grows until it holds [enough].
+     * stations with that socket. The circle grows until it holds [enough]. Where slow stations stand at
+     * every corner, all fast ones within [radiusKm] come along [withFast], beyond the [limit].
      */
     suspend fun near(
         lat: Double, lon: Double, preferred: Set<String> = emptySet(), radiusKm: Int = 25, limit: Int = 6,
-        minKw: Int = 0, plug: PlugFilter = PlugFilter.ANY, enough: Int = limit,
+        minKw: Int = 0, plug: PlugFilter = PlugFilter.ANY, enough: Int = limit, withFast: Boolean = false,
     ): List<Charger> = withContext(Dispatchers.IO) {
         // Small circle first, wider only if it holds too few: no output limit is needed, so the
         // nearest station is never cut off in a city. nwr + center: also parks mapped as areas.
@@ -79,8 +80,11 @@ class Chargers(private val http: OkHttpClient, private val files: ChargerFiles) 
             found = filter(all, minKw, plug)
             if (found.size >= enough) break
         }
-        found.map { it.copy(preferred = matches(it.operator, preferred)) }
-            .sortedWith(compareBy({ !it.preferred }, { it.distanceKm })).take(limit)
+        val order = compareBy<Charger>({ !it.preferred }, { it.distanceKm })
+        val nearest = found.map { it.copy(preferred = matches(it.operator, preferred)) }.sortedWith(order).take(limit)
+        if (!withFast || stored == null) return@withContext nearest
+        val fast = filter(stored, minKw, plug).filter { it.ccs || (it.maxKw ?: 0.0) >= 50 }.map { it.copy(preferred = matches(it.operator, preferred)) }
+        (nearest + fast).distinct().sortedWith(order)
     }
 
     /**

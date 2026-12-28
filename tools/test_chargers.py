@@ -14,6 +14,8 @@ class Run(unittest.TestCase):
         self.asked, self.failing = [], {}
         self.near, self.near_failing = [], {}
         c.ask, c.ask_near = self.ask, self.ask_near
+        self.register, self.around = [spot(i) for i in range(20)], lambda places: [{"lat": 52, "lon": 5, "tags": {"amenity": "cafe"}}]
+        c.ask_register, c.ask_around, c.ask_roads = lambda: self.answer(self.register), lambda p: self.answer(self.around)(p), lambda p: []
         c.time.sleep = lambda s: None
 
     def ask(self, cc):
@@ -27,6 +29,12 @@ class Run(unittest.TestCase):
         if cc in self.failing or cc in self.near_failing:
             raise {**self.failing, **self.near_failing}[cc]
         return [{"lat": 48, "lon": 9, "tags": {"amenity": "charging_station", "socket:type2_combo": "2"}}, {"lat": 48.001, "lon": 9, "tags": {"amenity": "cafe"}}]
+
+    @staticmethod
+    def answer(what):
+        if isinstance(what, Exception):
+            raise what
+        return what
 
     def old(self, **ages):
         """Published files, so many days old."""
@@ -131,6 +139,106 @@ class Run(unittest.TestCase):
             json.dump(d, f)
         self.assertEqual((0, True, {cc: c.day(1) for cc in ALL}), self.go())
         self.assertEqual(([], ALL), (self.asked, self.near))
+
+
+    def more(self):
+        return c.load(f"{self.dir}/new/index.json")["NL"].get("more")
+
+    def test_the_register_is_a_file_of_its_own(self):
+        self.go()
+        m = self.more()
+        # The ten of OpenStreetMap are far away from those of the register.
+        self.assertEqual(("NL.ndw", 30, c.day(), c.day()), (m["file"], m["stations"], m["date"], m["near"]))
+        self.assertEqual(30, len(c.read(f"{self.dir}/new/NL.ndw.tsv.gz")))
+        self.assertEqual(10, len(c.read(f"{self.dir}/new/NL.tsv.gz")))
+        self.assertEqual([(5200000, 500000, "4")], c.read(f"{self.dir}/new/NL.ndw.near.tsv.gz"))
+        shutil.copytree(f"{self.dir}/new", f"{self.dir}/old")
+        self.assertEqual((0, False), self.go()[:2])
+        self.assertEqual(m, self.more())
+
+    def test_a_missing_or_small_register_keeps_the_old_file(self):
+        self.go()
+        shutil.copytree(f"{self.dir}/new", f"{self.dir}/old")
+        index = f"{self.dir}/old/index.json"
+        with open(index) as f:
+            d = json.load(f)
+        d["countries"]["NL"]["more"].update(date=c.day(7), near=c.day(7))
+        with open(index, "w") as f:
+            json.dump(d, f)
+        shutil.rmtree(f"{self.dir}/part")
+        for bad in (urllib.error.URLError("unreachable"), self.register[:5]):
+            good, self.register = self.register, bad
+            self.assertEqual((0, False), self.go()[:2])
+            self.assertEqual((c.day(7), 30), (self.more()["date"], self.more()["stations"]))
+            self.assertEqual(30, len(c.read(f"{self.dir}/new/NL.ndw.tsv.gz")))
+            self.register = good
+        # Without an answer about what is near, the stations are new and the rest stays.
+        self.around = RuntimeError("504")
+        self.assertEqual((0, True), self.go()[:2])
+        self.assertEqual((c.day(), c.day(7)), (self.more()["date"], self.more()["near"]))
+        self.assertTrue(os.path.exists(f"{self.dir}/new/NL.ndw.near.tsv.gz"))
+
+    def test_no_register_at_all_is_no_reason_to_wait(self):
+        self.register = urllib.error.URLError("unreachable")
+        self.assertEqual((0, True), self.go()[:2])
+        self.assertIsNone(self.more())
+
+
+def spot(i=0, lat=52.0, lon=5.0, name="Net A", kw=150000, status="AVAILABLE", **more):
+    """A made-up station of the register."""
+    return {"coordinates": {"latitude": str(lat + i / 50), "longitude": str(lon)}, "operator": {"name": name} if name else None, "publish": True,
+            "evses": [{"evse_id": f"NL*AAA*E{lat}{lon}{i}{name}", "status": status, "connectors": [
+                {"standard": "IEC_62196_T2_COMBO", "power_type": "DC", "max_electric_power": kw, "max_voltage": 400, "max_amperage": 500}]}], **more}
+
+
+class Register(unittest.TestCase):
+    def test_power(self):
+        def kw(watts, kind="DC", volts=0, amps=0):
+            return c.power({"max_electric_power": watts, "power_type": kind, "max_voltage": volts, "max_amperage": amps})
+        self.assertEqual([150, 150, 11, 0], [kw(150000), kw(150), kw(11000, "AC_3_PHASE"), kw(None)])
+        # Nothing entered, or nothing that can be true: out of volts and amperes.
+        self.assertEqual([200, 200, 0], [kw(None, volts=400, amps=500), kw(7360000, volts=400, amps=500), kw(7360000)])
+        self.assertAlmostEqual(11.04, kw(350000, "AC_3_PHASE", 230, 16))
+
+    def test_only_stations_in_use_and_open_to_everybody(self):
+        self.assertEqual([], c.registered([spot(status="REMOVED"), spot(status="PLANNED"), spot(publish=False), spot(lat=48.0),
+                                           spot(suboperator={"name": "Op afgesloten terrein"}), {"coordinates": None}]))
+        self.assertEqual([(5200000, 500000, "1", "150", "1", "Net A", "Net B")], c.registered([spot(suboperator={"name": "Net B"})]))
+        self.assertEqual("Net B", c.registered([spot(name="", suboperator={"name": "Net B"})])[0][5])
+
+    def test_one_line_per_place_and_operator(self):
+        a, b = spot(), spot()
+        b["evses"][0].update(evse_id="NL-AAA-E2", connectors=[{"standard": "IEC_62196_T2", "power_type": "AC_3_PHASE", "max_electric_power": 22000}])
+        self.assertEqual([(5200000, 500000, "2", "150", "3", "Net A", "")], c.registered([a, b]))
+        # The same point again, from another operator.
+        self.assertEqual(1, len(c.registered([a, {**a, "operator": {"name": "Net B"}}])))
+
+    def line(self, metres, name="Net A", kw="150", plugs="1", more=""):
+        return (round(5200000 + metres / 1.112), 500000, "2", kw, plugs, name, more)
+
+    def kept(self, r, *roads):
+        official = [self.line(0), (5300000, 500000, "2", "11", "2", "Net A", "")]
+        return r in c.together(official, [r], lambda places: roads)
+
+    def test_fast_stations_only_openstreetmap_knows(self):
+        self.assertFalse(self.kept(self.line(150)))
+        self.assertFalse(self.kept(self.line(150, "Net A GmbH · Park")))
+        self.assertFalse(self.kept(self.line(150, "Other", more="Net A")))
+        self.assertTrue(self.kept(self.line(150, "Other")))
+        self.assertTrue(self.kept(self.line(210)))
+        self.assertFalse(self.kept(self.line(90, "")))
+        self.assertTrue(self.kept(self.line(150, "")))
+        # A slow one of the register does not replace a fast one.
+        self.assertTrue(self.kept((5300000, 500000, "2", "150", "1", "Net A", "")))
+
+    def test_the_other_side_of_a_motorway_stays(self):
+        across, beside = [(5200060, 499000), (5200060, 501000)], [(5199000, 500100), (5201000, 500100)]
+        self.assertTrue(self.kept(self.line(150), across))
+        self.assertFalse(self.kept(self.line(150), beside))
+
+    def test_slow_stations_only_openstreetmap_knows(self):
+        self.assertFalse(self.kept(self.line(90, "Other", "11", "2")))
+        self.assertTrue(self.kept(self.line(110, "Net A", "11", "2")))
 
 
 class Near(unittest.TestCase):

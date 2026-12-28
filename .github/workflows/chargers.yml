@@ -51,7 +51,8 @@ jobs:
         run: |
           cd ../new
           printf '%s\n' '# Charging stations' '' 'Made every week by [tools/chargers.py](https://github.com/otabbakha/P.Lumen-PL/blob/main/tools/chargers.py) for the P.Lumen app.' \
-            '' 'Data © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, available under the [Open Database License](https://opendatacommons.org/licenses/odbl/1-0/).' > README.md
+            '' 'Data © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, available under the [Open Database License](https://opendatacommons.org/licenses/odbl/1-0/).' \
+            'The files NL.ndw also contain data of [NDW](https://opendata.ndw.nu), published under CC0 1.0.' > README.md
           git init -q -b chargers .
           git add -A
           git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -qm "Charging stations $(date -u +%F)"

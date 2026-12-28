@@ -150,7 +150,7 @@ fun MapScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.flow
         // The public servers are often busy: try again by itself a few times before giving up.
         for (wait in listOf(0L, 15L, 45L, 120L)) {
             delay(wait * 1000)
-            val r = runCatching { Chargers(Http.client, vm.repo.chargerFiles).near(lat, lon, settings.preferredNetworks, radiusKm = 15, limit = 100, enough = 25) }
+            val r = runCatching { Chargers(Http.client, vm.repo.chargerFiles).near(lat, lon, settings.preferredNetworks, radiusKm = 15, limit = 100, enough = 25, withFast = true) }
             r.exceptionOrNull()?.let { if (it is CancellationException) throw it }
             val list = r.getOrNull()
             if (list != null) {
