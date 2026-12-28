@@ -1552,4 +1552,25 @@
     <string name="play_open">Ouvrir Google Play</string>
     <string name="notif_update_play">Touchez pour ouvrir Google Play.</string>
     <string name="updates_look">Signaler les nouvelles versions</string>
+    <string name="tips_title">Ce qui change votre autonomie</string>
+    <string name="tips_collecting">P.Lumen rassemble encore des trajets pour une comparaison juste.</string>
+    <string name="tips_cold">Froid</string>
+    <string name="tips_fast">Trajets rapides</string>
+    <string name="tips_fast_sub">Plus de %1$s en moyenne</string>
+    <string name="tips_short">Trajets courts</string>
+    <string name="tips_short_sub">Moins de %1$s</string>
+    <string name="tips_less">≈ %1$s de moins</string>
+    <string name="tips_note">Par recharge complète, par rapport à des trajets similaires.</string>
+    <string name="tips_less_full">≈ %1$s de moins par recharge complète</string>
+    <string name="tips_cold_vs">À %1$s, par rapport à %2$s</string>
+    <string name="tips_fast_vs">Plus de %1$s en moyenne, par rapport à %2$s</string>
+    <string name="tips_short_vs">Moins de %1$s, par rapport à %2$s</string>
+    <string name="tips_do">Ce que vous pouvez faire</string>
+    <string name="tips_cold_do">Chauffez la voiture pendant qu\'elle est encore branchée. La batterie se vide alors moins.</string>
+    <string name="tips_fast_do">Un peu moins vite sur l\'autoroute, et vous allez en général plus loin.</string>
+    <string name="tips_short_do">Un seul tour consomme souvent moins que plusieurs départs à froid.</string>
+    <string name="tips_how">Comment P.Lumen le sait</string>
+    <string name="tips_from">À partir de %1$d de vos trajets des 12 derniers mois, comparés à des trajets similaires.</string>
+    <string name="tips_cold_also">Le vent, la pluie et le relief peuvent aussi jouer. Le chauffage est compris.</string>
+    <string name="tips_also">Le vent, le relief et le chauffage peuvent aussi jouer.</string>
 </resources>

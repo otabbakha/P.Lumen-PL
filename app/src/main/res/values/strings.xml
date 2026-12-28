@@ -1553,4 +1553,25 @@
     <string name="play_open">Open Google Play</string>
     <string name="notif_update_play">Tap to open Google Play.</string>
     <string name="updates_look">Tell me about new versions</string>
+    <string name="tips_title">What changes your range</string>
+    <string name="tips_collecting">P.Lumen is still collecting trips for a fair comparison.</string>
+    <string name="tips_cold">Cold</string>
+    <string name="tips_fast">Fast trips</string>
+    <string name="tips_fast_sub">Average over %1$s</string>
+    <string name="tips_short">Short trips</string>
+    <string name="tips_short_sub">Under %1$s</string>
+    <string name="tips_less">≈ %1$s less</string>
+    <string name="tips_note">Per full charge, compared with similar trips.</string>
+    <string name="tips_less_full">≈ %1$s less per full charge</string>
+    <string name="tips_cold_vs">At %1$s, compared with %2$s</string>
+    <string name="tips_fast_vs">Average over %1$s, compared with %2$s</string>
+    <string name="tips_short_vs">Under %1$s, compared with %2$s</string>
+    <string name="tips_do">What you can do</string>
+    <string name="tips_cold_do">Heat the car while it is still plugged in. Then less comes out of the battery.</string>
+    <string name="tips_fast_do">A little slower on the motorway usually gets you further.</string>
+    <string name="tips_short_do">One round trip often takes less than several cold starts.</string>
+    <string name="tips_how">How P.Lumen knows</string>
+    <string name="tips_from">From %1$d of your trips in the last 12 months, compared with similar ones.</string>
+    <string name="tips_cold_also">Wind, rain and hills can play a part too. The heating is included.</string>
+    <string name="tips_also">Wind, hills and heating can play a part too.</string>
 </resources>

@@ -259,6 +259,7 @@ fun StatsScreen(vm: MainViewModel, again: kotlinx.coroutines.flow.Flow<*>) {
         // Old and new trips only side by side when their energy was worked out the same way.
         val alike = remember(trips, groups, energy, settings.mergePauseMinutes) { if (energy.byLevel) Stats.merge(energy.comparable(trips), settings.mergePauseMinutes, charges) else groups }
         Card { TemperatureChart(alike, combustion, today) }
+        remember(alike, status?.powertrain, full, today) { app.plumen.domain.RangeTips.of(alike, status?.powertrain, full, now) }?.let { RangeTipsCard(it) }
         BottomBarSpace()
     }
 
