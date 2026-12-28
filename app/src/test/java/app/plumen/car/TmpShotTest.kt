@@ -94,7 +94,8 @@ class TmpShotTest {
         ContextCompat.getDrawable(ctx, R.drawable.ic_q_bolt)!!.mutate().run { setTint(green); setBounds(x0.toInt(), 58, x0.toInt() + 120, 178); draw(c) }
         c.drawText(pct, x0 + 130, 175f, q)
         val l = 10f; val r = 710f; val top = 270f; val base = 670f
-        fun x(s: Double) = (l + (r - l) * s / 100).toFloat(); fun y(k: Double) = (base - (base - top) * k / 100).toFloat()
+        fun x(s: Double) = (l + (r - l) * s / 100).toFloat()
+        fun y(k: Double) = (base - (base - top) * k / 100).toFloat()
         q.color = grid; q.strokeWidth = 5f; for (k in listOf(0.0, 50.0, 100.0)) c.drawLine(l, y(k), r, y(k), q)
         val pts = listOf(12.0 to 62.0, 16.0 to 94.0, 22.0 to 97.0, 30.0 to 95.0, 38.0 to 88.0, 46.0 to 80.0, 54.0 to 74.0)
         val path = Path(); pts.forEachIndexed { i, (s, k) -> if (i == 0) path.moveTo(x(s), y(k)) else { val (a, d) = pts[i - 1]; val m = (x(a) + x(s)) / 2; path.cubicTo(m, y(d), m, y(k), x(s), y(k)) } }
