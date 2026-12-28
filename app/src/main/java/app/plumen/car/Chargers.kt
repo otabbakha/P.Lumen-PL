@@ -1,5 +1,7 @@
 package app.plumen.car
 
+import app.plumen.route.RoutePoint
+import app.plumen.route.Routing
 import app.plumen.core.AppJson
 import app.plumen.data.PlugFilter
 import kotlinx.coroutines.Dispatchers
@@ -29,9 +31,15 @@ data class Charger(
     val preferred: Boolean = false,
     /** What OpenStreetMap knows within 200 m, see [nearby]; only known for fast chargers. */
     val near: Int = 0,
+    /** Weaker charge points of the same operator in the same spot, see [Chargers.spots]; [points] and [maxKw] do not count them. */
+    val slower: Slower? = null,
 ) {
     fun nearby(): List<Nearby> = Nearby.entries.filter { near shr it.ordinal and 1 == 1 }
 }
+
+/** Charge points with less power beside those of a [Charger]; [points] is null when nobody has entered how many. */
+@kotlinx.serialization.Serializable
+data class Slower(val points: Int?, val kw: Double)
 
 /** What there can be near a station, in the order of the bits in the files (tools/chargers.py). */
 enum class Nearby { TOILETS, FOOD, CAFE, SHOP, SEATING, PLAYGROUND }
@@ -77,23 +85,27 @@ class Chargers(private val http: OkHttpClient, private val files: ChargerFiles) 
         for (r in listOf(2, 8, radiusKm).filter { it <= radiusKm }.distinct()) {
             val all = stored?.filter { it.distanceKm <= r }
                 ?: parse(query("[out:json][timeout:25];nwr(around:${r * 1000},$lat,$lon)[\"amenity\"=\"charging_station\"];out center;"), lat, lon)
-            found = filter(all, minKw, plug)
+            found = spots(filter(all, minKw, plug))
             if (found.size >= enough) break
         }
         val order = compareBy<Charger>({ !it.preferred }, { it.distanceKm })
         val nearest = found.map { it.copy(preferred = matches(it.operator, preferred)) }.sortedWith(order).take(limit)
         if (!withFast || stored == null) return@withContext nearest
-        val fast = filter(stored, minKw, plug).filter { it.ccs || (it.maxKw ?: 0.0) >= 50 }.map { it.copy(preferred = matches(it.operator, preferred)) }
+        val fast = spots(filter(stored, minKw, plug)).filter { it.ccs || (it.maxKw ?: 0.0) >= 50 }.map { it.copy(preferred = matches(it.operator, preferred)) }
         (nearest + fast).distinct().sortedWith(order)
     }
 
     /**
-     * Fast chargers (CCS or at least 50 kW) within [radiusM] of a route, given as points about
-     * every few km. One Overpass query along the whole line, unless the stations are on the phone.
+     * Fast chargers (CCS or at least 50 kW) within [radiusM] of a [road]. One Overpass query along
+     * the whole line, unless the stations are on the phone.
      */
-    suspend fun alongRoute(points: List<Pair<Double, Double>>, radiusM: Int = NEXT_TO_ROAD_M): List<Charger> = withContext(Dispatchers.IO) {
-        if (points.isEmpty()) return@withContext emptyList()
-        files.within(points, radiusM / 1000.0, fast = true)?.let { return@withContext it }
+    suspend fun alongRoute(road: List<RoutePoint>, radiusM: Int = NEXT_TO_ROAD_M): List<Charger> = withContext(Dispatchers.IO) {
+        if (road.isEmpty()) return@withContext emptyList()
+        fun every(km: Double) = Routing.sample(road, km).map { it.lat to it.lon }
+        // The distance is measured to points on the road: the further apart they are, the more is missed at the edge.
+        files.within(every(1.0), radiusM / 1000.0, fast = true)?.let { return@withContext it }
+        // A server gets fewer of them, that is enough to leave no gap along the road.
+        val points = every(3.0)
         val line = points.joinToString(",") { (la, lo) -> String.format(java.util.Locale.US, "%.5f,%.5f", la, lo) }
         // Filtered on the server (CCS socket, or an output of 50 kW or more) so the limit is not
         // spent on slow chargers; nwr + center also finds charging parks mapped as areas.
@@ -259,6 +271,37 @@ class Chargers(private val http: OkHttpClient, private val files: ChargerFiles) 
                     ccs = p.all.any { it.ccs }, type2 = p.all.any { it.type2 }, preferred = p.all.any { it.preferred },
                 )
             }
+        }
+
+        /**
+         * Entries of one operator in exactly the same spot are one station: an official register has its fast and its
+         * slow charge points apart. The strongest are shown, the next ones are in [Charger.slower]. Filter first: what
+         * is not wanted would be in it otherwise.
+         */
+        fun spots(list: List<Charger>): List<Charger> {
+            val gone = HashSet<Int>()
+            val one = HashMap<Int, Charger>()
+            for (same in list.indices.groupBy { list[it].lat to list[it].lon }.values) {
+                val left = same.sortedByDescending { list[it].maxKw ?: 0.0 }.toMutableList()
+                while (left.size > 1) {
+                    val first = left.removeAt(0)
+                    // CCS of unknown power stays by itself: the power of the slow ones would look like its own.
+                    val rest = left.filter { sameOperator(list[first].name, list[it].name) && (list[first].ccs || !list[it].ccs || list[it].maxKw != null) }
+                    if (rest.isEmpty()) continue
+                    left -= rest.toSet()
+                    gone += rest
+                    val all = (listOf(first) + rest).map { list[it] }
+                    // Unknown as soon as one of them is: nothing is made up.
+                    fun points(kw: Double?) = all.filter { it.maxKw == kw }.map { it.points }.let { n -> if (null in n) null else n.sumOf { it!! } }
+                    val c = all[0]
+                    one[first] = c.copy(
+                        points = points(c.maxKw), slower = all.firstNotNullOfOrNull { it.maxKw?.takeIf { kw -> kw != c.maxKw } }?.let { Slower(points(it), it) },
+                        ccs = all.any { it.ccs }, type2 = all.any { it.type2 }, near = all.fold(0) { n, x -> n or x.near },
+                        operator = all.map { it.operator }.distinct().joinToString(" "),
+                    )
+                }
+            }
+            return list.indices.filter { it !in gone }.map { one[it] ?: list[it] }
         }
 
         /** Only the operator: the rest of a name may be different at every charger. */
