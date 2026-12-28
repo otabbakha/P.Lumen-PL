@@ -69,6 +69,22 @@ class VectorMapTest {
         } finally { Locale.setDefault(before) }
     }
 
+    @Test fun everyPointOfARouteLiesInTheFreePart() {
+        val size = IntSize(1080, 2400); val density = 2.625f
+        val free = MapFree.of(size, density, 200, 1500)
+        // From north to south, from west to east, and south of the equator.
+        for (way in listOf(listOf(MapPoint(49.5, 8.5), MapPoint(51.7, 9.9), MapPoint(53.6, 10.0)), listOf(MapPoint(48.1, 2.0), MapPoint(48.3, 16.0)), listOf(MapPoint(-34.0, 18.0), MapPoint(-26.0, 28.0)))) {
+            val (middle, zoom) = free.view(way, size, density)
+            val world = MapFree.WORLD * density * Math.pow(2.0, zoom)
+            val x = way.map { size.width / 2 + (MapFree.eastward(it.lon) - MapFree.eastward(middle.lon)) * world }
+            val y = way.map { size.height / 2 + (MapFree.southward(it.lat) - MapFree.southward(middle.lat)) * world }
+            assertTrue("$x", x.min() >= free.left - 1 && x.max() <= size.width - free.right + 1)
+            assertTrue("$y", y.min() >= free.top - 1 && y.max() <= size.height - free.bottom + 1)
+            // As large as it fits: one direction is filled.
+            assertTrue(x.max() - x.min() > size.width - free.left - free.right - 2 || y.max() - y.min() > size.height - free.top - free.bottom - 2)
+        }
+    }
+
     @Test fun aRouteStaysAboveThePanel() {
         val size = IntSize(1080, 2400)
         val free = MapFree.of(size, 2.625f, 200, 1500)

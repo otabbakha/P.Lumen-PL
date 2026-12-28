@@ -48,7 +48,6 @@ import org.maplibre.android.MapLibre
 import org.maplibre.android.camera.CameraPosition
 import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLng
-import org.maplibre.android.geometry.LatLngBounds
 import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.MapLibreMapOptions
 import org.maplibre.android.maps.MapView
@@ -62,8 +61,14 @@ import java.io.File
 import java.util.Locale
 import kotlin.concurrent.thread
 import kotlin.math.IEEErem
+import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.asinh
+import kotlin.math.atan
 import kotlin.math.hypot
+import kotlin.math.log2
+import kotlin.math.sinh
+import kotlin.math.tan
 
 private const val MAX_PICTURES = 60
 
@@ -275,13 +280,11 @@ internal class MapState(internal val density: Float) {
 
     /** All [points] in view from above, in the part of the map that [free] leaves. */
     fun fit(points: List<MapPoint>, free: MapFree, animate: Boolean = false) {
-        if (points.size < 2) return
-        val bounds = LatLngBounds.Builder().includes(points.map { LatLng(it.lat, it.lon) }).build()
-        val found = map?.getCameraForLatLngBounds(bounds, intArrayOf(free.left, free.top, free.right, free.bottom), 0.0, 0.0) ?: return
+        if (points.size < 2 || !ready) return
+        val (middle, zoom) = free.view(points, size, density)
         deep = false
         focus = 0.5f
-        val position = CameraPosition.Builder(found).bearing(0.0).tilt(0.0).padding(0.0, 0.0, 0.0, 0.0)
-        go(if (found.zoom > CLOSE) position.zoom(CLOSE).build() else position.build(), animate)
+        go(CameraPosition.Builder().target(LatLng(middle.lat, middle.lon)).zoom(zoom.coerceAtMost(CLOSE)).bearing(0.0).tilt(0.0).padding(0.0, 0.0, 0.0, 0.0).build(), animate)
         fitted = true
     }
 
@@ -328,6 +331,20 @@ internal fun rememberMapState(): MapState {
 
 /** How much of the map stays empty on each side, in pixels. */
 internal data class MapFree(val left: Int, val top: Int, val right: Int, val bottom: Int) {
+    /**
+     * The middle of a map of [size] and its zoom, with which all [points] lie inside the free part, as large as they fit.
+     * The middle of the points is not the middle of the map: more may be covered on one side than on the other.
+     */
+    fun view(points: List<MapPoint>, size: IntSize, density: Float): Pair<MapPoint, Double> {
+        val xs = points.map { eastward(it.lon) }; val ys = points.map { southward(it.lat) }
+        val wide = maxOf(xs.max() - xs.min(), 1e-9); val high = maxOf(ys.max() - ys.min(), 1e-9)
+        // So many pixels the whole world is wide.
+        val world = minOf((size.width - left - right).coerceAtLeast(1) / wide, (size.height - top - bottom).coerceAtLeast(1) / high)
+        val x = (xs.max() + xs.min()) / 2 + (right - left) / 2.0 / world
+        val y = (ys.max() + ys.min()) / 2 + (bottom - top) / 2.0 / world
+        return MapPoint(Math.toDegrees(atan(sinh(PI * (1 - 2 * y)))), x * 360 - 180) to log2(world / (WORLD * density))
+    }
+
     companion object {
         /** Half a pin and a little air, so that no pin is cut off (dp). */
         private const val PIN = 24
@@ -335,6 +352,12 @@ internal data class MapFree(val left: Int, val top: Int, val right: Int, val bot
         private const val BUTTONS = 60
         /** So much of the height is always left for the route (dp), or half of a very low map. */
         private const val LEAST = 96
+        /** The whole world at zoom 0 (dp). */
+        internal const val WORLD = 512
+
+        /** Where a place lies on the flat map, from 0 to 1. */
+        internal fun eastward(lon: Double) = (lon + 180) / 360
+        internal fun southward(lat: Double) = 0.5 - asinh(tan(Math.toRadians(lat))) / (2 * PI)
 
         /**
          * For a map of [size] with [top] and [bottom] pixels covered by the search field and the panel. When they leave
