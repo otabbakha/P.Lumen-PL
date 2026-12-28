@@ -19,27 +19,10 @@ def tapname(*w):
         if any(x.startswith(a) for a in w): tapb(b); return True
     print('RES !! not found',w,[x for x,_ in nodes()][:40])
 
-def bottom(): time.sleep(1)
-def pick(*w): tapname(*w)
-YEAR=('Year','Jahr','Année','Ano'); ALL=('All','Gesamt','Tout','Tudo')
-def scene(name,page,l,n,s,year=False):
-    go(page,l,n,s); bottom(); k=f"{name}_{l}_{'dunkel' if n else 'hell'}"+('' if s=='1.0' else '_150')
-    shot(k+'_monat')
-    if year: pick(*YEAR); time.sleep(1); shot(k+'_jahr')
-scene('winter','winter','en',True,'1.0',True)
-def film(name,to):
-    b=[b for x,b in nodes() if x in to][-1]; x,y=(b[0]+b[2])//2,(b[1]+b[3])//2
-    p=subprocess.Popen(['adb','shell','screenrecord','--size','540x1170','--bit-rate','2500000','--time-limit','6','/sdcard/v.mp4']); time.sleep(2); sh('input','tap',str(x),str(y)); p.wait(); time.sleep(1)
-    d=subprocess.run(['adb','exec-out','cat','/sdcard/v.mp4'],capture_output=True).stdout; s=base64.b64encode(d).decode(); print('RES film',name,len(d))
-    for i in range(0,len(s),4000): print(f'FILM|{name}|{i//4000}|{s[i:i+4000]}')
-pick('Month'); time.sleep(1.5); film('monat_jahr',YEAR); film('jahr_monat',('Month',))
-scene('winter','winter','en',False,'1.0',True)
-scene('sommer','sommer','en',True,'1.0'); scene('mitte','mitte','en',True,'1.0'); scene('duenn','duenn','en',True,'1.0')
-scene('leer','leer','en',True,'1.0',True); scene('leer','leer','en',False,'1.0')
-scene('winter','winter','de',True,'1.0',True); scene('leer','leer','de',True,'1.0')
-scene('winter','winter','de',True,'1.5',True); scene('meilen','wintermi','en',True,'1.0',True); scene('winter','winter','fr',False,'1.0'); scene('winter','winter','pt',True,'1.0')
+def klima(pg,l,n,s='1.0'): go(pg,l,n,s); sh('input','swipe','540','1500','540','1250' if s=='1.0' else '1000','400'); time.sleep(2); shot(f"{pg}_{l}_{'dunkel' if n else 'hell'}"+('' if s=='1.0' else '_150'))
 for l,n in (('en',True),('en',False),('de',True)):
-    go('schalter',l,n)
-    for _ in range(2): sh('input','swipe','540','1600','540','900','400'); time.sleep(1)
-    tapname('New 3D','Neue 3D'); shot('schalter_'+l+('_dunkel' if n else '_hell'))
+    for pg in ('klima1','klima2','klima3','klima4'): klima(pg,l,n)
+    go('ohneort',l,n); time.sleep(10); shot('ohneort_'+l+('_dunkel' if n else '_hell'))
+for l in ('de','en'): klima('klima3',l,True,'1.5')
+klima('klima1','de',True,'1.5'); klima('klima4','de',True,'1.5')
 print('RES done')
