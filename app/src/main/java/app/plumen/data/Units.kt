@@ -26,7 +26,7 @@ object Units {
     var currency by mutableStateOf(Currency.EUR)
         private set
 
-    fun follow(s: AppSettings) = set(s.distanceUnit, s.currency)
+    fun follow(s: AppSettings) = set(DistanceUnit.MILES, Currency.GBP)
 
     internal fun set(d: DistanceUnit, c: Currency) {
         if (distance != d) distance = d
