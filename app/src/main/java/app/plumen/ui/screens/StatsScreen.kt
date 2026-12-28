@@ -259,7 +259,7 @@ fun StatsScreen(vm: MainViewModel, again: kotlinx.coroutines.flow.Flow<*>) {
         // Old and new trips only side by side when their energy was worked out the same way.
         val alike = remember(trips, groups, energy, settings.mergePauseMinutes) { if (energy.byLevel) Stats.merge(energy.comparable(trips), settings.mergePauseMinutes, charges) else groups }
         Card { TemperatureChart(alike, combustion, today) }
-        remember(alike, status?.powertrain, full, today) { if (app.plumen.tmpPage == "tips") app.plumen.domain.RangeTips.of(tmpDrives(now), app.plumen.domain.Powertrain.ELECTRIC, 46.0, now) else app.plumen.domain.RangeTips.of(emptyList(), app.plumen.domain.Powertrain.ELECTRIC, 46.0, now) }?.let { RangeTipsCard(it) }
+        remember(alike, status?.powertrain, full, today) { app.plumen.domain.RangeTips.of(alike, status?.powertrain, full, now) }?.let { RangeTipsCard(it) }
         BottomBarSpace()
     }
 
@@ -835,7 +835,3 @@ private fun TemperatureRow(label: String, use: Stats.TempUse?, value: Double?, m
 
 /** Share of the row that the longest bar takes; the rest is for calibrating past the value and the end mark. */
 private const val BAR_ROOM = 0.86f
-
-private fun tmpDrives(now: Long): List<app.plumen.domain.TripGroup> { var next = now - 86400L
-    fun d(n: Int, km: Double, speed: Double, temp: Double, use: Double) = List(n) { next -= 6 * 3600; app.plumen.domain.TripGroup(listOf(app.plumen.db.Trip(vehicleId = "v", startTs = next, endTs = next + (km / speed * 3600).toLong(), distanceKm = km, kwh = km * use / 100, temp = temp))) }
-    return d(14, 20.0, 50.0, 5.0, 18.6) + d(19, 20.0, 50.0, 15.0, 15.8) + d(9, 60.0, 98.0, 15.0, 20.4) + d(8, 60.0, 60.0, 15.0, 16.1) + d(12, 6.0, 50.0, 15.0, 18.0) }
