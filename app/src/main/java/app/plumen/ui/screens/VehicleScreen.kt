@@ -120,9 +120,7 @@ fun VehicleScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.
     val hold by vm.repo.limitHold.collectAsStateWithLifecycle()
     val charges by vm.charges.collectAsStateWithLifecycle()
     val busy by vm.busy.collectAsStateWithLifecycle()
-    val command = remember { if (!app.plumen.tmpPage.startsWith("klima")) null else app.plumen.remote.CommandProgress(1, app.plumen.remote.Command.CLIMATE_ON, step = app.plumen.remote.CommandStep.DONE,
-        error = if (app.plumen.tmpPage == "klima1") null else R.string.cmd_err_car,
-        report = if (app.plumen.tmpPage == "klima1") null else app.plumen.remote.CommandReport(app.plumen.remote.Command.CLIMATE_ON, System.currentTimeMillis(), app.plumen.remote.CommandProblem.CAR, emptyList())) }
+    val command by vm.command.collectAsStateWithLifecycle()
     val fault by vm.commandFault.collectAsStateWithLifecycle(null)
     val faultSeen by vm.repo.faultSeen.collectAsStateWithLifecycle()
     val refreshing by vm.refreshing.collectAsStateWithLifecycle()

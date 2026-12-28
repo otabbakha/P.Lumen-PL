@@ -1163,7 +1163,7 @@ private fun NavigationPage(vm: MainViewModel) {
             Divider()
             var houses by remember { mutableStateOf(false) }
             ToggleRow(app.plumen.tmpL("New 3D buildings", "Neue 3D-Gebäude"), app.plumen.tmpL("Houses with windows and trees. To try out, the map may move less smoothly.", "Häuser mit Fenstern und Bäumen. Zum Ausprobieren, die Karte läuft vielleicht weniger flüssig."), houses, icon = Ic.layers, inset = 0.dp) { houses = it }
-            androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 6.dp).height(150.dp).clip(RoundedCornerShape(12.dp)).background(androidx.compose.ui.graphics.Color.Magenta))
+            androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 6.dp).height(150.dp).clip(RoundedCornerShape(12.dp)).background(androidx.compose.ui.graphics.Color(0xFF5A6068)))
         }
     }
     if (mark) Sheet(stringResource(R.string.map_mark), { mark = false }) { MarkSettings(vm) }

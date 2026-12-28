@@ -141,19 +141,14 @@ fun CommandCard(c: CommandProgress, canSend: Boolean, onRetry: () -> Unit, onCli
         }
         Spacer(Modifier.height(5.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            listOf(stringResource(R.string.cmd_step_sent) to TextAlign.Start, app.plumen.tmpL("Received by car", "Beim Auto angekommen") to TextAlign.Center,
-                (if (c.cmd == Command.CLIMATE_ON) app.plumen.tmpL("Running", "Läuft") else stringResource(R.string.cmd_step_done)) to TextAlign.End).forEachIndexed { i, (name, align) ->
-                Txt(name, size = 11, color = steps[i].second, align = align, modifier = Modifier.weight(1f))
+            listOf(R.string.cmd_step_sent to TextAlign.Start, R.string.cmd_step_accepted to TextAlign.Center, R.string.cmd_step_done to TextAlign.End).forEachIndexed { i, (name, align) ->
+                Txt(stringResource(name), size = 11, color = steps[i].second, align = align, modifier = Modifier.weight(1f))
             }
         }
         if (c.running && c.slow) Txt(stringResource(R.string.cmd_slow), size = 12, color = p.yellow, modifier = Modifier.padding(top = 8.dp))
         c.error?.takeIf { settled }?.let { e ->
             Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Txt(app.plumen.tmpL("Climate didn't start.", "Die Klima ist nicht gestartet."), size = 13, color = p.red)
-                    Txt(if (app.plumen.tmpPage == "klima2") app.plumen.tmpL("A door or the boot is open.", "Eine Tür oder der Kofferraum ist offen.")
-                        else app.plumen.tmpL("Your car didn't say why. Check: battery at 50\u00a0% or more, car locked, doors and boot closed.", "Dein Auto hat keinen Grund genannt. Prüfe: Akku mindestens 50\u00a0%, Auto verriegelt, Türen und Kofferraum zu."), size = 13, color = p.text, modifier = Modifier.padding(top = 2.dp))
-                }
+                Txt(stringResource(e), size = 13, color = if (c.unconfirmed) p.active else p.red, modifier = Modifier.weight(1f))
                 if (c.report?.problem?.canRetry != false && !c.offersClimateOff) {
                     Spacer(Modifier.width(10.dp))
                     SmallButton(stringResource(R.string.try_again), Ic.refresh, enabled = canSend, onClick = onRetry)
