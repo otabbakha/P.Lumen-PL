@@ -138,10 +138,9 @@ class TripEndsTest {
         assertNull(unsure(emptyList()))
     }
 
-    @Test fun aChargeOrAnOwnPlaceMakesTheEndSure() {
-        assertNull(unsure(listOf(long), null, emptyList(), charge(10.60, long.endTs + 60, 210.0)))
-        assertEquals(2L, unsure(listOf(long), null, emptyList(), charge(10.60, long.endTs + 60, 190.0))!!.id)
-        assertEquals(2L, unsure(listOf(long), null, emptyList(), charge(10.50, long.endTs + 60, 210.0))!!.id)
+    @Test fun anOwnPlaceMakesTheEndSureAChargeDoesNot() {
+        // The place of a charge is the same reported position, and as old.
+        assertEquals(2L, unsure(listOf(long), null, emptyList(), charge(10.60, long.endTs + 60, 210.0))!!.id)
         assertNull(unsure(listOf(long), null, listOf(MyPlace("w", PlaceKind.WORK, lat = 10.601, lon = 20.0))))
     }
 
@@ -149,6 +148,10 @@ class TripEndsTest {
         val seen = parked(10.65, 210.0, long.endTs + 1800)
         assertEquals(Source.PARKED to 10.65, TripEnds.sources(listOf(long), seen).getValue(long).let { it.first to it.second.endLat!! })
         assertNull(unsure(listOf(long), seen))
+        // Just after the end it is still the position sent with it.
+        assertEquals(listOf(long), TripEnds.resolve(listOf(long), parked(10.65, 210.0, long.endTs + 119)))
+        assertEquals(2L, unsure(listOf(long), parked(10.65, 210.0, long.endTs + 119))!!.id)
+        assertEquals(10.65, TripEnds.resolve(listOf(long), parked(10.65, 210.0, long.endTs + 120)).single().endLat!!, 0.0)
         // Older, close by, or after more kilometres: the reported end stays, and stays unsure.
         listOf(parked(10.65, 210.0, long.endTs), parked(10.605, 210.0, long.endTs + 1800), parked(10.65, 215.0, long.endTs + 1800), parked(10.65, 210.0, null)).forEach {
             assertEquals(listOf(long), TripEnds.resolve(listOf(long), it))

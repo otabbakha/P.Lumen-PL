@@ -7,7 +7,8 @@ import kotlinx.serialization.Serializable
  * Whether the car can be believed when it says "plugged in" and does not charge. Some cars say it
  * now and then without a cable. The charging status is no help: "Disconnected" also comes with the
  * cable in, before charging starts. So it is learned: after [MAX_WRONG] times in a row that
- * ended without charging, "plugged in" alone no longer counts ([VehicleStatus.cable]).
+ * ended without charging, "plugged in" alone no longer counts ([VehicleStatus.cable]), until the car
+ * announced [RIGHT_AGAIN] charges in a row with it.
  *
  * Only for what the app shows and records. The charge limit goes by [VehicleStatus.plugged].
  */
@@ -19,6 +20,8 @@ data class CableTrust(
     val off: Boolean = false,
     /** Since the car says "plugged in"; null while it does not. */
     val session: Session? = null,
+    /** While [off]: so many times in a row the car said "plugged in" and then charged. */
+    val right: Int = 0,
 ) {
     @Serializable
     data class Session(
@@ -41,7 +44,7 @@ data class CableTrust(
     val doubt: Boolean get() = off && session?.charged != true
 
     /** For the problem report. */
-    fun summary(): String = "\"plugged in\" alone counts: ${if (off) "no" else "yes"} · without charging, in a row: $wrong" +
+    fun summary(): String = "\"plugged in\" alone counts: ${if (off) "no" else "yes"} · without charging, in a row: $wrong" + (if (off) " · then charged, in a row: $right" else "") +
         (session?.let { " · now: ${if (it.charged) "charged" else if (it.excused) "a reason not to charge" else if (it.late) "just driven" else "not charged"}" } ?: "")
 
     /** After the reading [new]. [excused]: there is a reason why it would not charge with the cable in. */
@@ -73,8 +76,11 @@ data class CableTrust(
             late = s.late && new.fetchedAt - s.since < LATE_FOR,
         )
         // Announced by "plugged in" and then charged: that is what the word is worth.
-        // A car that was wrong before gets one chance less.
-        return if (charged && !s.charged && s.waited && !s.late) CableTrust(if (off) MAX_WRONG - 1 else 0, session = now) else copy(session = now)
+        if (!charged || s.charged || !s.waited || s.late) return copy(session = now)
+        // A car that was wrong before has to be right several times, and then gets one chance less.
+        return if (!off) CableTrust(0, session = now)
+            else if (right + 1 < RIGHT_AGAIN) copy(session = now, right = right + 1)
+            else CableTrust(MAX_WRONG - 1, session = now)
     }
 
     private fun begin(new: VehicleStatus, said: Said, excused: Boolean) =
@@ -91,6 +97,8 @@ data class CableTrust(
         /** kv key, followed by the vehicle. A "raw:" entry: not in backups, a new phone learns it anew. */
         const val KEY = "raw:cable:"
         const val MAX_WRONG = 2
+        /** One charge says little: a car that is wrong several times a day would be believed again after each of them. */
+        const val RIGHT_AGAIN = 3
         /** So many % more can only come from charging, not from a battery that gets warmer. */
         private const val RISE = 3.0
         /** Seconds between two parts of the same report. */

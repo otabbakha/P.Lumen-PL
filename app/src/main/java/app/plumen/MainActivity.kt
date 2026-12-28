@@ -31,7 +31,6 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
-        getSharedPreferences("places", MODE_PRIVATE).edit().putString("49.3000,8.5500", "Musterstadt, Beispielallee").commit()
         handleRedirect(intent)
         handleQuick()
         handleShare(intent)
@@ -45,7 +44,7 @@ class MainActivity : AppCompatActivity() {
         if (savedInstanceState == null) vm.refresh(app.plumen.core.LogText.OPENED)
         setContent {
             val s by vm.settings.collectAsStateWithLifecycle()
-            PLumenTheme(s.theme) { if (tmpPage in listOf("months", "cycles", "temps")) app.plumen.ui.screens.TmpStats(vm, tmpPage) else PLumenRoot(vm) }
+            PLumenTheme(s.theme) { if (tmpPage.startsWith("soc")) app.plumen.ui.screens.TmpSoc(vm, tmpPage) else PLumenRoot(vm) }
         }
     }
 

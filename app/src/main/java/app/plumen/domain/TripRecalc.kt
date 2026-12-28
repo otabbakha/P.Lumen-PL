@@ -1,5 +1,6 @@
 package app.plumen.domain
 
+import app.plumen.db.Charge
 import app.plumen.db.Trip
 import java.time.YearMonth
 
@@ -26,14 +27,14 @@ object TripRecalc {
     data class Plan(val nominalKwh: Double, val usableKwh: Double, val months: List<Month>, val measured: Int, val noLevel: Int, val byLevel: Boolean = false)
 
     /** Null when there is nothing to do, or no measured size to do it with ([energy] then has no time from which it applies). */
-    fun plan(trips: List<Trip>, energy: TripEnergy, nominalKwh: Double?): Plan? {
+    fun plan(trips: List<Trip>, energy: TripEnergy, nominalKwh: Double?, charges: List<Charge>): Plan? {
         val usable = energy.capacityKwh?.takeIf { it > 0 } ?: return null
         if (nominalKwh == null || nominalKwh <= 0) return null
         val earlier = trips.filter { it.startTs < energy.since }
         val old = earlier.filter { energy.old(it) }
         // Levels typed in for several trips together: their energy is shared out again as a whole.
         val entered = earlier.filter { it.socEntry != null }.groupBy { it.vehicleId to it.socEntry }.values
-            .flatMap { ManualSoc.recalculate(it, usable) }.associateBy { it.id }
+            .flatMap { ManualSoc.recalculate(it, usable, charges) }.associateBy { it.id }
         val changes = old.mapNotNull { t ->
             val drop = if (t.startSoc != null && t.endSoc != null) t.startSoc - t.endSoc else null
             val scaled = t.socEntry == null && drop == null && t.source == "cloud"

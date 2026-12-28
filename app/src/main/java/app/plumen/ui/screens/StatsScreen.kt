@@ -284,7 +284,7 @@ private fun EstimateSheet(cycles: List<Cycle>, trips: List<app.plumen.db.Trip>, 
 
 @Composable
 private fun CyclesSheet(cycles: List<Cycle>, trips: List<app.plumen.db.Trip>, groups: List<app.plumen.domain.TripGroup>, today: LocalDate, energy: app.plumen.domain.TripEnergy, vm: MainViewModel, onDismiss: () -> Unit) {
-    var span by remember { mutableStateOf(if (app.plumen.tmpPage == "months") CycleSpan.MONTHS else CycleSpan.WEEKS) }
+    var span by remember { mutableStateOf(CycleSpan.WEEKS) }
     var open by remember { mutableStateOf<app.plumen.db.Charge?>(null) }
     Sheet(stringResource(R.string.cycles_title), onDismiss) {
         Segmented(
@@ -834,17 +834,3 @@ private fun TemperatureRow(label: String, use: Stats.TempUse?, value: Double?, m
 
 /** Share of the row that the longest bar takes; the rest is for calibrating past the value and the end mark. */
 private const val BAR_ROOM = 0.86f
-
-@Composable internal fun TmpStats(vm: MainViewModel, page: String) {
-    val trips by vm.trips.collectAsStateWithLifecycle(); val charges by vm.charges.collectAsStateWithLifecycle()
-    val status by vm.status.collectAsStateWithLifecycle(); val energy by vm.tripEnergy.collectAsStateWithLifecycle()
-    Box(Modifier.fillMaxSize().background(P.c.background))
-    if (trips.isNotEmpty() && status != null) {
-        val now = System.currentTimeMillis() / 1000
-        if (page == "temps") TempsSheet(MainViewModel.TempsUi(app.plumen.domain.TripTemps.Plan(trips.sortedByDescending { it.startTs }.take(4).mapIndexed { i, t -> t to t.copy(temp = 4.0 + i * 1.6) }, 3)), vm)
-        else {
-            val more = charges + app.plumen.db.Charge(vehicleId = "x", startTs = now - 60000, endTs = now - 47830, socStart = 50.0, socEnd = 85.0)
-            CyclesSheet(Stats.cycles(trips, more, status?.soc, Stats.fullKwh(trips, now, vm.repo.capacityKwh, false), now), trips, Stats.merge(trips, 15), LocalDate.now(), energy, vm) {}
-        }
-    }
-}

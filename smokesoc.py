@@ -17,9 +17,8 @@ def start(lang,night,scale='1.0'):
     sh('am','force-stop','app.plumen'); sh('am','start','-W','-n','app.plumen/.MainActivity'); time.sleep(7)
 def find(part,n): return [b for t,b in n if part in t]
 def tapb(b): sh('input','tap',str((b[0]+b[2])//2),str((b[1]+b[3])//2)); time.sleep(3)
-JOB={'stat':[('page','cycles','de',True,'1.0'),('page','cycles','de',False,'1.5'),('page','cycles','fr',True,'1.0'),('page','cycles','pt',False,'1.5'),('page','cycles','en',True,'1.0'),('page','months','de',True,'1.0'),('page','months','en',False,'1.0'),('page','temps','de',True,'1.0'),('page','temps','en',False,'1.0'),('page','temps','fr',True,'1.0'),('page','temps','pt',False,'1.5')],
-'trip':[('trip','','de',True,'1.0'),('trip','','de',False,'1.0'),('trip','','en',True,'1.0')],
-'adv':[('adv','','de',True,'1.0'),('loc','','de',True,'1.0'),('loc','','de',False,'1.0'),('trip','','fr',False,'1.5')]}[PART]
+JOB={'a':[('page',p,l,n,z) for p,l,n,z in (('socsheet','de',True,'1.0'),('socsheet','en',False,'1.0'),('soc','de',True,'1.0'),('soc','en',False,'1.0'),('socall','de',True,'1.0'))],
+'b':[('page',p,l,n,z) for p,l,n,z in (('soclow','de',False,'1.5'),('soclow','fr',True,'1.0'),('soclow','pt',False,'1.0'),('soc','fr',False,'1.5'),('soc','pt',True,'1.0'))]}[PART]
 W={'de':('Fahrten','Standort','Einstellungen','Erweitert','Dezember','Karte'),'en':('Trips','Location','Settings','Advanced','December','Map'),'fr':('Trajets','','','','cembre','')}
 for kind,page,lang,night,scale in JOB:
     k=f"{lang}_{'dunkel' if night else 'hell'}"+('' if scale=='1.0' else '_150')

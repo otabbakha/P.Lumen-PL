@@ -190,8 +190,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val repo = (app as PLumenApp).repository
 
     val settings: StateFlow<AppSettings> = repo.settings.state
-    val status = kotlinx.coroutines.flow.combine(repo.status, repo.settings.state.map { it.selectedVehicleId }.distinctUntilChanged().flatMapLatest { repo.db.trips().observe(it) }) { s, l -> val t = l.maxByOrNull { it.startTs }; if (t == null) s else s?.copy(latitude = 49.30, longitude = 8.55, odometerKm = t.startOdo!! + 34.2, positionAt = t.endTs) }
-        .stateIn(viewModelScope, SharingStarted.Eagerly, repo.status.value)
+    val status = repo.status
     val vehicles = repo.vehicles
     val maintenance = repo.maintenance
     val loginState = repo.loginState
@@ -201,7 +200,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val vehicleId = settings.map { it.selectedVehicleId }.distinctUntilChanged()
 
     /** The trips as they are saved. */
-    private val savedTrips: StateFlow<List<Trip>> = vehicleId.flatMapLatest { repo.db.trips().observe(it) }.map { l -> val n = l.maxByOrNull { it.startTs }; l.map { if (it.id == n?.id) it.copy(distanceKm = 34.2, kwh = 6.1, endLat = 49.30, endLon = 8.55, endOdo = it.startOdo!! + 34.2) else it } }
+    private val savedTrips: StateFlow<List<Trip>> = vehicleId.flatMapLatest { repo.db.trips().observe(it) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
     private fun parked(s: app.plumen.domain.VehicleStatus?) = s?.latitude?.let { la -> s.longitude?.let { lo -> TripEnds.Parked(la, lo, s.altitude, s.positionAt, s.odometerKm) } }
     /** The trips to show, with the places where they really ended; never to be saved. */
@@ -211,7 +210,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** The newest trip while its end is not sure; nothing of it is saved. The places of the demo are all right. */
     val unsureEnd: StateFlow<TripEnds.Unsure?> = kotlinx.coroutines.flow.combine(
         savedTrips, status.map { parked(it) }.distinctUntilChanged(), vehicleId.flatMapLatest { repo.db.charges().observe(it) }, repo.places, settings.map { it.demo }.distinctUntilChanged(),
-    ) { list, at, charges, places, demo -> TripEnds.unsure(list, at, charges, places) }
+    ) { list, at, charges, places, demo -> if (demo) null else TripEnds.unsure(list, at, charges, places) }
         .flowOn(Dispatchers.Default).distinctUntilChanged()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
     /** Set while the car is shown at that place. */
@@ -785,56 +784,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** Missing temperatures of trips: the preview; nothing is changed yet. */
-    data class TempsUi(val plan: app.plumen.domain.TripTemps.Plan, val busy: Boolean = false, val error: Int? = null)
-    private val _temps = MutableStateFlow<TempsUi?>(null)
-    val temps = _temps.asStateFlow()
-    /** What was done just now: so many were added, or taken back when negative; shown until the page is left. */
-    private val _tempsDone = MutableStateFlow<Int?>(null)
-    val tempsDone = _tempsDone.asStateFlow()
-
-    fun startTemps() {
-        if (_temps.value != null) return
-        _tempsDone.value = null
-        viewModelScope.launch { runCatching { repo.temperaturePlan() }.getOrNull()?.let { _temps.value = TempsUi(it) } }
-    }
-
-    fun closeTemps() { if (_temps.value?.busy != true) _temps.value = null }
-    fun leaveTemps() { _tempsDone.value = null }
-
-    /** A checked backup first, then all at once. */
-    fun confirmTemps() {
-        val t = _temps.value ?: return
-        if (t.busy || t.plan.changes.isEmpty()) return
-        _temps.value = t.copy(busy = true, error = null)
-        viewModelScope.launch {
-            try {
-                check(backup.writeSafe().trips.containsAll(t.plan.changes.map { it.first })) { "backup incomplete" }
-            } catch (e: kotlinx.coroutines.CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                _temps.value = t.copy(error = R.string.dup_backup_failed)
-                return@launch
-            }
-            loadBackupUi()
-            try {
-                if (withContext(Dispatchers.IO) { repo.applyTemperatures(t.plan.changes) }) {
-                    _temps.value = null; _tempsDone.value = t.plan.changes.size
-                } else _temps.value = TempsUi(repo.temperaturePlan(), error = R.string.recalc_changed)
-            } catch (e: kotlinx.coroutines.CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                _temps.value = null
-                failed(e)
-            }
-        }
-    }
-
-    fun removeTemps() = viewModelScope.launch {
-        try { _tempsDone.value = -withContext(Dispatchers.IO) { repo.removeTemperatures() } }
-        catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { failed(e) }
-    }
-
     private val _recalc = MutableStateFlow<RecalcUi?>(null)
     val recalc = _recalc.asStateFlow()
     /** How many trips were worked out again just now; shown until the page is left. */
@@ -843,7 +792,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private suspend fun recalcPlan(byLevel: Boolean) = withContext(Dispatchers.Default) {
         if (byLevel) LevelUse.plan(savedTrips.value, levelUse.value.since, repo.capacityKwh)
-        else app.plumen.domain.TripRecalc.plan(savedTrips.value, tripEnergy.value, repo.nominalKwh)
+        else app.plumen.domain.TripRecalc.plan(savedTrips.value, tripEnergy.value, repo.nominalKwh, repo.db.charges().all(repo.vehicleId))
     }
 
     val levelUse = repo.levelUse
@@ -970,6 +919,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             appendLine("Alerts: ${alerts?.get(0) ?: "–"} · offered for this car: ${alerts?.get(1) ?: "–"}")
             appendLine("Not read: alerts ${part?.get(0)?.ifEmpty { null } ?: "–"} · maintenance ${part?.get(1)?.ifEmpty { null } ?: "–"} · ignition ${s?.ignition?.ifEmpty { null } ?: "–"} · state ${s?.state() ?: "–"}")
             appendLine("Usable capacity: " + (repo.capacity.value?.let { "%.1f kWh from %d charges".format(java.util.Locale.ROOT, it.kwh, it.charges) } ?: "–"))
+            appendLine("Measured trips per 100 %: " + (app.plumen.domain.Stats.packNow(trips.value, System.currentTimeMillis() / 1000, repo.capacityKwh)?.let { "$it kWh" } ?: "–") + if (repo.fixedSize) " (not used)" else "")
             appendLine("Last error: ${repo.lastError.value ?: "–"}")
             // Services of the car's contract (which remote functions it has); no VIN, see the mask below.
             val rights = runCatching { repo.kv("raw:rights:${st.selectedVehicleId}") }.getOrNull()
