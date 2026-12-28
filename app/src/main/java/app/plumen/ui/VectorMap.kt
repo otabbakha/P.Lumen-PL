@@ -447,7 +447,7 @@ internal fun VectorMap(state: MapState, lines: List<MapLine>, pins: List<MapPin>
             val (n, cam, r) = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { Triple(prop("debug.kind"), prop("debug.cam"), prop("debug.way")) }
             kind = n; way = r
             if (cam != last && cam.isNotEmpty() && map != null) { last = cam; val v = cam.split("_").map { it.toDouble() }
-                map.moveCamera(CameraUpdateFactory.newCameraPosition(CameraPosition.Builder().target(LatLng(v[0], v[1])).zoom(v[2]).tilt(v[3]).bearing(v[4]).apply { if (v.size > 6) padding(0.0, v[6] * view.height, v[5] * view.width, 0.0) }.build())) }
+                map.moveCamera(CameraUpdateFactory.newCameraPosition(CameraPosition.Builder().target(LatLng(v[0], v[1])).zoom(v[2]).tilt(v[3]).bearing(v[4]).apply { if (v.size > 6) padding((-v[5]).coerceAtLeast(0.0) * view.width, v[6] * view.height, v[5].coerceAtLeast(0.0) * view.width, 0.0) }.build())) }
             kotlinx.coroutines.delay(700)
         }
     }
@@ -455,7 +455,7 @@ internal fun VectorMap(state: MapState, lines: List<MapLine>, pins: List<MapPin>
     val lines = if (way == "1") wayLines(TMP_WAY.chunked(2).map { MapPoint(it[1], it[0]) }, gold, ground) else lines
     LaunchedEffect(map, dark, kind) {
         state.style = null
-        map?.setStyle(Style.Builder().fromJson(mapStyle(asset(ctx, if (kind in "ab" && kind != "") "style_${kind}_${if (dark) "dark" else "light"}.json" else "map_style.json"), asset(ctx, if (kind in "ab" && kind != "") "colors_${kind}_${if (dark) "dark" else "light"}.json" else "map_colors.json"), dark))) { it.addImage("windows", tmpWindows(dark)); state.style = it }
+        map?.setStyle(Style.Builder().fromJson(mapStyle(asset(ctx, if (kind in "abn" && kind != "") "style_${kind}_${if (dark) "dark" else "light"}.json" else "map_style.json"), asset(ctx, if (kind in "abn" && kind != "") "colors_${kind}_${if (dark) "dark" else "light"}.json" else "map_colors.json"), dark))) { it.addImage("windows", tmpWindows(dark)); state.style = it }
     }
     // A style that is being replaced can not be changed any more.
     val style = state.style
@@ -480,8 +480,14 @@ internal fun VectorMap(state: MapState, lines: List<MapLine>, pins: List<MapPin>
 
 private val TMP_WAY = listOf(9.975721, 53.578535, 9.976062, 53.57828, 9.976447, 53.578077, 9.976934, 53.577812, 9.977256, 53.577541, 9.977557, 53.577284, 9.977786, 53.577059, 9.977896, 53.576906, 9.977945, 53.576628, 9.977893, 53.576421, 9.977768, 53.576103, 9.977623, 53.57573, 9.977486, 53.575382, 9.977368, 53.575012, 9.9773, 53.574502, 9.97734, 53.574281, 9.977479, 53.573891, 9.977644, 53.573549, 9.977928, 53.573096, 9.978128, 53.572721)
 
-private fun tmpWindows(dark: Boolean): android.graphics.Bitmap = android.graphics.Bitmap.createBitmap(64, 64, android.graphics.Bitmap.Config.ARGB_8888).also { b ->
-    val c = android.graphics.Canvas(b); c.drawColor(if (dark) 0xFF57524C.toInt() else 0xFFE6DFD4.toInt())
-    val q = android.graphics.Paint(); val glass = if (dark) intArrayOf(0xFF35322E.toInt(), 0xFF3B3833.toInt(), 0xFF35322E.toInt(), 0xFF6A5A3E.toInt()) else intArrayOf(0xFFB9B4AC.toInt(), 0xFFC4BEB4.toInt(), 0xFFAEABA6.toInt(), 0xFFB9B4AC.toInt())
-    for (i in 0..3) { q.color = glass[i]; val x = 8f + 32 * (i % 2); val y = 7f + 32 * (i / 2); c.drawRect(x, y, x + 16, y + 18, q) }
+private fun tmpWindows(dark: Boolean): android.graphics.Bitmap {
+    val d = android.content.res.Resources.getSystem().displayMetrics.density.let { if (it == 2.625f) it else Math.round(it).toFloat() }
+    val b = android.graphics.Bitmap.createBitmap((64 * d).toInt(), (32 * d).toInt(), android.graphics.Bitmap.Config.ARGB_8888)
+    val c = android.graphics.Canvas(b); val q = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+    val glass = if (dark) 0x5E14120F else 0x4A4A443C; val soft = if (dark) 0x4414120F else 0x344A443C; val lit = if (dark) 0x4AD9A85A else soft
+    for (row in 0..3) for (col in 0..7) {
+        q.color = when ((row * 5 + col * 3) % 11) { 0 -> lit; 3, 7 -> soft; else -> glass }
+        val x = (col * 8 + 2.3f) * d; val y = (row * 8 + 1.8f) * d; c.drawRect(x, y, x + 3.4f * d, y + 4.2f * d, q)
+    }
+    return b
 }

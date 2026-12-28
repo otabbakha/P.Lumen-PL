@@ -1286,10 +1286,10 @@ internal fun dropPin(ctx: Context, gold: Int, dot: Int): Bitmap = mapBitmap(ctx,
     c.drawPath(pth, paint)
     paint.style = Paint.Style.FILL; c.drawCircle(12f, 7.6f, 1.6f, paint)
 }
-private const val FLAG = "M5 21V4M5 4h11l-2 4 2 4H5"
+internal const val FLAG = "M5 21V4M5 4h11l-2 4 2 4H5"
 
 /** Round pin: [fill] inside, [ringColor] border, and either a line icon ([path], 24-unit) or a number in [glyph] colour. */
-private fun pin(ctx: Context, fill: Int, ringColor: Int, glyph: Int, path: String?, text: String?): Bitmap = mapBitmap(ctx, 30f, 30f) { c ->
+internal fun pin(ctx: Context, fill: Int, ringColor: Int, glyph: Int, path: String?, text: String?): Bitmap = mapBitmap(ctx, 30f, 30f) { c ->
     val d = ctx.resources.displayMetrics.density
     val r = c.width / 2f
     val paint = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -1313,7 +1313,7 @@ private fun pin(ctx: Context, fill: Int, ringColor: Int, glyph: Int, path: Strin
 }
 
 /** A filled circle with a line icon ([path], 24-unit); [radius] in dp without its edge. */
-private fun spot(ctx: Context, radius: Float, fill: Int, edge: Int, glyph: Int, path: String): Bitmap = mapBitmap(ctx, 2 * radius + 5f, 2 * radius + 5f) { c ->
+internal fun spot(ctx: Context, radius: Float, fill: Int, edge: Int, glyph: Int, path: String): Bitmap = mapBitmap(ctx, 2 * radius + 5f, 2 * radius + 5f) { c ->
     val d = ctx.resources.displayMetrics.density
     val r = c.width / 2f
     val paint = Paint(Paint.ANTI_ALIAS_FLAG)
