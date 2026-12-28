@@ -865,6 +865,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun deleteStations(code: String, name: String) {
         viewModelScope.launch {
             repo.chargerFiles.delete(code)
+            // The map searches again as well.
+            repo.putKv(app.plumen.car.SavedChargers.KEY, "")
             _savedVersion.value++
             _toast.value = Toast(R.string.data_deleted, name, good = false)
         }

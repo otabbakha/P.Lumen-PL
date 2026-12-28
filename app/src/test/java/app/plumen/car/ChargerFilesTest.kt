@@ -27,7 +27,7 @@ class ChargerFilesTest {
     private fun list(date: String, aa: Int, bb: Int) =
         """{"version":1,"countries":{"AA":{"date":"$date","stations":$aa,"bytes":1,"cells":["98,21"]},"BB":{"date":"$date","stations":$bb,"bytes":1,"cells":["98,22","98,23"]}}}""".toByteArray()
 
-    private fun files() = ChargerFiles(dir, CoroutineScope(Dispatchers.Unconfined), { time }) { name, _ ->
+    private fun files(app: Int = 1) = ChargerFiles(dir, CoroutineScope(Dispatchers.Unconfined), { time }, app) { name, _ ->
         asked += name
         if (offline) throw IOException("offline")
         source[name] ?: throw IOException("HTTP 404")
@@ -78,7 +78,7 @@ class ChargerFilesTest {
         near(f, 49.2, 10.6)
         assertTrue(f.loads.value.isEmpty())
         // A newer list, but its file is missing: the old one stays and the page can say so.
-        time += ChargerFiles.WEEK_MS * 60_000
+        time += ChargerFiles.DAY_MS * 420_000
         source["index.json"] = list("2026-02-01", 2, 2)
         val aa = source.remove("AA.tsv.gz")!!
         near(f, 49.2, 10.6)
@@ -128,11 +128,11 @@ class ChargerFilesTest {
         asked.clear()
         near(f, 49.2, 10.6)
         assertEquals(emptyList<String>(), asked)
-        // A week later half a file arrives: the old one stays.
+        // A day later half a file arrives: the old one stays.
         val whole = source["AA.tsv.gz"]!!
         source["AA.tsv.gz"] = gz("4920000\t1060000\t2\t150\t1\tNorth\tNet")
         File(dir, "index.json").setLastModified(time)
-        time += ChargerFiles.WEEK_MS
+        time += ChargerFiles.DAY_MS
         assertEquals("North", near(f, 49.2, 10.6)!!.single().name)
         assertEquals(listOf("index.json", "AA.tsv.gz"), asked)
         assertEquals("2026-01-01", f.stored().first { it.code == "AA" }.date)
@@ -187,7 +187,7 @@ class ChargerFilesTest {
     @Test fun aFileWithARegisterTakesThePlaceOfTheOther() {
         val f = start()
         near(f, 49.2, 10.6)
-        // The next day: a list from before there were registers is not kept for a week.
+        // The next day.
         File(dir, "index.json").setLastModified(time)
         source["index.json"] = withRegister()
         source["AA.near.tsv.gz"] = gz("4920000\t1060000\t1")
@@ -205,6 +205,64 @@ class ChargerFilesTest {
         assertEquals(3, asked.size)
         runBlocking { f.delete("AA") }
         assertEquals(emptyList<StoredCountry>(), f.stored())
+    }
+
+    @Test fun aRegisterThatIsWithdrawnMakesRoomForTheOldFile() {
+        source["AA.reg.tsv.gz"] = gz("4920000\t1060000\t6\t300\t1\tNorth\tNet", "4921000\t1060000\t2\t11\t2\tNew\t")
+        val f = start()
+        source["index.json"] = withRegister("2026-01-09")
+        assertEquals(2, near(f, 49.2, 10.6)!!.size)
+        File(dir, "index.json").setLastModified(time)
+        // Its stations are gone from the list, the other file is older.
+        source["index.json"] = list("2026-01-01", 2, 2)
+        time += ChargerFiles.DAY_MS
+        near(f, 49.2, 10.6)
+        assertEquals("North", near(f, 49.2, 10.6)!!.single().name)
+        assertNull(f.stored().single().file)
+    }
+
+    @Test fun afterAnUpdateOfTheAppTheFirstLookHasTheNewFiles() {
+        near(start(), 49.2, 10.6)
+        File(dir, "index.json").setLastModified(time)
+        source["index.json"] = withRegister()
+        source["AA.reg.tsv.gz"] = gz("4920000\t1060000\t6\t300\t1\tNorth\tNet", "4921000\t1060000\t2\t11\t2\tNew\t")
+        asked.clear()
+        assertEquals(1, near(files(), 49.2, 10.6)!!.size)
+        assertEquals("the same version waits for the next day", emptyList<String>(), asked)
+        // Without an answer the old ones are shown, and a minute later it is tried again.
+        offline = true
+        val f = files(app = 2)
+        assertEquals(1, near(f, 49.2, 10.6)!!.size)
+        offline = false
+        assertEquals(1, near(f, 49.2, 10.6)!!.size)
+        time += ChargerFiles.MINUTE_MS
+        asked.clear()
+        assertEquals(listOf("North", "New"), near(f, 49.2, 10.6)!!.map { it.name })
+        assertEquals(listOf("index.json", "AA.reg.tsv.gz"), asked.take(2))
+        // Only once.
+        asked.clear()
+        near(files(app = 2), 49.2, 10.6)
+        assertEquals(emptyList<String>(), asked.filter { ".near." !in it })
+    }
+
+    @Test fun aListFromAVersionThatDidNotNoteItselfIsAskedForAtOnce() {
+        near(start(), 49.2, 10.6)
+        File(dir, "index.json").setLastModified(time)
+        File(dir, "index.app").delete()
+        source["index.json"] = withRegister()
+        source["AA.reg.tsv.gz"] = gz("4920000\t1060000\t6\t300\t1\tNorth\tNet", "4921000\t1060000\t2\t11\t2\tNew\t")
+        assertEquals(2, near(files(), 49.2, 10.6)!!.size)
+    }
+
+    @Test fun aDeletedCountryComesBackWithTheNewestFile() {
+        val f = start()
+        near(f, 49.2, 10.6)
+        File(dir, "index.json").setLastModified(time)
+        source["index.json"] = withRegister()
+        source["AA.reg.tsv.gz"] = gz("4920000\t1060000\t6\t300\t1\tNorth\tNet", "4921000\t1060000\t2\t11\t2\tNew\t")
+        runBlocking { f.delete("AA") }
+        assertEquals(2, near(f, 49.2, 10.6)!!.size)
+        assertEquals("AA.reg", f.stored().single().file)
     }
 
     @Test fun withoutTheFileOfTheRegisterTheOldOneStays() {

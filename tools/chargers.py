@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Charging stations of each country from OpenStreetMap (ODbL), as one small file per country.
-For the Netherlands also from the official register.
+For the Netherlands and Germany also from the official registers.
 
 The app downloads only the file of the country the car is in, and those a planned route goes through.
 So the public Overpass servers get one question per country and week, instead of one per phone and
@@ -20,13 +20,14 @@ OUT/index.json   per country the date, the number of stations and the squares of
 OUT/NL.ndw.tsv.gz, OUT/NL.ndw.near.tsv.gz  the Netherlands out of the official register (NDW, CC0), together with
                  the stations that only OpenStreetMap knows. Files of their own: older versions of the app stay with
                  NL.tsv.gz, because they would show too few stations where there are now many.
+OUT/DE.bnetza.tsv.gz, OUT/DE.bnetza.near.tsv.gz  the same for Germany (Bundesnetzagentur, CC BY 4.0).
 A country that no server answers for, or whose answer is suspiciously small, keeps its file from the
 --old directory. What is finished is kept in the --part directory: when the servers are busy and the
 time (--minutes) runs out, the next run goes on there. A run that cannot reach the server at all
 stops at once: GitHub gives the next one another address. Countries published in the last days are not
 asked for again, so every run only asks for what is missing or old.
 """
-import collections, gzip, json, math, os, re, shutil, socket, sys, time, urllib.error, urllib.parse, urllib.request
+import collections, csv, gzip, hashlib, html, io, json, math, os, re, shutil, socket, sys, time, urllib.error, urllib.parse, urllib.request
 
 COUNTRIES = ("AD AL AT BA BE BG CH CY CZ DE DK EE ES FI FR GB GR HR HU IE IS IT LI LT LU LV MC MD ME MK MT "
              "NL NO PL PT RO RS SE SI SK SM TR UA XK").split()
@@ -41,10 +42,18 @@ STALE_DAYS = 21  # published files older than this make the run fail, so that so
 NEAR_M = 200
 KINDS = ("toilets", "food", "cafe", "shop", "seating", "playground")
 NDW = "https://opendata.ndw.nu/charging_point_locations_ocpi.json.gz"
-MORE = {"NL": "NL.ndw"}  # countries with a register, and the names of their files
+BNETZA = "https://www.bundesnetzagentur.de/DE/Fachthemen/ElektrizitaetundGas/E-Mobilitaet/DownloadundKontakt.html"
+MORE = {"NL": "NL.ndw", "DE": "DE.bnetza"}  # countries with a register, and the names of their files
 CLOSED = "afgesloten terrein"  # how some say in the name that a station is behind a gate
 SILENT_DAYS = 60  # so long without any news, an entry of the register may be a left-over
 MAX_AC_KW = 44  # more is a mistake: a Type 2 socket cannot do it
+SAME_M = 50  # chargers of one operator this close together are one station
+MOST_POINTS = 60  # the app takes a higher number for a mistake
+TRUCKS = ("milence", "daimler truck")  # charging parks for trucks only
+# Where the name of a company ends: "Allego GmbH", "Lidl Dienstleistung GmbH & Co. KG", "Shell Deutschland GmbH".
+COMPANY = re.compile(r"\s+(?:Deutschland|Germany|Dienstleistung|gGmbH|GmbH|mbH|AG|SE|KG|oHG|UG|AöR|e\.\s?V\.|eG|B\.V\.|S\.r\.l\.|Inc\.?)(?=[\s,.&]|$).*", re.S)
+# One operator with several names: the short one, which all the names in OpenStreetMap begin with.
+SHORT = {"enbw mobility+": "EnBW"}
 PART_DAYS = 3  # so long a finished country of a broken-off run counts
 
 _connect = socket.create_connection
@@ -254,6 +263,74 @@ def registered(locations):
     return now + [r for r in before if not any(taken_over(r, o) for o in near(r))]
 
 
+def decimal(v):
+    """A number as the German register writes it: "8,393367"; 0 when there is none."""
+    try:
+        return float((v or "").strip().replace(",", ".") or 0)
+    except ValueError:
+        return 0
+
+
+def brand(company):
+    """What a company is called on the road."""
+    name = COMPANY.sub("", clean(company)) or clean(company)
+    return SHORT.get(name.lower(), name)
+
+
+def registered_de(chargers):
+    """
+    The lines of the stations in the German register: fast and slow chargers of an operator each as one station when
+    they stand close together. The register only has chargers that are open to the public and that the operator has not
+    reported as gone. Slow ones "only for customers" are left out unless they are open day and night: many of them
+    stand in the yard of a company.
+    """
+    groups = collections.defaultdict(list)
+    for x in chargers:
+        places = [(x.get(k) or "").strip() for k in ("Breitengrad", "Längengrad")]
+        lat, lon = map(decimal, places)
+        # With two digits behind the comma a place can be a kilometre off.
+        if not (47.2 < lat < 55.1 and 5.8 < lon < 15.1) or any(len(p.partition(",")[2]) < 3 for p in places):
+            continue
+        plugs = kw = 0
+        whole = decimal(x.get("Nennleistung Ladeeinrichtung [kW]"))
+        for i in range(1, 7):
+            kinds = (x.get(f"Steckertypen{i}") or "").split(";")
+            for n, power in enumerate((x.get(f"Nennleistung Stecker{i}") or "").split(";")):
+                dc = "DC" in (kinds[n] if n < len(kinds) else kinds[0])
+                power = decimal(power)
+                if 1 <= power <= (1000 if dc else MAX_AC_KW):
+                    kw = max(kw, power)
+            plugs |= (1 if any("CCS" in k for k in kinds) else 0) | (2 if any("Typ 2" in k for k in kinds) else 0)
+        # What the charger delivers altogether is the most for one car.
+        if 1 <= whole <= 1000 and (kw or whole <= MAX_AC_KW or plugs & 1):
+            kw = min(kw, whole) if kw else whole
+        company, shown = clean(x.get("Betreiber") or ""), clean(x.get("Anzeigename (Karte)") or "")
+        name, second = brand(shown or company), brand(company)
+        quick = bool(plugs & 1 or kw >= 50)
+        if any(t in (company + shown).lower() for t in TRUCKS):
+            continue
+        if not quick and (x.get("Informationen zum Parkraum") or "").startswith("Nur") and x.get("Öffnungszeiten") != "247":
+            continue
+        second = "" if second.lower() in name.lower() or name.lower() in second.lower() else second
+        groups[name.lower(), quick].append((round(lat * 1e5), round(lon * 1e5), int(decimal(x.get("Anzahl Ladepunkte"))) or 1, kw, plugs, name, second))
+    found = []
+    for rows in groups.values():
+        # The strongest gives the place; those around it are added to it.
+        near, taken = nearby(rows), set()
+        order = {id(r): n for n, r in enumerate(sorted(rows, key=lambda r: (-r[3], r)))}
+        for r in sorted(rows, key=lambda r: order[id(r)]):
+            if id(r) in taken:
+                continue
+            all_ = [o for o in near(r) if id(o) not in taken and metres(r, o) <= SAME_M]
+            taken.update(map(id, all_))
+            plugs = 0
+            for o in all_:
+                plugs |= o[4]
+            found.append((r[0], r[1], str(min(sum(o[2] for o in all_), MOST_POINTS)), f"{round(r[3], 1):g}" if r[3] else "", str(plugs), r[5],
+                          clean(" ".join(sorted({o[6] for o in all_ if o[6]})))))
+    return found
+
+
 def taken_over(old, new):
     """Whether two entries look like the same station: as large, as strong when it is a fast one, and in the same spot."""
     if old[2] != new[2] or old[4] != new[4] or fast(old) != fast(new):
@@ -319,44 +396,79 @@ def together(official, osm, roads):
         if not around:
             keep.append(r)
     lines = roads([r[:2] for r, _ in ask_roads]) if ask_roads else []
-    for r, around in ask_roads:
-        if all(any(crosses(r, o, w) for w in lines) for o in around):
-            keep.append(r)
+    across = [r for r, around in ask_roads if all(any(crosses(r, o, w) for w in lines) for o in around)]
+    if ask_roads:
+        print(f"  fast ones across a motorway: {len(across)} of {len(ask_roads)}", flush=True)
+    keep += across
     return sorted(official + keep)
 
 
-def ask_places(places, what, out):
-    """Asks the server about circles of 200 m around many [places], some at a time."""
-    found = {}
+class TimeUp(Exception):
+    """The run has to end; the next one goes on."""
+
+
+def ask_places(places, sets, until, answers):
+    """
+    Asks the server about circles of 200 m around many [places], some at a time: for each of [sets] what to look for and how
+    to answer. Every answer is kept in the directory [answers], so that a run that is broken off goes on there; at the time
+    [until] no new question is asked.
+    """
+    found, asked, start = {}, 0, time.time()
+    os.makedirs(answers, exist_ok=True)
     for n in range(0, len(places), 200):
-        q = "".join(f"{w}(around:{NEAR_M},{lat / 1e5:.5f},{lon / 1e5:.5f});" for lat, lon in places[n:n + 200] for w in what)
-        for wait in (30, 60, 120, 240, 0):
-            try:
-                answer = overpass(f"[out:json][timeout:180];({q});{out}", 240)
-                break
-            except urllib.error.HTTPError as e:
-                # Too many questions in a row, or busy: a little later again.
-                if e.code not in (429, 504) or not wait:
-                    raise
-                time.sleep(wait)
+        q = "[out:json][timeout:180];" + "".join("(" + "".join(
+            f"{w}(around:{NEAR_M},{lat / 1e5:.5f},{lon / 1e5:.5f});" for lat, lon in places[n:n + 200] for w in what) + f");{out}" for what, out in sets)
+        path = f"{answers}/{hashlib.sha256(q.encode()).hexdigest()[:24]}.json.gz"
+        if os.path.exists(path) and os.path.getmtime(path) > time.time() - PART_DAYS * 86400:
+            with gzip.open(path, "rt", encoding="utf-8") as f:
+                answer = json.load(f)
+        else:
+            for wait in (30, 60, 120, 240, 0):
+                if time.time() >= until:
+                    raise TimeUp(f"{n} of {len(places)} places asked, the next run goes on")
+                try:
+                    answer = overpass(q, 240)
+                    break
+                except urllib.error.HTTPError as e:
+                    # Too many questions in a row, or busy: a little later again.
+                    if e.code not in (429, 504) or not wait:
+                        raise
+                    time.sleep(max(0, min(wait, until - time.time())))
+            with gzip.open(path + ".part", "wt", encoding="utf-8") as f:
+                json.dump(answer, f)
+            os.replace(path + ".part", path)
+            asked += 1
+            time.sleep(5)
         for e in answer:
             found[e.get("type"), e.get("id")] = e
-        time.sleep(5)
+    print(f"  {len(places)} places: {asked} questions, {time.time() - start:.0f} s", flush=True)
     return list(found.values())
 
 
-def ask_roads(places):
+def ask_roads(places, until, answers):
     """The motorways within 200 m of some places, each as points (lat, lon) in 1/100000 degree."""
-    ways = ask_places(places, ['way["highway"~"^(motorway|trunk)$"]'], "out geom qt;")
+    ways = ask_places(places, [(['way["highway"~"^(motorway|trunk)$"]'], "out geom qt;")], until, answers)
     return [[(g["lat"] * 1e5, g["lon"] * 1e5) for g in w.get("geometry", []) if g] for w in ways]
 
 
-def ask_around(places):
+def ask_around(places, until, answers):
     """What is around some places, like [ask_near]."""
     things = ('nwr["amenity"~"^(toilets|restaurant|fast_food|cafe|bench|fuel)$"]', 'nwr["shop"~"^(bakery|supermarket|convenience)$"]',
               'nwr["leisure"~"^(picnic_table|playground)$"]')
-    return (ask_places(places, things, "out tags bb qt;") +
-            ask_places(places, ['way["highway"~"^(services|rest_area)$"]["toilets"]'], "out tags geom qt;"))
+    return ask_places(places, [(things, "out tags bb qt;"), (['way["highway"~"^(services|rest_area)$"]["toilets"]'], "out tags geom qt;")], until, answers)
+
+
+def ask_register_de():
+    """The German register. The name of the file has its date in it, so the page tells where it is."""
+    def get(url, timeout):
+        with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": AGENT}), timeout=timeout) as r:
+            return r.read()
+    link = re.search(r'href="(https://data\.bundesnetzagentur\.de/[^"]*Ladesaeulenregister[^"]*\.csv[^"]*)"', get(BNETZA, 60).decode("utf-8", "replace"))
+    if not link:
+        raise RuntimeError("no list on the page of the Bundesnetzagentur")
+    text = get(html.unescape(link[1]), 600).decode("utf-8-sig")
+    # Some lines about the list come before the names of the columns.
+    return list(csv.DictReader(io.StringIO(text[text.index("Ladeeinrichtungs-ID;"):]), delimiter=";"))
 
 
 def ask_register():
@@ -375,23 +487,30 @@ def write(path, lines):
     return os.path.getsize(path)
 
 
-def fetch_more(cc, was, old, osm, part):
+def fetch_more(cc, was, old, osm, part, until):
     """The stations of the register and of the file [osm] into the directory [part]; the entry for the list."""
     name = MORE[cc]
-    rows = together(registered(ask_register()), read(osm), ask_roads)
+    answers = f"{part}/{name}.answers"
+    official = registered_de(ask_register_de()) if cc == "DE" else registered(ask_register())
+    rows = together(official, read(osm), lambda places: ask_roads(places, until, answers))
     if len(rows) < was.get("stations", 0) * 0.8:
         raise RuntimeError(f"only {len(rows)} stations, {was['stations']} before")
     size = write(f"{part}/{name}.tsv.gz", ("\t".join(map(str, r)) + "\n" for r in rows))
     entry = {"file": name, "date": day(), "stations": len(rows), "bytes": size, "cells": cells(rows)}
     print(f"{name}: {len(rows)} stations, {size // 1024} KB, {sum(map(fast, rows))} fast", flush=True)
     try:
-        lines = surroundings(ask_around(sorted({r[:2] for r in rows if fast(r)})), {r[:2] for r in rows if fast(r)})
+        places = sorted({r[:2] for r in rows if fast(r)})
+        lines = surroundings(ask_around(places, until, answers), places)
         if len(lines) < (count(f"{old}/{name}.near.tsv.gz") if old else 0) * 0.8:
             raise RuntimeError(f"only {len(lines)} stations with something near")
         write(f"{part}/{name}.near.tsv.gz", lines)
         entry["near"] = day()
         print(f"{name}: something near {len(lines)} fast stations", flush=True)
+        shutil.rmtree(answers, ignore_errors=True)
     except Exception as e:
+        # For the first time only with it: the file from OpenStreetMap that it replaces has it as well.
+        if not was.get("near"):
+            raise
         # The stations are complete without it; what was near before is still there.
         print(f"  {name}, what is near: {type(e).__name__} {e}", flush=True)
         if was.get("near"):
@@ -525,7 +644,7 @@ def main(args):
         if cc in more or min(was.get("date", ""), was.get("near", "")) > day(FRESH_DAYS):
             continue
         try:
-            more[cc] = fetch_more(cc, was, old, f"{part if cc in done else old}/{cc}.tsv.gz", part)
+            more[cc] = fetch_more(cc, was, old, f"{part if cc in done else old}/{cc}.tsv.gz", part, until)
             keep(part, done, near, more)
         except Exception as e:
             print(f"::warning::{MORE[cc]}: {type(e).__name__} {e}; " + ("the file from before stays" if was else "no file"), flush=True)
@@ -547,7 +666,7 @@ def main(args):
         if cc in rest:
             print(f"::warning::{cc}: no answer; " + ("the file from before stays" if entry else "no file"), flush=True)
     with open(f"{out}/index.json", "w") as f:
-        json.dump({"version": VERSION, "licence": "ODbL 1.0, © OpenStreetMap contributors; NL.ndw also with data from NDW (CC0 1.0)", "countries": index}, f, separators=(",", ":"), ensure_ascii=False)
+        json.dump({"version": VERSION, "licence": "ODbL 1.0, © OpenStreetMap contributors; NL.ndw also with data from NDW (CC0 1.0); DE.bnetza also with data from bundesnetzagentur.de (CC BY 4.0, changed: put together with OpenStreetMap)", "countries": index}, f, separators=(",", ":"), ensure_ascii=False)
     print(f"index.json: {os.path.getsize(out + '/index.json') // 1024} KB, {len(index)} countries, without a new answer: {' '.join(rest) or 'none'}")
     # A country that was never there would look like one without stations: then nothing is published.
     missing = set(wanted) - set(index)

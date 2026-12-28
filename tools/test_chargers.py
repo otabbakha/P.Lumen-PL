@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """Tests of the weekly run of chargers.py with a made-up server: python3 tools/test_chargers.py"""
-import gzip, json, os, shutil, tempfile, unittest, urllib.error
+import gzip, io, json, os, shutil, tempfile, unittest, urllib.error
 
 import chargers as c
 
 ALL = ["AD", "AT", "DE", "NL"]
+REAL_DE, REAL_AROUND = c.ask_register_de, c.ask_around
 
 
 class Run(unittest.TestCase):
@@ -15,7 +16,9 @@ class Run(unittest.TestCase):
         self.near, self.near_failing = [], {}
         c.ask, c.ask_near = self.ask, self.ask_near
         self.register, self.around = [spot(i) for i in range(20)], lambda places: [{"lat": 52, "lon": 5, "tags": {"amenity": "cafe"}}]
-        c.ask_register, c.ask_around, c.ask_roads = lambda: self.answer(self.register), lambda p: self.answer(self.around)(p), lambda p: []
+        c.ask_register, c.ask_around, c.ask_roads = lambda: self.answer(self.register), lambda p, *_: self.answer(self.around)(p), lambda p, *_: []
+        c.ask_register_de = lambda: self.answer(self.german)
+        self.german = [pole(lat=50 + i / 50) for i in range(20)]
         c.time.sleep = lambda s: None
 
     def ask(self, cc):
@@ -205,6 +208,54 @@ class Run(unittest.TestCase):
         self.assertEqual((c.day(), c.day(7)), (self.more()["date"], self.more()["near"]))
         self.assertTrue(os.path.exists(f"{self.dir}/new/NL.ndw.near.tsv.gz"))
 
+    def test_for_the_first_time_only_with_what_is_near(self):
+        self.around = RuntimeError("504")
+        self.assertEqual((0, True), self.go()[:2])
+        self.assertIsNone(self.more())
+        self.around = lambda places: []
+        self.assertEqual((0, True), self.go()[:2])
+        self.assertEqual(c.day(), self.more()["near"])
+
+    def test_when_the_time_is_up_the_countries_are_published_and_the_next_run_goes_on(self):
+        c.ask_around, places = REAL_AROUND, []
+        self.addCleanup(setattr, c, "overpass", c.overpass)
+        self.addCleanup(setattr, c.time, "time", c.time.time)
+        # 500 fast stations of the register, far apart: three questions.
+        self.register = []
+        self.german = [pole(lat=48 + i / 100, lon=9 + j / 2) for i in range(100) for j in range(5)]
+        late, now = 0, c.time.time
+
+        def answer(q, timeout):
+            nonlocal late
+            places.append(q.count("around:") // 4)
+            if len(places) == 2:
+                late = 151 * 60
+            return [{"type": "node", "id": len(places), "lat": 48, "lon": 9, "tags": {"amenity": "cafe"}}]
+        c.overpass, c.time.time = answer, lambda: now() + late
+        self.assertEqual((0, True), self.go()[:2])
+        self.assertEqual([200, 200], places)
+        countries = c.load(f"{self.dir}/new/index.json")
+        self.assertEqual((ALL, None), (sorted(countries), countries["DE"].get("more")))
+        # Only the rest is asked for, and nothing is left behind.
+        shutil.copytree(f"{self.dir}/new", f"{self.dir}/old")
+        self.assertEqual((0, True), self.go()[:2])
+        self.assertEqual([200, 200, 100], places)
+        self.assertEqual((500, c.day()), (c.load(f"{self.dir}/new/index.json")["DE"]["more"]["stations"], c.load(f"{self.dir}/new/index.json")["DE"]["more"]["near"]))
+        self.assertFalse(os.path.exists(f"{self.dir}/part/DE.bnetza.answers"))
+
+    def test_waiting_for_a_busy_server_ends_with_the_time(self):
+        self.addCleanup(setattr, c, "overpass", c.overpass)
+        waited, busy = [], urllib.error.HTTPError("", 429, "", {}, None)
+
+        def answer(q, timeout):
+            raise busy
+        c.overpass, c.time.sleep = answer, waited.append
+        now = 1000.0
+        self.addCleanup(setattr, c.time, "time", c.time.time)
+        c.time.time = lambda: now + sum(waited)
+        self.assertRaises(c.TimeUp, c.ask_places, [(5000000, 900000)], [(["nwr"], "out;")], now + 70, f"{self.dir}/answers")
+        self.assertEqual([30, 40], waited)
+
     def test_no_register_at_all_is_no_reason_to_wait(self):
         self.register = urllib.error.URLError("unreachable")
         self.assertEqual((0, True), self.go()[:2])
@@ -216,6 +267,57 @@ def spot(i=0, lat=52.0, lon=5.0, name="Net A", kw=150000, status="AVAILABLE", **
     return {"coordinates": {"latitude": str(lat + i / 50), "longitude": str(lon)}, "operator": {"name": name} if name else None, "publish": True,
             "evses": [{"evse_id": f"NL*AAA*E{lat}{lon}{i}{name}", "status": status, "connectors": [
                 {"standard": "IEC_62196_T2_COMBO", "power_type": "DC", "max_electric_power": kw, "max_voltage": 400, "max_amperage": 500}]}], **more}
+
+
+def pole(lat=50.0, lon=9.0, name="Net A GmbH", shown="", kw="150", plug="DC Fahrzeugkupplung Typ Combo 2 (CCS)", points=2, **more):
+    """A made-up charger of the German register."""
+    return {"Betreiber": name, "Anzeigename (Karte)": shown, "Anzahl Ladepunkte": str(points), "Nennleistung Ladeeinrichtung [kW]": kw, "Öffnungszeiten": "Keine Angabe",
+            "Breitengrad": f"{lat:.6f}".replace(".", ","), "Längengrad": f"{lon:.6f}".replace(".", ","), "Steckertypen1": plug, "Nennleistung Stecker1": kw, **more}
+
+
+AC = {"plug": "AC Typ 2 Steckdose", "kw": "22"}
+
+
+class German(unittest.TestCase):
+    def test_a_line(self):
+        self.assertEqual([(5000000, 900000, "2", "150", "1", "Net A", "")], c.registered_de([pole()]))
+        self.assertEqual([(5000000, 900000, "2", "22", "2", "Net A", "")], c.registered_de([pole(**AC)]))
+        self.assertEqual(("ALDI SÜD", ""), c.registered_de([pole(name="ALDI SÜD Immobilienverwaltungs-SE & Co. oHG", shown="ALDI SÜD")])[0][5:])
+        self.assertEqual(("Aral Pulse", "BP Europa"), c.registered_de([pole(name="BP Europa SE", shown="Aral Pulse")])[0][5:])
+
+    def test_names(self):
+        for company, name in (("EnBW mobility+ AG und Co.KG ", "EnBW"), ("Lidl Dienstleistung GmbH & Co. KG", "Lidl"), ("Shell Deutschland GmbH", "Shell"), ("IONITY GmbH", "IONITY"),
+                              ("E.ON Drive Infrastructure GmbH", "E.ON Drive Infrastructure"), ("Stadtwerke Speyer GmbH", "Stadtwerke Speyer"), ("GmbH", "GmbH"), ("Agrar Service", "Agrar Service")):
+            self.assertEqual(name, c.brand(company))
+
+    def test_power(self):
+        def kw(**more):
+            return c.registered_de([pole(**more)])[0][3]
+        self.assertEqual("150", kw(kw="300", **{"Nennleistung Ladeeinrichtung [kW]": "150"}))
+        self.assertEqual("150", kw(plug="AC Typ 2 Steckdose; DC Fahrzeugkupplung Typ Combo 2 (CCS)", kw="150", **{"Nennleistung Stecker1": "43; 150"}))
+        self.assertEqual("", kw(plug=AC["plug"], kw="22000"))
+        self.assertEqual("3.7", kw(plug=AC["plug"], kw="3,7"))
+
+    def test_chargers_side_by_side_are_one_station(self):
+        rows = [pole(points=2), pole(lat=50.0003, points=4, kw="300"), pole(lat=50.0002, name="Net B GmbH"), pole(lat=50.0002, **AC), pole(lat=50.001)]
+        self.assertEqual([("6", "300", "1", "Net A"), ("2", "150", "1", "Net A"), ("2", "150", "1", "Net B"), ("2", "22", "2", "Net A")], [r[2:6] for r in c.registered_de(rows)])
+        self.assertEqual("60", c.registered_de([pole(points=2)] * 40)[0][2])
+
+    def test_left_out(self):
+        self.assertEqual([], c.registered_de([pole(lat=40), pole(name="Milence Germany GmbH"), pole(**AC, **{"Informationen zum Parkraum": "Nur für Kunden/Besucher"}), {**pole(), "Breitengrad": "50,12"}, {**pole(), "Längengrad": ""}]))
+        self.assertEqual(2, len(c.registered_de([pole(**{"Informationen zum Parkraum": "Nur für Kunden/Besucher"}),
+                                                 {**pole(lat=51, **AC), "Informationen zum Parkraum": "Nur für Kunden/Besucher", "Öffnungszeiten": "247"}])))
+
+    def test_the_link_is_on_the_page(self):
+        base = "https://data.bundesnetzagentur.de/x/Ladesaeulenregister_BNetzA_2027-01-15.csv"
+        answers = {c.BNETZA: f'<a href="{base[:-3]}xlsx">a</a> <a href="{base}">b</a>'.encode(),
+                   base: "\ufeffHinweis;;\n;;\nLadeeinrichtungs-ID;Betreiber\n1;Net A\n".encode()}
+        real = c.urllib.request.urlopen
+        self.addCleanup(setattr, c.urllib.request, "urlopen", real)
+        c.urllib.request.urlopen = lambda r, timeout: io.BytesIO(answers[r.full_url])
+        self.assertEqual([{"Ladeeinrichtungs-ID": "1", "Betreiber": "Net A"}], REAL_DE())
+        answers[c.BNETZA] = b"moved"
+        self.assertRaises(RuntimeError, REAL_DE)
 
 
 class Register(unittest.TestCase):
