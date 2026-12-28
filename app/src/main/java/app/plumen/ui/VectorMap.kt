@@ -6,7 +6,6 @@ import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.PointF
-import android.graphics.RectF
 import androidx.annotation.VisibleForTesting
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -20,7 +19,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
@@ -31,11 +29,6 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import app.plumen.api.Http
 import app.plumen.domain.DayPlan
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -63,12 +56,7 @@ import org.maplibre.android.module.http.HttpRequestUtil
 import org.maplibre.android.offline.OfflineManager
 import org.maplibre.android.style.layers.Property
 import org.maplibre.android.style.layers.PropertyFactory
-import org.maplibre.android.style.expressions.Expression
-import org.maplibre.android.style.light.Position
 import org.maplibre.android.style.sources.GeoJsonSource
-import org.maplibre.android.style.sources.VectorSource
-import org.maplibre.geojson.Feature
-import org.maplibre.geojson.FeatureCollection
 import java.io.File
 import java.util.Locale
 import kotlin.concurrent.thread
@@ -77,13 +65,8 @@ import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.asinh
 import kotlin.math.atan
-import kotlin.math.cos
-import kotlin.math.floor
 import kotlin.math.hypot
 import kotlin.math.log2
-import kotlin.math.min
-import kotlin.math.pow
-import kotlin.math.sin
 import kotlin.math.sinh
 import kotlin.math.tan
 
@@ -210,114 +193,6 @@ internal fun mapBitmap(ctx: Context, width: Float, height: Float, draw: (Canvas)
     return b
 }
 
-/** What the app's own view of a town takes the place of. */
-private val PLAIN = listOf("building_3d") +
-    listOf("service", "minor", "tertiary", "secondary", "primary", "trunk", "motorway").flatMap { listOf("case_$it", "road_$it") }
-
-/** The app's own view of a town: houses, trees, shadows and roads as wide as they are. */
-private fun Style.own() = layers.map { it.id }.filter { it.startsWith("city_") && !(tmpKind == "c" && (it.startsWith("city_case") || it.startsWith("city_road") || it == "city_middle")) && !(tmpKind == "d" && it in listOf("city_shade_low", "city_shade_high", "city_foot")) }
-
-private fun Style.show(layers: List<String>, on: Boolean) =
-    layers.forEach { getLayer(it)?.setProperties(PropertyFactory.visibility(if (on) Property.VISIBLE else Property.NONE)) }
-
-private fun Style.shows(layer: String) = getLayer(layer)?.visibility?.value == Property.VISIBLE
-
-/** The light on the houses from the south-west, [low] degrees down from straight above. */
-private fun Style.sun(strength: Float, low: Float) = light?.run { setIntensity(strength); setPosition(Position(1.15f, 210f, low)) }
-
-/** The plain map with (or without) plain houses. */
-private fun Style.plain(raised: Boolean) { show(PLAIN, true); show(listOf("building_3d"), raised); show(own(), false) }
-
-private class Town(val walls: FeatureCollection, val windows: FeatureCollection, val trees: FeatureCollection, val shade: FeatureCollection)
-
-/**
- * Draws the app's own houses and trees for the part of the map in view, until cancelled. The map's plain houses stay
- * until the own ones are really there, and come back wherever there are none. A new view ends the work for the former
- * one. Houses in front of the [way] let it shine through.
- */
-internal var tmpFrame: (() -> Unit)? = null
-internal fun tmpProp(n: String) = Runtime.getRuntime().exec(arrayOf("getprop", n)).inputStream.bufferedReader().readText().trim()
-internal val tmpKind by lazy { tmpProp("debug.kind") }
-internal fun tmpLog(s: String) = android.util.Log.i("TmpCity", s)
-private suspend fun MapState.town(style: Style, way: List<MapPoint>) {
-    // What the houses on the map were made from: the map comes to rest once more when they are drawn.
-    var made: Pair<CameraPosition, Int>? = null
-    // While the map is pushed far, too: new parts of it come into view on the way.
-    snapshotFlow { Triple(rests, loads, ground) }.collectLatest {
-        delay(SETTLE)
-        val m = map ?: return@collectLatest
-        val camera = m.cameraPosition
-        val target = camera.target ?: return@collectLatest
-        if (camera.zoom < TOWN_ZOOM) { made = null; style.plain(raised = true); return@collectLatest }
-        val source = style.getSourceAs<VectorSource>("map") ?: return@collectLatest
-        val t0 = System.nanoTime(); fun find(vararg layers: String, only: Expression? = null) = source.querySourceFeatures(arrayOf(*layers), only)
-        val found = find("building"); val green = find("landcover", "park"); val roads = find("transportation", only = ROADS)
-        val tq = System.nanoTime()
-        if (roads.isEmpty() && found.isEmpty()) { made = null; style.plain(raised = true); return@collectLatest }
-        val now = camera to found.size + green.size + roads.size
-        if (made == now) { swap(style); return@collectLatest }
-        val shapes = CityShapes(target.latitude, target.longitude)
-        val middle = shapes.spot(target.latitude, target.longitude)
-        fun away(at: CityShapes.Spot) = hypot(at.x - middle.x, at.y - middle.y)
-        // No house beyond the farthest corner of the view, whichever way it turns.
-        val reach = STEP + 1.1 * m.projection.visibleRegion.let { v -> listOfNotNull(v.farLeft, v.farRight, v.nearLeft, v.nearRight) }.maxOf { away(shapes.spot(it.latitude, it.longitude)) }
-        // The camera stands behind the middle of the map.
-        val far = size.height / density * 1.5 * metresPerDp(target.latitude, camera.zoom)
-        val toward = Math.toRadians(camera.bearing); val slant = Math.toRadians(camera.tilt)
-        val eye = CityShapes.Spot(middle.x - sin(toward) * sin(slant) * far, middle.y - cos(toward) * sin(slant) * far)
-        val close = camera.zoom >= WINDOW_ZOOM
-        val drawn = withContext(Dispatchers.Default) {
-            val all = shapes.houses(found).filter { it.away(middle) < reach }
-            ensureActive()
-            val route = way.map { shapes.spot(it.lat, it.lon) }.zipWithNext().filter { (a, b) -> min(away(a), away(b)) < ROUTE }.flatMap { it.toList() }
-            shapes.hide(all, route, eye, far * cos(slant))
-            ensureActive()
-            val walls = shapes.walls(all, middle)
-            ensureActive()
-            val windows = if (close) shapes.windows(all, middle, eye) else NOTHING
-            ensureActive()
-            val (trees, shade) = if (close && tmpKind != "b") shapes.trees(green.filter(::hasTrees), all, roads, route, middle) else NOTHING to NOTHING
-            Town(walls, windows, trees, shade)
-        }
-        made = now; val t1 = System.nanoTime()
-        fun set(source: String, to: FeatureCollection) = style.getSourceAs<GeoJsonSource>(source)?.setGeoJson(to)
-        set("city_walls", drawn.walls); set("city_windows", drawn.windows); set("city_trees", drawn.trees); set("city_tree_shade", drawn.shade)
-        style.show(style.own(), true)
-        tmpLog("made $tmpKind ${found.size} found ${roads.size} roads, windows ${drawn.windows.features()!!.sumOf { (it.geometry() as org.maplibre.geojson.MultiPolygon).coordinates().size }}, trees ${drawn.shade.features()!!.size}, main ${(tq - t0) / 1000000} ms, work ${(t1 - tq) / 1000000} ms zoom ${camera.zoom}")
-        swap(style, drawn.walls.features().isNullOrEmpty())
-    }
-}
-
-private val ROADS = Expression.match(Expression.get("class"), Expression.literal(false),
-    *listOf("motorway", "trunk", "primary", "secondary", "tertiary", "minor", "service", "busway", "rail").map { Expression.stop(it, true) }.toTypedArray())
-
-private fun hasTrees(f: Feature) = f.getStringProperty("class").let { it == "grass" || it == "wood" || it != null && "park" in it }
-
-/** Takes the plain houses and roads away once the own houses are on the screen, or at once where there are [none]. */
-private suspend fun MapState.swap(style: Style, none: Boolean = false) {
-    val m = map ?: return
-    val all = RectF(0f, 0f, size.width.toFloat(), size.height.toFloat())
-    repeat(TRIES) {
-        if (!style.shows("city_wall") || !style.shows("building_3d")) return
-        if (!none) delay(FRAME)
-        if (none || m.queryRenderedFeatures(all, "city_wall").isNotEmpty()) { tmpLog("swapped"); style.show(PLAIN, false) }
-    }
-}
-
-private fun metresPerDp(lat: Double, zoom: Double) = 40_075_016.7 * cos(Math.toRadians(lat)) / MapFree.WORLD / 2.0.pow(zoom)
-
-private val NOTHING = FeatureCollection.fromFeatures(emptyList<Feature>())
-private const val SETTLE = 120L
-private const val FRAME = 100L
-private const val TRIES = 30
-/** So many metres the map can be pushed before the houses are worked out again. */
-private const val STEP = 400.0
-/** Houses let the route shine through so many metres around the middle of the map. */
-private const val ROUTE = 420.0
-/** From here on the tilted map shows houses, and windows. */
-private const val TOWN_ZOOM = 15.0
-private const val WINDOW_ZOOM = 16.0
-
 /** The camera of a [VectorMap] and what is known about it. */
 @Stable
 internal class MapState(internal val density: Float) {
@@ -332,10 +207,6 @@ internal class MapState(internal val density: Float) {
     var rests by mutableIntStateOf(0)
         internal set
 
-    /** Counts up each time all parts of the map in view are there. */
-    internal var loads by mutableIntStateOf(0)
-        private set
-
     /** The direction at the top of the map (0 is north) and how far it is tilted (0 is from above), in degrees. */
     var bearing by mutableDoubleStateOf(0.0)
         internal set
@@ -345,10 +216,6 @@ internal class MapState(internal val density: Float) {
     /** The camera is on its way. */
     var moving by mutableStateOf(false)
         internal set
-
-    /** The part of the map the camera looks at, in steps of a few hundred metres. */
-    internal var ground by mutableStateOf(0 to 0)
-        private set
 
     /** Turned away from north so far that it can be seen. */
     val turned by derivedStateOf { abs(bearing.IEEErem(360.0)) >= 1 }
@@ -439,9 +306,7 @@ internal class MapState(internal val density: Float) {
     fun pixel(at: MapPoint): PointF? = map?.projection?.toScreenLocation(LatLng(at.lat, at.lon))
 
     /** Follows the camera, also when the user moves it. */
-    internal fun follow(position: CameraPosition) { moving = true; bearing = position.bearing; tilt = position.tilt; position.target?.let { ground = floor(MapFree.eastward(it.longitude) * GROUND).toInt() to floor(MapFree.southward(it.latitude) * GROUND).toInt() } }
-
-    internal fun loaded() { loads++ }
+    internal fun follow(position: CameraPosition) { moving = true; bearing = position.bearing; tilt = position.tilt }
 
     /** Somebody moves the map by hand. */
     internal fun touched() { fitted = false }
@@ -455,8 +320,6 @@ internal class MapState(internal val density: Float) {
         const val NEAR = 17.3
         const val SLANT = 55.0
         const val GLIDE = 900
-        /** So many steps of [ground] around the world. */
-        const val GROUND = 65_536
     }
 }
 
@@ -513,10 +376,10 @@ internal data class MapFree(val left: Int, val top: Int, val right: Int, val bot
 /**
  * The map in the app's own colours, drawn from map data and so sharp at any size, with [lines] below
  * and [pins] above its names. [onTap]: a tap beside every pin. Not [interactive]: it does not move at all.
- * It can be turned and tilted only when it is [deep]. [houses]: with the app's own houses, trees and roads when it is tilted.
+ * It can be turned and tilted only when it is [deep].
  */
 @Composable
-internal fun VectorMap(state: MapState, lines: List<MapLine>, pins: List<MapPin>, modifier: Modifier = Modifier, interactive: Boolean = true, deep: Boolean = false, houses: Boolean = false, onLongPress: ((MapPoint) -> Unit)? = null, onTap: (() -> Unit)? = null) {
+internal fun VectorMap(state: MapState, lines: List<MapLine>, pins: List<MapPin>, modifier: Modifier = Modifier, interactive: Boolean = true, deep: Boolean = false, onLongPress: ((MapPoint) -> Unit)? = null, onTap: (() -> Unit)? = null) {
     val ctx = LocalContext.current
     val dark = P.c.dark
     val press = rememberUpdatedState(onLongPress)
@@ -529,7 +392,7 @@ internal fun VectorMap(state: MapState, lines: List<MapLine>, pins: List<MapPin>
             .logoEnabled(false).attributionEnabled(false).compassEnabled(false)
             .rotateGesturesEnabled(interactive && deep).tiltGesturesEnabled(interactive && deep).maxPitchPreference(60.0)
             .scrollGesturesEnabled(interactive).zoomGesturesEnabled(interactive).doubleTapGesturesEnabled(interactive).quickZoomGesturesEnabled(interactive)
-            .minZoomPreference(2.0).maxZoomPreference(19.0)).apply { onCreate(null); addOnDidFinishRenderingFrameListener { _, _, _ -> tmpFrame?.invoke() }; addOnDidBecomeIdleListener { state.loaded() } }
+            .minZoomPreference(2.0).maxZoomPreference(19.0)).apply { onCreate(null) }
     }
     DisposableEffect(view) {
         var gone = false
@@ -584,14 +447,8 @@ internal fun VectorMap(state: MapState, lines: List<MapLine>, pins: List<MapPin>
         style?.takeIf { it.isFullyLoaded }?.getSourceAs<GeoJsonSource>("lines")?.setGeoJson(linesJson(lines))
     }
     val raised = state.raised
-    val way = remember(lines) { lines.maxByOrNull { it.points.size }?.points.orEmpty() }
-    LaunchedEffect(style, raised, houses, way) {
-        val s = style?.takeIf { it.isFullyLoaded } ?: return@LaunchedEffect
-        val own = raised && houses
-        // A new route: the own houses stay until those for it are there.
-        if (!own || !s.shows("city_wall")) s.plain(raised)
-        s.sun(if (!own) 0.22f else if (dark) 0.34f else 0.27f, if (own) 58f else 30f)
-        if (own) state.town(s, way)
+    LaunchedEffect(style, raised) {
+        style?.takeIf { it.isFullyLoaded }?.getLayer("building_3d")?.setProperties(PropertyFactory.visibility(if (raised) Property.VISIBLE else Property.NONE))
     }
     // The pictures the style has, the longest unused one first.
     val known = remember(style) { linkedSetOf<String>() }
