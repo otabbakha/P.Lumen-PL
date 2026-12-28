@@ -481,6 +481,10 @@
     <string name="temp_too_few">zu wenige Fahrten für einen Schnitt</string>
     <string name="by_temperature_few">Noch zu wenige Fahrten. Jeder Temperaturbereich braucht mindestens %1$d Fahrten und %2$s.</string>
     <string name="by_temperature_hint">Ø %1$s nach Außentemperatur (°C), nur Fahrten ab %2$s.</string>
+    <string name="by_temperature_gap">keine Werte</string>
+    <string name="by_temperature_none_month">Für diesen Monat noch keine Werte.</string>
+    <string name="by_temperature_none_year">Für dieses Jahr noch keine Werte.</string>
+    <string name="by_temperature_none">Noch keine Werte.</string>
     <string name="all_time">Gesamt</string>
     <string name="fuel_kind">Kraftstoff</string>
     <string name="price_fixed">Festpreis</string>
