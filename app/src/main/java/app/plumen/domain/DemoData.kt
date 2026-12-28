@@ -18,10 +18,10 @@ import kotlin.random.Random
 object DemoData {
     const val VEHICLE_ID = "demo"
     private const val CAPACITY = 46.3
-    private const val HOME_LAT = 49.4875
-    private const val HOME_LON = 8.4660
-    private const val WORK_LAT = 49.4093
-    private const val WORK_LON = 8.6936
+    const val HOME_LAT = 49.4875
+    const val HOME_LON = 8.4660
+    const val WORK_LAT = 49.4093
+    const val WORK_LON = 8.6936
 
     val vehicle = StoredVehicle(VEHICLE_ID, "VR3DEMO0000000000", "e-2008", emptyList())
 

@@ -19,7 +19,12 @@ def tapname(*w):
         if any(x.startswith(a) for a in w): tapb(b); return True
     print('RES !! not found',w,[x for x,_ in nodes()][:40])
 
-def klima(pg,l,n,s='1.0'): go(pg,l,n,s); sh('input','swipe','540','1500','540','1250' if s=='1.0' else '1000','400'); time.sleep(2); shot(f"{pg}_{l}_{'dunkel' if n else 'hell'}"+('' if s=='1.0' else '_150'))
-for l,n in (('en',True),('en',False),('de',True)): klima('klima4',l,n)
-klima('klima1','en',True)
+for l,n in (('en',True),('de',True),('en',False)):
+    k=f"{l}_{'dunkel' if n else 'hell'}"
+    for pg in ('weg1','weg5','weg2','weg3','weg4'):
+        if l=='en' and not n and pg in ('weg2','weg3'): continue
+        go(pg,l,n); time.sleep(4)
+        if pg=='weg4': sh('input','swipe','540','1700','540','1100','500'); time.sleep(3)
+        shot(pg+'_'+k)
+    if n and l=='de': go('weg1',l,n,'1.5'); time.sleep(3); sh('input','swipe','540','1600','540','1000','500'); time.sleep(2); shot('weg1_de_dunkel_150')
 print('RES done')
