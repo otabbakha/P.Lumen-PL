@@ -294,7 +294,7 @@ private suspend fun MapState.town(style: Style, way: List<MapPoint>, light: Floa
             ensureActive()
             val walls = shapes.walls(all, middle)
             ensureActive()
-            val windows = if (close) shapes.windows(all, middle, eye, most = if (tmpKind in listOf("c", "n")) 3500 else 4500) else NOTHING
+            val windows = if (close) shapes.windows(all, middle, eye, most = when (tmpKind) { "d" -> 2500; "e" -> 1800; else -> 0 }) else NOTHING
             ensureActive()
             val (trees, shade) = if (close) shapes.trees(green, water, all, roads, route, middle) else NOTHING to NOTHING
             Town(walls, windows, trees, shade)
