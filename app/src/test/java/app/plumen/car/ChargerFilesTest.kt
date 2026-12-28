@@ -179,6 +179,57 @@ class ChargerFilesTest {
         assertTrue(dir.listFiles()!!.none { ".near." in it.name })
     }
 
+    /** The list with another file for AA, which also has the stations of a register. */
+    private fun withRegister(date: String = "2026-01-01") = list("2026-01-01", 2, 2).decodeToString().replace(
+        "\"AA\":{", "\"AA\":{\"near\":\"2026-01-01\",\"more\":{\"file\":\"AA.reg\",\"date\":\"$date\",\"stations\":2,\"bytes\":1,\"cells\":[\"98,21\"],\"near\":\"2026-01-01\"},",
+    ).toByteArray()
+
+    @Test fun aFileWithARegisterTakesThePlaceOfTheOther() {
+        val f = start()
+        near(f, 49.2, 10.6)
+        // The next day: a list from before there were registers is not kept for a week.
+        File(dir, "index.json").setLastModified(time)
+        source["index.json"] = withRegister()
+        source["AA.near.tsv.gz"] = gz("4920000\t1060000\t1")
+        source["AA.reg.tsv.gz"] = gz("4920000\t1060000\t6\t300\t1\tNorth\tNet", "4921000\t1060000\t2\t11\t2\tNew\t")
+        source["AA.reg.near.tsv.gz"] = gz("4920000\t1060000\t3")
+        asked.clear()
+        time += ChargerFiles.DAY_MS
+        near(f, 49.2, 10.6)
+        assertEquals(listOf("index.json", "AA.reg.tsv.gz", "AA.reg.near.tsv.gz"), asked)
+        assertEquals(listOf("North" to 6, "New" to 2), near(f, 49.2, 10.6)!!.map { it.name to it.points })
+        assertEquals(listOf(Nearby.TOILETS, Nearby.FOOD), near(f, 49.2, 10.6)!!.first().nearby())
+        assertEquals("AA", f.stored().single().code)
+        // Nothing is loaded twice, also after a new start.
+        near(files(), 49.2, 10.6)
+        assertEquals(3, asked.size)
+        runBlocking { f.delete("AA") }
+        assertEquals(emptyList<StoredCountry>(), f.stored())
+    }
+
+    @Test fun withoutTheFileOfTheRegisterTheOldOneStays() {
+        val f = start()
+        near(f, 49.2, 10.6)
+        File(dir, "index.json").setLastModified(time)
+        source["index.json"] = withRegister()
+        time += ChargerFiles.DAY_MS
+        near(f, 49.2, 10.6)
+        assertEquals("North", near(f, 49.2, 10.6)!!.single().name)
+    }
+
+    @Test fun fastStationsComeAlongWhereSlowOnesAreEverywhere() {
+        val f = start()
+        source["AA.tsv.gz"] = gz(
+            *Array(30) { "49200${10 + it}\t1060000\t2\t11\t2\tSlow $it\t" }, "4925000\t1060000\t4\t150\t1\tFast\tNet", "4929000\t1060000\t4\t150\t1\tToo far\tNet",
+        )
+        val c = Chargers(okhttp3.OkHttpClient(), f)
+        assertEquals(10, runBlocking { c.near(49.2, 10.6, radiusKm = 8, limit = 10) }.size)
+        val all = runBlocking { c.near(49.2, 10.6, radiusKm = 8, limit = 10, withFast = true) }
+        assertEquals(listOf("Slow 9", "Fast"), all.takeLast(2).map { it.name })
+        assertEquals(11, all.size)
+        assertEquals("Fast", runBlocking { c.near(49.2, 10.6, setOf("Net"), radiusKm = 8, limit = 10, withFast = true) }.first().name)
+    }
+
     @Test fun phonesWithAnOlderListGetWhatIsNearTheNextDay() {
         val f = start()
         near(f, 49.2, 10.6)
