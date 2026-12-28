@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -49,7 +50,6 @@ import app.plumen.domain.Stats
 import app.plumen.ui.Card
 import app.plumen.ui.Divider
 import app.plumen.ui.Fmt
-import app.plumen.ui.GlassColumn
 import app.plumen.ui.Ic
 import app.plumen.ui.LevelBar
 import app.plumen.ui.P
@@ -107,33 +107,28 @@ internal fun UpdateCard(r: AppRelease, progress: Float?, onInstall: () -> Unit) 
 internal fun UpdateNotes(r: AppRelease, notes: List<NoteBlock>, progress: Float?, onClose: () -> Unit, onInstall: () -> Unit) {
     val p = P.c
     Column(Modifier.fillMaxWidth().fillMaxHeight()) {
-        GlassColumn(rememberScrollState(), title = { SheetTitle(stringResource(R.string.whats_new_in, r.version), sizeAndDate(r), onClose) }, Modifier.weight(1f)) {
-            Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp).padding(bottom = 16.dp)) {
-                notes.forEachIndexed { i, b ->
-                    when (b) {
-                        is NoteBlock.Heading -> Txt(b.text, size = 16, weight = FontWeight.SemiBold, modifier = Modifier.padding(top = if (i == 0) 0.dp else 16.dp, bottom = 4.dp).semantics { heading() })
-                        is NoteBlock.Point -> NotePoint(b.text)
-                        is NoteBlock.Paragraph -> NoteText(b.text, p.muted, Modifier.padding(vertical = 6.dp))
-                        is NoteBlock.Picture -> NotePicture(b)
-                    }
+        Row(Modifier.padding(start = 18.dp, end = 6.dp, bottom = 10.dp), verticalAlignment = Alignment.Top) {
+            Column(Modifier.weight(1f)) {
+                Txt(stringResource(R.string.whats_new_in, r.version), size = 19, weight = FontWeight.SemiBold, modifier = Modifier.semantics { heading() })
+                Txt(sizeAndDate(r), size = 13, color = p.muted)
+            }
+            Box(Modifier.size(44.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onClose), contentAlignment = Alignment.Center) {
+                Icon(Ic.close, stringResource(R.string.close), tint = p.muted, modifier = Modifier.size(20.dp))
+            }
+        }
+        Divider()
+        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp).padding(top = 6.dp, bottom = 16.dp)) {
+            notes.forEach { b ->
+                when (b) {
+                    is NoteBlock.Heading -> Txt(b.text, size = 16, weight = FontWeight.SemiBold, modifier = Modifier.padding(top = 16.dp, bottom = 4.dp).semantics { heading() })
+                    is NoteBlock.Point -> NotePoint(b.text)
+                    is NoteBlock.Paragraph -> NoteText(b.text, p.muted, Modifier.padding(vertical = 6.dp))
+                    is NoteBlock.Picture -> NotePicture(b)
                 }
             }
         }
         Divider()
         Column(Modifier.padding(horizontal = 18.dp).padding(top = 10.dp, bottom = 14.dp).navigationBarsPadding()) { InstallButton(progress, onInstall) }
-    }
-}
-
-/** The title of a sheet with a cross to close it; [sub] stands below in small. */
-@Composable
-internal fun SheetTitle(title: String, sub: String, onClose: () -> Unit) = Row(Modifier.padding(start = 18.dp, end = 6.dp), verticalAlignment = Alignment.Top) {
-    val p = P.c
-    Column(Modifier.weight(1f)) {
-        Txt(title, size = 19, weight = FontWeight.SemiBold, modifier = Modifier.semantics { heading() })
-        Txt(sub, size = 13, color = p.muted)
-    }
-    Box(Modifier.size(44.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onClose), contentAlignment = Alignment.Center) {
-        Icon(Ic.close, stringResource(R.string.close), tint = p.muted, modifier = Modifier.size(20.dp))
     }
 }
 
