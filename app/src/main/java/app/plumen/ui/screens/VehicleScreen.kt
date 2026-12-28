@@ -120,9 +120,7 @@ fun VehicleScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.
     val hold by vm.repo.limitHold.collectAsStateWithLifecycle()
     val charges by vm.charges.collectAsStateWithLifecycle()
     val busy by vm.busy.collectAsStateWithLifecycle()
-    val command = remember { if (!app.plumen.tmpPage.startsWith("klima")) null else app.plumen.remote.CommandProgress(1, app.plumen.remote.Command.CLIMATE_ON, step = app.plumen.remote.CommandStep.DONE,
-        error = if (app.plumen.tmpPage == "klima1") null else if (app.plumen.tmpPage == "klima4") R.string.cmd_not_confirmed else R.string.cmd_err_car,
-        report = if (app.plumen.tmpPage == "klima1") null else app.plumen.remote.CommandReport(app.plumen.remote.Command.CLIMATE_ON, System.currentTimeMillis(), if (app.plumen.tmpPage == "klima4") app.plumen.remote.CommandProblem.UNCONFIRMED else app.plumen.remote.CommandProblem.CAR, emptyList())) }
+    val command by vm.command.collectAsStateWithLifecycle()
     val fault by vm.commandFault.collectAsStateWithLifecycle(null)
     val faultSeen by vm.repo.faultSeen.collectAsStateWithLifecycle()
     val refreshing by vm.refreshing.collectAsStateWithLifecycle()
@@ -334,18 +332,18 @@ fun VehicleScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.
         val actions = buildList<RoundButton> {
             fun button(vararg words: String, show: @Composable (RoundLook) -> Unit) = add(RoundButton(words.toList(), show))
             if (electric) {
-                val on = s?.preconditioning == true
+                val on = s?.preconditioning == true || app.plumen.tmpPage == "bt_on"
                 button(climateOn, climateOff) { RoundAction(Ic.fan, if (on) climateOn else climateOff, it, selected = on, enabled = ready && net, busy = busy == Command.CLIMATE_ON || busy == Command.CLIMATE_OFF, blocked = busy != null, anim = app.plumen.ui.ActionAnim.SPIN) {
                     vm.send(if (on) Command.CLIMATE_OFF else Command.CLIMATE_ON)
                 } }
-                val charging = s?.charging == true
+                val charging = s?.charging == true || app.plumen.tmpPage == "bt_on"
                 button(charges, charge) { RoundAction(Ic.bolt, if (charging) charges else charge, it, selected = charging, enabled = ready && net && (s?.plugged == true || charging), busy = busy == Command.CHARGE_START || busy == Command.CHARGE_STOP, blocked = busy != null, anim = app.plumen.ui.ActionAnim.BREATHE) {
                     vm.send(if (charging) Command.CHARGE_STOP else Command.CHARGE_START)
                 } }
                 button(wake) { RoundAction(Ic.remote, wake, it, enabled = ready && net, busy = busy == Command.WAKE, blocked = busy != null, anim = app.plumen.ui.ActionAnim.RISE) { vm.send(Command.WAKE) } }
             }
             if (s?.doorsLocked != null && "DOORS" !in hidden) {
-                val locked = s.doorsLocked == true
+                val locked = s.doorsLocked == true && app.plumen.tmpPage != "bt_on"
                 button(shut, open) { RoundAction(if (locked) Ic.lock else Ic.unlock, if (locked) shut else open, it, spoken = stringResource(if (locked) R.string.action_locked else R.string.action_unlocked), selected = !locked, enabled = ready && net, busy = busy == Command.LOCK || busy == Command.UNLOCK, blocked = busy != null) {
                     vm.send(if (locked) Command.UNLOCK else Command.LOCK)
                 } }
