@@ -178,4 +178,17 @@ class TripEndsTest {
         assertEquals("≈ Exampletown", DayPlan.aboutTown("Exampletown, Example Street"))
         assertEquals("≈ Exampletown", DayPlan.aboutTown("Exampletown"))
     }
+
+    @Test fun aMissingStartIsWhereTheTripBeforeEnded() {
+        val short = trip(1, 10.0, 10.03, 100.0, 5.0)
+        val next = trip(2, 10.03, 10.10, 105.0, 14.0).copy(startLat = null, startLon = null, startAlt = null)
+        fun start(before: Trip, t: Trip = next) = shown(listOf(before, t)).last().startLat
+        assertEquals(10.03, start(short)!!, 0.0)
+        assertEquals("the end stays", 10.10, shown(listOf(short, next)).last().endLat!!, 0.0)
+        assertNull("kilometres are missing", start(short, next.copy(startOdo = 107.0)))
+        assertNull("too far for this drive", start(short, next.copy(endLat = 10.50)))
+        assertNull("its end is not known", start(short.copy(endLat = null, endLon = null)))
+        assertNull("after a long way the reported end is not sure", start(trip(1, 10.0, 10.03, 85.0, 20.0)))
+        assertNull(shown(listOf(next)).single().startLat)
+    }
 }
