@@ -32,6 +32,13 @@
             <action android:name="android.intent.action.SENDTO" />
             <data android:scheme="mailto" />
         </intent>
+        <!-- Apps of the charging networks (NetworkApps.kt), for a button at a charging stop. -->
+        <package android:name="com.enbw.ev" />
+        <package android:name="com.cleevio.ionity.android.app" />
+        <package android:name="com.teslamotors.tesla" />
+        <package android:name="com.aml.evapp.aral" />
+        <package android:name="de.ewe.go.app" />
+        <package android:name="nl.fastned.my" />
     </queries>
 
     <application

@@ -60,6 +60,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.plumen.R
 import app.plumen.car.Charger
+import app.plumen.route.RoutePlanner
+import app.plumen.ui.Chip
+import app.plumen.ui.ChipFlow
 import app.plumen.ui.Divider
 import app.plumen.ui.Fmt
 import app.plumen.ui.Ic
@@ -83,7 +86,7 @@ internal fun chargerCount(n: Int) = if (n > 99) "99+" else "$n"
  */
 @Composable
 internal fun ChargerButton(
-    list: List<Charger>?, failed: Boolean, picked: Charger?, open: Boolean, maxList: Dp,
+    list: List<Charger>?, failed: Boolean, picked: Charger?, open: Boolean, maxList: Dp, fast: Boolean, onFast: (Boolean) -> Unit,
     onOpen: (Boolean) -> Unit, onRetry: () -> Unit, onPick: (Charger) -> Unit,
 ) {
     val p = P.c
@@ -92,7 +95,15 @@ internal fun ChargerButton(
         // Half outside the ring, so it is not part of what is clipped.
         over = { grown -> Bolt(Modifier.offset(3.dp, -(BUTTON - 19.dp)).size(22.dp).graphicsLayer { alpha = 1 - grown; scaleX = 1 - 0.4f * grown; scaleY = scaleX }) },
         button = { Count(list, failed) { onOpen(true) } },
-    ) { ChargerList(list, failed, picked, maxList, onRetry, onPick) }
+    ) {
+        if (!list.isNullOrEmpty() && !failed) ChipFlow(Modifier.padding(bottom = 4.dp)) {
+            Chip(stringResource(R.string.map_nearby_all), !fast) { onFast(false) }
+            Chip(stringResource(R.string.map_nearby_fast), fast) { onFast(true) }
+        }
+        val shown = remember(list, fast) { if (fast) list?.filter { (it.maxKw ?: 0.0) >= RoutePlanner.FAST_KW } else list }
+        if (shown?.isEmpty() == true && !list.isNullOrEmpty()) Txt(stringResource(R.string.map_nearby_none_fast), size = 14, color = p.muted, modifier = Modifier.padding(vertical = 12.dp))
+        else ChargerList(shown, failed, picked, maxList, onRetry, onPick)
+    }
 }
 
 /**
@@ -219,7 +230,7 @@ private fun ChargerList(list: List<Charger>?, failed: Boolean, picked: Charger?,
                     Box(Modifier.padding(vertical = 2.dp).clip(shape).background(fill).border(1.5.dp, frame, shape).padding(horizontal = 6.dp)) {
                         ListRow(
                             if (c.preferred) Ic.star else Ic.bolt, c.label(), sub = Fmt.km(c.distanceKm, 1),
-                            value = c.maxKw?.let { Fmt.n(it) + " kW" }, near = c.nearby(),
+                            value = c.maxKw?.let { Fmt.n(it) + " kW" }, near = c.nearby(), beside = true,
                         ) { onPick(c) }
                     }
                 }

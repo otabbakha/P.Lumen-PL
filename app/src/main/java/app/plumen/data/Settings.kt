@@ -140,6 +140,8 @@ data class AppSettings(
     /** Level on arrival and highest level when charging (%), as last used for a route. */
     val routeMinArrive: Int = 15,
     val routeMaxCharge: Int = 80,
+    /** The list of charging stations nearby shows only those with 100 kW or more. */
+    val chargersFast: Boolean = false,
     /** Hills, wind and temperature in the route planner: points along the route go to Open-Meteo. Asked once, before the first route. */
     val routeWeather: Boolean = false,
     val routeWeatherAsked: Boolean = false,
@@ -303,6 +305,7 @@ class Settings(context: Context) {
             setupDone = prefs.getBoolean("setup_done", prefs.getString("vehicle", "").orEmpty().isNotEmpty()),
             routeMinArrive = prefs.getInt("route_min_arrive", d.routeMinArrive),
             routeMaxCharge = prefs.getInt("route_max_charge", d.routeMaxCharge),
+            chargersFast = prefs.getBoolean("chargers_fast", d.chargersFast),
             routeWeather = prefs.getBoolean("route_weather", d.routeWeather),
             routeWeatherAsked = prefs.getBoolean("route_weather_asked", d.routeWeatherAsked),
             notesAsked = prefs.getBoolean("notes_asked", prefs.getBoolean("setup_done", prefs.getString("vehicle", "").orEmpty().isNotEmpty())),
@@ -395,6 +398,7 @@ class Settings(context: Context) {
             .putBoolean("notes_asked", s.notesAsked)
             .putInt("route_min_arrive", s.routeMinArrive)
             .putInt("route_max_charge", s.routeMaxCharge)
+            .putBoolean("chargers_fast", s.chargersFast)
             .putBoolean("route_weather", s.routeWeather)
             .putBoolean("route_weather_asked", s.routeWeatherAsked)
             .putString("drive_type", s.driveType)
