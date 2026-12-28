@@ -63,6 +63,7 @@ import org.maplibre.android.module.http.HttpRequestUtil
 import org.maplibre.android.offline.OfflineManager
 import org.maplibre.android.style.layers.Property
 import org.maplibre.android.style.layers.PropertyFactory
+import org.maplibre.android.style.light.Position
 import org.maplibre.android.style.sources.GeoJsonSource
 import org.maplibre.android.style.sources.VectorSource
 import org.maplibre.geojson.Feature
@@ -213,6 +214,9 @@ private val CITY = listOf("city_wall", "city_window", "city_roof")
 private fun Style.show(layers: List<String>, on: Boolean) =
     layers.forEach { getLayer(it)?.setProperties(PropertyFactory.visibility(if (on) Property.VISIBLE else Property.NONE)) }
 
+/** The light on the houses from the south-west, [low] degrees down from straight above. */
+private fun Style.sun(strength: Float, low: Float) = light?.run { setIntensity(strength); setPosition(Position(1.15f, 210f, low)) }
+
 /**
  * Draws the app's own houses for the part of the map in view, until cancelled. The map's plain houses stay until the
  * own ones are really there, and come back wherever there are none. A new view ends the work for the former one.
@@ -222,27 +226,34 @@ internal fun tmpProp(n: String) = Runtime.getRuntime().exec(arrayOf("getprop", n
 internal val tmpKind by lazy { tmpProp("debug.kind") }
 internal fun tmpLog(s: String) = android.util.Log.i("TmpCity", s)
 private suspend fun MapState.city(style: Style) {
+    // What the houses on the map were made from: the map comes to rest once more when they are drawn.
+    var made: Pair<CameraPosition, Int>? = null
     // While the map is pushed far, too: new parts of it come into view on the way.
-    snapshotFlow { rests to ground }.collectLatest {
+    snapshotFlow { Triple(rests, loads, ground) }.collectLatest {
         delay(SETTLE)
         val m = map ?: return@collectLatest
         val camera = m.cameraPosition
         val target = camera.target ?: return@collectLatest
         val found = if (camera.zoom < CITY_ZOOM) emptyList() else
             style.getSourceAs<VectorSource>("map")?.querySourceFeatures(arrayOf("building"), null).orEmpty()
+        if (made == camera to found.size) return@collectLatest
         val t0 = System.nanoTime(); val shapes = CityShapes(target.latitude, target.longitude)
         val middle = shapes.spot(target.latitude, target.longitude)
+        // No house beyond the farthest corner of the view, whichever way it turns.
+        val reach = 1.1 * m.projection.visibleRegion.let { v -> listOfNotNull(v.farLeft, v.farRight, v.nearLeft, v.nearRight) }
+            .maxOf { p -> shapes.spot(p.latitude, p.longitude).let { hypot(it.x - middle.x, it.y - middle.y) } } + STEP
         // The camera stands behind the middle of the map, so many metres away on the ground.
         val back = size.height / density * 1.5 * metresPerDp(target.latitude, camera.zoom) * sin(Math.toRadians(camera.tilt))
         val toward = Math.toRadians(camera.bearing)
         val eye = CityShapes.Spot(middle.x - sin(toward) * back, middle.y - cos(toward) * back)
         val drawn = withContext(Dispatchers.Default) {
-            val all = shapes.houses(found)
+            val all = shapes.houses(found).filter { it.away(middle) < reach }
             ensureActive()
             val walls = shapes.walls(all, middle, if (tmpKind == "e") 0.0 else 150.0)
             ensureActive()
             if (all.isEmpty()) null else walls to if (tmpKind == "h" || camera.zoom < WINDOW_ZOOM) NOTHING else shapes.windows(all, middle, eye, if (tmpKind == "w2") 200.0 else 300.0)
         }
+        made = camera to found.size
         if (drawn == null) {
             style.show(listOf("building_3d"), true); style.show(CITY, false)
             return@collectLatest
@@ -267,6 +278,8 @@ private val NOTHING = FeatureCollection.fromFeatures(emptyList<Feature>())
 private const val SETTLE = 120L
 private const val FRAME = 100L
 private const val TRIES = 30
+/** So many metres the map can be pushed before the houses are worked out again. */
+private const val STEP = 400.0
 /** From here on the tilted map shows houses, and windows. */
 private const val CITY_ZOOM = 15.0
 private const val WINDOW_ZOOM = 16.0
@@ -284,6 +297,10 @@ internal class MapState(internal val density: Float) {
     /** Counts up each time the map comes to rest. */
     var rests by mutableIntStateOf(0)
         internal set
+
+    /** Counts up each time all parts of the map in view are there. */
+    internal var loads by mutableIntStateOf(0)
+        private set
 
     /** The direction at the top of the map (0 is north) and how far it is tilted (0 is from above), in degrees. */
     var bearing by mutableDoubleStateOf(0.0)
@@ -390,6 +407,8 @@ internal class MapState(internal val density: Float) {
     /** Follows the camera, also when the user moves it. */
     internal fun follow(position: CameraPosition) { moving = true; bearing = position.bearing; tilt = position.tilt; position.target?.let { ground = floor(MapFree.eastward(it.longitude) * GROUND).toInt() to floor(MapFree.southward(it.latitude) * GROUND).toInt() } }
 
+    internal fun loaded() { loads++ }
+
     /** Somebody moves the map by hand. */
     internal fun touched() { fitted = false }
 
@@ -476,7 +495,7 @@ internal fun VectorMap(state: MapState, lines: List<MapLine>, pins: List<MapPin>
             .logoEnabled(false).attributionEnabled(false).compassEnabled(false)
             .rotateGesturesEnabled(interactive && deep).tiltGesturesEnabled(interactive && deep).maxPitchPreference(60.0)
             .scrollGesturesEnabled(interactive).zoomGesturesEnabled(interactive).doubleTapGesturesEnabled(interactive).quickZoomGesturesEnabled(interactive)
-            .minZoomPreference(2.0).maxZoomPreference(19.0)).apply { onCreate(null); addOnDidFinishRenderingFrameListener { _, _, _ -> tmpFrame?.invoke() } }
+            .minZoomPreference(2.0).maxZoomPreference(19.0)).apply { onCreate(null); addOnDidFinishRenderingFrameListener { _, _, _ -> tmpFrame?.invoke() }; addOnDidBecomeIdleListener { state.loaded() } }
     }
     DisposableEffect(view) {
         var gone = false
@@ -531,10 +550,11 @@ internal fun VectorMap(state: MapState, lines: List<MapLine>, pins: List<MapPin>
         style?.takeIf { it.isFullyLoaded }?.getSourceAs<GeoJsonSource>("lines")?.setGeoJson(linesJson(lines))
     }
     val raised = state.raised
-    LaunchedEffect(style, raised, houses) {
+    LaunchedEffect(style, raised, houses, dark) {
         val s = style?.takeIf { it.isFullyLoaded } ?: return@LaunchedEffect
         s.show(listOf("building_3d"), raised)
         s.show(CITY, false)
+        s.sun(if (houses) (if (dark) 0.34f else 0.27f) else 0.22f, if (houses) 58f else 30f)
         if (raised && houses) state.city(s)
     }
     // The pictures the style has, the longest unused one first.

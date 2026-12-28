@@ -2,7 +2,7 @@
   "version": 8,
   "name": "P.Lumen",
   "light": {"anchor": "map", "color": "#FFFFFF", "intensity": 0.22, "position": [1.15, 210, 30]},
-  "sources": {"map": {"type": "vector", "url": "https://tiles.openfreemap.org/planet"}, "lines": {"type": "geojson", "data": {"type": "FeatureCollection", "features": []}, "tolerance": 0.2}, "city_walls": {"type": "geojson", "data": {"type": "FeatureCollection", "features": []}, "tolerance": 0.02, "maxzoom": 17, "buffer": 32}, "city_windows": {"type": "geojson", "data": {"type": "FeatureCollection", "features": []}, "tolerance": 0.02, "maxzoom": 17, "buffer": 32}, "pins": {"type": "geojson", "data": {"type": "FeatureCollection", "features": []}}},
+  "sources": {"map": {"type": "vector", "url": "https://tiles.openfreemap.org/planet"}, "lines": {"type": "geojson", "data": {"type": "FeatureCollection", "features": []}, "tolerance": 0.2}, "city_walls": {"type": "geojson", "data": {"type": "FeatureCollection", "features": []}, "tolerance": 0.02, "maxzoom": 15, "buffer": 32}, "city_windows": {"type": "geojson", "data": {"type": "FeatureCollection", "features": []}, "tolerance": 0.02, "maxzoom": 17, "buffer": 32}, "pins": {"type": "geojson", "data": {"type": "FeatureCollection", "features": []}}},
   "glyphs": "https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf",
   "layers": [
     {"id": "background", "type": "background", "paint": {"background-color": "@land"}},

@@ -17,7 +17,7 @@ night=True
 where={'stadt':'53.572478_9.9812_266_17.3','wohnen':'53.6497_10.1660_266_17.3'}[PART]
 def out(): return [l.split('TmpCity : ')[-1] for l in subprocess.run(['adb','logcat','-d','-s','TmpCity'],capture_output=True,text=True).stdout.splitlines() if 'TmpCity : ' in l]
 sh('setprop','debug.cam',where)
-for k in ('0','h','w2','w3','0'):
+for k in ('0','w2','w3','0','w3'):
     sh('logcat','-c'); sh('setprop','debug.kind',k); sh('setprop','debug.drive','3'); start('en',night)
     t=time.time()
     while time.time()-t<150 and not any('run end' in l for l in out()): time.sleep(3)
