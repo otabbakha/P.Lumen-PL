@@ -17,7 +17,7 @@ def start(lang,night,scale='1.0'):
     sh('am','force-stop','app.plumen'); sh('am','start','-W','-n','app.plumen/.MainActivity'); time.sleep(7)
 def find(part,n): return [b for t,b in n if part in t]
 def tapb(b): sh('input','tap',str((b[0]+b[2])//2),str((b[1]+b[3])//2)); time.sleep(3)
-JOB=[('page','st_'+x,l,n,z) for x,l,n,z in {'a':[('list','en',False,'1.0'),('list100','en',True,'1.0'),('list100','en',False,'1.5'),('listnone','en',True,'1.0'),('sheet','en',True,'1.0'),('sheet','en',False,'1.0'),('sheet','en',True,'1.5'),('route','en',True,'1.0'),('route','en',False,'1.0'),('route','en',True,'1.5')],'b':[('undo','en',True,'1.0'),('undo','en',False,'1.5'),('sheet','de',True,'1.0'),('route','de',True,'1.0'),('undo','de',True,'1.0'),('list100','de',True,'1.0'),('route','fr',False,'1.0'),('sheet','pt',False,'1.0')],'c':[]}[PART]]
+JOB=[('page','st_'+x,l,n,z) for x,l,n,z in {'a':[('list','en',False,'1.0'),('list100','en',True,'1.0'),('list100','en',False,'1.5'),('listnone','en',True,'1.0'),('sheet','en',True,'1.0'),('sheet','en',False,'1.0'),('sheet','en',True,'1.5'),('route','en',True,'1.0'),('route','en',False,'1.0'),('route','en',True,'1.5')],'b':[('undo','en',True,'1.0'),('undo','en',False,'1.5'),('sheet','de',True,'1.0'),('route','de',True,'1.0'),('undo','de',True,'1.0'),('list100','de',True,'1.0'),('route','fr',False,'1.0'),('sheet','pt',False,'1.0')],'c':[],'d':[('list100','en',False,'1.5')]}[PART]]
 sh('pm','grant','app.plumen','android.permission.POST_NOTIFICATIONS')
 W={'de':('Fahrten','Standort','Einstellungen','Erweitert','Dezember','Karte'),'en':('Trips','Location','Settings','Advanced','December','Map'),'fr':('Trajets','','','','cembre','')}
 for kind,page,lang,night,scale in JOB:
@@ -73,10 +73,14 @@ if PART=='c':
     part('Adjust',2); part('EnBW',1); sh('input','keyevent','4'); time.sleep(2)
     for _ in range(3): sh('input','swipe','500','1700','500','800','300'); time.sleep(1)
     res('ready'); part('Plan route',4,last=True); part('Not now',45); res('plan'); pic('e3_route')
-    if not part('Change stop',20): 
-        sh('input','swipe','500','1500','500','1100','400'); time.sleep(2); res('plan2')
-    res('changed'); pic('e4_geaendert'); part('Undo',4); res('undone'); pic('e5_zurueck')
+    sh('input','swipe','500','1500','500','1100','400'); time.sleep(2)
+    def top(k): 
+        for _ in range(3): sh('input','swipe','500','1000','500','1700','200'); time.sleep(1)
+        n=[x for x,_ in nodes()]; print('RES total',k,n[n.index('incl. charging')+1] if 'incl. charging' in n else n[:20])
+        sh('input','swipe','500','1500','500','1100','400'); time.sleep(2)
+    res('card'); part('Change stop',15); res('changed'); pic('e4_geaendert'); top('changed'); part('Undo',4); res('undone'); top('undone'); pic('e5_zurueck')
     h=[b for x,b in nodes() if 'kW' in x and '→' in x]
     if h: tapb(h[0]); time.sleep(1); res('sheet early'); time.sleep(12); res('sheet'); pic('e6_blatt')
     h=[(x,b) for x,b in nodes() if ' min' in x and 'kW' in x and '→' not in x]
-    if h: print('RES pick',h[0][0]); tapb(h[0][1]); time.sleep(12); res('picked'); pic('e7_gewaehlt')
+    if h: print('RES pick',h[0][0]); tapb(h[0][1]); time.sleep(12); res('picked'); pic('e7_gewaehlt'); top('picked')
+    part('Close',4,last=True); res('closed card'); pic('e8_x')

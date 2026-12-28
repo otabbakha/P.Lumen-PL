@@ -100,7 +100,7 @@ class ChoicesTest {
     }
 
     @Test fun undoIsExactlyThePlanFromBefore() = runBlocking {
-        val p = plan(480.0, 11, lunch + listOf(at("C", 300.0), at("D", 290.0))).let { it.withStop(1, it.candidates.last()) }
+        val p = plan(440.0, 11, lunch + listOf(at("C", 300.0), at("D", 290.0))).let { it.withStop(1, it.candidates.last()) }
         val m = p.findMeal(emptySet(), utc)!!
         val changed = p.withStop(m.stop, m.choice.at).copy(undo = app.plumen.ui.screens.Undo(m.stop, m.key, p))
         assertEquals("Eat", names(changed).first())

@@ -563,7 +563,7 @@ fun ListRow(
         val below = large && !beside && value != null && title.length + value.length > 30 / androidx.compose.ui.platform.LocalDensity.current.fontScale
         Column(Modifier.weight(1f)) {
             // Without a value beside it, or with a large system font, a long title goes on in a second line instead of being cut.
-            val lines = if (value == null || large || beside) 2 else 1
+            val lines = if (beside) 3 else if (value == null || large) 2 else 1
             Txt(title, size = 15, maxLines = lines, color = titleColor ?: if (dimmed) p.dim else p.text)
             if (sub != null && subValue != null) @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class) androidx.compose.foundation.layout.FlowRow {
                 // The value goes on in the next line when both do not fit.
@@ -575,6 +575,7 @@ fun ListRow(
             } else if (sub != null) Txt(sub, size = 12, color = subColor, maxLines = if (large) 6 else 3)
             if (below) Txt(value!!, size = 14, color = valueColor, modifier = Modifier.padding(top = 2.dp))
         }
+        if (beside && value != null) Spacer(Modifier.width(10.dp))
         if (value != null && !below) Txt(value, size = 14, color = valueColor, maxLines = valueLines, align = if (valueLines > 1) androidx.compose.ui.text.style.TextAlign.End else null)
         if (chevron && onClick != null) {
             Spacer(Modifier.width(6.dp))
