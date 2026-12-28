@@ -31,6 +31,11 @@ class TripTempsTest {
         assertEquals(TripTemps.Plan(emptyList(), 0), TripTemps.plan(listOf(trip(1, -60, -30)), full))
     }
 
+    @Test fun onlyAnswersFromTheTimeOfTheTripsAreRead() {
+        val answers = listOf(answer(0, 1.0), answer(12, 4.0), answer(20, 5.0), answer(300, 9.0))
+        assertEquals(listOf(4.0, 5.0), TripTemps.readings(answers, listOf(trip(1, 10, 30))).map { it.temp })
+    }
+
     @Test fun whatWasAddedIsKept() {
         assertEquals(7L to mapOf(1L to -2.5, 9L to 11.0), TripTemps.decode(TripTemps.encode(7, mapOf(1L to -2.5, 9L to 11.0))))
         assertEquals(0L to emptyMap<Long, Double>(), TripTemps.decode(""))

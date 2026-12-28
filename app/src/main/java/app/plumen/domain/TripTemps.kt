@@ -16,11 +16,18 @@ object TripTemps {
     /** The [changes], each trip as it is and with its temperature, newest first; [missing]: so many have too few values. */
     data class Plan(val changes: List<Pair<Trip, Trip>>, val missing: Int)
 
-    /** The temperatures outside in the status [answers], each at the car's own time. */
-    fun readings(answers: List<RawAnswer>): List<SocPoint> = answers.filter { it.changed }.mapNotNull { a ->
-        val s = a.json?.let { runCatching { StatusParser.parse(it, a.at, app.plumen.data.KwhCorrection.OFF, null) }.getOrNull() } ?: return@mapNotNull null
+    /** An answer can be fetched so much later than the car's time in it. */
+    private const val FETCHED_SEC = 3600L
+
+    /**
+     * The temperatures outside in the status [answers] from the time of the [trips], each at the car's own time.
+     * One after another and not through [RawAnswer.json], which would keep a whole week of them in memory.
+     */
+    fun readings(answers: List<RawAnswer>, trips: List<Trip>): List<SocPoint> = answers.asSequence()
+        .filter { a -> a.changed && trips.any { a.at in it.startTs..it.endTs + FETCHED_SEC } }.mapNotNull { a ->
+        val s = a.text?.let { runCatching { StatusParser.parse(app.plumen.core.AppJson.parseToJsonElement(it), a.at, app.plumen.data.KwhCorrection.OFF, null) }.getOrNull() } ?: return@mapNotNull null
         SocPoint(s.updatedAt ?: return@mapNotNull null, 0.0, temp = s.outsideTemp ?: return@mapNotNull null)
-    }.distinctBy { it.ts }.sortedBy { it.ts }
+    }.distinctBy { it.ts }.sortedBy { it.ts }.toList()
 
     /**
      * For the [trips] without a temperature. Two readings on the way at least, see [SocLog.temperature]. On a day
@@ -29,7 +36,7 @@ object TripTemps {
     fun plan(trips: List<Trip>, answers: List<RawAnswer>): Plan {
         val first = answers.firstOrNull()?.at ?: return Plan(emptyList(), 0)
         val open = trips.filter { it.temp == null && it.startTs >= first }.sortedByDescending { it.startTs }
-        val readings = readings(answers)
+        val readings = readings(answers, open)
         val changes = open.mapNotNull { t -> SocLog.temperature(readings, t)?.let { t to t.copy(temp = it) } }
         return Plan(changes, open.size - changes.size)
     }
