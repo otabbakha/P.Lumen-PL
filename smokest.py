@@ -39,9 +39,9 @@ def plan(first,wait):
     time.sleep(wait)
 if PART=='c':
     start('en',False); plan(True,3); pic('r1_frueh'); time.sleep(40); pic('r2_ganz'); res('ganz')
-    part('3D',4); pic('r3_schraeg'); part('2D',5); pic('r4_zurueck'); res('zurueck')
+    part('3D',4); pic('r3_schraeg'); part('from above',5); pic('r4_zurueck'); res('zurueck')
     sh('input','swipe','500','600','300','400','400'); time.sleep(2); pic('r5_geschoben')
-    part('To the car',3); pic('r6_auto')
+    part('Go to my car',3); pic('r6_auto')
     tap('Close'); time.sleep(2); plan(False,2); sh('input','swipe','500','600','300','450','300'); pic('r7_frueh_geschoben'); time.sleep(40); pic('r8_bleibt'); res('bleibt')
 if PART=='d':
     sh('wm','size','1080x1920'); sh('wm','density','480'); start('en',True,'1.5'); plan(True,45); pic('s1_klein150'); res('klein')
