@@ -111,6 +111,19 @@ class ChoicesTest {
         assertNull(changed.withStop(0, p.plan.stops[0].at).undo)
     }
 
+    @Test fun dinnerIsOfferedAfterLunchWasChanged() = runBlocking {
+        // Lunch after 150 km at 12:30, dinner at about 18:00.
+        val km = listOf(300.0, 450.0, 600.0)
+        val p = plan(740.0, 11, lunch + km.map { at("S$it", it) } + at("Dinner", 598.0, food, min = 4.0))
+        val m = p.findMeal(emptySet(), utc)!!
+        assertEquals(0, m.stop)
+        val changed = p.withStop(0, m.choice.at).copy(undo = app.plumen.ui.screens.Undo(0, m.key, p))
+        val dinner = changed.findMeal(setOf(0), utc)!!
+        assertTrue(dinner.key != m.key)
+        assertEquals("Dinner", dinner.choice.at.charger.name)
+        assertTrue(dinner.stop > 0)
+    }
+
     @Test fun theRealWayIsAskedForBeforeMinutesAreShown() = runBlocking {
         val unknown = at("Eat", 146.0, food).copy(roadMin = null)
         val p = plan(300.0, 11, listOf(at("Now", 150.0), unknown))

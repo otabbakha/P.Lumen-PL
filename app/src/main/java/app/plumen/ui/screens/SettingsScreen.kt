@@ -213,7 +213,16 @@ fun SettingsScreen(vm: MainViewModel, page: SettingsPage?, active: Boolean, agai
                 BottomBarSpace()
             }
         }
-        if (current != null) {
+        if (current == SettingsPage.ANDROID_AUTO && app.plumen.tmpPage == "inv_aa") {
+            Column(Modifier.fillMaxSize().background(p.background).padding(horizontal = 8.dp)) {
+                Row(Modifier.padding(top = 18.dp, bottom = 14.dp).clickable { navigate(null) }, verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Ic.back, stringResource(R.string.back), tint = p.muted, modifier = Modifier.size(24.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Txt(stringResource(current.title), size = 22, weight = FontWeight.SemiBold, maxLines = 1)
+                }
+                TmpAutoMask(Modifier.weight(1f)) { AndroidAutoPage(vm) {} }
+            }
+        } else if (current != null) {
             val corner = (k * 4f).coerceAtMost(1f) * 28f
             Column(
                 Modifier.fillMaxSize()
@@ -1471,6 +1480,10 @@ private fun HelpPage(vm: MainViewModel, open: (SettingsPage) -> Unit) {
     Part(stringResource(R.string.adv_help)) {
         Card(padding = 8.dp) {
             ListRow(Ic.bug, stringResource(R.string.report_problem), sub = stringResource(R.string.report_problem_sub)) { report = true }
+            if (app.plumen.tmpPage.startsWith("inv_")) {
+                Divider()
+                ListRow(Ic.app, app.plumen.ui.tx("Become a tester in Google Play", "Tester bei Google Play werden"), sub = app.plumen.ui.tx("With P.Lumen in Android Auto", "Mit P.Lumen in Android Auto")) { }
+            }
             Divider()
             ListRow(Ic.refresh, stringResource(R.string.run_setup_again)) { setup = true }
         }

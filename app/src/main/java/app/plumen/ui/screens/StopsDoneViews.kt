@@ -223,9 +223,10 @@ internal class Eating(val meal: Meal?, val onChange: (Meal) -> Unit, val onSeen:
 @Composable
 private fun EatHint(i: Int, pl: Planned, eat: Eating) {
     val p = P.c
-    val undo = pl.undo
+    // Only until the stop is done; another meal later on is offered all the same.
+    val undo = pl.undo?.takeIf { it.stop == i }
     if (undo != null) {
-        if (undo.stop == i) Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             val more = pl.shownMin - undo.before.shownMin
             Txt(if (more > 0) stringResource(R.string.route_eat_changed, more) else stringResource(R.string.route_eat_changed_same), size = 13, color = p.muted, modifier = Modifier.weight(1f))
             Spacer(Modifier.width(10.dp))

@@ -13,7 +13,7 @@ object NetworkApps {
     internal fun network(c: Charger): String? = PACKAGES.keys.firstOrNull { Chargers.matches(c.operator, setOf(it)) }
 
     /** The network of [c] when its app is installed here, else null. */
-    fun installed(ctx: Context, c: Charger): String? = network(c)
+    fun installed(ctx: Context, c: Charger): String? = network(c)?.takeIf { start(ctx, it) != null }
 
     fun open(ctx: Context, network: String) { start(ctx, network)?.let { runCatching { ctx.startActivity(it) } } }
 

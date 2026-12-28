@@ -91,7 +91,7 @@ fun StatsScreen(vm: MainViewModel, again: kotlinx.coroutines.flow.Flow<*>) {
     var year by rememberSaveable { mutableIntStateOf(LocalDate.now(Stats.zone).year) }
     /** 1..12, or 0 = the whole year. */
     var month by rememberSaveable { mutableIntStateOf(LocalDate.now(Stats.zone).monthValue) }
-    var cyclesOpen by remember { mutableStateOf(false) }
+    var cyclesOpen by remember { mutableStateOf(app.plumen.tmpPage.startsWith("cyc")) }
     var estimateOpen by remember { mutableStateOf(false) }
     var chargesOpen by remember { mutableStateOf(false) }
     var moreSince by rememberSaveable { mutableStateOf(false) }
@@ -259,6 +259,10 @@ fun StatsScreen(vm: MainViewModel, again: kotlinx.coroutines.flow.Flow<*>) {
         // Old and new trips only side by side when their energy was worked out the same way.
         val alike = remember(trips, groups, energy, settings.mergePauseMinutes) { if (energy.byLevel) Stats.merge(energy.comparable(trips), settings.mergePauseMinutes, charges) else groups }
         Card { TemperatureChart(alike, combustion, today) }
+        if (app.plumen.tmpPage.startsWith("tips")) {
+            TmpTips(app.plumen.tmpPage)
+            LaunchedEffect(Unit) { kotlinx.coroutines.delay(4000); scroll.scrollTo(scroll.maxValue) }
+        }
         BottomBarSpace()
     }
 

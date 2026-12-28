@@ -117,9 +117,9 @@ fun BottomBarSpace() = Spacer(Modifier.navigationBarsPadding().height(BottomBarH
 fun PLumenRoot(vm: MainViewModel) {
     val p = P.c
     val scope = rememberCoroutineScope()
-    val pager = rememberPagerState(pageCount = { Tab.entries.size })
+    val pager = rememberPagerState(initialPage = app.plumen.ui.tmpTab(), pageCount = { Tab.entries.size })
     val tab = Tab.entries[pager.currentPage]
-    var settingsPage by rememberSaveable { mutableStateOf<SettingsPage?>(null) }
+    var settingsPage by rememberSaveable { mutableStateOf<SettingsPage?>(when (app.plumen.tmpPage) { "inv_aa" -> SettingsPage.ANDROID_AUTO; "inv_help", "inv_sheet" -> SettingsPage.ABOUT; else -> null }) }
     // A tap on the tab that is already open: its screen goes back to the top (the map to the car).
     val reselected = remember { kotlinx.coroutines.flow.MutableSharedFlow<Tab>(extraBufferCapacity = 1) }
     val snack = remember { SnackbarHostState() }
@@ -243,6 +243,8 @@ fun PLumenRoot(vm: MainViewModel) {
         ToastPopup(toast, Modifier.align(Alignment.BottomEnd), onDone = { vm.consumeToast(it) }) { t ->
             if (t.good == true) openSettings(SettingsPage.UPDATES)
         }
+        if (app.plumen.tmpPage == "inv_sheet") app.plumen.ui.screens.TmpTesterSheet {}
+        if (app.plumen.tmpPage.startsWith("news")) app.plumen.ui.screens.NewsSheet(app.plumen.ui.screens.tmpNews(ctx)) {}
         if (locked) LockCover()
         // Changed terms: shown once to people who accepted an older version.
         // In the demo nothing was accepted yet; the setup asks for it.

@@ -786,9 +786,9 @@
     <string name="route_change_stop">Stopp ändern</string>
     <string name="route_open_app">%1$s-App öffnen</string>
     <string name="route_eat">Essen beim Laden?</string>
-    <string name="route_eat_text">An einer anderen Ladestation gibt es Essen in der Nähe. %1$d min länger.</string>
+    <string name="route_eat_text">An einer anderen Ladestation gibt es Essen in der Nähe. %1$d min länger.</string>
     <string name="route_eat_text_same">An einer anderen Ladestation gibt es Essen in der Nähe. Es dauert nicht länger.</string>
-    <string name="route_eat_changed">Umgeplant: Essen in der Nähe, %1$d min länger.</string>
+    <string name="route_eat_changed">Umgeplant: Essen in der Nähe, %1$d min länger.</string>
     <string name="route_eat_changed_same">Umgeplant: Essen in der Nähe, nicht länger als vorher.</string>
     <string name="undo">Rückgängig</string>
     <string name="map_nearby_all">Alle</string>

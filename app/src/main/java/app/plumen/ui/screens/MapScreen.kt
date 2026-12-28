@@ -219,8 +219,8 @@ fun MapScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.flow
     // Where one could eat while charging; looked for once the stops are known, and only shown with the plan it belongs to.
     var meal by remember { mutableStateOf<Pair<app.plumen.route.TripPlan, Meal>?>(null) }
     val doneNow = planned?.let { doneOf(it).done }.orEmpty()
-    LaunchedEffect(planned?.plan, planned?.stations, planned?.mealsSeen, planned?.undo == null, doneNow) {
-        val route = planned?.takeIf { it.undo == null && it.stations == Stations.LOADED } ?: return@LaunchedEffect
+    LaunchedEffect(planned?.plan, planned?.stations, planned?.mealsSeen, doneNow) {
+        val route = planned?.takeIf { it.stations == Stations.LOADED } ?: return@LaunchedEffect
         val zone = java.time.ZoneId.systemDefault()
         val (known, found) = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { route.known(Routing::detours, { findMeal(doneNow, zone) }) { m -> listOfNotNull(m?.choice) } }
         planned = planned?.let { if (it.plan === route.plan) it.copy(candidates = known.candidates) else it }
@@ -460,7 +460,7 @@ fun MapScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.flow
                         onChange = { m -> change(pl, m.stop, m.choice.at, Undo(m.stop, m.key, pl)) },
                         onSeen = { m -> planned = planned?.takeIf { it.run === pl.run }?.let { it.copy(mealsSeen = it.mealsSeen + m.key) } ?: planned },
                         // Exactly the plan from before, and no second question.
-                        onUndo = { u -> changing?.cancel(); planned = u.before.copy(mealsSeen = u.before.mealsSeen + u.key) },
+                        onUndo = { u -> changing?.cancel(); planned = u.before.copy(mealsSeen = pl.mealsSeen + u.key) },
                     )
                     ResultPanel(pl, electric, settings.fahrenheit, navName, Modifier.heightIn(max = maxPanel), onStop = { stopOpen = it }, done = doneOf(pl), arrive = arriveOf(pl), play = active && !navStops && stopOpen == null, onGone = { seen(pl, it) }, onRetry = { planned = pl.copy(stations = Stations.LOADING) }, eat = eating) {
                         when {
@@ -1325,12 +1325,12 @@ private fun openNav(ctx: Context, lat: Double, lon: Double, name: String, pkg: S
 
 @Composable internal fun TmpStops(page: String) {
     val food = 1 shl app.plumen.car.Nearby.FOOD.ordinal; val wc = 1 shl app.plumen.car.Nearby.TOILETS.ordinal; val cafe = 1 shl app.plumen.car.Nearby.CAFE.ordinal
-    fun ch(name: String, km: Double, kw: Double, near: Int = 0, dist: Double = 0.0, min: Double = 0.4) = Candidate(app.plumen.car.Charger(name, 50.0 + km / 1000, 10.0, dist, 8, kw, true, false, name, preferred = name == "EnBW", near = near), km, 0.4, min)
-    val all = listOf(ch("EnBW", 135.0, 300.0, wc or cafe), ch("EnBW", 285.0, 300.0, 0), ch("Ladepark Beispielstadt", 270.0, 300.0, food or wc, min = 1.0), ch("EnBW", 262.0, 150.0, food or cafe or wc, min = 5.0), ch("Autohof Musterdorf an der langen Bundesstrasse", 255.0, 150.0, food, min = 6.0), ch("EnBW", 420.0, 400.0, wc))
+    fun ch(name: String, km: Double, kw: Double, near: Int = 0, dist: Double = 0.0, min: Double = 0.4) = Candidate(app.plumen.car.Charger(name, 50.0 + km / 1000, 10.0, dist, 8, kw, true, false, name, preferred = name.startsWith("Ladepark Nord"), near = near), km, 0.4, min)
+    val all = listOf(ch("Ladepark Nord", 135.0, 300.0, wc or cafe), ch("Ladepark Nord", 285.0, 300.0, 0), ch("Rasthof Mitte", 270.0, 300.0, food or wc, min = 1.0), ch("Ladepark Nord", 262.0, 150.0, food or cafe or wc, min = 5.0), ch("Autohof Süd", 255.0, 150.0, food, min = 6.0), ch("Ladepark Nord", 420.0, 400.0, wc))
     val road = app.plumen.route.Road(listOf(app.plumen.route.RoutePoint(50.0, 10.0, 0.0), app.plumen.route.RoutePoint(50.52, 10.0, 520.0)), 520.0, 289.0)
-    val input = PlanInput(85.0, 15, 80, 46.0, 18.5, 0.51, setOf("EnBW"), homePrice = 0.30, otherPrice = 0.79)
+    val input = PlanInput(85.0, 15, 80, 46.0, 18.5, 0.51, setOf("Ladepark Nord"), homePrice = 0.30, otherPrice = 0.79)
     val zone = java.time.ZoneId.systemDefault()
-    var pl by remember { mutableStateOf(Planned.start(road, input, Found("Musterstadt", "", 50.52, 10.0), true).copy(at = java.time.LocalDate.now().atTime(9, 45).atZone(zone).toEpochSecond()).withStations(all).withStop(1, all[1])) }
+    var pl by remember { mutableStateOf(Planned.start(road, input, Found("München", "", 50.52, 10.0), true).copy(at = java.time.LocalDate.now().atTime(9, 45).atZone(zone).toEpochSecond()).withStations(all).withStop(1, all[1])) }
     var meal by remember { mutableStateOf<Meal?>(null) }
     var fast by remember { mutableStateOf(page != "list") }
     LaunchedEffect(Unit) {
@@ -1340,7 +1340,7 @@ private fun openNav(ctx: Context, lat: Double, lon: Double, name: String, pkg: S
     }
     Box(Modifier.fillMaxSize().background(Color(app.plumen.ui.mapGround(P.c.dark))).padding(top = 40.dp, bottom = 30.dp, start = 12.dp, end = 12.dp), contentAlignment = Alignment.BottomEnd) {
         if (page.startsWith("list")) {
-            val near = listOf(ch("Stadtwerke Musterstadt", 0.0, 22.0, 0, 0.4), ch("EnBW", 0.0, 50.0, cafe, 0.9), ch("Ladepark Beispielstadt", 0.0, 300.0, food or wc, 1.8), ch("Parkhaus Mitte", 0.0, 11.0, 0, 2.1), ch("EnBW", 0.0, 300.0, food, 2.6), ch("Autohof Musterdorf an der langen Bundesstrasse", 0.0, 150.0, food or wc or cafe, 6.3)).map { it.charger }
+            val near = listOf(ch("Stadtwerke Musterstadt", 0.0, 22.0, 0, 0.4), ch("Ladepark Nord", 0.0, 50.0, cafe, 0.9), ch("Rasthof Mitte", 0.0, 300.0, food or wc, 1.8), ch("Parkhaus Mitte", 0.0, 11.0, 0, 2.1), ch("Ladepark Nord", 0.0, 300.0, food, 2.6), ch("Autohof Süd", 0.0, 150.0, food or wc or cafe, 6.3)).map { it.charger }
             ChargerButton(if (page == "listnone") near.filter { (it.maxKw ?: 0.0) < 100 } else near, false, null, true, 460.dp, fast, { fast = it }, {}, {}) {}
         } else ResultPanel(pl, true, false, "Musternavi", Modifier.fillMaxWidth(), {}, {}, play = false, eat = Eating(meal, onChange = { m -> pl = pl.withStop(m.stop, m.choice.at).copy(undo = Undo(m.stop, m.key, pl)) }, onSeen = { meal = null }, onUndo = { pl = it.before; meal = null })) {}
     }

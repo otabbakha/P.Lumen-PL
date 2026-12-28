@@ -787,9 +787,9 @@
     <string name="route_change_stop">Change stop</string>
     <string name="route_open_app">Open the %1$s app</string>
     <string name="route_eat">Eat while charging?</string>
-    <string name="route_eat_text">Another station has food nearby. %1$d min longer.</string>
+    <string name="route_eat_text">Another station has food nearby. %1$d min longer.</string>
     <string name="route_eat_text_same">Another station has food nearby. It takes no longer.</string>
-    <string name="route_eat_changed">Changed: food nearby, %1$d min longer.</string>
+    <string name="route_eat_changed">Changed: food nearby, %1$d min longer.</string>
     <string name="route_eat_changed_same">Changed: food nearby, no longer than before.</string>
     <string name="undo">Undo</string>
     <string name="map_nearby_all">All</string>

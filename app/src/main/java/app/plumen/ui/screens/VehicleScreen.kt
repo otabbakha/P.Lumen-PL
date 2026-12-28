@@ -359,6 +359,7 @@ fun VehicleScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.
         ask?.takeIf { it.onPage && settings.askPrice }?.let { a ->
             PriceAskCard(a, onClose = { vm.closePriceAsk(a) }, onOther = { vm.requestOpen(app.plumen.sync.Live.PRICE_TAB + a.startTs) }) { vm.answerPrice(a, it) }
         }
+        if (app.plumen.tmpPage == "inv_card") TmpInviteCard()
         if (remote.block != RemoteBlock.NONE && login == LoginState.OK) {
             Spacer(Modifier.height(8.dp))
             Txt(

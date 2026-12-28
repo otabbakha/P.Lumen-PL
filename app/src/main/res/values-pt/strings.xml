@@ -786,9 +786,9 @@
     <string name="route_change_stop">Mudar paragem</string>
     <string name="route_open_app">Abrir a app %1$s</string>
     <string name="route_eat">Comer enquanto carregas?</string>
-    <string name="route_eat_text">Noutro posto há comida por perto. Mais %1$d min.</string>
+    <string name="route_eat_text">Noutro posto há comida por perto. Mais %1$d min.</string>
     <string name="route_eat_text_same">Noutro posto há comida por perto. Não demora mais.</string>
-    <string name="route_eat_changed">Alterado: comida por perto, mais %1$d min.</string>
+    <string name="route_eat_changed">Alterado: comida por perto, mais %1$d min.</string>
     <string name="route_eat_changed_same">Alterado: comida por perto, sem demorar mais.</string>
     <string name="undo">Anular</string>
     <string name="map_nearby_all">Todos</string>
