@@ -58,25 +58,60 @@ internal class TmpCity(private val lat0: Double, private val lon0: Double) {
         return FeatureCollection.fromFeatures(out) to count }
 
     /** Trees on green ground, ahead only: none close to the car, the way or a house. [near] ones are half gone. */
-    fun trees(green: List<Feature>, hs: List<House>, way: List<P>, car: P, from: P, within: Double): Pair<FeatureCollection, Int> { val out = ArrayList<Feature>(); var count = 0; val seen = HashSet<Pair<Int, Int>>()
+    fun trees(green: List<Feature>, hs: List<House>, way: List<P>, car: P, from: P, within: Double, rs: List<Road>): Pair<FeatureCollection, Int> { val out = ArrayList<Feature>(); var count = 0; val seen = HashSet<Pair<Int, Int>>()
         green.flatMap { rings(it.geometry()) }.forEach { r -> val o = r[0]; val g = 17.0
             for (i in floor(o.minOf { it.x } / g).toInt()..ceil(o.maxOf { it.x } / g).toInt()) for (j in floor(o.minOf { it.y } / g).toInt()..ceil(o.maxOf { it.y } / g).toInt()) {
                 val a = ((i * 73856093) xor (j * 19349663)).let { it xor (it ushr 13) } and 0xffff; if (a % 5 > 2) continue
                 val x = (i + (a % 89) / 89.0 * .8) * g; val y = (j + (a % 97) / 97.0 * .8) * g
                 if (hypot(x - from.x, y - from.y) > within || !inside(o, x, y) || r.drop(1).any { inside(it, x, y) } || !seen.add(i to j)) continue
                 if (hs.any { x > it.x0 - 4 && x < it.x1 + 4 && y > it.y0 - 4 && y < it.y1 + 4 && (it.has(x, y) || (0..7).any { k -> it.has(x + 4 * cos(k * PI / 4), y + 4 * sin(k * PI / 4)) }) }) continue
-                val d = hypot(x - car.x, y - car.y); if (d < 40 || way.any { hypot(it.x - x, it.y - y) < 11 }) continue
-                val s = .8 + (a % 31) / 70.0; count++
-                fun disc(rad: Double, z0: Double, z1: Double, part: Int) = out.add(Feature.fromGeometry(poly(listOf((0 until 10).map { k -> P(x + rad * s * cos(k * PI / 5), y + rad * s * sin(k * PI / 5)) }))).apply { addNumberProperty("b", z0 * s); addNumberProperty("h", z1 * s); addNumberProperty("p", part); addBooleanProperty("n", d < 65) })
-                disc(.42, 0.0, 2.9, 0); disc(1.35, 2.5, 3.1, 1); disc(1.95, 3.1, 4.6, 1); disc(1.35, 4.6, 5.7, 2)
+                val d = hypot(x - car.x, y - car.y); if (d < 40 || way.any { hypot(it.x - x, it.y - y) < 11 } || !offRoad(rs, x, y)) continue
+                val s = .72 + (a % 37) / 68.0; count++; val kind = (a / 7) % 8; val tone = (a / 53) % 3
+                fun disc(rad: Double, z0: Double, z1: Double, part: Int) = out.add(Feature.fromGeometry(poly(listOf((0 until 9).map { k -> val q = rad * s * (if (part == 0) 1.0 else .86 + ((a * (k + 3) * 31 + (z0 * 10).toInt() * 17) % 29) / 100.0); P(x + q * cos(k * PI / 4.5 + a), y + q * sin(k * PI / 4.5 + a)) }))).apply { addNumberProperty("b", z0 * s); addNumberProperty("h", z1 * s); addNumberProperty("p", if (part == 0) 0 else part + 2 * tone + (if (kind == 3 || kind == 4) 6 else 0)); addBooleanProperty("n", d < 65) })
+                // four kinds: round, fir, slim and wide; the place decides, so a tree keeps its shape
+                val wide = when (kind) { 0, 1, 2 -> { disc(.4, 0.0, 2.8, 0); disc(1.45, 2.4, 3.1, 1); disc(2.0, 3.1, 4.7, 1); disc(1.3, 4.7, 5.8, 2); 1.7 }
+                    3, 4 -> { disc(.36, 0.0, 1.7, 0); disc(1.9, 1.5, 3.1, 1); disc(1.3, 3.1, 4.9, 1); disc(.65, 4.9, 6.9, 2); 1.6 }
+                    5 -> { disc(.34, 0.0, 2.3, 0); disc(1.0, 2.0, 4.4, 1); disc(1.2, 4.4, 6.4, 1); disc(.7, 6.4, 7.7, 2); 1.1 }
+                    else -> { disc(.5, 0.0, 2.3, 0); disc(2.1, 2.1, 3.0, 1); disc(2.7, 3.0, 4.0, 1); disc(1.7, 4.0, 4.8, 2); 2.3 } }
                 // the shadow starts at the foot of the trunk and runs away from the sun
-                val sx = sin(SHADE); val sy = cos(SHADE); val long = 4.2 * s
-                val dark = (0..6).map { k -> val t = SHADE + PI / 2 + k * PI / 6; P(x + .5 * s * sin(t), y + .5 * s * cos(t)) } + (0..10).map { k -> val t = SHADE - PI / 2 + k * PI / 10; P(x + sx * long + 1.7 * s * sin(t), y + sy * long + 1.7 * s * cos(t)) }
+                val sx = sin(SHADE); val sy = cos(SHADE); val long = (if (kind in 3..5) 5.4 else 4.0) * s
+                val dark = (0..6).map { k -> val t = SHADE + PI / 2 + k * PI / 6; P(x + .5 * s * sin(t), y + .5 * s * cos(t)) } + (0..10).map { k -> val t = SHADE - PI / 2 + k * PI / 10; P(x + sx * long + wide * s * sin(t), y + sy * long + wide * s * cos(t)) }
                 shades.add(Feature.fromGeometry(poly(listOf(dark))).apply { addBooleanProperty("n", d < 65) })
             } }
         return FeatureCollection.fromFeatures(out) to count }
     private val shades = ArrayList<Feature>()
     fun shade(): FeatureCollection = FeatureCollection.fromFeatures(shades)
     private companion object { const val SHADE = PI / 6 }
+    class Road(val pts: List<P>, val w: Double, val rank: Int, val mid: Boolean) { val x0 = pts.minOf { it.x }; val x1 = pts.maxOf { it.x }; val y0 = pts.minOf { it.y }; val y1 = pts.maxOf { it.y } }
+    private fun turn(a: P, b: P, c: P): Double { val u = hypot(b.x - a.x, b.y - a.y); val v = hypot(c.x - b.x, c.y - b.y); return if (u < .01 || v < .01) 0.0 else acos((((b.x - a.x) * (c.x - b.x) + (b.y - a.y) * (c.y - b.y)) / (u * v)).coerceIn(-1.0, 1.0)) }
+    /** A line without kinks: sharp corners get a small arc, all the rest one soft curve through the same points. */
+    fun smooth(raw: List<P>, before: P? = null, after: P? = null): List<P> {
+        val a = ArrayList<P>(); raw.forEach { if (a.isEmpty() || hypot(it.x - a.last().x, it.y - a.last().y) > .6) a += it }; if (a.size < 2) return raw
+        val b = ArrayList<P>(); a.forEachIndexed { i, p -> if (i == 0 || i == a.size - 1 || turn(a[i - 1], p, a[i + 1]) < .75) b += p else { val q = a[i - 1]; val s = a[i + 1]; val u = hypot(p.x - q.x, p.y - q.y); val v = hypot(s.x - p.x, s.y - p.y); val d = minOf(9.0, u * .45, v * .45)
+            val f = P(p.x + (q.x - p.x) * d / u, p.y + (q.y - p.y) * d / u); val g = P(p.x + (s.x - p.x) * d / v, p.y + (s.y - p.y) * d / v)
+            for (k in 0..4) { val t = k / 4.0; b += P((1 - t) * (1 - t) * f.x + 2 * t * (1 - t) * p.x + t * t * g.x, (1 - t) * (1 - t) * f.y + 2 * t * (1 - t) * p.y + t * t * g.y) } } }
+        fun unit(p: P, q: P): P { val l = hypot(q.x - p.x, q.y - p.y).coerceAtLeast(.001); return P((q.x - p.x) / l, (q.y - p.y) / l) }
+        val dir = b.indices.map { i -> val q = if (i > 0) b[i - 1] else before; val s = if (i < b.size - 1) b[i + 1] else after; val p = b[i]
+            if (q == null) unit(p, s!!) else if (s == null) unit(q, p) else { val u = unit(q, p); val v = unit(p, s); val l1 = hypot(p.x - q.x, p.y - q.y); val l2 = hypot(s.x - p.x, s.y - p.y); unit(P(0.0, 0.0), P(u.x * l2 + v.x * l1, u.y * l2 + v.y * l1)) } }
+        val out = arrayListOf(b[0]); for (i in 0 until b.size - 1) { val p = b[i]; val q = b[i + 1]; val l = hypot(q.x - p.x, q.y - p.y); val n = ceil(l / 5).toInt().coerceIn(1, 40)
+            for (k in 1..n) { val t = k.toDouble() / n; val h0 = 2 * t * t * t - 3 * t * t + 1; val h1 = t * t * t - 2 * t * t + t; val h2 = -2 * t * t * t + 3 * t * t; val h3 = t * t * t - t * t
+                out += P(h0 * p.x + h1 * l * dir[i].x + h2 * q.x + h3 * l * dir[i + 1].x, h0 * p.y + h1 * l * dir[i].y + h2 * q.y + h3 * l * dir[i + 1].y) } }
+        return out }
+    /** [by] metres to the right of a line. */
+    fun aside(l: List<P>, by: (Double) -> Double): List<P> { var s = 0.0; return l.indices.map { i -> val q = l[maxOf(0, i - 1)]; val n = l[minOf(l.size - 1, i + 1)]; val d = hypot(n.x - q.x, n.y - q.y).coerceAtLeast(.001); if (i > 0) s += hypot(l[i].x - q.x, l[i].y - q.y); val o = by(s); P(l[i].x + (n.y - q.y) / d * o, l[i].y - (n.x - q.x) / d * o) } }
+    private fun lines(g: Geometry?): List<List<P>> = when (g) { is LineString -> listOf(g.coordinates()); is MultiLineString -> g.coordinates(); else -> emptyList() }.map { l -> l.map { m(it.latitude(), it.longitude()) } }
+    fun roads(fs: List<Feature>): List<Road> { class Raw(val pts: List<P>, val w: Double, val rank: Int, val mid: Boolean)
+        val raw = fs.flatMap { f -> val k = f.getStringProperty("class"); val one = f.getNumberProperty("oneway")?.toInt() ?: 0; val ramp = f.getNumberProperty("ramp")?.toInt() == 1
+            val rank = listOf("service", "minor", "tertiary", "secondary", "primary", "trunk", "motorway").indexOf(if (k == "busway") "minor" else k)
+            if (rank < 0 || f.getStringProperty("brunnel") == "tunnel") emptyList() else { val full = listOf(3.5, 5.5, 7.0, 9.5, 11.0, 11.0, 11.5)[rank]
+                val w = if (ramp) 5.5 else if (one != 0 && rank in 1..4) minOf(full, 7.0) * .85 else full; lines(f.geometry()).filter { it.size > 1 }.map { Raw(it, w, rank, one == 0 && rank in 2..5 && !ramp) } } }
+        fun key(p: P) = Math.round(p.x) * 1000003L + Math.round(p.y)
+        val ends = HashMap<Long, MutableList<P>>(); raw.forEach { ends.getOrPut(key(it.pts[0])) { ArrayList() }.add(it.pts[1]); ends.getOrPut(key(it.pts.last())) { ArrayList() }.add(it.pts[it.pts.size - 2]) }
+        fun next(end: P, from: P) = ends[key(end)].orEmpty().filter { hypot(it.x - from.x, it.y - from.y) > .5 }.minByOrNull { turn(from, end, it) }?.takeIf { turn(from, end, it) < .6 }
+        return raw.map { Road(smooth(it.pts, next(it.pts[0], it.pts[1]), next(it.pts.last(), it.pts[it.pts.size - 2])), it.w, it.rank, it.mid) } }
+    fun roadShapes(rs: List<Road>, lanes: List<List<P>>): FeatureCollection = FeatureCollection.fromFeatures(rs.map { r -> Feature.fromGeometry(LineString.fromLngLats(r.pts.map { it.g() })).apply { addNumberProperty("w", r.w); addNumberProperty("r", r.rank); addBooleanProperty("m", r.mid) } } +
+        lanes.map { l -> Feature.fromGeometry(LineString.fromLngLats(l.map { it.g() })).apply { addNumberProperty("w", 0); addNumberProperty("r", 9); addBooleanProperty("m", false) } })
+    fun offRoad(rs: List<Road>, x: Double, y: Double) = rs.none { r -> val far = r.w / 2 + 4; x > r.x0 - far && x < r.x1 + far && y > r.y0 - far && y < r.y1 + far && r.pts.zipWithNext().any { (a, b) -> val dx = b.x - a.x; val dy = b.y - a.y; val t = (((x - a.x) * dx + (y - a.y) * dy) / (dx * dx + dy * dy).coerceAtLeast(.0001)).coerceIn(0.0, 1.0); hypot(a.x + dx * t - x, a.y + dy * t - y) < far } }
+    fun geo(p: P): Point = p.g()
     fun dense(way: List<P>, gap: Double) = way.zipWithNext().flatMap { (a, b) -> val l = hypot(b.x - a.x, b.y - a.y); val n = ceil(l / gap).toInt().coerceAtLeast(1); (0 until n).map { P(a.x + (b.x - a.x) * it / n, a.y + (b.y - a.y) * it / n) } }
 }
