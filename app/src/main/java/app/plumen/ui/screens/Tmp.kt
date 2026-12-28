@@ -23,7 +23,7 @@ import app.plumen.ui.Card
 @Composable internal fun TmpAutoMask(modifier: Modifier, page: @Composable () -> Unit) {
     val p = P.c
     Box(modifier.fillMaxWidth()) {
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState(), enabled = false)) { page() }
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState(), enabled = false).padding(horizontal = 8.dp)) { page() }
         Box(Modifier.matchParentSize().background((if (p.dark) Color(0xFF2A2D31) else Color(0xFFB9BDC2)).copy(alpha = 0.78f)).pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent().changes.forEach { it.consume() } } })
         Box(Modifier.matchParentSize().padding(horizontal = 12.dp).padding(top = 12.dp, bottom = BottomBarHeight + 28.dp), contentAlignment = Alignment.Center) {
             Card(Modifier.verticalScroll(rememberScrollState()), padding = 18.dp, borderColor = p.active) {
@@ -58,6 +58,25 @@ import app.plumen.ui.Card
             Spacer(Modifier.height(12.dp))
             val a = tx("Later", "Später"); val b = tx("Find out more", "Mehr dazu")
             ButtonPair(listOf(a, b), compact = true) { m -> PButton(a, m, compact = true, onClick = close); PButton(b, m, compact = true, main = true) {} }
+        }
+    }
+}
+
+@Composable internal fun tmpNote() = tx("P.Lumen 9.9.9 is available", "P.Lumen 9.9.9 ist verfügbar", "P.Lumen 9.9.9 est disponible", "A P.Lumen 9.9.9 está disponível") to tx("Tap to open Google Play.", "Tippe, um Google Play zu öffnen.", "Touchez pour ouvrir Google Play.", "Toca para abrir o Google Play.")
+
+@Composable internal fun TmpUpdateCard() {
+    val p = P.c
+    var gone by remember { mutableStateOf(false) }
+    if (!gone) Dismissible("update", true, { gone = true }) { close ->
+        Card(Modifier.padding(top = 16.dp).border(1.5.dp, p.gold, RoundedCornerShape(18.dp)), padding = 16.dp) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Txt(tx("Update available", "Update verfügbar", "Mise à jour disponible", "Atualização disponível").uppercase(), size = 11, color = p.gold, weight = FontWeight.SemiBold, letter = 1f, modifier = Modifier.weight(1f))
+                CloseButton(close)
+            }
+            Spacer(Modifier.height(6.dp))
+            Txt(androidx.compose.ui.res.stringResource(R.string.version_n, "9.9.9"), size = 20, weight = FontWeight.SemiBold)
+            Spacer(Modifier.height(12.dp))
+            PButton(tx("Open Google Play", "Google Play öffnen", "Ouvrir Google Play", "Abrir o Google Play"), Modifier.fillMaxWidth(), main = true) {}
         }
     }
 }

@@ -18,7 +18,7 @@ import androidx.compose.ui.unit.dp
 import app.plumen.tmpPage
 import dev.chrisbanes.haze.*
 
-@Composable fun tx(en: String, de: String) = if (LocalConfiguration.current.locales[0].language == "de") de else en
+@Composable fun tx(en: String, de: String, fr: String = en, pt: String = en) = when (LocalConfiguration.current.locales[0].language) { "de" -> de; "fr" -> fr; "pt" -> pt; else -> en }
 fun tmpTab() = when { tmpPage.startsWith("inv_") && tmpPage != "inv_card" -> Tab.SETTINGS.ordinal; tmpPage.startsWith("tips") || tmpPage.startsWith("cyc") -> Tab.STATS.ordinal; else -> 0 }
 val tmpGlass get() = tmpPage.contains("glass")
 val LocalHandle = compositionLocalOf<(@Composable () -> Unit)?> { null }
