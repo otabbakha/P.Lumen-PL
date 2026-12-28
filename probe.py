@@ -33,3 +33,12 @@ for f in ('NL.ndw','NL.ndw.near'):
   try: b=base64.b64encode(open(f'part/{f}.tsv.gz','rb').read()).decode()
   except OSError: continue
   for i in range(0,len(b),3000): print(f'DATA|{f}|{i//3000}|{b[i:i+3000]}')
+emp=[l for l in reg if not (l.get('operator')or{}).get('name')]
+print('RES emptyop owners',C((l.get('owner')or{}).get('name') for l in emp).most_common(12), C(l.get('party_id') for l in emp).most_common(8))
+print('RES opwords',C(w for r in rows for w in (r[5]+' '+r[6]).lower().split() if w in('prive','privé','private','besloten','afgesloten','terrein','test','intern')))
+for v in two[:0]+[v for v in two if len(v)==2][:8]: print('RES two',v)
+print('RES two equal points',sum(v[0][2]==v[1][2] and v[0][4]==v[1][4] for v in two if len(v)==2))
+byid=collections.defaultdict(list)
+for l in reg: byid[(round(float(l['coordinates']['latitude'])*1e5),round(float(l['coordinates']['longitude'])*1e5))].append(l)
+for v in [v for v in two if {'Velian'}<={r[5] for r in v}][:4]:
+  print('RES velian',[((l.get('operator')or{}).get('name'),l.get('last_updated'),[(e['evse_id'],e['status'],e['last_updated']) for e in l['evses']]) for l in byid[v[0][:2]]])

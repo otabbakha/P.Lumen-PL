@@ -42,6 +42,7 @@ NEAR_M = 200
 KINDS = ("toilets", "food", "cafe", "shop", "seating", "playground")
 NDW = "https://opendata.ndw.nu/charging_point_locations_ocpi.json.gz"
 MORE = {"NL": "NL.ndw"}  # countries with a register, and the names of their files
+CLOSED = "afgesloten terrein"  # how some say in the name that a station is behind a gate
 MAX_AC_KW = 44  # more is a mistake: a Type 2 socket cannot do it
 PART_DAYS = 3  # so long a finished country of a broken-off run counts
 
@@ -225,6 +226,8 @@ def registered(locations):
         if not points:
             continue
         name, second = (clean((l.get(k) or {}).get("name") or "") for k in ("operator", "suboperator"))
+        if CLOSED in (name + second).lower():
+            continue
         name, second = name or second, second if name and second.lower() not in name.lower() else ""
         connectors = [c for e in points for c in e.get("connectors") or []]
         plugs = {c.get("standard") for c in connectors}
@@ -293,11 +296,20 @@ def together(official, osm, roads):
 def ask_places(places, what, out):
     """Asks the server about circles of 200 m around many [places], some at a time."""
     found = {}
-    for n in range(0, len(places), 100):
-        q = "".join(f"{w}(around:{NEAR_M},{lat / 1e5:.5f},{lon / 1e5:.5f});" for lat, lon in places[n:n + 100] for w in what)
-        for e in overpass(f"[out:json][timeout:180];({q});{out}", 240):
+    for n in range(0, len(places), 200):
+        q = "".join(f"{w}(around:{NEAR_M},{lat / 1e5:.5f},{lon / 1e5:.5f});" for lat, lon in places[n:n + 200] for w in what)
+        for wait in (30, 60, 120, 240, 0):
+            try:
+                answer = overpass(f"[out:json][timeout:180];({q});{out}", 240)
+                break
+            except urllib.error.HTTPError as e:
+                # Too many questions in a row, or busy: a little later again.
+                if e.code not in (429, 504) or not wait:
+                    raise
+                time.sleep(wait)
+        for e in answer:
             found[e.get("type"), e.get("id")] = e
-        time.sleep(2)
+        time.sleep(5)
     return list(found.values())
 
 
