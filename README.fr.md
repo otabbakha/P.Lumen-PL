@@ -114,7 +114,7 @@ Marquez une seule fois la trappe de recharge dans l'assistant de configuration, 
 - La consommation est calculée à partir de vos propres trajets, à la température extérieure actuelle, dès qu'il y en a assez
 - Vous voyez la distance, la durée recharge comprise, la batterie à l'arrivée et chaque arrêt avec sa puissance, son temps de charge et son coût approximatif
 - Choisissez une autre borne si vous le souhaitez, puis transmettez l'itinéraire à votre appli de navigation
-- La disponibilité et les prix des bornes ne sont pas en direct, et P.Lumen ne fait pas de navigation guidée. Les itinéraires viennent d'OSRM, les bornes d'OpenStreetMap, sans Google.
+- La disponibilité et les prix des bornes ne sont pas en direct, et P.Lumen ne fait pas de navigation guidée. Les itinéraires viennent d'OSRM, les bornes d'OpenStreetMap et, aux Pays-Bas, aussi du registre officiel, sans Google.
 
 <p align="center">
   <img src="images/map.png" width="260" alt="Carte avec les bornes à proximité">
@@ -133,7 +133,7 @@ Marquez une seule fois la trappe de recharge dans l'assistant de configuration, 
 
 - Niveau de batterie, autonomie et dernier trajet sur l'écran de votre voiture. En conduite, le trajet en cours ; pendant la recharge, la puissance et le temps nécessaire
 - L'itinéraire préparé sur votre téléphone avec ses arrêts de recharge ; un appui ouvre un arrêt dans votre appli de navigation
-- Bornes de recharge d'OpenStreetMap autour du dernier endroit où votre voiture était garée, la plus proche en premier
+- Bornes de recharge d'OpenStreetMap (aux Pays-Bas, aussi du registre officiel) autour du dernier endroit où votre voiture était garée, la plus proche en premier
 - À configurer dans *Réglages → Android Auto*
 
 **Pensée pour le quotidien**
@@ -271,6 +271,7 @@ P.Lumen s'appuie sur ces bibliothèques open source. Chacune conserve sa propre 
 L'appli utilise aussi des données de ces services :
 
 - **Données cartographiques** © les contributeurs d'[OpenStreetMap](https://www.openstreetmap.org/copyright), disponibles sous licence Open Database License (ODbL). La carte est fournie par [OpenFreeMap](https://openfreemap.org) au format [OpenMapTiles](https://openmaptiles.org). Les noms de lieux viennent de [Nominatim](https://nominatim.org), la recherche de destination de [Photon](https://photon.komoot.io) de komoot, les bornes de recharge de l'[API Overpass](https://overpass-api.de) et les itinéraires du service [OSRM](https://project-osrm.org) de [FOSSGIS](https://www.fossgis.de) sur routing.openstreetmap.de.
+- **Bornes aux Pays-Bas** aussi issues des données ouvertes de [NDW](https://opendata.ndw.nu) (Nationaal Dataportaal Wegverkeer), publiées sous CC0 1.0. P.Lumen les réunit avec celles d'OpenStreetMap ; les fichiers obtenus sont disponibles sous ODbL.
 - **Données météo et altitudes** fournies par [Open-Meteo](https://open-meteo.com), sous licence CC BY 4.0. Les altitudes proviennent du Copernicus DEM GLO-90 (© DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018, provided under COPERNICUS by the European Union and ESA; all rights reserved).
 - **Prix de l'électricité** fournis par [aWATTar](https://www.awattar.de), quand le prix dynamique est activé.
 - **Les logos de marque** que vous choisissez dans l'assistant de configuration viennent de [Wikimedia Commons](https://commons.wikimedia.org) et restent sous leur propre licence. Ils ne font pas partie de l'appli.

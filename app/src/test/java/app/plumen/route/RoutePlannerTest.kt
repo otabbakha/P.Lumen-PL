@@ -181,6 +181,14 @@ class RoutePlannerTest {
         assertEquals(listOf("Late 4", "Late 3", "Late 2", "Late 1"), plain.stops.first().alternatives.map { it.charger.name })
     }
 
+    @Test fun aStopChosenAfterASlowOneStaysInThePlan() {
+        // 175 km between them: that takes more than the usual 80 % at the slow station.
+        val first = slow("Slow", 150.0, 50.0); val far = liked("Far", 325.0)
+        val p = RoutePlanner.plan(road(480.0), listOf(first, liked("Mid", 300.0), far), ionity, mapOf(0 to first, 1 to far))
+        assertEquals(listOf("Slow", "Far"), names(p))
+        assertTrue(p.stops.first().more); assertTrue(p.stops.first().departSoc in 80.0..90.0)
+    }
+
     @Test fun chosenStopIsNeverSwapped() {
         val cands = listOf(liked("Near", 75.0), cand("Late", 150.0))
         assertEquals(listOf("Late"), names(RoutePlanner.plan(road(230.0), cands, ionity, mapOf(0 to cands[1]))))

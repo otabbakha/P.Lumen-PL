@@ -4,6 +4,7 @@ permissions: { contents: read }
 jobs:
   smoke:
     runs-on: ubuntu-latest
+    strategy: { fail-fast: false, matrix: { part: ["a","b","c"] } }
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
@@ -18,4 +19,4 @@ jobs:
           wait; tail -3 sdk.log
           ls -l app/build/outputs/apk/release/
           unzip -lv app/build/outputs/apk/release/*.apk | sort -k3 -nr | head -8
-      - run: bash smoke.sh
+      - run: bash smoke.sh ${{ matrix.part }}

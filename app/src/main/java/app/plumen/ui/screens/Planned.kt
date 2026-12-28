@@ -58,6 +58,10 @@ internal data class Planned(
     val next: Int = 0,
     /** When it was planned. */
     val at: Long = System.currentTimeMillis() / 1000,
+    /** The meals (see [mealAt]) nobody has to be asked about any more. */
+    val mealsSeen: Set<Long> = emptySet(),
+    /** Set right after a station with something to eat was taken. */
+    @kotlinx.serialization.Transient val undo: Undo? = null,
     /** Tells this planning run from any other, also from one to the same destination. */
     @kotlinx.serialization.Transient val run: Any = Any(),
 ) {
@@ -68,7 +72,7 @@ internal data class Planned(
     /** [pick] for the stop [index]: the stops before it stay as they are shown, the rest is planned again. */
     fun withStop(index: Int, pick: Candidate): Planned {
         val chosen = plan.stops.take(index).mapIndexed { i, s -> i to s.at }.toMap() + (index to pick)
-        return copy(plan = RoutePlanner.plan(plan.road, candidates, input, chosen), chosen = chosen, next = minOf(next, index))
+        return copy(plan = RoutePlanner.plan(plan.road, candidates, input, chosen), chosen = chosen, next = minOf(next, index), undo = null)
     }
 
     /**

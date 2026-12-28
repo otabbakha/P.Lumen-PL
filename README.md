@@ -116,7 +116,7 @@ Mark the charge flap once in the setup assistant with 4 to 8 points. P.Lumen the
 - See distance, time including charging, battery on arrival, and every stop with its power, charging time and approximate cost. Stops you have charged at leave the list by themselves
 - Symbols at fast chargers show what OpenStreetMap knows within 200 m: toilets, food, a café, a shop, seating or a playground
 - Pick another station if you like, then hand the route over to your navigation app
-- Charger availability and prices are not live, and P.Lumen does not navigate by itself. Routes come from OSRM, chargers from OpenStreetMap, no Google.
+- Charger availability and prices are not live, and P.Lumen does not navigate by itself. Routes come from OSRM, chargers from OpenStreetMap and, in the Netherlands, also from the official register, no Google.
 
 <p align="center">
   <img src="images/map.png" width="260" alt="Map with nearby chargers">
@@ -135,7 +135,7 @@ Mark the charge flap once in the setup assistant with 4 to 8 points. P.Lumen the
 
 - Battery level, range and last trip on the car's screen. While you drive, it shows the current trip, and while the car charges, the power and the time it needs
 - The route you planned on your phone with its charging stops, one tap opens a stop in your navigation app
-- Charging stations from OpenStreetMap around the place where your car was parked last, nearest first
+- Charging stations from OpenStreetMap (in the Netherlands also from the official register) around the place where your car was parked last, nearest first
 - Set it up under *Settings → Android Auto*
 
 **Made for everyday use**
@@ -271,6 +271,7 @@ P.Lumen is built on these open-source libraries. Each keeps its own licence.
 The app also uses data from these services:
 
 - **Map data** © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, available under the Open Database License (ODbL). The map is delivered by [OpenFreeMap](https://openfreemap.org) in the [OpenMapTiles](https://openmaptiles.org) format. Place names come from [Nominatim](https://nominatim.org), the destination search from [Photon](https://photon.komoot.io) by komoot, charging stations from the [Overpass API](https://overpass-api.de), and routes from the [OSRM](https://project-osrm.org) service of [FOSSGIS](https://www.fossgis.de) on routing.openstreetmap.de.
+- **Charging stations in the Netherlands** also from the open data of [NDW](https://opendata.ndw.nu) (Nationaal Dataportaal Wegverkeer), published under CC0 1.0. P.Lumen puts them together with those of OpenStreetMap; the resulting files are available under the ODbL.
 - **Weather and height data** by [Open-Meteo](https://open-meteo.com), licensed under CC BY 4.0. The heights come from the Copernicus DEM GLO-90 (© DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018, provided under COPERNICUS by the European Union and ESA; all rights reserved).
 - **Electricity prices** from [aWATTar](https://www.awattar.de), when dynamic pricing is turned on.
 - **Brand logos** you choose in the setup assistant come from [Wikimedia Commons](https://commons.wikimedia.org) and stay under their own licence. They are not part of the app.

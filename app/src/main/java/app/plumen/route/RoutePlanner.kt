@@ -204,6 +204,17 @@ object RoutePlanner {
         return out.take(most)
     }
 
+    /**
+     * What could take the place of [now] after the stops [before] it: of all stations the car gets to the best ones, the
+     * best ones of the preferred networks, and the best ones of both with something to eat.
+     */
+    fun instead(road: Road, candidates: List<Candidate>, input: PlanInput, before: List<Stop>, now: Candidate): List<Candidate> {
+        val leg = Leg(road, input, before)
+        val all = rank(leg.eligible(priced(candidates, input, candidates.any { it.roadMin != null })), leg.pos, leg.far - leg.pos).filter { it.at != now }
+        val food = all.filter { Nearby.FOOD.isAt(it.at.charger) }
+        return listOf(all, all.filter { it.own }, food, food.filter { it.own }).flatMap { it.take(ALTERNATIVES) }.distinct().map { it.at }
+    }
+
     /** The way that takes the least time, no matter which networks; null when the destination is out of reach. */
     private fun quickest(road: Road, sites: List<Site>, input: PlanInput, chosen: Map<Int, Candidate>): StopSearch.Way? {
         // To the search they are all the same.
@@ -289,6 +300,9 @@ object RoutePlanner {
         /** A station of a preferred network, and fast, unless the slow ones count as well. */
         private fun ours(s: Site) = s.own && (slowToo || s.fast)
 
+        /** May charge beyond the usual level. A slow one chosen by hand always may: the stop chosen after it can depend on that. */
+        private fun beyond(s: Site) = ours(s) || s.own && s in forced
+
         private fun pos(s: Site?) = s?.at?.alongKm ?: 0.0
         private fun off(s: Site?) = s?.let { start.socFor(it.at.detourKm / 2) } ?: 0.0
 
@@ -304,7 +318,7 @@ object RoutePlanner {
                     !ours(s) && ours(to) -> minOf(least + SPARE_SOC, max)
                     else -> max
                 }
-                usual || !ours(s) || least > MORE_SOC -> return null
+                usual || !beyond(s) || least > MORE_SOC -> return null
                 else -> { more = true; if (to == null) minOf(least + SPARE_SOC, MORE_SOC) else least }
             }.coerceAtLeast(h.arrive)
             val minutes = h.minutes + s.at.detourMin + chargeMinutes(h.arrive, goal, cap, s.at.charger.maxKw)
