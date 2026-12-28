@@ -93,6 +93,42 @@ class PlannedTest {
         }
     }
 
+    private fun strong(name: String, km: Double) = Candidate(Charger(name, 0.0, 0.0, 0.0, 8, 300.0, true, false, name), km, 1.0)
+    /** The routing service: on the other side of the motorway for [far], next to the road for all others. */
+    private fun service(asked: MutableList<List<String>>, vararg far: String): suspend (Road, List<Candidate>) -> List<Candidate>? = { _, c ->
+        asked += c.map { it.charger.name }
+        c.map { if (it.charger.name in far) it.copy(detourKm = 30.0, roadMin = 18.0) else it.copy(detourKm = 0.5, roadMin = 1.0) }
+    }
+
+    @Test fun aStopWithALongWayThereIsReplaced() = kotlinx.coroutines.runBlocking {
+        val r = start(230.0).withStations(listOf(strong("Right side", 120.0), strong("Other side", 130.0)))
+        assertEquals("Other side", r.plan.stops.single().at.charger.name)
+        val asked = mutableListOf<List<String>>()
+        val real = r.checked(service(asked, "Other side"))
+        assertEquals("Right side", real.plan.stops.single().at.charger.name)
+        assertEquals(1.0, real.plan.stops.single().at.detourMin, 0.0)
+        // Both in one question.
+        assertEquals(listOf(setOf("Right side", "Other side")), asked.map { it.toSet() })
+        assertSame(real, real.checked { _, _ -> error("everything is known") })
+    }
+
+    @Test fun aStopChosenByHandStaysWithItsRealWay() = kotlinx.coroutines.runBlocking {
+        val other = strong("Other side", 130.0)
+        val r = start(230.0).withStations(listOf(strong("Right side", 120.0), other)).withStop(0, other).checked(service(mutableListOf(), "Other side"))
+        assertEquals("Other side", r.plan.stops.single().at.charger.name)
+        assertEquals(18.0, r.plan.stops.single().at.detourMin, 0.0)
+        assertEquals(r.plan.driveMin + 18.0 + r.plan.stops.single().chargeMin, r.plan.totalMin, 0.001)
+    }
+
+    @Test fun withoutAnAnswerThePlanStays() = kotlinx.coroutines.runBlocking {
+        val r = start(230.0).withStations(listOf(strong("A", 120.0), strong("B", 130.0)))
+        assertSame(r, r.checked { _, _ -> null })
+        // Never more than three questions, also when every new stop is a long way off.
+        var n = 0
+        start(230.0).withStations((1..100).map { strong("S$it", 50.0 + it) }).checked { _, c -> n++; c.map { it.copy(roadMin = 60.0) } }
+        assertTrue("$n", n in 1..3)
+    }
+
     @Test fun combustionIsUnchanged() {
         val r = start(900.0, electric = false)
         assertEquals(Stations.NOT_NEEDED, r.stations)

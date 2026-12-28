@@ -1,6 +1,7 @@
 package app.plumen.ui.screens
 
 import app.plumen.route.Candidate
+import app.plumen.route.Detours
 import app.plumen.route.Influence
 import app.plumen.route.PlanInput
 import app.plumen.route.Road
@@ -71,6 +72,25 @@ internal data class Planned(
     }
 
     /**
+     * The plan with the real extra way to its stops instead of the one worked out from the distance to the road.
+     * [ask] is asked for the stops and what could take their place. When that leads to other stops, those are
+     * asked for as well, [CHECKS] times at most. Without an answer the plan stays as it is.
+     */
+    suspend fun checked(ask: suspend (Road, List<Candidate>) -> List<Candidate>?): Planned {
+        var p = this
+        repeat(CHECKS) {
+            if (p.plan.stops.all { it.at.roadMin != null }) return p
+            val open = RoutePlanner.toAsk(p.plan.road, p.candidates, input, p.chosen, Detours.MOST)
+            val real = (ask(p.plan.road, open) ?: return p).associateBy { it.charger }
+            fun known(c: Candidate) = if (c.roadMin == null) real[c.charger] ?: c else c
+            val stations = p.candidates.map(::known)
+            val chosen = p.chosen.mapValues { known(it.value) }
+            p = p.copy(plan = RoutePlanner.plan(p.plan.road, stations, input, chosen), candidates = stations, chosen = chosen)
+        }
+        return p
+    }
+
+    /**
      * Without a stop: how much more or less is in the battery on arrival. With stops the level on arrival
      * depends on the charging, so there it is how much more or less the car uses.
      */
@@ -110,6 +130,9 @@ internal data class Planned(
     }
 
     companion object {
+        /** So often the way to the stops is asked for after planning them. */
+        private const val CHECKS = 3
+
         /** The route alone. Stations are only looked for when the battery does not last to the destination. */
         fun start(road: Road, input: PlanInput, dest: Found, electric: Boolean, conditions: Conditions? = null): Planned {
             val plan = if (electric) RoutePlanner.direct(road, input) else TripPlan(road, emptyList(), road.km, road.minutes, road.minutes, input.startSoc, true)
