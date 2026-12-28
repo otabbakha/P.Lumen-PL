@@ -126,6 +126,13 @@ class Repository(
     val rawStore = RawStore(java.io.File(ctx.filesDir, "raw")) { Stats.date(it) }
     /** The charging stations of the countries in use. */
     val chargerFiles = app.plumen.car.ChargerFiles.open(java.io.File(ctx.filesDir, "chargers"))
+
+    /** What the user has paid at the fast chargers of each network. */
+    suspend fun networkPrices(): List<app.plumen.route.NetworkPrice> = withContext(Dispatchers.Default) {
+        val paid = app.plumen.route.NetworkPrices.paid(db.charges().all(vehicleId), System.currentTimeMillis() / 1000)
+        app.plumen.route.NetworkPrices.of(paid, chargerFiles.onPhone(paid.map { it.latitude!! to it.longitude!! }, app.plumen.route.NetworkPrices.NEAR_KM))
+    }
+
     /** Never lets a full disk stop the real work. */
     private fun keepRaw(kind: RawKind, vid: String, answer: JsonElement, now: Long): Boolean =
         runCatching { rawStore.add(kind, vid, answer, now) }.getOrDefault(false)

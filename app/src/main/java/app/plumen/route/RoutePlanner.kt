@@ -51,6 +51,14 @@ data class TripPlan(
     val reachable: Boolean,
 )
 
+/** What the user has paid for a kWh at a network: the [name] of the station there and its [operator] names. */
+@kotlinx.serialization.Serializable
+data class NetworkPrice(val name: String, val operator: String, val price: Double) {
+    /** Whether [c] is of the same network, by its operator or as one of the [preferred] ones. */
+    fun isAt(c: Charger, preferred: Set<String>): Boolean = Chargers.sameOperator(name, c.name) ||
+        preferred.any { p -> setOf(p).let { Chargers.matches(operator, it) && Chargers.matches(c.operator, it) } }
+}
+
 /** Car and wishes for planning: levels in %, pack size in kWh, own consumption in kWh/100 km, DC price in €/kWh. */
 @kotlinx.serialization.Serializable
 data class PlanInput(
@@ -67,13 +75,23 @@ data class PlanInput(
     val homePrice: Double? = null,
     /** The mileage (km) that belongs to [startSoc]; null when the car did not say, or in a route saved by an older version. */
     val startOdo: Double? = null,
-)
+    /** Prices the user has entered for charges, the newest first. */
+    val prices: List<NetworkPrice> = emptyList(),
+    /** What a kWh costs at a network that is neither preferred nor among [prices]; null: [dcPrice]. */
+    val otherPrice: Double? = null,
+) {
+    /** What a kWh costs at [c], as far as anybody can know. Without preferred networks the same everywhere. */
+    fun price(c: Charger): Double = when {
+        preferred.isEmpty() -> dcPrice
+        else -> prices.firstOrNull { it.isAt(c, preferred) }?.price ?: if (Chargers.matches(c.operator, preferred)) dcPrice else otherPrice ?: dcPrice
+    }
+}
 
 /**
  * Charging stops along a route: the plan that takes the least time for charging and the extra way, see
  * [StopSearch], always with [PlanInput.minArriveSoc] in reserve. Stations below [FAST_KW] or of unknown power
- * are a way out only, and places with several charge points are worth a few minutes. Preferred networks are
- * used as far as possible, see [preferLiked].
+ * are a way out only, and places with several charge points are worth a few minutes. Others than the preferred
+ * networks are used only where there is no way without them, see [preferOwn].
  * [chosen] replaces the automatic choice for a stop (index → station); the rest is planned again.
  */
 object RoutePlanner {
@@ -91,12 +109,18 @@ object RoutePlanner {
     private const val MANY_POINTS = 4
     /** What that is worth (minutes). */
     private const val FEW_MIN = 5.0
-    /** Preferred networks may make the whole trip a tenth of the driving time longer, within these limits (minutes). */
-    private const val SAVE_MIN = 15.0
-    private const val SAVE_MAX = 30.0
-    /** Two plans that differ by less from other networks (kWh) are the same; then the time counts. */
+    /** Preferred networks may make the whole trip a fifth of the driving time longer, within these limits (minutes). */
+    private const val OWN_MIN = 20.0
+    private const val OWN_MAX = 60.0
+    /** A stop at another network counts as so much more energy from there (kWh): one long stop is better than two short ones. */
+    private const val STOP_KWH = 10.0
+    /** So many minutes longer a plan with slow stations of a preferred network may take for each stop it saves at another one. */
+    private const val SLOW_SAVES_MIN = 30.0
+    /** Two plans that differ by less from other networks (kWh) are the same; then time and money count. */
     private const val SAME_KWH = 2.0
-    /** The highest level at the last stop of a preferred network when that saves a stop (%). */
+    /** One euro (pound, …) more has to save at least so many minutes. */
+    private const val MONEY_MIN = 5.0
+    /** The highest level at a stop of a preferred network when that saves a stop (%). */
     const val MORE_SOC = 90.0
     /** On top of the reserve where only as much is charged as needed (%). */
     private const val SPARE_SOC = 5.0
@@ -104,8 +128,6 @@ object RoutePlanner {
     private const val SLOW_SOC = 80.0
     private const val SLOW_KW = 25.0
     private const val MAX_STOPS = 12
-    /** It is not worth a stop for less than this (%). */
-    private const val PREFER_MIN_SOC = 10.0
     private const val ALTERNATIVES = 4
     /** One more percent in the battery on arrival at a stop counts as so many minutes. */
     private const val LATE_MIN = 0.02
@@ -114,9 +136,9 @@ object RoutePlanner {
 
     /**
      * A station with what the choice needs: whether its network is one of the user's ([own]), and how far it gets the
-     * car. It is preferred ([liked]) only when it is fast as well: nobody saves anything with an hour at 50 kW.
+     * car. [extra] is what a kWh costs at another network above the cheapest one of them.
      */
-    private class Site(val at: Candidate, val own: Boolean, unsure: Boolean = false, val liked: Boolean = own && at.fast) {
+    private class Site(val at: Candidate, val own: Boolean, unsure: Boolean = false, val extra: Double = 0.0) {
         val gain = at.alongKm - at.detourKm / 2
         val fast = at.fast
         val many = (at.charger.points ?: 0) >= MANY_POINTS
@@ -147,14 +169,25 @@ object RoutePlanner {
         // Looked up once: the names are compared again and again otherwise.
         // Once the real way to some is known, those are the safer choice.
         val unsure = candidates.any { it.roadMin != null }
-        val sites = candidates.map { Site(it, input.preferred.isNotEmpty() && Chargers.matches(it.charger.operator, input.preferred), unsure) }
+        val sites = priced(candidates, input, unsure)
         val none = drive(road, emptyList(), input, emptyMap())
         if (none.reachable) return none
         val quick = quickest(road, sites, input, chosen)
             // Not to be reached at all: as far as it goes.
             ?: return drive(road, sites, input, chosen)
         val plain = assemble(road, sites, input, quick)
-        return if (sites.none { it.liked }) plain else preferLiked(road, sites, plain, input, chosen) ?: plain
+        return if (sites.none { it.own }) plain else preferOwn(road, sites, plain, input, chosen) ?: plain
+    }
+
+    private fun priced(candidates: List<Candidate>, input: PlanInput, unsure: Boolean): List<Site> {
+        if (input.preferred.isEmpty()) return candidates.map { Site(it, false, unsure) }
+        class Net(val own: Boolean, val price: Double)
+        val nets = HashMap<Pair<String, String>, Net>()
+        val all = candidates.map { c ->
+            c to nets.getOrPut(c.charger.name to c.charger.operator) { Net(Chargers.matches(c.charger.operator, input.preferred), input.price(c.charger)) }
+        }
+        val least = all.filter { !it.second.own }.minOfOrNull { it.second.price } ?: 0.0
+        return all.map { (c, n) -> Site(c, n.own, unsure, extra = if (n.own) 0.0 else n.price - least) }
     }
 
     /**
@@ -175,43 +208,35 @@ object RoutePlanner {
     private fun quickest(road: Road, sites: List<Site>, input: PlanInput, chosen: Map<Int, Candidate>): StopSearch.Way? {
         // To the search they are all the same.
         val unsure = sites.any { it.at.roadMin != null }
-        val same = sites.map { Site(it.at, true, unsure, liked = true) }
-        fun of(some: List<Site>) = StopSearch(road, input, some, forced(chosen, same), Double.MAX_VALUE, short = true, usual = true).ends().minByOrNull { it.score }
+        val same = sites.map { Site(it.at, true, unsure) }
+        fun of(some: List<Site>) = StopSearch(road, input, some, forced(chosen, same), Double.MAX_VALUE, slowToo = true, usual = true).ends().minByOrNull { it.score }
         return of(thin(same, 5.0)) ?: of(same)
     }
 
     /**
-     * The preferred networks as far as possible: of all plans that take at most a tenth of the driving time
-     * longer than the one without any preference ([SAVE_MIN] to [SAVE_MAX] minutes), the one with the least
-     * energy from others. Null when that is no better than without a preference.
+     * Other networks than the preferred ones only where there is no way without them: of all plans that take at most
+     * a fifth of the driving time longer than the quickest ([OWN_MIN] to [OWN_MAX] minutes), those with the least energy
+     * and the fewest stops there; of these the one with the fewest minutes, when a euro counts as [MONEY_MIN] of them.
+     * First with the fast stations of the preferred networks. Their slow ones, and those of unknown power, only
+     * where that saves a stop at another network and takes at most [SLOW_SAVES_MIN] minutes for it.
      */
-    private fun preferLiked(road: Road, sites: List<Site>, quick: TripPlan, input: PlanInput, chosen: Map<Int, Candidate>): TripPlan? {
+    private fun preferOwn(road: Road, sites: List<Site>, quick: TripPlan, input: PlanInput, chosen: Map<Int, Candidate>): TripPlan? {
         // What a stop chosen by hand takes longer is the user's wish. Usually [quick] has it already, but not when the car only gets there with more than the usual level.
         val there = quick.stops.mapTo(HashSet()) { it.at }
         val wish = chosen.values.filter { it !in there }.sumOf { it.detourMin + chargeTime(0.0, input.maxChargeSoc.toDouble(), input.capacityKwh, it.charger.maxKw) - chargeTime(0.0, input.maxChargeSoc.toDouble(), input.capacityKwh, FAST_KW) }
-        val limit = quick.totalMin - road.minutes + (road.minutes * 0.1).coerceIn(SAVE_MIN, SAVE_MAX) + wish
-        val (liked, others) = sites.partition { it.liked }
-        val useful = thin(liked, 2.0) + thin(others, 5.0)
-        fun best(of: List<StopSearch.Way>): StopSearch.Way? {
-            val least = of.minOfOrNull { it.foreignKwh } ?: return null
-            return of.filter { it.foreignKwh <= least + SAME_KWH }.minByOrNull { it.score }
+        val limit = quick.totalMin - road.minutes + (road.minutes * 0.2).coerceIn(OWN_MIN, OWN_MAX) + wish
+        val (own, others) = sites.partition { it.own }
+        val (fast, slow) = own.partition { it.fast }
+        val useful = thin(fast, 2.0) + thin(slow, 2.0) + thin(others, 5.0)
+        fun best(slowToo: Boolean): StopSearch.Way? {
+            val ways = StopSearch(road, input, useful, forced(chosen, sites), limit, slowToo).ends()
+            val least = ways.minOfOrNull { it.foreign } ?: return null
+            return ways.filter { it.foreign <= least + SAME_KWH }.minByOrNull { it.score }
         }
-        /** Of two ways the second only where it saves a whole stop at another network. */
-        fun saving(a: StopSearch.Way?, b: StopSearch.Way?) = if (a == null || b != null && b.foreignStops < a.foreignStops) b else a
-        fun search(short: Boolean) = StopSearch(road, input, useful, forced(chosen, sites), limit, short).ends()
-        fun choose(ends: List<StopSearch.Way>) = saving(best(ends.filter { !it.more }), best(ends.filter { it.more }))
-        val way = choose(search(false)).let { a ->
-            if (a != null && a.foreignStops == 0 && !a.more) return@let a
-            val ends = search(true)
-            // More than the usual level only where a short stop at a preferred network does not save the other one.
-            val usual = if (a?.more == true) best(ends.filter { !it.more && it.foreignStops <= a.foreignStops }) else null
-            usual ?: saving(a, choose(ends))
-        } ?: return null
-        val names = sites.filter { it.liked }.mapTo(HashSet()) { it.at }
-        val foreign = quick.stops.filter { it.at !in names }.sumOf { it.kwh }
-        // As good without any preference: the plan everybody would get.
-        if (!way.more && way.foreignKwh >= foreign - SAME_KWH) return null
-        return assemble(road, sites, input, way)
+        val a = best(slowToo = false)
+        val b = if (a?.others == 0 || slow.isEmpty()) null else best(slowToo = true)
+        val way = if (a == null || b != null && b.others < a.others && b.minutes <= a.minutes + SLOW_SAVES_MIN * (a.others - b.others)) b else a
+        return way?.let { assemble(road, sites, input, it) }
     }
 
     /** The stops chosen by hand, in their order. */
@@ -221,7 +246,7 @@ object RoutePlanner {
     /** The two best of each stretch of [km], next to the road and further away: enough to choose from, and quick. */
     private fun thin(sites: List<Site>, km: Double): List<Site> =
         sites.groupBy { (it.at.alongKm / km).toInt() to (it.at.detourKm <= NEAR_KM) }.values
-            .flatMap { all -> all.sortedBy { it.at.detourMin + it.malus + chargeTime(20.0, 80.0, 50.0, it.at.charger.maxKw) }.take(2) }
+            .flatMap { all -> all.sortedBy { it.at.detourMin + it.malus + it.extra * 30 * MONEY_MIN + chargeTime(20.0, 80.0, 50.0, it.at.charger.maxKw) }.take(2) }
 
     /** The plan of a way found by [StopSearch], with the other stations for each stop. */
     private fun assemble(road: Road, sites: List<Site>, input: PlanInput, way: StopSearch.Way): TripPlan {
@@ -229,10 +254,8 @@ object RoutePlanner {
         var leg = Leg(road, input, stops)
         for (s in way.stops) {
             val kwh = (s.depart - s.arrive) / 100 * leg.cap
-            // Beyond the usual level the car only charges to save a stop at another network, not to get to a preferred one.
-            val usual = stops.lastOrNull()?.takeIf { it.more }?.let { Leg(road, input, stops.dropLast(1) + it.copy(departSoc = input.maxChargeSoc.toDouble())) }
-            val ranked = rank(leg.eligible(sites).filter { !it.liked || usual == null || usual.fits(it.at) }, leg.pos, leg.far - leg.pos)
-            stops += Stop(s.site.at, s.arrive, s.depart, chargeMinutes(s.arrive, s.depart, leg.cap, s.site.at.charger.maxKw), kwh, kwh * input.dcPrice, others(ranked, s.site.at), s.more)
+            val ranked = rank(leg.eligible(sites), leg.pos, leg.far - leg.pos)
+            stops += Stop(s.site.at, s.arrive, s.depart, chargeMinutes(s.arrive, s.depart, leg.cap, s.site.at.charger.maxKw), kwh, kwh * input.price(s.site.at.charger), others(ranked, s.site.at), s.more)
             leg = Leg(road, input, stops)
         }
         return finish(road, stops, leg, true)
@@ -241,55 +264,66 @@ object RoutePlanner {
     /**
      * Looks at all useful ways along [sites]: at which stations to stop, and up to which level. The first
      * stops are those in [forced], as far as the car gets to them. Charging goes up to [PlanInput.maxChargeSoc];
-     * before the destination, and at another network before a preferred one, only as far as needed. Once, at the
-     * last preferred station, it may be more, up to [MORE_SOC]. Ways that take more than [limit] minutes for
-     * charging and the extra way are left out, and unless [short] those with a stop at a preferred network on
-     * the way for a few percent. With [usual] never more than [PlanInput.maxChargeSoc].
+     * before the destination, and at another network before a preferred one, only as far as needed. At a preferred
+     * station it may be more, up to [MORE_SOC], to get to a station further away. Ways that take more than [limit]
+     * minutes for charging and the extra way are left out. With [slowToo] the slow stations of the
+     * preferred networks count as such, too. With [usual] never more than [PlanInput.maxChargeSoc].
      */
-    private class StopSearch(private val road: Road, private val input: PlanInput, sites: List<Site>, private val forced: List<Site>, private val limit: Double, private val short: Boolean, private val usual: Boolean = false) {
+    private class StopSearch(private val road: Road, private val input: PlanInput, sites: List<Site>, private val forced: List<Site>, private val limit: Double, private val slowToo: Boolean, private val usual: Boolean = false) {
         class At(val site: Site, val arrive: Double, val depart: Double, val more: Boolean)
-        /** [score]: the minutes with what speaks against the stations, to compare ways with. */
-        class Way(val stops: List<At>, val minutes: Double, val score: Double, val foreignKwh: Double, val more: Boolean) {
-            val foreignStops = stops.count { !it.site.liked }
+        /** [score]: the minutes with what speaks against the stations and what they cost more, to compare ways with.
+         * [foreign]: the energy from other networks (kWh), with [STOP_KWH] for each stop there. */
+        class Way(val stops: List<At>, val minutes: Double, val score: Double, val foreign: Double) {
+            /** Stops at networks that are not preferred. */
+            val others = stops.count { !it.site.own }
         }
 
-        /** The car stands at [site] with [arrive] % and has not charged yet. Up to there: [minutes] and [foreignKwh]. */
-        private class Here(val site: Site?, val arrive: Double, val before: Here?, val left: Double, val minutes: Double, val score: Double, val foreignKwh: Double, val more: Boolean, val count: Int)
+        /** The car stands at [site] with [arrive] % and has not charged yet. Up to there: [minutes], [score] and [foreign]; [more]: at the stop before, beyond the usual level. */
+        private class Here(val site: Site?, val arrive: Double, val before: Here?, val left: Double, val minutes: Double, val score: Double, val foreign: Double, val more: Boolean, val count: Int)
 
         private val start = Leg(road, input, emptyList())
         private val cap = start.cap
         private val nodes = sites.sortedBy { it.at.alongKm }
         private val max = input.maxChargeSoc.toDouble()
 
+        /** A station of a preferred network, and fast, unless the slow ones count as well. */
+        private fun ours(s: Site) = s.own && (slowToo || s.fast)
+
+        /** May charge beyond the usual level. A slow one chosen by hand always may: the stop chosen after it can depend on that. */
+        private fun beyond(s: Site) = ours(s) || s.own && s in forced
+
         private fun pos(s: Site?) = s?.at?.alongKm ?: 0.0
         private fun off(s: Site?) = s?.let { start.socFor(it.at.detourKm / 2) } ?: 0.0
 
         /** From [h] on to [to], null for the destination; [needed] is what the road there takes (%). Null when it cannot be done. */
-        private fun go(h: Here, to: Site?, needed: Double, force: Boolean = false): Here? {
+        private fun go(h: Here, to: Site?, needed: Double): Here? {
             val least = needed + off(h.site) + off(to) + input.minArriveSoc
             val s = h.site
             if (s == null) return if (least > input.startSoc) null else Here(to, input.startSoc - spent(h, to), h, input.startSoc, 0.0, 0.0, 0.0, false, 0)
             var more = false
             val goal = when {
                 least <= max -> when {
-                    to == null -> if (s.liked) minOf(least + SPARE_SOC, max) else least
-                    !s.liked && to.liked -> minOf(least + SPARE_SOC, max)
+                    to == null -> if (ours(s)) minOf(least + SPARE_SOC, max) else least
+                    !ours(s) && ours(to) -> minOf(least + SPARE_SOC, max)
                     else -> max
                 }
-                usual || !s.liked || h.more || to?.liked == true || least > MORE_SOC -> return null
+                usual || !beyond(s) || least > MORE_SOC -> return null
                 else -> { more = true; if (to == null) minOf(least + SPARE_SOC, MORE_SOC) else least }
             }.coerceAtLeast(h.arrive)
-            // Not worth a stop.
-            if (!force && !short && s.liked && to != null && goal - h.arrive < PREFER_MIN_SOC) return null
             val minutes = h.minutes + s.at.detourMin + chargeMinutes(h.arrive, goal, cap, s.at.charger.maxKw)
             if (minutes > limit) return null
             // With an empty battery the car charges a little faster: of equal ways the one with later stops.
-            val score = h.score + s.at.detourMin + chargeTime(h.arrive, goal, cap, s.at.charger.maxKw) + s.malus + h.arrive * LATE_MIN +
+            val score = h.score + s.at.detourMin + chargeTime(h.arrive, goal, cap, s.at.charger.maxKw) + s.malus + h.arrive * LATE_MIN + money(s, h.arrive, goal) +
                 // With less than the few percent to spare on arrival: as if they had been charged as well.
                 (if (to == null) chargeTime(goal, maxOf(goal, least + SPARE_SOC), cap, FAST_KW) - PLUG_MIN else 0.0)
-            val foreign = h.foreignKwh + if (s.liked) 0.0 else (goal - h.arrive) / 100 * cap
-            return Here(to, goal - spent(h, to), h, goal, minutes, score, foreign, h.more || more, h.count + 1)
+            return Here(to, goal - spent(h, to), h, goal, minutes, score, h.foreign + foreign(s, h.arrive, goal), more, h.count + 1)
         }
+
+        /** What charging [from] one level [to] another at [s] takes from other networks. */
+        private fun foreign(s: Site, from: Double, to: Double) = if (ours(s)) 0.0 else (to - from) / 100 * cap + STOP_KWH
+
+        /** What it costs more than at the cheapest other network, in minutes. */
+        private fun money(s: Site, from: Double, to: Double) = (to - from) / 100 * cap * s.extra * MONEY_MIN
 
         private fun spent(h: Here, to: Site?) = off(h.site) + off(to) + start.percent(start.way.between(pos(h.site), to?.at?.alongKm ?: road.km))
 
@@ -298,7 +332,7 @@ object RoutePlanner {
         fun ends(): List<Way> {
             var first = listOf(Here(null, input.startSoc, null, 0.0, 0.0, 0.0, 0.0, false, 0))
             for (f in forced) {
-                val next = first.mapNotNull { go(it, f, needed(it.site, f), force = true) }
+                val next = first.mapNotNull { go(it, f, needed(it.site, f)) }
                 if (next.isEmpty()) break
                 first = next
             }
@@ -315,7 +349,7 @@ object RoutePlanner {
                     val needed = needed(site, n)
                     if (needed > full - input.minArriveSoc) break
                     for (h in from) {
-                        if (h.count >= MAX_STOPS || h.more && n.liked) continue
+                        if (h.count >= MAX_STOPS) continue
                         go(h, n, needed)?.let { open.getOrPut(n) { mutableListOf() } += it }
                     }
                 }
@@ -325,16 +359,16 @@ object RoutePlanner {
             return ends.map(::way)
         }
 
-        /** Of the ways to one station those that are quicker or take less from other networks than any other, as if all charged to the same level. */
-        private fun useful(all: List<Here>): List<Here> = all.groupBy { it.more }.values.flatMap { same ->
+        /** Of the ways to one station those that are better, quicker or take less from other networks than any other, as if all charged to the same level. */
+        private fun useful(all: List<Here>): List<Here> {
             class Rated(val h: Here, val score: Double, val minutes: Double, val foreign: Double)
-            val rated = same.map { h ->
+            val rated = all.map { h ->
                 val s = h.site!!; val to = maxOf(max, h.arrive)
                 val time = chargeTime(h.arrive, to, cap, s.at.charger.maxKw)
-                Rated(h, h.score + time + h.arrive * LATE_MIN, h.minutes + time, h.foreignKwh + if (s.liked) 0.0 else (to - h.arrive) / 100 * cap)
+                Rated(h, h.score + time + h.arrive * LATE_MIN + money(s, h.arrive, to), h.minutes + time, h.foreign + foreign(s, h.arrive, to))
             }.sortedWith(compareBy({ it.score }, { it.foreign }))
             var least = Double.MAX_VALUE; var soonest = Double.MAX_VALUE
-            rated.filter { r -> (r.foreign < least - 0.25 || limit < Double.MAX_VALUE && r.minutes < soonest - 5).also { if (it) { least = minOf(least, r.foreign); soonest = minOf(soonest, r.minutes) } } }.map { it.h }
+            return rated.filter { r -> (r.foreign < least - 0.25 || limit < Double.MAX_VALUE && r.minutes < soonest - 5).also { if (it) { least = minOf(least, r.foreign); soonest = minOf(soonest, r.minutes) } } }.map { it.h }
         }
 
         private fun way(end: Here): Way {
@@ -342,10 +376,10 @@ object RoutePlanner {
             var next = end
             while (true) {
                 val h = next.before ?: break
-                if (h.site != null) stops.addFirst(At(h.site, h.arrive, next.left, next.more && !h.more))
+                if (h.site != null) stops.addFirst(At(h.site, h.arrive, next.left, next.more))
                 next = h
             }
-            return Way(stops, end.minutes, end.score, end.foreignKwh, end.more)
+            return Way(stops, end.minutes, end.score, end.foreign)
         }
     }
 
@@ -406,7 +440,7 @@ object RoutePlanner {
         val toEnd = leg.percent(leg.way.needed(pick.alongKm, road.km)) + leg.socFor(pick.detourKm / 2) + input.minArriveSoc + SPARE_SOC
         val target = (if (toEnd <= input.maxChargeSoc) toEnd else input.maxChargeSoc.toDouble()).coerceAtLeast(arrive)
         val kwh = (target - arrive) / 100 * leg.cap
-        return Stop(pick, arrive, target, chargeMinutes(arrive, target, leg.cap, pick.charger.maxKw), kwh, kwh * input.dcPrice, others)
+        return Stop(pick, arrive, target, chargeMinutes(arrive, target, leg.cap, pick.charger.maxKw), kwh, kwh * input.price(pick.charger), others)
     }
 
     /** The best other stations. When neither they nor [pick] are of a preferred network, the furthest one that is comes last, even if it costs a stop more. */

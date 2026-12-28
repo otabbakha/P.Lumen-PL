@@ -763,10 +763,10 @@
     <string name="route_note">A disponibilidade e os preços dos postos de carregamento não são em direto. As redes preferidas são escolhidas primeiro. A P.Lumen não tem navegação passo a passo.</string>
     <string name="route_networks_change">Ajustar</string>
     <string name="route_networks_none">Nenhuma selecionada</string>
-    <string name="route_first_sub">A P.Lumen usa estas redes até onde for possível. Usa outras quando, sem elas, a viagem demoraria muito mais ou não seria possível.</string>
+    <string name="route_first_sub">A P.Lumen usa estas redes até onde for possível. Usa outras só onde, sem elas, a viagem não seria possível ou demoraria muito mais.</string>
     <string name="route_own_first">As tuas redes nos primeiros %1$s, depois outras</string>
     <string name="route_stop_more">Carrega aqui um pouco mais, poupa-te uma paragem noutro lado.</string>
-    <string name="route_charge_more_sub" formatted="false">Na última paragem das tuas redes até 90 %, se isso poupar uma paragem.</string>
+    <string name="route_charge_more_sub" formatted="false">Nas paragens das tuas redes até 90 %, se isso poupar uma paragem.</string>
     <string name="route_show_all">Mostrar todas as paragens</string>
     <string name="route_show_next">Mostrar só a próxima</string>
     <string name="route_done">Concluída</string>

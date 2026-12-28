@@ -238,14 +238,17 @@ fun MapScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.flow
         }
     }
 
-    /** Plans the route to [d] at once (chips, dropped pin); on failure the planner opens with it and the error. */
+    /**
+     * The route to [d] (saved places, dropped pin): an electric car first asks for the levels, in the planner with
+     * the destination already in it. Others go at once; on failure the planner opens with it and the error.
+     */
     fun quickPlan(id: String, d: Found) {
         if (quickBusy != null) return
-        if (lat == null || lon == null) { quickDest = d; quickFailed = null; planOpen = true; return }
+        if (electric || lat == null || lon == null) { quickDest = d; quickFailed = null; planOpen = true; return }
         withConditions { on ->
             quickBusy = id
             scope.launch {
-                val result = planTrip(lat, lon, d, planInput(vm, settings, s, 15, 80, own), electric, vm.useAt(on, own))
+                val result = planTrip(lat, lon, d, planInput(vm, settings, s, settings.routeMinArrive, settings.routeMaxCharge, own), electric, vm.useAt(on, own))
                 quickBusy = null
                 result.onSuccess(::show).onFailure {
                     quickDest = d
@@ -816,8 +819,8 @@ private fun PlanSheet(
     val s = status
     var query by rememberSaveable { mutableStateOf(initial?.name ?: initialQuery ?: "") }
     var dest by remember { mutableStateOf(initial) }
-    var minArrive by rememberSaveable { mutableStateOf(15) }
-    var maxCharge by rememberSaveable { mutableStateOf(80) }
+    var minArrive by rememberSaveable { mutableStateOf(settings.routeMinArrive.coerceIn(ARRIVE.first(), ARRIVE.last())) }
+    var maxCharge by rememberSaveable { mutableStateOf(settings.routeMaxCharge.coerceIn(CHARGE.first(), CHARGE.last())) }
     var busy by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(initialFailed) }
     val now = System.currentTimeMillis() / 1000
@@ -844,9 +847,9 @@ private fun PlanSheet(
             Spacer(Modifier.height(14.dp))
             NetworkRow(settings.preferredNetworks) { networks = true }
             Spacer(Modifier.height(14.dp))
-            StepSlider(stringResource(R.string.route_arrive_min), minArrive, remember { (5..40 step 5).toList() }, { "$it %" }) { minArrive = it }
+            StepSlider(stringResource(R.string.route_arrive_min), minArrive, ARRIVE, { "$it %" }) { minArrive = it }
             Spacer(Modifier.height(6.dp))
-            StepSlider(stringResource(R.string.route_charge_max), maxCharge, remember { (50..100 step 5).toList() }, { "$it %" }) { maxCharge = it }
+            StepSlider(stringResource(R.string.route_charge_max), maxCharge, CHARGE, { "$it %" }) { maxCharge = it }
             if (settings.preferredNetworks.isNotEmpty() && maxCharge < app.plumen.route.RoutePlanner.MORE_SOC)
                 Txt(stringResource(R.string.route_charge_more_sub), size = 12, color = p.dim, modifier = Modifier.padding(start = 4.dp, end = 4.dp))
             Row(Modifier.padding(top = 6.dp, start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -870,6 +873,8 @@ private fun PlanSheet(
         PButton(stringResource(R.string.route_plan), Modifier.fillMaxWidth(), icon = Ic.route, enabled = dest != null && from != null && !busy, busy = busy) {
             val d = dest ?: return@PButton
             val (la, lo) = from ?: return@PButton
+            // The next route starts with the same levels.
+            if (electric) vm.update { it.copy(routeMinArrive = minArrive, routeMaxCharge = maxCharge) }
             withConditions { on ->
                 busy = true; failed = null
                 scope.launch {
@@ -918,11 +923,18 @@ internal fun NetworkSheet(chosen: Set<String>, onChosen: (Set<String>) -> Unit, 
     Txt(stringResource(R.string.route_first_sub), size = 12, color = P.c.dim, modifier = Modifier.padding(top = 10.dp, start = 4.dp, end = 4.dp))
 }
 
-private fun planInput(vm: MainViewModel, settings: app.plumen.data.AppSettings, s: app.plumen.domain.VehicleStatus?, minArrive: Int, maxCharge: Int, own: Stats.OwnUse?) = PlanInput(
+/** The levels to choose from (%): on arrival, and when charging. */
+private val ARRIVE = (5..40 step 5).toList()
+private val CHARGE = (50..100 step 5).toList()
+
+private suspend fun planInput(vm: MainViewModel, settings: app.plumen.data.AppSettings, s: app.plumen.domain.VehicleStatus?, minArrive: Int, maxCharge: Int, own: Stats.OwnUse?) = PlanInput(
     startSoc = s?.soc ?: 50.0, minArriveSoc = minArrive, maxChargeSoc = maxCharge,
     capacityKwh = own?.packKwh ?: vm.repo.capacityKwh ?: 50.0, consumption = own?.per100 ?: DEFAULT_CONSUMPTION,
     dcPrice = settings.dcPrice, preferred = settings.preferredNetworks, homePrice = app.plumen.domain.Pricing.typical(settings),
     startOdo = s?.odometerKm?.takeIf { s.soc != null },
+    // Only needed when some networks are preferred.
+    prices = if (settings.preferredNetworks.isEmpty()) emptyList() else vm.repo.networkPrices(),
+    otherPrice = app.plumen.route.NetworkPrices.foreign(settings.dcPrice, settings.currency),
 )
 
 /** Name shown for a saved place: Home and Work from the app texts, own places as typed. */
