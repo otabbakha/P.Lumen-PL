@@ -31,6 +31,17 @@ class NewsTest {
         }
     }
 
+    @Test fun picturesAreThereAndSmall() {
+        val shown = file.filter { it.picture }
+        assertTrue("nothing fixed", shown.none { it.kind == NewsItem.Kind.FIXED })
+        val names = shown.flatMap { n -> listOf(true, false).flatMap { dark -> listOf("de", "en").map { NewsItem.picture(n.id, dark, it) } } }
+        names.forEach { assertTrue(it, File("src/main/assets/$it").length() in 1..30 * 1024L) }
+        val all = File("src/main/assets/news").listFiles().orEmpty()
+        assertEquals("no file without an entry", names.toSet(), all.map { "news/" + it.name }.toSet())
+        assertTrue(all.sumOf { it.length() } < 1024 * 1024)
+        assertEquals("news/7_light_en.webp", NewsItem.picture(7, false, "pt"))
+    }
+
     @Test fun onlyWhatIsNotSeenYet() {
         val all = listOf(item(1), item(2, beta = true), item(3, NewsItem.Kind.FIXED), item(4))
         assertEquals("a skipped version is in it too", listOf(2, 3, 4), News.since(all, 1, beta = true).map { it.id })

@@ -21,6 +21,8 @@ import app.plumen.ui.MainViewModel
 import app.plumen.ui.PLumenRoot
 import app.plumen.ui.PLumenTheme
 
+val tmpPage by lazy { Runtime.getRuntime().exec(arrayOf("getprop", "debug.plumen.page")).inputStream.bufferedReader().readText().trim() }
+
 class MainActivity : AppCompatActivity() {
     private val vm: MainViewModel by viewModels()
     /** Opened for something since the app was last left, see [MainViewModel.openedPlainly]. */
@@ -42,7 +44,7 @@ class MainActivity : AppCompatActivity() {
         if (savedInstanceState == null) vm.refresh(app.plumen.core.LogText.OPENED)
         setContent {
             val s by vm.settings.collectAsStateWithLifecycle()
-            PLumenTheme(s.theme) { PLumenRoot(vm) }
+            PLumenTheme(s.theme) { if (tmpPage.startsWith("st_")) app.plumen.ui.screens.TmpStops(tmpPage.drop(3)) else PLumenRoot(vm) }
         }
     }
 

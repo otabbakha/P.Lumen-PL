@@ -142,7 +142,7 @@ fun DayMap(routes: List<DayRoute>, stops: List<DayStop>, selected: Long?, modifi
     // The whole day in view, also when a further place or a road that leads further out comes in.
     LaunchedEffect(map.ready, map.size, corners) {
         if (!map.ready) return@LaunchedEffect
-        if (corners.size > 1) map.size.let { map.fit(corners, MapFree(it.width / 6, it.height / 6, it.width / 6, it.height / 6)) } else corners.firstOrNull()?.let { map.show(it, 14.0) }
+        if (corners.size > 1) map.fit(corners, map.size.width / 6, map.size.height / 6) else corners.firstOrNull()?.let { map.show(it, 14.0) }
     }
     // A picked trip draws itself along its roads, also when they come in later.
     val drawn = routes.firstOrNull { it.id == selected }?.let { r -> r.id to r.lines.count { it.road } }
