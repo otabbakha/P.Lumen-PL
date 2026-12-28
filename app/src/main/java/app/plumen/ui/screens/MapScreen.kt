@@ -219,7 +219,7 @@ fun MapScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.flow
     // The route is shown at once; the stations along it follow. Closing the route or planning another one ends this.
     LaunchedEffect(planned?.run, planned?.stations == Stations.LOADING) {
         val route = planned?.takeIf { it.stations == Stations.LOADING } ?: return@LaunchedEffect
-        val next = try { stationsAlong(route, vm.repo.chargerFiles).let { found -> kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { route.withStations(found) } } } catch (e: CancellationException) { throw e } catch (e: Exception) { route.copy(stations = Stations.FAILED) }
+        val next = try { stationsAlong(route, vm.repo.chargerFiles).let { found -> kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { route.withStations(found).checked(Routing::detours) } } } catch (e: CancellationException) { throw e } catch (e: Exception) { route.copy(stations = Stations.FAILED) }
         planned = planned.replacedBy(next)
     }
 
@@ -518,6 +518,9 @@ fun MapScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.flow
                 val next = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { pl.withStop(idx, pick) }
                 vm.repo.changeStops(pl.at) { it.before(idx) }
                 planned = planned.replacedBy(next)
+                // Shown at once; the real way to a stop that is new follows.
+                val real = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { next.checked(Routing::detours) }
+                planned = planned.replacedBy(real.copy(next = planned?.next ?: real.next))
             }
         }
     }
@@ -1017,7 +1020,9 @@ private suspend fun stationsAlong(pl: Planned, files: app.plumen.car.ChargerFile
     val found = Chargers(Http.client, files).alongRoute(Routing.sample(road.points, 3.0).map { it.lat to it.lon })
     return kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
         val fine = Routing.sample(road.points, 0.5)
-        found.map { c ->
+        // Along the road first: which side a station is on matters, the other one can be a long way.
+        val at = found.associateWith { Routing.project(fine, it.lat, it.lon) }
+        Chargers.places(found) { c -> Routing.side(road.points, at.getValue(c).first, c.lat, c.lon) }.map { c ->
             val liked = Chargers.matches(c.operator, pl.input.preferred)
             val (along, off) = Routing.project(fine, c.lat, c.lon)
             // Way there and back, roads are about a third longer than the straight line.
@@ -1054,7 +1059,7 @@ private fun StopSheet(pl: Planned, index: Int, onDismiss: () -> Unit, done: Bool
                     ) {
                         Column(Modifier.weight(1f)) {
                             Txt(c.charger.label(), size = 15, maxLines = 1)
-                            val detourMin = (c.detourKm / 50.0 * 60).toInt()
+                            val detourMin = c.detourMin.toInt()
                             Txt(
                                 listOfNotNull(
                                     c.charger.maxKw?.let { Fmt.n(it) + " kW" } ?: stringResource(R.string.route_kw_unknown),

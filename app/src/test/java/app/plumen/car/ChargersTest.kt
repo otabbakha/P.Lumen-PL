@@ -43,6 +43,36 @@ class ChargersTest {
         assertTrue(Chargers.matches("Filderstadtwerke", setOf("Stadtwerke")))
     }
 
+    private fun charger(name: String, lat: Double, points: Int? = null, kw: Double? = 300.0, near: Int = 0) = Charger(name, lat, 10.0, 0.0, points, kw, true, false, name, near = near)
+
+    @Test fun powerOutOfTheNameWhenNoneIsEntered() {
+        assertEquals(300.0, Chargers.power(null, "Ladepark 8x300 kW")!!, 0.0)
+        assertEquals(22.5, Chargers.power(null, "Markt 22,5kW")!!, 0.0)
+        assertEquals(50.0, Chargers.power(50.0, "Hub 300 kW")!!, 0.0)
+        listOf("Hub 77", "Speicher 500 kWh", "", "Halle 1 kW").forEach { assertEquals(it, null, Chargers.power(null, it)) }
+    }
+
+    @Test fun nonsenseIsNoNumberOfChargePoints() {
+        assertEquals(8, Chargers.count(8, 300.0))
+        listOf(150 to 150.0, 360 to null, 61 to 300.0, 0 to 50.0, null to 50.0).forEach { (n, kw) -> assertEquals(null, Chargers.count(n, kw)) }
+    }
+
+    @Test fun chargersOfOneOperatorAreOnePlace() {
+        // 0.001 degrees are about 110 m.
+        val all = listOf(charger("Volt", 50.0, 2, 150.0, near = 1), charger("Volt GmbH · Hub 2", 50.001, 4, near = 2), charger("Volt", 50.0005), charger("Ampere", 50.0, 2), charger("Volt", 50.01, 2), charger("", 50.0, 1), charger("", 50.0, 1))
+        val p = Chargers.places(all)
+        val hub = p.single { it.name == "Volt GmbH · Hub 2" }
+        assertEquals(7, hub.points); assertEquals(300.0, hub.maxKw!!, 0.0); assertEquals(3, hub.near)
+        // Another operator, one further away, and those without a name stay.
+        assertEquals(5, p.size)
+    }
+
+    @Test fun bothSidesOfTheRoadStayApart() {
+        val all = listOf(charger("Volt", 50.0, 4), charger("Volt", 50.001, 4))
+        assertEquals(2, Chargers.places(all) { if (it.lat > 50.0005) 1 else -1 }.size)
+        assertEquals(8, Chargers.places(all).single().points)
+    }
+
     @Test fun parsesOverpass() {
         val json = """{"elements":[{"type":"node","lat":49.0,"lon":11.0,"tags":{"amenity":"charging_station","operator":"EnBW","capacity":"4","socket:type2_combo":"4","socket:type2_combo:output":"150 kW"}}]}"""
         val c = Chargers.parse(json, 49.0, 11.1).single()

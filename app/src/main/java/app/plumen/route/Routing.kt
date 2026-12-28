@@ -32,10 +32,13 @@ data class Road(val points: List<RoutePoint>, val km: Double, val minutes: Doubl
 
 /**
  * Driving routes from OpenStreetMap data: the OSRM car router run by FOSSGIS for openstreetmap.org
- * (no key, no Google). Only start and destination are sent.
+ * (no key, no Google). Start and destination are sent, and for the charging stops [Detours] asks for.
  */
 object Routing {
     private const val BASE = "https://routing.openstreetmap.de/routed-car/route/v1/driving/"
+
+    /** Fewer stations to ask for when all of them were too many. */
+    private const val FEW = 6
 
     private val turn = Mutex()
     private var last = 0L
@@ -59,6 +62,28 @@ object Routing {
         val body = runCatching { Http.client.newCall(req).execute().use { if (it.isSuccessful) it.body?.string() else null } }.getOrNull()
             ?: return@withContext null
         parse(body)
+    }
+
+    /**
+     * The real extra way to stations along [road], each with [Candidate.roadMin]: from the road before a station
+     * to it and back to the road behind it, against staying on the road. It finds what the distance to the road
+     * does not tell: the rest area is on the other side, or the next exit is far. Those without a way there are
+     * missing; null when the service gave no answer.
+     */
+    suspend fun detours(road: Road, stations: List<Candidate>): List<Candidate>? = withContext(Dispatchers.IO) {
+        if (stations.isEmpty()) return@withContext emptyList()
+        // The plan waits for it, so not for long.
+        val client = Http.client.newBuilder().callTimeout(8, java.util.concurrent.TimeUnit.SECONDS).build()
+        var refused = false
+        suspend fun ask(some: List<Candidate>): List<Candidate>? {
+            waitTurn()
+            return runCatching {
+                val req = okhttp3.Request.Builder().url(BASE + Detours.places(road, some) + "?overview=false&steps=false&continue_straight=false").header("User-Agent", Http.USER_AGENT).build()
+                client.newCall(req).execute().use { refused = it.code in 400..499; Detours.parse(it.body?.string().orEmpty(), some) }
+            }.getOrNull()
+        }
+        // Too many places in one question, for the service: then only the first ones, the stops themselves.
+        ask(stations) ?: if (refused && stations.size > FEW) ask(stations.take(FEW)) else null
     }
 
     /** The way from one point to another with its alternatives, best first; null when the service gave no answer. */
@@ -126,6 +151,18 @@ object Routing {
         points.forEach { p -> if (p.km - out.last().km >= stepKm) out.add(p) }
         if (out.last() != points.last()) out.add(points.last())
         return out
+    }
+
+    /** On which side of the road a place [along] it lies: 1 left, -1 right in the direction of travel. */
+    fun side(points: List<RoutePoint>, along: Double, lat: Double, lon: Double): Int {
+        // [along] comes from points half a kilometre apart; the nearest piece of the road is around it.
+        val from = points.binarySearchBy(along - 1) { it.km }.let { if (it < 0) -it - 1 else it }
+        val here = points.drop(from).takeWhile { it.km <= along + 1 }
+        val at = here.indices.minByOrNull { app.plumen.car.Chargers.distanceKm(here[it].lat, here[it].lon, lat, lon) } ?: return 0
+        val a = here[(at - 1).coerceAtLeast(0)]; val b = here[(at + 1).coerceAtMost(here.lastIndex)]
+        val east = kotlin.math.cos(lat * Math.PI / 180)
+        val cross = (b.lon - a.lon) * east * (lat - a.lat) - (b.lat - a.lat) * (lon - a.lon) * east
+        return if (cross > 0) 1 else -1
     }
 
     /** Distance along the route of the point nearest to (lat, lon), and how far off the route it lies (km). */
