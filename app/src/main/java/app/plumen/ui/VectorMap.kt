@@ -1,6 +1,5 @@
 package app.plumen.ui
 
-import androidx.compose.ui.graphics.toArgb
 import android.content.ComponentCallbacks
 import android.content.Context
 import android.content.res.Configuration
@@ -270,18 +269,24 @@ internal class MapState(internal val density: Float) {
     /** Whether [at] can be seen now. */
     fun shows(at: MapPoint): Boolean = pixel(at)?.let { it.x in 0f..size.width.toFloat() && it.y in 0f..size.height.toFloat() } == true
 
-    /** All [points] in view from above, with [side] and [top] pixels free around them. */
-    fun fit(points: List<MapPoint>, side: Int, top: Int, animate: Boolean = false) {
+    /** The view is the one [fit] made: nobody has moved it since, neither by hand nor with a button. */
+    var fitted = false
+        private set
+
+    /** All [points] in view from above, in the part of the map that [free] leaves. */
+    fun fit(points: List<MapPoint>, free: MapFree, animate: Boolean = false) {
         if (points.size < 2) return
         val bounds = LatLngBounds.Builder().includes(points.map { LatLng(it.lat, it.lon) }).build()
-        val found = map?.getCameraForLatLngBounds(bounds, intArrayOf(side, top, side, top), 0.0, 0.0) ?: return
+        val found = map?.getCameraForLatLngBounds(bounds, intArrayOf(free.left, free.top, free.right, free.bottom), 0.0, 0.0) ?: return
         deep = false
         focus = 0.5f
         val position = CameraPosition.Builder(found).bearing(0.0).tilt(0.0).padding(0.0, 0.0, 0.0, 0.0)
         go(if (found.zoom > CLOSE) position.zoom(CLOSE).build() else position.build(), animate)
+        fitted = true
     }
 
     private fun go(position: CameraPosition, animate: Boolean, ms: Int = 500) {
+        fitted = false
         val update = CameraUpdateFactory.newCameraPosition(position)
         if (animate) map?.easeCamera(update, ms) else map?.moveCamera(update)
     }
@@ -300,6 +305,9 @@ internal class MapState(internal val density: Float) {
     /** Follows the camera, also when the user moves it. */
     internal fun follow(position: CameraPosition) { moving = true; bearing = position.bearing; tilt = position.tilt }
 
+    /** Somebody moves the map by hand. */
+    internal fun touched() { fitted = false }
+
     /** At rest: the view may have been tilted by hand. */
     internal fun rest() { map?.cameraPosition?.let(::follow); (tilt >= SLANT / 2).let { if (it && !deep) flatZoom = null; deep = it }; moving = false; rests++ }
 
@@ -316,6 +324,30 @@ internal class MapState(internal val density: Float) {
 internal fun rememberMapState(): MapState {
     val density = LocalContext.current.resources.displayMetrics.density
     return remember { MapState(density) }
+}
+
+/** How much of the map stays empty on each side, in pixels. */
+internal data class MapFree(val left: Int, val top: Int, val right: Int, val bottom: Int) {
+    companion object {
+        /** Half a pin and a little air, so that no pin is cut off (dp). */
+        private const val PIN = 24
+        /** The round buttons at the right with their distance to the edge (dp). */
+        private const val BUTTONS = 60
+        /** So much of the height is always left for the route (dp), or half of a very low map. */
+        private const val LEAST = 96
+
+        /**
+         * For a map of [size] with [top] and [bottom] pixels covered by the search field and the panel. When they leave
+         * too little, both give way in proportion: without any room there would be no view at all.
+         */
+        fun of(size: IntSize, density: Float, top: Int, bottom: Int): MapFree {
+            val pin = PIN * density
+            val up = top + pin; val down = bottom + pin
+            val most = size.height - minOf(LEAST * density, size.height / 2f)
+            val share = minOf(1f, most / (up + down))
+            return MapFree(minOf(pin, size.width / 4f).toInt(), (up * share).toInt(), minOf(BUTTONS * density + pin, size.width / 4f).toInt(), (down * share).toInt())
+        }
+    }
 }
 
 /**
@@ -344,6 +376,7 @@ internal fun VectorMap(state: MapState, lines: List<MapLine>, pins: List<MapPin>
         view.getMapAsync { m ->
             if (gone) return@getMapAsync
             m.addOnCameraIdleListener { state.rest() }
+            m.addOnCameraMoveStartedListener { why -> if (why == MapLibreMap.OnCameraMoveStartedListener.REASON_API_GESTURE) state.touched() }
             m.addOnCameraMoveListener { state.follow(m.cameraPosition) }
             m.addOnMapLongClickListener { at -> press.value?.invoke(MapPoint(at.latitude, at.longitude)); press.value != null }
             m.addOnMapClickListener { at ->
@@ -381,24 +414,9 @@ internal fun VectorMap(state: MapState, lines: List<MapLine>, pins: List<MapPin>
         onDispose { lifecycle.removeObserver(watch); follow(Lifecycle.State.CREATED) }
     }
     val map = state.map
-    var kind by remember { mutableStateOf("0") }
-    var way by remember { mutableStateOf("") }
-    LaunchedEffect(map) {
-        var last = ""
-        fun prop(n: String) = Runtime.getRuntime().exec(arrayOf("getprop", n)).inputStream.bufferedReader().readText().trim()
-        while (true) {
-            val (n, cam, r) = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { Triple(prop("debug.kind"), prop("debug.cam"), prop("debug.way")) }
-            kind = n; way = r
-            if (cam != last && cam.isNotEmpty() && map != null) { last = cam; val v = cam.split("_").map { it.toDouble() }
-                map.moveCamera(CameraUpdateFactory.newCameraPosition(CameraPosition.Builder().target(LatLng(v[0], v[1])).zoom(v[2]).tilt(v[3]).bearing(v[4]).build())) }
-            kotlinx.coroutines.delay(700)
-        }
-    }
-    val gold = P.c.gold.toArgb(); val ground = P.c.background.toArgb()
-    val lines = if (way == "1") wayLines(TMP_WAY.chunked(2).map { MapPoint(it[1], it[0]) }, gold, ground) else lines
-    LaunchedEffect(map, dark, kind) {
+    LaunchedEffect(map, dark) {
         state.style = null
-        map?.setStyle(Style.Builder().fromJson(mapStyle(asset(ctx, if (kind == "A" || kind == "B") "style_$kind.json" else "map_style.json"), asset(ctx, if (kind == "A" || kind == "B") "colors_$kind.json" else "map_colors.json"), dark))) { state.style = it }
+        map?.setStyle(Style.Builder().fromJson(mapStyle(asset(ctx, "map_style.json"), asset(ctx, "map_colors.json"), dark))) { state.style = it }
     }
     // A style that is being replaced can not be changed any more.
     val style = state.style
@@ -407,7 +425,7 @@ internal fun VectorMap(state: MapState, lines: List<MapLine>, pins: List<MapPin>
     }
     val raised = state.raised
     LaunchedEffect(style, raised) {
-        for (id in listOf("building_3d", "building_rim", "building_roof")) style?.takeIf { it.isFullyLoaded }?.getLayer(id)?.setProperties(PropertyFactory.visibility(if (raised) Property.VISIBLE else Property.NONE))
+        style?.takeIf { it.isFullyLoaded }?.getLayer("building_3d")?.setProperties(PropertyFactory.visibility(if (raised) Property.VISIBLE else Property.NONE))
     }
     // The pictures the style has, the longest unused one first.
     val known = remember(style) { linkedSetOf<String>() }
@@ -420,5 +438,3 @@ internal fun VectorMap(state: MapState, lines: List<MapLine>, pins: List<MapPin>
     }
     AndroidView({ view }, modifier.onSizeChanged { state.size = it })
 }
-
-private val TMP_WAY = listOf(9.975721, 53.578535, 9.976062, 53.57828, 9.976447, 53.578077, 9.976934, 53.577812, 9.977256, 53.577541, 9.977557, 53.577284, 9.977786, 53.577059, 9.977896, 53.576906, 9.977945, 53.576628, 9.977893, 53.576421, 9.977768, 53.576103, 9.977623, 53.57573, 9.977486, 53.575382, 9.977368, 53.575012, 9.9773, 53.574502, 9.97734, 53.574281, 9.977479, 53.573891, 9.977644, 53.573549, 9.977928, 53.573096, 9.978128, 53.572721)

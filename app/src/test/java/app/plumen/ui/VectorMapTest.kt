@@ -1,5 +1,6 @@
 package app.plumen.ui
 
+import androidx.compose.ui.unit.IntSize
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -66,5 +67,25 @@ class VectorMapTest {
             assertEquals("rgba(255,0,16,0.502)", p.getValue("color").jsonPrimitive.content)
             assertEquals("3.5", p.getValue("width").toString()); assertEquals("true", p.getValue("dotted").toString())
         } finally { Locale.setDefault(before) }
+    }
+
+    @Test fun aRouteStaysAboveThePanel() {
+        val size = IntSize(1080, 2400)
+        val free = MapFree.of(size, 2.625f, 200, 1500)
+        // The panel covers far more than the search field; no pin touches either.
+        assertTrue(free.bottom > free.top)
+        assertTrue(free.top > 200); assertTrue(free.bottom > 1500)
+        // The round buttons are at the right.
+        assertTrue(free.right > free.left)
+        assertTrue(size.height - free.top - free.bottom > 500)
+    }
+
+    @Test fun littleRoomStillGivesAView() {
+        for (size in listOf(IntSize(1080, 2400), IntSize(720, 600), IntSize(300, 120))) for (covered in listOf(0, size.height / 2, size.height, size.height * 2)) {
+            val free = MapFree.of(size, 2.625f, 200, covered)
+            assertTrue("$size $covered", size.height - free.top - free.bottom >= minOf(96 * 2.625f, size.height / 2f).toInt())
+            assertTrue("$size $covered", size.width - free.left - free.right >= size.width / 2)
+            if (covered > 200) assertTrue("$size $covered", free.bottom > free.top)
+        }
     }
 }

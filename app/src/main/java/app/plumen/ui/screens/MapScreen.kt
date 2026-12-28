@@ -36,6 +36,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -44,8 +45,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.graphics.graphicsLayer
@@ -85,6 +90,7 @@ import app.plumen.ui.Found
 import app.plumen.ui.Ic
 import app.plumen.ui.ListRow
 import app.plumen.ui.MainViewModel
+import app.plumen.ui.MapFree
 import app.plumen.ui.MapPin
 import app.plumen.ui.MapPoint
 import app.plumen.ui.P
@@ -335,7 +341,12 @@ fun MapScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.flow
         else if (middle != null) map.look(middle, null, 0.5f, maxOf(map.zoom, 15.5), animate)
     }
 
-    Box(Modifier.fillMaxSize().background(p.background)) {
+    // What lies over the map, in pixels: the search field at the top, and at the bottom everything from the panel of the route down.
+    var frame by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    var topBar by remember { mutableIntStateOf(0) }
+    var covered by remember(planned == null) { mutableIntStateOf(0) }
+
+    Box(Modifier.fillMaxSize().background(p.background).onGloballyPositioned { frame = it }) {
         CarMap(
             map = map,
             again = again,
@@ -349,6 +360,8 @@ fun MapScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.flow
             toCar = toCar,
             toPicked = toPicked,
             overview = overview,
+            topBar = topBar,
+            covered = covered,
             mark = { bearing, tilt, moving -> carMark(vm, s?.heading, bearing, tilt, moving) },
             deep = settings.map3d,
             toward = planned?.plan?.road?.startsToward() ?: s?.heading,
@@ -366,7 +379,7 @@ fun MapScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.flow
         Column(Modifier.align(Alignment.TopCenter).fillMaxWidth()) {
             // Search field floating at the top: opens the route planner.
             Row(
-                Modifier.padding(12.dp).fillMaxWidth()
+                Modifier.onSizeChanged { topBar = it.height }.padding(12.dp).fillMaxWidth()
                     .clip(RoundedCornerShape(24.dp)).background(p.card).border(1.5.dp, p.border, RoundedCornerShape(24.dp))
                     .clickable { planOpen = true }.padding(horizontal = 16.dp, vertical = 13.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -462,7 +475,7 @@ fun MapScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.flow
                         // Exactly the plan from before, and no second question.
                         onUndo = { u -> changing?.cancel(); planned = u.before.copy(mealsSeen = pl.mealsSeen + u.key) },
                     )
-                    ResultPanel(pl, electric, settings.fahrenheit, navName, Modifier.heightIn(max = maxPanel), onStop = { stopOpen = it }, done = doneOf(pl), arrive = arriveOf(pl), play = active && !navStops && stopOpen == null, onGone = { seen(pl, it) }, onRetry = { planned = pl.copy(stations = Stations.LOADING) }, eat = eating) {
+                    ResultPanel(pl, electric, settings.fahrenheit, navName, Modifier.heightIn(max = maxPanel).onGloballyPositioned { panel -> frame?.takeIf { it.isAttached }?.let { covered = it.size.height - it.localPositionOf(panel, Offset.Zero).y.toInt() } }, onStop = { stopOpen = it }, done = doneOf(pl), arrive = arriveOf(pl), play = active && !navStops && stopOpen == null, onGone = { seen(pl, it) }, onRetry = { planned = pl.copy(stations = Stations.LOADING) }, eat = eating) {
                         when {
                             doneOf(pl).firstOpen(pl.plan.stops.size) == pl.plan.stops.size -> navigate(pl.dest.lat, pl.dest.lon, pl.dest.name)
                             navName == null -> navStops = true
@@ -1176,12 +1189,12 @@ private fun Compass(map: app.plumen.ui.MapState, modifier: Modifier, onClick: ()
 @Composable
 private fun CarMap(
     map: app.plumen.ui.MapState, again: kotlinx.coroutines.flow.Flow<*>, car: MapPoint?, chargers: List<Charger>, planned: Planned?, done: Set<Int>,
-    picked: Charger?, onCharger: (Charger) -> Unit, onTap: () -> Unit, toCar: Int, toPicked: Int, overview: Int, mark: @Composable (bearing: Double, tilt: Double, moving: Boolean) -> Pair<String, Bitmap>, deep: Boolean, toward: Double?, onStop: (Int) -> Unit,
+    picked: Charger?, onCharger: (Charger) -> Unit, onTap: () -> Unit, toCar: Int, toPicked: Int, overview: Int, topBar: Int, covered: Int, mark: @Composable (bearing: Double, tilt: Double, moving: Boolean) -> Pair<String, Bitmap>, deep: Boolean, toward: Double?, onStop: (Int) -> Unit,
     dropped: MapPoint?, onLongPress: (MapPoint) -> Unit, modifier: Modifier,
 ) {
     val p = P.c
     val ctx = LocalContext.current
-    // Centre on the car once it is known; fit the whole route once for each planning run, not again when the stops arrive.
+    // Centre on the car once it is known; fit the whole route into what the panel leaves free.
     var centred by remember { mutableStateOf(false) }
     LaunchedEffect(car, centred, map.ready) { if (map.ready && car != null && !centred) { map.show(car, 12.0); if (deep) map.look(car, toward, LOW); centred = true } }
     // Map tab tapped again: back to the car, a planned route stays.
@@ -1194,10 +1207,18 @@ private fun CarMap(
     // Its round button also comes close again.
     LaunchedEffect(toCar) { if (toCar > 0) carNow.value?.let { if (map.deep) map.look(it, towardNow.value, if (planned == null) LOW else ABOVE_PANEL, animate = !still) else map.show(it, 14.0, animate = !still) } }
     LaunchedEffect(toPicked) { if (toPicked > 0) picked?.let { map.bring(MapPoint(it.lat, it.lon), 0.28f, animate = !still) } }
-    LaunchedEffect(planned?.run, map.ready, overview) {
-        val road = planned?.plan?.road?.points?.takeIf { map.ready } ?: return@LaunchedEffect
-        val edge = (map.density * 90).toInt()
-        map.fit(road.map { MapPoint(it.lat, it.lon) }, minOf(edge, map.size.width / 4), minOf(edge * 2, map.size.height / 4), animate = !still)
+    // Once for each planning run and each way back from the tilted view. The panel grows when the stops arrive: then again, unless somebody has moved the map since.
+    var fitFor by remember { mutableStateOf<Pair<Any, Int>?>(null) }
+    LaunchedEffect(planned?.run, map.ready, overview, topBar, covered) {
+        val route = planned?.takeIf { map.ready && covered > 0 } ?: return@LaunchedEffect
+        val now = route.run to overview
+        if (fitFor == now) {
+            // The panel may still be growing.
+            delay(200)
+            if (!map.fitted) return@LaunchedEffect
+        }
+        fitFor = now
+        map.fit(route.plan.road.points.map { MapPoint(it.lat, it.lon) }, MapFree.of(map.size, map.density, topBar, covered), animate = !still)
     }
     // A long press anywhere drops a pin; the map moves so that it is in view.
     LaunchedEffect(dropped, map.ready) { if (map.ready) dropped?.let { map.show(it, animate = !still) } }
@@ -1321,32 +1342,4 @@ private fun openNav(ctx: Context, lat: Double, lon: Double, name: String, pkg: S
     val intent = Intent(Intent.ACTION_VIEW, uri)
     val chosen = pkg.isNotEmpty() && runCatching { ctx.startActivity(Intent(intent).setPackage(pkg)) }.isSuccess
     if (!chosen) runCatching { ctx.startActivity(intent) }
-}
-
-@Composable internal fun TmpStops(page: String) {
-    val food = 1 shl app.plumen.car.Nearby.FOOD.ordinal; val wc = 1 shl app.plumen.car.Nearby.TOILETS.ordinal; val cafe = 1 shl app.plumen.car.Nearby.CAFE.ordinal
-    fun ch(name: String, km: Double, kw: Double, near: Int = 0, dist: Double = 0.0, min: Double = 0.4) = Candidate(app.plumen.car.Charger(name, 50.0 + km / 1000, 10.0, dist, 8, kw, true, false, name, preferred = name.startsWith("Ladepark Nord"), near = near), km, 0.4, min)
-    val all = listOf(ch("Ladepark Nord", 135.0, 300.0, wc or cafe), ch("Ladepark Nord", 285.0, 300.0, 0), ch("Rasthof Mitte", 270.0, 300.0, food or wc, min = 1.0), ch("Ladepark Nord", 262.0, 150.0, food or cafe or wc, min = 5.0), ch("Autohof Süd", 255.0, 150.0, food, min = 6.0), ch("Ladepark Nord", 420.0, 400.0, wc))
-    val road = app.plumen.route.Road(listOf(app.plumen.route.RoutePoint(50.0, 10.0, 0.0), app.plumen.route.RoutePoint(50.52, 10.0, 520.0)), 520.0, 289.0)
-    val input = PlanInput(85.0, 15, 80, 46.0, 18.5, 0.51, setOf("Ladepark Nord"), homePrice = 0.30, otherPrice = 0.79)
-    val zone = java.time.ZoneId.systemDefault()
-    var pl by remember { mutableStateOf(Planned.start(road, input, Found("München", "", 50.52, 10.0), true).copy(at = java.time.LocalDate.now().atTime(9, 45).atZone(zone).toEpochSecond()).withStations(all).withStop(1, all[1])) }
-    var meal by remember { mutableStateOf<Meal?>(null) }
-    var fast by remember { mutableStateOf(page != "list") }
-    LaunchedEffect(Unit) {
-        val m = pl.findMeal(emptySet(), zone)
-        android.util.Log.i("TMPSTOPS", "stops " + pl.plan.stops.map { "${it.at.charger.name} ${it.at.alongKm}" } + " meal ${m?.stop} ${m?.choice?.minutes} total ${pl.shownMin}")
-        if (page == "undo" && m != null) pl = pl.withStop(m.stop, m.choice.at).copy(undo = Undo(m.stop, m.key, pl)) else meal = m
-    }
-    Box(Modifier.fillMaxSize().background(Color(app.plumen.ui.mapGround(P.c.dark))).padding(top = 40.dp, bottom = 30.dp, start = 12.dp, end = 12.dp), contentAlignment = Alignment.BottomEnd) {
-        if (page.startsWith("list")) {
-            val near = listOf(ch("Stadtwerke Musterstadt", 0.0, 22.0, 0, 0.4), ch("Ladepark Nord", 0.0, 50.0, cafe, 0.9), ch("Rasthof Mitte", 0.0, 300.0, food or wc, 1.8), ch("Parkhaus Mitte", 0.0, 11.0, 0, 2.1), ch("Ladepark Nord", 0.0, 300.0, food, 2.6), ch("Autohof Süd", 0.0, 150.0, food or wc or cafe, 6.3)).map { it.charger }
-            ChargerButton(if (page == "listnone") near.filter { (it.maxKw ?: 0.0) < 100 } else near, false, null, true, 460.dp, fast, { fast = it }, {}, {}) {}
-        } else ResultPanel(pl, true, false, "Musternavi", Modifier.fillMaxWidth(), {}, {}, play = false, eat = Eating(meal, onChange = { m -> pl = pl.withStop(m.stop, m.choice.at).copy(undo = Undo(m.stop, m.key, pl)) }, onSeen = { meal = null }, onUndo = { pl = it.before; meal = null })) {}
-    }
-    if (page == "sheet") {
-        var choices by remember { mutableStateOf<List<Choice>?>(null) }
-        LaunchedEffect(Unit) { choices = pl.choicesFor(1); android.util.Log.i("TMPSTOPS", "choices " + choices!!.map { "${it.at.charger.name} ${it.at.alongKm} ${it.minutes}" }) }
-        StopSheet(pl, 1, {}, false, pl.arrivals(StopsDone(pl.at), null)[1], {}, choices) {}
-    }
 }

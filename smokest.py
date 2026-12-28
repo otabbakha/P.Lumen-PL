@@ -1,59 +1,49 @@
-exec(open('smokehead.py').read())
-import os
-def pic2(n):  # full-size for crops
-    return Image.open(io.BytesIO(subprocess.run(['adb','exec-out','screencap','-p'],capture_output=True).stdout)).convert('RGB')
-sh('pm','grant','app.plumen','android.permission.POST_NOTIFICATIONS')
-def go(page,lang,night,scale='1.0'): sh('setprop','debug.plumen.page',page); start(lang,night,scale); time.sleep(3)
-def key(lang,night,scale): return f"{lang}_{'dunkel' if night else 'hell'}"+('' if scale=='1.0' else '_150')
-D,H=True,False
-JOB={'c':[('upd_card','pt',D,'1.5'),('upd_card','fr',H,'1.5'),('upd_card','de',D,'1.5')],'d':[]}[PART]
-if PART=='b':
-    for lang in('en','de'):
-        for night in(D,H):
-            for id,page in((24,'st_sheet'),(22,'st_list100')):
-                go(page,lang,night); im=pic2(page); pic('src_'+page+'_'+key(lang,night,'1.0'))
-                n=nodes(); print('RES src',page,lang,[(t[:30],b) for t,b in n][:40])
-                want=('Other stations','Andere Stationen','Andere Ladestationen','Other charging stations') if id==24 else ('100 kW+','Ab 100 kW')
-                hit=[b for t,b in n if any(t.startswith(w) for w in want)]
-                y=(hit[0][1]-24) if hit else 900
-                y=max(0,min(y,im.height-500)); f=f"n_{id}_{'dunkel' if night else 'hell'}_{lang}.webp"
-                (im.crop((22,972,1058,1430)) if id==24 else im.crop((100,1418,1052,1876))).save(f,'WEBP',quality=80); print('RES size',f,os.path.getsize(f))
-                subprocess.run(['adb','push',f,'/data/data/app.plumen/files/'+f],capture_output=True)
-    print('RES',sh('chmod','666','/data/data/app.plumen/files/n_22_hell_en.webp'),sh('sh','-c','"chmod 666 /data/data/app.plumen/files/n_*; restorecon -R /data/data/app.plumen/files; ls -lZ /data/data/app.plumen/files | tail -9"'))
+import base64,io,sys
+sys.argv=['x','open','start']; exec(open('smoke.py').read())
+from PIL import Image
+def pic(n):
+    d=subprocess.run(['adb','exec-out','screencap','-p'],capture_output=True).stdout
+    im=Image.open(io.BytesIO(d)).convert('RGB'); o=io.BytesIO(); im.save(o,'JPEG',quality=90,subsampling=0); s=base64.b64encode(o.getvalue()).decode()
+    for i in range(0,len(s),4000): print(f'SHOT|p_{n}|{i//4000}|{s[i:i+4000]}')
+for x,b in nodes():
+    if x.startswith('Just look around'): sh('input','tap',str((b[0]+b[2])//2),str((b[1]+b[3])//2)); break
+time.sleep(8); show('demo')
+sh('settings','put','global','sysui_demo_allowed','1')
+for c in (['enter'],['clock','-e','hhmm','1000'],['notifications','-e','visible','false'],['battery','-e','level','100','-e','plugged','false'],['network','-e','wifi','show','-e','level','4','-e','mobile','hide']): sh('am','broadcast','-a','com.android.systemui.demo','-e','command',*c)
+
+L={'de':('Fahrten','Standort','Karte','Zum Auto'),'en':('Trips','Location','Map','To the car')}
+def start(lang,night,scale='1.0'):
+    sh('settings','put','system','font_scale',scale); sh('cmd','uimode','night','yes' if night else 'no'); sh('cmd','locale','set-app-locales','app.plumen','--user','0','--locales',{'de':'de-DE','en':'en-GB','fr':'fr-FR','pt':'pt-PT'}[lang])
+    sh('am','force-stop','app.plumen'); sh('am','start','-W','-n','app.plumen/.MainActivity'); time.sleep(7)
+    for c in (['enter'],['clock','-e','hhmm','1000'],['notifications','-e','visible','false'],['battery','-e','level','100','-e','plugged','false'],['network','-e','wifi','show','-e','level','4','-e','mobile','hide']): sh('am','broadcast','-a','com.android.systemui.demo','-e','command',*c)
+def find(part,n): return [b for t,b in n if part in t]
+def tapb(b): sh('input','tap',str((b[0]+b[2])//2),str((b[1]+b[3])//2)); time.sleep(3)
+
+sh('setprop','debug.plumen.page','none'); sh('settings','put','global','auto_time','0'); sh('setprop','persist.sys.timezone','UTC')
+print('RES date',sh('date','122810302026.00'))
+def part(t,wait=4,last=False):
+    h=[b for x,b in nodes() if t in x]
+    if not h: print('RES !! not found',t,'|',' / '.join(x.replace(chr(10),' ')[:40] for x,_ in nodes())[:700]); return False
+    b=h[-1 if last else 0]; sh('input','tap',str((b[0]+b[2])//2),str((b[1]+b[3])//2)); time.sleep(wait); return True
+def res(k): print('RES',k,'|',' / '.join(x.replace(chr(10),' ')[:60]+str(b[1:4:2]) for x,b in nodes())[:1500])
+def plan(first,wait):
+    tap('Map',last=True); time.sleep(6)
+    tap('Close'); part('Where to?')
+    part('City, address or place',2); sh('input','text','Hambur'); time.sleep(1); sh('input','text','g'); time.sleep(6); sh('input','keyevent','4'); time.sleep(1)
+    h=[b for x,b in nodes() if x=='Hamburg' and b[1]>500 and b[0]>60]
+    print('RES hits',h)
+    if h: tapb(h[0])
+    for _ in range(4): sh('input','swipe','500','1500','500','700','300'); time.sleep(1)
+    part('Plan route',1,last=True)
+    if first: part('Not now',1)
+    time.sleep(wait)
+if PART=='c':
+    start('en',False); plan(True,3); pic('r1_frueh'); time.sleep(40); pic('r2_ganz'); res('ganz')
+    part('3D',4); pic('r3_schraeg'); part('2D',5); pic('r4_zurueck'); res('zurueck')
+    sh('input','swipe','500','600','300','400','400'); time.sleep(2); pic('r5_geschoben')
+    part('To the car',3); pic('r6_auto')
+    tap('Close'); time.sleep(2); plan(False,2); sh('input','swipe','500','600','300','450','300'); pic('r7_frueh_geschoben'); time.sleep(40); pic('r8_bleibt'); res('bleibt')
 if PART=='d':
-    sh('setprop','debug.plumen.page','none')
-    def part(t):
-        for x,b in nodes():
-            if x.startswith(t): tapb(b); return True
-        print('RES !! not found',t,[x for x,_ in nodes()][:30])
-    for night in(D,H):
-        sh('setprop','debug.cam',''); sh('setprop','debug.way','0'); sh('setprop','debug.kind','0'); start('en',night); tap('Map',last=True); time.sleep(12); part('Show the map in 3D'); time.sleep(10)
-        for name,cam in(('blick','53.5752_9.9800_16.3_55_20'),('nah','53.5762_9.9800_17.0_55_330')):
-            sh('setprop','debug.cam',cam)
-            for k in '0AB': sh('setprop','debug.kind',k); time.sleep(16 if k=='0' else 11); pic(f"karte_{name}_{'heute' if k=='0' else k}_{'dunkel' if night else 'hell'}")
-        sh('setprop','debug.cam','53.5757_9.9790_16.5_55_285'); sh('setprop','debug.way','1')
-        for k in '0A': sh('setprop','debug.kind',k); time.sleep(16); pic(f"karte_route_{'heute' if k=='0' else k}_{'dunkel' if night else 'hell'}")
-for j in JOB:
-    page,lang,night,scale=(j+('1.0',))[:4]
-    if page[:3]=='upd':
-        sh('wm','size','1080x2160' if scale!='1.0' else 'reset'); sh('wm','density','540' if scale!='1.0' else 'reset'); time.sleep(3)
-    go(page,lang,night,scale)
-    if page=='upd_note':
-        sh('am','broadcast','-a','com.android.systemui.demo','-e','command','exit'); sh('cmd','statusbar','expand-notifications'); time.sleep(4)
-        n=nodes(); print('RES note',n[:40]); im=pic2(page); h=[b for t,b in n if '9.9.9' in t]
-        if h:
-            y=h[0][1]; o=io.BytesIO(); im.crop((0,max(0,y-(230 if scale!='1.0' else 150)),im.width,y+(620 if scale!='1.0' else 260))).save(o,'JPEG',quality=92,subsampling=0); s=base64.b64encode(o.getvalue()).decode()
-            for i in range(0,len(s),4000): print(f'SHOT|p_{page}_{key(lang,night,scale)}|{i//4000}|{s[i:i+4000]}')
-        sh('cmd','statusbar','collapse'); continue
-    if page.startswith('tips'): time.sleep(5)
-    pic(page+'_'+key(lang,night,scale)); show('RES '+page)
-    if page=='upd_card' and scale!='1.0': sh('input','swipe','500','1500','500','700','600'); time.sleep(1.5)
-    if page=='upd_card' and lang=='pt': sh('input','swipe','500','1500','500','1100','600'); time.sleep(1.5)
-    if page in('inv_card','upd_card') or page=='inv_sheet' and scale!='1.0' or page=='tips_few':
-        sh('input','swipe','500','1700','500','900','500'); time.sleep(2); pic(page+'_'+key(lang,night,scale)+'_unten')
-if PART=='b':
-    go('news_glass','en',D)
-    r=subprocess.Popen(['adb','shell','screenrecord','--size','540x1200','--bit-rate','1200000','--time-limit','9','/sdcard/s.mp4']); time.sleep(1.5)
-    for a,b in((1500,1100),(1500,900),(1000,1500),(900,1600)): sh('input','swipe','500',str(a),'500',str(b),'900'); time.sleep(.4)
-    r.wait(); time.sleep(1); subprocess.run(['adb','pull','/sdcard/s.mp4','s.mp4']); s=base64.b64encode(open('s.mp4','rb').read()).decode()
-    for i in range(0,len(s),4000): print(f'SHOT|v_scroll|{i//4000}|{s[i:i+4000]}')
+    sh('wm','size','1080x1920'); sh('wm','density','480'); start('en',True,'1.5'); plan(True,45); pic('s1_klein150'); res('klein')
+    sh('wm','size','reset'); sh('wm','density','reset'); start('de',True); time.sleep(3); tap('Karte',last=True); time.sleep(8); pic('s2_neustart'); res('neu')
+show('ende')

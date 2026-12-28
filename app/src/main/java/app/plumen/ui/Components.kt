@@ -749,25 +749,8 @@ fun Sheet(title: String, onDismiss: () -> Unit, scroll: androidx.compose.foundat
         // Going back hides the sheet without asking first; then it comes up again.
         onDismissRequest = { if (may()) onDismiss() else scope.launch { state.show() } }, sheetState = state, containerColor = p.card, contentColor = p.text,
         // Own handle: grows with the drag down (wider, thicker, silver to gold) and shrinks back up again.
-        dragHandle = if (tmpGlass) null else { { SheetHandle(state) } }, modifier = Modifier.belowStatusBar(),
+        dragHandle = { SheetHandle(state) }, modifier = Modifier.belowStatusBar(),
     ) {
-        val head: @Composable () -> Unit = {
-            if (action == null && icon == null) Txt(title, size = 20, weight = FontWeight.SemiBold)
-            else Row(verticalAlignment = Alignment.CenterVertically) {
-                if (icon != null) {
-                    Icon(icon, null, tint = p.active, modifier = Modifier.size(22.dp))
-                    Spacer(Modifier.width(10.dp))
-                }
-                Txt(title, size = 20, weight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                action?.invoke()
-            }
-        }
-        if (tmpGlass) {
-            GlassBox(scroll, { SheetHandle(state) }, { Box(Modifier.padding(horizontal = 8.dp)) { head() } }) {
-                Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp).padding(bottom = 24.dp).navigationBarsPadding()) { content() }
-            }
-            return@ModalBottomSheet
-        }
         Column(
             Modifier
                 .fillMaxWidth()
@@ -801,20 +784,20 @@ fun TallSheet(onDismiss: () -> Unit, fit: Boolean = false, content: @Composable 
     val p = P.c
     val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = androidx.compose.runtime.rememberCoroutineScope()
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = state, containerColor = p.card, contentColor = p.text, dragHandle = if (tmpGlass) null else { { SheetHandle(state) } }, modifier = Modifier.belowStatusBar()) {
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = state, containerColor = p.card, contentColor = p.text, dragHandle = { SheetHandle(state) }, modifier = Modifier.belowStatusBar()) {
         val close: () -> Unit = { scope.launch { state.hide() }.invokeOnCompletion { if (!state.isVisible) onDismiss() } }
         // Not measured in a second pass: a low sheet then came up without the room for the navigation bar.
         val upTo = Modifier.layout { m, c ->
             val box = m.measure(c.copy(minHeight = 0, maxHeight = (c.maxHeight * 0.94f).toInt()))
             layout(box.width, box.height) { box.place(0, 0) }
         }
-        Box(Modifier.fillMaxWidth().then(if (fit) upTo else Modifier.fillMaxHeight(0.94f))) { androidx.compose.runtime.CompositionLocalProvider(LocalHandle provides { SheetHandle(state) }) { content(close) } }
+        Box(Modifier.fillMaxWidth().then(if (fit) upTo else Modifier.fillMaxHeight(0.94f))) { content(close) }
     }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun SheetHandle(state: androidx.compose.material3.SheetState) {
+private fun SheetHandle(state: androidx.compose.material3.SheetState) {
     val p = P.c
     val density = androidx.compose.ui.platform.LocalDensity.current
     val offset = runCatching { state.requireOffset() }.getOrDefault(0f)

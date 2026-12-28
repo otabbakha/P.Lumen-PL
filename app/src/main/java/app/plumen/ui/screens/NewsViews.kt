@@ -65,33 +65,6 @@ internal fun NewsSheet(items: List<NewsItem>, onDismiss: () -> Unit) = TallSheet
 internal fun NewsList(items: List<NewsItem>, onClose: () -> Unit) {
     val p = P.c
     val language = LocalConfiguration.current.locales[0].language
-    if (app.plumen.ui.tmpGlass) {
-        Column(Modifier.fillMaxWidth()) {
-            app.plumen.ui.GlassBox(rememberScrollState(), app.plumen.ui.LocalHandle.current!!, {
-                Row(Modifier.padding(start = 18.dp, end = 6.dp), verticalAlignment = Alignment.Top) {
-                    Column(Modifier.weight(1f)) {
-                        Txt(stringResource(R.string.news_title), size = 19, weight = FontWeight.SemiBold)
-                        Txt(stringResource(R.string.version_n, "0.3.10"), size = 13, color = p.muted)
-                    }
-                    Box(Modifier.size(44.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onClose), contentAlignment = Alignment.Center) {
-                        Icon(Ic.close, stringResource(R.string.close), tint = p.muted, modifier = Modifier.size(20.dp))
-                    }
-                }
-            }, Modifier.weight(1f, fill = false)) {
-                Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp).padding(bottom = 16.dp)) {
-                    News.grouped(items).forEachIndexed { i, (kind, list) ->
-                        Txt(stringResource(name(kind)), size = 16, weight = FontWeight.SemiBold, modifier = Modifier.padding(top = if (i == 0) 0.dp else 16.dp, bottom = 4.dp))
-                        list.forEach { NewsPoint(it.title(language), it.text(language)); TmpNewsPicture(it.id, language) }
-                    }
-                }
-            }
-            Divider()
-            Column(Modifier.padding(horizontal = 18.dp).padding(top = 10.dp, bottom = 14.dp).navigationBarsPadding()) {
-                PButton(stringResource(R.string.ok), Modifier.fillMaxWidth(), main = true, onClick = onClose)
-            }
-        }
-        return
-    }
     Column(Modifier.fillMaxWidth()) {
         Row(Modifier.padding(start = 18.dp, end = 6.dp, bottom = 10.dp), verticalAlignment = Alignment.Top) {
             Column(Modifier.weight(1f)) {
