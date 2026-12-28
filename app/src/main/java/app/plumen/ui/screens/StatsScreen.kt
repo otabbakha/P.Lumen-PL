@@ -106,7 +106,7 @@ fun StatsScreen(vm: MainViewModel, again: kotlinx.coroutines.flow.Flow<*>) {
     // 100 % of the battery in kWh, on the scale of the measured trips.
     val full = remember(trips, cap, settings.batteryKwh, vm.repo.fixedSize) { Stats.fullKwh(trips, now, cap, vm.repo.fixedSize) }
 
-    val scroll = rememberScrollState(100000)
+    val scroll = rememberScrollState()
     app.plumen.ui.ScrollUpOn(again, scroll)
     Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(horizontal = 8.dp)) {
         Txt(stringResource(R.string.tab_stats), size = 26, weight = FontWeight.SemiBold, modifier = Modifier.padding(top = 22.dp, bottom = 14.dp))
@@ -761,16 +761,7 @@ private fun TemperatureChart(groups: List<app.plumen.domain.TripGroup>, fuel: Bo
         TempSpan.YEAR -> today.withDayOfYear(1)
         TempSpan.ALL -> null
     }?.atStartOfDay(Stats.zone)?.toEpochSecond()
-    val values = remember(span) {
-        val f = when (app.plumen.tmpPage.removeSuffix("mi")) {
-            "sommer" -> listOf(listOf(0.0, 0.0, 16.1, 15.2, 0.0), listOf(21.8, 18.3, 16.4, 15.2, 17.1), listOf(21.8, 18.3, 16.4, 15.2, 17.1))
-            "mitte" -> listOf(listOf(0.0, 18.2, 0.0, 15.4, 16.6), listOf(0.0, 18.2, 16.0, 15.4, 16.6), listOf(21.3, 18.2, 16.0, 15.4, 16.6))
-            "duenn" -> listOf(listOf(22.0, 18.2, -1.0, 0.0, 0.0), listOf(20.6, 18.4, 16.3, 0.0, 0.0), listOf(20.6, 18.4, 16.3, 0.0, 0.0))
-            "leer" -> listOf(listOf(0.0, 0.0, 0.0, 0.0, 0.0), listOf(0.0, 0.0, 0.0, 0.0, 0.0), listOf(20.6, 18.4, 16.3, 0.0, 0.0))
-            else -> listOf(listOf(22.0, 18.2, 0.0, 0.0, 0.0), listOf(20.6, 18.4, 16.3, 15.4, 0.0), listOf(20.6, 18.4, 16.3, 15.4, 17.0))
-        }[span.ordinal]
-        f.map { if (it == 0.0) null else if (it < 0) Stats.TempUse(17.0, 1, 6.0) else Stats.TempUse(it, 14, 420.0) }
-    }
+    val values = remember(groups, from, fuel) { Stats.byTemperature(groups, from, fuel) }
     val shown: (Double) -> Double = { v -> if (fuel) v else Units.use(v) ?: 0.0 }
     val max = Stats.fullBar(values, shown)
     val best = remember(values) { Stats.bestBand(values) }

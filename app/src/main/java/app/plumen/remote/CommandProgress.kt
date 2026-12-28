@@ -54,7 +54,7 @@ data class CommandProgress(
     fun state(of: CommandStep): StepState = when {
         finished || of < step -> StepState.OK
         of > step -> StepState.NEXT
-        error != null -> if (unconfirmed) StepState.WAITING else StepState.FAILED
+        error != null -> if (unconfirmed) StepState.NEXT else StepState.FAILED
         else -> StepState.ACTIVE
     }
 
