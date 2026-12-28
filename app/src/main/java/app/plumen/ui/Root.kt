@@ -115,7 +115,7 @@ fun BottomBarSpace() = Spacer(Modifier.navigationBarsPadding().height(BottomBarH
 fun PLumenRoot(vm: MainViewModel) {
     val p = P.c
     val scope = rememberCoroutineScope()
-    val pager = rememberPagerState(initialPage = if (app.plumen.tmpPage.startsWith("rb")) Tab.MAP.ordinal else if (app.plumen.tmpPage == "laden") 2 else 0, pageCount = { Tab.entries.size })
+    val pager = rememberPagerState(pageCount = { Tab.entries.size })
     val tab = Tab.entries[pager.currentPage]
     var settingsPage by rememberSaveable { mutableStateOf<SettingsPage?>(null) }
     // A tap on the tab that is already open: its screen goes back to the top (the map to the car).

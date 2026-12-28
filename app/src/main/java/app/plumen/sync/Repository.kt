@@ -1554,11 +1554,10 @@ class Repository(
 
     /** The last guard commands for the problem report: when, level, age of the report, answer (no place, no VIN). */
     private suspend fun logGuard(now: Long, s: VehicleStatus, what: String, r: CommandResult) {
-        val line = "${guardTime(now)} $what · ${s.soc?.toInt() ?: "–"} % · report ${(now - (s.levelAt ?: now)) / 60} min old · ${if (r.ok) "ok" else r.detail ?: r.error ?: r.code}"
+        val t = java.time.Instant.ofEpochSecond(now).atZone(Stats.zone).toLocalTime().toString().take(5)
+        val line = "$t $what · ${s.soc?.toInt() ?: "–"} % · report ${(now - (s.levelAt ?: now)) / 60} min old · ${if (r.ok) "ok" else r.detail ?: r.error ?: r.code}"
         addGuardLine(line)
     }
-
-    private fun guardTime(now: Long) = java.time.format.DateTimeFormatter.ofPattern("d MMM HH:mm", java.util.Locale.ENGLISH).format(java.time.Instant.ofEpochSecond(now).atZone(Stats.zone))
 
     private suspend fun guardLines() = kv("watch:log:$vehicleId").orEmpty().lines().filter { it.isNotBlank() }
 
@@ -1567,7 +1566,8 @@ class Repository(
     /** Why the car is not woken now; once, not at every check. */
     private suspend fun logOnce(now: Long, s: VehicleStatus, what: String) {
         if (guardLines().lastOrNull()?.contains(what) == true) return
-        addGuardLine("${guardTime(now)} $what · ${s.soc?.toInt() ?: "–"} %")
+        val t = java.time.Instant.ofEpochSecond(now).atZone(Stats.zone).toLocalTime().toString().take(5)
+        addGuardLine("$t $what · ${s.soc?.toInt() ?: "–"} %")
     }
 
     /** The user started charging by hand: if that is at the limit, it is on purpose and this charge goes on. */

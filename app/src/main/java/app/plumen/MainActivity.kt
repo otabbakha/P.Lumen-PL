@@ -44,7 +44,7 @@ class MainActivity : AppCompatActivity() {
         if (savedInstanceState == null) vm.refresh(app.plumen.core.LogText.OPENED)
         setContent {
             val s by vm.settings.collectAsStateWithLifecycle()
-            PLumenTheme(s.theme) { PLumenRoot(vm) }
+            PLumenTheme(s.theme) { if (tmpPage == "city") { androidx.core.view.WindowCompat.getInsetsController(window, window.decorView).hide(androidx.core.view.WindowInsetsCompat.Type.systemBars()); app.plumen.ui.TmpCityPage() } else PLumenRoot(vm) }
         }
     }
 

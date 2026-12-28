@@ -332,18 +332,18 @@ fun VehicleScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.
         val actions = buildList<RoundButton> {
             fun button(vararg words: String, show: @Composable (RoundLook) -> Unit) = add(RoundButton(words.toList(), show))
             if (electric) {
-                val on = s?.preconditioning == true || app.plumen.tmpPage == "bt_on"
+                val on = s?.preconditioning == true
                 button(climateOn, climateOff) { RoundAction(Ic.fan, if (on) climateOn else climateOff, it, selected = on, enabled = ready && net, busy = busy == Command.CLIMATE_ON || busy == Command.CLIMATE_OFF, blocked = busy != null, anim = app.plumen.ui.ActionAnim.SPIN) {
                     vm.send(if (on) Command.CLIMATE_OFF else Command.CLIMATE_ON)
                 } }
-                val charging = s?.charging == true || app.plumen.tmpPage == "bt_on"
+                val charging = s?.charging == true
                 button(charges, charge) { RoundAction(Ic.bolt, if (charging) charges else charge, it, selected = charging, enabled = ready && net && (s?.plugged == true || charging), busy = busy == Command.CHARGE_START || busy == Command.CHARGE_STOP, blocked = busy != null, anim = app.plumen.ui.ActionAnim.BREATHE) {
                     vm.send(if (charging) Command.CHARGE_STOP else Command.CHARGE_START)
                 } }
                 button(wake) { RoundAction(Ic.remote, wake, it, enabled = ready && net, busy = busy == Command.WAKE, blocked = busy != null, anim = app.plumen.ui.ActionAnim.RISE) { vm.send(Command.WAKE) } }
             }
             if (s?.doorsLocked != null && "DOORS" !in hidden) {
-                val locked = s.doorsLocked == true && app.plumen.tmpPage != "bt_on"
+                val locked = s.doorsLocked == true
                 button(shut, open) { RoundAction(if (locked) Ic.lock else Ic.unlock, if (locked) shut else open, it, spoken = stringResource(if (locked) R.string.action_locked else R.string.action_unlocked), selected = !locked, enabled = ready && net, busy = busy == Command.LOCK || busy == Command.UNLOCK, blocked = busy != null) {
                     vm.send(if (locked) Command.UNLOCK else Command.LOCK)
                 } }
