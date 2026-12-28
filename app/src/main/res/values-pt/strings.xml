@@ -26,7 +26,7 @@
     <string name="fuel">Combustível</string>
     <string name="limit_reached_at">%1$d %% às %2$s</string>
     <string name="full_at_short">cheia às %1$s</string>
-    <string name="action_climate">Climat.</string>
+    <string name="action_climate">Clima</string>
     <string name="action_charge">Carregar</string>
     <string name="action_wake">Acordar</string>
     <string name="remote_setup_hint">O controlo remoto ainda não está configurado. Toca para o configurar.</string>
@@ -350,7 +350,7 @@
     <string name="notif_target_destination">Segundo o plano, chega até ao destino.</string>
     <string name="notif_target_limit">Limite de carga atingido. O teu carro ainda está a carregar.</string>
     <string name="notif_target_slower">A partir daqui, o carregamento costuma ser mais lento.</string>
-    <string name="action_climate_running">Climatização ligada</string>
+    <string name="action_climate_running">Clima ligado</string>
     <string name="end_demo">Terminar a demonstração</string>
     <string name="end_demo_sub">Voltar ao teu próprio carro</string>
     <string name="toast_new_version">Nova versão %1$s disponível</string>
@@ -367,6 +367,10 @@
     <string name="row_battery_health">Saúde da bateria (SOH)</string>
     <string name="action_locked">Trancado</string>
     <string name="action_unlocked">Destrancado</string>
+    <string name="action_locked_short">Trancado</string>
+    <string name="action_unlocked_short">Destrancado</string>
+    <string name="route_show_map">Mostrar o mapa</string>
+    <string name="route_show_plan">Mostrar o percurso</string>
     <string name="action_horn">Buzina</string>
     <string name="action_lights">Luzes</string>
     <string name="msg_not_supported">O teu carro não suporta isto. O botão fica agora oculto.</string>

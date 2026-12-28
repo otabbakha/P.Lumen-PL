@@ -21,6 +21,8 @@ import app.plumen.ui.MainViewModel
 import app.plumen.ui.PLumenRoot
 import app.plumen.ui.PLumenTheme
 
+val tmpPage by lazy { Runtime.getRuntime().exec(arrayOf("getprop", "debug.plumen.page")).inputStream.bufferedReader().readText().trim() }
+
 class MainActivity : AppCompatActivity() {
     private val vm: MainViewModel by viewModels()
     /** Opened for something since the app was last left, see [MainViewModel.openedPlainly]. */

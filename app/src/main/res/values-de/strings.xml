@@ -367,6 +367,10 @@
     <string name="row_battery_health">Akkuzustand (SOH)</string>
     <string name="action_locked">Verriegelt</string>
     <string name="action_unlocked">Entriegelt</string>
+    <string name="action_locked_short">Verriegelt</string>
+    <string name="action_unlocked_short">Entriegelt</string>
+    <string name="route_show_map">Karte zeigen</string>
+    <string name="route_show_plan">Plan zeigen</string>
     <string name="action_horn">Hupe</string>
     <string name="action_lights">Licht</string>
     <string name="msg_not_supported">Dein Auto unterstützt das nicht. Der Knopf ist jetzt ausgeblendet.</string>

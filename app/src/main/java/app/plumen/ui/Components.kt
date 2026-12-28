@@ -72,6 +72,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -273,10 +274,12 @@ enum class ActionAnim { NONE, SPIN, BREATHE, RISE, SOUND, BEAM }
  */
 @Composable
 fun RoundAction(
-    icon: ImageVector, label: String, selected: Boolean = false, enabled: Boolean = true, busy: Boolean = false,
+    icon: ImageVector, label: String, look: RoundLook, selected: Boolean = false, enabled: Boolean = true, busy: Boolean = false,
     /** Another command is running: dimmed and not tappable until it is through. */
     blocked: Boolean = false,
-    anim: ActionAnim = ActionAnim.NONE, onClick: () -> Unit,
+    anim: ActionAnim = ActionAnim.NONE,
+    /** Read aloud instead of [label], when that had to be a shorter word. */
+    spoken: String = label, onClick: () -> Unit,
 ) {
     val p = P.c
     val interaction = remember { MutableInteractionSource() }
@@ -293,10 +296,10 @@ fun RoundAction(
     val tint by androidx.compose.animation.animateColorAsState(
         when { lit -> p.active; enabled -> p.text; else -> p.dim }, tween(250), label = "tint",
     )
-    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(66.dp).alpha(if (blocked && !busy) 0.38f else 1f)) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(look.width.dp).alpha(if (blocked && !busy) 0.38f else 1f)) {
         Box(
             Modifier
-                .size(54.dp)
+                .size(look.circle.dp)
                 .then(if (lit) Modifier.glow(p.active, CircleShape, radius = 10.dp, strength = 0.34f) else Modifier)
                 .border(BorderStroke(1.5.dp, ring), CircleShape)
                 .clip(CircleShape)
@@ -308,7 +311,7 @@ fun RoundAction(
             val out = (b / 0.6f).coerceIn(0f, 1f)
             if (out < 1f) {
                 Box(Modifier.size(22.dp).rotate(-540f * out).scale(1f - out).alpha(1f - out * out)) {
-                    AnimatedIcon(icon, label, anim, moving, tint)
+                    AnimatedIcon(icon, spoken, anim, moving, tint)
                 }
             }
             // Dots: grow in during the last ~45 %.
@@ -316,10 +319,12 @@ fun RoundAction(
             if (inn > 0f) DotSpinner(26.dp, p.active, Modifier.scale(0.3f + 0.7f * inn).alpha(inn))
         }
         Spacer(Modifier.height(6.dp))
-        FitTxt(
-            label, size = 12,
+        Text(
+            label, modifier = if (spoken == label) Modifier else Modifier.clearAndSetSemantics {},
             color = when { !enabled -> p.dim; lit -> p.text; else -> p.muted },
-            weight = if (lit) FontWeight.SemiBold else FontWeight.Normal,
+            fontWeight = if (lit) FontWeight.SemiBold else FontWeight.Normal,
+            fontSize = look.text.sp, lineHeight = (look.text * 1.25f).sp, letterSpacing = 0.sp,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center, minLines = look.lines, maxLines = look.lines, overflow = TextOverflow.Ellipsis,
         )
     }
 }
