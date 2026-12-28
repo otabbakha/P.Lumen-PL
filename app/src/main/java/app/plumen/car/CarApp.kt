@@ -42,9 +42,15 @@ import app.plumen.data.Units
 import app.plumen.domain.CarState
 import app.plumen.domain.MyPlaces
 import app.plumen.domain.PlaceKind
+import app.plumen.domain.StopsDone
+import app.plumen.domain.VehicleStatus
+import app.plumen.route.Road
+import app.plumen.route.RoutePoint
 import app.plumen.ui.Fmt
 import app.plumen.ui.screens.RecentDest
 import app.plumen.ui.screens.RecentStore
+import app.plumen.ui.screens.RouteStore
+import app.plumen.ui.screens.placeOnRoad
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -323,30 +329,51 @@ internal class WhereToScreen(ctx: CarContext) : Screen(ctx) {
     }
 }
 
-/** Charging stations around the place the car reported last (OpenStreetMap), the nearest first. */
+/**
+ * Charging stations around the place the car reported last, the nearest first. On a planned route, while it only reports its
+ * mileage, around the place on the road it has come to; those behind it come last.
+ */
 internal class ChargersScreen(ctx: CarContext) : Screen(ctx) {
     private val repo = ctx.plumen.repository
     private var list: List<Charger>? = null
     private var failed = false
+    private var onRoute = false
 
     init {
         lifecycleScope.launch {
             val s = repo.status.value
-            val lat = s?.latitude; val lon = s?.longitude
+            val route = s?.let { onTheWay(it) }
+            onRoute = route != null
+            val lat = route?.second?.lat ?: s?.latitude; val lon = route?.second?.lon ?: s?.longitude
             val st = repo.settings.value
             val most = ctx.most(ConstraintManager.CONTENT_LIMIT_TYPE_PLACE_LIST)
             list = if (lat == null || lon == null) emptyList()
             else runCatching {
-                Chargers(app.plumen.api.Http.client, repo.chargerFiles).near(lat, lon, emptySet(), st.aaRadiusKm, minOf(st.aaCount, most), st.aaMinKw, st.aaPlug)
+                val count = minOf(st.aaCount, most)
+                // On the way some more, to have enough in front of the car.
+                val some = if (route == null) count else count * AHEAD
+                Chargers(app.plumen.api.Http.client, repo.chargerFiles).near(lat, lon, emptySet(), st.aaRadiusKm, some, st.aaMinKw, st.aaPlug)
+                    .let { l -> if (route == null) l else aheadFirst(l, route.first, route.second).take(count) }
                     .map { it.copy(preferred = Chargers.matches(it.operator, st.preferredNetworks)) }
             }.getOrElse { failed = true; emptyList() }
             invalidate()
         }
     }
 
+    /** The planned road and where on it the car is by now; null when that is not known. */
+    private suspend fun onTheWay(s: VehicleStatus): Pair<Road, RoutePoint>? = withContext(Dispatchers.IO) {
+        try {
+            val now = System.currentTimeMillis() / 1000
+            if (s.charging || repo.liveTrip()?.running(now) != true) return@withContext null
+            val p = RouteStore(carContext.plumen).load(repo.vehicleId, now)?.planned ?: return@withContext null
+            val done = repo.stopsDone()?.takeIf { it.at == p.at } ?: StopsDone(p.at)
+            p.placeOnRoad(done, s, now)?.let { p.plan.road to it }
+        } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { null }
+    }
+
     override fun onGetTemplate(): Template {
         val c = carContext
-        val b = PlaceListMapTemplate.Builder().setTitle(c.getString(R.string.aa_from_parking)).setHeaderAction(Action.BACK)
+        val b = PlaceListMapTemplate.Builder().setTitle(c.getString(if (onRoute) R.string.aa_along_route else R.string.aa_from_parking)).setHeaderAction(Action.BACK)
         val l = list ?: return b.setLoading(true).build()
         val items = ItemList.Builder()
         if (l.isEmpty()) items.setNoItemsMessage(
@@ -355,6 +382,13 @@ internal class ChargersScreen(ctx: CarContext) : Screen(ctx) {
         return b.setItemList(items.build()).build()
     }
 }
+
+/** So many times the stations that are shown are looked at on the way. */
+private const val AHEAD = 5
+
+/** Those the car has passed go to the end, otherwise the order stays. */
+internal fun aheadFirst(list: List<Charger>, road: Road, here: RoutePoint): List<Charger> =
+    list.partition { !road.isBehind(it.lat, it.lon, here) }.let { (ahead, behind) -> ahead + behind }
 
 internal fun chargerRow(c: CarContext, i: Int, ch: Charger, open: () -> Unit): Row = placeRow(
     c, ch.name, ch.lat, ch.lon, CarPicture.pin(c, "${i + 1}", i == 0, c.isDarkMode), ch.distanceKm, "\u2248 ", "",

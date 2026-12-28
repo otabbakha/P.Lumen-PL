@@ -692,6 +692,7 @@ S = {
 "aa_where_to": ("Where to?", "Wohin?"),
 "aa_where_to_empty": ("Plan a route in P.Lumen on your phone. It will show up here.", "Plane eine Route in P.Lumen auf deinem Handy. Sie erscheint dann hier."),
 "aa_from_parking": ("From your last parking spot", "Ab deinem letzten Parkplatz"),
+"aa_along_route": ("Along your route", "Auf deiner Route"),
 "aa_chargers": ('Chargers', 'Ladestationen'),
 "pref_networks": ('Preferred charging networks', 'Bevorzugte Ladenetze'),
 "pref_network_short": ('Preferred', 'Bevorzugt'),

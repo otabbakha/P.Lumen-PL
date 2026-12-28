@@ -72,7 +72,6 @@ import app.plumen.ui.label
 import app.plumen.ui.SectionLabel
 import app.plumen.ui.Txt
 import app.plumen.ui.mapGround
-import app.plumen.ui.faint
 import app.plumen.ui.rememberAnimationsOff
 import kotlin.math.roundToInt
 
@@ -157,7 +156,7 @@ internal fun Grows(
 @Composable
 internal fun StepsBack(away: Boolean, content: @Composable () -> Unit) {
     val there by animateFloatAsState(if (away) 0f else 1f, tween(if (rememberAnimationsOff()) 0 else 250), label = "steps back")
-    if (there > 0f) Box(Modifier.faint { there }) { content() } else Spacer(Modifier.size(BUTTON))
+    if (there > 0f) Box(Modifier.graphicsLayer { alpha = there; clip = false }) { content() } else Spacer(Modifier.size(BUTTON))
 }
 
 /** Grey while searching and for none, red with "!" when the search failed, else green. */

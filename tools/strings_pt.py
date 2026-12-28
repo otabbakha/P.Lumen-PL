@@ -672,6 +672,7 @@ PT = {
 'aa_where_to': 'Para onde?',
 'aa_where_to_empty': 'Planeia um percurso na P.Lumen no telemóvel. Vai aparecer aqui.',
 'aa_from_parking': 'A partir do teu último estacionamento',
+'aa_along_route': 'No teu percurso',
 'aa_chargers': 'Carregadores',
 'pref_networks': 'Redes preferidas',
 'pref_network_short': 'Preferida',
