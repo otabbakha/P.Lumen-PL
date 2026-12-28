@@ -236,7 +236,7 @@ private suspend fun MapState.city(style: Style) {
         val target = camera.target ?: return@collectLatest
         val found = if (camera.zoom < CITY_ZOOM) emptyList() else
             style.getSourceAs<VectorSource>("map")?.querySourceFeatures(arrayOf("building"), null).orEmpty()
-        if (made == camera to found.size) return@collectLatest
+        if (made == camera to found.size) { swap(style); return@collectLatest }
         val t0 = System.nanoTime(); val shapes = CityShapes(target.latitude, target.longitude)
         val middle = shapes.spot(target.latitude, target.longitude)
         // No house beyond the farthest corner of the view, whichever way it turns.
@@ -263,12 +263,18 @@ private suspend fun MapState.city(style: Style) {
         style.getSourceAs<GeoJsonSource>("city_windows")?.setGeoJson(drawn.second)
         style.show(CITY, true)
         tmpLog("made ${found.size} found, windows ${drawn.second.features()!!.sumOf { (it.geometry() as org.maplibre.geojson.MultiPolygon).coordinates().size }}, work ${(t1 - t0) / 1000000} ms, set ${(System.nanoTime() - t1) / 1000000} ms zoom ${camera.zoom}")
-        // Asks until the map has them on the screen; if it never does, the plain houses stay.
-        val all = RectF(0f, 0f, size.width.toFloat(), size.height.toFloat())
-        repeat(TRIES) {
-            delay(FRAME)
-            if (m.queryRenderedFeatures(all, "city_wall").isNotEmpty()) { tmpLog("there after ${(System.nanoTime() - t1) / 1000000} ms"); style.show(listOf("building_3d"), false); return@collectLatest }
-        }
+        swap(style)
+    }
+}
+
+/** Takes the plain houses away once the own ones are on the screen. If they never are, the plain ones stay. */
+private suspend fun MapState.swap(style: Style) {
+    val m = map ?: return
+    val all = RectF(0f, 0f, size.width.toFloat(), size.height.toFloat())
+    repeat(TRIES) {
+        if (style.getLayer("building_3d")?.visibility?.value == Property.NONE || style.getLayer("city_wall")?.visibility?.value == Property.NONE) return
+        delay(FRAME)
+        if (m.queryRenderedFeatures(all, "city_wall").isNotEmpty()) { tmpLog("swapped"); style.show(listOf("building_3d"), false) }
     }
 }
 
