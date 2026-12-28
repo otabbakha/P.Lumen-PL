@@ -137,6 +137,9 @@ data class AppSettings(
     val setupDone: Boolean = false,
     /** P.Lumen has asked whether it may send notifications; before 0.3.8 Android asked at the first start. */
     val notesAsked: Boolean = false,
+    /** Level on arrival and highest level when charging (%), as last used for a route. */
+    val routeMinArrive: Int = 15,
+    val routeMaxCharge: Int = 80,
     /** Hills, wind and temperature in the route planner: points along the route go to Open-Meteo. Asked once, before the first route. */
     val routeWeather: Boolean = false,
     val routeWeatherAsked: Boolean = false,
@@ -298,6 +301,8 @@ class Settings(context: Context) {
             unsupportedBefore = prefs.getStringSet("unsupported_before", d.unsupportedBefore)!!.toSet(),
             // Installations from before the assistant (a vehicle is already chosen) skip it.
             setupDone = prefs.getBoolean("setup_done", prefs.getString("vehicle", "").orEmpty().isNotEmpty()),
+            routeMinArrive = prefs.getInt("route_min_arrive", d.routeMinArrive),
+            routeMaxCharge = prefs.getInt("route_max_charge", d.routeMaxCharge),
             routeWeather = prefs.getBoolean("route_weather", d.routeWeather),
             routeWeatherAsked = prefs.getBoolean("route_weather_asked", d.routeWeatherAsked),
             notesAsked = prefs.getBoolean("notes_asked", prefs.getBoolean("setup_done", prefs.getString("vehicle", "").orEmpty().isNotEmpty())),
@@ -388,6 +393,8 @@ class Settings(context: Context) {
             .putInt("lock_grace", s.lockGraceMin)
             .putBoolean("setup_done", s.setupDone)
             .putBoolean("notes_asked", s.notesAsked)
+            .putInt("route_min_arrive", s.routeMinArrive)
+            .putInt("route_max_charge", s.routeMaxCharge)
             .putBoolean("route_weather", s.routeWeather)
             .putBoolean("route_weather_asked", s.routeWeatherAsked)
             .putString("drive_type", s.driveType)

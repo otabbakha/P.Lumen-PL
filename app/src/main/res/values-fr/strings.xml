@@ -763,10 +763,10 @@
     <string name="route_note">La disponibilité et les prix des bornes ne sont pas en temps réel. Les réseaux préférés sont choisis en premier. P.Lumen ne fait pas de guidage.</string>
     <string name="route_networks_change">Modifier</string>
     <string name="route_networks_none">Aucune sélection</string>
-    <string name="route_first_sub">P.Lumen utilise ces réseaux aussi loin que possible. Elle en utilise d\'autres quand le trajet serait sinon nettement plus long ou impossible.</string>
+    <string name="route_first_sub">P.Lumen utilise ces réseaux aussi loin que possible. Elle en utilise d\'autres seulement là où le trajet serait sinon impossible ou beaucoup plus long.</string>
     <string name="route_own_first">Vos réseaux pendant les premiers %1$s, puis d\'autres</string>
     <string name="route_stop_more">Chargez un peu plus ici, cela vous évite un arrêt ailleurs.</string>
-    <string name="route_charge_more_sub" formatted="false">Au dernier arrêt de vos réseaux jusqu\'à 90 %, si cela évite un arrêt.</string>
+    <string name="route_charge_more_sub" formatted="false">Aux arrêts de vos réseaux jusqu\'à 90 %, si cela évite un arrêt.</string>
     <string name="route_show_all">Afficher tous les arrêts</string>
     <string name="route_show_next">Afficher seulement le prochain</string>
     <string name="route_done">Terminé</string>
