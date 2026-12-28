@@ -219,7 +219,7 @@ fun MapScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.flow
     // The route is shown at once; the stations along it follow. Closing the route or planning another one ends this.
     LaunchedEffect(planned?.run, planned?.stations == Stations.LOADING) {
         val route = planned?.takeIf { it.stations == Stations.LOADING } ?: return@LaunchedEffect
-        val next = try { stationsAlong(route, vm.repo.chargerFiles).let { found -> kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { route.withStations(found) } } } catch (e: CancellationException) { throw e } catch (e: Exception) { route.copy(stations = Stations.FAILED) }
+        val next = try { stationsAlong(route, vm.repo.chargerFiles).let { found -> kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { route.withStations(found).checked(Routing::detours) } } } catch (e: CancellationException) { throw e } catch (e: Exception) { route.copy(stations = Stations.FAILED) }
         planned = planned.replacedBy(next)
     }
 
@@ -518,6 +518,9 @@ fun MapScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.flow
                 val next = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { pl.withStop(idx, pick) }
                 vm.repo.changeStops(pl.at) { it.before(idx) }
                 planned = planned.replacedBy(next)
+                // Shown at once; the real way to a stop that is new follows.
+                val real = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { next.checked(Routing::detours) }
+                planned = planned.replacedBy(real.copy(next = planned?.next ?: real.next))
             }
         }
     }
@@ -1017,7 +1020,9 @@ private suspend fun stationsAlong(pl: Planned, files: app.plumen.car.ChargerFile
     val found = Chargers(Http.client, files).alongRoute(Routing.sample(road.points, 3.0).map { it.lat to it.lon })
     return kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
         val fine = Routing.sample(road.points, 0.5)
-        found.map { c ->
+        // Along the road first: which side a station is on matters, the other one can be a long way.
+        val at = found.associateWith { Routing.project(fine, it.lat, it.lon) }
+        Chargers.places(found) { c -> Routing.side(road.points, at.getValue(c).first, c.lat, c.lon) }.map { c ->
             val liked = Chargers.matches(c.operator, pl.input.preferred)
             val (along, off) = Routing.project(fine, c.lat, c.lon)
             // Way there and back, roads are about a third longer than the straight line.
@@ -1054,11 +1059,11 @@ private fun StopSheet(pl: Planned, index: Int, onDismiss: () -> Unit, done: Bool
                     ) {
                         Column(Modifier.weight(1f)) {
                             Txt(c.charger.label(), size = 15, maxLines = 1)
-                            val detourMin = (c.detourKm / 50.0 * 60).toInt()
+                            val detourMin = c.detourMin.toInt()
                             Txt(
                                 listOfNotNull(
                                     c.charger.maxKw?.let { Fmt.n(it) + " kW" } ?: stringResource(R.string.route_kw_unknown),
-                                    if (detourMin < 1) stringResource(R.string.route_on_route) else stringResource(R.string.route_detour, detourMin),
+                                    if (TmpT.page == "food" && !selected) TmpT.times[st.alternatives.indexOf(c)] else if (detourMin < 1) stringResource(R.string.route_on_route) else stringResource(R.string.route_detour, detourMin),
                                     if (c.charger.preferred) stringResource(R.string.route_preferred) else null,
                                 ).joinToString(" · "),
                                 size = 12, color = p.muted, maxLines = 1,
@@ -1073,6 +1078,7 @@ private fun StopSheet(pl: Planned, index: Int, onDismiss: () -> Unit, done: Bool
         if ((listOf(st.at) + st.alternatives).any { it.charger.near != 0 }) Txt(stringResource(R.string.near_note), size = 12, color = p.dim, modifier = Modifier.padding(top = 8.dp, start = 4.dp))
         Txt(stringResource(R.string.route_replan_note), size = 12, color = p.dim, modifier = Modifier.padding(top = 8.dp, start = 4.dp))
         Spacer(Modifier.height(14.dp))
+        if (TmpT.page == "sheet") { PButton(TmpT.open, Modifier.fillMaxWidth(), icon = Ic.link) {}; Spacer(Modifier.height(8.dp)) }
         PButton(stringResource(R.string.route_done_mark), Modifier.fillMaxWidth(), icon = Ic.check) { onDone(true) }
     }
 }
@@ -1264,4 +1270,72 @@ private fun openNav(ctx: Context, lat: Double, lon: Double, name: String, pkg: S
     val intent = Intent(Intent.ACTION_VIEW, uri)
     val chosen = pkg.isNotEmpty() && runCatching { ctx.startActivity(Intent(intent).setPackage(pkg)) }.isSuccess
     if (!chosen) runCatching { ctx.startActivity(intent) }
+}
+
+internal object TmpT {
+    var page = ""
+    private val de get() = java.util.Locale.getDefault().language == "de"
+    val fast get() = page != "list"
+    val all get() = if (de) "Alle" else "All"
+    val from get() = if (de) "Ab 100 kW" else "From 100 kW"
+    val none get() = if (de) "Keine ab 100 kW in der N\u00e4he" else "None from 100 kW nearby"
+    val open get() = if (de) "In der EnBW-App \u00f6ffnen" else "Open in the EnBW app"
+    val times get() = if (de) listOf("+4 min", "Gleich schnell", "+7 min") else listOf("+4 min", "Same time", "+7 min")
+    val eat get() = if (de) "Essen beim Laden?" else "Eat while charging?"
+    val text get() = if (de) "An einer anderen S\u00e4ule gibt es Essen in der N\u00e4he. 4 min l\u00e4nger." else "Another station has food nearby. 4 min longer."
+    val change get() = if (de) "Umplanen" else "Change stop"
+    val undo get() = if (de) "R\u00fcckg\u00e4ngig" else "Undo"
+    val changed get() = if (de) "Umgeplant: Essen in der N\u00e4he, 4 min l\u00e4nger." else "Changed: food nearby, 4 min longer."
+}
+
+@Composable internal fun TmpEat() {
+    val p = P.c
+    if (TmpT.page == "undo") Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Txt(TmpT.changed, size = 13, color = p.muted, modifier = Modifier.weight(1f)); Spacer(Modifier.width(10.dp))
+        PButton(TmpT.undo, compact = true) {}
+    }
+    if (TmpT.page != "route") return
+    val shape = RoundedCornerShape(14.dp)
+    Column(Modifier.padding(bottom = 10.dp).fillMaxWidth().clip(shape).background(p.surface).border(1.dp, p.border, shape).padding(12.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Txt(TmpT.eat, size = 15, weight = FontWeight.SemiBold, modifier = Modifier.weight(1f)); app.plumen.ui.CloseButton {}
+        }
+        Spacer(Modifier.height(4.dp)); Txt(TmpT.text, size = 13, color = p.muted); Spacer(Modifier.height(10.dp))
+        PButton(TmpT.change, Modifier.fillMaxWidth(), compact = true, main = true) {}
+    }
+}
+
+@Composable internal fun TmpStops(page: String) {
+    TmpT.page = page
+    val ctx = LocalContext.current
+    val food = 1 shl app.plumen.car.Nearby.FOOD.ordinal; val wc = 1 shl app.plumen.car.Nearby.TOILETS.ordinal; val cafe = 1 shl app.plumen.car.Nearby.CAFE.ordinal
+    fun ch(name: String, km: Double, kw: Double, near: Int = 0, dist: Double = 0.0) = Candidate(app.plumen.car.Charger(name, 50.0 + km / 1000, 10.0, dist, 8, kw, true, false, name, preferred = name == "EnBW", near = near), km, 0.4, 0.0)
+    val changed = page == "undo"
+    val second = ch("EnBW", if (changed) 268.0 else 285.0, 300.0, if (changed) food or wc else 0)
+    val all = listOf(ch("EnBW", 135.0, 300.0, wc or cafe), second, ch("Ladepark Beispielstadt", 270.0, 300.0, food or wc), ch("EnBW", 262.0, 150.0, food or cafe or wc), ch("Autohof Musterdorf", 255.0, 150.0, food), ch("EnBW", 420.0, 400.0, wc))
+    val road = app.plumen.route.Road(listOf(app.plumen.route.RoutePoint(50.0, 10.0, 0.0), app.plumen.route.RoutePoint(50.52, 10.0, 520.0)), 520.0, if (changed) 293.0 else 289.0)
+    val input = PlanInput(85.0, 15, 80, 46.0, 18.5, 0.51, setOf("EnBW"), homePrice = 0.30)
+    val pl = remember(page) {
+        val start = Planned.start(road, input, Found("Musterstadt", "", 50.52, 10.0), true)
+        val base = start.withStations(all); val c = mapOf(0 to all[0], 1 to second, 2 to all[5])
+        val plan = app.plumen.route.RoutePlanner.plan(road, all, input, c)
+        val few = plan.copy(stops = plan.stops.mapIndexed { i, s -> if (i == 1) s.copy(alternatives = all.subList(2, 5)) else s })
+        base.copy(plan = few, chosen = c)
+    }
+    Box(Modifier.fillMaxSize().background(Color(app.plumen.ui.mapGround(P.c.dark))).padding(top = 40.dp, bottom = 30.dp, start = 12.dp, end = 12.dp), contentAlignment = Alignment.BottomEnd) {
+        when {
+            page.startsWith("list") -> {
+                val near = listOf(ch("Stadtwerke Musterstadt", 0.0, 22.0, 0, 0.4), ch("EnBW", 0.0, 50.0, cafe, 0.9), ch("Ladepark Beispielstadt", 0.0, 300.0, food or wc, 1.8), ch("Parkhaus Mitte", 0.0, 11.0, 0, 2.1), ch("EnBW", 0.0, 300.0, food, 2.6), ch("Autohof Musterdorf", 0.0, 150.0, food or wc or cafe, 6.3)).map { it.charger }
+                ChargerButton(when (page) { "list" -> near; "list100" -> near.filter { (it.maxKw ?: 0.0) >= 100 }; else -> emptyList() }, false, null, true, 460.dp, {}, {}) {}
+            }
+            page == "notif" -> LaunchedEffect(Unit) {
+                val o = android.app.PendingIntent.getActivity(ctx, 1, android.content.Intent(ctx, app.plumen.MainActivity::class.java), android.app.PendingIntent.FLAG_IMMUTABLE)
+                val b = androidx.core.app.NotificationCompat.Builder(ctx, app.plumen.sync.Notifier.CH_CHARGING).setSmallIcon(R.drawable.ic_notification).setContentTitle(TmpT.eat).setContentText(TmpT.text)
+                    .setStyle(androidx.core.app.NotificationCompat.BigTextStyle().bigText(TmpT.text)).setContentIntent(o).addAction(0, TmpT.change, o)
+                @Suppress("MissingPermission") androidx.core.app.NotificationManagerCompat.from(ctx).notify(77, b.build())
+            }
+            else -> ResultPanel(pl, true, false, "Musternavi", Modifier.fillMaxWidth(), {}, {}, play = false) {}
+        }
+    }
+    if (page == "sheet" || page == "sheetno" || page == "food") StopSheet(pl, 1, {}, false, pl.arrivals(StopsDone(pl.at), null)[1], {}) {}
 }

@@ -424,19 +424,3 @@ private fun SocSheet(g: TripGroup, entered: List<Long>, vm: MainViewModel, onDis
         }
     }
 }
-
-@Composable internal fun TmpSoc(vm: MainViewModel, page: String) {
-    val status by vm.status.collectAsStateWithLifecycle()
-    val at = java.time.LocalDate.now().minusDays(1).atTime(8, 5).atZone(java.time.ZoneId.systemDefault()).toEpochSecond()
-    fun trip(id: Long, min: Int, long: Int, km: Double, kwh: Double, from: Double, to: Double, est: Boolean = false) =
-        app.plumen.db.Trip(id = id, vehicleId = "x", startTs = at + min * 60L, endTs = at + (min + long) * 60L, distanceKm = km, kwh = kwh, kwhEstimated = est, startSoc = from, endSoc = to, temp = 6.0)
-    val trips = listOf(trip(1, 0, 80, 120.0, 21.6, 95.0, 41.0), trip(2, 110, 70, 104.0, if (page == "soclow") 17.9 else 17.5, 82.0, 38.0, page != "socall"), trip(3, 210, 60, 88.0, 15.4, 79.0, 41.0))
-    fun charge(min: Int) = app.plumen.db.Charge(vehicleId = "x", startTs = at + min * 60L, endTs = at + (min + 22) * 60L, dc = true)
-    val g = TripGroup(trips); val c = listOf(charge(84), charge(184))
-    val s by vm.settings.collectAsStateWithLifecycle()
-    Column(Modifier.fillMaxSize().background(P.c.background).padding(top = 60.dp, start = 8.dp, end = 8.dp)) {
-        if (status != null) Card(padding = 6.dp) { TripDetails(g, vm, remember(page) { TripsContext(c, s, trips, java.time.LocalDate.now()) }) {} }
-    }
-    if (status != null && page == "socsheet") SocSheet(TripGroup(app.plumen.domain.ManualSoc.editable(trips, c)!!), emptyList(), vm) {}
-    if (status != null && page == "soclow") SocSheet(TripGroup(listOf(trips[1], trips[2].copy(kwh = 21.0))), emptyList(), vm) {}
-}

@@ -44,7 +44,7 @@ class MainActivity : AppCompatActivity() {
         if (savedInstanceState == null) vm.refresh(app.plumen.core.LogText.OPENED)
         setContent {
             val s by vm.settings.collectAsStateWithLifecycle()
-            PLumenTheme(s.theme) { if (tmpPage.startsWith("soc")) app.plumen.ui.screens.TmpSoc(vm, tmpPage) else PLumenRoot(vm) }
+            PLumenTheme(s.theme) { if (tmpPage.startsWith("st_")) app.plumen.ui.screens.TmpStops(tmpPage.drop(3)) else PLumenRoot(vm) }
         }
     }
 

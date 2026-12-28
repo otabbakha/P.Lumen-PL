@@ -17,13 +17,18 @@ def start(lang,night,scale='1.0'):
     sh('am','force-stop','app.plumen'); sh('am','start','-W','-n','app.plumen/.MainActivity'); time.sleep(7)
 def find(part,n): return [b for t,b in n if part in t]
 def tapb(b): sh('input','tap',str((b[0]+b[2])//2),str((b[1]+b[3])//2)); time.sleep(3)
-JOB={'a':[('page',p,l,n,z) for p,l,n,z in (('socsheet','de',True,'1.0'),('socsheet','en',False,'1.0'),('soc','de',True,'1.0'),('soc','en',False,'1.0'),('socall','de',True,'1.0'))],
-'b':[('page',p,l,n,z) for p,l,n,z in (('soclow','de',False,'1.5'),('soclow','fr',True,'1.0'),('soclow','pt',False,'1.0'),('soc','fr',False,'1.5'),('soc','pt',True,'1.0'))]}[PART]
+JOB={'a':[('page','st_list','en',True,'1.0'),('page','st_list100','en',True,'1.0'),('page','st_listnone','en',True,'1.0'),('page','st_sheet','en',True,'1.0'),('page','st_sheetno','en',True,'1.0'),('page','st_route','en',True,'1.0'),('page','st_undo','en',True,'1.0'),('page','st_food','en',True,'1.0'),('page','st_notif','en',True,'1.0'),('page','st_list','en',False,'1.5'),('page','st_listnone','en',False,'1.5'),('page','st_sheetno','en',False,'1.5'),('page','st_undo','en',False,'1.5'),('page','st_notif','en',False,'1.5'),('page','st_list100','de',True,'1.0'),('page','st_route','de',True,'1.0')],'b':[('page','st_list','en',False,'1.0'),('page','st_list100','en',False,'1.0'),('page','st_listnone','en',False,'1.0'),('page','st_sheet','en',False,'1.0'),('page','st_sheetno','en',False,'1.0'),('page','st_route','en',False,'1.0'),('page','st_undo','en',False,'1.0'),('page','st_food','en',False,'1.0'),('page','st_notif','en',False,'1.0'),('page','st_list100','en',True,'1.5'),('page','st_sheet','en',True,'1.5'),('page','st_route','en',True,'1.5'),('page','st_food','en',True,'1.5')]}[PART]
+sh('pm','grant','app.plumen','android.permission.POST_NOTIFICATIONS')
 W={'de':('Fahrten','Standort','Einstellungen','Erweitert','Dezember','Karte'),'en':('Trips','Location','Settings','Advanced','December','Map'),'fr':('Trajets','','','','cembre','')}
 for kind,page,lang,night,scale in JOB:
     k=f"{lang}_{'dunkel' if night else 'hell'}"+('' if scale=='1.0' else '_150')
     sh('setprop','debug.plumen.page',page); start(lang,night,scale)
-    if kind=='page': pic(page+'_'+k); continue
+    if kind=='page':
+        if page=='st_notif': sh('cmd','statusbar','expand-notifications'); time.sleep(3)
+        pic(page+'_'+k)
+        if page in('st_sheet','st_sheetno','st_food') and scale!='1.0': sh('input','swipe','500','1700','500','900','500'); time.sleep(2); pic(page+'_'+k+'_unten')
+        if page=='st_notif': sh('cmd','statusbar','collapse')
+        continue
     w=W[lang]
     def seek(part,low=1850):
         for i in range(8):

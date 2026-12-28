@@ -80,21 +80,33 @@ class RoutePlannerTest {
 
     @Test fun preferredNetworkMayCostAnotherStop() {
         val cands = listOf(liked("Near", 75.0), cand("Late", 150.0), cand("Later", 230.0))
-        assertEquals(listOf("Near", "Late"), names(RoutePlanner.plan(road(300.0), cands, ionity)))
+        assertEquals(listOf("Near", "Later"), names(RoutePlanner.plan(road(300.0), cands, ionity)))
         // Not when that takes too long.
         assertEquals(listOf("Late"), names(RoutePlanner.plan(road(300.0), listOf(liked("Near", 75.0, 22.0)) + cands.drop(1), ionity)))
     }
 
     @Test fun preferredStopDoesNotPushOutALaterOne() {
-        // With "Near" alone the second stop would have to be "Between" instead of the preferred "Far".
+        // Both preferred ones, with one other in between.
         val cands = listOf(liked("Near", 70.0), cand("Late", 150.0), cand("Between", 225.0), liked("Far", 300.0))
-        assertEquals(listOf("Near", "Late", "Far"), names(RoutePlanner.plan(road(380.0), cands, ionity)))
+        assertEquals(listOf("Near", "Between", "Far"), names(RoutePlanner.plan(road(380.0), cands, ionity)))
     }
 
     @Test fun preferredStopMayTakeAQuarterOfAnHourLonger() {
-        fun first(kw: Double) = names(RoutePlanner.plan(road(230.0), listOf(liked("Near", 75.0, kw), cand("Late", 150.0)), ionity))
-        assertEquals(listOf("Near"), first(50.0))
-        assertEquals(listOf("Late"), first(22.0))
+        fun first(min: Double) = names(RoutePlanner.plan(road(230.0), listOf(liked("Near", 75.0).copy(roadMin = min), cand("Late", 150.0).copy(roadMin = 0.0)), ionity))
+        assertEquals(listOf("Near"), first(14.0))
+        assertEquals(listOf("Late"), first(18.0))
+    }
+
+    @Test fun slowStationsOfThePreferredNetworkAreNotPreferred() {
+        for (kw in listOf(50.0, null)) {
+            val slow = liked("Own", 150.0).let { it.copy(charger = it.charger.copy(maxKw = kw)) }
+            val p = RoutePlanner.plan(road(230.0), listOf(slow, cand("Other", 100.0)), ionity)
+            assertEquals(listOf("Other"), names(p))
+            // It can still be chosen, and is taken when there is nothing else.
+            assertEquals(listOf(slow), p.stops.single().alternatives)
+            assertEquals(listOf("Own"), names(RoutePlanner.plan(road(230.0), listOf(slow, cand("Other", 100.0)), ionity, mapOf(0 to slow))))
+            assertEquals(listOf("Own"), names(RoutePlanner.plan(road(230.0), listOf(slow), ionity)))
+        }
     }
 
     @Test fun noStopForAFewPercent() {
@@ -143,7 +155,7 @@ class RoutePlannerTest {
 
     @Test fun withoutChosenNetworksNothingChanges() {
         val p = RoutePlanner.plan(road(600.0), border, input)
-        assertEquals(listOf("L160", "O310", "O470"), names(p))
+        assertEquals(listOf("O150", "O310", "O470"), names(p))
         assertEquals(p, RoutePlanner.plan(road(600.0), border, input.copy(preferred = setOf("Tesla"))))
     }
 
@@ -172,13 +184,21 @@ class RoutePlannerTest {
     }
 
     @Test fun afterMoreThanTheUsualLevelOnlyStationsThatCanBeChosen() {
-        // "Far" is slow, and from "End" only in reach with more than 80 %, which is for other networks.
+        // "Far" is slow: only a way out, also at the preferred network.
         val cands = listOf(liked("End", 150.0), cand("Next", 200.0), cand("O1", 316.0), cand("O2", 317.0), liked("Far", 315.0, 22.0))
         val p = RoutePlanner.plan(road(470.0), cands, ionity)
         assertTrue(p.stops[0].more); assertEquals(2, p.stops.size)
         val others = p.stops[1].alternatives
-        assertTrue(others.isNotEmpty() && others.none { it.charger.name == "Far" })
+        assertTrue(others.isNotEmpty())
         others.forEach { o -> assertEquals(o, RoutePlanner.plan(road(470.0), cands, ionity, mapOf(0 to p.stops[0].at, 1 to o)).stops[1].at) }
+    }
+
+    @Test fun aSlowStopChosenByHandLeavesTheUsualLimitForTheRest() {
+        // After the slow stop the preferred station is 40 minutes out of the way, the other one next to the road.
+        val slow = cand("Slow", 100.0, 22.0)
+        fun rest(min: Double) = names(RoutePlanner.plan(road(330.0), listOf(slow, cand("Other", 230.0).copy(roadMin = 0.0), liked("Own", 230.0).copy(roadMin = min)), ionity, mapOf(0 to slow)))
+        assertEquals(listOf("Slow", "Own"), rest(10.0))
+        assertEquals(listOf("Slow", "Other"), rest(40.0))
     }
 
     @Test fun afterAGapThePreferredNetworkComesBack() {
@@ -212,6 +232,73 @@ class RoutePlannerTest {
         assertEquals(RoutePlanner.chargeMinutes(70.0, 80.0, 50.0, 22.0), RoutePlanner.chargeMinutes(80.0, 90.0, 50.0, 22.0))
     }
 
+    private fun at(name: String, along: Double, kw: Double?, points: Int?, near: Int = 0, op: String = name) =
+        Candidate(Charger(name, 0.0, 0.0, 0.0, points, kw, true, false, op, near = near), along, 1.0)
+
+    @Test fun strongStationsComeBeforeSlowOnes() {
+        // The slow ones are further along the road and used to be taken for that.
+        val cands = listOf(at("Strong", 130.0, 150.0, 4), at("Slow", 150.0, 50.0, 4), at("Nobody knows", 155.0, null, 4))
+        val p = RoutePlanner.plan(road(230.0), cands, input)
+        assertEquals(listOf("Strong"), names(p))
+        assertEquals(listOf("Nobody knows", "Slow"), p.stops.single().alternatives.map { it.charger.name })
+        // Also within the preferred network.
+        val own = cands.map { it.copy(charger = it.charger.copy(operator = "Ionity")) }
+        assertEquals(listOf("Strong"), names(RoutePlanner.plan(road(230.0), own, ionity)))
+    }
+
+    @Test fun aSlowStationIsBetterThanNone() {
+        for (kw in listOf(50.0, null)) {
+            val p = RoutePlanner.plan(road(230.0), listOf(at("Only", 150.0, kw, 1)), input)
+            assertTrue(p.reachable); assertEquals(listOf("Only"), names(p))
+            // What speaks against a station is never part of the time shown.
+            assertEquals(p.driveMin + p.stops.single().chargeMin + 1.2, p.totalMin, 0.001)
+        }
+    }
+
+    @Test fun placesWithSeveralChargePointsAreWorthAFewMinutes() {
+        val few = at("Two", 150.0, 300.0, 2); val many = at("Eight", 145.0, 300.0, 8)
+        assertEquals(listOf("Eight"), names(RoutePlanner.plan(road(230.0), listOf(few, many), input)))
+        assertEquals(listOf("Eight"), names(RoutePlanner.plan(road(230.0), listOf(few, many.copy(roadMin = 4.0)), input)))
+        assertEquals(listOf("Two"), names(RoutePlanner.plan(road(230.0), listOf(few.copy(roadMin = 0.0), many.copy(roadMin = 8.0)), input)))
+    }
+
+    @Test fun theRealWayCounts() {
+        // Next to the road, but on the other side of the motorway.
+        val other = at("Other side", 130.0, 300.0, 8); val right = at("Right side", 120.0, 300.0, 8)
+        assertEquals(listOf("Other side"), names(RoutePlanner.plan(road(230.0), listOf(other, right), input)))
+        val known = other.copy(detourKm = 28.0, roadMin = 17.0)
+        val p = RoutePlanner.plan(road(230.0), listOf(known, right), input)
+        assertEquals(listOf("Right side"), names(p))
+        assertTrue(p.stops.single().alternatives.contains(known))
+        // Chosen by hand it stays, with the time it takes.
+        val chosen = RoutePlanner.plan(road(230.0), listOf(known, right), input, mapOf(0 to known))
+        assertEquals(listOf("Other side"), names(chosen))
+        assertEquals(chosen.driveMin + 17.0 + chosen.stops.single().chargeMin, chosen.totalMin, 0.001)
+    }
+
+    @Test fun oneStopLessCountsInTheWholeTime() {
+        // With the first one near the end of the reach a single stop is enough.
+        val cands = listOf(at("Many", 60.0, 300.0, 8), at("Few", 155.0, 300.0, 2), at("Late", 200.0, 300.0, 8))
+        assertEquals(listOf("Few"), names(RoutePlanner.plan(road(310.0), cands, input)))
+    }
+
+    @Test fun somethingToEatOnlyDecidesBetweenEqualStations() {
+        val food = 1 shl app.plumen.car.Nearby.FOOD.ordinal
+        fun first(vararg c: Candidate) = names(RoutePlanner.plan(road(230.0), c.toList(), input)).single()
+        assertEquals("Food", first(at("None", 150.0, 300.0, 8), at("Food", 145.0, 300.0, 8, food)))
+        assertEquals("None", first(at("None", 150.0, 300.0, 8).copy(roadMin = 0.0), at("Food", 145.0, 300.0, 8, food).copy(roadMin = 2.0)))
+        assertEquals("None", first(at("None", 150.0, 300.0, 8), at("Food", 145.0, 50.0, 8, food)))
+    }
+
+    @Test fun asksForTheStopsAndWhatCouldReplaceThem() {
+        val cands = (1..40).map { at("S$it", it * 5.0, 300.0, 8) }
+        val ask = RoutePlanner.toAsk(road(230.0), cands, input, emptyMap(), 6)
+        assertEquals(6, ask.size); assertEquals(6, ask.toSet().size)
+        assertEquals(RoutePlanner.plan(road(230.0), cands, input).stops.single().at, ask.first())
+        // Fewer when there are no more.
+        assertEquals(2, RoutePlanner.toAsk(road(230.0), listOf(at("A", 150.0, 300.0, 8), at("B", 140.0, 300.0, 8)), input, emptyMap(), 6).size)
+    }
+
     @Test fun longRouteWithManyStationsIsPlannedQuickly() {
         val km = DoubleArray(1001) { it.toDouble() }
         val energy = RouteEnergy(km, DoubleArray(1001) { it * 0.2 + kotlin.math.sin(it / 9.0) * 0.4 })
@@ -220,6 +307,9 @@ class RoutePlannerTest {
         val p = RoutePlanner.plan(road(1000.0), cands, ionity.copy(energy = energy))
         val ms = (System.nanoTime() - from) / 1_000_000
         println("1000 km, 600 stations: $ms ms")
+        val asked = System.nanoTime()
+        assertEquals(20, RoutePlanner.toAsk(road(1000.0), cands, ionity.copy(energy = energy), emptyMap(), 20).size)
+        println("What to ask for: ${(System.nanoTime() - asked) / 1_000_000} ms")
         assertTrue(p.reachable)
         assertTrue("took $ms ms", ms < 3000)
     }

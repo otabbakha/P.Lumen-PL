@@ -204,15 +204,63 @@ class Chargers(private val http: OkHttpClient, private val files: ChargerFiles) 
                 val t = (o["tags"] as? JsonObject)?.mapValues { (it.value as? JsonPrimitive)?.contentOrNull.orEmpty() } ?: emptyMap()
                 val name = listOfNotNull(t["operator"] ?: t["network"] ?: t["brand"], t["name"]?.takeIf { n -> n != t["operator"] })
                     .joinToString(" · ")
-                val kw = t.filterKeys { it.endsWith(":output") || it == "charging_station:output" }.values
-                    .mapNotNull { KW.find(it)?.groupValues?.get(1)?.toDoubleOrNull() }
-                    .maxOrNull()
+                val kw = power(
+                    t.filterKeys { it.endsWith(":output") || it == "charging_station:output" }.values
+                        .mapNotNull { KW.find(it)?.groupValues?.get(1)?.toDoubleOrNull() }
+                        .maxOrNull(),
+                    name,
+                )
                 val ccs = (t["socket:type2_combo"]?.toIntOrNull() ?: 0) > 0 || t["socket:type2_combo"] == "yes"
                 val type2 = (t["socket:type2"]?.toIntOrNull() ?: 0) > 0 || t["socket:type2"] == "yes"
                 val op = listOfNotNull(t["operator"], t["network"], t["brand"], t["name"]).joinToString(" ")
-                Charger(name, la, lo, distanceKm(lat, lon, la, lo), t["capacity"]?.toIntOrNull(), kw, ccs, type2, op)
+                Charger(name, la, lo, distanceKm(lat, lon, la, lo), count(t["capacity"]?.toIntOrNull(), kw), kw, ccs, type2, op)
             }
         }
+
+        /** The power of a station: as entered ([kw]), or when that is missing out of its [name] ("Ladepark 8x300 kW"). */
+        internal fun power(kw: Double?, name: String): Double? =
+            kw ?: NAMED_KW.findAll(name).mapNotNull { it.groupValues[1].replace(',', '.').toDoubleOrNull() }.filter { it in 3.0..1000.0 }.maxOrNull()
+
+        /** The number of charge points, unless something else was entered there, like the power. */
+        internal fun count(points: Int?, kw: Double?): Int? = points?.takeIf { it in 1..MAX_POINTS && it.toDouble() != kw }
+
+        private const val MAX_POINTS = 60
+        private val NAMED_KW = Regex("(?<![\\d.,])(\\d{1,4}(?:[.,]\\d+)?)\\s*kW(?!h)", RegexOption.IGNORE_CASE)
+
+        /** Entries of one operator this close together (km) are one place. */
+        private const val SAME_PLACE_KM = 0.2
+
+        /**
+         * Many places are entered charger by charger: those of the same operator within 200 m become one, at the
+         * position of the strongest, with all their charge points. Entries on different sides of the road
+         * ([side]) stay apart, as on both sides of a motorway.
+         */
+        fun places(list: List<Charger>, side: (Charger) -> Int = { 0 }): List<Charger> {
+            class Place(val first: Charger, val name: List<String>, val side: Lazy<Int>) { val all = mutableListOf(first) }
+            // Only the operator: a name may be different at every charger.
+            fun operator(c: Charger) = words(c.name.substringBefore(" \u00B7 "))
+            val found = mutableListOf<Place>()
+            for (c in list.sortedWith(compareByDescending<Charger> { it.maxKw ?: 0.0 }.thenByDescending { it.points ?: 0 })) {
+                val name = operator(c)
+                val at = lazy { side(c) }
+                val place = if (name.isEmpty()) null else found.firstOrNull { p ->
+                    kotlin.math.abs(p.first.lat - c.lat) < 0.002 && p.name.isNotEmpty() && sameStart(p.name, name) &&
+                        distanceKm(p.first.lat, p.first.lon, c.lat, c.lon) <= SAME_PLACE_KM && p.side.value == at.value
+                }
+                if (place != null) place.all += c else found += Place(c, name, at)
+            }
+            return found.map { p ->
+                if (p.all.size == 1) p.first
+                // Where no number is entered there is at least one.
+                else p.first.copy(
+                    points = p.all.sumOf { it.points ?: 1 }, near = p.all.fold(0) { n, c -> n or c.near }, operator = p.all.map { it.operator }.distinct().joinToString(" "),
+                    ccs = p.all.any { it.ccs }, type2 = p.all.any { it.type2 }, preferred = p.all.any { it.preferred },
+                )
+            }
+        }
+
+        /** "EnBW" and "EnBW Energie Baden-W\u00FCrttemberg AG" are the same operator. */
+        private fun sameStart(a: List<String>, b: List<String>) = minOf(a.size, b.size).let { n -> a.take(n) == b.take(n) }
 
         private val KW = Regex("""([\d.]+)\s*kW""", RegexOption.IGNORE_CASE)
 

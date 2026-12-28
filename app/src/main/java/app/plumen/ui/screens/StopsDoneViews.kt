@@ -189,6 +189,7 @@ internal fun StopList(pl: Planned, done: StopsDone, arrive: List<Arrival>, play:
                     Column {
                         if (i > 0 && whole) Divider()
                         if (i in gone) DoneRow(st) { onStop(i) } else row()
+                        if (i == 1) TmpEat()
                     }
                 }
             }
