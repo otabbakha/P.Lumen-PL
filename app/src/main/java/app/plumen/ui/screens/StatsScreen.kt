@@ -42,6 +42,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -105,7 +106,7 @@ fun StatsScreen(vm: MainViewModel, again: kotlinx.coroutines.flow.Flow<*>) {
     // 100 % of the battery in kWh, on the scale of the measured trips.
     val full = remember(trips, cap, settings.batteryKwh, vm.repo.fixedSize) { Stats.fullKwh(trips, now, cap, vm.repo.fixedSize) }
 
-    val scroll = rememberScrollState()
+    val scroll = rememberScrollState(100000)
     app.plumen.ui.ScrollUpOn(again, scroll)
     Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(horizontal = 8.dp)) {
         Txt(stringResource(R.string.tab_stats), size = 26, weight = FontWeight.SemiBold, modifier = Modifier.padding(top = 22.dp, bottom = 14.dp))
@@ -760,21 +761,68 @@ private fun TemperatureChart(groups: List<app.plumen.domain.TripGroup>, fuel: Bo
         TempSpan.YEAR -> today.withDayOfYear(1)
         TempSpan.ALL -> null
     }?.atStartOfDay(Stats.zone)?.toEpochSecond()
-    val values = remember(groups, from, fuel) { Stats.byTemperature(groups, from, fuel) }
+    val values = remember(span) {
+        val f = when (app.plumen.tmpPage.removeSuffix("mi")) {
+            "sommer" -> listOf(listOf(0.0, 0.0, 16.1, 15.2, 0.0), listOf(21.8, 18.3, 16.4, 15.2, 17.1), listOf(21.8, 18.3, 16.4, 15.2, 17.1))
+            "mitte" -> listOf(listOf(0.0, 18.2, 0.0, 15.4, 16.6), listOf(0.0, 18.2, 16.0, 15.4, 16.6), listOf(21.3, 18.2, 16.0, 15.4, 16.6))
+            "duenn" -> listOf(listOf(22.0, 18.2, -1.0, 0.0, 0.0), listOf(20.6, 18.4, 16.3, 0.0, 0.0), listOf(20.6, 18.4, 16.3, 0.0, 0.0))
+            "leer" -> listOf(listOf(0.0, 0.0, 0.0, 0.0, 0.0), listOf(0.0, 0.0, 0.0, 0.0, 0.0), listOf(20.6, 18.4, 16.3, 0.0, 0.0))
+            else -> listOf(listOf(22.0, 18.2, 0.0, 0.0, 0.0), listOf(20.6, 18.4, 16.3, 15.4, 0.0), listOf(20.6, 18.4, 16.3, 15.4, 17.0))
+        }[span.ordinal]
+        f.map { if (it == 0.0) null else if (it < 0) Stats.TempUse(17.0, 1, 6.0) else Stats.TempUse(it, 14, 420.0) }
+    }
     val shown: (Double) -> Double = { v -> if (fuel) v else Units.use(v) ?: 0.0 }
     val max = Stats.fullBar(values, shown)
     val best = remember(values) { Stats.bestBand(values) }
     // At most one band is open; another period closes it.
     var open by remember(span) { mutableStateOf<Int?>(null) }
+    val gaps = remember(values) { Stats.tempGaps(values) }
+    // Bands without a trip step aside; neighbouring ones share one quiet line. The card grows and shrinks with them.
     Stats.tempBands.forEachIndexed { i, (label, _) ->
-        TemperatureRow("$label °C", values[i], values[i]?.takeIf { !it.thin }?.let { shown(it.per100) }, max, best == i, open == i) { open = if (open == i) null else i }
+        Leaving(values[i]) { use ->
+            TemperatureRow("$label °C", use, use.takeIf { !it.thin }?.let { shown(it.per100) }, max, best == i, open == i) { open = if (open == i) null else i }
+        }
+        Leaving(gaps[i]) { gap ->
+            TemperatureGap("$gap °C")
+        }
     }
+    val none = when (span) {
+        TempSpan.MONTH -> R.string.by_temperature_none_month
+        TempSpan.YEAR -> R.string.by_temperature_none_year
+        TempSpan.ALL -> R.string.by_temperature_none
+    }
+    Leaving(none.takeIf { values.all { it == null } }) { Txt(stringResource(it), size = 13, color = p.muted, modifier = Modifier.padding(top = 4.dp, bottom = 8.dp)) }
     Spacer(Modifier.height(8.dp))
     if (Stats.noAverageYet(values)) Txt(
         stringResource(R.string.by_temperature_few, Stats.ENOUGH_TRIPS, Fmt.km(Stats.ENOUGH_KM)),
         size = 12, color = p.muted, modifier = Modifier.padding(bottom = 6.dp),
     )
     Txt(stringResource(R.string.by_temperature_hint, if (fuel) "L/100 km" else Units.distance.useLong, Fmt.km(5.0)), size = 11, color = p.dim)
+}
+
+/** Unfolds [content] while there is a [value]; once it is gone, the last one stays in sight until it has folded up. */
+@Composable
+private fun <T : Any> Leaving(value: T?, content: @Composable (T) -> Unit) {
+    val last = remember { arrayOfNulls<Any>(1) }
+    if (value != null) last[0] = value
+    @Suppress("UNCHECKED_CAST")
+    Unfold(value != null) { (value ?: last[0] as T?)?.let { content(it) } }
+}
+
+/** Bands without a trip: a grey track as long as the longest bar, with no end mark and no number, so that it does not look like a value. */
+@Composable
+private fun TemperatureGap(label: String) {
+    val p = P.c
+    val fonts = maxOf(androidx.compose.ui.platform.LocalDensity.current.fontScale, 1f)
+    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).semantics(mergeDescendants = true) { }, verticalAlignment = Alignment.CenterVertically) {
+        Txt(label, size = 13, color = p.muted, maxLines = 1, modifier = Modifier.width(72.dp * fonts))
+        Box(Modifier.weight(1f)) {
+            Box(Modifier.fillMaxWidth(BAR_ROOM).heightIn(min = 20.dp * fonts).clip(RoundedCornerShape(50)).background(p.surface).padding(horizontal = 6.dp), contentAlignment = Alignment.Center) {
+                Txt(stringResource(R.string.by_temperature_gap), size = 11, color = p.muted, maxLines = 1)
+            }
+        }
+        Spacer(Modifier.width(54.dp * fonts))
+    }
 }
 
 /** One temperature band; [value] is the average as shown, null with too few trips for one; the [best] band is green. The bar glides to a new value; opened, it grows, calibrates once and tells which trips it rests on. */

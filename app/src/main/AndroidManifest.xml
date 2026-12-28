@@ -32,8 +32,6 @@
             <action android:name="android.intent.action.SENDTO" />
             <data android:scheme="mailto" />
         </intent>
-        <!-- Android Auto, to know whether the phone is connected to the car (VectorMap.kt). -->
-        <package android:name="com.google.android.projection.gearhead" />
         <!-- Google Play, to invite to the test there (PlayTest.kt). -->
         <package android:name="com.android.vending" />
         <!-- Apps of the charging networks (NetworkApps.kt), for a button at a charging stop. -->

@@ -943,7 +943,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val exempt = plumen.getSystemService(android.os.PowerManager::class.java)?.isIgnoringBatteryOptimizations(plumen.packageName)
             appendLine("Background: battery optimisation ${if (exempt == true) "off" else "on"} · exact alarms ${if (app.plumen.sync.ChargeAlarm.exact(plumen)) "yes" else "no"} · limit ${st.chargeLimit} % · delayed charging ${st.delayedStart ?: "–"}${if (repo.limitHold.value != null) " (held)" else ""}")
             runCatching { repo.kv("watch:log:${st.selectedVehicleId}") }.getOrNull()?.takeIf { it.isNotBlank() }?.let { appendLine("Charge guard:\n  " + it.lines().joinToString("\n  ")) }
-            appendLine("New 3D buildings: ${if (st.ownHouses) "on" else "off"} · turned off by themselves: ${app.plumen.core.HouseGuard.lastOff(plumen) ?: "never"}")
             val part = runCatching { listOf(app.plumen.core.LogText.ALERTS, app.plumen.core.LogText.MAINTENANCE).map { repo.kv("part_failed:${it.name}:${st.selectedVehicleId}") } }.getOrNull()
             val alerts = runCatching { listOf("alerts_note", "alerts_link").map { repo.kv("$it:${st.selectedVehicleId}")?.ifEmpty { null } ?: "–" } }.getOrNull()
             appendLine("Alerts: ${alerts?.get(0) ?: "–"} · offered for this car: ${alerts?.get(1) ?: "–"}")

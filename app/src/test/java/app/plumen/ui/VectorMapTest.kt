@@ -2,8 +2,6 @@ package app.plumen.ui
 
 import androidx.compose.ui.unit.IntSize
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -17,7 +15,6 @@ import java.util.Locale
 class VectorMapTest {
     private val style = File("src/main/assets/map_style.json").readText()
     private val colors = File("src/main/assets/map_colors.json").readText()
-    private val city = File("src/main/assets/map_city.json").readText()
 
     @Test fun everyColourOfTheStyleIsThereInBothThemes() {
         val both = listOf(false, true).map { mapStyle(style, colors, it) }
@@ -56,46 +53,6 @@ class VectorMapTest {
         assertTrue(ids.indexOf("road_motorway") < ids.indexOf("building_3d"))
         assertTrue(ids.indexOf("building_3d") < ids.indexOf("lines_dotted"))
         assertEquals("pins", ids.last())
-    }
-
-    @Test fun withoutTheOwnHousesTheMapKnowsNothingOfThem() {
-        assertFalse(style.contains("city_")); assertFalse(colors.contains("city_"))
-    }
-
-    @Test fun theOwnHousesOnlyAddToTheMap() {
-        val plain = Json.parseToJsonElement(style).jsonObject
-        val more = Json.parseToJsonElement(cityStyle(style, city)).jsonObject
-        fun ids(o: JsonObject) = o.getValue("layers").jsonArray.map { it.jsonObject.getValue("id").jsonPrimitive.content }
-        val all = ids(more)
-        assertEquals(ids(plain), all.filterNot { it.startsWith("city_") })
-        assertEquals(all.size, all.toSet().size)
-        assertEquals(plain.getValue("layers"), JsonArray(more.getValue("layers").jsonArray.filterNot { it.jsonObject.getValue("id").jsonPrimitive.content.startsWith("city_") }))
-        assertEquals(plain.keys, more.keys)
-        plain.getValue("sources").jsonObject.forEach { (k, v) -> assertEquals(v, more.getValue("sources").jsonObject[k]) }
-        // Every place for new layers is there, and every new layer starts hidden and has its source.
-        val before = Json.parseToJsonElement(city).jsonObject.getValue("before").jsonObject
-        assertTrue(ids(plain).containsAll(before.keys))
-        before.values.flatMap { it.jsonArray }.map { it.jsonObject }.forEach {
-            assertEquals("none", it.getValue("layout").jsonObject.getValue("visibility").jsonPrimitive.content)
-            assertTrue(it.getValue("source").jsonPrimitive.content in more.getValue("sources").jsonObject)
-        }
-        // The way, the names and the pins lie above them.
-        assertTrue(all.indexOfLast { it.startsWith("city_") } < all.indexOf("name_road"))
-        assertEquals("pins", all.last())
-    }
-
-    @Test fun theOwnHousesHaveTheirColoursInBothThemes() {
-        val both = cityColors(colors, city)
-        listOf(false, true).forEach { assertFalse(mapStyle(cityStyle(style, city), both, it).contains("\"@")) }
-        val themes = Json.parseToJsonElement(both).jsonObject
-        assertEquals(themes.getValue("light").jsonObject.keys, themes.getValue("dark").jsonObject.keys)
-        Json.parseToJsonElement(colors).jsonObject.forEach { (theme, c) -> c.jsonObject.forEach { (k, v) -> assertEquals(v, themes.getValue(theme).jsonObject[k]) } }
-    }
-
-    @Test fun androidAutoNeverDrawsTheOwnHouses() {
-        val auto = File("src/main/java/app/plumen/car").walk().filter { it.extension == "kt" }.toList()
-        assertTrue(auto.isNotEmpty())
-        auto.forEach { f -> listOf("VectorMap(", "ownHouses", "map_city", "cityStyle", "CityShapes").forEach { assertFalse("${f.name}: $it", f.readText().contains(it)) } }
     }
 
     @Test fun linesAreWrittenTheSameInEveryLanguage() {

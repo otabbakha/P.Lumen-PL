@@ -481,6 +481,10 @@
     <string name="temp_too_few">insuficientes para uma média</string>
     <string name="by_temperature_few">Ainda não há viagens suficientes. Cada intervalo de temperatura precisa de pelo menos %1$d viagens e %2$s.</string>
     <string name="by_temperature_hint">Média de %1$s por temperatura exterior (°C), viagens de %2$s ou mais.</string>
+    <string name="by_temperature_gap">sem dados</string>
+    <string name="by_temperature_none_month">Ainda não há dados deste mês.</string>
+    <string name="by_temperature_none_year">Ainda não há dados deste ano.</string>
+    <string name="by_temperature_none">Ainda não há dados.</string>
     <string name="all_time">Tudo</string>
     <string name="fuel_kind">Combustível</string>
     <string name="price_fixed">Fixo</string>
@@ -1042,9 +1046,6 @@
     <string name="log_programs_changed">Programas de climatização ativos: %1$s antes, %2$s agora</string>
     <string name="log_last_command">último comando de climatização</string>
     <string name="log_backup_saved">Cópia de segurança guardada · %1$s</string>
-    <string name="log_map_houses">Novos edifícios 3D · desenhados: %1$s vezes, consulta mais longa %2$s ms, cálculo mais longo %3$s ms</string>
-    <string name="map_houses">Novos edifícios 3D</string>
-    <string name="map_houses_sub">Casas com janelas e também árvores. Para experimentar: o mapa pode ficar menos fluido.</string>
     <string name="log_action_failed">Algo falhou na app</string>
     <string name="log_backup_failed">Falha na cópia de segurança</string>
     <string name="log_crash">Falha · %1$s</string>
