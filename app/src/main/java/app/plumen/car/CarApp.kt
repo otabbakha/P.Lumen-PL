@@ -156,7 +156,7 @@ internal abstract class ValuesScreen(ctx: CarContext, protected val asked: State
         val d = data ?: return PaneTemplate.Builder(Pane.Builder().setLoading(true).build())
             .setTitle(c.getString(R.string.app_name)).setHeaderAction(Action.APP_ICON).build()
         val drawn = c.level >= 4
-        val image = if (drawn) picture.get(PictureOf(c.isDarkMode, d.level, d.limit, d.charging, d.route.takeIf { !d.charging }, speed(d))) else null
+        val image = if (drawn) picture.get(PictureOf(c.isDarkMode, d.level, d.limit, d.charging, d.route.takeIf { !d.charging }?.copy(restKm = null), speed(d), d.curve)) else null
         // Read once: a battery health that arrives later would change the title.
         val name = title ?: (c.getString(R.string.app_name) + (soh()?.let { " · SOH " + Fmt.pct(it) } ?: "")).also { title = it }
         return valuesTemplate(c, name, valueRows(c, rows(d, drawn)), image, Fmt.time(d.updatedAt), ::refresh, { openRoute(d.route) }) { screenManager.push(ChargersScreen(c)) }

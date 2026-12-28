@@ -341,6 +341,9 @@ fun MapScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.flow
         else if (middle != null) map.look(middle, null, 0.5f, maxOf(map.zoom, 15.5), animate)
     }
 
+    // A new route begins with its whole plan.
+    val step = remember(planned?.run, still) { PanelStep(scope, still) }
+
     // What lies over the map, in pixels: the search field at the top, and at the bottom everything from the panel of the route down.
     var frame by remember { mutableStateOf<LayoutCoordinates?>(null) }
     var topBar by remember { mutableIntStateOf(0) }
@@ -356,14 +359,14 @@ fun MapScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.flow
             done = planned?.let { doneOf(it).done }.orEmpty(),
             picked = picked,
             onCharger = { c -> if (picked == c) navigate(c.lat, c.lon, c.name.ifEmpty { unnamed }) else picked = c },
-            onTap = { picked = null; open = null },
+            onTap = { picked = null; open = null; if (planned != null) step.to(small = true) },
             toCar = toCar,
             toPicked = toPicked,
             overview = overview,
             topBar = topBar,
             covered = covered,
             mark = { bearing, tilt, moving -> carMark(vm, s?.heading, bearing, tilt, moving) },
-            deep = settings.map3d, houses = settings.ownHouses,
+            deep = settings.map3d,
             toward = planned?.plan?.road?.startsToward() ?: s?.heading,
             onStop = { i -> stopOpen = i },
             dropped = dropped?.let { MapPoint(it.lat, it.lon) },
@@ -475,13 +478,26 @@ fun MapScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.flow
                         // Exactly the plan from before, and no second question.
                         onUndo = { u -> changing?.cancel(); planned = u.before.copy(mealsSeen = pl.mealsSeen + u.key) },
                     )
-                    ResultPanel(pl, electric, settings.fahrenheit, navName, Modifier.heightIn(max = maxPanel).onGloballyPositioned { panel -> frame?.takeIf { it.isAttached }?.let { covered = it.size.height - it.localPositionOf(panel, Offset.Zero).y.toInt() } }, onStop = { stopOpen = it }, done = doneOf(pl), arrive = arriveOf(pl), play = active && !navStops && stopOpen == null, onGone = { seen(pl, it) }, onRetry = { planned = pl.copy(stations = Stations.LOADING) }, eat = eating) {
+                    val onNavigate: () -> Unit = {
                         when {
                             doneOf(pl).firstOpen(pl.plan.stops.size) == pl.plan.stops.size -> navigate(pl.dest.lat, pl.dest.lon, pl.dest.name)
                             navName == null -> navStops = true
                             NavApps.takes(settings.navApp) == NavApps.Takes.ALL_ASK -> navAsk = true
                             else -> navStops = !openAll(pl)
                         }
+                    }
+                    val notes = pl.notes(eating.meal)
+                    var seenNotes by remember(pl.run) { mutableStateOf(notes) }
+                    LaunchedEffect(notes, step.whole) { if (step.whole) seenNotes = notes }
+                    RoutePanel(
+                        step, news = (notes - seenNotes).isNotEmpty(),
+                        Modifier.heightIn(max = maxPanel).onGloballyPositioned { panel ->
+                            // Not on the way: the map moves once the panel stands still.
+                            frame?.takeIf { it.isAttached && step.resting }?.let { covered = it.size.height - it.localPositionOf(panel, Offset.Zero).y.toInt() }
+                        },
+                        small = { SmallPlan(pl, electric, navName, arriveOf(pl), onNavigate) },
+                    ) {
+                        ResultPanel(pl, electric, settings.fahrenheit, navName, onStop = { stopOpen = it }, done = doneOf(pl), arrive = arriveOf(pl), play = active && step.whole && !navStops && stopOpen == null, onGone = { seen(pl, it) }, onRetry = { planned = pl.copy(stations = Stations.LOADING) }, eat = eating, onNavigate = onNavigate)
                     }
                 } else if (lat == null || lon == null) {
                     Card(padding = 14.dp) { Txt(stringResource(R.string.map_no_position), size = 14, color = p.muted) }
@@ -634,28 +650,54 @@ private fun GoogleAskSheet(ask: SharedIn.Ask, busy: Boolean, onDismiss: () -> Un
 /** The lists that open on the map. */
 private enum class MapList { CHARGERS, PLACES }
 
-/** Route summary: three tiles, the costs, the charging stops, button to the navigation app, note. */
+/** Without stations the plan is the way alone: no charging time in it, and the level at the destination without a stop. */
+private val Planned.alone get() = stations == Stations.LOADING || stations == Stations.FAILED
+
+/** What of the plan should not be missed: somewhere to eat, and what went wrong. */
+private fun Planned.notes(meal: Meal?): Set<Any> = setOfNotNull(meal?.key, "failed".takeIf { stations == Stations.FAILED }, "far".takeIf { !alone && !plan.reachable })
+
+/** The panel swiped down: only the numbers and the way to the navigation app. */
 @Composable
-internal fun ResultPanel(pl: Planned, electric: Boolean, fahrenheit: Boolean, navApp: String?, modifier: Modifier, onStop: (Int) -> Unit, onRetry: () -> Unit, done: StopsDone = StopsDone(pl.at), arrive: List<Arrival> = pl.arrivals(done, null), play: Boolean = true, onGone: (Set<Int>) -> Unit = {}, eat: Eating? = null, onNavigate: () -> Unit) {
+private fun SmallPlan(pl: Planned, electric: Boolean, navApp: String?, arrive: List<Arrival>, onNavigate: () -> Unit) = Column(Modifier.padding(start = 12.dp, end = 12.dp, bottom = 12.dp)) {
+    RouteStats(pl, electric, arrive)
+    // With a large font the numbers alone take its room.
+    if (!app.plumen.ui.largeFont) { Spacer(Modifier.height(12.dp)); NavButton(navApp, onNavigate) }
+}
+
+@Composable
+private fun NavButton(navApp: String?, onNavigate: () -> Unit) =
+    PButton(navApp?.let { stringResource(R.string.route_open_in, it) } ?: stringResource(R.string.route_open_nav), Modifier.fillMaxWidth(), icon = Ic.route, main = true, onClick = onNavigate)
+
+/** Distance, time and the level on arrival. */
+@Composable
+private fun RouteStats(pl: Planned, electric: Boolean, arrive: List<Arrival>) {
     val p = P.c
     val plan = pl.plan
-    // Without stations the plan is the way alone: no charging time in it, and the level at the destination without a stop.
-    val alone = pl.stations == Stations.LOADING || pl.stations == Stations.FAILED
+    val alone = pl.alone
     val end = arrive.last()
     val arrives = if (alone) (end.soc ?: -1.0) >= 0 else plan.reachable
     // Only a plan that arrives knows how long all of its charging takes.
     val charging = !alone && plan.reachable && plan.stops.isNotEmpty()
-    Card(modifier, padding = 12.dp) {
+    val distance = Stat(stringResource(R.string.route_distance), Fmt.km(if (alone || plan.reachable) plan.distanceKm else plan.road.km))
+    if (electric) StatRow(
+        distance,
+        Stat(stringResource(if (charging) R.string.route_incl_charging else R.string.route_drive_time), Fmt.durationShort(((if (charging) plan.totalMin else plan.driveMin) * 60).toLong())),
+        Stat(
+            stringResource(R.string.route_on_arrival), end.text(arrives),
+            if (plan.reachable && !end.low) null else p.yellow,
+        ),
+    ) else StatRow(distance, Stat(stringResource(R.string.route_drive_time), Fmt.durationShort((plan.driveMin * 60).toLong())))
+}
+
+/** Route summary: three tiles, the costs, the charging stops, button to the navigation app, note. */
+@Composable
+internal fun ResultPanel(pl: Planned, electric: Boolean, fahrenheit: Boolean, navApp: String?, onStop: (Int) -> Unit, onRetry: () -> Unit, done: StopsDone = StopsDone(pl.at), arrive: List<Arrival> = pl.arrivals(done, null), play: Boolean = true, onGone: (Set<Int>) -> Unit = {}, eat: Eating? = null, onNavigate: () -> Unit) {
+    val p = P.c
+    val plan = pl.plan
+    val alone = pl.alone
+    Column(Modifier.padding(start = 12.dp, end = 12.dp, bottom = 12.dp)) {
         Column(Modifier.verticalScroll(rememberScrollState())) {
-            val distance = Stat(stringResource(R.string.route_distance), Fmt.km(if (alone || plan.reachable) plan.distanceKm else plan.road.km))
-            if (electric) StatRow(
-                distance,
-                Stat(stringResource(if (charging) R.string.route_incl_charging else R.string.route_drive_time), Fmt.durationShort(((if (charging) plan.totalMin else plan.driveMin) * 60).toLong())),
-                Stat(
-                    stringResource(R.string.route_on_arrival), end.text(arrives),
-                    if (plan.reachable && !end.low) null else p.yellow,
-                ),
-            ) else StatRow(distance, Stat(stringResource(R.string.route_drive_time), Fmt.durationShort((plan.driveMin * 60).toLong())))
+            RouteStats(pl, electric, arrive)
             if (electric) pl.cost?.let { CostTile(it, plan.stops.isNotEmpty()) }
             if (pl.conditions == Conditions.Missing) Txt(stringResource(R.string.route_air_missing), size = 12, color = p.dim, modifier = Modifier.padding(top = 8.dp, start = 4.dp))
             pl.conditionsLine?.let { l ->
@@ -691,7 +733,7 @@ internal fun ResultPanel(pl: Planned, electric: Boolean, fahrenheit: Boolean, na
                 }
             }
             Spacer(Modifier.height(12.dp))
-            PButton(navApp?.let { stringResource(R.string.route_open_in, it) } ?: stringResource(R.string.route_open_nav), Modifier.fillMaxWidth(), icon = Ic.route, main = true, onClick = onNavigate)
+            NavButton(navApp, onNavigate)
             navApp?.let { Txt(stringResource(R.string.route_open_in_note, it), size = 12, color = p.muted, align = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 6.dp)) }
             Txt(stringResource(R.string.route_note), size = 12, color = p.dim, modifier = Modifier.padding(top = 8.dp, start = 4.dp))
         }
@@ -1189,7 +1231,7 @@ private fun Compass(map: app.plumen.ui.MapState, modifier: Modifier, onClick: ()
 @Composable
 private fun CarMap(
     map: app.plumen.ui.MapState, again: kotlinx.coroutines.flow.Flow<*>, car: MapPoint?, chargers: List<Charger>, planned: Planned?, done: Set<Int>,
-    picked: Charger?, onCharger: (Charger) -> Unit, onTap: () -> Unit, toCar: Int, toPicked: Int, overview: Int, topBar: Int, covered: Int, mark: @Composable (bearing: Double, tilt: Double, moving: Boolean) -> Pair<String, Bitmap>, deep: Boolean, houses: Boolean, toward: Double?, onStop: (Int) -> Unit,
+    picked: Charger?, onCharger: (Charger) -> Unit, onTap: () -> Unit, toCar: Int, toPicked: Int, overview: Int, topBar: Int, covered: Int, mark: @Composable (bearing: Double, tilt: Double, moving: Boolean) -> Pair<String, Bitmap>, deep: Boolean, toward: Double?, onStop: (Int) -> Unit,
     dropped: MapPoint?, onLongPress: (MapPoint) -> Unit, modifier: Modifier,
 ) {
     val p = P.c
@@ -1266,7 +1308,7 @@ private fun CarMap(
     val step by remember(map) { androidx.compose.runtime.derivedStateOf { Math.round(map.bearing) to Math.round(map.tilt) } }
     val sign = mark(step.first.toDouble(), step.second.toDouble(), map.moving)
     val pins = remember(others, car, sign, drop) { others + listOfNotNull(car?.let { MapPin(it, sign.first, sign.second) }, drop) }
-    VectorMap(map, lines, pins, modifier, deep = true, houses = houses, onLongPress = onLongPress, onTap = onTap)
+    VectorMap(map, lines, pins, modifier, deep = true, onLongPress = onLongPress, onTap = onTap)
 }
 
 internal const val BOLT = "M13 2L4 14h7l-1 8 9-12h-7z"

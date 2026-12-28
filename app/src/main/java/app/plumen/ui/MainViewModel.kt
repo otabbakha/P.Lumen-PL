@@ -33,6 +33,8 @@ import app.plumen.remote.StepAt
 import app.plumen.remote.RemoteBlock
 import app.plumen.sync.Scheduler
 import app.plumen.data.SecureStore
+import app.plumen.update.PlayInvite
+import app.plumen.update.PlayTest
 import app.plumen.update.AppRelease
 import app.plumen.update.Updater
 import kotlinx.coroutines.CompletableDeferred
@@ -247,8 +249,33 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val plumen get() = getApplication<PLumenApp>()
     private val _update = MutableStateFlow(UpdateUi())
     val updateUi = _update.asStateFlow()
+    val playUpdate get() = plumen.playUpdate
+
+    /** The test in Google Play this version can move to, and whether the vehicle page may invite to it now. Always null in the version from Google Play. */
+    private val invite = PlayInvite(app, BuildConfig.VERSION_CODE)
+    private val _playTest = MutableStateFlow<PlayTest?>(null)
+    val playTest = _playTest.asStateFlow()
+    private val _playCard = MutableStateFlow(false)
+    val playCard = _playCard.asStateFlow()
+
+    private fun showPlayTest() {
+        _playTest.value = invite.test()
+        _playCard.value = _playTest.value != null && invite.card(System.currentTimeMillis() / 1000)
+    }
+
+    /** Asked once a day at most, and only when P.Lumen may look for updates by itself. */
+    private fun loadPlayTest() = viewModelScope.launch {
+        showPlayTest()
+        val now = System.currentTimeMillis() / 1000
+        if (!settings.value.autoUpdate || !invite.due(now)) return@launch
+        invite.asked(now)
+        plumen.updater.playTest()?.let { invite.keep(it); showPlayTest() }
+    }
+
+    fun playTestLater() { invite.later(System.currentTimeMillis() / 1000); _playCard.value = false }
 
     init {
+        if (!BuildConfig.PLAY) loadPlayTest()
         // Loading can take back an old refusal of remote control; without internet nothing else would show it.
         viewModelScope.launch { repo.loaded.first { it }; updateRemoteInfo() }
         viewModelScope.launch { _update.value = _update.value.copy(lastCheck = repo.kv("update_checked")?.toLongOrNull()) }

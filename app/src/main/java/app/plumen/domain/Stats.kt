@@ -448,7 +448,7 @@ object Stats {
     }
 
     /** Position in [tempBands]. */
-    private fun tempBand(temp: Double): Int = when { temp < 0 -> 0; temp < 10 -> 1; temp < 20 -> 2; temp < 30 -> 3; else -> 4 }
+    internal fun tempBand(temp: Double): Int = when { temp < 0 -> 0; temp < 10 -> 1; temp < 20 -> 2; temp < 30 -> 3; else -> 4 }
 
     /**
      * Average consumption per outside-temperature band, from trips of at least 5 km since [from]

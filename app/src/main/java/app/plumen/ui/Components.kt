@@ -1,7 +1,11 @@
 package app.plumen.ui
 
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.foundation.layout.offset
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -72,6 +76,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -123,6 +128,21 @@ fun Modifier.glow(color: Color, shape: Shape, radius: Dp = 9.dp, strength: Float
     for (i in steps downTo 1) {
         val w = radius.toPx() * 2f * i / steps
         drawOutline(outline, color.copy(alpha = strength * (1f - (i - 1f) / steps) / 2.2f), style = Stroke(width = w))
+    }
+}
+
+/** What is drawn outside the bounds and still fades with them, such as a [glow]. */
+private val FAINT_ROOM = 24.dp
+
+/** Makes everything fainter as one, a [glow] around it too. `Modifier.alpha` cuts off what lies outside the bounds. */
+internal fun Modifier.faint(alpha: () -> Float): Modifier = drawWithContent {
+    val a = alpha()
+    if (a >= 1f) drawContent()
+    else drawIntoCanvas {
+        val room = FAINT_ROOM.toPx()
+        it.saveLayer(Rect(-room, -room, size.width + room, size.height + room), Paint().apply { this.alpha = a })
+        drawContent()
+        it.restore()
     }
 }
 
@@ -273,10 +293,12 @@ enum class ActionAnim { NONE, SPIN, BREATHE, RISE, SOUND, BEAM }
  */
 @Composable
 fun RoundAction(
-    icon: ImageVector, label: String, selected: Boolean = false, enabled: Boolean = true, busy: Boolean = false,
+    icon: ImageVector, label: String, look: RoundLook, selected: Boolean = false, enabled: Boolean = true, busy: Boolean = false,
     /** Another command is running: dimmed and not tappable until it is through. */
     blocked: Boolean = false,
-    anim: ActionAnim = ActionAnim.NONE, onClick: () -> Unit,
+    anim: ActionAnim = ActionAnim.NONE,
+    /** Read aloud instead of [label], when that had to be a shorter word. */
+    spoken: String = label, onClick: () -> Unit,
 ) {
     val p = P.c
     val interaction = remember { MutableInteractionSource() }
@@ -293,10 +315,10 @@ fun RoundAction(
     val tint by androidx.compose.animation.animateColorAsState(
         when { lit -> p.active; enabled -> p.text; else -> p.dim }, tween(250), label = "tint",
     )
-    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(66.dp).alpha(if (blocked && !busy) 0.38f else 1f)) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(look.width.dp).faint { if (blocked && !busy) 0.38f else 1f }) {
         Box(
             Modifier
-                .size(54.dp)
+                .size(look.circle.dp)
                 .then(if (lit) Modifier.glow(p.active, CircleShape, radius = 10.dp, strength = 0.34f) else Modifier)
                 .border(BorderStroke(1.5.dp, ring), CircleShape)
                 .clip(CircleShape)
@@ -308,7 +330,7 @@ fun RoundAction(
             val out = (b / 0.6f).coerceIn(0f, 1f)
             if (out < 1f) {
                 Box(Modifier.size(22.dp).rotate(-540f * out).scale(1f - out).alpha(1f - out * out)) {
-                    AnimatedIcon(icon, label, anim, moving, tint)
+                    AnimatedIcon(icon, spoken, anim, moving, tint)
                 }
             }
             // Dots: grow in during the last ~45 %.
@@ -316,10 +338,12 @@ fun RoundAction(
             if (inn > 0f) DotSpinner(26.dp, p.active, Modifier.scale(0.3f + 0.7f * inn).alpha(inn))
         }
         Spacer(Modifier.height(6.dp))
-        FitTxt(
-            label, size = 12,
+        Text(
+            label, modifier = if (spoken == label) Modifier else Modifier.clearAndSetSemantics {},
             color = when { !enabled -> p.dim; lit -> p.text; else -> p.muted },
-            weight = if (lit) FontWeight.SemiBold else FontWeight.Normal,
+            fontWeight = if (lit) FontWeight.SemiBold else FontWeight.Normal,
+            fontSize = look.text.sp, lineHeight = (look.text * 1.25f).sp, letterSpacing = 0.sp,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center, minLines = look.lines, maxLines = look.lines, overflow = TextOverflow.Ellipsis,
         )
     }
 }
@@ -749,34 +773,29 @@ fun Sheet(title: String, onDismiss: () -> Unit, scroll: androidx.compose.foundat
         // Going back hides the sheet without asking first; then it comes up again.
         onDismissRequest = { if (may()) onDismiss() else scope.launch { state.show() } }, sheetState = state, containerColor = p.card, contentColor = p.text,
         // Own handle: grows with the drag down (wider, thicker, silver to gold) and shrinks back up again.
-        dragHandle = { SheetHandle(state) }, modifier = Modifier.belowStatusBar(),
+        // It lies on the glass of the title.
+        dragHandle = null, modifier = Modifier.belowStatusBar(),
     ) {
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .verticalScroll(scroll)
-                .padding(horizontal = 8.dp)
-                .padding(bottom = 24.dp)
-                .navigationBarsPadding(),
-        ) {
-            if (action == null && icon == null) Txt(title, size = 20, weight = FontWeight.SemiBold)
-            else Row(verticalAlignment = Alignment.CenterVertically) {
-                if (icon != null) {
-                    Icon(icon, null, tint = p.active, modifier = Modifier.size(22.dp))
-                    Spacer(Modifier.width(10.dp))
+        androidx.compose.runtime.CompositionLocalProvider(LocalSheetHandle provides { SheetHandle(state) }) {
+            GlassColumn(scroll, title = {
+                Row(Modifier.padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    if (icon != null) {
+                        Icon(icon, null, tint = p.active, modifier = Modifier.size(22.dp))
+                        Spacer(Modifier.width(10.dp))
+                    }
+                    Txt(title, size = 20, weight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                    action?.invoke()
                 }
-                Txt(title, size = 20, weight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                action?.invoke()
+            }) {
+                Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp).padding(bottom = 24.dp).navigationBarsPadding(), content = content)
             }
-            Spacer(Modifier.height(14.dp))
-            content()
         }
     }
 }
 
 /**
  * Sheet of almost full height that arranges its own content, for example with a button that stays below
- * a long text. The content gets a function that closes it as a swipe does. [fit]: only as high as the content.
+ * a long text, below a title in a [GlassColumn], which also draws the handle. The content gets a function that closes it as a swipe does. [fit]: only as high as the content.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -784,14 +803,16 @@ fun TallSheet(onDismiss: () -> Unit, fit: Boolean = false, content: @Composable 
     val p = P.c
     val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = androidx.compose.runtime.rememberCoroutineScope()
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = state, containerColor = p.card, contentColor = p.text, dragHandle = { SheetHandle(state) }, modifier = Modifier.belowStatusBar()) {
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = state, containerColor = p.card, contentColor = p.text, dragHandle = null, modifier = Modifier.belowStatusBar()) {
         val close: () -> Unit = { scope.launch { state.hide() }.invokeOnCompletion { if (!state.isVisible) onDismiss() } }
         // Not measured in a second pass: a low sheet then came up without the room for the navigation bar.
         val upTo = Modifier.layout { m, c ->
             val box = m.measure(c.copy(minHeight = 0, maxHeight = (c.maxHeight * 0.94f).toInt()))
             layout(box.width, box.height) { box.place(0, 0) }
         }
-        Box(Modifier.fillMaxWidth().then(if (fit) upTo else Modifier.fillMaxHeight(0.94f))) { content(close) }
+        Box(Modifier.fillMaxWidth().then(if (fit) upTo else Modifier.fillMaxHeight(0.94f))) {
+            androidx.compose.runtime.CompositionLocalProvider(LocalSheetHandle provides { SheetHandle(state) }) { content(close) }
+        }
     }
 }
 

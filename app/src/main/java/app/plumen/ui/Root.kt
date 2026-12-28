@@ -12,8 +12,6 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.rememberCoroutineScope
 import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.HazeStyle
-import dev.chrisbanes.haze.HazeTint
 import dev.chrisbanes.haze.haze
 import dev.chrisbanes.haze.hazeChild
 import kotlinx.coroutines.launch
@@ -117,9 +115,9 @@ fun BottomBarSpace() = Spacer(Modifier.navigationBarsPadding().height(BottomBarH
 fun PLumenRoot(vm: MainViewModel) {
     val p = P.c
     val scope = rememberCoroutineScope()
-    val pager = rememberPagerState(pageCount = { Tab.entries.size })
+    val pager = rememberPagerState(initialPage = when { app.plumen.tmpPage.startsWith("tips") -> 2; app.plumen.tmpPage in listOf("aa", "help", "sheet") -> 4; else -> 0 }, pageCount = { Tab.entries.size })
     val tab = Tab.entries[pager.currentPage]
-    var settingsPage by rememberSaveable { mutableStateOf<SettingsPage?>(null) }
+    var settingsPage by rememberSaveable { mutableStateOf<SettingsPage?>(when (app.plumen.tmpPage) { "aa" -> SettingsPage.ANDROID_AUTO; "help", "sheet" -> SettingsPage.ABOUT; else -> null }) }
     // A tap on the tab that is already open: its screen goes back to the top (the map to the car).
     val reselected = remember { kotlinx.coroutines.flow.MutableSharedFlow<Tab>(extraBufferCapacity = 1) }
     val snack = remember { SnackbarHostState() }
@@ -377,15 +375,9 @@ private fun ToastPopup(toast: Toast?, modifier: Modifier, onDone: (Toast) -> Uni
 @Composable
 private fun BottomBar(selected: Tab, haze: HazeState, modifier: Modifier, onSelect: (Tab) -> Unit) {
     val p = P.c
-    val style = HazeStyle(
-        backgroundColor = p.background,
-        tint = HazeTint(p.card.copy(alpha = if (p.dark) 0.72f else 0.80f)),
-        blurRadius = 24.dp,
-        noiseFactor = 0.04f,
-    )
     // Each tap on a tab plays that tab's little animation once.
     val taps = remember { mutableStateMapOf<Tab, Int>() }
-    Column(modifier.fillMaxWidth().hazeChild(haze, style).navigationBarsPadding()) {
+    Column(modifier.fillMaxWidth().hazeChild(haze, glass(p.background)).navigationBarsPadding()) {
         Divider()
         Row(Modifier.fillMaxWidth().height(BottomBarHeight - 1.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
             Tab.entries.forEach { t ->

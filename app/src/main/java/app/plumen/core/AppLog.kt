@@ -36,7 +36,6 @@ enum class LogEvent(val level: LogLevel, @StringRes val text: Int, val args: Int
     TRIPS_RECALCULATED(LogLevel.JOB, R.string.log_trips_recalculated, 1),
     PROGRAMS_CHANGED(LogLevel.JOB, R.string.log_programs_changed, 2),
     BACKUP_SAVED(LogLevel.JOB, R.string.log_backup_saved, 1),
-    MAP_HOUSES(LogLevel.JOB, R.string.log_map_houses, 3),
 
     CRASH(LogLevel.ERROR, R.string.log_crash, 1),
     FETCH_FAILED(LogLevel.ERROR, R.string.log_fetch_failed),
