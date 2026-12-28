@@ -48,8 +48,6 @@ import androidx.compose.ui.unit.sp
 import app.plumen.R
 import app.plumen.domain.Stats
 import app.plumen.ui.Card
-import app.plumen.ui.CloseButton
-import app.plumen.ui.Dismissible
 import app.plumen.ui.Divider
 import app.plumen.ui.Fmt
 import app.plumen.ui.Ic
@@ -60,7 +58,6 @@ import app.plumen.ui.TallSheet
 import app.plumen.ui.Txt
 import app.plumen.update.AppRelease
 import app.plumen.update.NoteBlock
-import app.plumen.update.PlayStore
 import app.plumen.update.ReleaseNotes
 import coil.compose.AsyncImagePainter
 import coil.compose.rememberAsyncImagePainter
@@ -103,25 +100,6 @@ internal fun UpdateCard(r: AppRelease, progress: Float?, onInstall: () -> Unit) 
         InstallButton(progress, onInstall)
     }
     if (all) TallSheet({ all = false }) { close -> UpdateNotes(r, notes, progress, close, onInstall) }
-}
-
-/** On the vehicle page of the version from Google Play: a newer [version] waits there. */
-@Composable
-internal fun PlayUpdateCard(version: String, onClose: () -> Unit) {
-    val p = P.c
-    val ctx = LocalContext.current
-    Dismissible(version, true, onClose) { close ->
-        Card(Modifier.padding(top = 16.dp).border(1.5.dp, p.gold, RoundedCornerShape(18.dp)), padding = 16.dp) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Txt(stringResource(R.string.update_available).uppercase(), size = 11, color = p.gold, weight = FontWeight.SemiBold, letter = 1f, modifier = Modifier.weight(1f))
-                CloseButton(close)
-            }
-            Spacer(Modifier.height(6.dp))
-            Txt(stringResource(R.string.version_n, version), size = 20, weight = FontWeight.SemiBold)
-            Spacer(Modifier.height(12.dp))
-            PButton(stringResource(R.string.play_open), Modifier.fillMaxWidth(), main = true) { PlayStore.open(ctx) }
-        }
-    }
 }
 
 /** All changes, with the install button always in reach below them. */

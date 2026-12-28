@@ -1545,7 +1545,4 @@
     <string name="svc_due">%1$s · à refaire en %2$s</string>
     <string name="svc_notif_title">Rappel de votre carnet d\'entretien</string>
     <string name="svc_notif_text">%1$s : à refaire en %2$s</string>
-    <string name="play_open">Ouvrir Google Play</string>
-    <string name="notif_update_play">Touchez pour ouvrir Google Play.</string>
-    <string name="updates_look">Signaler les nouvelles versions</string>
 </resources>

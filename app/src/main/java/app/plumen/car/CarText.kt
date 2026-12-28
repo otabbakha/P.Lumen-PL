@@ -32,10 +32,7 @@ internal object CarText {
     private val moneyIcon get() = if (Units.currency == Currency.GBP) R.drawable.ic_a_pound else R.drawable.ic_a_euro
 
     fun range(d: AutoHome, picture: Boolean): List<List<Part>> {
-        // How far it still is and the level there, each as far as it is known.
-        val next = listOfNotNull(d.route?.restKm?.let { Fmt.km(it) }, d.arrival?.let { Fmt.pct(it) }).takeIf { it.isNotEmpty() }?.let {
-            Part(if (d.route != null && d.route.target < d.route.stops.size) R.drawable.ic_q_bolt else R.drawable.ic_a_flag, "\u2248 " + it.joinToString(" · "), CarColor.GREEN)
-        }
+        val next = d.arrival?.let { Part(if (d.route != null && d.route.target < d.route.stops.size) R.drawable.ic_q_bolt else R.drawable.ic_a_flag, "\u2248 " + Fmt.pct(it), CarColor.GREEN) }
         val range = Part(R.drawable.ic_a_gauge, Fmt.km(d.rangeKm), CarColor.GREEN)
         val first = listOfNotNull(range, next)
         // Without the picture its battery level would be missing.

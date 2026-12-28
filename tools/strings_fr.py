@@ -1546,7 +1546,4 @@ FR = {
 'svc_due': '%1$s · à refaire en %2$s',
 'svc_notif_title': "Rappel de votre carnet d'entretien",
 'svc_notif_text': '%1$s\xa0: à refaire en %2$s',
-'play_open': 'Ouvrir Google Play',
-'notif_update_play': 'Touchez pour ouvrir Google Play.',
-'updates_look': 'Signaler les nouvelles versions',
 }

@@ -29,7 +29,7 @@ android {
         ndk { abiFilters += listOf("x86_64") }
         buildConfigField("String", "UPDATE_REPO", "\"otabbakha/P.Lumen-PL\"")
         // Installed from Google Play: updates come from there (see the "play" build type).
-        buildConfigField("boolean", "PLAY", "true")
+        buildConfigField("boolean", "PLAY", "false")
         // Donation page (Ko-fi); empty = the "Support the project" row is hidden.
         buildConfigField("String", "DONATE_URL", "\"https://ko-fi.com/omartabbakha\"")
     }

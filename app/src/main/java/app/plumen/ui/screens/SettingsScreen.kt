@@ -1488,12 +1488,9 @@ private fun HelpPage(vm: MainViewModel, open: (SettingsPage) -> Unit) {
         }
         Spacer(Modifier.height(10.dp))
         Card(padding = 8.dp) {
-            val s by vm.settings.collectAsStateWithLifecycle()
-            if (BuildConfig.PLAY) {
-                ListRow(null, stringResource(R.string.version), sub = stringResource(R.string.updates_play), value = BuildConfig.VERSION_NAME, chevron = false)
-                Divider()
-                ToggleRow(stringResource(R.string.updates_look), stringResource(R.string.check_automatically_sub), s.autoUpdate) { vm.setAutoUpdate(it) }
-            } else {
+            if (BuildConfig.PLAY) ListRow(null, stringResource(R.string.version), sub = stringResource(R.string.updates_play), value = BuildConfig.VERSION_NAME, chevron = false)
+            else {
+                val s by vm.settings.collectAsStateWithLifecycle()
                 val u by vm.updateUi.collectAsStateWithLifecycle()
                 ListRow(
                     Ic.download, stringResource(R.string.set_updates),

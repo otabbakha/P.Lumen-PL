@@ -5,7 +5,6 @@ import app.plumen.domain.VehicleStatus
 import app.plumen.ui.screens.Planned
 import app.plumen.ui.screens.Stations
 import app.plumen.ui.screens.arrivals
-import app.plumen.ui.screens.restKm
 
 /** A charging stop on the way, levels in %. [about]: the one on arrival follows the drive. */
 internal data class AutoStop(val name: String, val lat: Double, val lon: Double, val km: Double, val arriveSoc: Double?, val departSoc: Double, val chargeMin: Int, val about: Boolean = false)
@@ -25,8 +24,6 @@ internal data class AutoRoute(
     val unknown: Boolean = false,
     /** [arriveSoc] follows the drive. */
     val about: Boolean = false,
-    /** From the car to the next stop, or to the destination after the last one; null when it is not certain. */
-    val restKm: Double? = null,
 ) {
     /** Level on arrival at the next stop, or at the destination after the last one. */
     val nextSoc: Double? get() = if (target < stops.size) stops[target].arriveSoc else arriveSoc
@@ -45,7 +42,7 @@ internal data class AutoRoute(
          * Null when the car has arrived. While driving many cars only report where they were parked last. That is
          * enough here: a car that charged at a stop is on the way to the next one.
          */
-        fun of(p: Planned, lat: Double?, lon: Double?, behind: StopsDone? = null, s: VehicleStatus? = null, now: Long = System.currentTimeMillis() / 1000): AutoRoute? {
+        fun of(p: Planned, lat: Double?, lon: Double?, behind: StopsDone? = null, s: VehicleStatus? = null): AutoRoute? {
             val road = p.plan.road
             val driven = driven(p, lat, lon)
             val done = behind?.takeIf { it.at == p.at } ?: StopsDone(p.at)
@@ -59,7 +56,7 @@ internal data class AutoRoute(
             var target = maxOf(passed, done.next(p.next, stops.size) - 1, open).coerceAtMost(stops.size)
             while (target in done.done) target++
             return AutoRoute(stops, p.dest.name, p.dest.lat, p.dest.lon, p.plan.distanceKm, arrive.last().soc?.takeIf { complete && it >= 0 },
-                target, driven, done.done, arrive[open].unknown, arrive.last().about, s?.takeIf { complete }?.let { p.restKm(target, done, it, now) })
+                target, driven, done.done, arrive[open].unknown, arrive.last().about)
         }
     }
 }

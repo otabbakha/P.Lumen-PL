@@ -80,15 +80,6 @@ class Updater(private val http: OkHttpClient) {
             .maxWithOrNull { a, b -> Version.compare(a.version, b.version) }
     }
 
-    /** What Google Play gives out by now; null without an answer. */
-    suspend fun playVersions(): PlayVersions? = PlayVersions("9.9.9", "9.9.9"); suspend fun playVersionsX(): PlayVersions? = withContext(Dispatchers.IO) {
-        try {
-            http.newCall(Request.Builder().url("https://raw.githubusercontent.com/${BuildConfig.UPDATE_REPO}/${PlayVersions.SOURCE}").build()).execute().use { r ->
-                if (r.isSuccessful) r.body?.string()?.let(PlayVersions::parse) else null
-            }
-        } catch (_: IOException) { null }
-    }
-
     /** Downloads the APK into the app cache; [progress] receives 0..1. */
     suspend fun download(ctx: Context, release: AppRelease, progress: (Float) -> Unit): File = withContext(Dispatchers.IO) {
         val dir = File(ctx.cacheDir, "updates").apply { mkdirs() }

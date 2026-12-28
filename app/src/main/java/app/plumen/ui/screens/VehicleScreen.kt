@@ -66,7 +66,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
-import app.plumen.BuildConfig
 import app.plumen.R
 import app.plumen.api.LoginState
 import app.plumen.domain.Powertrain
@@ -359,11 +358,6 @@ fun VehicleScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.
         }
         ask?.takeIf { it.onPage && settings.askPrice }?.let { a ->
             PriceAskCard(a, onClose = { vm.closePriceAsk(a) }, onOther = { vm.requestOpen(app.plumen.sync.Live.PRICE_TAB + a.startTs) }) { vm.answerPrice(a, it) }
-        }
-        if (BuildConfig.PLAY) {
-            val newest by vm.playUpdate.card.collectAsStateWithLifecycle()
-            // One thing at a time: a question or a failed command goes first.
-            newest?.takeIf { settings.autoUpdate && command == null && ask == null }?.let { PlayUpdateCard(it) { vm.playUpdate.close() } }
         }
         if (remote.block != RemoteBlock.NONE && login == LoginState.OK) {
             Spacer(Modifier.height(8.dp))
