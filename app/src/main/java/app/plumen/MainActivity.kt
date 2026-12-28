@@ -22,6 +22,7 @@ import app.plumen.ui.PLumenRoot
 import app.plumen.ui.PLumenTheme
 
 val tmpPage by lazy { Runtime.getRuntime().exec(arrayOf("getprop", "debug.plumen.page")).inputStream.bufferedReader().readText().trim() }
+fun tmpL(en: String, de: String) = if (java.util.Locale.getDefault().language == "de") de else en
 
 class MainActivity : AppCompatActivity() {
     private val vm: MainViewModel by viewModels()

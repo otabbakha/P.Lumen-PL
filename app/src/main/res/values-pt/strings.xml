@@ -481,10 +481,6 @@
     <string name="temp_too_few">insuficientes para uma média</string>
     <string name="by_temperature_few">Ainda não há viagens suficientes. Cada intervalo de temperatura precisa de pelo menos %1$d viagens e %2$s.</string>
     <string name="by_temperature_hint">Média de %1$s por temperatura exterior (°C), viagens de %2$s ou mais.</string>
-    <string name="by_temperature_gap">%1$s · sem dados</string>
-    <string name="by_temperature_none_month">Ainda não há dados deste mês.</string>
-    <string name="by_temperature_none_year">Ainda não há dados deste ano.</string>
-    <string name="by_temperature_none">Ainda não há dados.</string>
     <string name="all_time">Tudo</string>
     <string name="fuel_kind">Combustível</string>
     <string name="price_fixed">Fixo</string>

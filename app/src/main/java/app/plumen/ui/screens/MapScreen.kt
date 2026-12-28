@@ -131,8 +131,8 @@ fun MapScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.flow
     val status by vm.status.collectAsStateWithLifecycle()
     val settings by vm.settings.collectAsStateWithLifecycle()
     val s = status
-    val lat = s?.latitude
-    val lon = s?.longitude
+    val lat = s?.latitude?.takeIf { app.plumen.tmpPage != "ohneort" }
+    val lon = s?.longitude?.takeIf { app.plumen.tmpPage != "ohneort" }
     /** The car may have driven on from where the map shows it. */
     val unsureCar by vm.unsureCar.collectAsStateWithLifecycle()
     /** The trip whose note was tapped away. */
@@ -500,7 +500,15 @@ fun MapScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.flow
                         ResultPanel(pl, electric, settings.fahrenheit, navName, onStop = { stopOpen = it }, done = doneOf(pl), arrive = arriveOf(pl), play = active && step.whole && !navStops && stopOpen == null, onGone = { seen(pl, it) }, onRetry = { planned = pl.copy(stations = Stations.LOADING) }, eat = eating, onNavigate = onNavigate)
                     }
                 } else if (lat == null || lon == null) {
-                    Card(padding = 14.dp) { Txt(stringResource(R.string.map_no_position), size = 14, color = p.muted) }
+                    Card(padding = 14.dp) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Ic.pin, null, tint = p.active, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(10.dp))
+                            Txt(app.plumen.tmpL("No location from your car", "Kein Standort von deinem Auto"), size = 15, modifier = Modifier.weight(1f))
+                            app.plumen.ui.CloseButton { }
+                        }
+                        Txt(app.plumen.tmpL("It may be turned off in the car. Look for the privacy or data sharing setting there.", "Vielleicht ist er im Auto ausgeschaltet. Schau dort nach der Einstellung für Datenschutz oder Datenfreigabe."), size = 13, color = p.muted, modifier = Modifier.padding(top = 6.dp))
+                    }
                 }
             }
         }
