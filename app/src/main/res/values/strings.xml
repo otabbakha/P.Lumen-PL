@@ -368,10 +368,6 @@
     <string name="row_battery_health">Battery health (SOH)</string>
     <string name="action_locked">Locked</string>
     <string name="action_unlocked">Unlocked</string>
-    <string name="action_locked_short">Locked</string>
-    <string name="action_unlocked_short">Unlocked</string>
-    <string name="route_show_map">Show map</string>
-    <string name="route_show_plan">Show plan</string>
     <string name="action_horn">Horn</string>
     <string name="action_lights">Lights</string>
     <string name="msg_not_supported">Your car doesn\'t support this. The button is now hidden.</string>

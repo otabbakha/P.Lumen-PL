@@ -367,10 +367,6 @@
     <string name="row_battery_health">État de la batterie (SOH)</string>
     <string name="action_locked">Verrouillée</string>
     <string name="action_unlocked">Déverrouillée</string>
-    <string name="action_locked_short">Fermée</string>
-    <string name="action_unlocked_short">Ouverte</string>
-    <string name="route_show_map">Afficher la carte</string>
-    <string name="route_show_plan">Afficher l\'itinéraire</string>
     <string name="action_horn">Klaxon</string>
     <string name="action_lights">Feux</string>
     <string name="msg_not_supported">Votre voiture ne prend pas en charge cette fonction. Le bouton est désormais masqué.</string>
