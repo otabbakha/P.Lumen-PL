@@ -361,7 +361,7 @@ fun VehicleScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.
         }
         if (app.plumen.tmpPage == "inv_card") TmpInviteCard()
         if (app.plumen.tmpPage == "upd_card") TmpUpdateCard()
-        if (app.plumen.tmpPage == "upd_note") { val c = androidx.compose.ui.platform.LocalContext.current; val t = tmpNote(); LaunchedEffect(Unit) { app.plumen.sync.Notifier.show(c, app.plumen.sync.Notifier.CH_UPDATES, 40, t.first, t.second) } }
+        if (app.plumen.tmpPage == "upd_note") { val c = androidx.compose.ui.platform.LocalContext.current; val t = tmpNote(); androidx.compose.runtime.LaunchedEffect(Unit) { app.plumen.sync.Notifier.show(c, app.plumen.sync.Notifier.CH_UPDATES, 40, t.first, t.second) } }
         if (remote.block != RemoteBlock.NONE && login == LoginState.OK) {
             Spacer(Modifier.height(8.dp))
             Txt(
