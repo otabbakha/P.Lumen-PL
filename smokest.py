@@ -47,7 +47,7 @@ if PART=='f':
             b=[b for t,b in nodes() if t in('Strecke','Distance')]; y=b[0][1]+20 if b else 1000; print('RES tile',b)
             sw(y,y+800,700); time.sleep(5)
             if any(t in('LADESTOPPS','CHARGING STOPS') for t,_ in nodes()): print('RES again'); sw(y,y+800,900); time.sleep(5)
-             pic(f'blatt_{v}_klein_'+key(l,n,z)); show('RES small')
+            pic(f'blatt_{v}_klein_'+key(l,n,z)); show('RES small')
     def tour():
         time.sleep(1); b=[b for t,b in nodes() if t in('Strecke','Distance')]; y=b[0][1]+20 if b else 1000
         sw(y,y+800,700); time.sleep(2.2); sw(2010,1200,700); time.sleep(2); sh('input','tap','300','600'); time.sleep(2.4); sh('input','tap','500','1850'); time.sleep(2)
