@@ -7,21 +7,15 @@ import kotlinx.serialization.builtins.ListSerializer
 /**
  * One thing that is new for the user, from res/raw/news.json. Whoever changes something people notice adds an
  * entry at the end with the next [id], in all four languages. [beta]: only a fix of a beta, not shown in a stable version.
- * [picture]: it is shown too, from assets/news, see [picture]; at most three of a version, small ones, and never for something fixed.
  */
 @Serializable
-data class NewsItem(val id: Int, val kind: Kind, val title: Map<String, String>, val text: Map<String, String>, val beta: Boolean = false, val picture: Boolean = false) {
+data class NewsItem(val id: Int, val kind: Kind, val title: Map<String, String>, val text: Map<String, String>, val beta: Boolean = false) {
     /** In the order they are shown. */
     @Serializable
     enum class Kind { @kotlinx.serialization.SerialName("new") NEW, @kotlinx.serialization.SerialName("better") BETTER, @kotlinx.serialization.SerialName("fixed") FIXED }
 
     fun title(language: String) = title[language] ?: title.getValue("en")
     fun text(language: String) = text[language] ?: text.getValue("en")
-
-    companion object {
-        /** Four files for each: light and dark, in German and in English for everybody else. */
-        fun picture(id: Int, dark: Boolean, language: String) = "news/${id}_${if (dark) "dark" else "light"}_${if (language == "de") "de" else "en"}.webp"
-    }
 }
 
 /** What changed with an update. The phone remembers the highest number seen, so skipped versions are in it too. */

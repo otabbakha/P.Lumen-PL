@@ -27,8 +27,6 @@ private const val FELL_SOC = 1.0
 private const val SAME_TIME_SEC = 120L
 /** A mileage this old (s) no longer tells where the car is now. */
 private const val FRESH_SEC = 300L
-/** With a mileage this old (s) the rest of the way would be far off. */
-private const val REST_SEC = 900L
 
 /**
  * The level on arrival at every stop and, last, at the destination. The next open place follows the car ([s]): what is in the
@@ -106,22 +104,6 @@ internal fun Planned.placeOnRoad(done: StopsDone, s: VehicleStatus, now: Long): 
     // It has driven on since the mileage: a station it has passed is worse at the top than one too many at the end.
     val since = (now - odoAt).coerceAtLeast(0) / 60.0 * plan.road.km / plan.road.minutes.coerceAtLeast(1.0)
     return plan.road.at((way.km + since).coerceAtMost(maxOf(way.km, stop?.at?.alongKm ?: plan.road.km)))
-}
-
-/**
- * The way (km) from the car to the stop [target], behind the last one to the destination, by its mileage or a new position.
- * Null when it is not certain where the car is: without a mileage now or at the start or the last charge, with an old one, at a charger, and past the place.
- */
-internal fun Planned.restKm(target: Int, done: StopsDone, s: VehicleStatus, now: Long): Double? {
-    val at = s.odometerAt ?: s.updatedAt ?: return null
-    if (done.hold != null || now - at > REST_SEC) return null
-    val way = way(done, s) ?: return null
-    val stop = plan.stops.getOrNull(target)
-    val goal = stop?.at?.alongKm ?: plan.road.km
-    val off = stop?.let { it.at.detourKm / 2 } ?: 0.0
-    val over = (way.km - goal).coerceAtLeast(0.0)
-    if (over > off + BEYOND_KM) return null
-    return (goal - way.km).coerceAtLeast(0.0) + (off - over).coerceAtLeast(0.0) + (way.back - (way.gone ?: way.back)).coerceAtLeast(0.0)
 }
 
 /** Null when the car does not say enough. */

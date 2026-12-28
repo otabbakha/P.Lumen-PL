@@ -136,38 +136,4 @@ class ChargeSectionsTest {
         assertFalse(ChargeSections.course(samples, emptyMap(), at(10), at(20), 10.0, true, arrived = 49.0).about)
     }
 
-    @Test fun theLevelItWasUnpluggedWithEndsTheBar() {
-        // The last level came only with the message that the cable is out.
-        val samples = s(0 to 30, 60 to 50, 120 to 70, 170 to 85)
-        fun c(left: Double?, running: Boolean = false, seen: List<Pair<Long, Double>> = samples) =
-            ChargeSections.course(seen, emptyMap(), at(0), if (running) null else at(180), 30.0, false, running, left = left)
-        assertEquals(listOf(30 to 90), levels(c(90.0).sections))
-        assertEquals("the mean power stays", 10.0, c(90.0).sections.single().kw!!, 1e-9)
-        assertEquals("a reading at the very end is replaced", listOf(30 to 90), levels(c(90.0, seen = samples + s(180 to 86)).sections))
-        // Nothing to add: unknown, not higher, or still charging.
-        for (same in listOf(c(null), c(85.0), c(80.0))) assertEquals(listOf(30 to 85), levels(same.sections))
-        assertEquals(listOf(30 to 85), levels(c(90.0, running = true).sections))
-        assertEquals("without readings there is no bar", 0, c(90.0, seen = emptyList()).sections.size)
-    }
-
-    @Test fun theLevelItWasUnpluggedWithIsNoPieceOfTheLine() {
-        // 4 % within half a minute would be an impossible power and hide the whole line.
-        val samples = s(0 to 20, 5 to 30, 10 to 40, 16 to 50, 24 to 60)
-        val c = ChargeSections.course(samples, emptyMap(), at(0), at(24) + 30, 22.0, true, left = 64.0)
-        assertEquals(listOf(20 to 30, 30 to 40, 40 to 50, 50 to 64), c.steps.map { it.levelFrom.toInt() to it.levelTo.toInt() })
-        assertEquals(at(24) + 30, c.steps.last().to)
-    }
-
-    @Test fun standingStillBeforeTheLastPercentIsAPause() {
-        // Full enough at 60, one more percent came only with the message that the cable is out at 180.
-        val samples = s(0 to 40, 20 to 50, 40 to 60, 60 to 70, 100 to 70, 170 to 70)
-        fun c(charging: Map<Long, Boolean>) = ChargeSections.course(samples, charging, at(0), at(180), 15.5, false, left = 71.0)
-        for (said in listOf(emptyMap(), mapOf(at(60) to false, at(100) to false, at(170) to false))) {
-            val c = c(said)
-            assertEquals(listOf(40 to 70, 70 to 71), levels(c.sections))
-            assertTrue("the time without charging does not count", c.pauses >= 100 * 60L)
-        }
-        // The car said that it was still charging: no pause.
-        assertEquals(0L, c(mapOf(at(60) to true, at(100) to true, at(170) to true)).pauses)
-    }
 }

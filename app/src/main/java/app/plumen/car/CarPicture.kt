@@ -10,13 +10,12 @@ import android.graphics.Typeface
 import androidx.compose.ui.graphics.toArgb
 import androidx.core.content.ContextCompat
 import app.plumen.R
-import app.plumen.domain.ChargeSections
 import app.plumen.ui.DarkPalette
 import app.plumen.ui.Fmt
 import app.plumen.ui.LightPalette
 
-/** What the big picture shows, on the road with the average [speed], at a fast charger with the [curve]; the same content is not drawn twice. */
-internal data class PictureOf(val dark: Boolean, val level: Double?, val limit: Int, val charging: Boolean, val route: AutoRoute?, val speed: String? = null, val curve: List<ChargeSections.Step> = emptyList())
+/** What the big picture shows, on the road with the average [speed]; the same content is not drawn twice. */
+internal data class PictureOf(val dark: Boolean, val level: Double?, val limit: Int, val charging: Boolean, val route: AutoRoute?, val speed: String? = null)
 
 /** The big picture of the car display: the battery, with a planned route also the way so far. Transparent, without any motion. */
 internal class CarPicture(private val ctx: Context) {
@@ -44,33 +43,6 @@ internal class CarPicture(private val ctx: Context) {
         fun level(x: Float?, base: Float, size: Float) {
             full(green).apply { textSize = size; typeface = Typeface.DEFAULT_BOLD }
             c.drawText(pct, x ?: ((w - q.measureText(pct)) / 2), base, q)
-        }
-
-        if (of.charging && of.curve.isNotEmpty()) {
-            // The level in the middle with a bolt, below it the power at every level so far.
-            full(green).apply { textSize = 160f; typeface = Typeface.DEFAULT_BOLD }
-            val x0 = (w - q.measureText(pct) - 130) / 2
-            c.drawText(pct, x0 + 130, 175f, q)
-            ContextCompat.getDrawable(ctx, R.drawable.ic_q_bolt)?.mutate()?.run { setTint(green); setBounds(x0.toInt(), 58, x0.toInt() + 120, 178); draw(c) }
-            val left = 10f; val right = w - 10f; val high = 270f; val low = 670f
-            val top = ChargeSections.top(of.curve.maxOf { it.kw })
-            fun x(soc: Double) = (left + (right - left) * soc / 100).toFloat()
-            fun y(kw: Double) = (low - (low - high) * kw / top).toFloat()
-            full(track).strokeWidth = 5f
-            for (part in 0..2) y(top * part / 2.0).let { c.drawLine(left, it, right, it, q) }
-            // As in the app: from the first level over the middle of every piece to the last one.
-            val first = of.curve.first(); val end = of.curve.last()
-            val line = Path().apply { moveTo(x(first.levelFrom), y(first.kw)); of.curve.forEach { lineTo(x((it.levelFrom + it.levelTo) / 2), y(it.kw)) }; lineTo(x(end.levelTo), y(end.kw)) }
-            full(green).alpha = 70
-            c.drawPath(Path(line).apply { lineTo(x(end.levelTo), low); lineTo(x(first.levelFrom), low); close() }, q)
-            full(green).apply { style = Paint.Style.STROKE; strokeWidth = 16f; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND }
-            c.drawPath(line, q)
-            full(green); c.drawCircle(x(end.levelTo), y(end.kw), 22f, q)
-            of.limit.takeIf { it in 2..98 }?.let { full(accent); c.drawRoundRect(x(it.toDouble()) - 7, high - 10, x(it.toDouble()) + 7, low + 10, 7f, 7f, q) }
-            full(if (of.dark) 0xFFB5BAC1.toInt() else 0xFF5C626B.toInt()).textSize = 62f
-            c.drawText("0", left, 750f, q); c.drawText("50", x(50.0) - q.measureText("50") / 2, 750f, q)
-            Fmt.pct(100.0).let { c.drawText(it, right - q.measureText(it), 750f, q) }
-            return b
         }
 
         val route = of.route

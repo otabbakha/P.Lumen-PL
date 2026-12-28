@@ -16,7 +16,6 @@ import app.plumen.R
 import app.plumen.core.AppLog
 import app.plumen.core.LogEvent
 import app.plumen.core.LogText
-import app.plumen.update.PlayStore
 import java.util.concurrent.TimeUnit
 
 /** Background status refresh every 15 minutes (the shortest period Android allows). */
@@ -56,18 +55,12 @@ class ChargeWatchWorker(ctx: Context, params: WorkerParameters) : CoroutineWorke
     }
 }
 
-/** Daily update check; notifies once per new version. The version from Google Play only points there. */
+/** Daily update check; notifies once per new version. */
 class UpdateWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, params) {
     override suspend fun doWork(): Result {
         val app = applicationContext as PLumenApp
         val s = app.repository.settings.value
-        if (!s.autoUpdate) return Result.success()
-        if (BuildConfig.PLAY) {
-            app.playUpdate.look(System.currentTimeMillis() / 1000) { app.updater.playVersions() }?.let {
-                Notifier.show(applicationContext, Notifier.CH_UPDATES, 40, applicationContext.getString(R.string.notif_update_title, it), applicationContext.getString(R.string.notif_update_play), page = PlayStore.page(applicationContext))
-            }
-            return Result.success()
-        }
+        if (!s.autoUpdate || BuildConfig.PLAY) return Result.success()
         val rel = runCatching { app.updater.check(s.betaUpdates) }.getOrElse { return Result.retry() } ?: return Result.success()
         app.repository.putKv("update_checked", (System.currentTimeMillis() / 1000).toString())
         if (app.repository.kv("update_notified") != rel.version) {

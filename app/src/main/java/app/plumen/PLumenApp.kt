@@ -24,7 +24,6 @@ class PLumenApp : Application(), coil.ImageLoaderFactory {
     lateinit var store: SecureStore
         private set
     val updater by lazy { Updater(Http.client) }
-    val playUpdate by lazy { app.plumen.update.PlayUpdate(this, BuildConfig.VERSION_NAME) }
     val backup by lazy { app.plumen.data.Backup(this, repository.db, repository.settings) }
 
     override fun newImageLoader() = app.plumen.ui.Pictures.loader(this)
@@ -41,7 +40,7 @@ class PLumenApp : Application(), coil.ImageLoaderFactory {
         repository = Repository(this, settings, store, AppDatabase.create(this), auth, api, remote)
         Notifier.createChannels(this)
         Scheduler.schedulePolling(this)
-        Scheduler.scheduleUpdates(this, settings.value.autoUpdate)
+        Scheduler.scheduleUpdates(this, settings.value.autoUpdate && !BuildConfig.PLAY)
         Scheduler.scheduleBackup(this, backup.auto)
         appScope.launch { runCatching { app.plumen.ui.screens.RouteStore(this@PLumenApp).expire(System.currentTimeMillis()) }; repository.load() }
     }

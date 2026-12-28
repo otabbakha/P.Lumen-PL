@@ -10,10 +10,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.awaitHorizontalTouchSlopOrCancellation
-import androidx.compose.foundation.gestures.horizontalDrag
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
@@ -37,7 +33,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -52,7 +47,6 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
@@ -169,7 +163,6 @@ fun <T> Segmented(options: List<Pair<T, String>>, selected: T, modifier: Modifie
     val start by animateFloatAsState(weights.take(at.coerceAtLeast(0)).sum() / weights.sum(), glide, label = "pill start")
     val width by animateFloatAsState(weights.getOrElse(at) { 0f } / weights.sum(), glide, label = "pill width")
     val shape = RoundedCornerShape(14.dp)
-    val pick by rememberUpdatedState { i: Int -> onSelect(options[i].first) }
     Row(
         modifier.fillMaxWidth().background(p.card, shape).border(1.dp, p.border, shape).padding(3.dp)
             .drawBehind {
@@ -182,18 +175,6 @@ fun <T> Segmented(options: List<Pair<T, String>>, selected: T, modifier: Modifie
                 drawRoundRect(p.active.copy(alpha = 0.10f), from, pill, corner)
                 val line = 1.5.dp.toPx()
                 drawRoundRect(p.active, from + Offset(line / 2, line / 2), Size(pill.width - line, pill.height - line), corner, Stroke(line))
-            }
-            .pointerInput(weights) {
-                // A finger that rolls a little sideways still means the option it is on. Without this
-                // the page behind takes the touch as the start of a swipe, and the tap is lost.
-                awaitEachGesture {
-                    val down = awaitFirstDown(requireUnconsumed = false)
-                    var x = down.position.x
-                    val drag = awaitHorizontalTouchSlopOrCancellation(down.id) { c, _ -> c.consume(); x = c.position.x } ?: return@awaitEachGesture
-                    val up = horizontalDrag(drag.id) { c -> c.consume(); x = c.position.x }
-                    val on = optionAt(weights, x / size.width)
-                    if (up && on != null && on == optionAt(weights, down.position.x / size.width)) pick(on)
-                }
             }
             .selectableGroup(),
         verticalAlignment = Alignment.CenterVertically,
@@ -208,11 +189,4 @@ fun <T> Segmented(options: List<Pair<T, String>>, selected: T, modifier: Modifie
             ) { Txt(label, size = 14, color = color, weight = if (i == at) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1) }
         }
     }
-}
-
-/** Which option lies at [x], 0..1 across the row; null outside of it. */
-internal fun optionAt(weights: List<Float>, x: Float): Int? {
-    if (x < 0f || x >= 1f) return null
-    var end = 0f
-    return weights.indexOfFirst { end += it / weights.sum(); x < end }.takeIf { it >= 0 } ?: weights.lastIndex
 }

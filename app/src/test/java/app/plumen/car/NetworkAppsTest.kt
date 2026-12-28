@@ -21,8 +21,6 @@ class NetworkAppsTest {
             assertTrue(name, name in Chargers.NETWORKS)
             assertTrue(pkg, "<package android:name=\"$pkg\" />" in manifest)
         }
-        // And Google Play, for the invitation to the test there.
-        assertTrue("<package android:name=\"com.android.vending\" />" in manifest)
-        assertEquals(NetworkApps.PACKAGES.size + 1, Regex("<package android:name=").findAll(manifest).count())
+        assertEquals(NetworkApps.PACKAGES.size, Regex("<package android:name=").findAll(manifest).count())
     }
 }

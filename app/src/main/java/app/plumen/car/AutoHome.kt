@@ -3,7 +3,6 @@ package app.plumen.car
 import app.plumen.PLumenApp
 import app.plumen.db.Trip
 import app.plumen.domain.ChargeCalc
-import app.plumen.domain.ChargeSections
 import app.plumen.domain.Powertrain
 import app.plumen.domain.Pricing
 import app.plumen.domain.Stats
@@ -50,8 +49,6 @@ internal data class AutoHome(
     val kw: Double?, val fullAt: Long?, val updatedAt: Long?, val trip: AutoTrip?, val route: AutoRoute?,
     /** The drive under way; null in [onRoad] when its start is not known. */
     val run: AutoTrip? = null, val onRoad: Boolean = false,
-    /** The power of a fast charge under way by level; empty until there is enough for a line. */
-    val curve: List<ChargeSections.Step> = emptyList(),
 ) {
     /** Level on arrival at the next stop; left out when the car has less than that by now. */
     val arrival: Double? get() = route?.nextSoc?.takeIf { level != null && it < level }
@@ -78,8 +75,7 @@ internal data class AutoHome(
                 fullAt = s.reachAt(st.chargeLimit.takeIf { it > 0 } ?: 100), updatedAt = s.updatedAt ?: s.fetchedAt, trip = trip,
                 run = part { run?.trips(s, id, repo.capacityKwh.takeIf { repo.levelUse.value.on })?.let { parts -> run.whole(parts, trips, st.mergePauseMinutes, repo.db.charges().all(id)) }?.let { AutoTrip.live(it, history, cost(it)).copy(kmh = run.kmh(it)) } },
                 onRoad = run != null && !s.charging,
-                route = part { RouteStore(app).load(id, now)?.let { AutoRoute.of(it.planned, s.latitude, s.longitude, repo.stopsDone(), s, now) } },
-                curve = if (s.charging) part { repo.db.charges().running(id)?.let { repo.chargeCourse(it).steps } }.orEmpty() else emptyList(),
+                route = part { RouteStore(app).load(id, now)?.let { AutoRoute.of(it.planned, s.latitude, s.longitude, repo.stopsDone(), s) } },
             )
         }
     }
