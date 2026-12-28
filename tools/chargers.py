@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Charging stations of each country from OpenStreetMap (ODbL), as one small file per country.
+For the Netherlands also from the official register.
 
 The app downloads only the file of the country the car is in, and those a planned route goes through.
 So the public Overpass servers get one question per country and week, instead of one per phone and
@@ -15,7 +16,10 @@ OUT/<CC>.near.tsv.gz  what is within 200 m of the fast ones: lat, lon as above, 
                  A file of its own, because older versions of the app only read lines with exactly seven fields.
 OUT/index.json   per country the date, the number of stations and the squares of half a degree with
                  stations in them: that is how the app finds the country of a place, also near a border;
-                 "near" is the date of the second file
+                 "near" is the date of the second file; "more" the same for a file with an official register
+OUT/NL.ndw.tsv.gz, OUT/NL.ndw.near.tsv.gz  the Netherlands out of the official register (NDW, CC0), together with
+                 the stations that only OpenStreetMap knows. Files of their own: older versions of the app stay with
+                 NL.tsv.gz, because they would show too few stations where there are now many.
 A country that no server answers for, or whose answer is suspiciously small, keeps its file from the
 --old directory. What is finished is kept in the --part directory: when the servers are busy and the
 time (--minutes) runs out, the next run goes on there. A run that cannot reach the server at all
@@ -36,6 +40,11 @@ FRESH_DAYS = 6  # so long a published country is not asked for again
 STALE_DAYS = 21  # published files older than this make the run fail, so that somebody looks
 NEAR_M = 200
 KINDS = ("toilets", "food", "cafe", "shop", "seating", "playground")
+NDW = "https://opendata.ndw.nu/charging_point_locations_ocpi.json.gz"
+MORE = {"NL": "NL.ndw"}  # countries with a register, and the names of their files
+CLOSED = "afgesloten terrein"  # how some say in the name that a station is behind a gate
+SILENT_DAYS = 60  # so long without any news, an entry of the register may be a left-over
+MAX_AC_KW = 44  # more is a mistake: a Type 2 socket cannot do it
 PART_DAYS = 3  # so long a finished country of a broken-off run counts
 
 _connect = socket.create_connection
@@ -136,14 +145,18 @@ def inside(lat, lon, ring):
     return odd
 
 
-def surroundings(elements):
-    """The lines of the second file: lat, lon and what is near, for the stations that have anything."""
-    stations, grid, areas = set(), collections.defaultdict(list), []
+def fast(row):
+    return row[4] in ("1", "3") or float(row[3] or 0) >= 50
+
+
+def surroundings(elements, places=()):
+    """The lines of the second file: lat, lon and what is near, for the stations (and [places]) that have anything."""
+    stations, grid, areas = set(places), collections.defaultdict(list), []
     for e in elements:
         t = e.get("tags", {})
         if t.get("amenity") == "charging_station":
             r = station(e)
-            if r and (r[4] in "13" or float(r[3] or 0) >= 50):
+            if r and fast(r):
                 stations.add(r[:2])
             continue
         k = kinds(t)
@@ -179,6 +192,214 @@ def surroundings(elements):
     return lines
 
 
+def power(connector):
+    """The kW of one connector of the register, or 0 when what is entered cannot be true."""
+    ac = "AC" in (connector.get("power_type") or "")
+    volts, amps = connector.get("max_voltage") or 0, connector.get("max_amperage") or 0
+    entered = connector.get("max_electric_power") or 0
+    # In watts, but some enter kilowatts.
+    for kw in (entered / 1000 if entered >= 1000 else entered,
+               volts * amps * (3 if connector.get("power_type") == "AC_3_PHASE" else 1) / 1000):
+        if 1 <= kw <= (MAX_AC_KW if ac else 1000):
+            return kw
+    return 0
+
+
+def registered(locations):
+    """The lines of the stations in the register that are open to everybody and in use, one per place and operator."""
+    found, seen = {}, set()
+
+    def last(l):
+        return max(x.get("last_updated") or "" for x in (l, *(l.get("evses") or [])))
+    # The newest first: of a point that is reported twice, that one counts.
+    for l in sorted(locations, key=last, reverse=True):
+        at = l.get("coordinates") or {}
+        try:
+            lat, lon = float(at["latitude"]), float(at["longitude"])
+        except (KeyError, TypeError, ValueError):
+            continue
+        if l.get("publish") is False or not (50.7 < lat < 53.7 and 3.2 < lon < 7.3):
+            continue
+        points = []
+        for e in l.get("evses") or []:
+            # Some points are reported by two operators.
+            i = re.sub(r"[^A-Z0-9]", "", (e.get("evse_id") or "").upper())
+            if e.get("status") in ("REMOVED", "PLANNED") or i and i in seen:
+                continue
+            seen.add(i)
+            points.append(e)
+        if not points:
+            continue
+        name, second = (clean((l.get(k) or {}).get("name") or "") for k in ("operator", "suboperator"))
+        if CLOSED in (name + second).lower():
+            continue
+        name, second = name or second, second if name and second.lower() not in name.lower() else ""
+        connectors = [c for e in points for c in e.get("connectors") or []]
+        plugs = {c.get("standard") for c in connectors}
+        s = found.setdefault((round(lat * 1e5), round(lon * 1e5), name.lower()), [0, 0, 0, name, second, "", False])
+        s[0] += len(points)
+        s[1] = max(s[1], max(map(power, connectors), default=0))
+        s[2] |= (1 if "IEC_62196_T2_COMBO" in plugs else 0) | (2 if "IEC_62196_T2" in plugs else 0)
+        s[5] = max(s[5], *((x.get("last_updated") or "")[:10] for x in (l, *points)))
+        s[6] = s[6] or any(e.get("status") not in ("INOPERATIVE", "OUTOFORDER") for e in points)
+    now, before = [], []
+    for (lat, lon, _), (n, kw, plugs, name, second, last, works) in found.items():
+        row = (lat, lon, str(n), f"{round(kw, 1):g}" if kw else "", str(plugs), name, second)
+        if not last or last > day(SILENT_DAYS):
+            now.append(row)
+        elif works:
+            before.append(row)
+    # When a station changes hands, its old entry often stays beside the new one, without any news.
+    near = nearby(now)
+    return now + [r for r in before if not any(taken_over(r, o) for o in near(r))]
+
+
+def taken_over(old, new):
+    """Whether two entries look like the same station: as large, as strong when it is a fast one, and in the same spot."""
+    if old[2] != new[2] or old[4] != new[4] or fast(old) != fast(new):
+        return False
+    if not fast(old):
+        return metres(old, new) <= 25
+    a, b = float(old[3] or 0), float(new[3] or 0)
+    return metres(old, new) <= 60 and abs(a - b) <= 0.1 * max(a, b)
+
+
+def nearby(rows):
+    """Finds those of [rows] around a place, at least all within 200 m."""
+    grid = collections.defaultdict(list)
+    for r in rows:
+        grid[r[0] // 400, r[1] // 400].append(r)
+    return lambda at: [r for y in range(-1, 2) for x in range(-1, 2) for r in grid.get((at[0] // 400 + y, at[1] // 400 + x), ())]
+
+
+def words(name):
+    return re.findall(r"[^\W_]+", name.lower().replace(".", ""))
+
+
+def same_operator(a, b):
+    """"EnBW" and "EnBW Energie" are the same, as in Chargers.places; any of the names of a line counts."""
+    def names(r):
+        # "Essent | E.ON Drive Public" are two names.
+        return [w for w in map(words, (*r[5].split(" · ")[0].split(" | "), r[6])) if w]
+    return any(x[:min(len(x), len(y))] == y[:min(len(x), len(y))] for x in names(a) for y in names(b))
+
+
+def metres(a, b):
+    return math.hypot((a[0] - b[0]) * 1.112, (a[1] - b[1]) * 1.1132 * math.cos(math.radians(a[0] / 1e5)))
+
+
+def crosses(a, b, road):
+    """Whether the straight line between two places crosses a road, given as points (lat, lon)."""
+    def turn(p, q, r):
+        return (q[0] - p[0]) * (r[1] - p[1]) > (q[1] - p[1]) * (r[0] - p[0])
+    return any(turn(a, c, d) != turn(b, c, d) and turn(a, b, c) != turn(a, b, d) for c, d in zip(road, road[1:]))
+
+
+def together(official, osm, roads):
+    """
+    The stations of the register, and those of OpenStreetMap that it does not have: a slow one with none of the
+    register within 100 m; a fast one with no fast one of the same operator within 200 m on this side of a
+    motorway, or within 100 m when nobody has entered the operator. [roads] finds the motorways at some places.
+    """
+    near = nearby(official)
+    keep, ask_roads = [], []
+    for r in osm:
+        around = [o for o in near(r) if metres(r, o) <= 200]
+        if fast(r):
+            around = [o for o in around if fast(o)]
+            if words(r[5]):
+                around = [o for o in around if same_operator(r, o)]
+                if around and all(metres(r, o) > 25 for o in around):
+                    ask_roads.append((r, around))
+                    continue
+            else:
+                around = [o for o in around if metres(r, o) <= 100]
+        else:
+            around = [o for o in around if metres(r, o) <= 100]
+        if not around:
+            keep.append(r)
+    lines = roads([r[:2] for r, _ in ask_roads]) if ask_roads else []
+    for r, around in ask_roads:
+        if all(any(crosses(r, o, w) for w in lines) for o in around):
+            keep.append(r)
+    return sorted(official + keep)
+
+
+def ask_places(places, what, out):
+    """Asks the server about circles of 200 m around many [places], some at a time."""
+    found = {}
+    for n in range(0, len(places), 200):
+        q = "".join(f"{w}(around:{NEAR_M},{lat / 1e5:.5f},{lon / 1e5:.5f});" for lat, lon in places[n:n + 200] for w in what)
+        for wait in (30, 60, 120, 240, 0):
+            try:
+                answer = overpass(f"[out:json][timeout:180];({q});{out}", 240)
+                break
+            except urllib.error.HTTPError as e:
+                # Too many questions in a row, or busy: a little later again.
+                if e.code not in (429, 504) or not wait:
+                    raise
+                time.sleep(wait)
+        for e in answer:
+            found[e.get("type"), e.get("id")] = e
+        time.sleep(5)
+    return list(found.values())
+
+
+def ask_roads(places):
+    """The motorways within 200 m of some places, each as points (lat, lon) in 1/100000 degree."""
+    ways = ask_places(places, ['way["highway"~"^(motorway|trunk)$"]'], "out geom qt;")
+    return [[(g["lat"] * 1e5, g["lon"] * 1e5) for g in w.get("geometry", []) if g] for w in ways]
+
+
+def ask_around(places):
+    """What is around some places, like [ask_near]."""
+    things = ('nwr["amenity"~"^(toilets|restaurant|fast_food|cafe|bench|fuel)$"]', 'nwr["shop"~"^(bakery|supermarket|convenience)$"]',
+              'nwr["leisure"~"^(picnic_table|playground)$"]')
+    return (ask_places(places, things, "out tags bb qt;") +
+            ask_places(places, ['way["highway"~"^(services|rest_area)$"]["toilets"]'], "out tags geom qt;"))
+
+
+def ask_register():
+    with urllib.request.urlopen(urllib.request.Request(NDW, headers={"User-Agent": AGENT}), timeout=240) as r:
+        return json.loads(gzip.decompress(r.read()))
+
+
+def read(path):
+    with gzip.open(path, "rt", encoding="utf-8", newline="\n") as f:
+        return [(int(a), int(b), *rest) for a, b, *rest in (l.rstrip("\n").split("\t") for l in f)]
+
+
+def write(path, lines):
+    with open(path, "wb") as f:
+        f.write(gzip.compress("".join(lines).encode(), 9, mtime=0))
+    return os.path.getsize(path)
+
+
+def fetch_more(cc, was, old, osm, part):
+    """The stations of the register and of the file [osm] into the directory [part]; the entry for the list."""
+    name = MORE[cc]
+    rows = together(registered(ask_register()), read(osm), ask_roads)
+    if len(rows) < was.get("stations", 0) * 0.8:
+        raise RuntimeError(f"only {len(rows)} stations, {was['stations']} before")
+    size = write(f"{part}/{name}.tsv.gz", ("\t".join(map(str, r)) + "\n" for r in rows))
+    entry = {"file": name, "date": day(), "stations": len(rows), "bytes": size, "cells": cells(rows)}
+    print(f"{name}: {len(rows)} stations, {size // 1024} KB, {sum(map(fast, rows))} fast", flush=True)
+    try:
+        lines = surroundings(ask_around(sorted({r[:2] for r in rows if fast(r)})), {r[:2] for r in rows if fast(r)})
+        if len(lines) < (count(f"{old}/{name}.near.tsv.gz") if old else 0) * 0.8:
+            raise RuntimeError(f"only {len(lines)} stations with something near")
+        write(f"{part}/{name}.near.tsv.gz", lines)
+        entry["near"] = day()
+        print(f"{name}: something near {len(lines)} fast stations", flush=True)
+    except Exception as e:
+        # The stations are complete without it; what was near before is still there.
+        print(f"  {name}, what is near: {type(e).__name__} {e}", flush=True)
+        if was.get("near"):
+            shutil.copy(f"{old}/{name}.near.tsv.gz", f"{part}/{name}.near.tsv.gz")
+            entry["near"] = was["near"]
+    return entry
+
+
 def cells(rows):
     return sorted({f"{math.floor(r[0] / 1e5 * CELL)},{math.floor(r[1] / 1e5 * CELL)}" for r in rows})
 
@@ -199,9 +420,10 @@ def load(path, what="countries"):
         return json.load(f).get(what, {})
 
 
-def keep(part, done, near):
+def keep(part, done, near, more=None):
+    more = load(f"{part}/index.json", "more") if more is None else more
     with open(f"{part}/index.json", "w") as f:
-        json.dump({"countries": done, "near": near}, f)
+        json.dump({"countries": done, "near": near, "more": more}, f)
 
 
 def day(ago=0):
@@ -295,27 +517,44 @@ def main(args):
             unreachable = unreachable + 1 if type(e) is urllib.error.URLError else 0
             print(f"  {cc}, what is near: {type(e).__name__} {e}", flush=True)
         time.sleep(5)
+    more = {cc: e for cc, e in load(f"{part}/index.json", "more").items()
+            if e["date"] > max(day(PART_DAYS), (before.get(cc, {}).get("more") or {}).get("date", ""))}
+    for cc in [cc for cc in wanted if cc in MORE and (cc in done or cc in before)]:
+        was = before.get(cc, {}).get("more") or {}
+        # Again also when what is near is still missing.
+        if cc in more or min(was.get("date", ""), was.get("near", "")) > day(FRESH_DAYS):
+            continue
+        try:
+            more[cc] = fetch_more(cc, was, old, f"{part if cc in done else old}/{cc}.tsv.gz", part)
+            keep(part, done, near, more)
+        except Exception as e:
+            print(f"::warning::{MORE[cc]}: {type(e).__name__} {e}; " + ("the file from before stays" if was else "no file"), flush=True)
     index = {}
     for cc in wanted:
         source, entry = (part, done[cc]) if cc in done else (old, before.get(cc))
         if entry:
             shutil.copy(f"{source}/{cc}.tsv.gz", f"{out}/{cc}.tsv.gz")
-            index[cc] = {k: v for k, v in entry.items() if k != "near"}
+            index[cc] = {k: v for k, v in entry.items() if k not in ("near", "more")}
             source, date = (part, near[cc]) if cc in near else (old, before.get(cc, {}).get("near"))
             if date:
                 shutil.copy(f"{source}/{cc}.near.tsv.gz", f"{out}/{cc}.near.tsv.gz")
                 index[cc]["near"] = date
+            source, entry = (part, more[cc]) if cc in more else (old, before.get(cc, {}).get("more"))
+            if entry:
+                for name in [entry["file"]] + ([entry["file"] + ".near"] if entry.get("near") else []):
+                    shutil.copy(f"{source}/{name}.tsv.gz", f"{out}/{name}.tsv.gz")
+                index[cc]["more"] = entry
         if cc in rest:
             print(f"::warning::{cc}: no answer; " + ("the file from before stays" if entry else "no file"), flush=True)
     with open(f"{out}/index.json", "w") as f:
-        json.dump({"version": VERSION, "licence": "ODbL 1.0, © OpenStreetMap contributors", "countries": index}, f, separators=(",", ":"), ensure_ascii=False)
+        json.dump({"version": VERSION, "licence": "ODbL 1.0, © OpenStreetMap contributors; NL.ndw also with data from NDW (CC0 1.0)", "countries": index}, f, separators=(",", ":"), ensure_ascii=False)
     print(f"index.json: {os.path.getsize(out + '/index.json') // 1024} KB, {len(index)} countries, without a new answer: {' '.join(rest) or 'none'}")
     # A country that was never there would look like one without stations: then nothing is published.
     missing = set(wanted) - set(index)
-    if os.environ.get("GITHUB_OUTPUT") and not missing and any(cc in done or cc in near for cc in wanted):
+    if os.environ.get("GITHUB_OUTPUT") and not missing and any(cc in done or cc in near or cc in more for cc in wanted):
         with open(os.environ["GITHUB_OUTPUT"], "a") as f:
             f.write("publish=true\n")
-    return 1 if missing or min(e["date"] for e in index.values()) < day(STALE_DAYS) else 0
+    return 1 if missing or min(x["date"] for e in index.values() for x in (e, e.get("more") or e)) < day(STALE_DAYS) else 0
 
 
 if __name__ == "__main__":

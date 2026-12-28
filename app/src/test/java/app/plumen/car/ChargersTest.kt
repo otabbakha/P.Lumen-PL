@@ -104,4 +104,13 @@ class ChargersTest {
         assertEquals(null, saved.near(49.1, 11.0, emptySet(), 2_000))
         assertEquals(null, saved.near(49.0, 11.0, emptySet(), 1_000 + SavedChargers.KEEP_SEC + 1))
     }
+
+    @Test fun networksUnderTheirNamesInTheDutchRegister() {
+        fun networks(operator: String) = Chargers.NETWORKS.filter { Chargers.matches(operator, setOf(it)) }
+        assertEquals(listOf("E.ON"), networks("Essent | E.ON Drive Public"))
+        assertEquals(listOf("Shell Recharge"), networks("Ubitricity Shell Recharge"))
+        assertEquals(listOf("TotalEnergies"), networks("TotalEnergies"))
+        assertEquals(listOf("Ionity"), networks("IONITY"))
+        listOf("Vattenfall InCharge", "Qwello Benelux BV", "E-Flux by Road", "Eneco", "Heijmans", "Velian").forEach { assertEquals(it, emptyList<String>(), networks(it)) }
+    }
 }

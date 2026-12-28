@@ -114,7 +114,7 @@ Markiere die Ladeklappe einmal im Einrichtungsassistenten mit 4 bis 8 Punkten. D
 - Der Verbrauch kommt aus deinen eigenen Fahrten bei der aktuellen Außentemperatur, sobald genug davon da sind
 - Du siehst Strecke, Zeit inklusive Laden, Akku bei Ankunft und jeden Stopp mit Leistung, Ladezeit und ungefähren Kosten
 - Wähle bei Bedarf eine andere Station und übergib die Route dann an deine Navi-App
-- Verfügbarkeit und Preise der Ladestationen sind nicht live, und P.Lumen navigiert nicht selbst. Routen kommen von OSRM, Ladestationen von OpenStreetMap, ohne Google.
+- Verfügbarkeit und Preise der Ladestationen sind nicht live, und P.Lumen navigiert nicht selbst. Routen kommen von OSRM, Ladestationen von OpenStreetMap und in den Niederlanden auch aus dem amtlichen Verzeichnis, ohne Google.
 
 <p align="center">
   <img src="images/map.png" width="260" alt="Karte mit Ladestationen in der Nähe">
@@ -133,7 +133,7 @@ Markiere die Ladeklappe einmal im Einrichtungsassistenten mit 4 bis 8 Punkten. D
 
 - Akkustand, Reichweite und letzte Fahrt auf dem Display deines Autos. Beim Fahren siehst du die laufende Fahrt, beim Laden die Leistung und die nötige Zeit
 - Die Route, die du am Handy geplant hast, mit ihren Ladestopps. Ein Tipp öffnet einen Stopp in deiner Navi-App
-- Ladestationen aus OpenStreetMap rund um den Ort, an dem dein Auto zuletzt geparkt war, die nächste zuerst
+- Ladestationen aus OpenStreetMap (in den Niederlanden auch aus dem amtlichen Verzeichnis) rund um den Ort, an dem dein Auto zuletzt geparkt war, die nächste zuerst
 - Einrichten unter *Einstellungen → Android Auto*
 
 **Für jeden Tag gemacht**
@@ -271,6 +271,7 @@ P.Lumen baut auf diesen Open-Source-Bibliotheken auf. Jede behält ihre eigene L
 Die App nutzt außerdem Daten dieser Dienste:
 
 - **Kartendaten** © [OpenStreetMap](https://www.openstreetmap.org/copyright)-Mitwirkende, verfügbar unter der Open Database License (ODbL). Die Karte liefert [OpenFreeMap](https://openfreemap.org) im Format von [OpenMapTiles](https://openmaptiles.org). Ortsnamen kommen von [Nominatim](https://nominatim.org), die Zielsuche von [Photon](https://photon.komoot.io) von komoot, Ladestationen von der [Overpass API](https://overpass-api.de) und Routen vom [OSRM](https://project-osrm.org)-Dienst der [FOSSGIS](https://www.fossgis.de) auf routing.openstreetmap.de.
+- **Ladestationen in den Niederlanden** auch aus den offenen Daten von [NDW](https://opendata.ndw.nu) (Nationaal Dataportaal Wegverkeer), veröffentlicht unter CC0 1.0. P.Lumen führt sie mit denen von OpenStreetMap zusammen; die Dateien daraus stehen unter der ODbL.
 - **Wetter- und Höhendaten** von [Open-Meteo](https://open-meteo.com), lizenziert unter CC BY 4.0. Die Höhen stammen aus dem Copernicus DEM GLO-90 (© DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018, provided under COPERNICUS by the European Union and ESA; all rights reserved).
 - **Strompreise** von [aWATTar](https://www.awattar.de), wenn der dynamische Preis eingeschaltet ist.
 - **Markenlogos**, die du im Einrichtungsassistenten auswählst, kommen von [Wikimedia Commons](https://commons.wikimedia.org) und stehen unter ihrer eigenen Lizenz. Sie sind nicht Teil der App.
