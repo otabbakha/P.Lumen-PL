@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Charging stations of each country from OpenStreetMap (ODbL), as one small file per country.
-For the Netherlands and Germany also from the official registers.
+For the Netherlands, Germany and France also from the official registers.
 
 The app downloads only the file of the country the car is in, and those a planned route goes through.
 So the public Overpass servers get one question per country and week, instead of one per phone and
@@ -21,13 +21,14 @@ OUT/NL.ndw.tsv.gz, OUT/NL.ndw.near.tsv.gz  the Netherlands out of the official r
                  the stations that only OpenStreetMap knows. Files of their own: older versions of the app stay with
                  NL.tsv.gz, because they would show too few stations where there are now many.
 OUT/DE.bnetza.tsv.gz, OUT/DE.bnetza.near.tsv.gz  the same for Germany (Bundesnetzagentur, CC BY 4.0).
+OUT/FR.irve.tsv.gz, OUT/FR.irve.near.tsv.gz  the same for France (transport.data.gouv.fr, Licence Ouverte 2.0).
 A country that no server answers for, or whose answer is suspiciously small, keeps its file from the
 --old directory. What is finished is kept in the --part directory: when the servers are busy and the
 time (--minutes) runs out, the next run goes on there. A run that cannot reach the server at all
 stops at once: GitHub gives the next one another address. Countries published in the last days are not
 asked for again, so every run only asks for what is missing or old.
 """
-import collections, csv, gzip, hashlib, html, io, json, math, os, re, shutil, socket, sys, time, urllib.error, urllib.parse, urllib.request
+import collections, csv, datetime, gzip, hashlib, html, io, json, math, os, re, shutil, socket, sys, time, urllib.error, urllib.parse, urllib.request
 
 COUNTRIES = ("AD AL AT BA BE BG CH CY CZ DE DK EE ES FI FR GB GR HR HU IE IS IT LI LT LU LV MC MD ME MK MT "
              "NL NO PL PT RO RS SE SI SK SM TR UA XK").split()
@@ -43,7 +44,8 @@ NEAR_M = 200
 KINDS = ("toilets", "food", "cafe", "shop", "seating", "playground")
 NDW = "https://opendata.ndw.nu/charging_point_locations_ocpi.json.gz"
 BNETZA = "https://www.bundesnetzagentur.de/DE/Fachthemen/ElektrizitaetundGas/E-Mobilitaet/DownloadundKontakt.html"
-MORE = {"NL": "NL.ndw", "DE": "DE.bnetza"}  # countries with a register, and the names of their files
+IRVE = "https://www.data.gouv.fr/api/1/datasets/r/4ca78c71-4ea4-475d-bd3a-d4aef88f7bf8"
+MORE = {"NL": "NL.ndw", "DE": "DE.bnetza", "FR": "FR.irve"}  # countries with a register, and the names of their files
 CLOSED = "afgesloten terrein"  # how some say in the name that a station is behind a gate
 SILENT_DAYS = 60  # so long without any news, an entry of the register may be a left-over
 MAX_AC_KW = 44  # more is a mistake: a Type 2 socket cannot do it
@@ -51,9 +53,12 @@ SAME_M = 50  # chargers of one operator this close together are one station
 MOST_POINTS = 60  # the app takes a higher number for a mistake
 TRUCKS = ("milence", "daimler truck")  # charging parks for trucks only
 # Where the name of a company ends: "Allego GmbH", "Lidl Dienstleistung GmbH & Co. KG", "Shell Deutschland GmbH".
-COMPANY = re.compile(r"\s+(?:Deutschland|Germany|Dienstleistung|gGmbH|GmbH|mbH|AG|SE|KG|oHG|UG|AöR|e\.\s?V\.|eG|B\.V\.|S\.r\.l\.|Inc\.?)(?=[\s,.&]|$).*", re.S)
+COMPANY = re.compile(r"\s+(?:Deutschland|Germany|Dienstleistung|gGmbH|GmbH|mbH|AG|SE|KG|oHG|UG|AöR|e\.\s?V\.|eG|B\.V\.|S\.r\.l\.|Inc\.?|France|SASU?|SARL|S\.A\.S\.)(?=[\s,.&]|$).*", re.S)
 # One operator with several names: the short one, which all the names in OpenStreetMap begin with.
-SHORT = {"enbw mobility+": "EnBW"}
+SHORT = {"enbw mobility+": "EnBW", "easycharge": "Easy Charge", "easy charge services": "Easy Charge", "nw iecharge": "IECharge", "powerdot": "Power Dot",
+         "spbr1": "eborn", "tesla supercharger": "Tesla", "ionity gmbh": "IONITY", "totalenergies charge rapide": "TotalEnergies", "totalenergies marketing": "TotalEnergies",
+         "totalenergies charging services": "TotalEnergies", "e-totem tiers investissement fr*eti": "E-Totem", "sas e-motum": "e-motum", "mobive_citeos": "Mobive",
+         "cpo citeos mobive": "Mobive", "citeos mobilité electrique paris - cogelum idf": "Citeos", "total marketing": "TotalEnergies"}
 PART_DAYS = 3  # so long a finished country of a broken-off run counts
 
 _connect = socket.create_connection
@@ -313,6 +318,11 @@ def registered_de(chargers):
             continue
         second = "" if second.lower() in name.lower() or name.lower() in second.lower() else second
         groups[name.lower(), quick].append((round(lat * 1e5), round(lon * 1e5), int(decimal(x.get("Anzahl Ladepunkte"))) or 1, kw, plugs, name, second))
+    return gathered(groups)
+
+
+def gathered(groups):
+    """The lines of the stations: the chargers of each of the [groups] that stand close together are one."""
     found = []
     for rows in groups.values():
         # The strongest gives the place; those around it are added to it.
@@ -323,12 +333,81 @@ def registered_de(chargers):
                 continue
             all_ = [o for o in near(r) if id(o) not in taken and metres(r, o) <= SAME_M]
             taken.update(map(id, all_))
-            plugs = 0
+            plugs, sources = 0, collections.Counter()
             for o in all_:
                 plugs |= o[4]
-            found.append((r[0], r[1], str(min(sum(o[2] for o in all_), MOST_POINTS)), f"{round(r[3], 1):g}" if r[3] else "", str(plugs), r[5],
+                # Of a point that two sources report, one counts.
+                sources[o[7:]] += o[2]
+            found.append((r[0], r[1], str(min(max(sources.values()), MOST_POINTS)), f"{round(r[3], 1):g}" if r[3] else "", str(plugs), r[5],
                           clean(" ".join(sorted({o[6] for o in all_ if o[6]})))))
     return found
+
+
+def registered_fr(points):
+    """
+    The lines of the stations in the French register, which has one line per charging point, brought together from
+    several hundred sources. Slow ones of private car parks, and those for bicycles and scooters, are left out.
+    """
+    rows, where = [], collections.defaultdict(set)
+    for x in points:
+        lat, lon = decimal(x.get("consolidated_latitude")), decimal(x.get("consolidated_longitude"))
+        yes = {k for k in ("ccs", "chademo", "2", "ef", "autre") if x.get("prise_type_" + ("combo_ccs" if k == "ccs" else k)) == "true"}
+        kw = decimal(x.get("puissance_nominale"))
+        # Only CCS delivers so much, whatever is ticked.
+        if 100 <= kw <= 1000 and "chademo" not in yes:
+            yes.add("ccs")
+        if not 1 <= kw <= (1000 if yes & {"ccs", "chademo"} else MAX_AC_KW):
+            kw = 0
+        if not yes and kw > 7:
+            yes.add("2")
+        quick = "ccs" in yes or kw >= 50
+        if not (41.2 < lat < 51.2 and -5.3 < lon < 9.7) or not yes & {"ccs", "chademo", "2"}:
+            continue
+        if not quick and (x.get("condition_acces") != "Accès libre" and x.get("implantation_station") != "Parking public"
+                          or x.get("station_deux_roues") == "true" and kw <= 7):
+            continue
+        company, shown = (clean((x.get(k) or "").split("|")[0]) for k in ("nom_operateur", "nom_enseigne"))
+        at = round(lat * 1e5), round(lon * 1e5)
+        where[shown].add(at)
+        if any(t in (company + shown).lower() for t in TRUCKS):
+            continue
+        # "Accès réservé" alone does not say much: most stations of Electra are entered that way.
+        if quick and x.get("condition_acces") == "Accès réservé" and x.get("implantation_station") == "Parking privé réservé à la clientèle":
+            continue
+        rows.append((*at, kw, (1 if "ccs" in yes else 0) | (2 if "2" in yes else 0), quick, company, shown, x.get("datagouv_dataset_id"), x.get("date_maj") or ""))
+    named, spelt = [], collections.defaultdict(collections.Counter)
+    for lat, lon, kw, plugs, quick, company, shown, source, date in rows:
+        # Many enter the name of the place as the sign; one that stands in several places is the name of a network.
+        network = len(where[shown]) >= 5 and not re.match(r"(?i)FR\*|CPO (?!CITEOS Mobive)|WAAT\b|R3 SPV|Réseau ", shown)
+        name, second = brand(shown if network else company or shown), brand(company)
+        for n in {name, second}:
+            spelt["".join(words(n))][n] += 1
+        named.append((lat, lon, kw, plugs, quick, name, second, source, date))
+    # "Lidl" and "LIDL": as most write it.
+    spelt = {k: max(n, key=lambda x: (n[x], x)) for k, n in spelt.items()}
+    groups, last = collections.defaultdict(list), {}
+    for lat, lon, kw, plugs, quick, name, second, source, date in named:
+        name, second = (spelt["".join(words(n))] for n in (name, second))
+        second = "" if second.lower() in name.lower() or name.lower() in second.lower() else second
+        groups[name, quick].append((lat, lon, 1, kw, plugs, name, second, source))
+        at = lat, lon, name, quick
+        last[at] = max(last.get(at, ("", "")), (date, source))
+    found = gathered(groups)
+
+    def told(r):
+        return last[r[0], r[1], r[5], fast(r)]
+
+    def replaced(r, o):
+        """Whether [o] is a newer entry of the station [r]."""
+        if (told(o)[0], o) <= (told(r)[0], r) or fast(r) != fast(o):
+            return False
+        # What another source has not touched for long is the same station a second time, also when it is a little further away.
+        # One source, or two that are up to date, can tell of both sides of a motorway.
+        stale = (told(r)[1] != told(o)[1] and told(r)[0] < day_before(told(o)[0], SILENT_DAYS) and int(o[2]) * 2 >= int(r[2]))
+        return same_operator(r, o) and metres(r, o) <= (NEAR_M if stale else 25) or taken_over(r, o)
+    # When a station changes hands, its old entry often stays beside the new one.
+    near = nearby(found)
+    return [r for r in found if not any(o is not r and replaced(r, o) for o in near(r))]
 
 
 def taken_over(old, new):
@@ -358,7 +437,7 @@ def same_operator(a, b):
     def names(r):
         # "Essent | E.ON Drive Public" are two names.
         return [w for w in map(words, (*r[5].split(" · ")[0].split(" | "), r[6])) if w]
-    return any(x[:min(len(x), len(y))] == y[:min(len(x), len(y))] for x in names(a) for y in names(b))
+    return any(x[:min(len(x), len(y))] == y[:min(len(x), len(y))] or "".join(x) == "".join(y) for x in names(a) for y in names(b))
 
 
 def metres(a, b):
@@ -471,6 +550,11 @@ def ask_register_de():
     return list(csv.DictReader(io.StringIO(text[text.index("Ladeeinrichtungs-ID;"):]), delimiter=";"))
 
 
+def ask_register_fr():
+    with urllib.request.urlopen(urllib.request.Request(IRVE, headers={"User-Agent": AGENT}), timeout=600) as r:
+        yield from csv.DictReader(io.TextIOWrapper(r, encoding="utf-8-sig", newline=""))
+
+
 def ask_register():
     with urllib.request.urlopen(urllib.request.Request(NDW, headers={"User-Agent": AGENT}), timeout=240) as r:
         return json.loads(gzip.decompress(r.read()))
@@ -491,7 +575,8 @@ def fetch_more(cc, was, old, osm, part, until):
     """The stations of the register and of the file [osm] into the directory [part]; the entry for the list."""
     name = MORE[cc]
     answers = f"{part}/{name}.answers"
-    official = registered_de(ask_register_de()) if cc == "DE" else registered(ask_register())
+    official = (registered_de(ask_register_de()) if cc == "DE" else registered_fr(ask_register_fr()) if cc == "FR"
+                else registered(ask_register()))
     rows = together(official, read(osm), lambda places: ask_roads(places, until, answers))
     if len(rows) < was.get("stations", 0) * 0.8:
         raise RuntimeError(f"only {len(rows)} stations, {was['stations']} before")
@@ -543,6 +628,14 @@ def keep(part, done, near, more=None):
     more = load(f"{part}/index.json", "more") if more is None else more
     with open(f"{part}/index.json", "w") as f:
         json.dump({"countries": done, "near": near, "more": more}, f)
+
+
+def day_before(date, days):
+    """The day so many days before another one, both as 2027-01-31; "" when it is not a date."""
+    try:
+        return str(datetime.date.fromisoformat(date[:10]) - datetime.timedelta(days))
+    except ValueError:
+        return ""
 
 
 def day(ago=0):
@@ -666,7 +759,7 @@ def main(args):
         if cc in rest:
             print(f"::warning::{cc}: no answer; " + ("the file from before stays" if entry else "no file"), flush=True)
     with open(f"{out}/index.json", "w") as f:
-        json.dump({"version": VERSION, "licence": "ODbL 1.0, © OpenStreetMap contributors; NL.ndw also with data from NDW (CC0 1.0); DE.bnetza also with data from bundesnetzagentur.de (CC BY 4.0, changed: put together with OpenStreetMap)", "countries": index}, f, separators=(",", ":"), ensure_ascii=False)
+        json.dump({"version": VERSION, "licence": "ODbL 1.0, © OpenStreetMap contributors; NL.ndw also with data from NDW (CC0 1.0); DE.bnetza also with data from bundesnetzagentur.de (CC BY 4.0, changed: put together with OpenStreetMap); FR.irve also with data from transport.data.gouv.fr (Licence Ouverte 2.0, changed: put together with OpenStreetMap)", "countries": index}, f, separators=(",", ":"), ensure_ascii=False)
     print(f"index.json: {os.path.getsize(out + '/index.json') // 1024} KB, {len(index)} countries, without a new answer: {' '.join(rest) or 'none'}")
     # A country that was never there would look like one without stations: then nothing is published.
     missing = set(wanted) - set(index)

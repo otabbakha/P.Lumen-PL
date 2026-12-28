@@ -1,5 +1,11 @@
 package app.plumen.ui
 
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.horizontalDrag
+import androidx.compose.foundation.gestures.awaitHorizontalTouchSlopOrCancellation
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.MutableTransitionState
@@ -163,6 +169,8 @@ fun <T> Segmented(options: List<Pair<T, String>>, selected: T, modifier: Modifie
     val start by animateFloatAsState(weights.take(at.coerceAtLeast(0)).sum() / weights.sum(), glide, label = "pill start")
     val width by animateFloatAsState(weights.getOrElse(at) { 0f } / weights.sum(), glide, label = "pill width")
     val shape = RoundedCornerShape(14.dp)
+    androidx.compose.runtime.SideEffect { android.util.Log.i("SEG", "shown $at") }
+    val pick by rememberUpdatedState(onSelect)
     Row(
         modifier.fillMaxWidth().background(p.card, shape).border(1.dp, p.border, shape).padding(3.dp)
             .drawBehind {
@@ -176,6 +184,18 @@ fun <T> Segmented(options: List<Pair<T, String>>, selected: T, modifier: Modifie
                 val line = 1.5.dp.toPx()
                 drawRoundRect(p.active, from + Offset(line / 2, line / 2), Size(pill.width - line, pill.height - line), corner, Stroke(line))
             }
+            .then(if (app.plumen.tmpPage == "tipsold") Modifier else Modifier.pointerInput(weights) {
+                // A finger that rolls a little sideways still means the option it is on. Without this
+                // the page behind takes the touch as the start of a swipe, and the tap is lost.
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    var x = down.position.x
+                    val drag = awaitHorizontalTouchSlopOrCancellation(down.id) { c, _ -> c.consume(); x = c.position.x } ?: return@awaitEachGesture
+                    val up = horizontalDrag(drag.id) { c -> c.consume(); x = c.position.x }
+                    val on = optionAt(weights, x / size.width)
+                    if (up && on != null && on == optionAt(weights, down.position.x / size.width)) { android.util.Log.i("SEG", "pick ${options[on].first} roll"); pick(options[on].first) }
+                }
+            })
             .selectableGroup(),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -184,9 +204,16 @@ fun <T> Segmented(options: List<Pair<T, String>>, selected: T, modifier: Modifie
             val pressed by interaction.collectIsPressedAsState()
             val color by animateColorAsState(if (i == at || pressed) p.text else if (p.dark) p.silver else p.muted, tween(250), label = "label")
             Box(
-                Modifier.weight(weights[i]).heightIn(min = 42.dp).selectable(i == at, interaction, null, role = Role.RadioButton) { onSelect(v) }.padding(horizontal = 4.dp),
+                Modifier.weight(weights[i]).heightIn(min = 42.dp).selectable(i == at, interaction, null, role = Role.RadioButton) { android.util.Log.i("SEG", "pick $v tap"); onSelect(v) }.padding(horizontal = 4.dp),
                 contentAlignment = Alignment.Center,
             ) { Txt(label, size = 14, color = color, weight = if (i == at) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1) }
         }
     }
+}
+
+/** Which option lies at [x], 0..1 across the row; null outside of it. */
+internal fun optionAt(weights: List<Float>, x: Float): Int? {
+    if (x < 0f || x >= 1f) return null
+    var end = 0f
+    return weights.indexOfFirst { end += it / weights.sum(); x < end }.takeIf { it >= 0 } ?: weights.lastIndex
 }

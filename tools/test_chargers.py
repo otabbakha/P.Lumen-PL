@@ -320,6 +320,63 @@ class German(unittest.TestCase):
         self.assertRaises(RuntimeError, REAL_DE)
 
 
+def point(lat=48.0, lon=2.0, operator="Net A France", sign="", kw="150.0", plug="combo_ccs", source="s1", date="2026-12-01", **more):
+    return {"consolidated_latitude": str(lat), "consolidated_longitude": str(lon), "nom_operateur": operator, "nom_enseigne": sign, "puissance_nominale": kw,
+            "prise_type_" + plug: "true", "condition_acces": "Accès libre", "implantation_station": "Voirie", "station_deux_roues": "false",
+            "datagouv_dataset_id": source, "date_maj": date, **more}
+
+
+class French(unittest.TestCase):
+    def lines(self, *points):
+        return [r[2:] for r in c.registered_fr(points)]
+
+    def test_a_line_per_station(self):
+        self.assertEqual([(4800000, 200000, "2", "300", "1", "Net A", "")], c.registered_fr([point(), point(kw="300.0")]))
+        self.assertEqual([("1", "150", "1", "Net A", ""), ("1", "22", "2", "Net A", "")], self.lines(point(), point(kw="22.0", plug="2")))
+
+    def test_names(self):
+        self.assertEqual("Freshmile", self.lines(point(operator="Freshmile | FR*FR1"))[0][3])
+        self.assertEqual("Net A", self.lines(point(sign="Aire de Repos"))[0][3], "the name of a place")
+        signs = self.lines(*(point(lat=48 + i / 10, sign="eborn") for i in range(5)))
+        self.assertEqual({("eborn", "Net A")}, {r[3:] for r in signs}, "a sign in five places is a network")
+
+    def test_power(self):
+        self.assertEqual("3", self.lines(point(plug="2"))[0][2], "nothing but CCS delivers 150 kW")
+        self.assertEqual([("1", "", "2", "Net A", "")], self.lines(point(plug="2", kw="50.0")))
+        self.assertEqual([("1", "50", "0", "Net A", "")], self.lines(point(plug="chademo", kw="50.0")))
+        self.assertEqual("", self.lines(point(kw="16000.0"))[0][1])
+
+    def test_left_out(self):
+        slow = {"plug": "2", "kw": "22.0"}
+        self.assertEqual([], self.lines(point(lat=-21.1, lon=55.5), point(operator="Milence"), point(plug="ef", kw="3.7"), point(**slow, condition_acces="Accès réservé"),
+                                        point(plug="2", kw="7.0", station_deux_roues="true")))
+        self.assertEqual(2, len(self.lines(point(condition_acces="Accès réservé"), point(lat=49, **slow, condition_acces="Accès réservé", implantation_station="Parking public"))))
+
+    def test_reported_twice(self):
+        self.assertEqual("3", self.lines(*[point()] * 3, *[point(source="s2")] * 2)[0][0], "two sources tell of the same points")
+        self.assertEqual(["Net B"], [r[3] for r in self.lines(point(), point(operator="Net B", date="2026-12-20"))], "a new operator in the same spot")
+        self.assertEqual(2, len(self.lines(point(), point(operator="Net B", kw="300.0"))))
+
+    def test_an_old_entry_of_another_source_a_little_further_away(self):
+        def left(*points):
+            return sorted(r[0] for r in self.lines(*points))
+        new = [point(source="s2", date="2026-12-01")] * 4
+        old = {"lat": 48.0015, "operator": "Net A", "date": "2023-03-21"}
+        self.assertEqual(["4"], left(*new, point(**old)))
+        self.assertEqual(["1", "4"], left(*new, point(**{**old, "date": "2026-11-20"})), "both up to date: the other side of a motorway")
+        self.assertEqual(["1", "4"], left(*new, point(**old, source="s2")), "one source has both sides")
+        self.assertEqual(["1", "4"], left(*new, point(**{**old, "operator": "Net B"})))
+        self.assertEqual(["1", "4"], left(*new, point(**{**old, "lat": 48.003})))
+        self.assertEqual(["4", "9"], left(*new, *[point(**old)] * 9), "much larger: another station")
+
+    def test_one_spelling(self):
+        self.assertEqual({"Lidl"}, {r[3] for r in self.lines(point(operator="LIDL"), point(lat=49, operator="Lidl France"), point(lat=50, operator="Lidl"))})
+
+    def test_only_for_customers(self):
+        reserved = {"condition_acces": "Accès réservé", "implantation_station": "Parking privé réservé à la clientèle"}
+        self.assertEqual([], self.lines(point(**reserved)))
+
+
 class Register(unittest.TestCase):
     def test_power(self):
         def kw(watts, kind="DC", volts=0, amps=0):
