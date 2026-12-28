@@ -1549,7 +1549,6 @@
     <string name="svc_due">%1$s · a repetir em %2$s</string>
     <string name="svc_notif_title">Lembrete do teu livro de revisões</string>
     <string name="svc_notif_text">%1$s: a repetir em %2$s</string>
-    <string name="play_open">Abrir o Google Play</string>
     <string name="notif_update_play">Toca para abrir o Google Play.</string>
     <string name="updates_look">Avisar de novas versões</string>
     <string name="tips_title">O que muda a tua autonomia</string>
@@ -1573,4 +1572,23 @@
     <string name="tips_from">A partir de %1$d das tuas viagens dos últimos 12 meses, comparadas com viagens semelhantes.</string>
     <string name="tips_cold_also">O vento, a chuva e as subidas também podem contar. O aquecimento está incluído.</string>
     <string name="tips_also">O vento, as subidas e o aquecimento também podem contar.</string>
+    <string name="play_auto_title">Usar a P.Lumen no carro</string>
+    <string name="play_auto_text">O Android Auto só mostra aplicações como a P.Lumen quando vêm do Google Play. A tua versão é do GitHub. Torna-te testador e vês a tua viagem e as paragens também no carro (versão de teste).</string>
+    <string name="play_become">Ser testador</string>
+    <string name="play_card_title">Ajuda a testar a P.Lumen no Google Play</string>
+    <string name="play_card_text">Como testador, também podes usar a P.Lumen no Android Auto.</string>
+    <string name="play_later">Mais tarde</string>
+    <string name="play_more">Saber mais</string>
+    <string name="play_sheet_title">Ser testador no Google Play</string>
+    <string name="play_row_sub">Com a P.Lumen no Android Auto</string>
+    <string name="play_backup">Guardar uma cópia</string>
+    <string name="play_backup_text">As tuas viagens, carregamentos e definições, por precaução.</string>
+    <string name="play_sign_up">Inscrever-te como testador</string>
+    <string name="play_sign_up_text">Primeiro entra no grupo, depois inscreve-te. Usa sempre a conta Google da tua Play Store.</string>
+    <string name="play_group">Entrar no grupo</string>
+    <string name="play_join">Inscrever-me</string>
+    <string name="play_update">Atualizar a P.Lumen</string>
+    <string name="play_update_text">Abre a P.Lumen no Google Play e toca em “Atualizar”.</string>
+    <string name="play_open">Abrir o Google Play</string>
+    <string name="play_keep">Não desinstales a P.Lumen. Caso contrário, os teus dados neste telemóvel são apagados e tens de iniciar sessão de novo.</string>
 </resources>

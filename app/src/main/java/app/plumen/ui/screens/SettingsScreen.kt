@@ -215,6 +215,9 @@ fun SettingsScreen(vm: MainViewModel, page: SettingsPage?, active: Boolean, agai
         }
         if (current != null) {
             val corner = (k * 4f).coerceAtMost(1f) * 28f
+            val playTest by vm.playTest.collectAsStateWithLifecycle()
+            var joining by remember { mutableStateOf(false) }
+            val veiled = current == SettingsPage.ANDROID_AUTO && playTest != null
             Column(
                 Modifier.fillMaxSize()
                     .graphicsLayer {
@@ -225,21 +228,32 @@ fun SettingsScreen(vm: MainViewModel, page: SettingsPage?, active: Boolean, agai
                         shadowElevation = if (k > 0f) 16.dp.toPx() else 0f
                     }
                     .background(p.background)
-                    .verticalScroll(scrolls.getOrPut(current) { androidx.compose.foundation.ScrollState(0) }).padding(horizontal = 8.dp),
-            ) { PageContent(vm, current, navigate) }
+                    .then(if (veiled) Modifier else Modifier.verticalScroll(scrolls.getOrPut(current) { androidx.compose.foundation.ScrollState(0) }).padding(horizontal = 8.dp)),
+            ) {
+                if (veiled) {
+                    PageHead(vm, current, Modifier.padding(horizontal = 8.dp), navigate)
+                    PlayTestVeil(Modifier.weight(1f), { joining = true }) { AndroidAutoPage(vm) { } }
+                } else PageContent(vm, current, navigate)
+            }
+            playTest?.takeIf { joining }?.let { PlayTestSheet(vm, it) { joining = false } }
         }
     }
 }
 
 @Composable
-private fun PageContent(vm: MainViewModel, current: SettingsPage, navigate: (SettingsPage?) -> Unit) {
+private fun PageHead(vm: MainViewModel, current: SettingsPage, modifier: Modifier = Modifier, navigate: (SettingsPage?) -> Unit) {
     val p = P.c
-    Row(Modifier.padding(top = 18.dp, bottom = 14.dp).clickable { navigate(current.parent) }, verticalAlignment = Alignment.CenterVertically) {
+    Row(modifier.padding(top = 18.dp, bottom = 14.dp).clickable { navigate(current.parent) }, verticalAlignment = Alignment.CenterVertically) {
         Icon(Ic.back, stringResource(R.string.back), tint = p.muted, modifier = Modifier.size(24.dp))
         Spacer(Modifier.width(8.dp))
         val kind by vm.rawKind.collectAsStateWithLifecycle()
         Txt(stringResource(if (current == SettingsPage.RAW) kind.title else current.title), size = 22, weight = FontWeight.SemiBold, maxLines = 1)
     }
+}
+
+@Composable
+private fun PageContent(vm: MainViewModel, current: SettingsPage, navigate: (SettingsPage?) -> Unit) {
+    PageHead(vm, current, navigate = navigate)
     when (current) {
         SettingsPage.CONNECTION -> ConnectionPage(vm)
         SettingsPage.VEHICLE -> VehiclePage(vm)
@@ -1466,11 +1480,18 @@ private fun HelpPage(vm: MainViewModel, open: (SettingsPage) -> Unit) {
     val news = remember { NewsStore(context) }
     var setup by remember { mutableStateOf(false) }
     var report by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    val playTest by vm.playTest.collectAsStateWithLifecycle()
+    var joining by remember { mutableStateOf(false) }
+    playTest?.takeIf { joining }?.let { PlayTestSheet(vm, it) { joining = false } }
     // The report lists the car's contract services (which remote functions it has); read them once here.
     LaunchedEffect(Unit) { if (!vm.repo.demo) vm.repo.rightsIfStale() }
     Part(stringResource(R.string.adv_help)) {
         Card(padding = 8.dp) {
             ListRow(Ic.bug, stringResource(R.string.report_problem), sub = stringResource(R.string.report_problem_sub)) { report = true }
+            if (playTest != null) {
+                Divider()
+                ListRow(Ic.car, stringResource(R.string.play_sheet_title), sub = stringResource(R.string.play_row_sub)) { joining = true }
+            }
             Divider()
             ListRow(Ic.refresh, stringResource(R.string.run_setup_again)) { setup = true }
         }

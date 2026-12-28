@@ -1549,7 +1549,6 @@
     <string name="svc_due">%1$s · à refaire en %2$s</string>
     <string name="svc_notif_title">Rappel de votre carnet d\'entretien</string>
     <string name="svc_notif_text">%1$s : à refaire en %2$s</string>
-    <string name="play_open">Ouvrir Google Play</string>
     <string name="notif_update_play">Touchez pour ouvrir Google Play.</string>
     <string name="updates_look">Signaler les nouvelles versions</string>
     <string name="tips_title">Ce qui change votre autonomie</string>
@@ -1573,4 +1572,23 @@
     <string name="tips_from">À partir de %1$d de vos trajets des 12 derniers mois, comparés à des trajets similaires.</string>
     <string name="tips_cold_also">Le vent, la pluie et le relief peuvent aussi jouer. Le chauffage est compris.</string>
     <string name="tips_also">Le vent, le relief et le chauffage peuvent aussi jouer.</string>
+    <string name="play_auto_title">Utiliser P.Lumen en voiture</string>
+    <string name="play_auto_text">Android Auto n\'affiche les applications comme P.Lumen que si elles viennent de Google Play. Votre version vient de GitHub. Devenez testeur pour voir aussi votre trajet et les arrêts recharge dans la voiture (version de test).</string>
+    <string name="play_become">Devenir testeur</string>
+    <string name="play_card_title">Aidez à tester P.Lumen sur Google Play</string>
+    <string name="play_card_text">En tant que testeur, vous pouvez aussi utiliser P.Lumen dans Android Auto.</string>
+    <string name="play_later">Plus tard</string>
+    <string name="play_more">En savoir plus</string>
+    <string name="play_sheet_title">Devenir testeur sur Google Play</string>
+    <string name="play_row_sub">Avec P.Lumen dans Android Auto</string>
+    <string name="play_backup">Enregistrer une sauvegarde</string>
+    <string name="play_backup_text">Vos trajets, recharges et réglages, au cas où.</string>
+    <string name="play_sign_up">S\'inscrire comme testeur</string>
+    <string name="play_sign_up_text">Rejoignez d\'abord le groupe, puis inscrivez-vous. Utilisez à chaque fois le compte Google de votre Play Store.</string>
+    <string name="play_group">Rejoindre le groupe</string>
+    <string name="play_join">S\'inscrire</string>
+    <string name="play_update">Mettre à jour P.Lumen</string>
+    <string name="play_update_text">Ouvrez P.Lumen dans Google Play et touchez « Mettre à jour ».</string>
+    <string name="play_open">Ouvrir Google Play</string>
+    <string name="play_keep">Ne désinstallez pas P.Lumen. Sinon, vos données sur ce téléphone sont supprimées et vous devrez vous reconnecter.</string>
 </resources>

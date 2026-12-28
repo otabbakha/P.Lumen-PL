@@ -367,6 +367,12 @@ fun VehicleScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.
             val newest by vm.playUpdate.card.collectAsStateWithLifecycle()
             // One thing at a time: a question or a failed command goes first.
             newest?.takeIf { settings.autoUpdate && !settings.demo && command == null && failed == null && ask == null }?.let { PlayUpdateCard(it) { vm.playUpdate.close() } }
+        } else {
+            val playTest by vm.playTest.collectAsStateWithLifecycle()
+            val playCard by vm.playCard.collectAsStateWithLifecycle()
+            var joining by remember { mutableStateOf(false) }
+            if (playTest != null && playCard && !settings.demo && command == null && failed == null && ask == null) PlayTestCard({ vm.playTestLater() }) { joining = true }
+            playTest?.takeIf { joining }?.let { PlayTestSheet(vm, it) { joining = false } }
         }
         if (remote.block != RemoteBlock.NONE && login == LoginState.OK) {
             Spacer(Modifier.height(8.dp))
