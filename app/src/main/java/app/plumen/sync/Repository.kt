@@ -1791,7 +1791,7 @@ class Repository(
         // The energy of all sections adds up to that of the charge.
         val energy = c.kwh ?: capacity?.let { it * gain / 100 }?.takeIf { it > 0 }
         val charging = app.plumen.domain.ChargeSections.decode(kv("charging:${c.vehicleId}:${c.startTs}"))
-        return app.plumen.domain.ChargeSections.course(ChargeCalc.curve(chargeSamples(c), capacity, c.dc), charging, c.chargeStartTs, c.chargeEndTs, energy, c.dc == true, running = c.endTs == null, arrived = c.socStart)
+        return app.plumen.domain.ChargeSections.course(ChargeCalc.curve(chargeSamples(c), capacity, c.dc), charging, c.chargeStartTs, c.chargeEndTs, energy, c.dc == true, running = c.endTs == null, arrived = c.socStart, left = c.socEnd)
     }
 
     // ---------------- my places (Home, Work, own places; kv, so they are in the backup) ----------------

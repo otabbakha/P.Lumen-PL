@@ -69,7 +69,21 @@ object TripEnds {
     fun sources(trips: List<Trip>, parked: Parked?, charges: List<Charge> = emptyList()): Map<Trip, Pair<Source, Trip>> {
         val asc = trips.sortedBy { it.startTs }
         val placed = charges.filter { it.latitude != null && it.longitude != null }.sortedBy { it.startTs }
-        return asc.zip(possible(asc.mapIndexed { i, t -> end(t, asc.getOrNull(i + 1), parked, placed) }, placed)).toMap()
+        return asc.zip(starts(possible(asc.mapIndexed { i, t -> end(t, asc.getOrNull(i + 1), parked, placed) }, placed))).toMap()
+    }
+
+    /**
+     * A start the car did not name is where the trip before ended, when the mileage goes straight on.
+     * Not after a long way with only the reported end, which may be a place passed before, see [unsure].
+     */
+    private fun starts(ends: List<Pair<Source, Trip>>): List<Pair<Source, Trip>> = ends.mapIndexed { i, (s, t) ->
+        val (source, before) = ends.getOrNull(i - 1) ?: return@mapIndexed s to t
+        val at = point(before.endLat, before.endLon)
+        val from = before.endOdo; val odo = t.startOdo; val to = point(t.endLat, t.endLon)
+        val on = from != null && odo != null && kotlin.math.abs(odo - from) <= SAME_KM && t.startTs >= before.endTs - 60
+        if (t.source == TripFile.SOURCE || point(t.startLat, t.startLon) != null || at == null || !on ||
+            source == Source.REPORTED && before.distanceKm >= UNSURE_KM || to != null && metres(at, to) / 1000 > t.distanceKm + SLACK_KM) s to t
+        else s to t.copy(startLat = at.lat, startLon = at.lon, startAlt = before.endAlt)
     }
 
     /** Where the car charged between the end of [t] and [until], or since then. */

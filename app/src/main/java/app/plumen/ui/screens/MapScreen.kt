@@ -363,7 +363,7 @@ fun MapScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.flow
             topBar = topBar,
             covered = covered,
             mark = { bearing, tilt, moving -> carMark(vm, s?.heading, bearing, tilt, moving) },
-            deep = settings.map3d,
+            deep = settings.map3d, houses = settings.ownHouses,
             toward = planned?.plan?.road?.startsToward() ?: s?.heading,
             onStop = { i -> stopOpen = i },
             dropped = dropped?.let { MapPoint(it.lat, it.lon) },
@@ -1189,7 +1189,7 @@ private fun Compass(map: app.plumen.ui.MapState, modifier: Modifier, onClick: ()
 @Composable
 private fun CarMap(
     map: app.plumen.ui.MapState, again: kotlinx.coroutines.flow.Flow<*>, car: MapPoint?, chargers: List<Charger>, planned: Planned?, done: Set<Int>,
-    picked: Charger?, onCharger: (Charger) -> Unit, onTap: () -> Unit, toCar: Int, toPicked: Int, overview: Int, topBar: Int, covered: Int, mark: @Composable (bearing: Double, tilt: Double, moving: Boolean) -> Pair<String, Bitmap>, deep: Boolean, toward: Double?, onStop: (Int) -> Unit,
+    picked: Charger?, onCharger: (Charger) -> Unit, onTap: () -> Unit, toCar: Int, toPicked: Int, overview: Int, topBar: Int, covered: Int, mark: @Composable (bearing: Double, tilt: Double, moving: Boolean) -> Pair<String, Bitmap>, deep: Boolean, houses: Boolean, toward: Double?, onStop: (Int) -> Unit,
     dropped: MapPoint?, onLongPress: (MapPoint) -> Unit, modifier: Modifier,
 ) {
     val p = P.c
@@ -1266,7 +1266,7 @@ private fun CarMap(
     val step by remember(map) { androidx.compose.runtime.derivedStateOf { Math.round(map.bearing) to Math.round(map.tilt) } }
     val sign = mark(step.first.toDouble(), step.second.toDouble(), map.moving)
     val pins = remember(others, car, sign, drop) { others + listOfNotNull(car?.let { MapPin(it, sign.first, sign.second) }, drop) }
-    VectorMap(map, lines, pins, modifier, deep = true, onLongPress = onLongPress, onTap = onTap)
+    VectorMap(map, lines, pins, modifier, deep = true, houses = houses, onLongPress = onLongPress, onTap = onTap)
 }
 
 internal const val BOLT = "M13 2L4 14h7l-1 8 9-12h-7z"
@@ -1286,10 +1286,10 @@ internal fun dropPin(ctx: Context, gold: Int, dot: Int): Bitmap = mapBitmap(ctx,
     c.drawPath(pth, paint)
     paint.style = Paint.Style.FILL; c.drawCircle(12f, 7.6f, 1.6f, paint)
 }
-internal const val FLAG = "M5 21V4M5 4h11l-2 4 2 4H5"
+private const val FLAG = "M5 21V4M5 4h11l-2 4 2 4H5"
 
 /** Round pin: [fill] inside, [ringColor] border, and either a line icon ([path], 24-unit) or a number in [glyph] colour. */
-internal fun pin(ctx: Context, fill: Int, ringColor: Int, glyph: Int, path: String?, text: String?): Bitmap = mapBitmap(ctx, 30f, 30f) { c ->
+private fun pin(ctx: Context, fill: Int, ringColor: Int, glyph: Int, path: String?, text: String?): Bitmap = mapBitmap(ctx, 30f, 30f) { c ->
     val d = ctx.resources.displayMetrics.density
     val r = c.width / 2f
     val paint = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -1313,7 +1313,7 @@ internal fun pin(ctx: Context, fill: Int, ringColor: Int, glyph: Int, path: Stri
 }
 
 /** A filled circle with a line icon ([path], 24-unit); [radius] in dp without its edge. */
-internal fun spot(ctx: Context, radius: Float, fill: Int, edge: Int, glyph: Int, path: String): Bitmap = mapBitmap(ctx, 2 * radius + 5f, 2 * radius + 5f) { c ->
+private fun spot(ctx: Context, radius: Float, fill: Int, edge: Int, glyph: Int, path: String): Bitmap = mapBitmap(ctx, 2 * radius + 5f, 2 * radius + 5f) { c ->
     val d = ctx.resources.displayMetrics.density
     val r = c.width / 2f
     val paint = Paint(Paint.ANTI_ALIAS_FLAG)

@@ -9,15 +9,27 @@ def tapt(t):
 night=PART=='dunkel'
 def big(n):
     d=subprocess.run(['adb','exec-out','screencap','-p'],capture_output=True).stdout
-    im=Image.open(io.BytesIO(d)).convert('RGB'); print('RES size',n,im.size); im=im.resize((1600,960),Image.LANCZOS); o=io.BytesIO(); im.save(o,'JPEG',quality=92,subsampling=0); s=base64.b64encode(o.getvalue()).decode()
+    im=Image.open(io.BytesIO(d)).convert('RGB'); print('RES size',n,im.size); im=im.resize((im.width*2//3,im.height*2//3),Image.LANCZOS); o=io.BytesIO(); im.save(o,'JPEG',quality=92,subsampling=0); s=base64.b64encode(o.getvalue()).decode()
     for i in range(0,len(s),4000): print(f'SHOT|p_{n}|{i//4000}|{s[i:i+4000]}')
 sh('settings','put','secure','immersive_mode_confirmations','confirmed')
-sh('setprop','debug.plumen.page','navi'); sh('setprop','debug.way','0'); sh('setprop','debug.scene','1')
-R='53.115012_9.985908'
-CAM=[('5','bild5','53.44116_9.920074_17.0_60_154_-0.2_0.5_157')]
-sh('wm','size','3200x1920'); sh('wm','density','640'); sh('setprop','debug.kind','c')
-for sc,n,cam in CAM:
-    sh('setprop','debug.scene',sc); sh('setprop','debug.cam',cam); start('en',night); time.sleep(75); big(f'{n}_{PART}')
-print('RES log',subprocess.run(['adb','logcat','-d','-s','TmpCity'],capture_output=True,text=True).stdout[-900:].replace(chr(10),' ~ '))
-print('RES mbgl',subprocess.run("adb logcat -d | grep -i 'mbgl' | grep -iE 'error|parse| E | W ' | tail -8",shell=True,capture_output=True,text=True).stdout[:1200].replace(chr(10),' ~ '))
+sh('setprop','debug.plumen.page','city'); sh('wm','size','1080x2340'); sh('wm','density','420'); sh('logcat','-c')
+night=True
+where={'stadt':'53.572478_9.9812_266_17.3','wohnen':'53.6497_10.1660_266_17.3'}[PART]
+def out(): return [l.split('TmpCity : ')[-1] for l in subprocess.run(['adb','logcat','-d','-s','TmpCity'],capture_output=True,text=True).stdout.splitlines() if 'TmpCity : ' in l]
+sh('setprop','debug.cam',where)
+for k in ('0','h','w2','w3','0'):
+    sh('logcat','-c'); sh('setprop','debug.kind',k); sh('setprop','debug.drive','3'); start('en',night)
+    t=time.time()
+    while time.time()-t<150 and not any('run end' in l for l in out()): time.sleep(3)
+    for l in out(): print('RES',PART,k,l)
+    m=subprocess.run("adb shell dumpsys meminfo app.plumen 2>/dev/null | grep -E 'TOTAL PSS|Native Heap|GL mtrack' | head -4",shell=True,capture_output=True,text=True).stdout
+    print('RES mem',PART,k,' '.join(m.split())[:260])
+sh('setprop','debug.drive','0')
+for nm,cam in (('ort',where),('grenze','53.572478_9.97559_0_17.6')) if PART=='stadt' else (('ort',where),):
+    sh('setprop','debug.cam',cam)
+    for k in ('0','w3'):
+        for nn in (True,False):
+            sh('setprop','debug.kind',k); start('en',nn); time.sleep(22); big(f'{nm}_{k}_{"dunkel" if nn else "hell"}')
+sh('setprop','debug.kind','w3'); sh('setprop','debug.drive','1'); sh('setprop','debug.cam',where); start('en',True); time.sleep(16)
+for i in range(6): big(f'fahrt{i}'); time.sleep(1)
 print('RES done')
