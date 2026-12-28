@@ -53,7 +53,7 @@ private fun plate(ctx: android.content.Context, t: String, dark: Boolean): andro
             gl.moveCamera(org.maplibre.android.camera.CameraUpdateFactory.newLatLng(org.maplibre.android.geometry.LatLng(cam[0], cam[1] - t)))
         }
         gl.setOnFpsChangedListener(null)
-        android.util.Log.i("TmpCity", "drive ${prop("debug.kind")} ui frames $frames in $secs s, map fps ${fps.sorted().let { l -> if (l.isEmpty()) "none" else "median %.1f low %.1f n %d".format(l[l.size / 2], l[l.size / 10], l.size) }}, longest gap ${worst / 1000000} ms")
+        android.util.Log.i("TmpCity", "drive ${prop("debug.kind")} ${prop("debug.lvl")} ui frames $frames in $secs s, map fps ${fps.sorted().let { l -> if (l.isEmpty()) "none" else "median %.1f low %.1f n %d".format(l[l.size / 2], l[l.size / 10], l.size) }}, longest gap ${worst / 1000000} ms")
     }
     val style = map.style
     LaunchedEffect(style, scene, cam) {
@@ -66,15 +66,15 @@ private fun plate(ctx: android.content.Context, t: String, dark: Boolean): andro
         val mdp = 40075016.7 * Math.cos(Math.toRadians(at.lat)) / 512 / Math.pow(2.0, c.zoom); val eyeFar = 1.5 * 480 * mdp; val b = Math.toRadians(c.bearing); val ti = Math.toRadians(c.tilt)
         val eye = TmpCity.P(-Math.sin(b) * eyeFar * Math.sin(ti), -Math.cos(b) * eyeFar * Math.sin(ti)); val ahead = TmpCity.P(Math.sin(b) * 170, Math.cos(b) * 170)
         val f = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
-            val hs = city.houses(raw); val dense = city.dense(way.map { city.m(it.lat, it.lon) }, 3.0).filter { Math.hypot(it.x, it.y) < 420 }
+            val lv = prop("debug.lvl"); val hs = city.houses(raw); val dense = city.dense(way.map { city.m(it.lat, it.lon) }, 3.0).filter { Math.hypot(it.x, it.y) < 420 }
             city.hide(hs, dense, eye, eyeFar * Math.cos(ti)); city.annex(hs); val l5 = if (scene == "5") lanes(city, way) else null; val rs = city.roads(street) + l5?.first.orEmpty(); val t2 = System.nanoTime()
-            val w = city.windows(hs, ahead, 300.0); val t3 = System.nanoTime(); val tr = city.trees(green.filter { it.getStringProperty("class") in listOf("grass", "wood") || it.getStringProperty("class")?.contains("park") == true }, hs, dense, car, ahead, 330.0, rs)
+            val w = city.windows(if ("w" in lv) hs else emptyList(), ahead, if ("2" in lv) 200.0 else 300.0, if ("f" in lv) eye else null, "3" in lv); val t3 = System.nanoTime(); val tr = city.trees(if ("t" !in lv && "T" !in lv) emptyList() else green.filter { it.getStringProperty("class") in listOf("grass", "wood") || it.getStringProperty("class")?.contains("park") == true }, hs, dense, car, ahead, 330.0, rs, if ("T" in lv) 40 else 9999)
             val sizes = "houses ${hs.size} see-through ${hs.count { it.hides }} windows ${w.second} trees ${tr.second} ms ${(t1 - t0) / 1000000} ${(t2 - t1) / 1000000} ${(t3 - t2) / 1000000} ${(System.nanoTime() - t3) / 1000000}"
-            android.util.Log.i("TmpCity", sizes + " streets ${street.size} -> ${rs.size} zoom ${c.zoom}"); listOf(city.walls(hs), w.first, tr.first, city.shade(), city.roadShapes(rs, l5?.second.orEmpty()))
+            android.util.Log.i("TmpCity", sizes + " streets ${street.size} -> ${rs.size} zoom ${c.zoom}"); listOf(city.walls(hs, if ("r" in lv) 1e9 else if ("R" in lv) 150.0 else -1.0), w.first, tr.first, city.shade(), if ("s" in lv) city.roadShapes(rs, l5?.second.orEmpty()) else org.maplibre.geojson.FeatureCollection.fromFeatures(emptyList<org.maplibre.geojson.Feature>()))
         }
         val t4 = System.nanoTime(); listOf("city_walls", "city_windows", "city_trees", "city_shade", "city_roads").forEachIndexed { i, n -> st.getSourceAs<org.maplibre.android.style.sources.GeoJsonSource>(n)?.setGeoJson(f[i]) }
         android.util.Log.i("TmpCity", "set ${(System.nanoTime() - t4) / 1000000} ms")
-        st.removeLayer("mid_line"); if (scene == "5") st.removeLayer("road_number"); (listOf("building_3d", "building_win", "building_roof") + listOf("service", "minor", "tertiary", "secondary", "primary", "trunk", "motorway").flatMap { listOf("case_$it", "road_$it") }).forEach { st.getLayer(it)?.setProperties(org.maplibre.android.style.layers.PropertyFactory.visibility("none")) }
+         if (scene == "5") st.removeLayer("road_number"); (listOf("building_3d", "building_win", "building_roof") + (if ("s" !in prop("debug.lvl")) emptyList() else listOf("service", "minor", "tertiary", "secondary", "primary", "trunk", "motorway").flatMap { listOf("case_$it", "road_$it") })).forEach { st.getLayer(it)?.setProperties(org.maplibre.android.style.layers.PropertyFactory.visibility("none")) }
     }
     androidx.compose.foundation.layout.Box(Modifier.fillMaxSize(), androidx.compose.ui.Alignment.BottomStart) { MapCredit(links = false, faint = 0.8f) }
 }
