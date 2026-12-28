@@ -247,6 +247,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val plumen get() = getApplication<PLumenApp>()
     private val _update = MutableStateFlow(UpdateUi())
     val updateUi = _update.asStateFlow()
+    val playUpdate get() = plumen.playUpdate
 
     init {
         // Loading can take back an old refusal of remote control; without internet nothing else would show it.

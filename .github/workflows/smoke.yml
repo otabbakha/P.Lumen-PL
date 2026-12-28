@@ -4,7 +4,7 @@ permissions: { contents: read }
 jobs:
   smoke:
     runs-on: ubuntu-latest
-    strategy: { fail-fast: false, matrix: { part: ["hell", "dunkel"] } }
+    strategy: { fail-fast: false, matrix: { part: ["c"] } }
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
@@ -20,3 +20,13 @@ jobs:
           ls -l app/build/outputs/apk/release/
           unzip -lv app/build/outputs/apk/release/*.apk | sort -k3 -nr | head -8
       - run: bash smoke.sh ${{ matrix.part }}
+
+  shots:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "17" }
+      - uses: gradle/actions/setup-gradle@v4
+      - run: ./gradlew --no-daemon testDebugUnitTest --tests '*TmpShotTest' > g.log 2>&1 || (grep -E "^e:|FAILED" g.log; cat app/build/reports/shots/*.txt)
