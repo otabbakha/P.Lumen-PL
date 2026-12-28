@@ -74,7 +74,7 @@ class TripAndChargeViewsTest {
         val g = Stats.merge(trips, 45, listOf(Charge(vehicleId = "V", startTs = 102 * 60L, endTs = 143 * 60L, dc = true))).single()
         for (scale in listOf(1f, 1.5f)) {
             RuntimeEnvironment.setFontScale(scale); height = 0
-            show { Column { Box(Modifier.onSizeChanged { height = it.height }) { TripLine(g, emptyList(), emptyList()) } } }
+            show { Column { Box(Modifier.onSizeChanged { height = it.height }) { TripLine(g, emptyList(), emptyList(), unsure = scale == 1f) } } }
             assertTrue("$scale: $height", height > 80)
         }
     }
