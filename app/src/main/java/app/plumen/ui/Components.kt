@@ -541,7 +541,9 @@ fun ListRow(
     /** Title and icon in this colour, for something that removes. */
     titleColor: Color? = null, valueLines: Int = 1,
     /** Symbols behind [sub]. */
-    near: List<app.plumen.car.Nearby> = emptyList(), onClick: (() -> Unit)? = null,
+    near: List<app.plumen.car.Nearby> = emptyList(),
+    /** The value always stands at the right, the title goes on in the next line. */
+    beside: Boolean = false, onClick: (() -> Unit)? = null,
 ) {
     val p = P.c
     Row(
@@ -558,10 +560,10 @@ fun ListRow(
         }
         // With a large system font the value stands below a title that would have no room beside it.
         val large = largeFont
-        val below = large && value != null && title.length + value.length > 30 / androidx.compose.ui.platform.LocalDensity.current.fontScale
+        val below = large && !beside && value != null && title.length + value.length > 30 / androidx.compose.ui.platform.LocalDensity.current.fontScale
         Column(Modifier.weight(1f)) {
             // Without a value beside it, or with a large system font, a long title goes on in a second line instead of being cut.
-            val lines = if (value == null || large) 2 else 1
+            val lines = if (beside) 3 else if (value == null || large) 2 else 1
             Txt(title, size = 15, maxLines = lines, color = titleColor ?: if (dimmed) p.dim else p.text)
             if (sub != null && subValue != null) @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class) androidx.compose.foundation.layout.FlowRow {
                 // The value goes on in the next line when both do not fit.
@@ -573,6 +575,7 @@ fun ListRow(
             } else if (sub != null) Txt(sub, size = 12, color = subColor, maxLines = if (large) 6 else 3)
             if (below) Txt(value!!, size = 14, color = valueColor, modifier = Modifier.padding(top = 2.dp))
         }
+        if (beside && value != null) Spacer(Modifier.width(10.dp))
         if (value != null && !below) Txt(value, size = 14, color = valueColor, maxLines = valueLines, align = if (valueLines > 1) androidx.compose.ui.text.style.TextAlign.End else null)
         if (chevron && onClick != null) {
             Spacer(Modifier.width(6.dp))

@@ -9,6 +9,7 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -16,6 +17,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -59,7 +61,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.plumen.R
 import app.plumen.domain.StopsDone
+import app.plumen.ui.CloseButton
+import app.plumen.ui.Dismissible
 import app.plumen.ui.Divider
+import app.plumen.ui.PButton
 import app.plumen.ui.Ic
 import app.plumen.ui.P
 import app.plumen.ui.Txt
@@ -166,7 +171,7 @@ internal fun rememberHeld() = remember { Held() }
 
 /** The charging stops below the route: all of them, or once some are done only the next one, with the way to the others. */
 @Composable
-internal fun StopList(pl: Planned, done: StopsDone, arrive: List<Arrival>, play: Boolean, onGone: (Set<Int>) -> Unit, onStop: (Int) -> Unit) {
+internal fun StopList(pl: Planned, done: StopsDone, arrive: List<Arrival>, play: Boolean, onGone: (Set<Int>) -> Unit, eat: Eating? = null, onStop: (Int) -> Unit) {
     val p = P.c
     val stops = pl.plan.stops
     if (stops.isEmpty()) return
@@ -189,6 +194,7 @@ internal fun StopList(pl: Planned, done: StopsDone, arrive: List<Arrival>, play:
                     Column {
                         if (i > 0 && whole) Divider()
                         if (i in gone) DoneRow(st) { onStop(i) } else row()
+                        if (eat != null && i !in gone) EatHint(i, pl, eat)
                     }
                 }
             }
@@ -208,6 +214,42 @@ internal fun StopList(pl: Planned, done: StopsDone, arrive: List<Arrival>, play:
 @Composable
 private fun DoneMark() = Box(Modifier.size(stopMark()).clip(CircleShape).border(1.5.dp, P.c.dim, CircleShape), contentAlignment = Alignment.Center) {
     Icon(Ic.check, null, tint = P.c.dim, modifier = Modifier.size(14.dp))
+}
+
+/** What belongs to eating while charging: the [meal] to offer, and what happens to it. */
+internal class Eating(val meal: Meal?, val onChange: (Meal) -> Unit, val onSeen: (Meal) -> Unit, val onUndo: (Undo) -> Unit)
+
+/** Below the stop [i]: the question whether to eat there, or the way back after it was changed. */
+@Composable
+private fun EatHint(i: Int, pl: Planned, eat: Eating) {
+    val p = P.c
+    // Only until the stop is done; another meal later on is offered all the same.
+    val undo = pl.undo?.takeIf { it.stop == i }
+    if (undo != null) {
+        Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            val more = pl.shownMin - undo.before.shownMin
+            Txt(if (more > 0) stringResource(R.string.route_eat_changed, more) else stringResource(R.string.route_eat_changed_same), size = 13, color = p.muted, modifier = Modifier.weight(1f))
+            Spacer(Modifier.width(10.dp))
+            PButton(stringResource(R.string.undo), compact = true) { eat.onUndo(undo) }
+        }
+        return
+    }
+    val meal = eat.meal?.takeIf { it.stop == i } ?: return
+    val shape = RoundedCornerShape(14.dp)
+    Dismissible(meal.key, true, { eat.onSeen(meal) }) { close ->
+        Column(Modifier.padding(bottom = 10.dp).fillMaxWidth().clip(shape).background(p.surface).border(1.dp, p.border, shape).padding(12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Txt(stringResource(R.string.route_eat), size = 15, weight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                Spacer(Modifier.width(10.dp))
+                CloseButton(close)
+            }
+            Spacer(Modifier.height(4.dp))
+            val more = meal.choice.minutes ?: 0
+            Txt(if (more > 0) stringResource(R.string.route_eat_text, more) else stringResource(R.string.route_eat_text_same), size = 13, color = p.muted)
+            Spacer(Modifier.height(10.dp))
+            PButton(stringResource(R.string.route_change_stop), Modifier.fillMaxWidth(), compact = true) { eat.onChange(meal) }
+        }
+    }
 }
 
 /** A stop that is done, in the opened list. */

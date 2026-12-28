@@ -204,6 +204,17 @@ object RoutePlanner {
         return out.take(most)
     }
 
+    /**
+     * What could take the place of [now] after the stops [before] it: of all stations the car gets to the best ones, the
+     * best ones of the preferred networks, and the best ones of both with something to eat.
+     */
+    fun instead(road: Road, candidates: List<Candidate>, input: PlanInput, before: List<Stop>, now: Candidate): List<Candidate> {
+        val leg = Leg(road, input, before)
+        val all = rank(leg.eligible(priced(candidates, input, candidates.any { it.roadMin != null })), leg.pos, leg.far - leg.pos).filter { it.at != now }
+        val food = all.filter { Nearby.FOOD.isAt(it.at.charger) }
+        return listOf(all, all.filter { it.own }, food, food.filter { it.own }).flatMap { it.take(ALTERNATIVES) }.distinct().map { it.at }
+    }
+
     /** The way that takes the least time, no matter which networks; null when the destination is out of reach. */
     private fun quickest(road: Road, sites: List<Site>, input: PlanInput, chosen: Map<Int, Candidate>): StopSearch.Way? {
         // To the search they are all the same.
