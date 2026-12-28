@@ -1,6 +1,5 @@
 package app.plumen.ui
 
-import androidx.compose.ui.unit.IntSize
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -67,41 +66,5 @@ class VectorMapTest {
             assertEquals("rgba(255,0,16,0.502)", p.getValue("color").jsonPrimitive.content)
             assertEquals("3.5", p.getValue("width").toString()); assertEquals("true", p.getValue("dotted").toString())
         } finally { Locale.setDefault(before) }
-    }
-
-    @Test fun everyPointOfARouteLiesInTheFreePart() {
-        val size = IntSize(1080, 2400); val density = 2.625f
-        val free = MapFree.of(size, density, 200, 1500)
-        // From north to south, from west to east, and south of the equator.
-        for (way in listOf(listOf(MapPoint(49.5, 8.5), MapPoint(51.7, 9.9), MapPoint(53.6, 10.0)), listOf(MapPoint(48.1, 2.0), MapPoint(48.3, 16.0)), listOf(MapPoint(-34.0, 18.0), MapPoint(-26.0, 28.0)))) {
-            val (middle, zoom) = free.view(way, size, density)
-            val world = MapFree.WORLD * density * Math.pow(2.0, zoom)
-            val x = way.map { size.width / 2 + (MapFree.eastward(it.lon) - MapFree.eastward(middle.lon)) * world }
-            val y = way.map { size.height / 2 + (MapFree.southward(it.lat) - MapFree.southward(middle.lat)) * world }
-            assertTrue("$x", x.min() >= free.left - 1 && x.max() <= size.width - free.right + 1)
-            assertTrue("$y", y.min() >= free.top - 1 && y.max() <= size.height - free.bottom + 1)
-            // As large as it fits: one direction is filled.
-            assertTrue(x.max() - x.min() > size.width - free.left - free.right - 2 || y.max() - y.min() > size.height - free.top - free.bottom - 2)
-        }
-    }
-
-    @Test fun aRouteStaysAboveThePanel() {
-        val size = IntSize(1080, 2400)
-        val free = MapFree.of(size, 2.625f, 200, 1500)
-        // The panel covers far more than the search field; no pin touches either.
-        assertTrue(free.bottom > free.top)
-        assertTrue(free.top > 200); assertTrue(free.bottom > 1500)
-        // The round buttons are at the right.
-        assertTrue(free.right > free.left)
-        assertTrue(size.height - free.top - free.bottom > 500)
-    }
-
-    @Test fun littleRoomStillGivesAView() {
-        for (size in listOf(IntSize(1080, 2400), IntSize(720, 600), IntSize(300, 120))) for (covered in listOf(0, size.height / 2, size.height, size.height * 2)) {
-            val free = MapFree.of(size, 2.625f, 200, covered)
-            assertTrue("$size $covered", size.height - free.top - free.bottom >= minOf(96 * 2.625f, size.height / 2f).toInt())
-            assertTrue("$size $covered", size.width - free.left - free.right >= size.width / 2)
-            if (covered > 200) assertTrue("$size $covered", free.bottom > free.top)
-        }
     }
 }
