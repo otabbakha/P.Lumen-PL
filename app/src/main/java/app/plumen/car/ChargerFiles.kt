@@ -12,6 +12,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
 import java.io.File
 import java.io.IOException
@@ -41,7 +42,7 @@ internal data class ChargerIndex(val version: Int, val countries: Map<String, En
 
 /**
  * The charging stations of whole countries, kept on the phone (tools/chargers.py makes the files from
- * OpenStreetMap once a week, for the Netherlands also from the official register). Which country a place is in follows from the squares with stations in the
+ * OpenStreetMap once a week, for Germany and the Netherlands also from the official registers). Which country a place is in follows from the squares with stations in the
  * list, so nobody has to be asked, and near a border the neighbour comes along. Stored stations are used
  * at once, whatever their age; a newer file is fetched in the background, only for countries in use.
  */
@@ -49,6 +50,8 @@ class ChargerFiles(
     private val dir: File,
     private val background: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
     private val now: () -> Long = System::currentTimeMillis,
+    /** The version of the app: after an update the list is asked for at once, it may have files the old version did not know. */
+    private val app: Int = 0,
     /** Contents of a file at the source, telling how much of it (0–1) is here; throws when there is no answer. */
     private val fetch: suspend (String, (Float) -> Unit) -> ByteArray,
 ) {
@@ -63,6 +66,10 @@ class ChargerFiles(
     /** What is near the fast stations: the date is part of the name. */
     private fun nearFiles(cc: String) = dir.listFiles { f -> f.name.startsWith("$cc.near.") }.orEmpty()
     private fun deleted(cc: String) = File(dir, "$cc.deleted")
+    /** The version of the app the list was asked for with. */
+    private val askedBy = File(dir, "index.app")
+    /** Not asked for since the app was updated or a country was deleted: then nobody has to wait a day. */
+    private fun stale() = runCatching { askedBy.readText().toInt() }.getOrNull() != app
 
     /** The countries on the phone. */
     fun stored(): List<StoredCountry> = dir.listFiles { f -> f.name.endsWith(".tsv.gz") }.orEmpty()
@@ -71,7 +78,8 @@ class ChargerFiles(
 
     /** Removes the stations of one country, nothing else. They come back when a search needs them, not by themselves. */
     suspend fun delete(cc: String) = lock.withLock {
-        withContext(Dispatchers.IO) { file(cc).delete(); about(cc).delete(); nearFiles(cc).forEach { it.delete() }; deleted(cc).createNewFile() }
+        withContext(Dispatchers.IO) { file(cc).delete(); about(cc).delete(); nearFiles(cc).forEach { it.delete() }; deleted(cc).createNewFile(); askedBy.delete() }
+        triedAt = 0L
         _loads.update { it - cc }
     }
 
@@ -81,7 +89,10 @@ class ChargerFiles(
      * Null when this is no country with a file, or its file cannot be had: then a server has to be asked.
      */
     internal suspend fun within(points: List<Pair<Double, Double>>, radiusKm: Double, fast: Boolean = false): List<Charger>? = withContext(Dispatchers.IO) {
-        val list = list() ?: return@withContext null
+        val old = list() ?: return@withContext null
+        // Shown with the new files right away, unless that takes too long.
+        if (stale()) background.launch { refresh(countries(old, points, radiusKm)) }.let { withTimeoutOrNull(WAIT_MS) { it.join() } }
+        val list = index ?: old
         // A stretch without any country with a file: "none" would be wrong there.
         if (points.size > 1 && points.any { (la, lo) -> countries(list, listOf(la to lo), 0.0, 1).isEmpty() }) return@withContext null
         val countries = countries(list, points, radiusKm).ifEmpty { return@withContext null }
@@ -173,7 +184,7 @@ class ChargerFiles(
 
     private suspend fun loadIndex(): ChargerIndex {
         val b = fetch(INDEX) {}
-        return decode(b).also { put(File(dir, INDEX), b) }
+        return decode(b).also { put(File(dir, INDEX), b); put(askedBy, app.toString().toByteArray()) }
     }
 
     private suspend fun load(cc: String) = lock.withLock {
@@ -213,14 +224,14 @@ class ChargerFiles(
     private val nearTried = java.util.concurrent.ConcurrentHashMap<String, Long>()
     private var triedAt = 0L
 
-    /** At most once a week, and only for [countries] on the phone; without an answer the old file stays. */
+    /** The list at most once a day, and of the files only newer ones for [countries] on the phone; without an answer the old file stays. */
     private suspend fun refresh(countries: List<String>) {
         runCatching {
             lock.withLock {
                 val t = now()
-                // A list from before there were files with an official register is renewed sooner.
-                val keep = if (index?.countries?.values?.any { it.file != null } == true) WEEK_MS else DAY_MS
-                if (t - File(dir, INDEX).lastModified() < keep || t - triedAt < HOUR_MS) return@withLock
+                // Every day: a file with a mistake in it is replaced soon.
+                val stale = stale()
+                if (!stale && t - File(dir, INDEX).lastModified() < DAY_MS || t - triedAt < (if (stale) MINUTE_MS else HOUR_MS)) return@withLock
                 triedAt = t
                 index = loadIndex()
                 File(dir, INDEX).setLastModified(t)
@@ -240,9 +251,11 @@ class ChargerFiles(
         const val INDEX = "index.json"
         const val VERSION = 1
         const val SOURCE = "https://raw.githubusercontent.com/otabbakha/P.Lumen-PL/chargers/"
-        const val WEEK_MS = 7 * 86_400_000L
         const val DAY_MS = 86_400_000L
         const val HOUR_MS = 3_600_000L
+        const val MINUTE_MS = 60_000L
+        /** So long a search waits for a new list and new files. */
+        const val WAIT_MS = 10_000L
         const val NEAR_KM = 25.0
         /** Limits for what comes from outside: a file, and what it unpacks to. */
         const val MAX_FILE = 8L * 1024 * 1024
@@ -251,7 +264,7 @@ class ChargerFiles(
         private const val KM_PER_DEGREE = 111.2
 
         /** The app's own: files from the project's page on GitHub. */
-        fun open(dir: File) = ChargerFiles(dir) { name, onPart ->
+        fun open(dir: File) = ChargerFiles(dir, app = app.plumen.BuildConfig.VERSION_CODE) { name, onPart ->
             withContext(Dispatchers.IO) {
                 app.plumen.api.Http.client.newCall(okhttp3.Request.Builder().url(SOURCE + name).build()).execute().use { r ->
                     if (!r.isSuccessful) throw IOException("HTTP ${r.code}")
