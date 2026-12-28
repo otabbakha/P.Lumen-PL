@@ -24,7 +24,7 @@ private val LONG = listOf(9.989912, 53.550067, 9.988013, 53.549202, 9.987467, 53
         if (scene == "3") { listOf(MapPoint(52.998923, 9.928763), MapPoint(52.000218, 10.156563)).forEachIndexed { i, s -> add(MapPin(s, "n$i$gold", app.plumen.ui.screens.pin(ctx, p.card.toArgb(), gold, gold, null, "${i + 1}"))) }
             add(MapPin(way.last(), "end$gold", app.plumen.ui.screens.spot(ctx, 13f, gold, ground, ground, app.plumen.ui.screens.FLAG))) }
         add(MapPin(at, sign.first, sign.second)) } }
-    VectorMap(map, if (way.size < 2) emptyList() else listOf(MapLine(way, ground, 20f), MapLine(way, gold, 14f)), pins, Modifier.fillMaxSize(), deep = scene != "3")
+    VectorMap(map, if (way.size < 2) emptyList() else listOf(MapLine(way, ground, if (scene == "2") 13f else 20f), MapLine(way, gold, if (scene == "2") 9f else 14f)), pins, Modifier.fillMaxSize(), deep = scene != "3")
     LaunchedEffect(map.style, cam) {
         val gl = map.map ?: return@LaunchedEffect; val secs = prop("debug.drive").toIntOrNull() ?: 0; if (secs == 0 || cam.size < 8 || map.style == null) return@LaunchedEffect
         kotlinx.coroutines.delay(15000)
