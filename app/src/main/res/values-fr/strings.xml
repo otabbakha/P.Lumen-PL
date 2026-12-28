@@ -678,6 +678,7 @@
     <string name="aa_where_to">Où aller ?</string>
     <string name="aa_where_to_empty">Planifiez un itinéraire dans P.Lumen sur votre téléphone. Il s\'affichera ici.</string>
     <string name="aa_from_parking">Depuis votre dernier stationnement</string>
+    <string name="aa_along_route">Sur votre itinéraire</string>
     <string name="aa_chargers">Bornes</string>
     <string name="pref_networks">Réseaux de recharge préférés</string>
     <string name="pref_network_short">Préféré</string>
