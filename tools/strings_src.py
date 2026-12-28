@@ -489,6 +489,10 @@ S = {
 "temp_too_few": ("too few for an average", "zu wenige Fahrten für einen Schnitt"),
 "by_temperature_few": ("Not enough trips yet. Each temperature range needs at least %1$d trips and %2$s.", "Noch zu wenige Fahrten. Jeder Temperaturbereich braucht mindestens %1$d Fahrten und %2$s."),
 "by_temperature_hint": ('Average %1$s by outside temperature (°C), trips of %2$s or more.', 'Ø %1$s nach Außentemperatur (°C), nur Fahrten ab %2$s.'),
+"by_temperature_gap": ('%1$s · no data', '%1$s · keine Werte'),
+"by_temperature_none_month": ('No data for this month yet.', 'Für diesen Monat noch keine Werte.'),
+"by_temperature_none_year": ('No data for this year yet.', 'Für dieses Jahr noch keine Werte.'),
+"by_temperature_none": ('No data yet.', 'Noch keine Werte.'),
 "all_time": ("All", "Gesamt"),
 # build 4: prices, statistics, since last charge
 "fuel_kind": ("Fuel", "Kraftstoff"),

@@ -115,9 +115,9 @@ fun BottomBarSpace() = Spacer(Modifier.navigationBarsPadding().height(BottomBarH
 fun PLumenRoot(vm: MainViewModel) {
     val p = P.c
     val scope = rememberCoroutineScope()
-    val pager = rememberPagerState(initialPage = when { app.plumen.tmpPage.startsWith("tips") -> 2; app.plumen.tmpPage in listOf("aa", "help", "sheet") -> 4; else -> 0 }, pageCount = { Tab.entries.size })
+    val pager = rememberPagerState(initialPage = 2, pageCount = { Tab.entries.size })
     val tab = Tab.entries[pager.currentPage]
-    var settingsPage by rememberSaveable { mutableStateOf<SettingsPage?>(when (app.plumen.tmpPage) { "aa" -> SettingsPage.ANDROID_AUTO; "help", "sheet" -> SettingsPage.ABOUT; else -> null }) }
+    var settingsPage by rememberSaveable { mutableStateOf<SettingsPage?>(null) }
     // A tap on the tab that is already open: its screen goes back to the top (the map to the car).
     val reselected = remember { kotlinx.coroutines.flow.MutableSharedFlow<Tab>(extraBufferCapacity = 1) }
     val snack = remember { SnackbarHostState() }

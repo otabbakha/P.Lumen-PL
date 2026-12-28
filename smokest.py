@@ -1,29 +1,43 @@
 exec(open('smokehead.py').read())
-import re
-sh('wm','size','1080x2340'); sh('wm','density','450')
-def box(t):
-    for _ in range(9):
-        h=[b for x,b in nodes() if x==t]
-        if h and h[-1][3]<1950: return h[-1]
-        sh('input','swipe','540','1500','540','1000','600'); time.sleep(1.5)
-def log(cmds):
-    sh('logcat','-c'); sh(cmds); time.sleep(1.2)
-    return [l for l in sh('logcat','-d','-v','time','-s','SEG').splitlines() if 'SEG' in l]
-def hits(r,w): return sum(f'pick {w}' in l for l in r)
-for v in ('tipsold','tips'):
-    sh('setprop','debug.plumen.page',v); start('en',True); time.sleep(4)
-    b=box('All'); y=box('Year'); print('RES',v,b,y)
-    if not b: print('RES !! no All',[x for x,_ in nodes()]); continue
-    cx,cy=(b[0]+b[2])//2,(b[1]+b[3])//2; yx=(y[0]+y[2])//2
-    reset=f'input tap {yx} {cy}; sleep 0.6'
-    r=log(reset+f'; input tap {cx} {cy}'); print('RES first',*r,sep='\nRES   ')
-    n=sum(hits(log(reset+f'; input tap {cx} {cy}'),'ALL') for _ in range(10)); print('RES',v,'tap',n,'/10')
-    for dx,dy in ((10,0),(18,0),(26,0),(34,0),(45,0),(60,0),(-26,0),(-34,0),(-60,0),(20,20),(30,15),(0,18),(0,30),(0,45)):
-        n=0
-        for ms in (60,90,120,160): n+=hits(log(reset+f'; input swipe {cx} {cy} {cx+dx} {cy+dy} {ms}'),'ALL')
-        print('RES',v,'drift',dx,dy,n,'/4')
-    for wait in ('0.05','0.2','0.4','0.8','1.5'):
-        n=sum(hits(log(reset+f'; input swipe 540 1700 540 1690 60; input swipe 540 1500 540 1560 40; sleep {wait}; input tap {cx} {cy}'),'ALL') for _ in range(3)); print('RES',v,'after small scroll',wait,n,'/3')
-        b=box('All'); cy=(b[1]+b[3])//2; reset=f'input tap {yx} {cy}; sleep 0.6'
-    r=log(f'input swipe 850 {cy} 250 {cy} 200'); time.sleep(1); print('RES',v,'long swipe',r,[x for x,_ in nodes()][:6])
+def big(n):
+    d=subprocess.run(['adb','exec-out','screencap','-p'],capture_output=True).stdout
+    im=Image.open(io.BytesIO(d)).convert('RGB'); im=im.resize((im.width*2//3,im.height*2//3),Image.LANCZOS); o=io.BytesIO(); im.save(o,'JPEG',quality=90,subsampling=0); s=base64.b64encode(o.getvalue()).decode()
+    for i in range(0,len(s),4000): print(f'SHOT|p_{n}|{i//4000}|{s[i:i+4000]}')
+def swipe2(): sh('input','swipe','540','1500','540','500','400'); time.sleep(2)
+def seek(t,n=9):
+    for _ in range(n):
+        h=[b for x,b in nodes() if x.startswith(t)]
+        if h: return h[-1]
+        swipe2()
+    print('RES !! not found',t)
+def go(page,lang='de',night=True,scale='1.0'): sh('setprop','debug.plumen.page',page); start(lang,night,scale); time.sleep(3)
+def shot(n): big(n); print('RES',n,[x for x,_ in nodes()][:26])
+sh('wm','size','1080x2400')
+sh('wm','size','1080x2340')
+def tapname(*w):
+    for x,b in nodes():
+        if any(x.startswith(a) for a in w): tapb(b); return True
+    print('RES !! not found',w,[x for x,_ in nodes()][:40])
+
+def bottom():
+    for _ in range(5): sh('input','swipe','540','1700','540','400','120'); time.sleep(0.6)
+    time.sleep(2)
+def pick(*w): tapname(*w)
+YEAR=('Year','Jahr','Année','Ano'); ALL=('All','Gesamt','Tout','Tudo')
+def scene(name,page,l,n,s,year=False):
+    go(page,l,n,s); bottom(); k=f"{name}_{l}_{'dunkel' if n else 'hell'}"+('' if s=='1.0' else '_150')
+    shot(k+'_monat')
+    if year: pick(*YEAR); time.sleep(1.5); shot(k+'_jahr')
+scene('winter','winter','en',True,'1.0',True)
+def film(name,to):
+    b=[b for x,b in nodes() if x in to][-1]; x,y=(b[0]+b[2])//2,(b[1]+b[3])//2
+    p=subprocess.Popen(['adb','shell','screenrecord','--size','540x1170','--bit-rate','2500000','--time-limit','6','/sdcard/v.mp4']); time.sleep(2); sh('input','tap',str(x),str(y)); p.wait(); time.sleep(1)
+    d=subprocess.run(['adb','exec-out','cat','/sdcard/v.mp4'],capture_output=True).stdout; s=base64.b64encode(d).decode(); print('RES film',name,len(d))
+    for i in range(0,len(s),4000): print(f'FILM|{name}|{i//4000}|{s[i:i+4000]}')
+pick('Month'); time.sleep(1.5); film('monat_jahr',YEAR); film('jahr_monat',('Month',))
+scene('winter','winter','en',False,'1.0',True)
+scene('sommer','sommer','en',True,'1.0'); scene('mitte','mitte','en',True,'1.0'); scene('duenn','duenn','en',True,'1.0')
+scene('leer','leer','en',True,'1.0',True); scene('leer','leer','en',False,'1.0')
+scene('winter','winter','de',True,'1.0',True); scene('leer','leer','de',True,'1.0')
+scene('winter','winter','de',True,'1.5',True); scene('meilen','wintermi','en',True,'1.0',True); scene('winter','winter','fr',False,'1.0'); scene('winter','winter','pt',True,'1.0')
 print('RES done')
