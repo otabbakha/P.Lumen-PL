@@ -14,10 +14,10 @@ def big(n):
 sh('settings','put','secure','immersive_mode_confirmations','confirmed')
 sh('setprop','debug.plumen.page','navi'); sh('setprop','debug.way','0'); sh('setprop','debug.scene','1')
 R='53.115012_9.985908'
-CAM=[('1','bild1','53.572478_9.9812_17.2_60_266_-0.2_0.5_270'),('5','bild5','53.44116_9.920074_17.0_60_154_-0.2_0.5_157'),('2','bild2',R+'_16.2_60_205_-0.2_0.5_194'),('4','bild4','53.57247_9.98085_16.7_60_30_0.0_0.2_87')]
+CAM=[('1','bild1','53.572478_9.9812_17.2_60_266_-0.2_0.5_270'),('5','bild5','53.44116_9.920074_17.0_60_154_-0.2_0.5_157')]
 sh('wm','size','3200x1920'); sh('wm','density','640'); sh('setprop','debug.kind','c')
 for sc,n,cam in CAM:
-    sh('setprop','debug.scene',sc); sh('setprop','debug.cam',cam); start('en',night); time.sleep(48); big(f'{n}_{PART}')
+    sh('setprop','debug.scene',sc); sh('setprop','debug.cam',cam); start('en',night); time.sleep(75); big(f'{n}_{PART}')
 print('RES log',subprocess.run(['adb','logcat','-d','-s','TmpCity'],capture_output=True,text=True).stdout[-900:].replace(chr(10),' ~ '))
 print('RES mbgl',subprocess.run("adb logcat -d | grep -i 'mbgl' | grep -iE 'error|parse| E | W ' | tail -8",shell=True,capture_output=True,text=True).stdout[:1200].replace(chr(10),' ~ '))
 print('RES done')

@@ -21,6 +21,9 @@ private fun shown(scene: String, way: List<MapPoint>, at: MapPoint): Pair<List<M
     if (scene == "5") { val i = upTo(l, city.m(53.43985, 9.921085)); val f = sums(l)[i]; l = city.aside(l) { s -> if (s <= f) -3.6 else -3.6 * (1 - ((s - f) / 90).coerceAtMost(1.0)) } }
     val near = city.dense(l, 1.0).minByOrNull { Math.hypot(it.x, it.y) }!!; fun g(p: TmpCity.P) = city.geo(p).let { MapPoint(it.latitude(), it.longitude()) }
     return l.map { g(it) } to g(near) }
+private fun plate(ctx: android.content.Context, t: String, dark: Boolean): android.graphics.Bitmap { val d = ctx.resources.displayMetrics.density; val q = android.graphics.Paint(1).apply { textSize = 13 * d; typeface = android.graphics.Typeface.DEFAULT_BOLD; color = if (dark) 0xFFE9D08C.toInt() else 0xFF6B5312.toInt() }
+    val w = q.measureText(t); val b = android.graphics.Bitmap.createBitmap((w + 14 * d).toInt(), (22 * d).toInt(), android.graphics.Bitmap.Config.ARGB_8888); val c = android.graphics.Canvas(b)
+    c.drawRoundRect(0f, 0f, b.width.toFloat(), b.height.toFloat(), 5 * d, 5 * d, android.graphics.Paint(1).apply { color = if (dark) 0xFF101215.toInt() else -1 }); c.drawText(t, 7 * d, 15.7f * d, q); return b }
 @Composable internal fun TmpNavi(vm: MainViewModel) {
     val map = rememberMapState(); val p = P.c; val ctx = LocalContext.current
     fun prop(n: String) = Runtime.getRuntime().exec(arrayOf("getprop", n)).inputStream.bufferedReader().readText().trim()
@@ -32,6 +35,7 @@ private fun shown(scene: String, way: List<MapPoint>, at: MapPoint): Pair<List<M
     val gold = p.gold.toArgb(); val line = remember(scene, at) { shown(scene, way0(scene), at) }; val spot = line.second; val ground = mapGround(p.dark); val green = if (p.dark) 0xFF4ADE80.toInt() else 0xFF3FBF6F.toInt()
     val way = remember(scene) { (when (scene) { "1" -> WAY; "2" -> REST; "3" -> LONG; "5" -> FORK; else -> emptyList() }).chunked(2).map { MapPoint(it[1], it[0]) } }
     val pins = remember(scene, p.dark, sign, at) { buildList {
+        if (scene == "5") { add(MapPin(MapPoint(53.4403, 9.92077), "a7$gold", plate(ctx, "A 7", p.dark))); add(MapPin(MapPoint(53.43867, 9.92215), "a261$gold", plate(ctx, "A 261", p.dark))) }
         if (scene == "2") add(MapPin(MapPoint(REST[REST.size - 1], REST[REST.size - 2]), "st$gold", app.plumen.ui.screens.spot(ctx, 17f, green, gold, ground, app.plumen.ui.screens.BOLT)))
         if (scene == "3") { listOf(MapPoint(52.998923, 9.928763), MapPoint(52.000218, 10.156563)).forEachIndexed { i, s -> add(MapPin(s, "n$i$gold", app.plumen.ui.screens.pin(ctx, p.card.toArgb(), gold, gold, null, "${i + 1}"))) }
             add(MapPin(way.last(), "end$gold", app.plumen.ui.screens.spot(ctx, 13f, gold, ground, ground, app.plumen.ui.screens.FLAG))) }
@@ -70,7 +74,7 @@ private fun shown(scene: String, way: List<MapPoint>, at: MapPoint): Pair<List<M
         }
         val t4 = System.nanoTime(); listOf("city_walls", "city_windows", "city_trees", "city_shade", "city_roads").forEachIndexed { i, n -> st.getSourceAs<org.maplibre.android.style.sources.GeoJsonSource>(n)?.setGeoJson(f[i]) }
         android.util.Log.i("TmpCity", "set ${(System.nanoTime() - t4) / 1000000} ms")
-        st.removeLayer("mid_line"); (listOf("building_3d", "building_win", "building_roof") + listOf("service", "minor", "tertiary", "secondary", "primary", "trunk", "motorway").flatMap { listOf("case_$it", "road_$it") }).forEach { st.getLayer(it)?.setProperties(org.maplibre.android.style.layers.PropertyFactory.visibility("none")) }
+        st.removeLayer("mid_line"); if (scene == "5") st.removeLayer("road_number"); (listOf("building_3d", "building_win", "building_roof") + listOf("service", "minor", "tertiary", "secondary", "primary", "trunk", "motorway").flatMap { listOf("case_$it", "road_$it") }).forEach { st.getLayer(it)?.setProperties(org.maplibre.android.style.layers.PropertyFactory.visibility("none")) }
     }
     androidx.compose.foundation.layout.Box(Modifier.fillMaxSize(), androidx.compose.ui.Alignment.BottomStart) { MapCredit(links = false, faint = 0.8f) }
 }
