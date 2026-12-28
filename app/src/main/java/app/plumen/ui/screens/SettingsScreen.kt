@@ -980,6 +980,13 @@ private fun AdvancedPage(vm: MainViewModel, open: (SettingsPage) -> Unit) {
             Divider()
             ListRow(Ic.plug, stringResource(R.string.match_title), sub = stringResource(R.string.match_sub)) { vm.startMatch() }
         }
+        // Only while there is one that can be completed.
+        val completed by vm.completed.collectAsStateWithLifecycle()
+        val starts by androidx.compose.runtime.produceState(0, completed, s.selectedVehicleId) { value = runCatching { vm.repo.completePlan().size }.getOrDefault(0) }
+        if (starts > 0) {
+            Divider()
+            ListRow(Ic.bolt, stringResource(R.string.starts_title), sub = stringResource(R.string.starts_sub), value = starts.toString()) { vm.startComplete() }
+        }
         // Only with a measured size and trips it changes.
         val energy by vm.tripEnergy.collectAsStateWithLifecycle()
         val again = remember(trips, energy, status) { app.plumen.domain.TripRecalc.plan(trips, energy, vm.repo.nominalKwh) }
@@ -994,6 +1001,8 @@ private fun AdvancedPage(vm: MainViewModel, open: (SettingsPage) -> Unit) {
     recalc?.let { if (!it.plan.byLevel) RecalcSheet(it, vm) }
     val matched by vm.matched.collectAsStateWithLifecycle()
     matched?.let { ResultLine(true, if (it == 1) stringResource(R.string.match_done_one) else stringResource(R.string.match_done, it)) }
+    val completed by vm.completed.collectAsStateWithLifecycle()
+    completed?.let { ResultLine(true, if (it == 1) stringResource(R.string.starts_done_one) else stringResource(R.string.starts_done, it)) }
     androidx.compose.runtime.DisposableEffect(Unit) { onDispose { vm.leaveMatch(); vm.leaveRecalc() } }
     val match by vm.match.collectAsStateWithLifecycle()
     match?.let { MatchSheet(it, vm) }
@@ -1451,6 +1460,9 @@ private fun UpdatesPage(vm: MainViewModel) {
 private fun HelpPage(vm: MainViewModel, open: (SettingsPage) -> Unit) {
     val p = P.c
     var legal by remember { mutableStateOf(false) }
+    var whatsNew by remember { mutableStateOf(false) }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val news = remember { NewsStore(context) }
     var setup by remember { mutableStateOf(false) }
     var report by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     // The report lists the car's contract services (which remote functions it has); read them once here.
@@ -1485,11 +1497,16 @@ private fun HelpPage(vm: MainViewModel, open: (SettingsPage) -> Unit) {
                     value = if (u.release != null) stringResource(R.string.update_available) else null, valueColor = p.gold,
                 ) { open(SettingsPage.UPDATES) }
             }
+            if (news.all.isNotEmpty()) {
+                Divider()
+                ListRow(Ic.info, stringResource(R.string.news_row)) { whatsNew = true }
+            }
             Divider()
             ListRow(Ic.doc, stringResource(R.string.terms_title)) { legal = true }
         }
     }
     if (legal) LegalSheet { legal = false }
+    if (whatsNew) NewsSheet(news.all) { whatsNew = false }
     if (report) ReportSheet(vm) { report = false }
     // Runs the setup assistant again; sign-in, trips and charges stay as they are.
     if (setup) Sheet(stringResource(R.string.run_setup_ask), { setup = false }) { RunSetup({ setup = false }) { setup = false; vm.update { it.copy(setupDone = false) } } }

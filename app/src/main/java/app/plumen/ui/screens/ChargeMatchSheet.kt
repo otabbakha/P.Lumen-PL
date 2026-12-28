@@ -37,19 +37,20 @@ import app.plumen.ui.Sheet
 import app.plumen.ui.SheetCard
 import app.plumen.ui.SheetLine
 import app.plumen.ui.Txt
+import app.plumen.ui.largeFont
 import java.time.LocalDate
 
-/** Old home charges next to what evcc measured: the user ticks what is taken over. */
+/** Old home charges next to what evcc measured, or charges with their missing start: the user ticks what is taken over. */
 @Composable
 internal fun MatchSheet(m: MatchUi, vm: MainViewModel) {
     val p = P.c
-    Sheet(stringResource(R.string.match_title), { vm.closeMatch() }) {
-        Txt(stringResource(R.string.match_explain), size = 13, color = p.muted, modifier = Modifier.padding(horizontal = 4.dp))
+    Sheet(stringResource(if (m.starts) R.string.starts_title else R.string.match_title), { vm.closeMatch() }) {
+        Txt(stringResource(if (m.starts) R.string.starts_explain else R.string.match_explain), size = 13, color = p.muted, modifier = Modifier.padding(horizontal = 4.dp))
         Spacer(Modifier.height(12.dp))
         val plan = m.plan
         if (plan == null && m.busy) Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), horizontalArrangement = Arrangement.Center) { DotSpinner(20.dp, p.gold) }
         val changes = m.changes
-        if (plan != null && plan.rows.isEmpty()) Txt(stringResource(R.string.match_nothing), size = 14, modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp))
+        if (plan != null && plan.rows.isEmpty()) Txt(stringResource(if (m.starts) R.string.starts_nothing else R.string.match_nothing), size = 14, modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp))
         if (plan != null && plan.rows.isNotEmpty()) SheetCard {
             plan.rows.forEachIndexed { i, r ->
                 row {
@@ -61,13 +62,15 @@ internal fun MatchSheet(m: MatchUi, vm: MainViewModel) {
                             Spacer(Modifier.width(12.dp))
                             Column(Modifier.weight(1f)) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Txt(day(r.after), size = 14)
+                                    // Several fast charges on one day are told apart by the time.
+                                    Txt(if (m.starts && r.before != null) day(r.before) + ", " + Fmt.time(r.before.startTs) else day(r.after), size = 14)
                                     if (r.before == null) Mark(stringResource(R.string.match_new))
                                     else if (r.before.priceManual) Mark(stringResource(R.string.match_own_price))
                                 }
                                 Spacer(Modifier.height(3.dp))
                                 if (r.before == null) Txt(Fmt.kwh(after.kwh) + " · " + Fmt.money(after.cost), size = 13, color = p.muted)
                                 else {
+                                    if (r.before.socStart != after.socStart) Txt(stringResource(R.string.starts_level, change(Fmt.n(r.before.socStart), Fmt.n(after.socStart), "%")), size = 13, color = p.muted)
                                     Txt(change(Fmt.n(r.before.kwh, 1), Fmt.n(after.kwh, 1), "kWh"), size = 13, color = p.muted)
                                     val cost = changeMoney(r.before.cost, after.cost)
                                     Txt(if (after.priceManual) stringResource(R.string.match_price_stays, cost) else cost, size = 13, color = p.muted)
@@ -91,10 +94,12 @@ internal fun MatchSheet(m: MatchUi, vm: MainViewModel) {
             }
             row {
                 fun sum(of: (Pair<Charge?, Charge>) -> Double?) = changes.sumOf { of(it) ?: 0.0 }
-                SheetLine(
-                    stringResource(R.string.match_total),
-                    change(Fmt.n(sum { it.first?.kwh }, 1), Fmt.n(sum { it.second.kwh }, 1), "kWh") + " · " + changeMoney(sum { it.first?.cost }, sum { it.second.cost }),
-                )
+                val energy = change(Fmt.n(sum { it.first?.kwh }, 1), Fmt.n(sum { it.second.kwh }, 1), "kWh")
+                val cost = changeMoney(sum { it.first?.cost }, sum { it.second.cost })
+                if (largeFont) Column {
+                    SheetLine(stringResource(R.string.match_total), energy)
+                    SheetLine("", cost)
+                } else SheetLine(stringResource(R.string.match_total), "$energy · $cost")
             }
         }
         if (plan != null && plan.unmatched.isNotEmpty()) {
@@ -113,7 +118,7 @@ internal fun MatchSheet(m: MatchUi, vm: MainViewModel) {
         }
         m.error?.let { Txt(stringResource(it), size = 13, color = p.red, modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = 10.dp)) }
         if (changes.isNotEmpty()) Txt(
-            (if (changes.size == 1) stringResource(R.string.match_changes_one) else stringResource(R.string.match_changes, changes.size)) + " " + stringResource(R.string.match_note),
+            (if (changes.size == 1) stringResource(R.string.match_changes_one) else stringResource(R.string.match_changes, changes.size)) + " " + stringResource(if (m.starts) R.string.starts_note else R.string.match_note),
             size = 12, color = p.dim, modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = 10.dp),
         )
         Spacer(Modifier.height(12.dp))

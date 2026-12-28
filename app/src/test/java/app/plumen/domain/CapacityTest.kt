@@ -77,6 +77,16 @@ class CapacityTest {
         assertEquals(40.0, Capacity.of((1..3).map { metered(it, 20.0, 80.0, 40.0) }, rises, 1.0, 46.0)!!.kwh, 0.001)
     }
 
+    /** The sheet says which charges count: with a wallbox only those at home. */
+    @Test fun itKnowsWhichChargesCount() {
+        val rises = (1..3).map { rise(it + 20, 40.0, 13000.0) }
+        val home = (1..3).map { metered(it, 20.0, 80.0, 40.0) }
+        assertEquals(true, Capacity.of(home, rises, 1.0, 46.0)!!.wallbox)
+        assertEquals("too few at home", false, Capacity.of(home.take(2), rises, 1.0, 46.0)!!.wallbox)
+        assertEquals("without a wallbox", false, Capacity.of(emptyList(), rises, 1.0, 46.0)!!.wallbox)
+        assertEquals("the demo", false, Capacity(46.0, 12).wallbox)
+    }
+
     @Test fun readingsBecomeCharges() {
         val log = listOf(
             p(0, 40.0, false, 12000.0), p(100, 40.0, true, 12000.0), p(200, 50.0, true, 15000.0, at = 200 + 900), p(300, 60.0, true, 18000.0), p(400, 60.0, false, 18000.0),

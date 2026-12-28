@@ -218,4 +218,32 @@ class ChargeCalcTest {
         val m = ChargeDedupe.plan(listOf(metered, charge(2, 1300, 9000, 40.0, 90.0).copy(kwh = 22.9, pricePerKwh = 0.30))).update.single()
         assertEquals(21.4, m.kwh!!, 0.0); assertEquals(0.249, m.pricePerKwh!!, 0.0); assertFalse(m.provisional)
     }
+
+    @Test fun `the reading before a charge that was seen late`() {
+        fun r(min: Int, soc: Double, charging: Boolean = false, odo: Double? = 500.0) = SocPoint(min * 60L, soc, charging, odo = odo)
+        val log = listOf(r(0, 24.0), r(10, 49.0, true), r(12, 54.0, true))
+        assertEquals(24.0, ChargeCalc.arrived(log, 600, 49.0, 500.4)!!.soc, 0.0)
+        assertNull("driven since", ChargeCalc.arrived(log, 600, 49.0, 502.0))
+        assertNull("mileage not known", ChargeCalc.arrived(log, 600, 49.0, null))
+        assertNull(ChargeCalc.arrived(listOf(r(0, 24.0, odo = null)), 600, 49.0, 500.0))
+        val without = listOf(r(-9, 30.0, odo = 480.0), r(-4, 25.0), r(0, 24.0, odo = null))
+        assertEquals("the mileage before still stands", 24.0, ChargeCalc.arrived(without, 600, 49.0, 500.4)!!.soc, 0.0)
+        assertNull("driven since that mileage", ChargeCalc.arrived(without, 600, 49.0, 502.0))
+        assertNull("the age is that of the last reading", ChargeCalc.arrived(without, 3 * 3600L + 1, 49.0, 500.0))
+        assertNull("was charging already", ChargeCalc.arrived(listOf(r(0, 24.0, true)), 600, 49.0, 500.0))
+        assertNull("no higher level", ChargeCalc.arrived(log, 600, 24.0, 500.0))
+        assertNull("too old", ChargeCalc.arrived(log, 3 * 3600L + 1, 49.0, 500.0))
+    }
+
+    @Test fun `when a charge began that was seen late`() {
+        fun r(min: Int, soc: Double, charging: Boolean = true) = SocPoint(min * 60L, soc, charging, odo = 500.0)
+        val two = listOf(r(0, 24.0, false), r(10, 40.0))
+        assertEquals("the speed is not known yet", 600L, ChargeCalc.startSoFar(two, true, 600))
+        assertEquals("2 % a minute", 120L, ChargeCalc.startSoFar(two + r(15, 50.0), true, 600))
+        assertEquals("never before the car stood there", 0L, ChargeCalc.startSoFar(listOf(r(0, 24.0, false), r(5, 49.0), r(6, 50.0)), true, 300))
+        val c = Charge(vehicleId = "v", startTs = 600, endTs = 1200, socStart = 24.0, socEnd = 50.0, odometerKm = 500.0)
+        assertEquals(24.0, ChargeCalc.readings(two + r(15, 50.0), c).first().soc, 0.0)
+        assertEquals("one that began with its first reading stays", 40.0, ChargeCalc.readings(two + r(15, 50.0), c.copy(socStart = 40.0)).first().soc, 0.0)
+    }
+
 }

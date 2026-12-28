@@ -128,9 +128,10 @@ fun VehicleScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.
     val trips by vm.comparableTrips.collectAsStateWithLifecycle()
     val weather by vm.weather.collectAsStateWithLifecycle()
     val here by vm.repo.weatherHere.collectAsStateWithLifecycle()
+    val hereTown by vm.repo.hereTown.name.collectAsStateWithLifecycle()
     // The phone's place is only read while this page is seen, and again after some minutes: the weather may be another one by then.
     val life = androidx.lifecycle.compose.LocalLifecycleOwner.current
-    androidx.compose.runtime.LaunchedEffect(life, active, settings.weatherOn, settings.weatherHere) {
+    androidx.compose.runtime.LaunchedEffect(life, active, settings.weatherOn, settings.weatherHere, settings.termsAccepted) {
         if (active) life.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) {
             do { runCatching { vm.repo.refreshHere() }; kotlinx.coroutines.delay(HERE_EVERY_MS) } while (settings.weatherHere)
         }
@@ -182,7 +183,7 @@ fun VehicleScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.
                     if (w != null) WeatherGlyph(w.code, w.day, size = 28.dp, description = stringResource(R.string.weather))
                     else Icon(Ic.cloud, stringResource(R.string.weather), tint = p.muted, modifier = Modifier.size(20.dp))
                     Spacer(Modifier.width(6.dp))
-                    val place = if (mine) stringResource(R.string.weather_here) else settings.weatherPlace.ifEmpty { stringResource(R.string.weather_choose_place) }
+                    val place = if (mine) hereTown ?: stringResource(R.string.weather_here) else settings.weatherPlace.ifEmpty { stringResource(R.string.weather_choose_place) }
                     Txt(listOfNotNull(w?.let { WeatherClient.format(it.tempC, settings.fahrenheit) }, place).joinToString(" · "), size = 13, color = p.muted, maxLines = 1, modifier = Modifier.widthIn(max = 150.dp))
                 }
             }

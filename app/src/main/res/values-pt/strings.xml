@@ -193,7 +193,7 @@
     <string name="road_calculated">Percurso calculado</string>
     <string name="road_none">Nenhum percurso por estrada encontrado · linha reta</string>
     <string name="road_nothing">Sem percurso para mostrar nesta viagem</string>
-    <string name="road_legend">nenhum percurso encontrado</string>
+    <string name="road_legend">percurso desconhecido</string>
     <string name="outside">Exterior</string>
     <string name="data_source">Origem</string>
     <string name="source_log">Outro registo de viagens</string>
@@ -297,6 +297,11 @@
     <string name="update_available">Atualização disponível</string>
     <string name="version">Versão</string>
     <string name="version_n">Versão %1$s</string>
+    <string name="news_title">Novidades da P.Lumen</string>
+    <string name="news_row">Novidades</string>
+    <string name="news_new">Novo</string>
+    <string name="news_better">Melhorado</string>
+    <string name="news_fixed">Corrigido</string>
     <string name="channel">Canal</string>
     <string name="stable">Estável</string>
     <string name="beta">Beta</string>
@@ -355,7 +360,7 @@
     <string name="weather_search">Cidade ou código postal</string>
     <string name="search">Pesquisar</string>
     <string name="weather_unit">Unidade</string>
-    <string name="weather_hint">Meteorologia da Open-Meteo. Ela recebe o local que pesquisas e a posição do local escolhido ou a tua localização aproximada, arredondada a cerca de 1 km.</string>
+    <string name="weather_hint">Meteorologia da Open-Meteo. Ela recebe o local que pesquisas e a posição do local escolhido ou a tua localização aproximada, arredondada a cerca de 1 km. Para o nome da tua localidade, essa localização vai também para o OpenStreetMap.</string>
     <string name="weather_here">A minha localização</string>
     <string name="weather_here_sub">Aproximada, só com a P.Lumen aberta</string>
     <string name="weather_place_also">Para o aviso de geada e como alternativa</string>
@@ -821,7 +826,7 @@
     <string name="route_air_uphill">subida</string>
     <string name="route_air_downhill">descida</string>
     <string name="route_air_temp">%1$s no caminho</string>
-    <string name="terms_update_here">Novo na meteorologia, apenas se o ativares: a localização aproximada do teu telemóvel é enviada à Open-Meteo, arredondada a cerca de 1 km. A P.Lumen não a guarda.</string>
+    <string name="terms_update_here">Novo na meteorologia, só se ativares: a localização aproximada do teu telemóvel vai para a Open-Meteo e, para o nome da localidade, para o OpenStreetMap (Nominatim), arredondada a cerca de 1 km. A P.Lumen não a guarda.</string>
     <string name="terms_update_route">Novo no planeador de percursos, apenas se o ativares: pontos ao longo do teu percurso vão para a Open-Meteo para obter altitude e meteorologia. A tua partida e o teu destino exatos ficam de fora.</string>
     <string name="route_replan_note">Ao escolher outro posto, o resto do percurso é planeado de novo.</string>
     <string name="near_toilets">WC</string>
@@ -1112,6 +1117,7 @@
     <string name="battery_charges_note">Calculado a partir de %1$s: %2$s</string>
     <string name="usable_capacity">Capacidade útil</string>
     <string name="capacity_text">A P.Lumen calculou este valor a partir de %1$s. É mais ou menos a energia que cabe na tua bateria, de 0 a 100 %%.</string>
+    <string name="capacity_text_wallbox">A P.Lumen calculou este valor a partir de %1$s em casa, medidos pela tua wallbox. É mais ou menos a energia que cabe na tua bateria, de 0 a 100 %%. Os carregamentos rápidos não contam aqui, porque a P.Lumen não recebe desses postos a energia exata.</string>
     <string name="capacity_note">É uma estimativa e no inverno o valor pode ser um pouco mais baixo. O SOH é outra coisa: é o próprio carro que o indica.</string>
     <string name="capacity_none">A P.Lumen ainda precisa de mais alguns carregamentos para calcular isto. Os carregamentos mais longos são os que mais ajudam.</string>
     <string name="not_checked">Ainda não verificado</string>
@@ -1169,6 +1175,14 @@
     <string name="match_part">O evcc só conhece parte deste carregamento.</string>
     <string name="match_more">O evcc mediu muito mais. Verifica, por favor.</string>
     <string name="match_note">Primeiro é guardada uma cópia de segurança. As horas no cabo também vêm do evcc. As viagens e o respetivo consumo mantêm-se; o custo das viagens nestes períodos usa depois o novo preço.</string>
+    <string name="starts_title">Completar o início dos carregamentos</string>
+    <string name="starts_sub">Faltam os primeiros minutos</string>
+    <string name="starts_explain">O teu carro só comunicou estes carregamentos alguns minutos depois. A P.Lumen usa agora o último nível de bateria antes disso. Só mudam os carregamentos assinalados. Nada é apagado.</string>
+    <string name="starts_nothing">Não falta o início de nenhum carregamento.</string>
+    <string name="starts_level">Início %1$s</string>
+    <string name="starts_note">Primeiro é guardada uma cópia de segurança. As viagens e o seu consumo mantêm-se.</string>
+    <string name="starts_done">%1$d carregamentos completados</string>
+    <string name="starts_done_one">1 carregamento completado</string>
     <string name="battery_used">Bateria usada</string>
     <string name="fuel_used_short">Combustível usado</string>
     <string name="versus_temp_below">%1$s mais eficiente do que o habitual a esta temperatura (Ø %2$s)</string>

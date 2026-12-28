@@ -195,7 +195,8 @@ fun DayMap(routes: List<DayRoute>, stops: List<DayStop>, selected: Long?, modifi
                     modifier = Modifier.padding(end = 6.dp).clip(RoundedCornerShape(8.dp)).background(p.card.copy(alpha = 0.88f)).padding(horizontal = 8.dp, vertical = 1.dp),
                 )
             }
-            MapCredit(links = false)
+            // On the same ground as the hint: names on the map run below it.
+            MapCredit(Modifier.clip(RoundedCornerShape(8.dp)).background(p.card.copy(alpha = 0.88f)).padding(horizontal = 4.dp, vertical = 1.dp), links = false, plain = true)
         }
     }
 }

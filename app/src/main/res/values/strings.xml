@@ -194,7 +194,7 @@
     <string name="road_calculated">Calculated route</string>
     <string name="road_none">No road route found · straight line</string>
     <string name="road_nothing">No route to show for this trip</string>
-    <string name="road_legend">no route found</string>
+    <string name="road_legend">way not known</string>
     <string name="outside">Outside</string>
     <string name="data_source">Source</string>
     <string name="source_log">Another trip log</string>
@@ -298,6 +298,11 @@
     <string name="update_available">Update available</string>
     <string name="version">Version</string>
     <string name="version_n">Version %1$s</string>
+    <string name="news_title">What\'s new in P.Lumen</string>
+    <string name="news_row">What\'s new</string>
+    <string name="news_new">New</string>
+    <string name="news_better">Better</string>
+    <string name="news_fixed">Fixed</string>
     <string name="channel">Channel</string>
     <string name="stable">Stable</string>
     <string name="beta">Beta</string>
@@ -356,7 +361,7 @@
     <string name="weather_search">City or postcode</string>
     <string name="search">Search</string>
     <string name="weather_unit">Unit</string>
-    <string name="weather_hint">Weather from Open-Meteo. It receives the place you search for and the position of the chosen place or your approximate location, rounded to about 1 km.</string>
+    <string name="weather_hint">Weather from Open-Meteo. It receives the place you search for and the position of the chosen place or your approximate location, rounded to about 1 km. For the name of your town, it also goes to OpenStreetMap.</string>
     <string name="weather_here">My location</string>
     <string name="weather_here_sub">Approximate, only while P.Lumen is open</string>
     <string name="weather_place_also">For the frost warning and as a backup</string>
@@ -822,7 +827,7 @@
     <string name="route_air_uphill">uphill</string>
     <string name="route_air_downhill">downhill</string>
     <string name="route_air_temp">%1$s on the way</string>
-    <string name="terms_update_here">New for the weather, only if you turn it on: the approximate location of your phone goes to Open-Meteo, rounded to about 1 km. P.Lumen does not store it.</string>
+    <string name="terms_update_here">New for the weather, only if you turn it on: the approximate location of your phone goes to Open-Meteo, and to OpenStreetMap (Nominatim) for the name of the town, rounded to about 1 km. P.Lumen does not store it.</string>
     <string name="terms_update_route">New in the route planner, only if you turn it on: points along your route go to Open-Meteo for height and weather. Your exact start and destination are left out.</string>
     <string name="route_replan_note">Choosing another station plans the rest of the route again.</string>
     <string name="near_toilets">Toilets</string>
@@ -1113,6 +1118,7 @@
     <string name="battery_charges_note">Worked out from %1$s: %2$s</string>
     <string name="usable_capacity">Usable capacity</string>
     <string name="capacity_text">P.Lumen worked this out from %1$s. About this much energy fits into your battery from 0 to 100 %%.</string>
+    <string name="capacity_text_wallbox">P.Lumen worked this out from %1$s at home, measured by your wallbox. About this much energy fits into your battery from 0 to 100 %%. Fast charging doesn\'t count here, because P.Lumen doesn\'t get the exact energy from those chargers.</string>
     <string name="capacity_note">It\'s an estimate, and in winter it can be a bit lower. SOH is something different: your car reports it itself.</string>
     <string name="capacity_none">P.Lumen needs a few more charges to work this out. Longer charges help most.</string>
     <string name="not_checked">Not checked yet</string>
@@ -1170,6 +1176,14 @@
     <string name="match_part">evcc only knows part of this charge.</string>
     <string name="match_more">evcc measured much more. Please check.</string>
     <string name="match_note">A backup is saved first. The times on the cable also come from evcc. Trips and their consumption stay; trip costs for these periods use the new price afterwards.</string>
+    <string name="starts_title">Complete charge starts</string>
+    <string name="starts_sub">The first minutes are missing</string>
+    <string name="starts_explain">Your car only reported these charges after a few minutes. P.Lumen now takes the last battery level before that. Only the ticked charges change. Nothing is deleted.</string>
+    <string name="starts_nothing">No charge is missing its start.</string>
+    <string name="starts_level">Start %1$s</string>
+    <string name="starts_note">A backup is saved first. Trips and their consumption stay.</string>
+    <string name="starts_done">%1$d charges completed</string>
+    <string name="starts_done_one">1 charge completed</string>
     <string name="battery_used">Battery used</string>
     <string name="fuel_used_short">Fuel used</string>
     <string name="versus_temp_below">%1$s more efficient than usual at this temperature (Ø %2$s)</string>

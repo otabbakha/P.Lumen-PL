@@ -65,12 +65,12 @@ object Live {
                 val told = "charge_done:${repo.vehicleId}"; val mark = last?.let { "${it.id};${Fmt.n(it.kwh, 1)}" }
                 if (last != null && last.kind == "charge" && last.endTs != null && (last.kwh ?: 0.0) > 0.2 && repo.kv(told) != mark) {
                     repo.putKv(told, mark!!)
-                    val pauses = repo.chargeCourse(last).pauses
+                    val course = repo.chargeCourse(last)
                     Notifier.show(ctx, Notifier.CH_CHARGING, ID_LIVE + 1,
                         ctx.getString(R.string.notif_charge_done_title),
                         listOfNotNull(
                             "+" + Fmt.n(last.kwh, 1) + " kWh",
-                            app.plumen.domain.ChargeCalc.seconds(last, now, pauses)?.let { Fmt.approx(pauses > 0, Fmt.duration(it)) },
+                            app.plumen.domain.ChargeCalc.seconds(last, now, course.pauses)?.let { Fmt.approx(course.about, Fmt.duration(it)) },
                             last.cost?.let { Fmt.money(it) },
                         ).joinToString(" · "))
                 }
@@ -186,10 +186,7 @@ object Live {
     }
 
     /** The level the user was told about during this [charge], or null. Older versions only kept its start. */
-    private suspend fun told(repo: Repository, charge: Charge): Int? {
-        val at = repo.kv("rem_limit:${charge.vehicleId}")?.split(' ') ?: return null
-        return if (at[0] != charge.startTs.toString()) null else at.getOrNull(1)?.toIntOrNull() ?: 100
-    }
+    private suspend fun told(repo: Repository, charge: Charge): Int? = ChargeTarget.told(repo.kv("rem_limit:${charge.vehicleId}"), charge)
 
     /** [about]: the car did not answer, the level is worked out from the charging speed. */
     internal suspend fun targetReached(ctx: Context, repo: Repository, g: Goal, about: Boolean = false) {

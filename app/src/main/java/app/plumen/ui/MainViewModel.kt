@@ -150,6 +150,8 @@ data class MatchUi(
     /** Lines without a tick, and lines whose own price is replaced by evcc's (positions in the plan). */
     val off: Set<Int> = emptySet(),
     val evccPrice: Set<Int> = emptySet(),
+    /** Not with evcc: charges that began before their first reading are completed. */
+    val starts: Boolean = false,
 ) {
     fun result(i: Int): app.plumen.db.Charge = plan!!.rows[i].let { r -> r.evccPrice?.takeIf { i in evccPrice } ?: r.after }
     /** The ticked lines: the charge as it was (null = new) and as it will be. */
@@ -694,19 +696,33 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (_match.value != null) return
         _matched.value = null
         _match.value = MatchUi()
-        viewModelScope.launch { prepareMatch() }
+        viewModelScope.launch { prepareMatch(false) }
     }
 
-    private suspend fun prepareMatch() {
+    /** The same for the charges whose first minutes are missing, see [app.plumen.domain.ChargeCalc.completed]. */
+    fun startComplete() {
+        if (_match.value != null) return
+        _completed.value = null
+        _match.value = MatchUi(starts = true)
+        viewModelScope.launch { prepareMatch(true) }
+    }
+
+    /** How many charges were completed just now; shown until the page is left. */
+    private val _completed = MutableStateFlow<Int?>(null)
+    val completed = _completed.asStateFlow()
+
+    private suspend fun prepareMatch(starts: Boolean) {
         val next = try {
-            val plan = withContext(Dispatchers.IO) { repo.matchPlan() }
+            val plan = if (starts) app.plumen.domain.ChargeMatch.Plan(repo.completePlan().map { (before, after) -> app.plumen.domain.ChargeMatch.Row(before, after) }, emptyList())
+            else withContext(Dispatchers.IO) { repo.matchPlan() }
             // What evcc hardly fits is not ticked beforehand.
-            MatchUi(busy = false, plan = plan, off = plan.rows.indices.filter { plan.rows[it].doubt != null }.toSet())
+            MatchUi(starts = starts, busy = false, plan = plan, off = plan.rows.indices.filter { plan.rows[it].doubt != null }.toSet())
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: java.io.IOException) {
             MatchUi(busy = false, error = R.string.match_not_home)
         } catch (e: Exception) {
+            if (starts) { _match.value = null; failed(e); return }
             MatchUi(busy = false, error = R.string.match_failed)
         }
         // Closed in the meantime: stays closed.
@@ -715,7 +731,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun closeMatch() { if (_match.value?.let { it.busy && it.plan != null } != true) _match.value = null }
 
-    fun leaveMatch() { _matched.value = null }
+    fun leaveMatch() { _matched.value = null; _completed.value = null }
 
     fun toggleMatch(i: Int) = editMatch { it.copy(off = if (i in it.off) it.off - i else it.off + i) }
 
@@ -744,11 +760,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 if (withContext(Dispatchers.IO) { repo.applyMatch(changes) }) {
                     AppLog.add(LogEvent.CHARGES_MATCHED, changes.size.toString())
                     _match.value = null
-                    _matched.value = changes.size
+                    (if (m.starts) _completed else _matched).value = changes.size
                 } else {
                     // A charge changed since the preview: new preview.
-                    _match.value = MatchUi()
-                    prepareMatch()
+                    _match.value = MatchUi(starts = m.starts)
+                    prepareMatch(m.starts)
                 }
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
@@ -950,6 +966,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** A place to show, requested from outside (shortcut "stats" or "location"). */
     private val _openRequest = MutableStateFlow<String?>(null)
     val openRequest = _openRequest.asStateFlow()
+    /** False while the app is open for something: a notification, a shortcut, a shared place or the way back from the sign-in. */
+    val openedPlainly = MutableStateFlow(false)
     fun requestOpen(where: String) { _openRequest.value = where }
     fun consumeOpen() { _openRequest.value = null }
 

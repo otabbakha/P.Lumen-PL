@@ -23,6 +23,8 @@ import app.plumen.ui.PLumenTheme
 
 class MainActivity : AppCompatActivity() {
     private val vm: MainViewModel by viewModels()
+    /** Opened for something since the app was last left, see [MainViewModel.openedPlainly]. */
+    private var forSomething = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
@@ -60,9 +62,20 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    override fun onResume() {
+        super.onResume()
+        vm.openedPlainly.value = !forSomething
+    }
+
+    override fun onStop() {
+        super.onStop()
+        forSomething = false
+    }
+
     /** Shortcuts, widgets, tiles and notification buttons open the app with a command or a place to show. */
     private fun handleQuick() {
         val r = QuickCommand.take() ?: return
+        forSomething = true
         r.command?.let { vm.send(it) }
         r.tab?.let { vm.requestOpen(it) }
     }
@@ -77,6 +90,7 @@ class MainActivity : AppCompatActivity() {
             i.action == Intent.ACTION_VIEW && i.data?.scheme.equals("geo", ignoreCase = true) -> i.data.toString()
             else -> return
         }
+        forSomething = true
         vm.openShared(text)
         setIntent(Intent(this, MainActivity::class.java))
     }
@@ -85,6 +99,7 @@ class MainActivity : AppCompatActivity() {
     private fun handleRedirect(intent: Intent?) {
         val data = intent?.data ?: return
         if (data.host == "oauth2redirect" && data.getQueryParameter("code") != null) {
+            forSomething = true
             vm.signInCame(data.toString())
             setIntent(Intent(this, MainActivity::class.java))
         }

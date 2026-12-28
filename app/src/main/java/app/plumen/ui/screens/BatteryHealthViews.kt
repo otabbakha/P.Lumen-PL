@@ -404,7 +404,7 @@ internal fun CapacityInfo(own: Double, capacity: Capacity?, onDismiss: () -> Uni
             if (own > 0) Txt(stringResource(R.string.size_note_own, Fmt.kwh(own)), size = 14, color = p.muted)
             else if (capacity == null) Txt(stringResource(R.string.capacity_none), size = 14, color = p.muted)
             else {
-                Txt(stringResource(R.string.capacity_text, chargesText(capacity.charges)), size = 14, color = p.muted)
+                Txt(stringResource(if (capacity.wallbox) R.string.capacity_text_wallbox else R.string.capacity_text, chargesText(capacity.charges)), size = 14, color = p.muted)
                 Spacer(Modifier.height(10.dp))
                 Txt(stringResource(R.string.capacity_note), size = 14, color = p.muted)
             }

@@ -69,6 +69,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
@@ -296,9 +297,8 @@ class Repository(
 
     /** The car's readings during [c]: from the log of the last days, otherwise the points of its curve. */
     private suspend fun readings(c: Charge): List<SocPoint> {
-        val end = c.endTs ?: Long.MAX_VALUE
         val log = socLog(c.vehicleId)
-        if (log.isNotEmpty() && log.first().ts <= c.startTs) log.filter { it.ts in c.startTs..end }.takeIf { it.size > 1 }?.let { return it }
+        if (log.isNotEmpty() && log.first().ts <= c.startTs) ChargeCalc.readings(log, c).takeIf { it.size > 1 }?.let { return it }
         return chargeSamples(c).map { SocPoint(it.first, it.second) }
     }
 
@@ -435,6 +435,21 @@ class Repository(
         )
     }
 
+    /** Charges of the last 14 days that began before their first reading: as they are, and completed. Reads only. */
+    suspend fun completePlan(): List<Pair<Charge, Charge>> = withContext(Dispatchers.Default) {
+        val now = nowSec()
+        val log = SocLog.decode(kv("${SocLog.KEY}:$vehicleId")).sortedBy { it.ts }
+        if (demo || log.isEmpty()) return@withContext emptyList()
+        db.charges().since(vehicleId, now - SocLog.KEEP_SEC).mapNotNull { c ->
+            // The time on the cable may have been moved to the end of the trip before.
+            val first = chargeSamples(c).firstOrNull()?.first ?: c.startTs
+            val (next, points) = ChargeCalc.completed(c, first, log, tripFactor(), capacityKwh) ?: return@mapNotNull null
+            val home = !c.priceManual && MyPlaces.priceSource(c.dc, chargeAtHome(c)) == MyPlaces.Source.HOME
+            val parts = if (home) homeParts(next, points) else emptyList()
+            c to if (parts.isEmpty()) next else next.copy(pricePerKwh = ChargeCalc.average(parts) ?: c.pricePerKwh, priceParts = ChargeCalc.encode(parts))
+        }.sortedByDescending { it.first.startTs }
+    }
+
     /**
      * Saves the chosen [changes] of the preview (the charge as it was, null for a new one, and as it
      * shall be), all or nothing. Returns false without changing anything when one of them is no
@@ -526,15 +541,19 @@ class Repository(
 
     private val _here = MutableStateFlow(Here(null, false))
     val weatherHere: StateFlow<Here> = _here.asStateFlow()
+    /** The name of the town for it. */
+    val hereTown = app.plumen.weather.HereTown({ lat, lon -> app.plumen.ui.Places.savedTown(ctx, lat, lon) }, app.plumen.ui.Places::askTown)
 
     /** Only called while the vehicle page is open. Without a place or an answer the page shows the chosen town. */
-    suspend fun refreshHere() {
+    suspend fun refreshHere() = kotlinx.coroutines.coroutineScope {
         val st = settings.value
-        if (!st.weatherOn || !st.weatherHere) { _here.value = Here(null, false); return }
+        if (!st.weatherOn || !st.weatherHere) { _here.value = Here(null, false); hereTown.clear(); return@coroutineScope }
         val now = nowSec()
         val old = _here.value.weather
-        val at = app.plumen.weather.PhonePlace.find(ctx) ?: run { _here.value = Here(null, true); return }
-        if (old != null && old.holdsAt(at.first, at.second, now)) return
+        val at = app.plumen.weather.PhonePlace.find(ctx) ?: run { _here.value = Here(null, true); return@coroutineScope }
+        // Beside the weather, which holds longer and does not wait for the name.
+        launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) { hereTown.update(at.first, at.second, mayAsk = st.termsAccepted >= app.plumen.ui.screens.TERMS_VERSION) }
+        if (old != null && old.holdsAt(at.first, at.second, now)) return@coroutineScope
         val new = runCatching { weatherClient.current(at.first, at.second) }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }.getOrNull()
             ?: old?.takeIf { now - it.fetchedAt < WeatherNow.OLD_SEC }
         _here.value = Here(new, new == null)
@@ -699,7 +718,7 @@ class Repository(
             Live.after(ctx, this, before, new, now)
             if (statusOnly) { logDone(null); return@withLock new }
             if (force || now - (kv("maint_at:$vehicleId")?.toLongOrNull() ?: 0) > 6 * 3600) part(LogText.MAINTENANCE) { refreshMaintenance(now) }
-            if (force || now - (kv("alerts_at:$vehicleId")?.toLongOrNull() ?: 0) > 600) { part(LogText.ALERTS) { refreshAlerts(now) }; loadAlertsUnread() }
+            if (force || now - (kv("alerts_at:$vehicleId")?.toLongOrNull() ?: 0) > 600) if (alertsDue(now)) { part(LogText.ALERTS) { refreshAlerts(now) }; loadAlertsUnread() }
             val parkAt = kv("park_at:$vehicleId")?.toLongOrNull() ?: 0
             val lastImport = kv("import_at:$vehicleId")?.toLongOrNull() ?: 0
             var trips: ImportResult? = null
@@ -709,6 +728,7 @@ class Repository(
             if (withTrips && !wait && (parkAt > lastImport || TripImporter.importDue(now, lastImport,
                     kv("import_recheck:$vehicleId")?.toLongOrNull(), new.odometerKm, new.odometerAt, lastEnd()))) runCatching { trips = importTrips() }
             runCatching { estimateTrips(now) }
+            runCatching { fillTemperatures(now) }
             runCatching { fitCharges(now) }
             logDone(trips)
             new
@@ -788,8 +808,8 @@ class Repository(
     /** One of the smaller requests; the rest of the fetch goes on without it. */
     private suspend fun part(what: LogText, block: suspend () -> Unit) {
         val key = "part_failed:${what.name}:$vehicleId"
-        // Alerts that could be read before would come late: only a car that never had any can wait.
-        if (!due(what) && (what != LogText.ALERTS || kv("alerts_read:$vehicleId") == null)) return
+        // When alerts are asked for again is up to [alertsDue].
+        if (what != LogText.ALERTS && !due(what)) return
         try {
             block()
             if (!kv(key).isNullOrEmpty()) putKv(key, "")
@@ -897,11 +917,17 @@ class Repository(
 
     /** Keeps the battery level of each reading (only on the phone, 14 days) for [estimateTrips] and problem reports. */
     private suspend fun recordSoc(s: VehicleStatus, raw: JsonElement, now: Long) {
-        val soc = s.soc ?: return
         // Only with the car's own time: the fetch time of an old reading would place it wrongly.
         val ts = s.updatedAt ?: return
+        val soc = s.soc
+        if (soc == null) {
+            // Without a battery level only how warm it is, for [fillTemperatures]; the 0 is never read.
+            val key = "${SocLog.TEMP_KEY}:$vehicleId"
+            if (s.outsideTemp != null) putKv(key, SocLog.encode(SocLog.recent(SocLog.add(SocLog.decode(kv(key)), SocPoint(ts, 0.0, temp = s.outsideTemp), now), now)))
+            return
+        }
         val key = "${SocLog.KEY}:$vehicleId"
-        val p = SocPoint(ts, soc, s.charging, s.preconditioning, SocLog.mileageAt(ts, s.odometerKm, s.odometerAt), StatusParser.batteryLoad(raw))
+        val p = SocPoint(ts, soc, s.charging, s.preconditioning, SocLog.mileageAt(ts, s.odometerKm, s.odometerAt), StatusParser.batteryLoad(raw), s.outsideTemp)
         val log = SocLog.add(SocLog.decode(kv(key)), p, now)
         putKv(key, SocLog.encode(log))
         // Not only the part the app calculates with: a charge of the time without the app open counts too.
@@ -947,10 +973,22 @@ class Repository(
         // Trips of an older app version keep what was calculated with the nominal battery size.
         val since = chargesSince()
         val changed = trips.filter { (it.endTs <= now - TripImporter.RUNNING_SEC || SocLog.over(log, it)) && (it.startTs >= since || !it.kwhEstimated) }
-            .mapNotNull { t -> SocLog.apply(t, (if (t.startTs < sizes.chargesFrom) earlier else est)[t.id])?.let {
-                if (it.startTs < since && it.kwhEstimated) it.copy(packKwh = if (it.startTs < sizes.chargesFrom) sizes.before else sizes.now) else it
-            } }
+            .mapNotNull { t ->
+                val new = SocLog.apply(t, (if (t.startTs < sizes.chargesFrom) earlier else est)[t.id])?.let {
+                    if (it.startTs < since && it.kwhEstimated) it.copy(packKwh = if (it.startTs < sizes.chargesFrom) sizes.before else sizes.now) else it
+                } ?: t
+                new.takeIf { it != t }
+            }
         updateTrips(changed)
+    }
+
+    /** Every car: the trip history does not say how warm it was, the car does on the way. */
+    suspend fun fillTemperatures(now: Long = nowSec()) {
+        if (demo || vehicleId.isEmpty()) return
+        val log = (socLog(now = now) + SocLog.decode(kv("${SocLog.TEMP_KEY}:$vehicleId"))).filter { it.temp != null }
+        val first = log.minOfOrNull { it.ts } ?: return
+        updateTrips(db.trips().since(vehicleId, first - 86400).filter { it.temp == null && it.endTs <= now - TripImporter.RUNNING_SEC }
+            .mapNotNull { t -> SocLog.temperature(log, t)?.let { t.copy(temp = it) } })
     }
 
     /** Decides for the selected car whether its trips use the battery level, and does so for the new ones. */
@@ -1205,6 +1243,12 @@ class Repository(
         if (!soon) db.kv().delete("maint_notified:$vehicleId")
     }
 
+    /** Also when asked for by hand: a car without alerts in the cloud answers with 404 every time. */
+    private suspend fun alertsDue(now: Long): Boolean {
+        val wait = CarAlerts.wait(kv("part_failed:${LogText.ALERTS.name}:$vehicleId"), kv("alerts_note:$vehicleId"), kv("alerts_link:$vehicleId"), had = kv("alerts_list:$vehicleId") != null)
+        return now - (kv("alerts_at:$vehicleId")?.toLongOrNull() ?: 0) !in 0 until wait
+    }
+
     private suspend fun refreshAlerts(now: Long) {
         // Also when it fails: not again with every fetch.
         putKv("alerts_at:$vehicleId", now.toString())
@@ -1222,7 +1266,7 @@ class Repository(
             CarAlerts.NONE
         }
         putKv("alerts_note:$vehicleId", note)
-        putKv("alerts_read:$vehicleId", "1")
+        if (note.isEmpty()) putKv("alerts_list:$vehicleId", "1")
         keepRaw(RawKind.ALERTS, vehicleId, j, now)
         val u = CarAlerts.update(j, vehicleId, db.alerts().all(vehicleId), now)
         db.alerts().replace(vehicleId, u.alerts)
@@ -1320,7 +1364,9 @@ class Repository(
             }
             val dc = chargeKind(new)
             val source = MyPlaces.priceSource(dc, MyPlaces.atHome(home(), new.latitude, new.longitude))
-            dao.insert(Charge(vehicleId = vehicleId, startTs = at, socStart = new.soc, socEnd = new.soc, odometerKm = new.odometerKm,
+            // The car may have charged for some minutes before it reported again.
+            val before = if (new.moving) null else ChargeCalc.arrived(socLog(), at, new.soc, new.odometerKm)
+            dao.insert(Charge(vehicleId = vehicleId, startTs = at, socStart = before?.soc ?: new.soc, socEnd = new.soc, odometerKm = new.odometerKm,
                 pricePerKwh = when (source) {
                     MyPlaces.Source.DC -> settings.value.dcPrice
                     MyPlaces.Source.AC_ROAD -> settings.value.acPrice
@@ -1348,7 +1394,7 @@ class Repository(
             // evcc's session was closed, but the car charges again: calculated from the level until the next one is there.
             val metered = running.source == ChargeCalc.EVCC && !(new.charging && at > (running.chargeEndTs ?: 0L) + 300)
             val battery = ChargeCalc.batteryKwh(points, running.socStart, socEnd, tripFactor(), capacityKwh)
-            val chargeStart = window.start ?: running.chargeStartTs
+            val chargeStart = ChargeCalc.startSoFar(points, new.charging, running.chargeStartTs)
             val c = running.copy(
                 endTs = end, socEnd = socEnd, dc = dc,
                 chargeStartTs = chargeStart,
@@ -1710,7 +1756,7 @@ class Repository(
         // The energy of all sections adds up to that of the charge.
         val energy = c.kwh ?: capacity?.let { it * gain / 100 }?.takeIf { it > 0 }
         val charging = app.plumen.domain.ChargeSections.decode(kv("charging:${c.vehicleId}:${c.startTs}"))
-        return app.plumen.domain.ChargeSections.course(ChargeCalc.curve(chargeSamples(c), capacity, c.dc), charging, c.chargeStartTs, c.chargeEndTs, energy, c.dc == true, running = c.endTs == null)
+        return app.plumen.domain.ChargeSections.course(ChargeCalc.curve(chargeSamples(c), capacity, c.dc), charging, c.chargeStartTs, c.chargeEndTs, energy, c.dc == true, running = c.endTs == null, arrived = c.socStart)
     }
 
     // ---------------- my places (Home, Work, own places; kv, so they are in the backup) ----------------

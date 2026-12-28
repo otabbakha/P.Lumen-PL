@@ -193,7 +193,7 @@
     <string name="road_calculated">Berechnete Route</string>
     <string name="road_none">Keine Straßenroute gefunden · gerade Linie</string>
     <string name="road_nothing">Für diese Fahrt gibt es keine Route</string>
-    <string name="road_legend">keine Route gefunden</string>
+    <string name="road_legend">Weg nicht bekannt</string>
     <string name="outside">Außen</string>
     <string name="data_source">Quelle</string>
     <string name="source_log">Andere Fahrtenliste</string>
@@ -297,6 +297,11 @@
     <string name="update_available">Update verfügbar</string>
     <string name="version">Version</string>
     <string name="version_n">Version %1$s</string>
+    <string name="news_title">Neu in P.Lumen</string>
+    <string name="news_row">Neuerungen</string>
+    <string name="news_new">Neu</string>
+    <string name="news_better">Besser</string>
+    <string name="news_fixed">Behoben</string>
     <string name="channel">Kanal</string>
     <string name="stable">Stabil</string>
     <string name="beta">Beta</string>
@@ -355,7 +360,7 @@
     <string name="weather_search">Ort oder Postleitzahl</string>
     <string name="search">Suchen</string>
     <string name="weather_unit">Einheit</string>
-    <string name="weather_hint">Wetter von Open-Meteo. Dorthin gehen der gesuchte Ort und die Position des gewählten Orts oder dein ungefährer Standort, auf etwa 1 km gerundet.</string>
+    <string name="weather_hint">Wetter von Open-Meteo. Dorthin gehen der gesuchte Ort und die Position des gewählten Orts oder dein ungefährer Standort, auf etwa 1 km gerundet. Für den Namen deines Orts geht dieser Standort auch an OpenStreetMap.</string>
     <string name="weather_here">Mein Standort</string>
     <string name="weather_here_sub">Ungefähr, nur solange P.Lumen offen ist</string>
     <string name="weather_place_also">Für die Frostwarnung und als Ersatz</string>
@@ -821,7 +826,7 @@
     <string name="route_air_uphill">bergauf</string>
     <string name="route_air_downhill">bergab</string>
     <string name="route_air_temp">%1$s unterwegs</string>
-    <string name="terms_update_here">Neu beim Wetter, nur wenn du es einschaltest: Der ungefähre Standort deines Handys geht an Open-Meteo, auf etwa 1 km gerundet. P.Lumen speichert ihn nicht.</string>
+    <string name="terms_update_here">Neu beim Wetter, nur wenn du es einschaltest: Der ungefähre Standort deines Handys geht an Open-Meteo und für den Ortsnamen an OpenStreetMap (Nominatim), auf etwa 1 km gerundet. P.Lumen speichert ihn nicht.</string>
     <string name="terms_update_route">Neu im Routenplaner, nur wenn du es einschaltest: Punkte entlang deiner Route gehen für Höhe und Wetter an Open-Meteo. Dein genauer Start und dein genaues Ziel sind nicht dabei.</string>
     <string name="route_replan_note">Wählst du eine andere Station, wird der Rest der Route neu geplant.</string>
     <string name="near_toilets">WC</string>
@@ -1112,6 +1117,7 @@
     <string name="battery_charges_note">Berechnet aus %1$s: %2$s</string>
     <string name="usable_capacity">Nutzbare Kapazität</string>
     <string name="capacity_text">P.Lumen hat das aus %1$s berechnet. So viel Energie passt etwa von 0 bis 100 %% in deinen Akku.</string>
+    <string name="capacity_text_wallbox">P.Lumen hat das aus %1$s zu Hause berechnet, gemessen von deiner Wallbox. So viel Energie passt etwa von 0 bis 100 %% in deinen Akku. Schnellladungen zählen hier nicht mit, weil P.Lumen von diesen Säulen die genaue Energie nicht bekommt.</string>
     <string name="capacity_note">Das ist eine Schätzung, im Winter kann der Wert etwas niedriger sein. SOH ist etwas anderes: Diesen Wert meldet dein Auto selbst.</string>
     <string name="capacity_none">P.Lumen braucht noch ein paar Ladungen, um das zu berechnen. Längere Ladungen helfen am meisten.</string>
     <string name="not_checked">Noch nicht geprüft</string>
@@ -1169,6 +1175,14 @@
     <string name="match_part">evcc kennt nur einen Teil dieser Ladung.</string>
     <string name="match_more">evcc hat deutlich mehr gemessen. Bitte prüfen.</string>
     <string name="match_note">Vorher wird eine Sicherung gespeichert. Die Zeiten am Kabel kommen ebenfalls aus evcc. Fahrten und ihr Verbrauch bleiben; die Fahrtkosten in diesen Zeiträumen rechnen danach mit dem neuen Preis.</string>
+    <string name="starts_title">Ladeanfänge ergänzen</string>
+    <string name="starts_sub">Die ersten Minuten fehlen</string>
+    <string name="starts_explain">Dein Auto hat diese Ladungen erst nach einigen Minuten gemeldet. P.Lumen nimmt jetzt den letzten Akkustand davor. Nur die Ladungen mit Haken ändern sich. Nichts wird gelöscht.</string>
+    <string name="starts_nothing">Bei keiner Ladung fehlt der Anfang.</string>
+    <string name="starts_level">Anfang %1$s</string>
+    <string name="starts_note">Vorher wird eine Sicherung gespeichert. Fahrten und ihr Verbrauch bleiben.</string>
+    <string name="starts_done">%1$d Ladungen ergänzt</string>
+    <string name="starts_done_one">1 Ladung ergänzt</string>
     <string name="battery_used">Akku genutzt</string>
     <string name="fuel_used_short">Kraftstoff</string>
     <string name="versus_temp_below">%1$s effizienter als sonst bei dieser Temperatur (Ø %2$s)</string>

@@ -36,6 +36,16 @@ object CarAlerts {
      */
     fun unread(failed: String?, note: String?, offered: String?): Boolean = !failed.isNullOrEmpty() || !note.isNullOrEmpty() && offered == "no"
 
+    /**
+     * How long to wait (s) before asking again. A day after 404 for a car that never [had] a list, unless the
+     * cloud offers alerts for it and only had none so far ([note]): the first one must not come a day late.
+     */
+    fun wait(failed: String?, note: String?, offered: String?, had: Boolean): Long {
+        val nothing = Regex("HTTP 404\\b").containsMatchIn(failed.orEmpty()) || !note.isNullOrEmpty() && offered == "no"
+        return if (nothing && !had) DAY_SEC else 0
+    }
+    private const val DAY_SEC = 86400L
+
     /** Compares the answer [j] with the alerts [known] so far. The shape for every model is not known, so this reads it defensively. */
     fun update(j: JsonElement, vehicleId: String, known: List<VehicleAlert>, now: Long): Update {
         val before = known.associateBy { it.key }

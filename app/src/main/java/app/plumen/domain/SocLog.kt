@@ -3,8 +3,8 @@ package app.plumen.domain
 import app.plumen.db.Trip
 import java.util.Locale
 
-/** One reading of the battery level: when the car reported it, whether it was charging or preconditioning, and the mileage (km). */
-data class SocPoint(val ts: Long, val soc: Double, val charging: Boolean = false, val precond: Boolean = false, val odo: Double? = null, val load: BatteryLoad? = null)
+/** One reading of the battery level: when the car reported it, whether it was charging or preconditioning, the mileage (km) and the temperature outside (°C). */
+data class SocPoint(val ts: Long, val soc: Double, val charging: Boolean = false, val precond: Boolean = false, val odo: Double? = null, val load: BatteryLoad? = null, val temp: Double? = null)
 
 /**
  * What the car says about the energy in the battery, exactly as reported (Wh, no correction factor):
@@ -20,6 +20,8 @@ data class BatteryLoad(val residualWh: Double?, val capacityWh: Double?, val hea
  */
 object SocLog {
     const val KEY = "soc_log"
+    /** Only the temperature outside, for cars that report no battery level. */
+    const val TEMP_KEY = "temp_log"
     /** Kept for a problem report. */
     const val KEEP_SEC = 14 * 86400L
     /** What the app calculates with, see [recent]. */
@@ -51,7 +53,7 @@ object SocLog {
             if (p.size < 2) return@mapNotNull null
             val ts = p[0].toLongOrNull() ?: return@mapNotNull null
             val soc = p[1].toDoubleOrNull() ?: return@mapNotNull null
-            SocPoint(ts, soc, p.getOrNull(2) == "1", p.getOrNull(3) == "1", p.getOrNull(4)?.toDoubleOrNull(), decodeLoad(p.drop(5)))
+            SocPoint(ts, soc, p.getOrNull(2) == "1", p.getOrNull(3) == "1", p.getOrNull(4)?.toDoubleOrNull(), decodeLoad(p.drop(5)), p.getOrNull(9)?.toDoubleOrNull())
         }
 
     private fun decodeLoad(p: List<String>): BatteryLoad? {
@@ -62,8 +64,9 @@ object SocLog {
 
     private fun encodeRest(p: SocPoint): String {
         fun n(v: Double?) = v?.let { String.format(Locale.US, "%.1f", it) }.orEmpty()
-        val l = p.load ?: return p.odo?.let { "," + n(it) }.orEmpty()
-        return "," + listOf(n(p.odo), n(l.residualWh), n(l.capacityWh), n(l.healthPct), l.at?.toString().orEmpty()).joinToString(",")
+        val l = p.load
+        return (listOf(n(p.odo), n(l?.residualWh), n(l?.capacityWh), n(l?.healthPct), l?.at?.toString().orEmpty(), n(p.temp)))
+            .dropLastWhile { it.isEmpty() }.joinToString("") { ",$it" }
     }
 
     /** The newest [n] readings with energy values for a problem report, newest first, without times. */
@@ -132,7 +135,10 @@ object SocLog {
             val first = chain.first(); val last = chain.last()
             // No reading before or after (not yet, or an older log came back from a backup): leave as is.
             val before = log.lastOrNull { it.ts <= first.startTs } ?: return@forEach
-            val after = log.firstOrNull { it.ts >= endOf(last) } ?: return@forEach
+            // Shortly before the end it only counts when the car was there already.
+            val seen = log.firstOrNull { it.ts >= endOf(last) && (it.ts >= last.endTs || sameMileage(it.odo, last.endOdo) != false) } ?: return@forEach
+            // Where the trip ended the level was lower already: the car charged since, whatever it says about that.
+            val after = log.lastOrNull { it.ts > before.ts && it.ts < seen.ts && !it.charging && sameMileage(it.odo, last.endOdo) == true }?.takeIf { it.soc < seen.soc } ?: seen
             val sameStart = sameMileage(before.odo, first.startOdo)
             val tooOld = sameStart == null && first.startTs - before.ts > MAX_PARKED_SEC
             if (tooOld || sameStart == false || sameMileage(after.odo, last.endOdo) == false || missingKm(chain) || after.ts - last.endTs > MAX_GAP_SEC ||
@@ -153,6 +159,10 @@ object SocLog {
         }
         return out
     }
+
+    /** The mean temperature outside during [t], from the readings on the way; null with fewer than two. */
+    fun temperature(log: List<SocPoint>, t: Trip): Double? =
+        log.filter { it.ts in t.startTs..t.endTs }.mapNotNull { it.temp }.takeIf { it.size >= 2 }?.let { Math.round(it.average() * 10) / 10.0 }
 
     /** By how much the level fell over a chain (%); [start] and [end] only where a reading has them. */
     private class Drop(val percent: Double, val start: Double?, val end: Double?)
