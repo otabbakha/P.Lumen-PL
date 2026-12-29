@@ -695,6 +695,8 @@ internal fun VectorMap(state: MapState, lines: List<MapLine>, pins: List<MapPin>
     LaunchedEffect(style, raised, city, way) {
         val s = style?.takeIf { it.isFullyLoaded } ?: return@LaunchedEffect
         val own = raised && city && s.getLayer("city_wall") != null
+        // Tiles out of view are thrown away: with the own houses there is no room for them. They are still on the disk.
+        map?.tileCacheEnabled = !own
         // A new route: the own houses stay until those for it are there.
         if (!own || !s.shows("city_wall")) s.plain(raised)
         if (!own) { up.drawn = false; return@LaunchedEffect }
