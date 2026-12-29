@@ -1046,6 +1046,9 @@
     <string name="log_programs_changed">Programas de climatização ativos: %1$s antes, %2$s agora</string>
     <string name="log_last_command">último comando de climatização</string>
     <string name="log_backup_saved">Cópia de segurança guardada · %1$s</string>
+    <string name="log_map_houses">Novos edifícios 3D · desenhados: %1$s vezes, consulta mais longa %2$s ms, cálculo mais longo %3$s ms</string>
+    <string name="map_houses">Novos edifícios 3D</string>
+    <string name="map_houses_sub">Casas com janelas e também árvores. Para experimentar: o mapa pode ficar menos fluido.</string>
     <string name="log_action_failed">Algo falhou na app</string>
     <string name="log_backup_failed">Falha na cópia de segurança</string>
     <string name="log_crash">Falha · %1$s</string>

@@ -1047,6 +1047,9 @@
     <string name="log_programs_changed">Active climate programs: %1$s before, %2$s now</string>
     <string name="log_last_command">last climate command</string>
     <string name="log_backup_saved">Backup saved · %1$s</string>
+    <string name="log_map_houses">New 3D buildings · drawn: %1$s times, longest query %2$s ms, longest calculation %3$s ms</string>
+    <string name="map_houses">New 3D buildings</string>
+    <string name="map_houses_sub">Houses with windows, plus trees. To try out: the map may move less smoothly.</string>
     <string name="log_action_failed">Something in the app failed</string>
     <string name="log_backup_failed">Backup failed</string>
     <string name="log_crash">Crash · %1$s</string>
