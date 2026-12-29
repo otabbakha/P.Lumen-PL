@@ -289,7 +289,7 @@ private suspend fun MapState.town(style: Style, way: List<MapPoint>, light: Floa
             val from = System.nanoTime()
             return source.querySourceFeatures(arrayOf(layer), only).also { pace.query(from) }
         }
-        val t0 = System.nanoTime(); val close = camera.zoom >= WINDOW_ZOOM
+        val close = camera.zoom >= WINDOW_ZOOM
         val shapes = CityShapes(target.latitude, target.longitude)
         val middle = shapes.spot(target.latitude, target.longitude)
         fun away(at: CityShapes.Spot) = hypot(at.x - middle.x, at.y - middle.y)
@@ -323,7 +323,6 @@ private suspend fun MapState.town(style: Style, way: List<MapPoint>, light: Floa
             val part = find("transportation", some)
             roads += withContext(Dispatchers.Default) { shapes.roads(part, middle) }
         }
-        val tq = System.nanoTime()
         val eye = CityShapes.Spot(middle.x - sin(toward) * sin(slant) * far, middle.y - cos(toward) * sin(slant) * far)
         val from = System.nanoTime()
         val drawn = withContext(Dispatchers.Default) {
@@ -337,12 +336,11 @@ private suspend fun MapState.town(style: Style, way: List<MapPoint>, light: Floa
             val (trees, shade) = if (woods) shapes.trees(green, water, all, roads, route, middle) else NOTHING to NOTHING
             Town(walls, windows, trees, shade)
         }
-        made = now; val t1 = System.nanoTime()
+        made = now
         pace.work(from)
         style.set("city_walls", drawn.walls); style.set("city_windows", drawn.windows); style.set("city_trees", drawn.trees); style.set("city_tree_shade", drawn.shade)
         style.show(style.own(), true)
         style.light?.setIntensity(light)
-        tmpLog("made $tmpKind ${count} found ${all.size} kept ${roads.size} roads, windows ${drawn.windows.features()!!.sumOf { (it.geometry() as org.maplibre.geojson.MultiPolygon).coordinates().size }}, trees ${drawn.shade.features()!!.size}, main ${(tq - t0) / 1000000} ms, work ${(t1 - tq) / 1000000} ms zoom ${camera.zoom}")
         swap(style, drawn.walls.features().isNullOrEmpty())
     }
 }
@@ -635,7 +633,7 @@ internal fun VectorMap(state: MapState, lines: List<MapLine>, pins: List<MapPin>
             .logoEnabled(false).attributionEnabled(false).compassEnabled(false)
             .rotateGesturesEnabled(interactive && deep).tiltGesturesEnabled(interactive && deep).maxPitchPreference(60.0)
             .scrollGesturesEnabled(interactive).zoomGesturesEnabled(interactive).doubleTapGesturesEnabled(interactive).quickZoomGesturesEnabled(interactive)
-            .minZoomPreference(2.0).maxZoomPreference(19.0)).apply { addOnDidFinishRenderingFrameListener { _, _, _ -> tmpFrame?.invoke() }; onCreate(null); addOnDidBecomeIdleListener { state.loaded() } }
+            .minZoomPreference(2.0).maxZoomPreference(19.0)).apply { onCreate(null); addOnDidBecomeIdleListener { state.loaded() } }
     }
     DisposableEffect(view) {
         var gone = false
@@ -701,7 +699,7 @@ internal fun VectorMap(state: MapState, lines: List<MapLine>, pins: List<MapPin>
         val more = if (city) asset(ctx, "map_city.json") else null
         val style = asset(ctx, "map_style.json").let { if (more == null) it else cityStyle(it, more) }
         val colors = asset(ctx, "map_colors.json").let { if (more == null) it else cityColors(it, more) }
-        map?.setStyle(Style.Builder().fromJson(mapStyle(style, colors, dark))) { state.style = it }
+        map?.setStyle(Style.Builder().fromJson(tmpOrte(mapStyle(style, colors, dark), dark))) { tmpPics(ctx, it, dark); state.style = it }
     }
     // A style that is being replaced can not be changed any more.
     val style = state.style

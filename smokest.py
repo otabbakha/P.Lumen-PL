@@ -24,20 +24,20 @@ def still(cam,k,night,secs=24,on='1'): sh('setprop','debug.on',on); sh('setprop'
 def diff(a,b):
     from PIL import ImageChops
     h=ImageChops.difference(a,b).convert('L').histogram(); t=sum(h); return 'pixels off by more than 8: %.4f %%'%(100*sum(h[9:])/t)
-if PART in ('mess','mess2','paris','paris2','weit'):
-    for k in ("1110" if PART=="paris" else "111"): drive({'mess':STADT,'mess2':INNEN,'paris':PARIS,'paris2':PARIS,'weit':'53.5511_9.9990_60_16.4'}[PART],k,5,300)
-if PART.startswith("lang"): drive(INNEN if PART=="lang" else PARIS,"0" if PART=="langx" else "1",25,900)
-if PART=='bilder':
-    for nm,cam in (('innen',INNEN),('paris',PARIS),('stadt',STADT)):
-        for nn in (True,False): still(cam,'1',nn,30); big(f'{nm}_{"dunkel" if nn else "hell"}',full=True)
-    for nm,cam in (('raus','53.5511_9.9990_60_16.1'),('weitraus','53.5511_9.9990_60_15.2')): still(cam,'1',True,30); big(nm+'_dunkel',full=True)
-    for nn in (True,False): still(STADT,'p',nn,30); big(f'klein_{"dunkel" if nn else "hell"}',full=True)
-if PART=='schalter':
+
+def orte(n,cam,k,night,mode,houses='0',secs=26):
+    sh('setprop','debug.drive',mode); sh('setprop','debug.on',houses); sh('setprop','debug.cam',cam); sh('setprop','debug.kind',k); start('de',night); time.sleep(secs); big(f"{n}_{'dunkel' if night else 'hell'}",full=True)
+CAR='49.483258_8.465722'; NAH='49.4868_8.4668_121_16.5_'+CAR; FERN='49.4868_8.4668_121_14.5_'+CAR; GANZ='49.4872_8.4662_121_17.6_'+CAR; TIEF='49.483258_8.465722_121_16.8_'+CAR
+if PART=='flach':
+    for n in (True,False):
+        for k in 'ab': orte('nah_'+k,NAH,k,n,'flat'); orte('fern_'+k,FERN,k,n,'flat')
+if PART=='rest':
+    for n in (True,False):
+        orte('tief_a',TIEF,'a',n,'deep'); orte('tief_neue_haeuser_a',TIEF,'a',n,'deep','1',40); orte('ganznah_a',GANZ,'a',n,'flat'); orte('ganznah_b',GANZ,'b',n,'flat'); orte('nah_heute',NAH,'0',n,'flat')
+if PART=='fahrt':
     sh('setprop','debug.plumen.page','x')
-    for l,n,sc in (('en',True,'1.0'),('en',False,'1.0'),('de',True,'1.0'),('de',True,'1.5'),('de',False,'1.0'),('pt',True,'1.0')):
-        start(l,n,sc); time.sleep(3)
-        for _ in range(4): sh('input','swipe','540','1700','540','700','500'); time.sleep(1)
-        big(f"schalter_{l}_{'dunkel' if n else 'hell'}"+('_150' if sc=='1.5' else ''))
+    for l in ('en','de'):
+        for n in (True,False): start(l,n); tap(L[l][0],last=True); time.sleep(5); show('trips'); big(f"fahrt_{l}_{'dunkel' if n else 'hell'}")
 print('RES exits',adb("adb shell dumpsys activity exit-info app.plumen | grep -E 'reason=' | head -12"))
 print('RES crash',adb('adb logcat -d -b crash')[-800:])
 print('RES done')

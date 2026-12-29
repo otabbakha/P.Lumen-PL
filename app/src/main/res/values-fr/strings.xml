@@ -168,7 +168,7 @@
     <string name="not_now">Pas maintenant</string>
     <string name="fix_map">Corriger la carte</string>
     <string name="show_roads">Suivre les routes</string>
-    <string name="show_roads_sub">Dans le plan de la journée, les trajets suivent les routes. Le départ et l\'arrivée de chaque étape ainsi que votre adresse IP sont transmis à FOSSGIS (OpenStreetMap), une seule fois par étape.</string>
+    <string name="show_roads_sub">Dans le plan de la journée, les trajets suivent les routes, et la fin de votre dernier trajet est vérifiée. Le départ et l\'arrivée de chaque étape ainsi que votre adresse IP sont transmis à FOSSGIS (OpenStreetMap), une seule fois par étape.</string>
     <string name="map_mark">Position sur la carte</string>
     <string name="map_mark_sub">Votre voiture dans ses couleurs, ou une simple flèche.</string>
     <string name="map_mark_car">Voiture</string>
@@ -187,7 +187,7 @@
     <string name="paint_green">Vert</string>
     <string name="paint_orange">Orange</string>
     <string name="paint_yellow">Jaune</string>
-    <string name="roads_ask">Pour tracer les trajets le long des routes, le départ et l\'arrivée de chaque étape ainsi que votre adresse IP sont transmis à FOSSGIS, le service d\'itinéraires d\'OpenStreetMap, une seule fois par étape.</string>
+    <string name="roads_ask">Pour tracer les trajets le long des routes et vérifier la fin de votre dernier trajet, le départ et l\'arrivée de chaque étape ainsi que votre adresse IP sont transmis à FOSSGIS, le service d\'itinéraires d\'OpenStreetMap, une seule fois par étape.</string>
     <string name="roads_note">Les itinéraires sont calculés le long des routes, du départ à l\'arrivée. Votre trajet réel peut être différent. Vous pouvez désactiver cette option dans Réglages › Navigation et carte.</string>
     <string name="roads_off_note">Lignes droites entre le départ et l\'arrivée.</string>
     <string name="road_calculated">Itinéraire calculé</string>

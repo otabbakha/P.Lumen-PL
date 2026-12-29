@@ -50,44 +50,45 @@ object TripEnds {
     private const val LEFT_SEC = 20 * 60L
 
     /** [trips] in any order, with their ends put right; the order stays. */
-    fun resolve(trips: List<Trip>, parked: Parked?, charges: List<Charge> = emptyList(), stood: Set<Long> = emptySet()): List<Trip> {
-        val ends = sources(trips, parked, charges, stood)
+    fun resolve(trips: List<Trip>, parked: Parked?, charges: List<Charge> = emptyList(), stood: Set<Long> = emptySet(), arrived: Set<String> = emptySet()): List<Trip> {
+        val ends = sources(trips, parked, charges, stood, arrived)
         return trips.map { t -> ends[t]?.second ?: t }
     }
 
     /**
      * The newest trip, when its end is only what the car reported at its end. After a longer way that was often
      * a place passed before, and neither its time nor anything else tells. Not even a charge there: its place is
-     * the same reported position. Sure is one of the user's own [places], a later position ([Source.PARKED]) and the next start.
+     * the same reported position. Sure is one of the user's own [places], a later position ([Source.PARKED]), the next start,
+     * and a way there as long as the car drove ([arrived], see [EndCheck]).
      */
-    fun unsure(trips: List<Trip>, parked: Parked?, charges: List<Charge>, places: List<MyPlace>): Unsure? {
+    fun unsure(trips: List<Trip>, parked: Parked?, charges: List<Charge>, places: List<MyPlace>, arrived: Set<String> = emptySet()): Unsure? {
         // The neighbours are enough for the newest one.
         val last = trips.sortedByDescending { it.startTs }.take(4)
-        val t = last.firstOrNull()?.takeIf { it.distanceKm >= UNSURE_KM } ?: return null
+        val t = last.firstOrNull()?.takeIf { it.distanceKm >= UNSURE_KM && EndCheck.key(it) !in arrived } ?: return null
         val (source, shown) = sources(last, parked, charges).getValue(t)
         val at = point(shown.endLat, shown.endLon)
         return if (source != Source.REPORTED || at == null || MyPlaces.near(places, at.lat, at.lon) != null) null else Unsure(t.id, at.lat, at.lon, t.endOdo)
     }
 
     /** What each trip's end is taken from, with the trip as it is to be shown. [stood]: see [stood]. */
-    fun sources(trips: List<Trip>, parked: Parked?, charges: List<Charge> = emptyList(), stood: Set<Long> = emptySet()): Map<Trip, Pair<Source, Trip>> {
+    fun sources(trips: List<Trip>, parked: Parked?, charges: List<Charge> = emptyList(), stood: Set<Long> = emptySet(), arrived: Set<String> = emptySet()): Map<Trip, Pair<Source, Trip>> {
         val asc = trips.sortedBy { it.startTs }
         val placed = charges.filter { it.latitude != null && it.longitude != null }.sortedBy { it.startTs }
-        return asc.zip(starts(possible(asc.mapIndexed { i, t -> end(t, asc.getOrNull(i + 1), parked, placed) }, placed), charges, stood)).toMap()
+        return asc.zip(starts(possible(asc.mapIndexed { i, t -> end(t, asc.getOrNull(i + 1), parked, placed) }, placed), charges, stood, arrived)).toMap()
     }
 
     /**
      * A start the car did not name is where the trip before ended, when the mileage goes straight on. When the first
      * of it is missing, the car must have charged there until shortly before, or have [stood] there.
-     * Not after a long way with only the reported end, which may be a place passed before, see [unsure].
+     * Not after a long way with only the reported end, which may be a place passed before, see [unsure], unless the car [arrived] there.
      */
-    private fun starts(ends: List<Pair<Source, Trip>>, charges: List<Charge>, stood: Set<Long>): List<Pair<Source, Trip>> = ends.mapIndexed { i, (s, t) ->
+    private fun starts(ends: List<Pair<Source, Trip>>, charges: List<Charge>, stood: Set<Long>, arrived: Set<String>): List<Pair<Source, Trip>> = ends.mapIndexed { i, (s, t) ->
         val (source, before) = ends.getOrNull(i - 1) ?: return@mapIndexed s to t
         val at = point(before.endLat, before.endLon) ?: return@mapIndexed s to t
         val gap = gap(before, t) ?: return@mapIndexed s to t
         val on = t.startTs >= before.endTs - 60 && (kotlin.math.abs(gap) <= SAME_KM || gap in 0.0..LOST_KM && (t.startTs in stood || charges.any { leftFrom(it, before, t) }))
         val to = point(t.endLat, t.endLon)
-        if (t.source == TripFile.SOURCE || point(t.startLat, t.startLon) != null || !on || source == Source.REPORTED && before.distanceKm >= UNSURE_KM ||
+        if (t.source == TripFile.SOURCE || point(t.startLat, t.startLon) != null || !on || source == Source.REPORTED && before.distanceKm >= UNSURE_KM && EndCheck.key(before) !in arrived ||
             to != null && metres(at, to) / 1000 > t.distanceKm + gap.coerceAtLeast(0.0) + SLACK_KM) s to t
         else s to t.copy(startLat = at.lat, startLon = at.lon, startAlt = before.endAlt)
     }
@@ -117,8 +118,8 @@ object TripEnds {
      * The newest [n] trips without a named start, for a problem report: what is known about the way there.
      * Only kilometres and minutes, never a place.
      */
-    fun startCheck(trips: List<Trip>, parked: Parked?, charges: List<Charge>, stood: Set<Long> = emptySet(), n: Int = 5): List<String> {
-        val shown = sources(trips, parked, charges, stood).values.map { it.second }
+    fun startCheck(trips: List<Trip>, parked: Parked?, charges: List<Charge>, stood: Set<Long> = emptySet(), arrived: Set<String> = emptySet(), n: Int = 5): List<String> {
+        val shown = sources(trips, parked, charges, stood, arrived).values.map { it.second }
         return shown.zip(trips.sortedBy { it.startTs }).withIndex().filter { (_, p) -> p.second.source != TripFile.SOURCE && point(p.second.startLat, p.second.startLon) == null }.takeLast(n).reversed().map { (i, p) ->
             val before = shown.getOrNull(i - 1)
             val charge = charges.filter { c -> c.endTs?.let { it <= p.second.startTs + EARLY_SEC } == true && (before == null || c.endTs!! >= before.endTs) }.maxByOrNull { it.endTs!! }

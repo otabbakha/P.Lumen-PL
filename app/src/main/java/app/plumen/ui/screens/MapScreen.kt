@@ -1355,7 +1355,7 @@ private fun pin(ctx: Context, fill: Int, ringColor: Int, glyph: Int, path: Strin
 }
 
 /** A filled circle with a line icon ([path], 24-unit); [radius] in dp without its edge. */
-private fun spot(ctx: Context, radius: Float, fill: Int, edge: Int, glyph: Int, path: String): Bitmap = mapBitmap(ctx, 2 * radius + 5f, 2 * radius + 5f) { c ->
+internal fun spot(ctx: Context, radius: Float, fill: Int, edge: Int, glyph: Int, path: String): Bitmap = mapBitmap(ctx, 2 * radius + 5f, 2 * radius + 5f) { c ->
     val d = ctx.resources.displayMetrics.density
     val r = c.width / 2f
     val paint = Paint(Paint.ANTI_ALIAS_FLAG)
