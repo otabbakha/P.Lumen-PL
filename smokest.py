@@ -24,8 +24,8 @@ def still(cam,k,night,secs=24,on='1'): sh('setprop','debug.on',on); sh('setprop'
 def diff(a,b):
     from PIL import ImageChops
     h=ImageChops.difference(a,b).convert('L').histogram(); t=sum(h); return 'pixels off by more than 8: %.4f %%'%(100*sum(h[9:])/t)
-if PART in ('mess','mess2','half'):
-    for k in '111': drive(STADT if PART!='mess2' else INNEN,k,5,300)
+if PART in ('mess','mess2','paris'):
+    for k in '1110' if PART=='mess' else '111': drive({'mess':STADT,'mess2':INNEN,'paris':PARIS}[PART],k,5,300)
 if PART=='lang': drive(INNEN,'1',25,900)
 if PART=='bilder':
     for nm,cam in (('innen',INNEN),('paris',PARIS),('stadt',STADT)):
@@ -33,7 +33,7 @@ if PART=='bilder':
     for nn in (True,False): still(STADT,'p',nn,30); big(f'klein_{"dunkel" if nn else "hell"}',full=True)
 if PART=='schalter':
     sh('setprop','debug.plumen.page','x')
-    for l,n,sc in (('en',True,'1.0'),('en',False,'1.0'),('de',True,'1.0'),('de',True,'1.5'),('fr',False,'1.0'),('pt',True,'1.0')):
+    for l,n,sc in (('en',True,'1.0'),('en',False,'1.0'),('de',True,'1.0'),('de',True,'1.5'),('de',False,'1.0'),('pt',True,'1.0')):
         start(l,n,sc); time.sleep(3)
         for _ in range(4): sh('input','swipe','540','1700','540','700','500'); time.sleep(1)
         big(f"schalter_{l}_{'dunkel' if n else 'hell'}"+('_150' if sc=='1.5' else ''))

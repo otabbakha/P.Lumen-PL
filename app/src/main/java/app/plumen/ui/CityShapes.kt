@@ -8,9 +8,11 @@ import org.maplibre.geojson.MultiLineString
 import org.maplibre.geojson.MultiPolygon
 import org.maplibre.geojson.Point
 import org.maplibre.geojson.Polygon
+import kotlin.math.IEEErem
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.atan
+import kotlin.math.atan2
 import kotlin.math.ceil
 import kotlin.math.cos
 import kotlin.math.floor
@@ -93,7 +95,9 @@ internal class CityShapes(private val lat0: Double, private val lon0: Double) {
         houses.filter { h -> !h.hides && main.any { m -> h.height < m.height * 0.6 && h.touches(m) } }.forEach { it.hides = true }
     }
 
-    private fun House.touches(o: House) = east > o.west - 1 && west < o.east + 1 && north > o.south - 1 && south < o.north + 1 &&
+    private fun House.near(o: House) = east > o.west - 1 && west < o.east + 1 && north > o.south - 1 && south < o.north + 1
+
+    private fun House.touches(o: House) = near(o) &&
         (rings[0].any { o.has(it) || beside(o.rings[0] + o.rings[0][0], it) < 1 } || o.rings[0].any { has(it) || beside(rings[0] + rings[0][0], it) < 1 })
 
     /** A spot every few metres along a line. */
@@ -178,17 +182,36 @@ internal class CityShapes(private val lat0: Double, private val lon0: Double) {
     }.map { l -> l.map { spot(it.latitude(), it.longitude()) } }
 
     /**
+     * The [houses] to draw: around the [middle] all of them, so that the map can be turned, but farther than half the
+     * [reach] only those less than [wide] to the left and right of where the camera looks, [toward].
+     */
+    fun ahead(houses: List<House>, middle: Spot, reach: Double, toward: Double, wide: Double): List<House> = houses.filter { h ->
+        val away = h.away(middle)
+        away < reach / 2 || away < reach && abs(turn(middle, Spot((h.west + h.east) / 2, (h.south + h.north) / 2), toward)) < wide
+    }
+
+    /** How far to the left or right [at] is when [from] looks [toward]. */
+    fun turn(from: Spot, at: Spot, toward: Double): Double = (atan2(at.x - from.x, at.y - from.y) - toward).IEEErem(2 * PI)
+
+    /**
      * The walls of [houses]; those less than [soft] metres from [near] get round corners. Houses that look alike are
      * one shape: the map keeps the height and colour of each shape many times, and a town has thousands of houses.
-     * In one shape all outlines have to run the same way, and courtyards the other.
      */
     fun walls(houses: List<House>, near: Spot, soft: Double = SOFT): FeatureCollection = FeatureCollection.fromFeatures(
-        houses.groupBy { h -> Triple(h.height, h.base, h.hides) }.values.map { alike ->
+        houses.groupBy { h -> Triple(h.height, h.base, h.hides) }.values.flatMap(::apart).map { alike ->
             val h = alike[0]
+            // All outlines have to run the same way, and courtyards the other.
             val shapes = alike.map { polygon((if (it.away(near) < soft) it.rings.map(::rounded) else it.rings).mapIndexed { i, ring -> if ((area(ring) > 0) == (i == 0)) ring else ring.reversed() }) }
             Feature.fromGeometry(MultiPolygon.fromPolygons(shapes)).apply { addNumberProperty("h", h.height); addNumberProperty("b", h.base); addNumberProperty("tone", h.tone); addBooleanProperty("s", h.hides) }
         },
     )
+
+    /** [houses] in groups in which none is close to another: where two of one shape overlap, the map would cut a hole. */
+    private fun apart(houses: List<House>): List<List<House>> {
+        val groups = ArrayList<MutableList<House>>()
+        houses.forEach { h -> (groups.firstOrNull { g -> g.none { h.near(it) } } ?: ArrayList<House>().also { groups += it }) += h }
+        return groups
+    }
 
     /**
      * The windows of the houses less than [within] metres from [near], the nearest first and no more than [most]: a house

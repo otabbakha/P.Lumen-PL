@@ -56,6 +56,21 @@ class CityShapesTest {
         assertTrue((walls[0].geometry() as MultiPolygon).coordinates().all { p -> p[0].zipWithNext().sumOf { (a, b) -> (a.longitude() - 0) * b.latitude() - b.longitude() * a.latitude() } > 0 })
     }
 
+    @Test fun housesThatTouchAreNotOneShape() {
+        // Three in a row, the first and the last are apart; one lies half in the first.
+        val walls = city.walls(city.houses(listOf(house(30.0, 30.0), house(50.0, 30.0), house(70.0, 30.0), house(25.0, 25.0))), here).features()!!
+        assertEquals(listOf(2, 1, 1), walls.map { (it.geometry() as MultiPolygon).coordinates().size })
+    }
+
+    @Test fun farHousesAreDrawnOnlyWhereTheCameraLooks() {
+        val near = house(0.0, -100.0); val ahead = house(50.0, 700.0); val behind = house(0.0, -700.0); val aside = house(700.0, 0.0); val beyond = house(0.0, 1100.0)
+        fun drawn(toward: Double) = city.ahead(city.houses(listOf(near, ahead, behind, aside, beyond)), here, 1000.0, toward, 0.5).map { Math.round(it.west / 10) * 10 to Math.round(it.south / 10) * 10 }
+        assertEquals(listOf(0L to -100L, 50L to 700L), drawn(0.0))
+        assertEquals(listOf(0L to -100L, 0L to -700L), drawn(Math.PI))
+        assertEquals(listOf(0L to -100L, 0L to -700L), drawn(-Math.PI))
+        assertEquals(listOf(0L to -100L, 700L to 0L), drawn(Math.PI / 2))
+    }
+
     @Test fun towersAreDrawnLower() {
         assertEquals(12.0, city.houses(listOf(house(0.0, 0.0)))[0].height, 0.01)
         assertEquals(52.0, city.houses(listOf(house(0.0, 0.0, 100.0)))[0].height, 0.01)

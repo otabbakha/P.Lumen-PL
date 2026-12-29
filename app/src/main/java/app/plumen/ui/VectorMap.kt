@@ -303,14 +303,16 @@ private suspend fun MapState.town(style: Style, way: List<MapPoint>, light: Floa
         val middle = shapes.spot(target.latitude, target.longitude)
         fun away(at: CityShapes.Spot) = hypot(at.x - middle.x, at.y - middle.y)
         // No house beyond the farthest corner of the view, whichever way it turns.
-        val reach = STEP + 1.1 * m.projection.visibleRegion.let { v -> listOfNotNull(v.farLeft, v.farRight, v.nearLeft, v.nearRight) }.maxOf { away(shapes.spot(it.latitude, it.longitude)) }
+        val corners = m.projection.visibleRegion.let { v -> listOfNotNull(v.farLeft, v.farRight, v.nearLeft, v.nearRight) }.map { shapes.spot(it.latitude, it.longitude) }
+        val reach = STEP + 1.1 * corners.maxOf { away(it) }
         // The camera stands behind the middle of the map.
         val far = size.height / density * 1.5 * metresPerDp(target.latitude, camera.zoom)
         val toward = Math.toRadians(camera.bearing); val slant = Math.toRadians(camera.tilt)
+        val wide = SPARE + corners.take(2).maxOf { abs(shapes.turn(middle, it, toward)) }
         val eye = CityShapes.Spot(middle.x - sin(toward) * sin(slant) * far, middle.y - cos(toward) * sin(slant) * far)
         val from = System.nanoTime()
         val drawn = withContext(Dispatchers.Default) {
-            val all = shapes.houses(found).filter { it.away(middle) < reach }
+            val all = shapes.ahead(shapes.houses(found), middle, reach, toward, wide)
             ensureActive()
             val route = way.map { shapes.spot(it.lat, it.lon) }.zipWithNext().filter { (a, b) -> min(away(a), away(b)) < ROUTE }.flatMap { it.toList() }
             shapes.hide(all, route, eye, far * cos(slant))
@@ -390,6 +392,8 @@ private const val TRIES = 30
 private const val PACE = 30
 /** So many metres the map can be pushed before the houses are worked out again. */
 private const val STEP = 400.0
+/** Far houses are drawn a little beyond what is in view (about 20 degrees). */
+private const val SPARE = 0.35
 /** Houses let the route shine through so many metres around the middle of the map. */
 private const val ROUTE = 420.0
 /** From here on the tilted map shows houses, and windows. */
