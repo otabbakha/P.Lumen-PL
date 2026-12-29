@@ -1260,7 +1260,7 @@ private fun CarMap(
             if (!map.fitted) return@LaunchedEffect
         }
         fitFor = now
-        map.fit(route.plan.road.points.map { MapPoint(it.lat, it.lon) }, MapFree.of(map.size, map.density, topBar, covered), animate = !still)
+        map.fit(route.plan.road.points.map { MapPoint(it.lat, it.lon) }, MapFree.of(map.size, map.density, topBar, covered + (48 * map.density).toInt()), animate = !still)
     }
     // A long press anywhere drops a pin; the map moves so that it is in view.
     LaunchedEffect(dropped, map.ready) { if (map.ready) dropped?.let { map.show(it, animate = !still) } }
@@ -1355,7 +1355,7 @@ private fun pin(ctx: Context, fill: Int, ringColor: Int, glyph: Int, path: Strin
 }
 
 /** A filled circle with a line icon ([path], 24-unit); [radius] in dp without its edge. */
-internal fun spot(ctx: Context, radius: Float, fill: Int, edge: Int, glyph: Int, path: String): Bitmap = mapBitmap(ctx, 2 * radius + 5f, 2 * radius + 5f) { c ->
+private fun spot(ctx: Context, radius: Float, fill: Int, edge: Int, glyph: Int, path: String): Bitmap = mapBitmap(ctx, 2 * radius + 5f, 2 * radius + 5f) { c ->
     val d = ctx.resources.displayMetrics.density
     val r = c.width / 2f
     val paint = Paint(Paint.ANTI_ALIAS_FLAG)

@@ -88,7 +88,7 @@ internal fun TripLine(g: TripGroup, places: List<MyPlace>, history: List<Trip>, 
     val p = P.c
     val stations = remember(g) { DayPlan.stations(g) }
     val written = remember(g) { DayPlan.addresses(g) }
-    val names = rememberNames(stations, places, about = stations.lastIndex.takeIf { unsure }).mapIndexed { i, n -> n ?: written[i].takeIf { stations[i] == null } }.mapIndexed { i, n -> if (atShop(stations[i])) tmpShop.first else n }
+    val names = rememberNames(stations, places, about = stations.lastIndex.takeIf { unsure }).mapIndexed { i, n -> n ?: written[i].takeIf { stations[i] == null } }
     val chain = g.count > 1
     // On a very short trip the consumption says nothing.
     val cons = if (g.distanceKm < 2) null
@@ -106,7 +106,6 @@ internal fun TripLine(g: TripGroup, places: List<MyPlace>, history: List<Trip>, 
                     last -> stringResource(R.string.destination)
                     else -> "–"
                 },
-                sub = if (atShop(stations[i])) tmpShop.second else null,
                 number = (i + 1).takeIf { chain }, first = i == 0, last = last,
                 leg = if (chain && !last) legText(g.trips[i]) else null,
                 fastSec = g.fastSec.getOrNull(i - 1),
@@ -150,7 +149,7 @@ private fun legText(t: Trip): String =
 
 /** A place on the way: time, dot or number, name; below it the line on to the next one, as long as the name needs. */
 @Composable
-private fun Station(time: String, name: String, number: Int?, first: Boolean, last: Boolean, leg: String?, fastSec: Long?, line: Color, sub: String? = null) {
+private fun Station(time: String, name: String, number: Int?, first: Boolean, last: Boolean, leg: String?, fastSec: Long?, line: Color) {
     val p = P.c
     // In text units, so everything still lines up with a large system font.
     val (row, mark, clock) = with(LocalDensity.current) { Triple(20.sp.toDp(), 16.sp.toDp(), 13.sp.toDp() * (if (Fmt.time(0).length > 5) 5.1f else 3.1f)) }
@@ -170,7 +169,6 @@ private fun Station(time: String, name: String, number: Int?, first: Boolean, la
         Spacer(Modifier.width(9.dp))
         Column(Modifier.weight(1f)) {
             Text(name, color = if (first) p.muted else p.text, fontSize = 14.sp, lineHeight = 20.sp)
-            if (sub != null) Text(sub, color = p.muted, fontSize = 12.sp, lineHeight = 17.sp)
             if (fastSec != null) Row(Modifier.padding(top = 3.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(Ic.bolt, null, tint = p.green, modifier = Modifier.size(12.dp))
                 Spacer(Modifier.width(4.dp))
@@ -186,6 +184,3 @@ private fun Station(time: String, name: String, number: Int?, first: Boolean, la
         }
     }
 }
-
-private fun atShop(p: DayPlan.Point?) = p != null && MyPlaces.distanceM(p.lat, p.lon, 53.55127, 9.99681) < 60
-private val tmpShop by lazy { if (Runtime.getRuntime().exec(arrayOf("getprop", "debug.kind")).inputStream.bufferedReader().readText().trim() == "long") "Hamburg, EDEKA Struve Schlemmer-Markt" to "Großer Burstah 31" else "Hamburg, REWE" to "Ballindamm 40" }
