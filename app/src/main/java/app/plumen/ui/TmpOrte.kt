@@ -30,7 +30,7 @@ internal fun tmpOrte(style: String, dark: Boolean): String {
         buildJsonArray { add("match"); add(image); icons.forEach { i -> add("poi_" + i); add(color(d, i, dark)) }; add(d.getValue("a").jsonObject.getValue(if (dark) "dark" else "light").jsonPrimitive.content) }
     }
     val halo = if (dark) "#121418" else "#FBFBFA"
-    val more = d.getValue("layers").jsonArray.map { l -> Json.parseToJsonElement(l.toString().replace("\"@@\"", ink.toString()).replace("@halo", halo)) }
+    val more = d.getValue("layers").jsonArray.map { l -> Json.parseToJsonElement(l.toString().let { if (prop("debug.drive") == "deep") it.replace(Regex("\"text-field\":.*?,\"text-font\""), "\"text-field\":\"\",\"text-font\"") else it }.replace("\"@@\"", ink.toString()).replace("@halo", halo)) }
     val all = Json.parseToJsonElement(style).jsonObject
     return JsonObject(all + ("layers" to JsonArray(all.getValue("layers").jsonArray.flatMap { l -> (if (l.jsonObject.getValue("id").jsonPrimitive.content == "lines_dotted") more else emptyList()) + l }))).toString()
 }

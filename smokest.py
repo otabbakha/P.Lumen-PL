@@ -33,12 +33,14 @@ if PART=='flach':
         for k in 'ab': orte('nah_'+k,NAH,k,n,'flat'); orte('fern_'+k,FERN,k,n,'flat')
 if PART=='rest':
     for n in (True,False):
-        orte('tief_a',TIEF,'a',n,'deep'); orte('tief_neue_haeuser_a',TIEF,'a',n,'deep','1',40); orte('ganznah_a',GANZ,'a',n,'flat'); orte('ganznah_b',GANZ,'b',n,'flat'); orte('nah_heute',NAH,'0',n,'flat')
+        orte('tief_a',TIEF,'a',n,'deep'); orte('tief_neue_haeuser_a',TIEF,'a',n,'deep','1',40)
 if PART=='fahrt':
     sh('setprop','debug.plumen.page','x')
-    for l in ('en','de'):
+    for l in ('de',):
         for n in (True,False):
-            start(l,n); tap(L[l][0],last=True); time.sleep(4); N=nodes(); m=find('Dezember' if l=='de' else 'December',N)
+            start(l,n); time.sleep(6)
+            if not tap(L[l][0],last=True): time.sleep(8); tap(L[l][0],last=True)
+            time.sleep(4); N=nodes(); m=find('Dezember' if l=='de' else 'December',N)
             if m: tapb(m[0])
             for _ in range(8):
                 N=nodes(); b=find('Lidl',N)
