@@ -275,7 +275,8 @@ private suspend fun MapState.town(style: Style, way: List<MapPoint>, light: Floa
     var made: Pair<CameraPosition, Int>? = null
     // While the map is pushed far, too: new parts of it come into view on the way.
     snapshotFlow { Triple(rests, loads, ground) }.collectLatest {
-        delay(SETTLE)
+        // Zooming on its own needs no new houses until it ends: each new set takes memory while the former one is still there.
+        delay(if (moving) SETTLE_MOVING else SETTLE)
         val m = map ?: return@collectLatest
         val camera = m.cameraPosition
         val target = camera.target ?: return@collectLatest
@@ -317,7 +318,11 @@ private suspend fun MapState.town(style: Style, way: List<MapPoint>, light: Floa
         // Only trees have to keep away from these.
         val woods = green.isNotEmpty() && withContext(Dispatchers.Default) { shapes.grows(green, middle) }
         val water = if (woods) find("water") + find("waterway") else emptyList()
-        val roads = if (woods) find("transportation", ROADS) + find("transportation", LANES) else emptyList()
+        val roads = ArrayList<CityShapes.Reach>()
+        if (woods) for (some in ROADS) {
+            val part = find("transportation", some)
+            roads += withContext(Dispatchers.Default) { shapes.roads(part, middle) }
+        }
         val tq = System.nanoTime()
         val eye = CityShapes.Spot(middle.x - sin(toward) * sin(slant) * far, middle.y - cos(toward) * sin(slant) * far)
         val from = System.nanoTime()
@@ -374,8 +379,8 @@ private class Pace {
 
 private fun classes(vararg names: String) =
     Expression.match(Expression.get("class"), Expression.literal(false), *names.map { Expression.stop(it, true) }.toTypedArray())
-private val ROADS = classes("motorway", "trunk", "primary", "secondary", "tertiary", "minor", "busway", "rail")
-private val LANES = classes("service")
+/** In parts, as there are thousands of them. */
+private val ROADS = listOf(classes("motorway", "trunk", "primary", "secondary"), classes("tertiary", "busway", "rail"), classes("minor"), classes("service"))
 /** Where trees may stand, next to parks. */
 private val GREEN = classes("grass", "wood")
 
@@ -400,6 +405,7 @@ private fun metresPerDp(lat: Double, zoom: Double) = 40_075_016.7 * cos(Math.toR
 
 private val NOTHING = FeatureCollection.fromFeatures(emptyList<Feature>())
 private const val SETTLE = 120L
+private const val SETTLE_MOVING = 600L
 private const val FRAME = 100L
 private const val TRIES = 30
 /** After so many times the app log gets a line, even if the map stays open. */

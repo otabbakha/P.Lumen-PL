@@ -117,10 +117,8 @@ internal class CityShapes(private val lat0: Double, private val lon0: Double) {
      * The [most] nearest trees on [green] ground and their shadows, none in or close to [water], a house, one of the [roads] or
      * the [way]. The map does not know single trees: these are only for the looks. A place always has the same tree.
      */
-    fun trees(green: List<Feature>, water: List<Feature>, houses: List<House>, roads: List<Feature>, way: List<Spot>, near: Spot, most: Int = TREES): Pair<FeatureCollection, FeatureCollection> {
-        val lines = ((roads + water).flatMap { f -> lines(f.geometry()) } + listOf(way)).filter { it.size > 1 }.map { l ->
-            Reach(l, l.minOf { it.x } - CLEAR, l.maxOf { it.x } + CLEAR, l.minOf { it.y } - CLEAR, l.maxOf { it.y } + CLEAR)
-        }.filter { it.west < near.x + WOODS && it.east > near.x - WOODS && it.south < near.y + WOODS && it.north > near.y - WOODS }
+    fun trees(green: List<Feature>, water: List<Feature>, houses: List<House>, roads: List<Reach>, way: List<Spot>, near: Spot, most: Int = TREES): Pair<FeatureCollection, FeatureCollection> {
+        val lines = roads + roads(water, near) + reaches(listOf(way), near)
         val ponds = water.flatMap { f -> outlines(f.geometry()).map { (rings, own) -> House(rings, 0.0, 0.0, own) } }
             .filter { it.away(near) < WOODS + WET }
         val places = places(green, near).sortedBy { (_, at, _) -> hypot(at.x - near.x, at.y - near.y) }
@@ -146,7 +144,15 @@ internal class CityShapes(private val lat0: Double, private val lon0: Double) {
         }.distinctBy { it.second }
     }
 
-    private class Reach(val line: List<Spot>, val west: Double, val east: Double, val south: Double, val north: Double)
+    /** The roads or streams in [found] that trees close to [near] have to keep away from. */
+    fun roads(found: List<Feature>, near: Spot): List<Reach> = reaches(found.flatMap { lines(it.geometry()) }, near)
+
+    private fun reaches(lines: List<List<Spot>>, near: Spot) = lines.filter { it.size > 1 }.map { l ->
+        Reach(l, l.minOf { it.x } - CLEAR, l.maxOf { it.x } + CLEAR, l.minOf { it.y } - CLEAR, l.maxOf { it.y } + CLEAR)
+    }.filter { it.west < near.x + WOODS && it.east > near.x - WOODS && it.south < near.y + WOODS && it.north > near.y - WOODS }
+
+    /** A line and the part of the map in which it matters. */
+    class Reach(val line: List<Spot>, val west: Double, val east: Double, val south: Double, val north: Double)
 
     /** The trees stand in a grid that stays where it is when the map moves: so wide is its column here, in metres. */
     private val column = GRID / cos(Math.toRadians(Math.rint(lat0))) * cos(Math.toRadians(lat0))
