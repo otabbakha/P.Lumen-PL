@@ -190,6 +190,13 @@ internal class CityShapes(private val lat0: Double, private val lon0: Double) {
         away < around || away < reach && abs(turn(middle, Spot((h.west + h.east) / 2, (h.south + h.north) / 2), toward)) < wide
     }
 
+    /** What [ahead] looks through farther out, as one shape; null when it is half of the circle or more. */
+    fun sector(middle: Spot, reach: Double, toward: Double, wide: Double): Polygon? {
+        if (wide > PI / 2.2) return null
+        val long = reach / cos(wide)
+        return polygon(listOf(listOf(middle, Spot(middle.x + long * sin(toward - wide), middle.y + long * cos(toward - wide)), Spot(middle.x + long * sin(toward + wide), middle.y + long * cos(toward + wide))).reversed()))
+    }
+
     /** How far to the left or right [at] is when [from] looks [toward]. */
     fun turn(from: Spot, at: Spot, toward: Double): Double = (atan2(at.x - from.x, at.y - from.y) - toward).IEEErem(2 * PI)
 

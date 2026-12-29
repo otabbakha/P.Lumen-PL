@@ -78,6 +78,7 @@ import org.maplibre.android.style.sources.GeoJsonSource
 import org.maplibre.android.style.sources.VectorSource
 import org.maplibre.geojson.Feature
 import org.maplibre.geojson.FeatureCollection
+import org.maplibre.geojson.Point
 import java.io.File
 import java.util.Locale
 import kotlin.concurrent.thread
@@ -289,15 +290,6 @@ private suspend fun MapState.town(style: Style, way: List<MapPoint>, light: Floa
             return source.querySourceFeatures(arrayOf(layer), only).also { pace.query(from) }
         }
         val t0 = System.nanoTime(); val close = camera.zoom >= WINDOW_ZOOM
-        val found = find("building")
-        val green = if (camera.zoom >= TREE_ZOOM) find("landcover", GREEN) + find("park") else emptyList()
-        // Nothing has been loaded yet: the plain map stays.
-        if (found.isEmpty() && loads == 0) return@collectLatest
-        val now = camera to found.size + green.size
-        if (made == now) { swap(style); return@collectLatest }
-        // Only trees have to keep away from these.
-        val water = if (green.isEmpty()) emptyList() else find("water") + find("waterway")
-        val roads = if (green.isEmpty()) emptyList() else find("transportation", ROADS) + find("transportation", LANES)
         val tq = System.nanoTime()
         val shapes = CityShapes(target.latitude, target.longitude)
         val middle = shapes.spot(target.latitude, target.longitude)
@@ -311,6 +303,20 @@ private suspend fun MapState.town(style: Style, way: List<MapPoint>, light: Floa
         val far = size.height / density * 1.5 * metresPerDp(target.latitude, camera.zoom)
         val toward = Math.toRadians(camera.bearing); val slant = Math.toRadians(camera.tilt)
         val wide = SPARE + corners.take(2).maxOf { abs(shapes.turn(middle, it, toward)) }
+        // The map itself leaves out what is not drawn: a dense town has so many houses that handing over all of them takes too much memory.
+        val here = Expression.distance(Point.fromLngLat(target.longitude, target.latitude))
+        fun within(metres: Double) = Expression.lt(here, Expression.literal(metres))
+        val ahead = shapes.sector(middle, reach, toward, wide)?.let { Expression.all(within(reach), Expression.lt(Expression.distance(it), Expression.literal(1.0))) } ?: within(reach)
+        val found = find("building", Expression.any(within(around), ahead))
+        val woods = within(WOODS)
+        val green = if (camera.zoom >= TREE_ZOOM) find("landcover", Expression.all(GREEN, woods)) + find("park", woods) else emptyList()
+        // Nothing has been loaded yet: the plain map stays.
+        if (found.isEmpty() && loads == 0) return@collectLatest
+        val now = camera to found.size + green.size
+        if (made == now) { swap(style); return@collectLatest }
+        // Only trees have to keep away from these.
+        val water = if (green.isEmpty()) emptyList() else find("water", woods) + find("waterway", woods)
+        val roads = if (green.isEmpty()) emptyList() else find("transportation", Expression.all(ROADS, woods)) + find("transportation", Expression.all(LANES, woods))
         val eye = CityShapes.Spot(middle.x - sin(toward) * sin(slant) * far, middle.y - cos(toward) * sin(slant) * far)
         val from = System.nanoTime()
         val drawn = withContext(Dispatchers.Default) {
@@ -399,6 +405,8 @@ private const val AROUND = 420.0
 private const val SPARE_M = 80.0
 /** Far houses are drawn a little beyond what is in view (about 20 degrees). */
 private const val SPARE = 0.35
+/** Trees need to know what is so many metres around the middle of the map. */
+private const val WOODS = 350.0
 /** Houses let the route shine through so many metres around the middle of the map. */
 private const val ROUTE = 420.0
 /** From here on the tilted map shows houses, windows, and trees. */

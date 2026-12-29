@@ -4,7 +4,7 @@ permissions: { contents: read }
 jobs:
   smoke:
     runs-on: ubuntu-latest
-    strategy: { fail-fast: false, matrix: { part: ["paris", "weit", "langp", "langp0", "lang", "bilder"] } }
+    strategy: { fail-fast: false, matrix: { part: ["paris", "weit", "langp", "langp2", "lang", "bilder"] } }
     timeout-minutes: 65
     steps:
       - uses: actions/checkout@v4
