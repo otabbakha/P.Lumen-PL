@@ -481,10 +481,6 @@
     <string name="temp_too_few">trop peu pour une moyenne</string>
     <string name="by_temperature_few">Pas encore assez de trajets. Il faut au moins %1$d trajets et %2$s par plage de température.</string>
     <string name="by_temperature_hint">Moyenne en %1$s selon la température extérieure (°C), trajets de %2$s ou plus.</string>
-    <string name="by_temperature_gap">aucune donnée</string>
-    <string name="by_temperature_none_month">Pas encore de données pour ce mois.</string>
-    <string name="by_temperature_none_year">Pas encore de données pour cette année.</string>
-    <string name="by_temperature_none">Pas encore de données.</string>
     <string name="all_time">Tout</string>
     <string name="fuel_kind">Carburant</string>
     <string name="price_fixed">Fixe</string>
@@ -1046,6 +1042,9 @@
     <string name="log_programs_changed">Programmes de climatisation actifs : %1$s avant, %2$s maintenant</string>
     <string name="log_last_command">dernière commande de climatisation</string>
     <string name="log_backup_saved">Sauvegarde enregistrée · %1$s</string>
+    <string name="log_map_houses">Nouveaux bâtiments 3D · dessinés : %1$s fois, requête la plus longue %2$s ms, calcul le plus long %3$s ms</string>
+    <string name="map_houses">Nouveaux bâtiments 3D</string>
+    <string name="map_houses_sub">Des maisons avec des fenêtres, et des arbres. À essayer : la carte sera peut-être moins fluide.</string>
     <string name="log_action_failed">Une action de l\'application a échoué</string>
     <string name="log_backup_failed">Échec de la sauvegarde</string>
     <string name="log_crash">Plantage · %1$s</string>

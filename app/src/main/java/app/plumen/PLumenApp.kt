@@ -34,6 +34,7 @@ class PLumenApp : Application(), coil.ImageLoaderFactory {
         app.plumen.core.AppLog.init(this)
         app.plumen.core.CrashLog.install(this)
         val settings = Settings(this)
+        if (app.plumen.core.HouseGuard.brokeDown(this)) settings.update { it.copy(ownHouses = false) }
         store = SecureStore(this)
         val auth = StellantisAuth(settings, store)
         val api = StellantisApi(auth)

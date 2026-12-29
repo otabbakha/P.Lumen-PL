@@ -465,20 +465,6 @@ object Stats {
         }
     }
 
-    /** Neighbouring bands without any trip, as one: "> 10", "< 0", "0–20". Keyed by the first of them; empty when no band has data. */
-    fun tempGaps(bands: List<TempUse?>): Map<Int, String> {
-        if (bands.all { it == null }) return emptyMap()
-        val firsts = bands.indices.filter { bands[it] == null && (it == 0 || bands[it - 1] != null) }
-        return firsts.associateWith { from ->
-            val to = (from..bands.lastIndex).takeWhile { bands[it] == null }.last()
-            when {
-                from == 0 -> "< ${to * 10}"
-                to == bands.lastIndex -> "> ${(from - 1) * 10}"
-                else -> "${(from - 1) * 10}–${to * 10}"
-            }
-        }
-    }
-
     /** The value of a full bar: the highest average, as [shown], that rests on enough trips. */
     fun fullBar(bands: List<TempUse?>, shown: (Double) -> Double = { it }): Double =
         bands.filterNotNull().filter { !it.thin }.maxOfOrNull { shown(it.per100) }?.takeIf { it > 0 } ?: 1.0
