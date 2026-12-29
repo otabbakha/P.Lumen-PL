@@ -699,7 +699,7 @@ internal fun VectorMap(state: MapState, lines: List<MapLine>, pins: List<MapPin>
         val more = if (city) asset(ctx, "map_city.json") else null
         val style = asset(ctx, "map_style.json").let { if (more == null) it else cityStyle(it, more) }
         val colors = asset(ctx, "map_colors.json").let { if (more == null) it else cityColors(it, more) }
-        map?.setStyle(Style.Builder().fromJson(mapStyle(style, colors, dark))) { state.style = it }
+        map?.setStyle(Style.Builder().fromJson(tmpOrte(mapStyle(style, colors, dark), dark))) { tmpPics(ctx, it, dark); state.style = it }
     }
     // A style that is being replaced can not be changed any more.
     val style = state.style
