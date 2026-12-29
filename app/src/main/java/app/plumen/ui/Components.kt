@@ -706,7 +706,7 @@ fun LevelBar(fraction: Float, color: Color, modifier: Modifier = Modifier, marke
 }
 
 @Composable
-fun StatTile(label: String, value: String, sub: String? = null, modifier: Modifier = Modifier, subColor: Color = P.c.dim, valueColor: Color = P.c.text) {
+fun StatTile(label: String, value: String, sub: String? = null, modifier: Modifier = Modifier, subColor: Color = P.c.dim, valueColor: Color = P.c.text, room: Boolean = true) {
     val p = P.c
     Column(
         modifier
@@ -717,8 +717,8 @@ fun StatTile(label: String, value: String, sub: String? = null, modifier: Modifi
         Txt(label, size = 12, color = p.muted, maxLines = 1, modifier = Modifier.shrinkToFit())
         Spacer(Modifier.height(4.dp))
         Txt(value, size = 20, weight = FontWeight.Medium, maxLines = 1, color = valueColor, modifier = Modifier.shrinkToFit())
-        // The sub-line always takes its space, so all tiles share one height.
-        Txt(sub ?: " ", size = 12, color = subColor, maxLines = 1, modifier = Modifier.shrinkToFit())
+        // The sub-line always takes its space ([room]), so all tiles share one height.
+        if (sub != null || room) Txt(sub ?: " ", size = 12, color = subColor, maxLines = 1, modifier = Modifier.shrinkToFit())
     }
 }
 
@@ -738,7 +738,7 @@ fun StatRow(vararg stats: Stat, modifier: Modifier = Modifier) {
             }
         }
     } else Row(modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        stats.forEach { StatTile(it.label, it.value, modifier = Modifier.weight(1f).fillMaxHeight(), valueColor = it.color ?: p.text) }
+        stats.forEach { StatTile(it.label, it.value, modifier = Modifier.weight(1f).fillMaxHeight(), valueColor = it.color ?: p.text, room = false) }
     }
 }
 

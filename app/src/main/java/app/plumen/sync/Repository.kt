@@ -1135,6 +1135,7 @@ class Repository(
         }
         runCatching { estimateTrips(now) }
         runCatching { updateLevelUse() }
+        runCatching { keepStood(vid) }
         putKv("import_at:$vehicleId", now.toString())
         // Not read to the end: the next import starts at the same place, but not for ever.
         val tries = if (r.complete) 0 else (kv("import_tries:$vehicleId")?.toIntOrNull() ?: 0) + 1
@@ -1149,6 +1150,20 @@ class Repository(
         }
         return r
     }
+
+    /** Keeps which trips began where the one before ended, see [app.plumen.domain.TripEnds.stood]: the readings that tell it are gone after 14 days. */
+    private suspend fun keepStood(vid: String) {
+        val log = SocLog.decode(kv("${SocLog.KEY}:$vid"))
+        val from = log.minOfOrNull { it.ts } ?: return
+        val kept = stood(kv("stood:$vid"))
+        val all = kept + app.plumen.domain.TripEnds.stood(db.trips().since(vid, from), log)
+        if (all != kept) putKv("stood:$vid", all.sorted().joinToString(","))
+    }
+
+    private fun stood(saved: String?): Set<Long> = saved.orEmpty().split(",").mapNotNull { it.toLongOrNull() }.toSet()
+
+    /** The trips (by their start) that began where the one before ended. */
+    fun stoodTrips(vid: String): Flow<Set<Long>> = db.kv().observe("stood:$vid").map { stood(it) }
 
     /** Entries of the history that are no usable trip, once each: when they are new or changed. */
     private fun logSkipped(raw: List<JsonElement>, before: String?) {
@@ -1554,10 +1569,11 @@ class Repository(
 
     /** The last guard commands for the problem report: when, level, age of the report, answer (no place, no VIN). */
     private suspend fun logGuard(now: Long, s: VehicleStatus, what: String, r: CommandResult) {
-        val t = java.time.Instant.ofEpochSecond(now).atZone(Stats.zone).toLocalTime().toString().take(5)
-        val line = "$t $what · ${s.soc?.toInt() ?: "–"} % · report ${(now - (s.levelAt ?: now)) / 60} min old · ${if (r.ok) "ok" else r.detail ?: r.error ?: r.code}"
+        val line = "${guardTime(now)} $what · ${s.soc?.toInt() ?: "–"} % · report ${(now - (s.levelAt ?: now)) / 60} min old · ${if (r.ok) "ok" else r.detail ?: r.error ?: r.code}"
         addGuardLine(line)
     }
+
+    private fun guardTime(now: Long) = java.time.format.DateTimeFormatter.ofPattern("d MMM HH:mm", java.util.Locale.ENGLISH).format(java.time.Instant.ofEpochSecond(now).atZone(Stats.zone))
 
     private suspend fun guardLines() = kv("watch:log:$vehicleId").orEmpty().lines().filter { it.isNotBlank() }
 
@@ -1566,8 +1582,7 @@ class Repository(
     /** Why the car is not woken now; once, not at every check. */
     private suspend fun logOnce(now: Long, s: VehicleStatus, what: String) {
         if (guardLines().lastOrNull()?.contains(what) == true) return
-        val t = java.time.Instant.ofEpochSecond(now).atZone(Stats.zone).toLocalTime().toString().take(5)
-        addGuardLine("$t $what · ${s.soc?.toInt() ?: "–"} %")
+        addGuardLine("${guardTime(now)} $what · ${s.soc?.toInt() ?: "–"} %")
     }
 
     /** The user started charging by hand: if that is at the limit, it is on purpose and this charge goes on. */
