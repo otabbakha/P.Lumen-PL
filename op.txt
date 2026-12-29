@@ -1,0 +1,1 @@
+[out:json][timeout:40];(nwr["shop"="supermarket"](53.544,9.980,53.557,10.008);nwr["tourism"="museum"](53.544,9.980,53.557,10.008);nwr["amenity"="pharmacy"](53.544,9.980,53.557,10.008););out center tags;
