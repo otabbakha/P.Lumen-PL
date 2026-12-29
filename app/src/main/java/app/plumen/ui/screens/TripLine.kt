@@ -90,8 +90,6 @@ internal fun TripLine(g: TripGroup, places: List<MyPlace>, history: List<Trip>, 
     val written = remember(g) { DayPlan.addresses(g) }
     val names = rememberNames(stations, places, about = stations.lastIndex.takeIf { unsure }).mapIndexed { i, n -> n ?: written[i].takeIf { stations[i] == null } }
     val chain = g.count > 1
-    if (!chain && tmpLidl == null) tmpLidl = g.startTs
-    if (tmpLidl == g.startTs) return TripLineNamed(g, history, modifier, listOf("Mannheim, Paradeplatz", if (java.util.Locale.getDefault().language == "de") "Mannheim, bei Lidl" else "Mannheim, near Lidl"))
     // On a very short trip the consumption says nothing.
     val cons = if (g.distanceKm < 2) null
         else g.kwhPer100?.let { Fmt.approx(g.kwhEstimated, Fmt.useUnit(it)) } ?: g.lPer100?.let { Fmt.n(it, 1) + " " + Fmt.fuelUse }
@@ -184,66 +182,5 @@ private fun Station(time: String, name: String, number: Int?, first: Boolean, la
             if (leg != null) Text(leg, color = p.dim, fontSize = 12.sp, lineHeight = 17.sp, modifier = Modifier.padding(vertical = 3.dp))
             else if (!last) Spacer(Modifier.height(6.dp))
         }
-    }
-}
-
-private var tmpLidl: Long? = null
-
-@Composable
-private fun TripLineNamed(g: TripGroup, history: List<Trip>, modifier: Modifier, names: List<String?>) {
-    val unsure = false
-    val p = P.c
-    val stations = remember(g) { DayPlan.stations(g) }
-    val chain = g.count > 1
-    // On a very short trip the consumption says nothing.
-    val cons = if (g.distanceKm < 2) null
-        else g.kwhPer100?.let { Fmt.approx(g.kwhEstimated, Fmt.useUnit(it)) } ?: g.lPer100?.let { Fmt.n(it, 1) + " " + Fmt.fuelUse }
-    val vs = remember(g, history) { Stats.vsUsual(g, history) }?.takeIf { !it.usual }
-    val side = if (largeFont) TextAlign.Start else TextAlign.End
-    val way: @Composable () -> Unit = {
-        names.forEachIndexed { i, name ->
-            val last = i == names.lastIndex
-            Station(
-                time = if (i == 0) Fmt.time(g.startTs) else if (chain) Fmt.time(g.trips[i - 1].endTs) else "",
-                name = name ?: when {
-                    i > 0 && stations[i] == null -> stringResource(R.string.place_unknown)
-                    i == 0 -> stringResource(R.string.start)
-                    last -> stringResource(R.string.destination)
-                    else -> "–"
-                },
-                number = (i + 1).takeIf { chain }, first = i == 0, last = last,
-                leg = if (chain && !last) legText(g.trips[i]) else null,
-                fastSec = g.fastSec.getOrNull(i - 1),
-                line = if (chain && i == names.lastIndex - 1) p.active else p.muted.copy(alpha = 0.35f),
-            )
-        }
-    }
-    val totals: @Composable () -> Unit = {
-        Row {
-            Txt(Fmt.dist(g.distanceKm, 1), size = 19, weight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.alignByBaseline())
-            Txt(" " + Units.distance.short, size = 12, color = p.muted, maxLines = 1, modifier = Modifier.alignByBaseline())
-        }
-        if (cons != null) {
-            val color = if (vs?.less == true) p.green else p.red
-            Text(
-                buildAnnotatedString {
-                    append(cons)
-                    if (vs != null) withStyle(SpanStyle(color)) { append(" ·\u00a0" + Fmt.signedPct(if (g.kwhPer100 != null) Units.usePct(vs.pct) else vs.pct).replace(' ', '\u00a0')) }
-                },
-                color = p.muted, fontSize = 12.sp, lineHeight = 17.sp, textAlign = side,
-            )
-        }
-        if (chain) Txt(stopsText(g.count - 1), size = 12, color = p.muted, maxLines = 2, align = side)
-        if (g.category != TripCategory.PRIVATE) Txt(categoryLabel(g.category), size = 12, color = p.muted, maxLines = 1)
-    }
-    // With a large font the totals go above the way, so the places have the whole width.
-    if (largeFont) Column(modifier.fillMaxWidth().padding(vertical = 11.dp, horizontal = 2.dp)) {
-        totals()
-        Spacer(Modifier.height(8.dp))
-        way()
-    } else Row(modifier.fillMaxWidth().padding(vertical = 11.dp, horizontal = 2.dp)) {
-        Column(Modifier.weight(1f)) { way() }
-        Spacer(Modifier.width(10.dp))
-        Column(Modifier.widthIn(max = 136.dp), horizontalAlignment = Alignment.End) { totals() }
     }
 }
