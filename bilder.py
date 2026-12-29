@@ -12,33 +12,25 @@ def part(t,wait=4,last=False):
 def up(a=1500,b=1000): sh('input','swipe','540',str(a),'540',str(b),'600'); time.sleep(2)
 sh('settings','put','global','auto_time','0'); sh('setprop','persist.sys.timezone','Europe/Berlin'); sh('date','122910002026.00')
 start('en',True); res('home')
-# statistics
 tap('Statistics',last=True); time.sleep(4)
 for i in range(16):
-    n=nodes(); h=find('What changes your range',n)
-    if h and h[0][1]<700: break
-    up(1500,1100)
-res('tips'); big('range-tips')
-# news
+    n=nodes(); h=[q for t,q in n if t.upper()=='WHAT CHANGES YOUR RANGE' and q[3]<1900]
+    if h: break
+    up(1500,1000)
+up(1700,900); res('tips'); part('All',3); up(1700,900); res('tips all'); big('range-tips')
+part('Cold',4); res('cold'); big('range-tips-cold'); sh('input','keyevent','4'); time.sleep(2)
 tap('Settings',last=True); time.sleep(3)
-for i in range(8):
-    n=nodes(); h=[b for t,b in n if t=="What's new" and b[3]<2100]
+for i in range(6):
+    h=[b for t,b in nodes() if t=='Help and about' and b[3]<2050]
+    if h: break
+    up(1700,1000)
+tapb(h[0]); time.sleep(2); res('help')
+for i in range(6):
+    h=[b for t,b in nodes() if t=="What's new" and b[3]<2050]
     if h: break
     up(1700,1000)
 if h: tapb(h[0]); time.sleep(3)
-else: res('settings')
-res('news'); big('whats-new'); up(); big('whats-new-2'); sh('input','keyevent','4'); time.sleep(2)
-# route
-start('en',True); tap('Map',last=True); time.sleep(8)
-part('Where to?'); part('City, address or place',2); sh('input','text','Hambur'); time.sleep(1); sh('input','text','g'); time.sleep(6); sh('input','keyevent','4'); time.sleep(1)
-h=[b for x,b in nodes() if x=='Hamburg' and b[1]>600 and b[0]>100]
-if h: tapb(h[0])
-else: res('search')
-part('Adjust',2); part('EnBW',1); sh('input','keyevent','4'); time.sleep(2)
-for _ in range(3): up(1700,800)
-res('ready'); part('Plan route',4,last=True); part('Not now',60); res('plan'); big('route'); up(1500,1100); big('route-2'); up(1500,1100); res('plan 2'); big('route-3')
-h=[(x,b) for x,b in nodes() if 'kW' in x and '→' in x]
-if h: print('RES stop',h[0][0]); tapb(h[0][1]); time.sleep(15); res('stop'); big('other-stop'); up(1600,1200); big('other-stop-2'); up(1600,1200); big('other-stop-3'); res('stop 3')
+res('news'); big('whats-new'); sh('input','keyevent','4'); time.sleep(2)
 # the houses to try
 sh('am','force-stop','app.plumen')
 P='/data/data/app.plumen/shared_prefs/settings.xml'; x=sh('cat',P); x=re.sub(r'\s*<boolean name="(map_3d|map_houses)"[^>]*/>','',x).replace('</map>','<boolean name="map_3d" value="true" /><boolean name="map_houses" value="true" /></map>')
