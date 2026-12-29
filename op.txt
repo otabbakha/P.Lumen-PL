@@ -1,1 +1,1 @@
-[out:json][timeout:40];(nwr["shop"="supermarket"](53.544,9.980,53.557,10.008);nwr["tourism"="museum"](53.544,9.980,53.557,10.008);nwr["amenity"="pharmacy"](53.544,9.980,53.557,10.008););out center tags;
+[out:json][timeout:40];(nwr["amenity"~"^(restaurant|cafe|fast_food)$"]["addr:housenumber"]["name"][!"opening_hours"][!"phone"][!"contact:phone"][!"website"][!"contact:website"](53.546,9.985,53.557,10.005););out center tags;
