@@ -17,4 +17,8 @@ if v=='gc': r(S,S+'        withContext(Dispatchers.Default) { Runtime.getRuntime
 if v=='shade':
     for k in d['before']: d['before'][k]=[l for l in d['before'][k] if l['id'] not in ('city_shade_low','city_shade_high')]
 if v=='nowalls': r('style.set("city_walls", drawn.walls);','')
+if v in ('half','halfno'): r('it.away(middle) < reach }','it.away(middle) < reach / 2 }')
+if v=='halfno': r('val green = if (close)','val green = if (false)')
+if v=='nofill':
+    for k in d['before']: d['before'][k]=[l for l in d['before'][k] if not l['id'].startswith(('city_shade_','city_case','city_road','city_middle'))]
 json.dump(d,open(J,'w')); open(K,'w').write(s); open(T,'w').write(t)
