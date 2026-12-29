@@ -1046,6 +1046,9 @@
     <string name="log_programs_changed">Programmes de climatisation actifs : %1$s avant, %2$s maintenant</string>
     <string name="log_last_command">dernière commande de climatisation</string>
     <string name="log_backup_saved">Sauvegarde enregistrée · %1$s</string>
+    <string name="log_map_houses">Nouveaux bâtiments 3D · dessinés : %1$s fois, requête la plus longue %2$s ms, calcul le plus long %3$s ms</string>
+    <string name="map_houses">Nouveaux bâtiments 3D</string>
+    <string name="map_houses_sub">Des maisons avec des fenêtres, et des arbres. À essayer : la carte sera peut-être moins fluide.</string>
     <string name="log_action_failed">Une action de l\'application a échoué</string>
     <string name="log_backup_failed">Échec de la sauvegarde</string>
     <string name="log_crash">Plantage · %1$s</string>
