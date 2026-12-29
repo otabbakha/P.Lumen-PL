@@ -116,7 +116,7 @@ Mark the charge flap once in the setup assistant with 4 to 8 points. P.Lumen the
 - See distance, time including charging, battery on arrival, and every stop with its power, charging time and approximate cost. Stops you have charged at leave the list by themselves
 - Symbols at fast chargers show what OpenStreetMap knows within 200 m: toilets, food, a café, a shop, seating or a playground
 - Pick another station if you like, then hand the route over to your navigation app
-- Charger availability and prices are not live, and P.Lumen does not navigate by itself. Routes come from OSRM, chargers from OpenStreetMap and, in Germany and the Netherlands, also from official open data, no Google.
+- Charger availability and prices are not live, and P.Lumen does not navigate by itself. Routes come from OSRM, chargers from OpenStreetMap and, in Germany, the Netherlands and France, also from official open data, no Google.
 
 <p align="center">
   <img src="images/map.png" width="260" alt="Map with nearby chargers">
@@ -135,7 +135,7 @@ Mark the charge flap once in the setup assistant with 4 to 8 points. P.Lumen the
 
 - Battery level, range and last trip on the car's screen. While you drive, it shows the current trip, and while the car charges, the power and the time it needs
 - The route you planned on your phone with its charging stops, one tap opens a stop in your navigation app
-- Charging stations from OpenStreetMap (in Germany and the Netherlands also from official open data) around the place where your car was parked last, nearest first
+- Charging stations from OpenStreetMap (in Germany, the Netherlands and France also from official open data) around the place where your car was parked last, nearest first
 - Set it up under *Settings → Android Auto*
 
 **Made for everyday use**
