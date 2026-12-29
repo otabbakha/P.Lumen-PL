@@ -28,7 +28,7 @@ def diff(a,b):
 def orte(n,cam,k,night,mode,houses='0',secs=26):
     sh('setprop','debug.drive',mode); sh('setprop','debug.on',houses); sh('setprop','debug.cam',cam); sh('setprop','debug.kind',k); start('de',night); time.sleep(secs); big(f"{n}_{'dunkel' if night else 'hell'}",full=True)
 CAR='49.483258_8.465722'; NAH='49.4868_8.4668_121_16.5_'+CAR; FERN='49.4868_8.4668_121_14.5_'+CAR; GANZ='49.4872_8.4662_121_17.6_'+CAR; TIEF='49.483258_8.465722_121_16.8_'+CAR
-CAR='53.55165_9.99572'; NAH='53.5515_9.9958_30_16.5_'+CAR; GANZ='53.5512_9.9963_30_17.5_'+CAR; TIEF='53.55165_9.99572_60_16.8_'+CAR
+CAR='53.552019_9.996597'; NAH='53.5515_9.9962_41_16.5_'+CAR; GANZ='53.55155_9.9968_41_17.5_'+CAR; TIEF='53.552019_9.996597_41_16.8_'+CAR
 def blatt(n,at,k,night,scale='1.0'):
     la,lo=at; sh('setprop','debug.drive','flat'); sh('setprop','debug.on','0'); sh('setprop','debug.cam',f'{la-0.0014:.5f}_{lo}_30_16.7_'+CAR); sh('setprop','debug.kind',k); start('de',night,scale); time.sleep(22); big(f"{n}_{'dunkel' if night else 'hell'}{'_150' if scale!='1.0' else ''}",full=True)
 RE=(53.55127,9.99681); AL=(53.5541,9.99202); TH=(53.55063,9.99983)
