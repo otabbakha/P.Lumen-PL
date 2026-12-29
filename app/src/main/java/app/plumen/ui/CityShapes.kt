@@ -194,17 +194,38 @@ internal class CityShapes(private val lat0: Double, private val lon0: Double) {
     fun turn(from: Spot, at: Spot, toward: Double): Double = (atan2(at.x - from.x, at.y - from.y) - toward).IEEErem(2 * PI)
 
     /**
-     * The walls of [houses]; those less than [soft] metres from [near] get round corners. Houses that look alike are
+     * The walls of [houses]; those less than [soft] metres from [near] get round corners, far
+     * ones lose what is too small to be seen. Houses that look alike are
      * one shape: the map keeps the height and colour of each shape many times, and a town has thousands of houses.
      */
     fun walls(houses: List<House>, near: Spot, soft: Double = SOFT): FeatureCollection = FeatureCollection.fromFeatures(
         houses.groupBy { h -> Triple(h.height, h.base, h.hides) }.values.flatMap(::apart).map { alike ->
             val h = alike[0]
             // All outlines have to run the same way, and courtyards the other.
-            val shapes = alike.map { polygon((if (it.away(near) < soft) it.rings.map(::rounded) else it.rings).mapIndexed { i, ring -> if ((area(ring) > 0) == (i == 0)) ring else ring.reversed() }) }
+            val shapes = alike.map { polygon(it.outlines(it.away(near), soft).mapIndexed { i, ring -> if ((area(ring) > 0) == (i == 0)) ring else ring.reversed() }) }
             Feature.fromGeometry(MultiPolygon.fromPolygons(shapes)).apply { addNumberProperty("h", h.height); addNumberProperty("b", h.base); addNumberProperty("tone", h.tone); addBooleanProperty("s", h.hides) }
         },
     )
+
+    private fun House.outlines(away: Double, soft: Double): List<List<Spot>> = when {
+        away < soft -> rings.map(::rounded)
+        away < FAR_OFF -> rings
+        else -> rings.mapIndexedNotNull { i, ring -> coarse(ring, away * FINE) ?: ring.takeIf { i == 0 } }
+    }
+
+    /** [ring] without the corners that are less than [off] metres out of line; null when nothing is left of it. */
+    private fun coarse(ring: List<Spot>, off: Double): List<Spot>? {
+        val far = ring.indices.maxByOrNull { hypot(ring[it].x - ring[0].x, ring[it].y - ring[0].y) } ?: return null
+        val round = ring + ring[0]
+        val keep = BooleanArray(round.size)
+        fun line(from: Int, to: Int) {
+            keep[from] = true; keep[to] = true
+            val most = (from + 1 until to).maxByOrNull { beside(listOf(round[from], round[to]), round[it]) } ?: return
+            if (beside(listOf(round[from], round[to]), round[most]) > off) { line(from, most); line(most, to) }
+        }
+        line(0, far); line(far, ring.size)
+        return ring.filterIndexed { i, _ -> keep[i] }.takeIf { it.size >= 3 }
+    }
 
     /** [houses] in groups in which none is close to another: where two of one shape overlap, the map would cut a hole. */
     private fun apart(houses: List<House>): List<List<House>> {
@@ -398,6 +419,9 @@ internal class CityShapes(private val lat0: Double, private val lon0: Double) {
         /** So far round corners and windows can be told apart. */
         const val SOFT = 150.0
         const val WINDOWS = 300.0
+        /** From here on outlines are drawn coarser: by so much for each metre of distance. */
+        private const val FAR_OFF = 350.0
+        private const val FINE = 0.0015
         const val MOST = 1800
     }
 }

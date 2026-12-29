@@ -62,6 +62,19 @@ class CityShapesTest {
         assertEquals(listOf(2, 2), walls.map { (it.geometry() as MultiPolygon).coordinates().size })
     }
 
+    @Test fun farHousesLoseWhatIsTooSmallToBeSeen() {
+        // A front with a step of half a metre, and a shaft of half a metre inside.
+        fun stepped(north: Double): Feature {
+            val one = city.spot(lat + 0.001, lon + 0.001)
+            fun ring(vararg p: Pair<Double, Double>) = (p.toList() + p[0]).map { (x, y) -> Point.fromLngLat(lon + x / one.x * 0.001, lat + (north + y) / one.y * 0.001) }
+            val hole = ring(5.0 to 5.0, 5.0 to 5.5, 5.5 to 5.5, 5.5 to 5.0)
+            return Feature.fromGeometry(Polygon.fromLngLats(listOf(ring(0.0 to 0.0, 10.0 to 0.0, 10.0 to 0.5, 20.0 to 0.5, 20.0 to 12.0, 0.0 to 12.0), hole))).apply { addNumberProperty("render_height", 12.0) }
+        }
+        fun drawn(north: Double) = (city.walls(city.houses(listOf(stepped(north))), here).features()!!.single().geometry() as MultiPolygon).coordinates().single().map { it.size }
+        assertEquals(listOf(7, 5), drawn(200.0))
+        assertEquals(listOf(5), drawn(1000.0))
+    }
+
     @Test fun aCourtyardStaysOpenInOneShape() {
         fun ring(f: Feature) = (f.geometry() as Polygon).coordinates()[0]
         // Both outlines run the same way here, as they do not in the map's own data.
