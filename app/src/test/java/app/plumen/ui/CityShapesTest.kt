@@ -101,16 +101,6 @@ class CityShapesTest {
         assertEquals(listOf(0L to -100L, 700L to 0L), drawn(Math.PI / 2))
     }
 
-    @Test fun theMapIsAskedForAllThatIsDrawnFartherOut() {
-        val far = (0 until 72).map { val turn = Math.toRadians(it * 5.0); CityShapes.Spot(990 * Math.sin(turn), 990 * Math.cos(turn)) }
-        listOf(0.0, 1.0, 3.0, -2.5).forEach { toward ->
-            val ring = city.sector(here, 1000.0, toward, 0.62)!!.coordinates()[0].map { city.spot(it.latitude(), it.longitude()) }
-            fun has(p: CityShapes.Spot) = ring.zipWithNext().all { (a, b) -> (b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x) > 0 }
-            assertEquals(far.filter { Math.abs(city.turn(here, it, toward)) < 0.62 }, far.filter(::has))
-        }
-        assertEquals(null, city.sector(here, 1000.0, 0.0, 1.5))
-    }
-
     @Test fun towersAreDrawnLower() {
         assertEquals(12.0, city.houses(listOf(house(0.0, 0.0)))[0].height, 0.01)
         assertEquals(52.0, city.houses(listOf(house(0.0, 0.0, 100.0)))[0].height, 0.01)

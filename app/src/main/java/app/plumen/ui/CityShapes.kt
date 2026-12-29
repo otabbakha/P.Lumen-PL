@@ -123,7 +123,19 @@ internal class CityShapes(private val lat0: Double, private val lon0: Double) {
         }.filter { it.west < near.x + WOODS && it.east > near.x - WOODS && it.south < near.y + WOODS && it.north > near.y - WOODS }
         val ponds = water.flatMap { f -> outlines(f.geometry()).map { (rings, own) -> House(rings, 0.0, 0.0, own) } }
             .filter { it.away(near) < WOODS + WET }
-        val places = green.flatMap { outlines(it.geometry()) }.flatMap { (rings, _) ->
+        val places = places(green, near).sortedBy { (_, at, _) -> hypot(at.x - near.x, at.y - near.y) }
+        val chosen = places.asSequence().filter { (_, at, _) ->
+            ponds.none { w -> w.away(at) < WET && (w.has(at) || w.rings.any { beside(it + it[0], at) < WET }) } && houses.none { h -> h.away(at) < 4 && (h.has(at) || beside(h.rings[0] + h.rings[0][0], at) < 4) } &&
+                lines.none { at.x in it.west..it.east && at.y in it.south..it.north && beside(it.line, at) < CLEAR }
+        }.take(most).toList()
+        return FeatureCollection.fromFeatures(chosen.flatMap { (n, at, _) -> tree(n, at) }) to FeatureCollection.fromFeatures(chosen.map { (n, at, _) -> shadow(n, at) })
+    }
+
+    /** Whether a tree may stand anywhere on [green] ground close to [near]. */
+    fun grows(green: List<Feature>, near: Spot) = places(green, near).isNotEmpty()
+
+    private fun places(green: List<Feature>, near: Spot): List<Triple<Int, Spot, List<List<Spot>>>> {
+        return green.flatMap { outlines(it.geometry()) }.flatMap { (rings, _) ->
             val o = rings[0]
             fun steps(from: Double, to: Double, middle: Double, start: Double, wide: Double) =
                 floor((max(from, middle - WOODS) + start) / wide).toInt()..ceil((min(to, middle + WOODS) + start) / wide).toInt()
@@ -131,12 +143,7 @@ internal class CityShapes(private val lat0: Double, private val lon0: Double) {
                 .filter { (i, j) -> chance(i, j) % 5 <= 2 }
                 .map { (i, j) -> val n = chance(i, j); Triple(n, Spot((i + n % 89 / 89.0 * 0.8) * column - lon0 * perLon, (j + n % 97 / 97.0 * 0.8) * GRID - lat0 * METRES), rings) }
                 .filter { (_, at, r) -> hypot(at.x - near.x, at.y - near.y) < WOODS && inside(r[0], at) && r.drop(1).none { inside(it, at) } }
-        }.distinctBy { it.second }.sortedBy { (_, at, _) -> hypot(at.x - near.x, at.y - near.y) }
-        val chosen = places.asSequence().filter { (_, at, _) ->
-            ponds.none { w -> w.away(at) < WET && (w.has(at) || w.rings.any { beside(it + it[0], at) < WET }) } && houses.none { h -> h.away(at) < 4 && (h.has(at) || beside(h.rings[0] + h.rings[0][0], at) < 4) } &&
-                lines.none { at.x in it.west..it.east && at.y in it.south..it.north && beside(it.line, at) < CLEAR }
-        }.take(most).toList()
-        return FeatureCollection.fromFeatures(chosen.flatMap { (n, at, _) -> tree(n, at) }) to FeatureCollection.fromFeatures(chosen.map { (n, at, _) -> shadow(n, at) })
+        }.distinctBy { it.second }
     }
 
     private class Reach(val line: List<Spot>, val west: Double, val east: Double, val south: Double, val north: Double)
@@ -188,13 +195,6 @@ internal class CityShapes(private val lat0: Double, private val lon0: Double) {
     fun ahead(houses: List<House>, middle: Spot, around: Double, reach: Double, toward: Double, wide: Double): List<House> = houses.filter { h ->
         val away = h.away(middle)
         away < around || away < reach && abs(turn(middle, Spot((h.west + h.east) / 2, (h.south + h.north) / 2), toward)) < wide
-    }
-
-    /** What [ahead] looks through farther out, as one shape; null when it is half of the circle or more. */
-    fun sector(middle: Spot, reach: Double, toward: Double, wide: Double): Polygon? {
-        if (wide > PI / 2.2) return null
-        val long = reach / cos(wide)
-        return polygon(listOf(listOf(middle, Spot(middle.x + long * sin(toward - wide), middle.y + long * cos(toward - wide)), Spot(middle.x + long * sin(toward + wide), middle.y + long * cos(toward + wide))).reversed()))
     }
 
     /** How far to the left or right [at] is when [from] looks [toward]. */
