@@ -396,7 +396,7 @@ private fun PastDayDialog(day: LocalDate, today: LocalDate, onDismiss: () -> Uni
 
 /** A short question before something is lost. */
 @Composable
-private fun AskCard(question: String, stay: String, go: String, onStay: () -> Unit, onGo: () -> Unit) = Dialog(onStay) {
+internal fun AskCard(question: String, stay: String, go: String, onStay: () -> Unit, onGo: () -> Unit) = Dialog(onStay) {
     val p = P.c
     val shape = RoundedCornerShape(24.dp)
     Column(Modifier.fillMaxWidth().clip(shape).background(p.card).border(1.dp, p.border, shape).verticalScroll(rememberScrollState()).padding(18.dp)) {
@@ -404,7 +404,7 @@ private fun AskCard(question: String, stay: String, go: String, onStay: () -> Un
         Spacer(Modifier.height(16.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             PButton(stay, Modifier.weight(1f), onClick = onStay)
-            PButton(go, Modifier.weight(1f), accent = p.red, onClick = onGo)
+            PButton(go, Modifier.weight(1f), accent = if (app.plumen.tmpPage == "weg3") null else p.red, onClick = onGo)
         }
     }
 }

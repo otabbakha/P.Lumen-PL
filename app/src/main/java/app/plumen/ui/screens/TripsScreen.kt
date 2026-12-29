@@ -102,7 +102,8 @@ fun TripsScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.fl
     val comparable by vm.comparableTrips.collectAsStateWithLifecycle()
     val settings by vm.settings.collectAsStateWithLifecycle()
     val charges by vm.charges.collectAsStateWithLifecycle()
-    val places by vm.places.collectAsStateWithLifecycle()
+    val places = listOfNotNull(app.plumen.domain.MyPlace("home", app.plumen.domain.PlaceKind.HOME, address = app.plumen.tmpL("1 Sample Street", "Musterstraße 1"), lat = app.plumen.domain.DemoData.HOME_LAT, lon = app.plumen.domain.DemoData.HOME_LON),
+        app.plumen.domain.MyPlace("work", app.plumen.domain.PlaceKind.WORK, address = app.plumen.tmpL("5 Example Way", "Beispielweg 5"), lat = app.plumen.domain.DemoData.WORK_LAT, lon = app.plumen.domain.DemoData.WORK_LON).takeIf { app.plumen.tmpPage != "weg2" })
     var filter by rememberSaveable { mutableStateOf<TripCategory?>(null) }
     val openMonths = remember { mutableStateMapOf<YearMonth, Boolean>() }
     /** The Monday of the week picked in a month; none = its newest week. */
@@ -127,6 +128,7 @@ fun TripsScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.fl
 
     val today = LocalDate.now(Stats.zone)
     val groups = remember(trips, charges, filter, settings.mergePauseMinutes) { Stats.merge(trips.filter { filter == null || it.category == filter }, settings.mergePauseMinutes, charges) }
+    LaunchedEffect(groups.isEmpty()) { if (app.plumen.tmpPage == "weg4") groups.firstOrNull { it.category == TripCategory.TAX && it.distanceKm > 20 }?.let { open = OpenDay(TripMonths.day(it), it.first.id) } }
     val months = remember(groups) { TripMonths.byMonth(groups) }
     val unsureEnd by vm.unsureEnd.collectAsStateWithLifecycle()
     val context = remember(charges, settings, comparable, today, unsureEnd?.id) { TripsContext(charges, settings, comparable, today, unsureEnd?.id) }

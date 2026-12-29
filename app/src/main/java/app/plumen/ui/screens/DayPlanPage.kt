@@ -309,6 +309,7 @@ private fun TripDetails(g: TripGroup, vm: MainViewModel, context: TripsContext, 
             Figure(if (st.hasCost) Fmt.approx(g.kwhEstimated, Fmt.money(st.cost)) else "–", stringResource(R.string.cost), 17, Modifier.weight(1f))
         }
         Segmented(TripCategory.entries.map { it to categoryLabel(it) }, cat) { c -> cat = c; vm.setCategory(g.ids, c) }
+        if (cat == TripCategory.TAX) Txt(app.plumen.tmpL("Set automatically", "Automatisch gesetzt"), size = 12, color = p.muted, modifier = Modifier.padding(top = 6.dp, start = 4.dp))
         Spacer(Modifier.height(12.dp))
         Divider()
         Spacer(Modifier.height(4.dp))

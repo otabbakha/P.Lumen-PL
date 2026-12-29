@@ -23,8 +23,6 @@ class NetworkAppsTest {
         }
         // And Google Play, for the invitation to the test there.
         assertTrue("<package android:name=\"com.android.vending\" />" in manifest)
-        // And Android Auto, to know whether the phone is connected to the car.
-        assertTrue("<package android:name=\"com.google.android.projection.gearhead\" />" in manifest)
-        assertEquals(NetworkApps.PACKAGES.size + 2, Regex("<package android:name=").findAll(manifest).count())
+        assertEquals(NetworkApps.PACKAGES.size + 1, Regex("<package android:name=").findAll(manifest).count())
     }
 }

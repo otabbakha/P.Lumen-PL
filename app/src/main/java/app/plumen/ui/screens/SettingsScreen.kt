@@ -1155,17 +1155,11 @@ private fun NavigationPage(vm: MainViewModel) {
     }
     Part(stringResource(R.string.set_places)) { PlacesList(vm) }
     var mark by remember { mutableStateOf(false) }
-    val small = remember { ctx.getSystemService(android.app.ActivityManager::class.java)?.isLowRamDevice == true }
     Part(stringResource(R.string.data_map)) {
         Card(padding = 8.dp) {
             ToggleRow(stringResource(R.string.show_roads), stringResource(R.string.show_roads_sub), s.dayRoads, icon = Ic.map, inset = 0.dp) { v -> vm.update { it.copy(dayRoads = v, dayRoadsAsked = true) } }
             Divider()
             ListRow(Ic.car, stringResource(R.string.map_mark), sub = markText(s)) { mark = true }
-            // Phones with little memory never draw them.
-            if (!small) {
-                Divider()
-                ToggleRow(stringResource(R.string.map_houses), stringResource(R.string.map_houses_sub), s.ownHouses, icon = Ic.layers, inset = 0.dp) { v -> vm.update { it.copy(ownHouses = v) } }
-            }
         }
     }
     if (mark) Sheet(stringResource(R.string.map_mark), { mark = false }) { MarkSettings(vm) }

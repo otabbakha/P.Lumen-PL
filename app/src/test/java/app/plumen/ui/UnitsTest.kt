@@ -95,6 +95,16 @@ class UnitsTest {
         assertNull(Stats.bestBand(listOf(use(16.0), null)))
     }
 
+    @Test fun bandsWithoutTripsShareOneLine() {
+        val u = use(18.0); val few = use(18.0, trips = 1, km = 6.0)
+        assertEquals("winter", mapOf(2 to "> 10"), Stats.tempGaps(listOf(u, u, null, null, null)))
+        assertEquals("summer", mapOf(0 to "< 10", 4 to "> 30"), Stats.tempGaps(listOf(null, null, u, u, null)))
+        assertEquals("between", mapOf(1 to "0–20"), Stats.tempGaps(listOf(u, null, null, u, u)))
+        assertEquals("only frost", mapOf(0 to "< 0"), Stats.tempGaps(listOf(null, u, u, u, u)))
+        assertEquals("too few trips are no gap", emptyMap<Int, String>(), Stats.tempGaps(listOf(few, u, few, u, u)))
+        assertEquals("nothing at all has its own sentence", emptyMap<Int, String>(), Stats.tempGaps(List(5) { null }))
+    }
+
     private fun use(per100: Double, trips: Int = 40, km: Double = 900.0) = Stats.TempUse(per100, trips, km)
 
     @Test fun theCountryDecidesOnlyForBritain() {

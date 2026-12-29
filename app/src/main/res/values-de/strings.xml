@@ -481,6 +481,10 @@
     <string name="temp_too_few">zu wenige Fahrten für einen Schnitt</string>
     <string name="by_temperature_few">Noch zu wenige Fahrten. Jeder Temperaturbereich braucht mindestens %1$d Fahrten und %2$s.</string>
     <string name="by_temperature_hint">Ø %1$s nach Außentemperatur (°C), nur Fahrten ab %2$s.</string>
+    <string name="by_temperature_gap">keine Werte</string>
+    <string name="by_temperature_none_month">Für diesen Monat noch keine Werte.</string>
+    <string name="by_temperature_none_year">Für dieses Jahr noch keine Werte.</string>
+    <string name="by_temperature_none">Noch keine Werte.</string>
     <string name="all_time">Gesamt</string>
     <string name="fuel_kind">Kraftstoff</string>
     <string name="price_fixed">Festpreis</string>
@@ -1042,9 +1046,6 @@
     <string name="log_programs_changed">Aktive Klima-Programme: vorher %1$s, jetzt %2$s</string>
     <string name="log_last_command">letzter Klima-Befehl</string>
     <string name="log_backup_saved">Sicherung gespeichert · %1$s</string>
-    <string name="log_map_houses">Neue 3D-Gebäude · %1$s-mal gezeichnet, längste Abfrage %2$s ms, längste Berechnung %3$s ms</string>
-    <string name="map_houses">Neue 3D-Gebäude</string>
-    <string name="map_houses_sub">Häuser mit Fenstern, dazu Bäume. Zum Ausprobieren: Die Karte läuft vielleicht weniger flüssig.</string>
     <string name="log_action_failed">In der App ist etwas fehlgeschlagen</string>
     <string name="log_backup_failed">Sicherung fehlgeschlagen</string>
     <string name="log_crash">Absturz · %1$s</string>
