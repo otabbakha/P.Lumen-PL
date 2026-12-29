@@ -1165,6 +1165,13 @@ class Repository(
     /** The trips (by their start) that began where the one before ended. */
     fun stoodTrips(vid: String): Flow<Set<Long>> = db.kv().observe("stood:$vid").map { stood(it) }
 
+    /** The trips whose reported end was held against the length of the road, see [app.plumen.domain.EndCheck]. */
+    fun endChecks(vid: String): Flow<List<app.plumen.domain.EndCheck.Result>> = db.kv().observe("${app.plumen.domain.EndCheck.KEY}:$vid").map { app.plumen.domain.EndCheck.decode(it) }
+
+    suspend fun keepEndCheck(vid: String, r: app.plumen.domain.EndCheck.Result) = "${app.plumen.domain.EndCheck.KEY}:$vid".let { key ->
+        putKv(key, app.plumen.domain.EndCheck.encode(app.plumen.domain.EndCheck.add(app.plumen.domain.EndCheck.decode(kv(key)), r)))
+    }
+
     /** Entries of the history that are no usable trip, once each: when they are new or changed. */
     private fun logSkipped(raw: List<JsonElement>, before: String?) {
         for (t in raw) {

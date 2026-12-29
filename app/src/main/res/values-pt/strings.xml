@@ -168,7 +168,7 @@
     <string name="not_now">Agora não</string>
     <string name="fix_map">Corrigir o mapa</string>
     <string name="show_roads">Mostrar estradas</string>
-    <string name="show_roads_sub">As viagens no plano do dia seguem as estradas. O início e o destino de cada troço e o teu endereço IP vão para a FOSSGIS (OpenStreetMap), cada troço apenas uma vez.</string>
+    <string name="show_roads_sub">As viagens no plano do dia seguem as estradas e o fim da tua última viagem é verificado. O início e o destino de cada troço e o teu endereço IP vão para a FOSSGIS (OpenStreetMap), cada troço apenas uma vez.</string>
     <string name="map_mark">Posição no mapa</string>
     <string name="map_mark_sub">O teu carro com as suas cores, ou uma seta simples.</string>
     <string name="map_mark_car">Carro</string>
@@ -187,7 +187,7 @@
     <string name="paint_green">Verde</string>
     <string name="paint_orange">Laranja</string>
     <string name="paint_yellow">Amarelo</string>
-    <string name="roads_ask">Para desenhar as viagens ao longo das estradas, o início e o destino de cada troço e o teu endereço IP vão para o serviço de rotas FOSSGIS do OpenStreetMap, cada troço apenas uma vez.</string>
+    <string name="roads_ask">Para desenhar as viagens ao longo das estradas e verificar o fim da tua última viagem, o início e o destino de cada troço e o teu endereço IP vão para o serviço de rotas FOSSGIS do OpenStreetMap, cada troço apenas uma vez.</string>
     <string name="roads_note">Os percursos são calculados ao longo das estradas, do início ao destino. O caminho que realmente fizeste pode ser diferente. Desativa em Definições › Navegação e mapa.</string>
     <string name="roads_off_note">Linhas retas entre o início e o destino.</string>
     <string name="road_calculated">Percurso calculado</string>

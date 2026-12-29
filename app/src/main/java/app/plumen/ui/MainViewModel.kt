@@ -13,6 +13,8 @@ import app.plumen.PLumenApp
 import app.plumen.R
 import app.plumen.core.AppLog
 import app.plumen.core.LogEvent
+import app.plumen.route.DayRoads
+import app.plumen.domain.EndCheck
 import app.plumen.core.LogText
 import app.plumen.domain.CarAlerts
 import app.plumen.domain.RawKind
@@ -205,16 +207,34 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val savedTrips: StateFlow<List<Trip>> = vehicleId.flatMapLatest { repo.db.trips().observe(it) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
     private fun parked(s: app.plumen.domain.VehicleStatus?) = s?.latitude?.let { la -> s.longitude?.let { lo -> TripEnds.Parked(la, lo, s.altitude, s.positionAt, s.odometerKm) } }
+    private val arrived = vehicleId.flatMapLatest { repo.endChecks(it) }.map { EndCheck.sure(it) }.distinctUntilChanged()
     /** The trips to show, with the places where they really ended; never to be saved. */
-    val trips: StateFlow<List<Trip>> = kotlinx.coroutines.flow.combine(savedTrips, status.map { parked(it) }.distinctUntilChanged(), vehicleId.flatMapLatest { repo.db.charges().observe(it) }, vehicleId.flatMapLatest { repo.stoodTrips(it) }.distinctUntilChanged()) { list, at, charges, stood -> TripEnds.resolve(list, at, charges, stood) }
+    val trips: StateFlow<List<Trip>> = kotlinx.coroutines.flow.combine(savedTrips, status.map { parked(it) }.distinctUntilChanged(), vehicleId.flatMapLatest { repo.db.charges().observe(it) }, vehicleId.flatMapLatest { repo.stoodTrips(it) }.distinctUntilChanged(), arrived) { list, at, charges, stood, sure -> TripEnds.resolve(list, at, charges, stood, sure) }
         .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
     /** The newest trip while its end is not sure; nothing of it is saved. The places of the demo are all right. */
     val unsureEnd: StateFlow<TripEnds.Unsure?> = kotlinx.coroutines.flow.combine(
-        savedTrips, status.map { parked(it) }.distinctUntilChanged(), vehicleId.flatMapLatest { repo.db.charges().observe(it) }, repo.places, settings.map { it.demo }.distinctUntilChanged(),
-    ) { list, at, charges, places, demo -> if (demo) null else TripEnds.unsure(list, at, charges, places) }
+        savedTrips, status.map { parked(it) }.distinctUntilChanged(), vehicleId.flatMapLatest { repo.db.charges().observe(it) }, repo.places,
+        kotlinx.coroutines.flow.combine(settings.map { it.demo to it.dayRoads }.distinctUntilChanged(), arrived) { (demo, roads), sure -> Triple(demo, roads, sure) },
+    ) { list, at, charges, places, (demo, roads, sure) -> (if (demo) null else TripEnds.unsure(list, at, charges, places, sure)).also { u -> if (u != null && roads) viewModelScope.launch { checkEnd(u) } } }
         .flowOn(Dispatchers.Default).distinctUntilChanged()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+    private val checking = kotlinx.coroutines.sync.Mutex()
+    /** Holds the end of the trip [u] against the length of the road, once. Only while the app is open and roads are allowed; without an answer it is tried again later. */
+    private suspend fun checkEnd(u: TripEnds.Unsure) {
+        if (!checking.tryLock()) return
+        try {
+            val vid = settings.value.selectedVehicleId
+            val saved = repo.db.trips().all(vid)
+            val t = saved.firstOrNull { it.id == u.id } ?: return
+            val known = repo.endChecks(vid).first()
+            if (known.any { it.startTs == t.startTs && it.endTs == t.endTs }) return
+            val shown = TripEnds.resolve(saved, parked(status.value), repo.db.charges().all(vid), repo.stoodTrips(vid).first(), EndCheck.sure(known))
+            val q = EndCheck.question(saved, shown, t) ?: return
+            val ways = DayRoads.store(plumen).ways(q.leg) ?: return
+            repo.keepEndCheck(vid, q.answer(ways.map { it.km }))
+        } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { AppLog.add(LogEvent.ACTION_FAILED, AppLog.place(e)) } finally { checking.unlock() }
+    }
     /** Set while the car is shown at that place. */
     val unsureCar: StateFlow<TripEnds.Unsure?> = kotlinx.coroutines.flow.combine(unsureEnd, status) { u, s -> u?.takeIf { it.isCar(parked(s)) } }.distinctUntilChanged()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
@@ -965,10 +985,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 val all = repo.db.trips().all(st.selectedVehicleId)
                 val charges = repo.db.charges().all(st.selectedVehicleId)
                 val stood = repo.stoodTrips(st.selectedVehicleId).first()
-                val from = TripEnds.sources(all, parked(s), charges, stood).values.groupingBy { it.first }.eachCount()
+                val ends = repo.endChecks(st.selectedVehicleId).first()
+                val sure = EndCheck.sure(ends)
+                val from = TripEnds.sources(all, parked(s), charges, stood, sure).values.groupingBy { it.first }.eachCount()
                 val after = all.maxByOrNull { it.startTs }?.let { t -> s?.positionAt?.let { "${(it - t.endTs) / 60} min after the last trip" } } ?: "no time"
                 appendLine("Trip ends: " + TripEnds.Source.entries.joinToString(" · ") { "${it.name.lowercase().replace('_', ' ')} ${from[it] ?: 0}" } + " · position $after · direction ${if (s?.heading != null) "yes" else "no"}")
-                TripEnds.startCheck(all, parked(s), charges, stood).forEachIndexed { i, l -> appendLine("Start not named ${i + 1}: $l") }
+                TripEnds.startCheck(all, parked(s), charges, stood, sure).forEachIndexed { i, l -> appendLine("Start not named ${i + 1}: $l") }
+                EndCheck.summary(ends).forEachIndexed { i, l -> appendLine("End held against the road ${i + 1}: $l") }
+                if (!st.dayRoads) appendLine("End held against the road: off, \"Show roads\" is off")
             }
             // Only counted: saved trips stay as they are.
             appendLine("Trips saved without energy correction, last import of the whole history: ${runCatching { repo.kv("import_uncorrected:${st.selectedVehicleId}") }.getOrNull() ?: "not done yet"}")

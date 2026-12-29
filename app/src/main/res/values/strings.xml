@@ -169,7 +169,7 @@
     <string name="not_now">Not now</string>
     <string name="fix_map">Fix the map</string>
     <string name="show_roads">Show roads</string>
-    <string name="show_roads_sub">Trips in the day plan follow the roads. Start and destination of each leg and your IP address go to FOSSGIS (OpenStreetMap), each leg only once.</string>
+    <string name="show_roads_sub">Trips in the day plan follow the roads, and the end of your last trip is checked. Start and destination of each leg and your IP address go to FOSSGIS (OpenStreetMap), each leg only once.</string>
     <string name="map_mark">Position on the map</string>
     <string name="map_mark_sub">Your car in its colours, or a simple arrow.</string>
     <string name="map_mark_car">Car</string>
@@ -188,7 +188,7 @@
     <string name="paint_green">Green</string>
     <string name="paint_orange">Orange</string>
     <string name="paint_yellow">Yellow</string>
-    <string name="roads_ask">To draw trips along the roads, start and destination of each leg and your IP address go to the OpenStreetMap routing service FOSSGIS, each leg only once.</string>
+    <string name="roads_ask">To draw trips along the roads and check the end of your last trip, start and destination of each leg and your IP address go to the OpenStreetMap routing service FOSSGIS, each leg only once.</string>
     <string name="roads_note">Routes are calculated along the roads from start to destination. The way you actually drove may differ. Turn off in Settings › Navigation and map.</string>
     <string name="roads_off_note">Straight lines between start and destination.</string>
     <string name="road_calculated">Calculated route</string>
