@@ -1260,7 +1260,7 @@ private fun CarMap(
             if (!map.fitted) return@LaunchedEffect
         }
         fitFor = now
-        map.fit(route.plan.road.points.map { MapPoint(it.lat, it.lon) }, MapFree.of(map.size, map.density, topBar, covered + (48 * map.density).toInt()), animate = !still)
+        map.fit(route.plan.road.points.map { MapPoint(it.lat, it.lon) }, MapFree.of(map.size, map.density, topBar, covered).let { f -> val (x, b) = tmpShift(); f.copy(left = f.left + (x * map.density).toInt(), bottom = f.bottom + (b * map.density).toInt()) }, animate = !still)
     }
     // A long press anywhere drops a pin; the map moves so that it is in view.
     LaunchedEffect(dropped, map.ready) { if (map.ready) dropped?.let { map.show(it, animate = !still) } }
@@ -1385,3 +1385,5 @@ private fun openNav(ctx: Context, lat: Double, lon: Double, name: String, pkg: S
     val chosen = pkg.isNotEmpty() && runCatching { ctx.startActivity(Intent(intent).setPackage(pkg)) }.isSuccess
     if (!chosen) runCatching { ctx.startActivity(intent) }
 }
+
+private fun tmpShift(): Pair<Int, Int> = Runtime.getRuntime().exec(arrayOf("getprop", "debug.shift")).inputStream.bufferedReader().readText().trim().split("_").let { (it.getOrNull(0)?.toIntOrNull() ?: 0) to (it.getOrNull(1)?.toIntOrNull() ?: 0) }
