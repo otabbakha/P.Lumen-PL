@@ -52,7 +52,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
@@ -627,7 +626,7 @@ fun Divider() = Box(Modifier.fillMaxWidth().height(1.dp).background(P.c.border.c
 
 /** [inset] 0 in a card together with [ListRow], so that both start on one line. */
 @Composable
-fun ToggleRow(title: String, sub: String? = null, checked: Boolean, icon: ImageVector? = null, inset: Dp = 4.dp, off: Boolean = false, onChange: (Boolean) -> Unit) {
+fun ToggleRow(title: String, sub: String? = null, checked: Boolean, icon: ImageVector? = null, inset: Dp = 4.dp, onChange: (Boolean) -> Unit) {
     val p = P.c
     Row(Modifier.fillMaxWidth().clickable { onChange(!checked) }.padding(vertical = 10.dp, horizontal = inset), verticalAlignment = Alignment.CenterVertically) {
         if (icon != null) {
@@ -635,11 +634,11 @@ fun ToggleRow(title: String, sub: String? = null, checked: Boolean, icon: ImageV
             Spacer(Modifier.width(14.dp))
         }
         Column(Modifier.weight(1f)) {
-            Txt(title, size = 15, color = if (off) p.dim else p.text)
-            if (sub != null) Txt(sub, size = 12, color = if (off) p.muted else p.dim)
+            Txt(title, size = 15)
+            if (sub != null) Txt(sub, size = 12, color = p.dim)
         }
         Spacer(Modifier.width(10.dp))
-        Box(Modifier.alpha(if (off) 0.45f else 1f)) { PSwitch(checked, onChange) }
+        PSwitch(checked, onChange)
     }
 }
 
@@ -707,7 +706,7 @@ fun LevelBar(fraction: Float, color: Color, modifier: Modifier = Modifier, marke
 }
 
 @Composable
-fun StatTile(label: String, value: String, sub: String? = null, modifier: Modifier = Modifier, subColor: Color = P.c.dim, valueColor: Color = P.c.text, room: Boolean = true) {
+fun StatTile(label: String, value: String, sub: String? = null, modifier: Modifier = Modifier, subColor: Color = P.c.dim, valueColor: Color = P.c.text) {
     val p = P.c
     Column(
         modifier
@@ -718,8 +717,8 @@ fun StatTile(label: String, value: String, sub: String? = null, modifier: Modifi
         Txt(label, size = 12, color = p.muted, maxLines = 1, modifier = Modifier.shrinkToFit())
         Spacer(Modifier.height(4.dp))
         Txt(value, size = 20, weight = FontWeight.Medium, maxLines = 1, color = valueColor, modifier = Modifier.shrinkToFit())
-        // The sub-line always takes its space ([room]), so all tiles share one height.
-        if (sub != null || room) Txt(sub ?: " ", size = 12, color = subColor, maxLines = 1, modifier = Modifier.shrinkToFit())
+        // The sub-line always takes its space, so all tiles share one height.
+        Txt(sub ?: " ", size = 12, color = subColor, maxLines = 1, modifier = Modifier.shrinkToFit())
     }
 }
 
@@ -739,7 +738,7 @@ fun StatRow(vararg stats: Stat, modifier: Modifier = Modifier) {
             }
         }
     } else Row(modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        stats.forEach { StatTile(it.label, it.value, modifier = Modifier.weight(1f).fillMaxHeight(), valueColor = it.color ?: p.text, room = false) }
+        stats.forEach { StatTile(it.label, it.value, modifier = Modifier.weight(1f).fillMaxHeight(), valueColor = it.color ?: p.text) }
     }
 }
 

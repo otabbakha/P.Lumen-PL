@@ -12,7 +12,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -41,8 +40,7 @@ import java.util.UUID
 @Composable
 internal fun PlacesList(vm: MainViewModel) {
     val p = P.c
-    val places = listOfNotNull(app.plumen.domain.MyPlace("home", app.plumen.domain.PlaceKind.HOME, address = app.plumen.tmpL("1 Sample Street", "Musterstraße 1"), lat = app.plumen.domain.DemoData.HOME_LAT, lon = app.plumen.domain.DemoData.HOME_LON),
-        app.plumen.domain.MyPlace("work", app.plumen.domain.PlaceKind.WORK, address = app.plumen.tmpL("5 Example Way", "Beispielweg 5"), lat = app.plumen.domain.DemoData.WORK_LAT, lon = app.plumen.domain.DemoData.WORK_LON).takeIf { app.plumen.tmpPage != "weg2" })
+    val places by vm.places.collectAsStateWithLifecycle()
     // The place being edited; a new own place has an id that is not saved yet.
     var editing by remember { mutableStateOf<MyPlace?>(null) }
     fun fixed(kind: PlaceKind) = places.firstOrNull { it.kind == kind }
@@ -63,22 +61,6 @@ internal fun PlacesList(vm: MainViewModel) {
         ListRow(Ic.plus, stringResource(R.string.place_add), chevron = false, titleColor = p.active) {
             editing = MyPlace(UUID.randomUUID().toString(), PlaceKind.CUSTOM, lat = Double.NaN, lon = Double.NaN)
         }
-        Divider()
-        val ready = app.plumen.tmpPage != "weg2"
-        var tax by remember { mutableStateOf(ready) }
-        app.plumen.ui.ToggleRow(app.plumen.tmpL("Mark commutes as Tax", "Arbeitswege als Steuer"),
-            if (ready) app.plumen.tmpL("Direct trips between Home and Work. You can change each one.", "Direkte Fahrten zwischen Zuhause und Arbeit. Du kannst jede ändern.") else app.plumen.tmpL("Set Home and Work first.", "Lege zuerst Zuhause und Arbeit fest."),
-            tax, icon = Ic.bookmark, inset = 0.dp, off = !ready) { if (ready) tax = it }
-        if (tax) androidx.compose.foundation.layout.Column(Modifier.padding(top = 2.dp, bottom = 0.dp)) {
-            Txt(app.plumen.tmpL("Which trips count", "Welche Fahrten zählen"), size = 12, color = p.dim, modifier = Modifier.padding(bottom = 8.dp))
-            var one by remember { mutableStateOf(app.plumen.tmpPage == "weg5") }
-            val o = listOf(false to app.plumen.tmpL("Both ways", "Hin und zurück"), true to app.plumen.tmpL("First of the day", "Erste Fahrt am Tag"))
-            if (androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.3f) o.forEach { x -> app.plumen.ui.Segmented<Boolean?>(listOf(x), one.takeIf { it == x.first }, Modifier.padding(bottom = 6.dp)) { one = x.first } }
-            else app.plumen.ui.Segmented(o, one) { one = it }
-            Spacer(Modifier.height(6.dp))
-            ListRow(null, app.plumen.tmpL("Mark past trips", "Frühere Fahrten einstufen"), value = if (one) "24" else "48") { }
-        }
-        if (app.plumen.tmpPage == "weg3") AskCard(app.plumen.tmpL("Mark 48 past trips as Tax?", "48 frühere Fahrten als Steuer einstufen?"), app.plumen.tmpL("Cancel", "Abbrechen"), app.plumen.tmpL("Mark", "Einstufen"), {}, {})
     }
     SheetNote(stringResource(R.string.place_note))
     editing?.let { e ->

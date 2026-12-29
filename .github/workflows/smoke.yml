@@ -4,8 +4,8 @@ permissions: { contents: read }
 jobs:
   smoke:
     runs-on: ubuntu-latest
-    strategy: { fail-fast: false, matrix: { part: ["alle"] } }
-    timeout-minutes: 30
+    strategy: { fail-fast: false, matrix: { part: ["base", "notrees", "noset", "gc", "shade", "nowalls"] } }
+    timeout-minutes: 65
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -15,6 +15,7 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
           sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
           (S=$ANDROID_HOME/cmdline-tools/latest/bin; yes | $S/sdkmanager --licenses >/dev/null; $S/sdkmanager "emulator" "platform-tools" "system-images;android-34;google_apis;x86_64") > sdk.log 2>&1 &
+          python3 var48.py ${{ matrix.part }}
           ./gradlew --no-daemon assembleRelease -PappVersion=0.3.10-beta.99 -q
           wait; tail -3 sdk.log
           ls -l app/build/outputs/apk/release/

@@ -206,7 +206,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
     private fun parked(s: app.plumen.domain.VehicleStatus?) = s?.latitude?.let { la -> s.longitude?.let { lo -> TripEnds.Parked(la, lo, s.altitude, s.positionAt, s.odometerKm) } }
     /** The trips to show, with the places where they really ended; never to be saved. */
-    val trips: StateFlow<List<Trip>> = kotlinx.coroutines.flow.combine(savedTrips, status.map { parked(it) }.distinctUntilChanged(), vehicleId.flatMapLatest { repo.db.charges().observe(it) }, vehicleId.flatMapLatest { repo.stoodTrips(it) }.distinctUntilChanged()) { list, at, charges, stood -> TripEnds.resolve(list, at, charges, stood) }
+    val trips: StateFlow<List<Trip>> = kotlinx.coroutines.flow.combine(savedTrips, status.map { parked(it) }.distinctUntilChanged(), vehicleId.flatMapLatest { repo.db.charges().observe(it) }) { list, at, charges -> TripEnds.resolve(list, at, charges) }
         .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
     /** The newest trip while its end is not sure; nothing of it is saved. The places of the demo are all right. */
@@ -933,7 +933,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 "${l.found ?: "not loaded, ${l.error}"} · asked ${at.toString().replace('T', ' ')}"
             } ?: "not asked yet"))
             appendLine("Vehicle: ${vehicles.value.firstOrNull { it.id == st.selectedVehicleId }?.label ?: "–"} · ${s?.powertrain ?: "–"}")
-            appendLine("Data: soc=${s?.soc != null} range=${s?.rangeTotalKm != null} odo=${s?.odometerKm != null} doors=${s?.doorsLocked != null} 12V=${s?.battery12v?.let { "$it ${if (s.volts12v) "V" else "%"}" } ?: "–"}${if (s?.low12v == true) " (low)" else ""} soh=${s?.soh?.toInt() ?: "–"}${if (s?.sohByResistance == true) " (by resistance)" else ""}")
+            appendLine("Data: soc=${s?.soc != null} range=${s?.rangeTotalKm != null} odo=${s?.odometerKm != null} doors=${s?.doorsLocked != null} 12V=${s?.battery12v ?: "–"}${if (s?.low12v == true) " (low)" else ""} soh=${s?.soh?.toInt() ?: "–"}${if (s?.sohByResistance == true) " (by resistance)" else ""}")
             appendLine("Remote: ${remote.value.block} · unsupported: ${st.unsupported.joinToString().ifEmpty { "–" }} · not in the services: ${repo.missing.value.joinToString().ifEmpty { "–" }} · shown anyway: ${st.keepShown.joinToString().ifEmpty { "–" }} · codes today: ${repo.remote.codesToday} · small packets: ${repo.remote.smallPackets ?: "–"} · set-up: ${repo.remote.setupSummary ?: "–"} · last one-time access: ${repo.remote.lastCode ?: "–"}")
             appendLine("Last SMS request: ${runCatching { repo.kv("sms_request") }.getOrNull() ?: "–"}")
             appendLine("Last command: ${last?.substringAfter(';') ?: "–"}")
@@ -943,6 +943,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val exempt = plumen.getSystemService(android.os.PowerManager::class.java)?.isIgnoringBatteryOptimizations(plumen.packageName)
             appendLine("Background: battery optimisation ${if (exempt == true) "off" else "on"} · exact alarms ${if (app.plumen.sync.ChargeAlarm.exact(plumen)) "yes" else "no"} · limit ${st.chargeLimit} % · delayed charging ${st.delayedStart ?: "–"}${if (repo.limitHold.value != null) " (held)" else ""}")
             runCatching { repo.kv("watch:log:${st.selectedVehicleId}") }.getOrNull()?.takeIf { it.isNotBlank() }?.let { appendLine("Charge guard:\n  " + it.lines().joinToString("\n  ")) }
+            appendLine("New 3D buildings: ${if (st.ownHouses) "on" else "off"} · turned off by themselves: ${app.plumen.core.HouseGuard.lastOff(plumen) ?: "never"}")
             val part = runCatching { listOf(app.plumen.core.LogText.ALERTS, app.plumen.core.LogText.MAINTENANCE).map { repo.kv("part_failed:${it.name}:${st.selectedVehicleId}") } }.getOrNull()
             val alerts = runCatching { listOf("alerts_note", "alerts_link").map { repo.kv("$it:${st.selectedVehicleId}")?.ifEmpty { null } ?: "–" } }.getOrNull()
             appendLine("Alerts: ${alerts?.get(0) ?: "–"} · offered for this car: ${alerts?.get(1) ?: "–"}")
@@ -963,12 +964,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             // What the shown ends come from, and how the car's position relates to the last trip.
             runCatching {
                 val all = repo.db.trips().all(st.selectedVehicleId)
-                val charges = repo.db.charges().all(st.selectedVehicleId)
-                val stood = repo.stoodTrips(st.selectedVehicleId).first()
-                val from = TripEnds.sources(all, parked(s), charges, stood).values.groupingBy { it.first }.eachCount()
+                val from = TripEnds.sources(all, parked(s), repo.db.charges().all(st.selectedVehicleId)).values.groupingBy { it.first }.eachCount()
                 val after = all.maxByOrNull { it.startTs }?.let { t -> s?.positionAt?.let { "${(it - t.endTs) / 60} min after the last trip" } } ?: "no time"
                 appendLine("Trip ends: " + TripEnds.Source.entries.joinToString(" · ") { "${it.name.lowercase().replace('_', ' ')} ${from[it] ?: 0}" } + " · position $after · direction ${if (s?.heading != null) "yes" else "no"}")
-                TripEnds.startCheck(all, parked(s), charges, stood).forEachIndexed { i, l -> appendLine("Start not named ${i + 1}: $l") }
             }
             // Only counted: saved trips stay as they are.
             appendLine("Trips saved without energy correction, last import of the whole history: ${runCatching { repo.kv("import_uncorrected:${st.selectedVehicleId}") }.getOrNull() ?: "not done yet"}")
@@ -984,13 +982,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 app.plumen.domain.EnergyCheck.charging(points, System.currentTimeMillis() / 1000 - app.plumen.domain.SocLog.KEEP_SEC).joinToString("\n  "))
             app.plumen.domain.DriveCheck.summary(runCatching { repo.kv("${app.plumen.domain.DriveCheck.KEY}:${st.selectedVehicleId}") }.getOrNull())
                 .forEachIndexed { i, l -> appendLine("Drive ${i + 1}: $l") }
-            val answers = runCatching { withContext(Dispatchers.IO) { repo.rawStore.read(RawKind.STATUS, st.selectedVehicleId, System.currentTimeMillis() / 1000) } }.getOrDefault(emptyList())
             // Whether the car contradicts itself about the cable; no place.
-            runCatching { withContext(Dispatchers.IO) { app.plumen.domain.CableCheck.summary(answers) } }
+            runCatching { withContext(Dispatchers.IO) { app.plumen.domain.CableCheck.summary(repo.rawStore.read(RawKind.STATUS, st.selectedVehicleId, System.currentTimeMillis() / 1000)) } }
                 .getOrDefault(emptyList()).forEachIndexed { i, l -> appendLine("Cable ${i + 1}: $l") }
-            // Why the climate control did not start, and whether the car keeps its location to itself; no place.
-            runCatching { withContext(Dispatchers.IO) { app.plumen.domain.CarSays.summary(answers) } }
-                .getOrDefault(emptyList()).forEachIndexed { i, l -> appendLine("Climate and privacy ${i + 1}: $l") }
             runCatching { repo.cableTrust() }.getOrNull()?.let { appendLine("Cable: ${it.summary()}") }
             runCatching { repo.kv("raw:car_display") }.getOrNull()?.let { appendLine("Android Auto: $it") }
             app.plumen.domain.SocLog.summary(points).forEachIndexed { i, l -> appendLine("Battery ${i + 1}: $l") }

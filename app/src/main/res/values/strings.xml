@@ -482,10 +482,6 @@
     <string name="temp_too_few">too few for an average</string>
     <string name="by_temperature_few">Not enough trips yet. Each temperature range needs at least %1$d trips and %2$s.</string>
     <string name="by_temperature_hint">Average %1$s by outside temperature (°C), trips of %2$s or more.</string>
-    <string name="by_temperature_gap">no data</string>
-    <string name="by_temperature_none_month">No data for this month yet.</string>
-    <string name="by_temperature_none_year">No data for this year yet.</string>
-    <string name="by_temperature_none">No data yet.</string>
     <string name="all_time">All</string>
     <string name="fuel_kind">Fuel</string>
     <string name="price_fixed">Fixed</string>
@@ -1047,6 +1043,9 @@
     <string name="log_programs_changed">Active climate programs: %1$s before, %2$s now</string>
     <string name="log_last_command">last climate command</string>
     <string name="log_backup_saved">Backup saved · %1$s</string>
+    <string name="log_map_houses">New 3D buildings · drawn: %1$s times, longest query %2$s ms, longest calculation %3$s ms</string>
+    <string name="map_houses">New 3D buildings</string>
+    <string name="map_houses_sub">Houses with windows, plus trees. To try out: the map may move less smoothly.</string>
     <string name="log_action_failed">Something in the app failed</string>
     <string name="log_backup_failed">Backup failed</string>
     <string name="log_crash">Crash · %1$s</string>

@@ -1,6 +1,5 @@
 package app.plumen.domain
 
-import app.plumen.db.Charge
 import app.plumen.db.Trip
 import app.plumen.domain.TripEnds.Source
 import org.junit.Assert.assertEquals
@@ -191,51 +190,5 @@ class TripEndsTest {
         assertNull("its end is not known", start(short.copy(endLat = null, endLon = null)))
         assertNull("after a long way the reported end is not sure", start(trip(1, 10.0, 10.03, 85.0, 20.0)))
         assertNull(shown(listOf(next)).single().startLat)
-    }
-
-    @Test fun aLateRecordedStartIsWhereTheCarCharged() {
-        val short = trip(1, 10.0, 10.03, 100.0, 5.0)
-        val next = trip(2, 10.03, 10.10, 106.2, 12.0).copy(startLat = null, startLon = null, startAlt = null)
-        val cable = Charge(vehicleId = "v", startTs = short.endTs + 300, endTs = next.startTs - 400, odometerKm = 105.0, latitude = 10.031, longitude = 20.0)
-        fun start(c: Charge?, t: Trip = next) = TripEnds.resolve(listOf(short, t), null, listOfNotNull(c)).last().startLat
-        assertEquals(10.03, start(cable)!!, 0.0)
-        assertEquals("the charge has no position", 10.03, start(cable.copy(latitude = null, longitude = null))!!, 0.0)
-        assertNull("nothing tells where it stood", start(null))
-        assertNull("unplugged long before", start(cable.copy(endTs = next.startTs - 3000)))
-        assertNull("still on the cable", start(cable.copy(endTs = null)))
-        assertEquals("the position of the charge is old", 10.03, start(cable.copy(latitude = 10.06))!!, 0.0)
-        assertNull("the end before is not sure", TripEnds.resolve(listOf(trip(1, 10.0, 10.03, 85.0, 20.0), next), null, listOf(cable)).last().startLat)
-        assertNull("driven on before it charged", start(cable.copy(odometerKm = 106.2)))
-        assertNull("too much is missing", start(cable, next.copy(startOdo = 109.0)))
-        assertNull("the mileage went back", start(cable, next.copy(startOdo = 104.0)))
-        assertNull("too far for this drive", start(cable, next.copy(endLat = 10.50)))
-    }
-
-    @Test fun theReportTellsWhyAStartIsMissing() {
-        val short = trip(1, 10.0, 10.03, 100.0, 5.0)
-        val next = trip(2, 10.03, 10.10, 106.2, 12.0).copy(startLat = null, startLon = null, startAlt = null)
-        val cable = Charge(vehicleId = "v", startTs = short.endTs + 300, endTs = next.startTs - 420, odometerKm = 105.0)
-        assertEquals(listOf("open · driven 12.0 km · trip before 5.0 km, its end known · in no trip 1.2 km · no charge between · reported there again no"), TripEnds.startCheck(listOf(next, short), null, emptyList()))
-        assertEquals(listOf("filled in · driven 12.0 km · trip before 5.0 km, its end known · in no trip 1.2 km · off the cable 7 min before, 0.0 km after that trip, ? from its end · reported there again no"),
-            TripEnds.startCheck(listOf(short, next), null, listOf(cable)))
-        assertEquals(emptyList<String>(), TripEnds.startCheck(listOf(short), null, emptyList()))
-        assertEquals("no trip before", listOf("open · driven 12.0 km · trip before ?, its end unknown · in no trip ? · no charge between · reported there again no"), TripEnds.startCheck(listOf(next), null, emptyList()))
-    }
-
-    @Test fun aLateRecordedStartIsWhereTheCarReportedAgain() {
-        val short = trip(1, 10.0, 10.03, 100.0, 5.0)
-        val next = trip(2, 10.03, 10.10, 106.2, 12.0).copy(startLat = null, startLon = null, startAlt = null)
-        fun at(ts: Long, odo: Double?) = SocPoint(ts, 50.0, odo = odo)
-        fun start(vararg log: SocPoint, t: Trip = next) = listOf(t, short).let { TripEnds.resolve(it, null, emptyList(), TripEnds.stood(it, log.toList())) }.first().startLat
-        val again = at(short.endTs + 900, 105.0)
-        assertEquals(10.03, start(again)!!, 0.0)
-        assertEquals("already on the way", 10.03, start(again, at(next.startTs - 100, 105.8))!!, 0.0)
-        assertNull("nothing reported since", start())
-        assertNull("only the report of the end", start(at(short.endTs + 60, 105.0)))
-        assertNull("without a mileage", start(at(short.endTs + 900, null)))
-        assertNull("it had moved before", start(again, at(next.startTs - 3000, 105.9)))
-        assertNull("too much is missing", start(again, t = next.copy(startOdo = 109.0)))
-        assertNull("the mileage went back", start(again, t = next.copy(startOdo = 104.0)))
-        assertEquals("a named start stays", 10.05, start(again, t = next.copy(startLat = 10.05, startLon = 20.0))!!, 0.0)
     }
 }
