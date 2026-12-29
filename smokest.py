@@ -19,9 +19,10 @@ def tapname(*w):
         if any(x.startswith(a) for a in w): tapb(b); return True
     print('RES !! not found',w,[x for x,_ in nodes()][:40])
 
-for pg,l,n,sc in (('weg1','en',False,'1.0'),('weg1','de',True,'1.0'),('weg1','de',True,'1.5'),('weg3','en',False,'1.0'),('weg3','de',True,'1.0'),('weg5','en',False,'1.0'),('weg5','de',True,'1.0'),('weg2','en',True,'1.0'),('weg2','de',True,'1.0'),('weg4','en',True,'1.0'),('weg4','de',True,'1.0')):
-    go(pg,l,n,sc); time.sleep(4)
-    if sc=='1.5': sh('input','swipe','540','1700','540','900','500'); time.sleep(3)
-    if pg=='weg4': sh('input','swipe','540','1800','540','700','600'); time.sleep(3)
-    shot(f"{pg}_{l}_{'dunkel' if n else 'hell'}"+('_150' if sc=='1.5' else ''))
+go('weg1','de',True,'1.5'); time.sleep(4)
+for _ in range(2): sh('input','swipe','540','1700','540','900','500'); time.sleep(2)
+shot('weg1_de_dunkel_150')
+for l in ('en','de'):
+    go('weg4',l,True); time.sleep(4); tapname('Not now','Nicht jetzt'); time.sleep(3)
+    sh('input','swipe','540','1800','540','700','600'); time.sleep(3); shot(f'weg4_{l}_dunkel')
 print('RES done')
