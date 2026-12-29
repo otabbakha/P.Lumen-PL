@@ -114,7 +114,7 @@ Markiere die Ladeklappe einmal im Einrichtungsassistenten mit 4 bis 8 Punkten. D
 - Der Verbrauch kommt aus deinen eigenen Fahrten bei der aktuellen Außentemperatur, sobald genug davon da sind
 - Du siehst Strecke, Zeit inklusive Laden, Akku bei Ankunft und jeden Stopp mit Leistung, Ladezeit und ungefähren Kosten
 - Wähle bei Bedarf eine andere Station und übergib die Route dann an deine Navi-App
-- Verfügbarkeit und Preise der Ladestationen sind nicht live, und P.Lumen navigiert nicht selbst. Routen kommen von OSRM, Ladestationen von OpenStreetMap und in den Niederlanden auch aus dem amtlichen Verzeichnis, ohne Google.
+- Verfügbarkeit und Preise der Ladestationen sind nicht live, und P.Lumen navigiert nicht selbst. Routen kommen von OSRM, Ladestationen von OpenStreetMap und in Deutschland und den Niederlanden auch aus amtlichen offenen Daten, ohne Google.
 
 <p align="center">
   <img src="images/map.png" width="260" alt="Karte mit Ladestationen in der Nähe">
@@ -133,7 +133,7 @@ Markiere die Ladeklappe einmal im Einrichtungsassistenten mit 4 bis 8 Punkten. D
 
 - Akkustand, Reichweite und letzte Fahrt auf dem Display deines Autos. Beim Fahren siehst du die laufende Fahrt, beim Laden die Leistung und die nötige Zeit
 - Die Route, die du am Handy geplant hast, mit ihren Ladestopps. Ein Tipp öffnet einen Stopp in deiner Navi-App
-- Ladestationen aus OpenStreetMap (in den Niederlanden auch aus dem amtlichen Verzeichnis) rund um den Ort, an dem dein Auto zuletzt geparkt war, die nächste zuerst
+- Ladestationen aus OpenStreetMap (in Deutschland und den Niederlanden auch aus amtlichen offenen Daten) rund um den Ort, an dem dein Auto zuletzt geparkt war, die nächste zuerst
 - Einrichten unter *Einstellungen → Android Auto*
 
 **Für jeden Tag gemacht**
