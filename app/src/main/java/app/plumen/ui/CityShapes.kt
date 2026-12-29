@@ -183,11 +183,11 @@ internal class CityShapes(private val lat0: Double, private val lon0: Double) {
 
     /**
      * The [houses] to draw: around the [middle] all of them, so that the map can be turned, but farther than half the
-     * [reach] only those less than [wide] to the left and right of where the camera looks, [toward].
+     * [reach] or [AROUND] only those less than [wide] to the left and right of where the camera looks, [toward].
      */
     fun ahead(houses: List<House>, middle: Spot, reach: Double, toward: Double, wide: Double): List<House> = houses.filter { h ->
         val away = h.away(middle)
-        away < reach / 2 || away < reach && abs(turn(middle, Spot((h.west + h.east) / 2, (h.south + h.north) / 2), toward)) < wide
+        away < min(reach / 2, AROUND) || away < reach && abs(turn(middle, Spot((h.west + h.east) / 2, (h.south + h.north) / 2), toward)) < wide
     }
 
     /** How far to the left or right [at] is when [from] looks [toward]. */
@@ -398,6 +398,7 @@ internal class CityShapes(private val lat0: Double, private val lon0: Double) {
         /** So far round corners and windows can be told apart. */
         const val SOFT = 150.0
         const val WINDOWS = 300.0
+        const val AROUND = 450.0
         const val MOST = 1800
     }
 }

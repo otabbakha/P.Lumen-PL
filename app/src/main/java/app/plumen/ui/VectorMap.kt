@@ -290,7 +290,7 @@ private suspend fun MapState.town(style: Style, way: List<MapPoint>, light: Floa
         }
         val t0 = System.nanoTime(); val close = camera.zoom >= WINDOW_ZOOM
         val found = find("building")
-        val green = if (close) find("landcover", GREEN) + find("park") else emptyList()
+        val green = if (camera.zoom >= TREE_ZOOM) find("landcover", GREEN) + find("park") else emptyList()
         // Nothing has been loaded yet: the plain map stays.
         if (found.isEmpty() && loads == 0) return@collectLatest
         val now = camera to found.size + green.size
@@ -321,7 +321,7 @@ private suspend fun MapState.town(style: Style, way: List<MapPoint>, light: Floa
             ensureActive()
             val windows = if (close) shapes.windows(all, middle, eye) else NOTHING
             ensureActive()
-            val (trees, shade) = if (close) shapes.trees(green, water, all, roads, route, middle) else NOTHING to NOTHING
+            val (trees, shade) = if (green.isNotEmpty()) shapes.trees(green, water, all, roads, route, middle) else NOTHING to NOTHING
             Town(walls, windows, trees, shade)
         }
         made = now; val t1 = System.nanoTime()
@@ -396,9 +396,10 @@ private const val STEP = 400.0
 private const val SPARE = 0.35
 /** Houses let the route shine through so many metres around the middle of the map. */
 private const val ROUTE = 420.0
-/** From here on the tilted map shows houses, and windows. */
+/** From here on the tilted map shows houses, windows, and trees. */
 private const val TOWN_ZOOM = 15.0
 private const val WINDOW_ZOOM = 16.0
+private const val TREE_ZOOM = 16.5
 
 /** The camera of a [VectorMap] and what is known about it. */
 @Stable

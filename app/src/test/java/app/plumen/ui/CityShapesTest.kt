@@ -57,9 +57,26 @@ class CityShapesTest {
     }
 
     @Test fun housesThatTouchAreNotOneShape() {
-        // Three in a row, the first and the last are apart; one lies half in the first.
+        // Three in a row, the first and the last are apart; one lies half in the first, away from the second.
         val walls = city.walls(city.houses(listOf(house(30.0, 30.0), house(50.0, 30.0), house(70.0, 30.0), house(25.0, 25.0))), here).features()!!
-        assertEquals(listOf(2, 1, 1), walls.map { (it.geometry() as MultiPolygon).coordinates().size })
+        assertEquals(listOf(2, 2), walls.map { (it.geometry() as MultiPolygon).coordinates().size })
+    }
+
+    @Test fun aCourtyardStaysOpenInOneShape() {
+        fun ring(f: Feature) = (f.geometry() as Polygon).coordinates()[0]
+        // Both outlines run the same way here, as they do not in the map's own data.
+        val open = Feature.fromGeometry(Polygon.fromLngLats(listOf(ring(house(200.0, 200.0, wide = 60.0)), ring(house(215.0, 202.0, wide = 5.0))))).apply { addNumberProperty("render_height", 12.0) }
+        val shape = (city.walls(city.houses(listOf(house(100.0, 200.0), open)), here).features()!!.single().geometry() as MultiPolygon).coordinates()
+        assertEquals(listOf(1, 2), shape.map { it.size })
+        fun side(r: List<Point>) = r.map { city.spot(it.latitude(), it.longitude()) }.zipWithNext().sumOf { (a, b) -> a.x * b.y - b.x * a.y } > 0
+        assertEquals(listOf(true, true, false), shape.flatten().map(::side))
+    }
+
+    @Test fun housesInFrontOfTheRouteAreAShapeOfTheirOwn() {
+        val h = city.houses(listOf(house(0.0, 0.0), house(100.0, 0.0), house(200.0, 0.0)))
+        h[1].hides = true
+        val walls = city.walls(h, here).features()!!
+        assertEquals(listOf(false to 2, true to 1), walls.map { it.getBooleanProperty("s") to (it.geometry() as MultiPolygon).coordinates().size })
     }
 
     @Test fun farHousesAreDrawnOnlyWhereTheCameraLooks() {
