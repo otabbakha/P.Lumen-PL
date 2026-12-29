@@ -12,7 +12,7 @@ def part(t,wait=4,last=False):
 def up(a=1500,b=1000): sh('input','swipe','540',str(a),'540',str(b),'600'); time.sleep(2)
 sh('settings','put','global','auto_time','0'); sh('setprop','persist.sys.timezone','Europe/Berlin'); sh('date','122910002026.00')
 start('en',True); res('home')
-for SH in ('190_0','190_14','170_30'):
+for SH in ('170_30',):
     sh('setprop','debug.shift',SH)
     # route
     start('en',True); tap('Map',last=True); time.sleep(8)
@@ -22,5 +22,8 @@ for SH in ('190_0','190_14','170_30'):
     else: res('search')
     part('Adjust',2); part('EnBW',1); sh('input','keyevent','4'); time.sleep(2)
     for _ in range(3): up(1700,800)
-    res('ready'); part('Plan route',4,last=True); part('Not now',60); res('plan'); big('route-'+SH)
+    res('ready'); part('Plan route',4,last=True); part('Not now',60); res('plan'); 
+    for c in (['exit'],['enter'],['clock','-e','hhmm','1000'],['notifications','-e','visible','false'],['battery','-e','level','100','-e','plugged','false'],['network','-e','wifi','show','-e','level','4','-e','mobile','hide']): sh('am','broadcast','-a','com.android.systemui.demo','-e','command',*c); time.sleep(1)
+    big('route'); h=[(x,b) for x,b in nodes() if 'kW' in x and '→' in x]
+    if h: tapb(h[0][1]); time.sleep(15); res('stop'); big('other-stop')
 print('RES crash',adb('logcat -d -b crash')[-800:]); print('RES done')
