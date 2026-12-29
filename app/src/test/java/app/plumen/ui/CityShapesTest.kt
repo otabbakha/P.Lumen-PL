@@ -81,7 +81,7 @@ class CityShapesTest {
 
     @Test fun farHousesAreDrawnOnlyWhereTheCameraLooks() {
         val near = house(0.0, -100.0); val ahead = house(50.0, 700.0); val behind = house(0.0, -700.0); val aside = house(700.0, 0.0); val beyond = house(0.0, 1100.0)
-        fun drawn(toward: Double) = city.ahead(city.houses(listOf(near, ahead, behind, aside, beyond)), here, 1000.0, toward, 0.5).map { Math.round(it.west / 10) * 10 to Math.round(it.south / 10) * 10 }
+        fun drawn(toward: Double) = city.ahead(city.houses(listOf(near, ahead, behind, aside, beyond)), here, 450.0, 1000.0, toward, 0.5).map { Math.round(it.west / 10) * 10 to Math.round(it.south / 10) * 10 }
         assertEquals(listOf(0L to -100L, 50L to 700L), drawn(0.0))
         assertEquals(listOf(0L to -100L, 0L to -700L), drawn(Math.PI))
         assertEquals(listOf(0L to -100L, 0L to -700L), drawn(-Math.PI))

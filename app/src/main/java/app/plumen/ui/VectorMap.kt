@@ -305,6 +305,8 @@ private suspend fun MapState.town(style: Style, way: List<MapPoint>, light: Floa
         // No house beyond the farthest corner of the view, whichever way it turns.
         val corners = m.projection.visibleRegion.let { v -> listOfNotNull(v.farLeft, v.farRight, v.nearLeft, v.nearRight) }.map { shapes.spot(it.latitude, it.longitude) }
         val reach = STEP + 1.1 * corners.maxOf { away(it) }
+        // At least what is in view below the middle, where the camera stands.
+        val around = min(reach, max(AROUND, SPARE_M + corners.takeLast(2).maxOf { away(it) }))
         // The camera stands behind the middle of the map.
         val far = size.height / density * 1.5 * metresPerDp(target.latitude, camera.zoom)
         val toward = Math.toRadians(camera.bearing); val slant = Math.toRadians(camera.tilt)
@@ -312,7 +314,7 @@ private suspend fun MapState.town(style: Style, way: List<MapPoint>, light: Floa
         val eye = CityShapes.Spot(middle.x - sin(toward) * sin(slant) * far, middle.y - cos(toward) * sin(slant) * far)
         val from = System.nanoTime()
         val drawn = withContext(Dispatchers.Default) {
-            val all = shapes.ahead(shapes.houses(found), middle, reach, toward, wide)
+            val all = shapes.ahead(shapes.houses(found), middle, around, reach, toward, wide)
             ensureActive()
             val route = way.map { shapes.spot(it.lat, it.lon) }.zipWithNext().filter { (a, b) -> min(away(a), away(b)) < ROUTE }.flatMap { it.toList() }
             shapes.hide(all, route, eye, far * cos(slant))
@@ -391,7 +393,10 @@ private const val TRIES = 30
 /** After so many times the app log gets a line, even if the map stays open. */
 private const val PACE = 30
 /** So many metres the map can be pushed before the houses are worked out again. */
-private const val STEP = 400.0
+private const val STEP = 300.0
+/** So far around the middle of the map all houses are drawn, or a little farther than its near edge. */
+private const val AROUND = 420.0
+private const val SPARE_M = 80.0
 /** Far houses are drawn a little beyond what is in view (about 20 degrees). */
 private const val SPARE = 0.35
 /** Houses let the route shine through so many metres around the middle of the map. */

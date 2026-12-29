@@ -25,7 +25,7 @@ def diff(a,b):
     from PIL import ImageChops
     h=ImageChops.difference(a,b).convert('L').histogram(); t=sum(h); return 'pixels off by more than 8: %.4f %%'%(100*sum(h[9:])/t)
 if PART in ('mess','mess2','paris','weit'):
-    for k in '1110' if PART in ('mess','weit') else '111': drive({'mess':STADT,'mess2':INNEN,'paris':PARIS,'weit':'53.5511_9.9990_60_16.4'}[PART],k,5,300)
+    for k in '1110' if PART!='mess' else '111': drive({'mess':STADT,'mess2':INNEN,'paris':PARIS,'weit':'53.5511_9.9990_60_16.4'}[PART],k,5,300)
 if PART=='lang': drive(INNEN,'1',25,900)
 if PART=='bilder':
     for nm,cam in (('innen',INNEN),('paris',PARIS),('stadt',STADT)):
