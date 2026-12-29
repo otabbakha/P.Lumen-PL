@@ -1,1 +1,0 @@
-[out:json][timeout:40];(nwr["amenity"~"^(restaurant|cafe|fast_food)$"]["addr:housenumber"]["name"][!"opening_hours"][!"phone"][!"contact:phone"][!"website"][!"contact:website"](53.546,9.985,53.557,10.005););out center tags;
