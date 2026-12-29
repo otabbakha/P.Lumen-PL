@@ -1165,6 +1165,12 @@ private fun NavigationPage(vm: MainViewModel) {
             if (!small) {
                 Divider()
                 ToggleRow(stringResource(R.string.map_houses), stringResource(R.string.map_houses_sub), s.ownHouses, icon = Ic.layers, inset = 0.dp) { v -> vm.update { it.copy(ownHouses = v) } }
+                // Only to look at: the line above says it all.
+                androidx.compose.foundation.Image(
+                    painterResource(if (P.c.dark) R.drawable.houses_dark else R.drawable.houses_light), null,
+                    Modifier.fillMaxWidth().padding(top = 2.dp, bottom = 10.dp).height(150.dp).clip(RoundedCornerShape(12.dp)),
+                    contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                )
             }
         }
     }

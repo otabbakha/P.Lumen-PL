@@ -24,39 +24,19 @@ def still(cam,k,night,secs=24,on='1'): sh('setprop','debug.on',on); sh('setprop'
 def diff(a,b):
     from PIL import ImageChops
     h=ImageChops.difference(a,b).convert('L').histogram(); t=sum(h); return 'pixels off by more than 8: %.4f %%'%(100*sum(h[9:])/t)
-for k in ('1','0') if PART=='base' else '1': drive(STADT,k,5,260)
-if 0:
-    for k in (('0','1')*3 if PART=='mess' else ('0',)*3): drive(STADT,k,2,150)
-    for nm,cam in (('stadt',STADT),('innen',INNEN)): still(cam,'0',True); big(f'aus_{PART}_{nm}',full=False)
-if 0:
-    for k in ('1','0'): drive(INNEN,k,25,800)
-if 0:
+if PART in ('mess','mess2','half'):
+    for k in '111': drive(STADT if PART!='mess2' else INNEN,k,5,300)
+if PART=='lang': drive(INNEN,'1',25,900)
+if PART=='bilder':
     for nm,cam in (('innen',INNEN),('paris',PARIS),('stadt',STADT)):
         for nn in (True,False): still(cam,'1',nn,30); big(f'{nm}_{"dunkel" if nn else "hell"}',full=True)
-    for nn in (True,False):
-        t='dunkel' if nn else 'hell'
-        still(INNEN,'0',nn); aus0=shotim()
-        still(INNEN,'t',nn,30); an1=shotim(); big('um1_an_'+t,an1)
-        sh('setprop','debug.on','0'); time.sleep(16); aus=shotim(); big('um2_aus_'+t,aus); print('RES off after on against never on',t,diff(aus0,aus))
-        sh('setprop','debug.on','1'); time.sleep(20); an2=shotim(); big('um3_an_'+t,an2); print('RES on again against on',t,diff(an1,an2))
-        sh('cmd','uimode','night','no' if nn else 'yes'); time.sleep(20); big('um4_farbwechsel_'+t)
-    S='/data/data/app.plumen/shared_prefs/'
-    def pref(): return adb(f"adb shell cat {S}settings.xml | grep map_houses").strip()+' | '+adb(f"adb shell cat {S}houses.xml | tail -n +3").strip().replace('\n',' ')
-    def put():
-        sh('am','force-stop','app.plumen'); adb(f"adb shell rm -f {S}houses.xml")
-        adb(f"adb shell \"sed -i '/map_houses/d; s#</map>#<boolean name=\\\"map_houses\\\" value=\\\"true\\\" /></map>#' {S}settings.xml\""); print('RES guard set',pref())
-    def run(name,end):
-        put(); sh('setprop','debug.cam',INNEN); sh('setprop','debug.kind','1'); sh('setprop','debug.drive','0'); sh('am','start','-W','-n','app.plumen/.MainActivity'); time.sleep(25)
-        print('RES guard',name,'shown',pref()); end(); time.sleep(4); print('RES guard',name,'ended',pref())
-        sh('am','start','-W','-n','app.plumen/.MainActivity'); time.sleep(3); print('RES guard',name,'next start',pref())
-    pid=lambda: adb('adb shell pidof app.plumen').strip()
-    run('native crash',lambda: sh('kill','-SEGV',pid()))
-    run('killed in front',lambda: sh('kill','-9',pid()))
-    run('force stop',lambda: sh('am','force-stop','app.plumen'))
-    def home(): sh('input','keyevent','HOME'); time.sleep(3); print('RES guard after home',pref()); sh('kill','-9',pid())
-    run('killed in the background',home)
-    def back(): sh('input','keyevent','HOME'); time.sleep(3); sh('am','start','-W','-n','app.plumen/.MainActivity'); time.sleep(4); print('RES guard back again',pref()); sh('kill','-SEGV',pid())
-    run('crash after coming back',back)
+    for nn in (True,False): still(STADT,'p',nn,30); big(f'klein_{"dunkel" if nn else "hell"}',full=True)
+if PART=='schalter':
+    sh('setprop','debug.plumen.page','x')
+    for l,n,sc in (('en',True,'1.0'),('en',False,'1.0'),('de',True,'1.0'),('de',True,'1.5'),('fr',False,'1.0'),('pt',True,'1.0')):
+        start(l,n,sc); time.sleep(3)
+        for _ in range(4): sh('input','swipe','540','1700','540','700','500'); time.sleep(1)
+        big(f"schalter_{l}_{'dunkel' if n else 'hell'}"+('_150' if sc=='1.5' else ''))
 print('RES exits',adb("adb shell dumpsys activity exit-info app.plumen | grep -E 'reason=' | head -12"))
 print('RES crash',adb('adb logcat -d -b crash')[-800:])
 print('RES done')

@@ -47,6 +47,15 @@ class CityShapesTest {
         assertEquals(5, walls[1].size)
     }
 
+    @Test fun housesThatLookAlikeAreOneShape() {
+        val back = Feature.fromGeometry(Polygon.fromLngLats(house(60.0, 30.0).let { (it.geometry() as Polygon).coordinates().map { r -> r.reversed() } })).apply { addNumberProperty("render_height", house(60.0, 30.0).getNumberProperty("render_height")) }
+        val walls = city.walls(city.houses(listOf(house(30.0, 30.0), back, house(90.0, 30.0, 100.0))), here).features()!!
+        assertEquals(listOf(2, 1), walls.map { (it.geometry() as MultiPolygon).coordinates().size })
+        assertEquals(listOf(12.0, 52.0), walls.map { it.getNumberProperty("h").toDouble() })
+        // All outlines run the same way, whichever way they came.
+        assertTrue((walls[0].geometry() as MultiPolygon).coordinates().all { p -> p[0].zipWithNext().sumOf { (a, b) -> (a.longitude() - 0) * b.latitude() - b.longitude() * a.latitude() } > 0 })
+    }
+
     @Test fun towersAreDrawnLower() {
         assertEquals(12.0, city.houses(listOf(house(0.0, 0.0)))[0].height, 0.01)
         assertEquals(52.0, city.houses(listOf(house(0.0, 0.0, 100.0)))[0].height, 0.01)

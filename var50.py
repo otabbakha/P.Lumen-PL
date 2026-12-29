@@ -21,4 +21,10 @@ if v in ('half','halfno'): r('it.away(middle) < reach }','it.away(middle) < reac
 if v=='halfno': r('val green = if (close)','val green = if (false)')
 if v=='nofill':
     for k in d['before']: d['before'][k]=[l for l in d['before'][k] if not l['id'].startswith(('city_shade_','city_case','city_road','city_middle'))]
+if v=='bilder':
+    a='VectorMap(map, lines, pins,'; assert t.count(a)==1; t=t.replace(a,'VectorMap(map, lines, if (tmpKind == "p") emptyList() else pins,')
+if v=='schalter':
+    f='app/src/main/java/app/plumen/ui/Root.kt'; q=open(f).read()
+    for a,b in (("rememberPagerState(pageCount",'rememberPagerState(initialPage = 4, pageCount'),("mutableStateOf<SettingsPage?>(null) }",'mutableStateOf<SettingsPage?>(SettingsPage.MAP) }')): assert q.count(a)==1; q=q.replace(a,b)
+    open(f,'w').write(q)
 json.dump(d,open(J,'w')); open(K,'w').write(s); open(T,'w').write(t)

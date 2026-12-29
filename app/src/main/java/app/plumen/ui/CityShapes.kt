@@ -177,11 +177,18 @@ internal class CityShapes(private val lat0: Double, private val lon0: Double) {
         else -> emptyList()
     }.map { l -> l.map { spot(it.latitude(), it.longitude()) } }
 
-    /** The walls of [houses]; those less than [soft] metres from [near] get round corners. */
-    fun walls(houses: List<House>, near: Spot, soft: Double = SOFT): FeatureCollection = FeatureCollection.fromFeatures(houses.map { h ->
-        val rings = if (h.away(near) < soft) h.rings.map(::rounded) else h.rings
-        Feature.fromGeometry(polygon(rings)).apply { addNumberProperty("h", h.height); addNumberProperty("b", h.base); addNumberProperty("tone", h.tone); addBooleanProperty("s", h.hides) }
-    })
+    /**
+     * The walls of [houses]; those less than [soft] metres from [near] get round corners. Houses that look alike are
+     * one shape: the map keeps the height and colour of each shape many times, and a town has thousands of houses.
+     * In one shape all outlines have to run the same way, and courtyards the other.
+     */
+    fun walls(houses: List<House>, near: Spot, soft: Double = SOFT): FeatureCollection = FeatureCollection.fromFeatures(
+        houses.groupBy { h -> Triple(h.height, h.base, h.hides) }.values.map { alike ->
+            val h = alike[0]
+            val shapes = alike.map { polygon((if (it.away(near) < soft) it.rings.map(::rounded) else it.rings).mapIndexed { i, ring -> if ((area(ring) > 0) == (i == 0)) ring else ring.reversed() }) }
+            Feature.fromGeometry(MultiPolygon.fromPolygons(shapes)).apply { addNumberProperty("h", h.height); addNumberProperty("b", h.base); addNumberProperty("tone", h.tone); addBooleanProperty("s", h.hides) }
+        },
+    )
 
     /**
      * The windows of the houses less than [within] metres from [near], the nearest first and no more than [most]: a house
