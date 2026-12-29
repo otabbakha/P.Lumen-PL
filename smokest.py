@@ -37,7 +37,14 @@ if PART=='rest':
 if PART=='fahrt':
     sh('setprop','debug.plumen.page','x')
     for l in ('en','de'):
-        for n in (True,False): start(l,n); tap(L[l][0],last=True); time.sleep(5); show('trips'); big(f"fahrt_{l}_{'dunkel' if n else 'hell'}")
+        for n in (True,False):
+            start(l,n); tap(L[l][0],last=True); time.sleep(4); N=nodes(); m=find('Dezember' if l=='de' else 'December',N)
+            if m: tapb(m[0])
+            for _ in range(8):
+                N=nodes(); b=find('Lidl',N)
+                if b and b[0][3]<1950: break
+                sh('input','swipe','540','1700','540','1200','500'); time.sleep(1.5)
+            print('RES lidl',l,b[:1]); show('trips'); big(f"fahrt_{l}_{'dunkel' if n else 'hell'}")
 print('RES exits',adb("adb shell dumpsys activity exit-info app.plumen | grep -E 'reason=' | head -12"))
 print('RES crash',adb('adb logcat -d -b crash')[-800:])
 print('RES done')
