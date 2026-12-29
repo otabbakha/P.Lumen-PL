@@ -23,6 +23,11 @@ if v=='nofill':
     for k in d['before']: d['before'][k]=[l for l in d['before'][k] if not l['id'].startswith(('city_shade_','city_case','city_road','city_middle'))]
 if v=='bilder':
     a='VectorMap(map, lines, pins,'; assert t.count(a)==1; t=t.replace(a,'VectorMap(map, lines, if (tmpKind == "p") emptyList() else pins,')
+if v=='dreh':
+    a='        kotlinx.coroutines.delay(if (runs == 0) 3600000 else 14000)\n'; assert t.count(a)==1
+    t=t.replace(a,'''        if (tmpKind == "d") { while (tmpProp("debug.turn") != "1") kotlinx.coroutines.delay(300)
+            tmpLog("turn start"); gl.easeCamera(CameraUpdateFactory.newCameraPosition(CameraPosition.Builder(gl.cameraPosition).bearing(cam[2] + 180).build()), 1500, false); kotlinx.coroutines.delay(1500); tmpLog("turn end") }
+'''+a,1)
 if v=='schalter':
     f='app/src/main/java/app/plumen/ui/Root.kt'; q=open(f).read()
     for a,b in (("rememberPagerState(pageCount",'rememberPagerState(initialPage = 4, pageCount'),("mutableStateOf<SettingsPage?>(null) }",'mutableStateOf<SettingsPage?>(SettingsPage.MAP) }')): assert q.count(a)==1; q=q.replace(a,b)

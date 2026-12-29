@@ -24,19 +24,14 @@ def still(cam,k,night,secs=24,on='1'): sh('setprop','debug.on',on); sh('setprop'
 def diff(a,b):
     from PIL import ImageChops
     h=ImageChops.difference(a,b).convert('L').histogram(); t=sum(h); return 'pixels off by more than 8: %.4f %%'%(100*sum(h[9:])/t)
-if PART in ('mess','mess2','paris'):
-    for k in '1110' if PART=='mess' else '111': drive({'mess':STADT,'mess2':INNEN,'paris':PARIS}[PART],k,5,300)
-if PART=='lang': drive(INNEN,'1',25,900)
-if PART=='bilder':
-    for nm,cam in (('innen',INNEN),('paris',PARIS),('stadt',STADT)):
-        for nn in (True,False): still(cam,'1',nn,30); big(f'{nm}_{"dunkel" if nn else "hell"}',full=True)
-    for nn in (True,False): still(STADT,'p',nn,30); big(f'klein_{"dunkel" if nn else "hell"}',full=True)
-if PART=='schalter':
-    sh('setprop','debug.plumen.page','x')
-    for l,n,sc in (('en',True,'1.0'),('en',False,'1.0'),('de',True,'1.0'),('de',True,'1.5'),('de',False,'1.0'),('pt',True,'1.0')):
-        start(l,n,sc); time.sleep(3)
-        for _ in range(4): sh('input','swipe','540','1700','540','700','500'); time.sleep(1)
-        big(f"schalter_{l}_{'dunkel' if n else 'hell'}"+('_150' if sc=='1.5' else ''))
+for nm,cam in (('stadt',STADT),('innen',INNEN),('paris',PARIS)):
+    sh('setprop','debug.turn','0'); still(cam,'d',nm!='innen',32); big(f'dreh_{nm}_0')
+    t0=time.time(); sh('setprop','debug.turn','1'); g=[]
+    while time.time()-t0<9: g.append((time.time()-t0,shotim()))
+    print('RES times',nm,[round(a,1) for a,_ in g])
+    for w in (1.0,1.8,2.6,3.6,5.0,8.0):
+        a,im=min(g,key=lambda x:abs(x[0]-w)); big(f'dreh_{nm}_{int(w*10):02d}',im)
+    for l in out()[-6:]: print('RES',nm,l)
 print('RES exits',adb("adb shell dumpsys activity exit-info app.plumen | grep -E 'reason=' | head -12"))
 print('RES crash',adb('adb logcat -d -b crash')[-800:])
 print('RES done')
