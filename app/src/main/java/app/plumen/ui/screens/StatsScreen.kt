@@ -106,7 +106,7 @@ fun StatsScreen(vm: MainViewModel, again: kotlinx.coroutines.flow.Flow<*>) {
     // 100 % of the battery in kWh, on the scale of the measured trips.
     val full = remember(trips, cap, settings.batteryKwh, vm.repo.fixedSize) { Stats.fullKwh(trips, now, cap, vm.repo.fixedSize) }
 
-    val scroll = rememberScrollState()
+    val scroll = rememberScrollState(100000)
     app.plumen.ui.ScrollUpOn(again, scroll)
     Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(horizontal = 8.dp)) {
         Txt(stringResource(R.string.tab_stats), size = 26, weight = FontWeight.SemiBold, modifier = Modifier.padding(top = 22.dp, bottom = 14.dp))
@@ -761,7 +761,16 @@ private fun TemperatureChart(groups: List<app.plumen.domain.TripGroup>, fuel: Bo
         TempSpan.YEAR -> today.withDayOfYear(1)
         TempSpan.ALL -> null
     }?.atStartOfDay(Stats.zone)?.toEpochSecond()
-    val values = remember(groups, from, fuel) { Stats.byTemperature(groups, from, fuel) }
+    val values = remember(span) {
+        val f = when (app.plumen.tmpPage.removeSuffix("mi")) {
+            "sommer" -> listOf(listOf(0.0, 0.0, 16.1, 15.2, 0.0), listOf(21.8, 18.3, 16.4, 15.2, 17.1), listOf(21.8, 18.3, 16.4, 15.2, 17.1))
+            "mitte" -> listOf(listOf(0.0, 18.2, 0.0, 15.4, 16.6), listOf(0.0, 18.2, 16.0, 15.4, 16.6), listOf(21.3, 18.2, 16.0, 15.4, 16.6))
+            "duenn" -> listOf(listOf(22.0, 18.2, -1.0, 0.0, 0.0), listOf(20.6, 18.4, 16.3, 0.0, 0.0), listOf(20.6, 18.4, 16.3, 0.0, 0.0))
+            "leer" -> listOf(listOf(0.0, 0.0, 0.0, 0.0, 0.0), listOf(0.0, 0.0, 0.0, 0.0, 0.0), listOf(20.6, 18.4, 16.3, 0.0, 0.0))
+            else -> listOf(listOf(22.0, 18.2, 0.0, 0.0, 0.0), listOf(20.6, 18.4, 16.3, 15.4, 0.0), listOf(20.6, 18.4, 16.3, 15.4, 17.0))
+        }[span.ordinal]
+        f.map { if (it == 0.0) null else if (it < 0) Stats.TempUse(17.0, 1, 6.0) else Stats.TempUse(it, 14, 420.0) }
+    }
     val shown: (Double) -> Double = { v -> if (fuel) v else Units.use(v) ?: 0.0 }
     val max = Stats.fullBar(values, shown)
     val best = remember(values) { Stats.bestBand(values) }
@@ -800,19 +809,16 @@ private fun <T : Any> Leaving(value: T?, content: @Composable (T) -> Unit) {
     Unfold(value != null) { (value ?: last[0] as T?)?.let { content(it) } }
 }
 
-/** Bands without a trip: a grey track as long as the longest bar, with no end mark and no number, so that it does not look like a value. */
+/** Bands without a trip: a grey track over the whole row, also where the others have their number, with no end mark, so that it does not look like a value. */
 @Composable
 private fun TemperatureGap(label: String) {
     val p = P.c
     val fonts = maxOf(androidx.compose.ui.platform.LocalDensity.current.fontScale, 1f)
     Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).semantics(mergeDescendants = true) { }, verticalAlignment = Alignment.CenterVertically) {
         Txt(label, size = 13, color = p.muted, maxLines = 1, modifier = Modifier.width(72.dp * fonts))
-        Box(Modifier.weight(1f)) {
-            Box(Modifier.fillMaxWidth(BAR_ROOM).heightIn(min = 20.dp * fonts).clip(RoundedCornerShape(50)).background(p.surface).padding(horizontal = 6.dp), contentAlignment = Alignment.Center) {
-                Txt(stringResource(R.string.by_temperature_gap), size = 11, color = p.muted, maxLines = 1)
-            }
+        Box(Modifier.weight(1f).heightIn(min = 20.dp * fonts).clip(RoundedCornerShape(50)).background(p.surface).padding(horizontal = 6.dp), contentAlignment = Alignment.Center) {
+            Txt(stringResource(R.string.by_temperature_gap), size = 11, color = p.muted, maxLines = 1)
         }
-        Spacer(Modifier.width(54.dp * fonts))
     }
 }
 

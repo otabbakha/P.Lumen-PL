@@ -28,7 +28,8 @@ object Units {
 
     fun follow(s: AppSettings) = set(s.distanceUnit, s.currency)
 
-    internal fun set(d: DistanceUnit, c: Currency) {
+    internal fun set(d0: DistanceUnit, c: Currency) {
+        val d = if (app.plumen.tmpPage.endsWith("mi")) DistanceUnit.MILES else d0
         if (distance != d) distance = d
         if (currency != c) currency = c
     }
