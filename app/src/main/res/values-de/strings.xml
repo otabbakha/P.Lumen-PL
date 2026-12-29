@@ -168,7 +168,7 @@
     <string name="not_now">Nicht jetzt</string>
     <string name="fix_map">Karte verbessern</string>
     <string name="show_roads">Straßen anzeigen</string>
-    <string name="show_roads_sub">Fahrten im Tagesplan folgen den Straßen. Start und Ziel jeder Teilstrecke und deine IP-Adresse gehen an FOSSGIS (OpenStreetMap), jede Teilstrecke nur einmal.</string>
+    <string name="show_roads_sub">Fahrten im Tagesplan folgen den Straßen, und das Ende deiner letzten Fahrt wird geprüft. Start und Ziel jeder Teilstrecke und deine IP-Adresse gehen an FOSSGIS (OpenStreetMap), jede Teilstrecke nur einmal.</string>
     <string name="map_mark">Position auf der Karte</string>
     <string name="map_mark_sub">Dein Auto in seinen Farben oder ein einfacher Pfeil.</string>
     <string name="map_mark_car">Auto</string>
@@ -187,7 +187,7 @@
     <string name="paint_green">Grün</string>
     <string name="paint_orange">Orange</string>
     <string name="paint_yellow">Gelb</string>
-    <string name="roads_ask">Damit Fahrten den Straßen folgen, gehen Start und Ziel jeder Teilstrecke und deine IP-Adresse an den OpenStreetMap-Routendienst FOSSGIS, jede Teilstrecke nur einmal.</string>
+    <string name="roads_ask">Damit Fahrten den Straßen folgen und P.Lumen das Ende deiner letzten Fahrt prüfen kann, gehen Start und Ziel jeder Teilstrecke und deine IP-Adresse an den OpenStreetMap-Routendienst FOSSGIS, jede Teilstrecke nur einmal.</string>
     <string name="roads_note">Die Routen sind entlang der Straßen von Start bis Ziel berechnet. Dein wirklicher Weg kann abweichen. Ausschalten unter Einstellungen › Navigation und Karte.</string>
     <string name="roads_off_note">Gerade Linien zwischen Start und Ziel.</string>
     <string name="road_calculated">Berechnete Route</string>
