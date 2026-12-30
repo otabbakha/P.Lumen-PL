@@ -206,12 +206,12 @@ private const val ARROW = "arrow"
 private const val DIGIT = 0.711f
 /** The arrow between two values, drawn: the one of the font sits too low and is too thin. */
 private fun arrow(color: Color, weight: FontWeight) = mapOf(ARROW to androidx.compose.foundation.text.InlineTextContent(
-    androidx.compose.ui.text.Placeholder(androidx.compose.ui.unit.TextUnit(0.86f, androidx.compose.ui.unit.TextUnitType.Em), androidx.compose.ui.unit.TextUnit(DIGIT, androidx.compose.ui.unit.TextUnitType.Em), androidx.compose.ui.text.PlaceholderVerticalAlign.AboveBaseline),
+    androidx.compose.ui.text.Placeholder(androidx.compose.ui.unit.TextUnit(1.26f, androidx.compose.ui.unit.TextUnitType.Em), androidx.compose.ui.unit.TextUnit(DIGIT, androidx.compose.ui.unit.TextUnitType.Em), androidx.compose.ui.text.PlaceholderVerticalAlign.AboveBaseline),
 ) {
     androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
         val em = size.height / DIGIT; val w = em * (if (weight.weight >= 600) 0.135f else 0.11f)
-        val y = size.height / 2; val x = size.width - w / 2; val h = em * 0.22f
-        val path = androidx.compose.ui.graphics.Path().apply { moveTo(w / 2, y); lineTo(x, y); moveTo(x - h, y - h); lineTo(x, y); lineTo(x - h, y + h) }
+        val y = size.height / 2; val x = size.width - 0.2f * em - w / 2; val h = em * 0.22f
+        val path = androidx.compose.ui.graphics.Path().apply { moveTo(0.2f * em + w / 2, y); lineTo(x, y); moveTo(x - h, y - h); lineTo(x, y); lineTo(x - h, y + h) }
         drawPath(path, color, style = androidx.compose.ui.graphics.drawscope.Stroke(w, cap = androidx.compose.ui.graphics.StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
     }
 })

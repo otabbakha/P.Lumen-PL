@@ -435,7 +435,7 @@ private fun AltitudeRow(g: TripGroup) {
     if (all.isEmpty()) return
     fun n(v: Double) = Fmt.n(v).replace("-", "\u2212")
     val label = stringResource(R.string.altitude)
-    if (g.count <= 4) { Detail(Ic.mountain, label, all.joinToString(" → ") { n(it.second) } + " m"); return }
+    if (g.count <= 2) { Detail(Ic.mountain, label, all.joinToString(" → ") { n(it.second) } + " m"); return }
     var open by remember { mutableStateOf(app.plumen.tmpPage.endsWith("open")) }
     Row(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable(role = Role.Button) { open = !open }.heightIn(min = 44.dp),
@@ -478,7 +478,7 @@ internal fun TmpAlt(vm: MainViewModel, page: String) {
     }
     val g = remember(page) { when {
         page.startsWith("alt1") -> group(Triple("Wedel, Musterweg", 3.0, 0.0), Triple("Hamburg, Beispielufer", 1.0, 21.4))
-        page.startsWith("alt4") -> group(Triple("Wedel, Musterweg", 3.0, 0.0), Triple("Pinneberg, Musterallee", 12.0, 11.8), Triple("Quickborn, Beispielstraße", 19.0, 13.1), Triple("Norderstedt, Am Musterwald", 31.0, 10.2), Triple("Hamburg, Beispielufer", 1.0, 20.9))
+        page.startsWith("alt5") -> group(Triple("Wedel, Musterweg", 3.0, 0.0), Triple("Pinneberg, Musterallee", 12.0, 11.8), Triple("Norderstedt, Am Musterwald", 31.0, 15.6), Triple("Hamburg, Beispielufer", 1.0, 20.9))
         page.startsWith("alt2") -> group(Triple("Wedel, Musterweg", 3.0, 0.0), Triple("Pinneberg, Musterallee", 12.0, 11.8), Triple("Hamburg, Beispielufer", 1.0, 19.6))
         else -> group(Triple("Wedel, Musterweg", 3.0, 0.0), Triple("Pinneberg, Musterallee", 12.0, 11.8), Triple("Quickborn, Beispielstraße", 19.0, 13.1), Triple("Norderstedt, Am Musterwald", 31.0, 10.2),
             Triple("Ahrensburg, Beispielring", 44.0, 19.3), Triple("Reinbek, Mustertwiete", 23.0, 18.7), Triple("Hamburg, Beispielufer", 1.0, 20.9))
