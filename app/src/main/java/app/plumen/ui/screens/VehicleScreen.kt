@@ -238,7 +238,7 @@ fun VehicleScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Txt(stringResource(R.string.range).uppercase(), size = 12, color = p.dim, weight = FontWeight.SemiBold, letter = 1f)
                         Spacer(Modifier.width(6.dp))
-                        Icon(if (own != null) Ic.road else Ic.cockpit, null, tint = p.muted, modifier = Modifier.size(20.dp))
+                        Icon(if (own != null) Ic.road else if (s.powertrain == Powertrain.PLUGIN_HYBRID && s.rangeElectricKm == null && s.rangeFuelKm != null) Ic.fuel else Ic.cockpit, null, tint = p.muted, modifier = Modifier.size(20.dp))
                     }
                     Row(verticalAlignment = Alignment.Bottom) {
                         Txt(Fmt.dist(own ?: s.rangeTotalKm), size = 34, weight = FontWeight.SemiBold, letter = -1f)
@@ -1053,8 +1053,8 @@ private fun NoLevelCard(brand: String, appName: String, hybrid: Boolean, onClose
                     Txt(if (de) "Kein Akkustand von deinem Auto" else "No battery level from your car", size = 15, weight = FontWeight.SemiBold)
                     Spacer(Modifier.height(4.dp))
                     Txt(
-                        if (de) "Ohne ihn kann P.Lumen weder " + (if (hybrid) "elektrische Reichweite" else "Reichweite") + " noch Ladungen zeigen. Schau nach, ob die $appName-App einen Akkustand zeigt. Wenn nicht, frag deinen $brand-Händler, ob die Online-Dienste für dein Auto aktiv sind."
-                        else "Without it, P.Lumen can't show the " + (if (hybrid) "electric range" else "range") + " or record charges. Check whether the $appName app shows a battery level. If not, ask your $brand dealer whether the online services are active for your car.",
+                        if (de) "Ohne ihn zeigt P.Lumen keine " + (if (hybrid) "elektrische Reichweite" else "Reichweite") + " und keine Ladungen. Fehlt er auch in der $appName-App, frag deinen Händler, ob die Online-Dienste aktiv sind."
+                        else "Without it, P.Lumen can't show the " + (if (hybrid) "electric range" else "range") + " or charges. If the $appName app doesn't show it either, ask your dealer whether the online services are active.",
                         size = 13, color = p.muted,
                     )
                 }
