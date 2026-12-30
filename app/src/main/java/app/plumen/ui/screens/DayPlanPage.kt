@@ -1,5 +1,7 @@
 package app.plumen.ui.screens
 
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -325,7 +327,7 @@ private fun TripDetails(g: TripGroup, vm: MainViewModel, context: TripsContext, 
         else if (level != null) Detail(Ic.battery, stringResource(R.string.battery), level)
         if (electric && g.socManual && !editable && !g.byLevel) Txt(stringResource(R.string.soc_replaced), size = 12, color = p.dim, modifier = Modifier.padding(start = 24.dp, bottom = 6.dp))
         g.temp?.let { Detail(Ic.cloudSun, stringResource(R.string.outside), Fmt.n(it) + " °C") }
-        g.altDiff?.let { Detail(Ic.mountain, stringResource(R.string.elevation), (if (it >= 0) "+" else "−") + Fmt.n(kotlin.math.abs(it)) + " m") }
+        AltitudeRow(g)
         // Where the values come from, with the stored answers for this trip while they are kept.
         val saved by vm.rawTrips.collectAsStateWithLifecycle()
         val span = rawSpan(g)
@@ -422,5 +424,65 @@ private fun SocSheet(g: TripGroup, entered: List<Long>, vm: MainViewModel, onDis
             val ok = both && startNow > endNow && fits
             PButton(stringResource(R.string.save), Modifier.weight(1f), selected = ok, enabled = ok) { vm.setTripSoc(g.ids, startNow.toDouble() to endNow.toDouble()); onDismiss() }
         }
+    }
+}
+
+@Composable
+private fun AltitudeRow(g: TripGroup) {
+    val p = P.c
+    val names = DayPlan.addresses(g)
+    val all = (listOf(g.first.startAlt) + g.trips.map { it.endAlt }).mapIndexedNotNull { i, a -> a?.let { names[i].orEmpty() to it } }
+    if (all.isEmpty()) return
+    fun n(v: Double) = Fmt.n(v).replace("-", "\u2212")
+    val label = stringResource(R.string.altitude)
+    if (g.count <= 3) { Detail(Ic.mountain, label, all.joinToString(" → ") { n(it.second) } + " m"); return }
+    var open by remember { mutableStateOf(app.plumen.tmpPage.endsWith("open")) }
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable(role = Role.Button) { open = !open }.heightIn(min = 44.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(Ic.mountain, null, tint = p.muted, modifier = Modifier.size(16.dp))
+        Spacer(Modifier.width(8.dp))
+        Txt(label, size = 13, color = p.muted, modifier = Modifier.weight(1f))
+        Spacer(Modifier.width(8.dp))
+        Txt(n(all.first().second) + " → " + n(all.last().second) + " m", size = 13)
+        Spacer(Modifier.width(6.dp))
+        Icon(Ic.chevron, null, tint = p.muted, modifier = Modifier.size(16.dp).then(Modifier.graphicsLayer { rotationZ = if (open) 270f else 90f }))
+    }
+    Unfold(open) {
+        Column(Modifier.fillMaxWidth().padding(start = 24.dp, end = 22.dp, bottom = 8.dp)) {
+            all.forEach { (name, a) ->
+                Row(Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
+                    Txt(name, size = 13, color = p.muted, modifier = Modifier.weight(1f))
+                    Spacer(Modifier.width(12.dp))
+                    Txt(n(a) + " m", size = 13)
+                }
+            }
+        }
+    }
+}
+
+/** Preview only: invented trips. */
+@Composable
+internal fun TmpAlt(vm: MainViewModel, page: String) {
+    val settings by vm.settings.collectAsStateWithLifecycle()
+    val day = java.time.LocalDate.now().minusDays(1)
+    val zone = java.time.ZoneId.systemDefault()
+    fun group(vararg st: Triple<String, Double?, Double>): TripGroup {
+        var t = day.atTime(9, 12).atZone(zone).toEpochSecond(); var soc = 78.0
+        return TripGroup(st.toList().zipWithNext().mapIndexed { i, (a, b) ->
+            val sec = (b.third / 38 * 3600).toLong(); val s0 = soc; soc -= b.third * 0.36
+            app.plumen.db.Trip(id = 100L + i, vehicleId = "demo", startTs = t, endTs = t + sec, distanceKm = b.third, kwh = b.third * 0.168, avgSpeed = 38.0, startSoc = s0, endSoc = soc,
+                startAlt = a.second, endAlt = b.second, temp = 6.0, source = "cloud", category = TripCategory.PRIVATE, startAddress = a.first, endAddress = b.first).also { t += sec + 540 }
+        })
+    }
+    val g = remember(page) { when {
+        page.startsWith("alt1") -> group(Triple("Wedel, Musterweg", 3.0, 0.0), Triple("Hamburg, Beispielufer", 1.0, 21.4))
+        page.startsWith("alt2") -> group(Triple("Wedel, Musterweg", 3.0, 0.0), Triple("Pinneberg, Musterallee", 12.0, 11.8), Triple("Hamburg, Beispielufer", 1.0, 19.6))
+        else -> group(Triple("Wedel, Musterweg", 3.0, 0.0), Triple("Pinneberg, Musterallee", 12.0, 11.8), Triple("Quickborn, Beispielstraße", 19.0, 13.1), Triple("Norderstedt, Am Musterwald", 31.0, 10.2),
+            Triple("Ahrensburg, Beispielring", 44.0, 19.3), Triple("Reinbek, Mustertwiete", 23.0, 18.7), Triple("Hamburg, Beispielufer", 1.0, 20.9))
+    } }
+    Box(Modifier.fillMaxSize().background(P.c.background).statusBarsPadding()) {
+        DayPlanPage(vm, OpenDay(day, g.first.id), listOf(g), TripsContext(emptyList(), settings, emptyList(), java.time.LocalDate.now()), emptyList(), {}) {}
     }
 }
