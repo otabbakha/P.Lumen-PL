@@ -1,7 +1,5 @@
 package app.plumen.ui
 
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Paint
@@ -192,29 +190,10 @@ fun Txt(
     text: String, size: Int = 14, color: Color = P.c.text, weight: FontWeight = FontWeight.Normal,
     modifier: Modifier = Modifier, maxLines: Int = Int.MAX_VALUE, letter: Float = 0f,
     align: androidx.compose.ui.text.style.TextAlign? = null,
-) = if ('→' in text) Text(
-    remember(text) { androidx.compose.ui.text.buildAnnotatedString { text.split('→').forEachIndexed { i, part -> if (i > 0) appendInlineContent(ARROW, "→"); append(part) } } },
-    modifier = modifier, color = color, fontSize = size.sp, fontWeight = weight, maxLines = maxLines,
-    overflow = TextOverflow.Ellipsis, letterSpacing = letter.sp, textAlign = align, inlineContent = remember(color, weight) { arrow(color, weight) },
-) else Text(
+) = Text(
     text, modifier = modifier, color = color, fontSize = size.sp, fontWeight = weight, maxLines = maxLines,
     overflow = TextOverflow.Ellipsis, letterSpacing = letter.sp, textAlign = align,
 )
-
-private const val ARROW = "arrow"
-/** As high as a digit of Roboto (em): on the baseline, its middle is the middle of the digits. */
-private const val DIGIT = 0.711f
-/** The arrow between two values, drawn: the one of the font sits too low and is too thin. */
-private fun arrow(color: Color, weight: FontWeight) = mapOf(ARROW to androidx.compose.foundation.text.InlineTextContent(
-    androidx.compose.ui.text.Placeholder(androidx.compose.ui.unit.TextUnit(1.26f, androidx.compose.ui.unit.TextUnitType.Em), androidx.compose.ui.unit.TextUnit(DIGIT, androidx.compose.ui.unit.TextUnitType.Em), androidx.compose.ui.text.PlaceholderVerticalAlign.AboveBaseline),
-) {
-    androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
-        val em = size.height / DIGIT; val w = em * (if (weight.weight >= 600) 0.135f else 0.11f)
-        val y = size.height / 2; val x = size.width - 0.2f * em - w / 2; val h = em * 0.22f
-        val path = androidx.compose.ui.graphics.Path().apply { moveTo(0.2f * em + w / 2, y); lineTo(x, y); moveTo(x - h, y - h); lineTo(x, y); lineTo(x - h, y + h) }
-        drawPath(path, color, style = androidx.compose.ui.graphics.drawscope.Stroke(w, cap = androidx.compose.ui.graphics.StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
-    }
-})
 
 /** The phone's font is set clearly larger: words get a second line, and what stood side by side may stand below each other. */
 val largeFont: Boolean @Composable get() = androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.1f
