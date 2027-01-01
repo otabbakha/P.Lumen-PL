@@ -309,12 +309,12 @@ private fun TripDetails(g: TripGroup, vm: MainViewModel, context: TripsContext, 
             else Figure(Fmt.litres(fuel), stringResource(R.string.fuel), 17, Modifier.weight(1f))
             Figure(if (st.hasCost) Fmt.approx(g.kwhEstimated, Fmt.money(st.cost)) else "–", stringResource(R.string.cost), 17, Modifier.weight(1f))
         }
-        wholeTime(g)?.let { Txt(it, size = 12, color = p.muted, align = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp)) }
+        if (!none) wholeTime(g)?.let { Txt(it, size = 12, color = p.muted, align = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp)) }
         Segmented(TripCategory.entries.map { it to categoryLabel(it) }, cat) { c -> cat = c; vm.setCategory(g.ids, c) }
         Spacer(Modifier.height(12.dp))
         Divider()
         Spacer(Modifier.height(4.dp))
-        if (none) Detail(Ic.clock, stringResource(R.string.duration), Fmt.duration(g.drivingSec))
+        if (none) { Detail(Ic.clock, if (timeDe()) "Fahrzeit" else "Driving", Fmt.duration(g.drivingSec)); wholeMin(g)?.let { Txt(wholeTime(g)!!, size = 12, color = p.muted, modifier = Modifier.padding(start = 24.dp, bottom = 6.dp)) } }
         if (g.drivingSec > 0) Detail(Ic.gauge, stringResource(R.string.avg_speed), Fmt.speed(g.distanceKm / (g.drivingSec / 3600.0)))
         // Both kinds of energy in a plug-in hybrid.
         if (kwh != null && fuel != null) Detail(Ic.fuel, stringResource(R.string.fuel_used), Fmt.litres(fuel))
@@ -428,13 +428,15 @@ private fun SocSheet(g: TripGroup, entered: List<Long>, vm: MainViewModel, onDis
 }
 
 private fun timeDe() = java.util.Locale.getDefault().language == "de"
+/** The minutes of driving, as shown, and those of the whole way; null without a stop that counts. */
+private fun wholeMin(g: TripGroup): Pair<Long, Long>? {
+    val all = Math.round((g.endTs - g.startTs) / 60.0); val stood = all - Math.round(g.drivingSec / 60.0)
+    return if (g.count > 1 && stood >= 5) all to stood else null
+}
 private fun wholeTime(g: TripGroup): String? {
-    val all = g.endTs - g.startTs
-    if (all - g.drivingSec <= 300) return null
-    fun t(sec: Long) = Fmt.duration(sec).replace(' ', '\u00a0')
-    val charging = g.fastSec.filterNotNull().sum()
-    return if (timeDe()) "Insgesamt\u00a0" + t(all) + (if (charging > 0) " · davon\u00a0" + t(charging) + "\u00a0Laden" else "")
-        else t(all) + "\u00a0in\u00a0total" + (if (charging > 0) " · " + t(charging) + "\u00a0charging" else "")
+    val (all, stood) = wholeMin(g) ?: return null
+    fun t(min: Long) = Fmt.duration(min * 60).replace(' ', '\u00a0')
+    return if (timeDe()) "Insgesamt\u00a0" + t(all) + " · " + t(stood) + "\u00a0Pause" else t(all) + "\u00a0in\u00a0total · " + t(stood) + "\u00a0stopped"
 }
 
 private class TmpLeg(val to: String, val km: Double, val min: Int, val pause: Int = 0, val charge: Int? = null, val soc: Double = 0.0)
@@ -444,17 +446,17 @@ internal fun TmpTime(vm: MainViewModel, page: String) {
     val settings by vm.settings.collectAsStateWithLifecycle()
     val day = java.time.LocalDate.now().minusDays(1)
     fun group(from: String, legs: List<TmpLeg>): TripGroup {
-        var t = day.atTime(8, 20).atZone(java.time.ZoneId.systemDefault()).toEpochSecond(); var soc = 82.0; var at = from
+        var t = day.atTime(8, 20).atZone(java.time.ZoneId.systemDefault()).toEpochSecond(); var soc = 82.0; val none = page.startsWith("zeitohne"); var at = from
         val trips = legs.mapIndexed { i, l ->
             val end = soc - l.km * 0.42
-            app.plumen.db.Trip(id = 100L + i, vehicleId = "demo", startTs = t, endTs = t + l.min * 60L, distanceKm = l.km, kwh = l.km * 0.187, avgSpeed = l.km / l.min * 60, startSoc = soc, endSoc = end,
+            app.plumen.db.Trip(id = 100L + i, vehicleId = "demo", startTs = t, endTs = t + l.min * 60L, distanceKm = l.km, kwh = if (page.startsWith("zeitohne")) null else l.km * 0.187, avgSpeed = l.km / l.min * 60, startSoc = soc.takeIf { !none }, endSoc = end.takeIf { !none },
                 temp = 6.0, source = "cloud", category = TripCategory.PRIVATE, startAddress = at, endAddress = l.to).also { t += (l.min + l.pause) * 60L; at = l.to; soc = if (l.charge != null) l.soc else end }
         }
         return TripGroup(trips, legs.dropLast(1).map { l -> l.charge?.let { it * 60L } })
     }
     val g = remember(page) { when {
         page.startsWith("zeitkurz") -> group("Hamburg, Musterweg", listOf(TmpLeg("Lüneburg, Beispielstraße", 54.3, 47)))
-        page.startsWith("zeitpark") -> group("Hamburg, Musterweg", listOf(TmpLeg("Buchholz, Musterallee", 36.2, 34, 22), TmpLeg("Lüneburg, Beispielstraße", 48.1, 43)))
+        page.startsWith("zeitpark") || page.startsWith("zeitohne") -> group("Hamburg, Musterweg", listOf(TmpLeg("Buchholz, Musterallee", 36.2, 34, 22), TmpLeg("Lüneburg, Beispielstraße", 48.1, 43)))
         else -> group("Hamburg, Musterweg", listOf(TmpLeg("Ladepark Nord", 118.4, 88, 31, 26, 78.0), TmpLeg("Rasthof Eichental", 109.7, 79, 38, 24, 80.0), TmpLeg("Autohof Lindenau", 121.3, 84, 29, 27, 79.0), TmpLeg("Ladepark Waldrand", 88.6, 71, 24, 19, 70.0), TmpLeg("Würzburg, Beispielufer", 76.2, 62)))
     } }
     Box(Modifier.fillMaxSize().background(P.c.background).statusBarsPadding()) {
