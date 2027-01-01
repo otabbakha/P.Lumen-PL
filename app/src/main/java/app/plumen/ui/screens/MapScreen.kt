@@ -54,6 +54,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -709,7 +710,8 @@ internal fun ResultPanel(pl: Planned, electric: Boolean, fahrenheit: Boolean, na
             }
             if (electric) {
                 Spacer(Modifier.height(10.dp))
-                SectionLabel(stringResource(R.string.route_stops))
+                if (here != null && done.done.isNotEmpty()) Row(verticalAlignment = Alignment.CenterVertically) { Box(Modifier.weight(1f)) { SectionLabel(stringResource(R.string.route_stops)) }; HistoryButton(false) {} }
+                else SectionLabel(stringResource(R.string.route_stops))
                 if (plan.stops.isEmpty() && plan.reachable) Txt(stringResource(R.string.route_no_stop), size = 14, color = p.muted, modifier = Modifier.padding(4.dp))
                 pl.ownNetworksKm?.let { km ->
                     Row(Modifier.padding(start = 4.dp, end = 4.dp, bottom = 4.dp)) {
@@ -1399,10 +1401,10 @@ internal fun hereText() = if (de()) "Du bist hier" else "You're here"
     fun ch(name: String, km: Double, kw: Double?) = Candidate(app.plumen.car.Charger(name, 52.0 - km / 1000, 10.0, 0.0, 8, kw, true, false, name), km, 0.4, 0.4)
     val second = if (page.endsWith("long")) "Rasthof Eichental, Ladepark am Waldrand" else "Rasthof Eichental"
     val first = if (page.endsWith("long")) "Ladepark Nord an der alten Landstrasse" else "Ladepark Nord"
-    val all = listOf(ch(first, 142.0, 300.0), ch(second, 238.0, 150.0))
-    val road = app.plumen.route.Road(listOf(app.plumen.route.RoutePoint(52.0, 10.0, 0.0), app.plumen.route.RoutePoint(51.69, 10.0, 310.0)), 310.0, 185.0)
+    val all = listOf(ch(first, 142.0, 300.0), ch(second, 238.0, 150.0), ch("Autohof Lindenau", 356.0, 300.0))
+    val road = app.plumen.route.Road(listOf(app.plumen.route.RoutePoint(52.0, 10.0, 0.0), app.plumen.route.RoutePoint(51.5, 10.0, 500.0)), 500.0, 295.0)
     val input = PlanInput(85.0, 15, 80, 46.0, 18.5, 0.51, emptySet(), homePrice = 0.30, otherPrice = 0.59)
-    val pl = remember { Planned.start(road, input, Found("Kassel", "", 51.69, 10.0), true).copy(at = System.currentTimeMillis() / 1000).withStations(all).let { if (it.plan.stops.size < 2) it.withStop(0, all[0]).withStop(1, all[1]) else it } }
+    val pl = remember { Planned.start(road, input, Found("Würzburg", "", 51.5, 10.0), true).copy(at = System.currentTimeMillis() / 1000).withStations(all).let { if (it.plan.stops.size < 3) it.withStop(0, all[0]).withStop(1, all[1]).withStop(2, all[2]) else it } }
     LaunchedEffect(Unit) { android.util.Log.i("TMPHIER", pl.plan.stops.joinToString { "${it.at.charger.name} ${it.at.alongKm}" }) }
     val stops = pl.plan.stops
     val legs = stops.mapIndexed { i, st ->
@@ -1410,12 +1412,41 @@ internal fun hereText() = if (de()) "Du bist hier" else "You're here"
         listOfNotNull((if (de()) "nach " else "after ") + km, st.at.charger.maxKw?.let { Fmt.n(it) + " kW" }).joinToString(" · ")
     }
     Box(Modifier.fillMaxSize().background(Color(app.plumen.ui.mapGround(P.c.dark))).padding(top = 40.dp, bottom = 30.dp, start = 12.dp, end = 12.dp), contentAlignment = Alignment.BottomCenter) {
-        if (page.startsWith("list")) Column(Modifier.clip(RoundedCornerShape(24.dp)).background(P.c.card).padding(top = 14.dp)) { ResultPanel(pl, true, false, "Waze", {}, {}, play = false, here = 0) {} }
+        if (page.startsWith("list")) Column(Modifier.clip(RoundedCornerShape(24.dp)).background(P.c.card).padding(top = 14.dp)) { ResultPanel(pl, true, false, "Waze", {}, {}, play = false, done = if (page.startsWith("listhist")) StopsDone(pl.at, done = setOf(0), seen = setOf(0)) else StopsDone(pl.at), here = if (page.startsWith("listhist")) 1 else 0) {} }
     }
     if (!page.startsWith("list")) {
-        val last = page.startsWith("last")
-        Sheet(stringResource(R.string.route_open_in, "Waze"), {}) {
-            NavStops("Waze", stops.map { it.at.charger.label() }, pl.dest.name, if (last) stops.size else 1, if (last) StopsDone(0, done = setOf(0), seen = setOf(0)) else StopsDone(0), here = if (last) stops.size - 1 else 0, legs = legs, onClose = {}) {}
+        val last = page.startsWith("last"); val reached = page.startsWith("hist")
+        val n = if (last) 2 else if (reached) 2 else 0
+        val done = (0 until n).toSet()
+        var open by remember { mutableStateOf(page.startsWith("histopen")) }
+        Sheet(stringResource(R.string.route_open_in, "Waze"), {}, action = if (n == 0) null else { { HistoryButton(open) { open = !open } } }) {
+            androidx.compose.animation.AnimatedVisibility(open) {
+                Column(Modifier.padding(bottom = 12.dp)) {
+                    done.forEach { i -> if (i > 0) app.plumen.ui.Divider(); HistoryRow(stops[i].at.charger.label()) }
+                }
+            }
+            NavStops("Waze", stops.map { it.at.charger.label() }, pl.dest.name, if (last) stops.size else if (reached) 2 else 1, StopsDone(0, done = done, seen = done), here = if (reached) null else n, legs = legs, onClose = {}) {}
         }
+    }
+}
+@Composable private fun HistoryButton(open: Boolean, onClick: () -> Unit) = Row(
+    Modifier.clip(RoundedCornerShape(8.dp)).clickable(role = Role.Button, onClick = onClick).heightIn(min = 44.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically,
+) {
+    Txt(if (de()) "Verlauf" else "History", size = 14, color = P.c.active, weight = FontWeight.SemiBold, maxLines = 1)
+    Spacer(Modifier.width(4.dp))
+    Icon(Ic.chevron, null, tint = P.c.active, modifier = Modifier.size(16.dp).rotate(if (open) -90f else 90f))
+}
+@Composable private fun HistoryRow(name: String) {
+    val p = P.c
+    val undo: @Composable () -> Unit = { Box(Modifier.clip(RoundedCornerShape(8.dp)).clickable(role = Role.Button) {}.heightIn(min = 44.dp).padding(horizontal = 4.dp), contentAlignment = Alignment.CenterStart) { Txt(stringResource(R.string.route_done_undo), size = 13, color = p.active, weight = FontWeight.SemiBold) } }
+    Row(Modifier.fillMaxWidth().padding(vertical = 6.dp, horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(stopMark()).clip(CircleShape).border(1.5.dp, p.dim, CircleShape), contentAlignment = Alignment.Center) { Icon(Ic.check, null, tint = p.dim, modifier = Modifier.size(14.dp)) }
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Txt(name, size = 15, color = p.dim, maxLines = if (bigFont()) 2 else 1)
+            Txt(stringResource(R.string.route_done), size = 12, color = p.dim)
+            if (bigFont()) undo()
+        }
+        if (!bigFont()) undo()
     }
 }

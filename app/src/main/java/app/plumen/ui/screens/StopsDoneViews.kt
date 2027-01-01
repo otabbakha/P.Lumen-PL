@@ -200,7 +200,7 @@ internal fun StopList(pl: Planned, done: StopsDone, arrive: List<Arrival>, play:
             }
         }
         if (next == stops.size && leaving.isEmpty()) AllDone(pl.dest.name, divider = whole)
-        if (gone.isNotEmpty()) Row(
+        if (gone.isNotEmpty() && here == null) Row(
             Modifier.clip(RoundedCornerShape(8.dp)).clickable(role = Role.Button) { held.free(); all = !all }.heightIn(min = 44.dp).padding(horizontal = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
