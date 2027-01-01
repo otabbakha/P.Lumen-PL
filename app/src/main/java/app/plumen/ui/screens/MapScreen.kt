@@ -811,10 +811,10 @@ internal fun NavStops(app: String?, stops: List<String>, dest: String, next: Int
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Txt(name, size = 15, color = if (i < next) p.muted else p.text, maxLines = if (app.plumen.ui.largeFont) 2 else 1, modifier = Modifier.weight(1f, fill = false))
-                    if (!app.plumen.ui.largeFont) word?.invoke(" · ")
+                    Txt(name, size = 15, color = if (i < next) p.muted else p.text, maxLines = if (bigFont()) 2 else 1, modifier = Modifier.weight(1f, fill = false))
+                    if (!bigFont()) word?.invoke(" · ")
                 }
-                if (app.plumen.ui.largeFont) word?.invoke("")
+                if (bigFont()) word?.invoke("")
                 Txt(legs?.getOrNull(i) ?: stringResource(if (i < stops.size) R.string.route_stop_kind else R.string.route_destination), size = 12, color = p.muted)
             }
             Spacer(Modifier.width(8.dp))
@@ -1392,6 +1392,7 @@ private fun openNav(ctx: Context, lat: Double, lon: Double, name: String, pkg: S
     if (!chosen) runCatching { ctx.startActivity(intent) }
 }
 
+@Composable private fun bigFont() = app.plumen.ui.largeFont
 private fun de() = java.util.Locale.getDefault().language == "de"
 internal fun hereText() = if (de()) "Du bist hier" else "You're here"
 @Composable internal fun TmpHere(page: String) {
