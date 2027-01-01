@@ -1400,7 +1400,7 @@ internal fun hereText() = if (de()) "Du bist hier" else "You're here"
 @Composable internal fun TmpHere(page: String) {
     fun ch(name: String, km: Double, kw: Double?) = Candidate(app.plumen.car.Charger(name, 52.0 - km / 1000, 10.0, 0.0, 8, kw, true, false, name), km, 0.4, 0.4)
     val second = if (page.endsWith("long")) "Rasthof Eichental, Ladepark am Waldrand" else "Rasthof Eichental"
-    val first = if (page.endsWith("long")) "Ladepark Nord an der alten Landstrasse" else "Ladepark Nord"
+    val first = if (page.endsWith("long")) "Ladepark Nord an der alten Landstraße" else "Ladepark Nord"
     val all = listOf(ch(first, 142.0, 300.0), ch(second, 238.0, 150.0), ch("Autohof Lindenau", 356.0, 300.0))
     val road = app.plumen.route.Road(listOf(app.plumen.route.RoutePoint(52.0, 10.0, 0.0), app.plumen.route.RoutePoint(51.5, 10.0, 500.0)), 500.0, 295.0)
     val input = PlanInput(85.0, 15, 80, 46.0, 18.5, 0.51, emptySet(), homePrice = 0.30, otherPrice = 0.59)
