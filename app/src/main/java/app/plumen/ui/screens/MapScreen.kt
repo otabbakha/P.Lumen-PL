@@ -813,7 +813,7 @@ internal fun NavStops(app: String?, stops: List<String>, dest: String, next: Int
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Txt(name, size = 15, color = if (i < next) p.muted else p.text, maxLines = if (bigFont()) 2 else 1, modifier = Modifier.weight(1f, fill = false))
+                    Txt(name, size = 15, color = if (i < next && !at) p.muted else p.text, maxLines = if (bigFont()) 2 else 1, modifier = Modifier.weight(1f, fill = false))
                     if (!bigFont()) word?.invoke(" · ")
                 }
                 if (bigFont()) word?.invoke("")
