@@ -184,15 +184,15 @@ internal fun StopList(pl: Planned, done: StopsDone, arrive: List<Arrival>, play:
     LaunchedEffect(play) { if (!play) held.free() }
     val t = rememberLeaving(leaving, play, held::hold, onGone)
     // Before the first one has left, the list is still the whole one.
-    val whole = all || gone.isEmpty()
+    val whole = all || gone.isEmpty() || here != null
     Column(held.modifier()) {
         stops.forEachIndexed { i, st ->
             key(i) {
                 val row: @Composable () -> Unit = { StopRow(i, st, arrive[i], i == here) { onStop(i) } }
                 if (i in leaving) LeavingRow(t, RoundedCornerShape(14.dp)) { row() }
-                else AnimatedVisibility(whole || i == next, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
+                else AnimatedVisibility((whole || i == next) && !(here != null && i in gone), enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
                     Column {
-                        if (i > 0 && whole) Divider()
+                        if (i > (if (here != null) next else 0) && whole) Divider()
                         if (i in gone) DoneRow(st) { onStop(i) } else row()
                         if (eat != null && i !in gone) EatHint(i, pl, eat)
                     }
