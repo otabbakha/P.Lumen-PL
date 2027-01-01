@@ -1,5 +1,6 @@
 package app.plumen.ui.screens
 
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -301,13 +302,14 @@ private fun TripDetails(g: TripGroup, vm: MainViewModel, context: TripsContext, 
                 size = 13, color = p.muted, modifier = Modifier.weight(1f),
             )
             if (enter) { Spacer(Modifier.width(10.dp)); PButton(stringResource(R.string.soc_enter)) { levels = true } }
-        } else Row(Modifier.fillMaxWidth().padding(top = 2.dp, bottom = 10.dp)) {
+        } else Row(Modifier.fillMaxWidth().padding(top = 2.dp, bottom = if (wholeTime(g) == null) 10.dp else 6.dp)) {
             val st = remember(g, context) { context.stats(listOf(g)) }
-            Figure(Fmt.duration(g.drivingSec), stringResource(R.string.duration), 17, Modifier.weight(1f))
+            Figure(Fmt.duration(g.drivingSec), if (timeDe()) "Fahrzeit" else "Driving", 17, Modifier.weight(1f))
             if (kwh != null) Figure(Fmt.approx(g.kwhEstimated, Fmt.kwh(kwh)), stringResource(R.string.energy), 17, Modifier.weight(1f))
             else Figure(Fmt.litres(fuel), stringResource(R.string.fuel), 17, Modifier.weight(1f))
             Figure(if (st.hasCost) Fmt.approx(g.kwhEstimated, Fmt.money(st.cost)) else "–", stringResource(R.string.cost), 17, Modifier.weight(1f))
         }
+        wholeTime(g)?.let { Txt(it, size = 12, color = p.muted, align = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp)) }
         Segmented(TripCategory.entries.map { it to categoryLabel(it) }, cat) { c -> cat = c; vm.setCategory(g.ids, c) }
         Spacer(Modifier.height(12.dp))
         Divider()
@@ -422,5 +424,40 @@ private fun SocSheet(g: TripGroup, entered: List<Long>, vm: MainViewModel, onDis
             val ok = both && startNow > endNow && fits
             PButton(stringResource(R.string.save), Modifier.weight(1f), selected = ok, enabled = ok) { vm.setTripSoc(g.ids, startNow.toDouble() to endNow.toDouble()); onDismiss() }
         }
+    }
+}
+
+private fun timeDe() = java.util.Locale.getDefault().language == "de"
+private fun wholeTime(g: TripGroup): String? {
+    val all = g.endTs - g.startTs
+    if (all - g.drivingSec <= 300) return null
+    fun t(sec: Long) = Fmt.duration(sec).replace(' ', '\u00a0')
+    val charging = g.fastSec.filterNotNull().sum()
+    return if (timeDe()) "Insgesamt\u00a0" + t(all) + (if (charging > 0) " · davon\u00a0" + t(charging) + "\u00a0Laden" else "")
+        else t(all) + "\u00a0in\u00a0total" + (if (charging > 0) " · " + t(charging) + "\u00a0charging" else "")
+}
+
+private class TmpLeg(val to: String, val km: Double, val min: Int, val pause: Int = 0, val charge: Int? = null, val soc: Double = 0.0)
+/** Preview only: invented trips. */
+@Composable
+internal fun TmpTime(vm: MainViewModel, page: String) {
+    val settings by vm.settings.collectAsStateWithLifecycle()
+    val day = java.time.LocalDate.now().minusDays(1)
+    fun group(from: String, legs: List<TmpLeg>): TripGroup {
+        var t = day.atTime(8, 20).atZone(java.time.ZoneId.systemDefault()).toEpochSecond(); var soc = 82.0; var at = from
+        val trips = legs.mapIndexed { i, l ->
+            val end = soc - l.km * 0.42
+            app.plumen.db.Trip(id = 100L + i, vehicleId = "demo", startTs = t, endTs = t + l.min * 60L, distanceKm = l.km, kwh = l.km * 0.187, avgSpeed = l.km / l.min * 60, startSoc = soc, endSoc = end,
+                temp = 6.0, source = "cloud", category = TripCategory.PRIVATE, startAddress = at, endAddress = l.to).also { t += (l.min + l.pause) * 60L; at = l.to; soc = if (l.charge != null) l.soc else end }
+        }
+        return TripGroup(trips, legs.dropLast(1).map { l -> l.charge?.let { it * 60L } })
+    }
+    val g = remember(page) { when {
+        page.startsWith("zeitkurz") -> group("Hamburg, Musterweg", listOf(TmpLeg("Lüneburg, Beispielstraße", 54.3, 47)))
+        page.startsWith("zeitpark") -> group("Hamburg, Musterweg", listOf(TmpLeg("Buchholz, Musterallee", 36.2, 34, 22), TmpLeg("Lüneburg, Beispielstraße", 48.1, 43)))
+        else -> group("Hamburg, Musterweg", listOf(TmpLeg("Ladepark Nord", 118.4, 88, 31, 26, 78.0), TmpLeg("Rasthof Eichental", 109.7, 79, 38, 24, 80.0), TmpLeg("Autohof Lindenau", 121.3, 84, 29, 27, 79.0), TmpLeg("Ladepark Waldrand", 88.6, 71, 24, 19, 70.0), TmpLeg("Würzburg, Beispielufer", 76.2, 62)))
+    } }
+    Box(Modifier.fillMaxSize().background(P.c.background).statusBarsPadding()) {
+        DayPlanPage(vm, OpenDay(day, g.first.id), listOf(g), TripsContext(emptyList(), settings, emptyList(), java.time.LocalDate.now()), emptyList(), {}) {}
     }
 }
