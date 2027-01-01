@@ -154,12 +154,7 @@ fun VehicleScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.
         app.plumen.domain.ServiceDue.of(maint?.km, maint?.days, app.plumen.domain.ServiceDue.kmPerDay(trips, System.currentTimeMillis() / 1000))
     }
     val vehicle = vehicles.firstOrNull { it.id == settings.selectedVehicleId } ?: vehicles.firstOrNull()
-    val s = status?.let { r ->
-        if (!app.plumen.tmpPage.startsWith("soc")) r else r.copy(soc = null, rangeElectricKm = null, charging = false, plugged = false, chargingRate = null, remainingChargeSec = null).let {
-            if ("hybrid" in app.plumen.tmpPage) it.copy(powertrain = Powertrain.PLUGIN_HYBRID, fuelLevel = 58.0, rangeFuelKm = 390.0, soh = null) else it
-        }
-    }
-    var noLevel by remember { mutableStateOf("zu" !in app.plumen.tmpPage) }
+    val s = status
     // Average power of the charge under way; nothing in its first minutes.
     val kw by androidx.compose.runtime.produceState<Double?>(null, charges, s) {
         val c = charges.firstOrNull { it.endTs == null }
@@ -213,11 +208,11 @@ fun VehicleScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.
             // The demo is nobody's car: no brand above it, also when a logo is kept from a real account.
             logo = settings.logoPath.takeIf { it.isNotEmpty() && !settings.demo }?.let { File(it.substringBefore("?")) },
             brand = if (settings.demo) "" else vm.repo.auth.brand.label,
-            name = (if ("hybrid" in app.plumen.tmpPage) "3008 Hybrid" else vehicle?.label) ?: stringResource(R.string.app_name),
+            name = vehicle?.label ?: stringResource(R.string.app_name),
             state = if (offline) stringResource(R.string.offline_since, (s?.fetchedAt ?: s?.updatedAt)?.let { Fmt.time(it) } ?: "–")
                 else if (noCar != null) ""
                 else if (refreshing) stringResource(R.string.updating)
-                else ""+
+                else (if (settings.demo) stringResource(R.string.demo) + " · " else "") +
                     listOfNotNull(state, Fmt.updated(s?.updatedAt ?: s?.fetchedAt, stringResource(R.string.updated_now)) { ctx.getString(R.string.updated_ago, it) }).joinToString(" · "),
             dot = dot.takeIf { !offline },
             health = badge,
@@ -238,11 +233,11 @@ fun VehicleScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Txt(stringResource(R.string.range).uppercase(), size = 12, color = p.dim, weight = FontWeight.SemiBold, letter = 1f)
                         Spacer(Modifier.width(6.dp))
-                        Icon(if (own != null) Ic.road else if (s.powertrain == Powertrain.PLUGIN_HYBRID && s.rangeElectricKm == null && s.rangeFuelKm != null) Ic.fuel else Ic.cockpit, null, tint = p.muted, modifier = Modifier.size(20.dp))
+                        Icon(if (own != null) Ic.road else Ic.cockpit, null, tint = p.muted, modifier = Modifier.size(20.dp))
                     }
                     Row(verticalAlignment = Alignment.Bottom) {
                         Txt(Fmt.dist(own ?: s.rangeTotalKm), size = 34, weight = FontWeight.SemiBold, letter = -1f)
-                        if ((own ?: s.rangeTotalKm) != null) Txt(" " + app.plumen.data.Units.distance.short, size = 14, color = p.muted, modifier = Modifier.padding(bottom = 6.dp))
+                        Txt(" " + app.plumen.data.Units.distance.short, size = 14, color = p.muted, modifier = Modifier.padding(bottom = 6.dp))
                     }
                     if (own != null) Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(Ic.cockpit, null, tint = p.muted, modifier = Modifier.size(20.dp))
@@ -323,8 +318,7 @@ fun VehicleScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.
             }
         }
 
-        if (s != null) LevelBlock(s, settings.chargeLimit, kw) { noLevel = true }
-        if (s != null && noLevel && electric && s.soc == null) NoLevelCard(vm.repo.auth.brand.label, vm.repo.auth.brand.appName, s.powertrain == Powertrain.PLUGIN_HYBRID) { noLevel = false }
+        if (s != null) LevelBlock(s, settings.chargeLimit, kw)
 
         // ---- round actions (kept separate, below the card)
         Spacer(Modifier.height(20.dp))
@@ -687,7 +681,7 @@ private fun BigTime(label: String, time: String, color: Color, end: Boolean, mod
  * level, outside temperature, state and the charge limit.
  */
 @Composable
-private fun LevelBlock(s: VehicleStatus, limit: Int, kw: Double?, onNoLevel: () -> Unit) {
+private fun LevelBlock(s: VehicleStatus, limit: Int, kw: Double?) {
     val p = P.c
     val state = stringResource(s.state().text)
     val temp = s.outsideTemp?.let { Fmt.n(it, 1) to "°C" }
@@ -705,11 +699,6 @@ private fun LevelBlock(s: VehicleStatus, limit: Int, kw: Double?, onNoLevel: () 
             }.joinToString("\u00a0· ") { it.replace(' ', '\u00a0') }
             if (line.isNotEmpty()) { Spacer(Modifier.height(4.dp)); Txt(line, size = 12, color = p.blue) }
         }
-        Spacer(Modifier.height(12.dp))
-    }
-    if (s.powertrain != Powertrain.COMBUSTION && s.soc == null) {
-        Spacer(Modifier.height(12.dp))
-        Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable(onClick = onNoLevel)) { InfoRow(stringResource(R.string.battery), "–", "", p.muted, temp, state, null) }
         Spacer(Modifier.height(12.dp))
     }
     if (s.powertrain != Powertrain.ELECTRIC && s.fuelLevel != null) {
@@ -733,7 +722,7 @@ private class InfoItem(val label: String, val value: String, val unit: String? =
 @Composable
 private fun InfoRow(label: String, value: String, unit: String, color: Color, temp: Pair<String, String>?, state: String?, limit: String?) {
     val left = listOfNotNull(
-        InfoItem(label, value, unit.ifEmpty { null }, color),
+        InfoItem(label, value, unit, color),
         temp?.let { InfoItem(stringResource(R.string.outside), it.first, it.second) },
         state?.let { InfoItem(stringResource(R.string.status), it) },
     )
@@ -772,7 +761,6 @@ private fun InfoCell(item: InfoItem, size: Int, end: Boolean = false) {
         Row {
             Txt(item.value, size = size, weight = FontWeight.SemiBold, color = item.color ?: p.text, maxLines = 1, modifier = Modifier.alignByBaseline())
             if (item.unit != null) Txt(" ${item.unit}", size = 13, color = p.muted, maxLines = 1, modifier = Modifier.alignByBaseline())
-            if (item.value == "–") Icon(Ic.info, null, tint = p.muted, modifier = Modifier.align(Alignment.CenterVertically).padding(start = 5.dp).size(15.dp))
         }
     }
 }
@@ -1034,32 +1022,6 @@ internal fun PriceAskCard(a: app.plumen.domain.PriceAsk, onClose: () -> Unit, on
             ChipFlow {
                 a.prices.forEach { v -> Chip(Fmt.shortPrice(v), false) { onPrice(v) } }
                 Chip(stringResource(R.string.price_other), false, onClick = onOther)
-            }
-        }
-    }
-}
-
-/** Preview only, texts not in the string files yet. */
-@Composable
-private fun NoLevelCard(brand: String, appName: String, hybrid: Boolean, onClose: () -> Unit) {
-    val p = P.c
-    val de = java.util.Locale.getDefault().language == "de"
-    app.plumen.ui.Dismissible("no level", true, onClose) { close ->
-        Card(Modifier.padding(top = 4.dp), padding = 14.dp) {
-            Row(verticalAlignment = Alignment.Top) {
-                Icon(Ic.info, null, tint = p.muted, modifier = Modifier.padding(top = 1.dp).size(20.dp))
-                Spacer(Modifier.width(12.dp))
-                Column(Modifier.weight(1f)) {
-                    Txt(if (de) "Kein Akkustand von deinem Auto" else "No battery level from your car", size = 15, weight = FontWeight.SemiBold)
-                    Spacer(Modifier.height(4.dp))
-                    Txt(
-                        if (de) "Ohne ihn zeigt P.Lumen keine " + (if (hybrid) "elektrische Reichweite" else "Reichweite") + " und keine Ladungen. Fehlt er auch in der $appName-App, frag deinen Händler, ob die Online-Dienste aktiv sind."
-                        else "Without it, P.Lumen can't show the " + (if (hybrid) "electric range" else "range") + " or charges. If the $appName app doesn't show it either, ask your dealer whether the online services are active.",
-                        size = 13, color = p.muted,
-                    )
-                }
-                Spacer(Modifier.width(10.dp))
-                app.plumen.ui.CloseButton(close)
             }
         }
     }

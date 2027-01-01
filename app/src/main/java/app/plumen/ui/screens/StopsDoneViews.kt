@@ -171,7 +171,7 @@ internal fun rememberHeld() = remember { Held() }
 
 /** The charging stops below the route: all of them, or once some are done only the next one, with the way to the others. */
 @Composable
-internal fun StopList(pl: Planned, done: StopsDone, arrive: List<Arrival>, play: Boolean, onGone: (Set<Int>) -> Unit, eat: Eating? = null, onStop: (Int) -> Unit) {
+internal fun StopList(pl: Planned, done: StopsDone, arrive: List<Arrival>, play: Boolean, onGone: (Set<Int>) -> Unit, eat: Eating? = null, here: Int? = null, onStop: (Int) -> Unit) {
     val p = P.c
     val stops = pl.plan.stops
     if (stops.isEmpty()) return
@@ -188,7 +188,7 @@ internal fun StopList(pl: Planned, done: StopsDone, arrive: List<Arrival>, play:
     Column(held.modifier()) {
         stops.forEachIndexed { i, st ->
             key(i) {
-                val row: @Composable () -> Unit = { StopRow(i, st, arrive[i]) { onStop(i) } }
+                val row: @Composable () -> Unit = { StopRow(i, st, arrive[i], i == here) { onStop(i) } }
                 if (i in leaving) LeavingRow(t, RoundedCornerShape(14.dp)) { row() }
                 else AnimatedVisibility(whole || i == next, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
                     Column {
