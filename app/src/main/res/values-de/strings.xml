@@ -780,7 +780,7 @@
     <string name="route_show_next">Nur den nächsten zeigen</string>
     <string name="route_done">Erledigt</string>
     <string name="route_done_mark">Als erledigt markieren</string>
-    <string name="route_done_undo">Doch nicht erledigt</string>
+    <string name="route_done_undo">Wiederherstellen</string>
     <string name="route_all_done">Alle Ladestopps erledigt</string>
     <string name="route_no_stop">Kein Ladestopp nötig.</string>
     <string name="route_unreachable">Für einen Teil der Strecke ist kein Schnelllader in Reichweite. Senke die Reserve oder lade höher.</string>

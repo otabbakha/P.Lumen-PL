@@ -781,7 +781,7 @@
     <string name="route_show_next">Show only the next one</string>
     <string name="route_done">Done</string>
     <string name="route_done_mark">Mark as done</string>
-    <string name="route_done_undo">Not done after all</string>
+    <string name="route_done_undo">Restore</string>
     <string name="route_all_done">All charging stops done</string>
     <string name="route_no_stop">No charging stop needed.</string>
     <string name="route_unreachable">No fast charger in reach for part of the route. Lower the reserve or charge to a higher level.</string>
