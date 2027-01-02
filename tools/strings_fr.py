@@ -150,7 +150,6 @@ FR = {
 'weeks': 'Semaines',
 'n_trips': '%1$d trajets',
 'energy': 'Énergie',
-'elevation': 'Dénivelé',
 'cat_private': 'Privé',
 'cat_tax': 'Fiscal',
 'cat_business': 'Professionnel',

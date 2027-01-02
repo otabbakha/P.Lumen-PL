@@ -150,7 +150,6 @@ PT = {
 'weeks': 'Semanas',
 'n_trips': '%1$d viagens',
 'energy': 'Energia',
-'elevation': 'Altimetria',
 'cat_private': 'Particular',
 'cat_tax': 'Fiscal',
 'cat_business': 'Profissional',

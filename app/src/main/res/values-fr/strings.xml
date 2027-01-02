@@ -151,7 +151,6 @@
     <string name="weeks">Semaines</string>
     <string name="n_trips">%1$d trajets</string>
     <string name="energy">Énergie</string>
-    <string name="elevation">Dénivelé</string>
     <string name="cat_private">Privé</string>
     <string name="cat_tax">Fiscal</string>
     <string name="cat_business">Professionnel</string>

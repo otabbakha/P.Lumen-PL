@@ -140,7 +140,7 @@ fun VehicleScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.
             do { runCatching { vm.repo.refreshHere() }; kotlinx.coroutines.delay(HERE_EVERY_MS) } while (settings.weatherHere)
         }
     }
-    var sheet by remember { mutableStateOf<VSheet?>(VSheet.CLIMATE) }
+    var sheet by remember { mutableStateOf<VSheet?>(null) }
     var priced by remember { mutableStateOf<app.plumen.db.Charge?>(null) }
     val ask by vm.repo.priceAsk.collectAsStateWithLifecycle()
     val openReq by vm.openRequest.collectAsStateWithLifecycle()
@@ -163,6 +163,7 @@ fun VehicleScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.
     val electric = s?.powertrain != Powertrain.COMBUSTION
     // The last value the car sent, also when its newest answer has none.
     val kept by vm.repo.health.collectAsStateWithLifecycle()
+    val zero by vm.zeroAltitude.collectAsStateWithLifecycle()
     val unsureCar by vm.unsureCar.collectAsStateWithLifecycle()
     val health = if (settings.demo) s?.soh?.let { BatteryHealth(it, s.updatedAt ?: System.currentTimeMillis() / 1000) } else kept
     val online by vm.online.collectAsStateWithLifecycle()
@@ -453,7 +454,7 @@ fun VehicleScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.
         VSheet.LOCATION -> Sheet(stringResource(R.string.row_location), { sheet = null }) {
             SheetCard {
                 row { SheetLine(stringResource(R.string.coordinates), (if (unsureCar != null) "≈ " else "") + "${Fmt.n(s?.latitude, 5)}, ${Fmt.n(s?.longitude, 5)}", icon = Ic.pin) }
-                s?.altitude?.let { alt -> row { SheetLine(stringResource(R.string.altitude), Fmt.n(alt) + " m", icon = Ic.mountain) } }
+                s?.altitude?.takeIf { app.plumen.domain.TripAltitude.real(it) && (it != 0.0 || zero) }?.let { alt -> row { SheetLine(stringResource(R.string.altitude), Fmt.n(alt) + " m", icon = Ic.mountain) } }
             }
             if (unsureCar != null) DrivenOnNote(Modifier.padding(top = 10.dp, start = 4.dp, end = 4.dp))
             Spacer(Modifier.height(14.dp))
@@ -463,24 +464,6 @@ fun VehicleScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.
             }
         }
         VSheet.CLIMATE -> Sheet(stringResource(R.string.row_climate_schedule), { sheet = null }) {
-            val de = java.util.Locale.getDefault().language == "de"
-            val parts = listOf(if (de) "Heute 07:00" else "Today 07:00", "≈ 25 min") + when {
-                app.plumen.tmpPage.endsWith("cable") -> listOf(if (de) "Am Kabel, Verbrauch nicht messbar" else "Plugged in, use not measurable")
-                app.plumen.tmpPage.endsWith("time") -> emptyList()
-                else -> if (de) listOf("≈ 0,6 kWh", "≈ 0,21 €") else listOf("≈ 0.6 kWh", "≈ €0.21")
-            }
-            // Goes on in the next line only behind a dot.
-            Card(padding = 12.dp) {
-                Row(Modifier.padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Ic.fan, null, tint = P.c.muted, modifier = Modifier.size(20.dp))
-                    Spacer(Modifier.width(10.dp))
-                    Column(Modifier.weight(1f)) {
-                        Txt(if (de) "Klima zuletzt" else "Last climate run", size = 15)
-                        Txt(parts.joinToString("\u00a0· ") { it.replace(' ', '\u00a0') }, size = 12, color = P.c.muted)
-                    }
-                }
-            }
-            Spacer(Modifier.height(10.dp))
             ProgramsEditor(
                 saved = Programs.parse(s?.programsJson), ready = ready, busy = busy == Command.PROGRAMS,
                 onSetup = { sheet = null; needSetup() },

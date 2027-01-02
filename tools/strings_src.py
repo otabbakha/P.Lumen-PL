@@ -153,7 +153,6 @@ S = {
 "weeks": ("Weeks", "Wochen"),
 "n_trips": ("%1$d trips", "%1$d Fahrten"),
 "energy": ("Energy", "Energie"),
-"elevation": ("Elevation", "Höhenmeter"),
 "cat_private": ("Private", "Privat"),
 "cat_tax": ("Tax", "Steuer"),
 "cat_business": ("Business", "Dienst"),
