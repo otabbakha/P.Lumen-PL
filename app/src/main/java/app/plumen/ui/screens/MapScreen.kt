@@ -1,6 +1,5 @@
 package app.plumen.ui.screens
 
-import androidx.compose.foundation.relocation.bringIntoViewRequester
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
@@ -782,7 +781,6 @@ internal fun ResultPanel(pl: Planned, electric: Boolean, fahrenheit: Boolean, na
                         Txt(stringResource(R.string.route_own_first, Fmt.km(km)), size = 13, color = p.muted)
                     }
                 }
-                if (app.plumen.tmpPage.startsWith("nah_cmp") || app.plumen.tmpPage.startsWith("nah_same")) TmpCompare(app.plumen.tmpPage.startsWith("nah_same"))
                 StopList(pl, done, marks, arrive, play, onGone, history, onRestore, eat, onStop)
                 if (pl.stations == Stations.LOADING) Row(Modifier.padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
                     DotSpinner(20.dp, p.gold)
@@ -995,20 +993,10 @@ private fun PlanSheet(
             Spacer(Modifier.height(14.dp))
             NetworkRow(settings.preferredNetworks) { networks = true }
             Spacer(Modifier.height(14.dp))
-            var few by remember { mutableStateOf(app.plumen.tmpPage.contains("few")) }
-            Txt(stringResource(R.string.route_stops), size = 13, color = p.muted, modifier = Modifier.padding(bottom = 6.dp))
-            app.plumen.ui.Segmented(listOf(false to tt("Fastest", "Schnellste", "Le plus rapide"), true to tt("Fewer stops", "Weniger Stopps", "Moins d'arrêts")), few) { few = it }
-            Spacer(Modifier.height(14.dp))
             StepSlider(stringResource(R.string.route_arrive_min), minArrive, ARRIVE, { "$it %" }) { minArrive = it }
             Spacer(Modifier.height(6.dp))
-            if (few) {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
-                    Txt(stringResource(R.string.route_charge_max), size = 13, color = p.muted, modifier = Modifier.weight(1f))
-                    Txt(tt("as needed", "nach Bedarf", "selon le besoin"), size = 18, color = p.muted)
-                }
-                Box(Modifier.fillMaxWidth().height(56.dp), contentAlignment = Alignment.Center) { Box(Modifier.fillMaxWidth().height(16.dp).clip(RoundedCornerShape(8.dp)).background(if (p.dark) p.surface else Color(0xFFD5D9DF))) }
-            } else StepSlider(stringResource(R.string.route_charge_max), maxCharge, CHARGE, { "$it %" }) { maxCharge = it }
-            if (!few && settings.preferredNetworks.isNotEmpty() && maxCharge < app.plumen.route.RoutePlanner.MORE_SOC)
+            StepSlider(stringResource(R.string.route_charge_max), maxCharge, CHARGE, { "$it %" }) { maxCharge = it }
+            if (settings.preferredNetworks.isNotEmpty() && maxCharge < app.plumen.route.RoutePlanner.MORE_SOC)
                 Txt(stringResource(R.string.route_charge_more_sub), size = 12, color = p.dim, modifier = Modifier.padding(start = 4.dp, end = 4.dp))
             Row(Modifier.padding(top = 6.dp, start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(Ic.thermo, null, tint = p.dim, modifier = Modifier.size(16.dp))
@@ -1456,108 +1444,4 @@ private fun openNav(ctx: Context, lat: Double, lon: Double, name: String, pkg: S
     val intent = Intent(Intent.ACTION_VIEW, uri)
     val chosen = pkg.isNotEmpty() && runCatching { ctx.startActivity(Intent(intent).setPackage(pkg)) }.isSuccess
     if (!chosen) runCatching { ctx.startActivity(intent) }
-}
-
-@Composable internal fun tt(en: String, de: String, fr: String) = when (androidx.compose.ui.platform.LocalConfiguration.current.locales[0].language) { "de" -> de; "fr" -> fr; else -> en }
-private const val N = "\u00a0"
-
-@Composable internal fun TmpCompare(same: Boolean) {
-    val back = app.plumen.tmpPage.contains("back")
-    val p = P.c; val shape = RoundedCornerShape(14.dp)
-    if (same) Row(Modifier.padding(start = 4.dp, end = 4.dp, top = 2.dp, bottom = 6.dp)) {
-        Icon(Ic.check, null, tint = p.muted, modifier = Modifier.padding(top = 3.dp).size(15.dp)); Spacer(Modifier.width(6.dp))
-        Txt(tt("Fewer stops makes no difference here.", "Weniger Stopps bringt hier nichts.", "Moins d'arrêts ne change rien ici."), size = 13, color = p.muted)
-    } else Row(Modifier.padding(top = 2.dp, bottom = 6.dp).fillMaxWidth().clip(shape).background(p.surface).border(1.dp, p.border, shape).clickable {}.heightIn(min = 48.dp).padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) {
-            Txt(if (back) tt("Fastest: 4 instead of 3 stops", "Schnellste: 4 statt 3 Stopps", "Le plus rapide$N: 4 arrêts au lieu de 3") else tt("Fewer stops: 3 instead of 4", "Weniger Stopps: 3 statt 4", "Moins d'arrêts$N: 3 au lieu de 4"), size = 14, weight = FontWeight.SemiBold)
-            Txt(if (back) tt("≈${N}17${N}min shorter", "≈${N}17${N}min kürzer", "≈${N}17${N}min de moins") else tt("≈${N}17${N}min longer", "≈${N}17${N}min länger", "≈${N}17${N}min de plus"), size = 13, color = p.muted)
-        }
-        Icon(Ic.chevron, null, tint = p.dim, modifier = Modifier.size(18.dp))
-    }
-}
-
-@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
-@Composable internal fun TmpHint() {
-    val page = app.plumen.tmpPage; val p = P.c; val shape = RoundedCornerShape(14.dp)
-    if (page.startsWith("nah_undo")) Column(Modifier.padding(bottom = 10.dp)) {
-        Txt(tt("Changed: nearer station, ≈${N}6${N}min longer.", "Umgeplant: nähere Station, ≈${N}6${N}min länger.", "Modifié$N: borne plus proche, ≈${N}6${N}min de plus."), size = 13, color = p.muted)
-        Spacer(Modifier.height(8.dp))
-        PButton(stringResource(R.string.undo), Modifier.fillMaxWidth(), compact = true) {}
-    }
-    val none = page.startsWith("nah_none")
-    val view = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
-    androidx.compose.runtime.LaunchedEffect(Unit) { kotlinx.coroutines.delay(800); view.bringIntoView() }
-    if (page.startsWith("nah_card") || none) Column(Modifier.bringIntoViewRequester(view).padding(bottom = 10.dp).fillMaxWidth().clip(shape).background(p.surface).border(1.dp, p.border, shape).padding(12.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Txt(tt("Battery gets low before your next stop", "Akku wird knapp vor deinem nächsten Stopp", "Batterie faible avant votre prochain arrêt"), size = 15, weight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-            Spacer(Modifier.width(10.dp)); app.plumen.ui.CloseButton {}
-        }
-        Spacer(Modifier.height(4.dp))
-        if (none) Txt(tt("≈${N}7${N}% at Ladepark Nord. No nearer station on your route. Drive a little slower.", "≈${N}7${N}% bei Ladepark Nord. Keine nähere Station auf deiner Route. Fahr etwas langsamer.", "≈${N}7${N}% à Ladepark Nord. Aucune borne plus proche sur votre itinéraire. Roulez un peu moins vite."), size = 13, color = p.muted)
-        else {
-            Txt(tt("≈${N}7${N}% at Ladepark Nord. This one is nearer:", "≈${N}7${N}% bei Ladepark Nord. Diese ist näher:", "≈${N}7${N}% à Ladepark Nord. Celle-ci est plus proche$N:"), size = 13, color = p.muted)
-            Spacer(Modifier.height(10.dp))
-            StopName(9, "Rasthof Eichental", StopsDone.Marks(null, 0), true)
-            Txt("Musterstrom · 300${N}kW · " + tt("in 62${N}km", "in 62${N}km", "dans 62${N}km"), size = 12, color = p.muted)
-            Txt(tt("≈${N}16${N}% on arrival · ≈${N}6${N}min longer", "≈${N}16${N}% bei Ankunft · ≈${N}6${N}min länger", "≈${N}16${N}% à l'arrivée · ≈${N}6${N}min de plus"), size = 12, color = p.text)
-            Spacer(Modifier.height(10.dp))
-            PButton(stringResource(R.string.route_change_stop), Modifier.fillMaxWidth(), compact = true) {}
-        }
-    }
-}
-
-internal fun tmpNote(ctx: android.content.Context, page: String) {
-    val l = androidx.core.app.LocaleManagerCompat.getApplicationLocales(ctx)[0]?.language ?: "en"
-    fun t(en: String, de: String, fr: String) = when (l) { "de" -> de; "fr" -> fr; else -> en }
-    val pi = android.app.PendingIntent.getActivity(ctx, 991, android.content.Intent(ctx, app.plumen.MainActivity::class.java), android.app.PendingIntent.FLAG_IMMUTABLE)
-    val none = page.contains("none")
-    if (page.contains("after")) { app.plumen.sync.Notifier.show(ctx, app.plumen.sync.Notifier.CH_CHARGING, 992, t("Changed: nearer station", "Umgeplant: nähere Station", "Modifié$N: borne plus proche"),
-        t("Rasthof Eichental instead of Ladepark Nord, ≈${N}6${N}min longer.", "Rasthof Eichental statt Ladepark Nord, ≈${N}6${N}min länger.", "Rasthof Eichental au lieu de Ladepark Nord, ≈${N}6${N}min de plus."), ctx.getString(R.string.undo) to pi, tab = "map"); return }
-    app.plumen.sync.Notifier.show(ctx, app.plumen.sync.Notifier.CH_CHARGING, 992, t("Battery gets low before your next stop", "Akku wird knapp vor deinem nächsten Stopp", "Batterie faible avant votre prochain arrêt"),
-        if (none) t("≈${N}7${N}% at Ladepark Nord. No nearer station on your route. Drive a little slower.", "≈${N}7${N}% bei Ladepark Nord. Keine nähere Station auf deiner Route. Fahr etwas langsamer.", "≈${N}7${N}% à Ladepark Nord. Aucune borne plus proche sur votre itinéraire. Roulez un peu moins vite.")
-        else t("≈${N}7${N}% at Ladepark Nord. Rasthof Eichental is nearer: ≈${N}16${N}%, ≈${N}6${N}min longer.", "≈${N}7${N}% bei Ladepark Nord. Rasthof Eichental ist näher: ≈${N}16${N}%, ≈${N}6${N}min länger.", "≈${N}7${N}% à Ladepark Nord. Rasthof Eichental est plus proche$N: ≈${N}16${N}%, ≈${N}6${N}min de plus."),
-        if (none) null else t("Open in Waze", "In Waze öffnen", "Ouvrir dans Waze") to pi, tab = "map")
-}
-
-/** Android Auto, drawn after the template: 800 x 400. */
-@Composable private fun TmpAuto() {
-    val dark = P.c.dark; val none = app.plumen.tmpPage.contains("none")
-    val fg = if (dark) Color.White else Color(0xFF16181C); val sub = if (dark) Color(0xFFB5BAC1) else Color(0xFF5C626B)
-    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth().padding(top = 200.dp)) {
-        val u = maxWidth / 800
-        @Composable fun T(s: String, size: Int, c: Color, bold: Boolean = false) = androidx.compose.material3.Text(s, color = c, fontSize = with(androidx.compose.ui.platform.LocalDensity.current) { (u * size).toSp() }, lineHeight = with(androidx.compose.ui.platform.LocalDensity.current) { (u * (size + 6)).toSp() }, fontWeight = if (bold) FontWeight.Medium else FontWeight.Normal)
-        Column(Modifier.fillMaxWidth().height(u * 400).background(if (dark) Color(0xFF3B3D41) else Color(0xFFE3E5E8)).padding(u * 24)) {
-            T("←   P.Lumen", 28, fg); Spacer(Modifier.height(u * 46))
-            T(tt("Battery gets low before your next stop", "Akku wird knapp vor deinem nächsten Stopp", "Batterie faible avant votre prochain arrêt"), 28, fg, true); Spacer(Modifier.height(u * 8))
-            T(tt("≈ 7 % at Ladepark Nord", "≈ 7 % bei Ladepark Nord", "≈ 7 % à Ladepark Nord"), 24, Color(0xFFF0C04A).let { if (dark) it else Color(0xFF9A6B00) })
-            T(if (none) tt("No nearer station. Drive a little slower.", "Keine nähere Station. Fahr etwas langsamer.", "Aucune borne plus proche. Roulez moins vite.") else tt("Rasthof Eichental: ≈ 16 %, ≈ 6 min longer", "Rasthof Eichental: ≈ 16 %, ≈ 6 min länger", "Rasthof Eichental$N: ≈ 16 %, ≈ 6 min de plus"), 24, sub)
-            Spacer(Modifier.weight(1f))
-            if (!none) Box(Modifier.fillMaxWidth().height(u * 64).clip(RoundedCornerShape(u * 32)).background(if (dark) Color(0xFFF0C04A) else Color(0xFF3D8FE0)), contentAlignment = Alignment.Center) { T(stringResource(R.string.route_open_in, "Waze"), 24, Color(0xFF16181C), true) }
-        }
-    }
-}
-
-@Composable internal fun TmpNear(vm: MainViewModel, page: String) {
-    if (page.startsWith("auto")) { Box(Modifier.fillMaxSize().background(P.c.background)) { TmpAuto() }; return }
-    if (page.startsWith("plan")) { Box(Modifier.fillMaxSize().background(Color(app.plumen.ui.mapGround(P.c.dark)))); PlanSheet(vm, true, false, {}, Found("München", "", 48.1371, 11.5754), recent = emptyList(), onRecent = {}, onDismiss = {}) {}; return }
-    val near = !page.startsWith("cmp") && !page.startsWith("same")
-    fun st(name: String, km: Double, kw: Double, a: Double, d: Double, own: Boolean = false): app.plumen.route.Stop {
-        val c = Candidate(app.plumen.car.Charger(name, 53.55 - km / 130, 10.0, 0.0, 8, kw, true, false, "Musterstrom", preferred = own), km, 0.4, 0.4); val k = (d - a) / 100 * 46
-        return app.plumen.route.Stop(c, a, d, app.plumen.route.RoutePlanner.chargeMinutes(a, d, 46.0, kw), k, k * 0.59, emptyList())
-    }
-    val names = listOf("Ladepark Nord", "Autohof Lindenau", "Rasthof Birkenfeld", "Ladepark Waldrand", "Autohof Musterberg", "Rasthof Seeblick")
-    val stops = if (near) listOf(if (page.startsWith("undo")) st("Rasthof Eichental", 117.0, 300.0, 16.0, 80.0, true) else st(names[0], 155.0, 300.0, 16.0, 80.0, true), st(names[1], 254.0, 300.0, 33.0, 80.0), st(names[2], 369.0, 250.0, 25.0, 80.0))
-        else if (page.startsWith("same")) listOf(st(names[0], 142.0, 300.0, 22.0, 80.0), st(names[1], 270.0, 250.0, 19.0, 80.0), st(names[2], 398.0, 300.0, 19.0, 75.0))
-        else if (page.contains("back")) listOf(st(names[0], 156.8, 150.0, 15.0, 80.0), st(names[1], 292.7, 300.0, 15.0, 90.0), st(names[2], 449.5, 250.0, 15.0, 82.0))
-        else listOf(st(names[0], 156.8, 150.0, 15.0, 80.0), st(names[1], 278.1, 500.0, 22.0, 80.0), st(names[2], 411.9, 150.0, 16.0, 80.0), st(names[3], 489.3, 350.0, 43.0, 63.0))
-    val km = if (near || page.startsWith("same")) 509.0 else 574.0; val drive = if (km > 550) { if (page.contains("back")) 463.0 - stops.sumOf { it.chargeMin + it.at.detourMin } else 345.0 } else 300.0
-    val road = app.plumen.route.Road(listOf(app.plumen.route.RoutePoint(53.55, 10.0, 0.0), app.plumen.route.RoutePoint(53.55 - km / 130, 10.0, km)), km, drive)
-    val input = PlanInput(90.0, 15, 80, 46.0, 22.0, 0.59, if (near) setOf("Musterstrom") else emptySet(), homePrice = 0.30, otherPrice = 0.79)
-    val plan = app.plumen.route.TripPlan(road, stops, km, drive, drive + stops.sumOf { it.chargeMin + it.at.detourMin }, 20.0, true)
-    val pl = Planned(plan, emptyList(), input, Found(if (km > 550) "Köln" else "Würzburg", "", 48.1, 11.5), Stations.LOADED)
-    val done = StopsDone(pl.at)
-    val arr = pl.arrivals(done, null).toMutableList(); if (near) arr[0] = Arrival(if (page.startsWith("undo")) 16.0 else 7.0, about = true, low = !page.startsWith("undo"))
-    Box(Modifier.fillMaxSize().background(Color(app.plumen.ui.mapGround(P.c.dark))).padding(top = 40.dp, bottom = 30.dp, start = 12.dp, end = 12.dp), contentAlignment = Alignment.BottomCenter) {
-        Column(Modifier.clip(RoundedCornerShape(24.dp)).background(P.c.card).padding(top = 14.dp)) { ResultPanel(pl, true, false, "Waze", {}, {}, done = done, arrive = arr) {} }
-    }
 }

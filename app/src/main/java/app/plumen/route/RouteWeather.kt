@@ -166,7 +166,7 @@ object RouteWeather {
 
     /**
      * For problem reports: what [Stats.consumptionAt] knew before each longer trip at its temperature, without and with
-     * the height between its two ends, beside what the car measured. No times and no places; newest first.
+     * the height between its two ends, beside what the car measured. No dates, no clock times and no places; newest first.
      */
     fun check(trips: List<Trip>): List<String> {
         val measured = trips.filter(Stats::measured)
@@ -175,7 +175,7 @@ object RouteWeather {
             val flat = known?.let { (use, _) -> use * t.distanceKm / 100 }
             val hill = t.altDiff?.let { it * if (it > 0) UP else DOWN }
             fun n(v: Double?, digits: Int) = v?.let { String.format(Locale.ROOT, "%.${digits}f", it) } ?: "–"
-            "${n(t.distanceKm, 1)} km · ${n(t.temp, 0)} °C · ${n(t.altDiff, 0)} m · measured ${n(t.kwh, 2)} kWh · expected ${n(flat, 2)} kWh, with height ${n(if (flat != null && hill != null) flat + hill else null, 2)} kWh · from ${n(known?.second, 0)} km of earlier trips"
+            "${n(t.distanceKm, 1)} km · ${n((t.endTs - t.startTs) / 60.0, 0)} min · ${n(t.avgSpeed, 0)} km/h · ${n(t.temp, 0)} °C · ${n(t.altDiff, 0)} m · measured ${n(t.kwh, 2)} kWh · expected ${n(flat, 2)} kWh, with height ${n(if (flat != null && hill != null) flat + hill else null, 2)} kWh · from ${n(known?.second, 0)} km of earlier trips"
         }
     }
 

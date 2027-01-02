@@ -21,8 +21,6 @@ import app.plumen.ui.MainViewModel
 import app.plumen.ui.PLumenRoot
 import app.plumen.ui.PLumenTheme
 
-val tmpPage by lazy { Runtime.getRuntime().exec(arrayOf("getprop", "debug.plumen.page")).inputStream.bufferedReader().readText().trim() }
-
 class MainActivity : AppCompatActivity() {
     private val vm: MainViewModel by viewModels()
     /** Opened for something since the app was last left, see [MainViewModel.openedPlainly]. */
@@ -44,7 +42,8 @@ class MainActivity : AppCompatActivity() {
         if (savedInstanceState == null) vm.refresh(app.plumen.core.LogText.OPENED)
         setContent {
             val s by vm.settings.collectAsStateWithLifecycle()
-            PLumenTheme(s.theme) { if (tmpPage.startsWith("nah_")) app.plumen.ui.screens.TmpNear(vm, tmpPage.drop(4)) else PLumenRoot(vm); if (tmpPage.startsWith("note")) androidx.compose.runtime.LaunchedEffect(Unit) { kotlinx.coroutines.delay(4000); app.plumen.ui.screens.tmpNote(this@MainActivity, tmpPage) } }
+            PLumenTheme(s.theme) { PLumenRoot(vm); androidx.compose.runtime.LaunchedEffect(Unit) { val w = tmpProp("debug.plumen.pin"); if (w.isNotEmpty()) { kotlinx.coroutines.delay(2000)
+            android.appwidget.AppWidgetManager.getInstance(this@MainActivity).requestPinAppWidget(android.content.ComponentName(this@MainActivity, if (w == "small") app.plumen.widget.SmallWidgetReceiver::class.java else app.plumen.widget.LargeWidgetReceiver::class.java), null, null) } } }
         }
     }
 
