@@ -1,5 +1,6 @@
 package app.plumen.ui.screens
 
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
@@ -1474,16 +1475,18 @@ private const val N = "\u00a0"
     }
 }
 
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable internal fun TmpHint() {
     val page = app.plumen.tmpPage; val p = P.c; val shape = RoundedCornerShape(14.dp)
     if (page.startsWith("nah_undo")) Column(Modifier.padding(bottom = 10.dp)) {
-        Txt(tt("Changed: nearer station, 6${N}min longer.", "Umgeplant: nähere Station, 6${N}min länger.", "Modifié$N: borne plus proche, 6${N}min de plus."), size = 13, color = p.muted)
+        Txt(tt("Changed: nearer station, ≈${N}6${N}min longer.", "Umgeplant: nähere Station, ≈${N}6${N}min länger.", "Modifié$N: borne plus proche, ≈${N}6${N}min de plus."), size = 13, color = p.muted)
         Spacer(Modifier.height(8.dp))
-        if (app.plumen.ui.largeFont) { PButton(stringResource(R.string.route_open_in, "Waze"), Modifier.fillMaxWidth(), compact = true) {}; Spacer(Modifier.height(8.dp)); PButton(stringResource(R.string.undo), Modifier.fillMaxWidth(), compact = true) {} }
-        else Row { PButton(stringResource(R.string.undo), Modifier.weight(1f), compact = true) {}; Spacer(Modifier.width(8.dp)); PButton(stringResource(R.string.route_open_in, "Waze"), Modifier.weight(1f), compact = true) {} }
+        PButton(stringResource(R.string.undo), Modifier.fillMaxWidth(), compact = true) {}
     }
     val none = page.startsWith("nah_none")
-    if (page.startsWith("nah_card") || none) Column(Modifier.padding(bottom = 10.dp).fillMaxWidth().clip(shape).background(p.surface).border(1.dp, p.border, shape).padding(12.dp)) {
+    val view = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
+    androidx.compose.runtime.LaunchedEffect(Unit) { kotlinx.coroutines.delay(800); view.bringIntoView() }
+    if (page.startsWith("nah_card") || none) Column(Modifier.bringIntoViewRequester(view).padding(bottom = 10.dp).fillMaxWidth().clip(shape).background(p.surface).border(1.dp, p.border, shape).padding(12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Txt(tt("Battery gets low before your next stop", "Akku wird knapp vor deinem nächsten Stopp", "Batterie faible avant votre prochain arrêt"), size = 15, weight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
             Spacer(Modifier.width(10.dp)); app.plumen.ui.CloseButton {}
@@ -1495,7 +1498,7 @@ private const val N = "\u00a0"
             Spacer(Modifier.height(10.dp))
             StopName(9, "Rasthof Eichental", StopsDone.Marks(null, 0), true)
             Txt("Musterstrom · 300${N}kW · " + tt("in 62${N}km", "in 62${N}km", "dans 62${N}km"), size = 12, color = p.muted)
-            Txt(tt("≈${N}16${N}% on arrival · 6${N}min longer", "≈${N}16${N}% bei Ankunft · 6${N}min länger", "≈${N}16${N}% à l'arrivée · 6${N}min de plus"), size = 12, color = p.text)
+            Txt(tt("≈${N}16${N}% on arrival · ≈${N}6${N}min longer", "≈${N}16${N}% bei Ankunft · ≈${N}6${N}min länger", "≈${N}16${N}% à l'arrivée · ≈${N}6${N}min de plus"), size = 12, color = p.text)
             Spacer(Modifier.height(10.dp))
             PButton(stringResource(R.string.route_change_stop), Modifier.fillMaxWidth(), compact = true) {}
         }
@@ -1507,9 +1510,11 @@ internal fun tmpNote(ctx: android.content.Context, page: String) {
     fun t(en: String, de: String, fr: String) = when (l) { "de" -> de; "fr" -> fr; else -> en }
     val pi = android.app.PendingIntent.getActivity(ctx, 991, android.content.Intent(ctx, app.plumen.MainActivity::class.java), android.app.PendingIntent.FLAG_IMMUTABLE)
     val none = page.contains("none")
+    if (page.contains("after")) { app.plumen.sync.Notifier.show(ctx, app.plumen.sync.Notifier.CH_CHARGING, 992, t("Changed: nearer station", "Umgeplant: nähere Station", "Modifié$N: borne plus proche"),
+        t("Rasthof Eichental instead of Ladepark Nord, ≈${N}6${N}min longer.", "Rasthof Eichental statt Ladepark Nord, ≈${N}6${N}min länger.", "Rasthof Eichental au lieu de Ladepark Nord, ≈${N}6${N}min de plus."), ctx.getString(R.string.undo) to pi, tab = "map"); return }
     app.plumen.sync.Notifier.show(ctx, app.plumen.sync.Notifier.CH_CHARGING, 992, t("Battery gets low before your next stop", "Akku wird knapp vor deinem nächsten Stopp", "Batterie faible avant votre prochain arrêt"),
         if (none) t("≈${N}7${N}% at Ladepark Nord. No nearer station on your route. Drive a little slower.", "≈${N}7${N}% bei Ladepark Nord. Keine nähere Station auf deiner Route. Fahr etwas langsamer.", "≈${N}7${N}% à Ladepark Nord. Aucune borne plus proche sur votre itinéraire. Roulez un peu moins vite.")
-        else t("≈${N}7${N}% at Ladepark Nord. Rasthof Eichental is nearer: ≈${N}16${N}%, 6${N}min longer.", "≈${N}7${N}% bei Ladepark Nord. Rasthof Eichental ist näher: ≈${N}16${N}%, 6${N}min länger.", "≈${N}7${N}% à Ladepark Nord. Rasthof Eichental est plus proche$N: ≈${N}16${N}%, 6${N}min de plus."),
+        else t("≈${N}7${N}% at Ladepark Nord. Rasthof Eichental is nearer: ≈${N}16${N}%, ≈${N}6${N}min longer.", "≈${N}7${N}% bei Ladepark Nord. Rasthof Eichental ist näher: ≈${N}16${N}%, ≈${N}6${N}min länger.", "≈${N}7${N}% à Ladepark Nord. Rasthof Eichental est plus proche$N: ≈${N}16${N}%, ≈${N}6${N}min de plus."),
         if (none) null else ctx.getString(R.string.route_change_stop) to pi, tab = "map")
 }
 
@@ -1524,7 +1529,7 @@ internal fun tmpNote(ctx: android.content.Context, page: String) {
             T("←   P.Lumen", 28, fg); Spacer(Modifier.height(u * 46))
             T(tt("Battery gets low before your next stop", "Akku wird knapp vor deinem nächsten Stopp", "Batterie faible avant votre prochain arrêt"), 28, fg, true); Spacer(Modifier.height(u * 8))
             T(tt("≈ 7 % at Ladepark Nord", "≈ 7 % bei Ladepark Nord", "≈ 7 % à Ladepark Nord"), 24, Color(0xFFF0C04A).let { if (dark) it else Color(0xFF9A6B00) })
-            T(if (none) tt("No nearer station. Drive a little slower.", "Keine nähere Station. Fahr etwas langsamer.", "Aucune borne plus proche. Roulez moins vite.") else tt("Rasthof Eichental: ≈ 16 %, 6 min longer", "Rasthof Eichental: ≈ 16 %, 6 min länger", "Rasthof Eichental$N: ≈ 16 %, 6 min de plus"), 24, sub)
+            T(if (none) tt("No nearer station. Drive a little slower.", "Keine nähere Station. Fahr etwas langsamer.", "Aucune borne plus proche. Roulez moins vite.") else tt("Rasthof Eichental: ≈ 16 %, ≈ 6 min longer", "Rasthof Eichental: ≈ 16 %, ≈ 6 min länger", "Rasthof Eichental$N: ≈ 16 %, ≈ 6 min de plus"), 24, sub)
             Spacer(Modifier.weight(1f))
             if (!none) Box(Modifier.fillMaxWidth().height(u * 64).clip(RoundedCornerShape(u * 32)).background(if (dark) Color(0xFFF0C04A) else Color(0xFF3D8FE0)), contentAlignment = Alignment.Center) { T(stringResource(R.string.route_change_stop), 24, Color(0xFF16181C), true) }
         }
