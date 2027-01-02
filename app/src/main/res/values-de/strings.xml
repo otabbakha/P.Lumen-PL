@@ -99,7 +99,7 @@
     <string name="soh_explain_resistance">Am %1$s von deinem Auto gemeldet. Es leitet den Wert aus dem Innenwiderstand des Akkus ab, daher kann er von der verbliebenen Kapazität abweichen.</string>
     <string name="soh_missing">Dein Auto hat noch keinen Wert geschickt. Sobald einer kommt, siehst du ihn oben auf dieser Seite.</string>
     <string name="data_title">Gespeicherte Daten</string>
-    <string name="data_sub">Ladestationen und Karte, je Land</string>
+    <string name="data_sub">Ladestationen, Karte, Akkumesswerte</string>
     <string name="data_stations">Ladestationen</string>
     <string name="data_updated">aktualisiert am %1$s</string>
     <string name="data_here">Gerade hier</string>
@@ -120,6 +120,12 @@
     <string name="data_delete">Löschen</string>
     <string name="data_deleted">%1$s gelöscht</string>
     <string name="data_not_deleted">Die Karte konnte nicht gelöscht werden. Bitte versuche es erneut.</string>
+    <string name="data_readings">Akkumesswerte</string>
+    <string name="data_readings_sub">Die letzten 12 Monate, nur auf diesem Handy</string>
+    <string name="data_readings_what">Akkustand, Kilometerstand, Temperatur, Laden</string>
+    <string name="data_since">Seit</string>
+    <string name="data_readings_note">Damit P.Lumen später Akku und Reichweite übers Jahr vergleichen kann. Ohne Orte, nicht in Sicherungen oder Fehlerberichten. Gelöschte Messwerte sind weg, neue werden ab dann wieder gesammelt.</string>
+    <string name="terms_update_readings">Neu: P.Lumen behält die Akkumesswerte deines Autos 12 Monate, um Akku und Reichweite übers Jahr zu vergleichen. Ohne Orte und nur auf deinem Handy. Löschen kannst du sie unter Gespeicherte Daten.</string>
     <string name="report_days">Letzte 14 Tage</string>
     <string name="report_size">Letzte 14 Tage · ca. %1$s</string>
     <string name="report_zip">ZIP herunterladen</string>
@@ -273,7 +279,7 @@
     <string name="merge_trips_off">Jede Fahrt wird einzeln angezeigt, auch nach dem Laden.</string>
     <string name="trip_fast_charging">Schnellladen</string>
     <string name="notify_charging">Laden</string>
-    <string name="notify_charging_sub">Ladelimit erreicht, Laden gestoppt</string>
+    <string name="notify_charging_sub">Ladelimit erreicht, Laden gestoppt, Essen auf deiner Route</string>
     <string name="notify_alerts">Meldungen</string>
     <string name="notify_alerts_sub">Neue Fahrzeugmeldungen und abgelaufene Anmeldung</string>
     <string name="auto_wake">Auto fürs Ladelimit wecken</string>
@@ -849,7 +855,7 @@
     <string name="route_air_uphill">bergauf</string>
     <string name="route_air_downhill">bergab</string>
     <string name="route_air_temp">%1$s unterwegs</string>
-    <string name="terms_update_places">Neu: Tippe auf der Karte auf einen Laden, ein Museum oder einen anderen Ort, dann siehst du Adresse und Öffnungszeiten. OpenStreetMap (Nominatim) erfährt dabei, welcher Ort es ist. Deine Fahrten zeigen jetzt, auf dem Parkplatz welches Ladens oder Museums du geparkt hast. Dafür geht der Kartenausschnitt um Start, Stopps und Ziel an OpenFreeMap, und der Laden oder das Museum an OpenStreetMap.</string>
+    <string name="terms_update_places">Neu: Tippe auf der Karte auf einen Laden, ein Museum oder einen anderen Ort, dann siehst du Adresse und Öffnungszeiten. Hast du an einem Supermarkt oder Museum geparkt, zeigt deine Fahrt den Namen. Dafür geht der Ort an OpenStreetMap und der Kartenausschnitt um Start, Stopps und Ziel an OpenFreeMap.</string>
     <string name="terms_update_here">Neu beim Wetter, nur wenn du es einschaltest: Der ungefähre Standort deines Handys geht an Open-Meteo und für den Ortsnamen an OpenStreetMap (Nominatim), auf etwa 1 km gerundet. P.Lumen speichert ihn nicht.</string>
     <string name="terms_update_route">Neu im Routenplaner, nur wenn du es einschaltest: Punkte entlang deiner Route gehen für Höhe und Wetter an Open-Meteo. Dein genauer Start und dein genaues Ziel sind nicht dabei.</string>
     <string name="route_replan_note">Wählst du eine andere Station, wird der Rest der Route neu geplant.</string>

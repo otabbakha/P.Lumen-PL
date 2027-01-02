@@ -231,19 +231,22 @@ fun MapScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.flow
     var quickDest by remember { mutableStateOf<Found?>(null) }
     var quickFailed by remember { mutableStateOf<Int?>(null) }
     val scope = rememberCoroutineScope()
-    val trips by vm.comparableTrips.collectAsStateWithLifecycle()
-    val own = remember(trips, s?.outsideTemp, vm.repo.capacityKwh) { Stats.ownUse(trips, vm.repo.capacityKwh, s?.outsideTemp, System.currentTimeMillis() / 1000 + 1) }
+    val evaluation by vm.evaluation.collectAsStateWithLifecycle()
+    val own = remember(evaluation, s?.outsideTemp) { evaluation.use(s?.outsideTemp, System.currentTimeMillis() / 1000) }
     var stopOpen by remember { mutableStateOf<Int?>(null) }
     var changing by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
     // Where one could eat while charging; looked for once the stops are known, and only shown with the plan it belongs to.
     var meal by remember { mutableStateOf<Pair<app.plumen.route.TripPlan, Meal>?>(null) }
-    val doneNow = planned?.let { doneOf(it).done }.orEmpty()
-    LaunchedEffect(planned?.plan, planned?.stations, planned?.mealsSeen, doneNow) {
+    // The plan it was looked for with, also when nothing was found.
+    var mealFor by remember { mutableStateOf<app.plumen.route.TripPlan?>(null) }
+    val (doneNow, late) = planned?.ahead(doneOf(planned!!), s?.soc, System.currentTimeMillis() / 1000) ?: (emptySet<Int>() to 0L)
+    LaunchedEffect(planned?.plan, planned?.stations, planned?.mealsSeen, doneNow, late / 600) {
         val route = planned?.takeIf { it.stations == Stations.LOADED } ?: return@LaunchedEffect
         val zone = java.time.ZoneId.systemDefault()
-        val (known, found) = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { route.known(Routing::detours, { findMeal(doneNow, zone) }) { m -> listOfNotNull(m?.choice) } }
+        val (known, found) = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { route.known(Routing::detours, { findMeal(doneNow, zone, late) }) { m -> listOfNotNull(m?.choice) } }
         planned = planned?.let { if (it.plan === route.plan) it.copy(candidates = known.candidates) else it }
         meal = found?.let { route.plan to it }
+        mealFor = route.plan
     }
     BackHandler(enabled = active && planned != null) { planned = null }
     // The route is shown at once; the stations along it follow. Closing the route or planning another one ends this.
@@ -264,6 +267,16 @@ fun MapScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.flow
             val real = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { next.checked(Routing::detours) }
             planned = planned.replacedBy(real.copy(next = planned?.next ?: real.next))
         }
+    }
+
+    // "Change stop" in the notification does what the button on the card does.
+    val openReq by vm.openRequest.collectAsStateWithLifecycle()
+    LaunchedEffect(openReq, savedRead, planned?.plan, mealFor) {
+        if (openReq != app.plumen.sync.Live.EAT_TAB || !savedRead) return@LaunchedEffect
+        val route = planned
+        if (route != null && route.stations == Stations.LOADED && mealFor !== route.plan) return@LaunchedEffect
+        vm.consumeOpen()
+        meal?.takeIf { it.first === route?.plan }?.second?.let { m -> change(route!!, m.stop, m.choice.at, Undo(m.stop, m.key, route)) }
     }
 
     // Hills and weather are only for cars that run on electricity alone; asked once, before the first route.
@@ -948,7 +961,7 @@ private fun PlanSheet(
     val scope = rememberCoroutineScope()
     val status by vm.status.collectAsStateWithLifecycle()
     val settings by vm.settings.collectAsStateWithLifecycle()
-    val trips by vm.comparableTrips.collectAsStateWithLifecycle()
+    val evaluation by vm.evaluation.collectAsStateWithLifecycle()
     val s = status
     var query by rememberSaveable { mutableStateOf(initial?.name ?: initialQuery ?: "") }
     var dest by remember { mutableStateOf(initial) }
@@ -957,7 +970,7 @@ private fun PlanSheet(
     var busy by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(initialFailed) }
     val now = System.currentTimeMillis() / 1000
-    val own = remember(trips, s?.outsideTemp) { Stats.ownUse(trips, vm.repo.capacityKwh, s?.outsideTemp, now + 1) }
+    val own = remember(evaluation, s?.outsideTemp) { evaluation.use(s?.outsideTemp, now) }
     var networks by rememberSaveable { mutableStateOf(false) }
     val consumption = own?.per100 ?: DEFAULT_CONSUMPTION
 
@@ -1087,9 +1100,9 @@ private const val DEFAULT_CONSUMPTION = 18.0
 private fun MainViewModel.useAt(on: Boolean, own: Stats.OwnUse?): ((Double) -> Double?)? {
     if (!on) return null
     if (own == null) return { null }
-    val trips = comparableTrips.value; val cap = repo.capacityKwh; val now = System.currentTimeMillis() / 1000 + 1
+    val all = evaluation.value; val now = System.currentTimeMillis() / 1000
     val known = HashMap<Int, Double?>()
-    return { t -> known.getOrPut(t.roundToInt()) { Stats.ownUse(trips, cap, t, now)?.per100 } }
+    return { t -> known.getOrPut(t.roundToInt()) { all.use(t, now)?.per100 } }
 }
 
 @Composable

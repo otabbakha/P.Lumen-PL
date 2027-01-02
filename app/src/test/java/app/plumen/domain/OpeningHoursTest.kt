@@ -27,6 +27,16 @@ class OpeningHoursTest {
         assertTrue(OpeningHours.parse("24/7")!!.always); assertTrue(OpeningHours.parse("Mo-Su 00:00-24:00")!!.always)
     }
 
+    @Test fun `after a comma a rule adds, after a semicolon it replaces`() {
+        val t = "Mo-Fr 08:00-12:00, Fr 14:00-18:00"
+        assertEquals("08:00–12:00, 14:00–18:00", on(t, FRIDAY)); assertEquals("08:00–12:00", on(t, MONDAY)); assertEquals("", on(t, SATURDAY))
+        assertEquals("the order of the hours", "08:00–12:00, 14:00–18:00", on("Mo-Fr 14:00-18:00, Fr 08:00-12:00", FRIDAY))
+        assertEquals("14:00–18:00", on("Mo-Fr 08:00-12:00; Fr 14:00-18:00", FRIDAY))
+        assertEquals("the second of two rules after a semicolon adds", "09:00–12:00, 15:00–17:00", on("Mo-Su 08:00-20:00; Sa 09:00-12:00, Sa 15:00-17:00", SATURDAY))
+        assertNull("other hours on top", OpeningHours.parse("Mo-Fr 08:00-18:00, Fr 10:00-16:00")); assertNull(OpeningHours.parse("Mo-Fr 18:00-02:00, Fr 23:00-24:00"))
+        assertNull("closed after all", OpeningHours.parse("Mo-Fr 08:00-18:00, Fr off"))
+    }
+
     @Test fun `what is not sure gives nothing`() {
         for (t in listOf("Mar-Oct 10:00-18:00", "sunrise-sunset", "Mo-Fr 08:00+", "Mo[1] 10:00-12:00", "Mo-Fr 08:00-18:00 \"by appointment\"", "SH Mo-Fr 10:00-12:00", "Mo-Fr 08:00-18:00 || \"call\"", "PH 10:00-12:00", "", "off", "Mo 25:00-26:00", "whatever"))
             assertNull(t, OpeningHours.parse(t))

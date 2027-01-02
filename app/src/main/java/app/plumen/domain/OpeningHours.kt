@@ -12,6 +12,8 @@ class OpeningHours private constructor(private val days: Map<DayOfWeek, List<Spa
     /** [to] is before [from], or the same, when it ends on the next day. 24:00 is the end of the day. */
     data class Span(val from: LocalTime, val to: LocalTime) {
         val overnight get() = to <= from && to != LocalTime.MIDNIGHT
+        private val end get() = to.toSecondOfDay() / 60 + if (to <= from) 24 * 60 else 0
+        internal fun meets(o: Span) = from.toSecondOfDay() / 60 < o.end && o.from.toSecondOfDay() / 60 < end
         override fun toString() = "$from–" + if (to == LocalTime.MIDNIGHT) "24:00" else "$to"
     }
 
@@ -34,7 +36,7 @@ class OpeningHours private constructor(private val days: Map<DayOfWeek, List<Spa
         private const val ONE = "(?:Mo|Tu|We|Th|Fr|Sa|Su|PH)"
         private const val TIME = "\\d{1,2}:\\d{2}-\\d{1,2}:\\d{2}"
         private val RULE = Regex("(?:($ONE(?:-$ONE)?(?:,$ONE(?:-$ONE)?)*) ?)?($TIME(?:,$TIME)*|off|closed)", RegexOption.IGNORE_CASE)
-        /** A comma before the next days starts a new rule, as some write it. */
+        /** A comma before the next days starts a rule that adds to the ones before; after a semicolon it takes their place. */
         private val NEXT = Regex("(?<=\\d),(?=$ONE)")
 
         fun parse(text: String): OpeningHours? {
@@ -42,12 +44,17 @@ class OpeningHours private constructor(private val days: Map<DayOfWeek, List<Spa
             if (clean == "24/7") return OpeningHours(DayOfWeek.entries.associateWith { listOf(DAY) })
             val out = mutableMapOf<DayOfWeek, List<Span>>()
             var some = false
-            for (rule in clean.split(";").filter { it.isNotBlank() }.flatMap { it.split(NEXT) }) {
+            for ((rule, adds) in clean.split(";").filter { it.isNotBlank() }.flatMap { it.split(NEXT).mapIndexed { i, r -> r to (i > 0) } }) {
                 val (who, times) = (RULE.matchEntire(rule.trim()) ?: return null).destructured
                 val spans = if (times.lowercase() in setOf("off", "closed")) emptyList() else times.split(",").map { span(it) ?: return null }.sortedBy { it.from }
                 // Holidays are not known here: a rule for them alone says nothing about the week.
                 val on = if (who.isEmpty()) DayOfWeek.entries.toSet() else who.split(",").filter { !it.equals("PH", true) }.flatMap { range(it) ?: return null }.toSet()
-                on.forEach { out[it] = spans }
+                on.forEach { d ->
+                    val before = out[d].orEmpty()
+                    // Closed, or other hours on top of these: what is meant is not sure.
+                    if (adds && before.isNotEmpty() && (spans.isEmpty() || before.any { b -> spans.any { it.meets(b) } })) return null
+                    out[d] = if (adds) (before + spans).sortedBy { it.from } else spans
+                }
                 some = some || on.isNotEmpty()
             }
             return if (some && out.values.any { it.isNotEmpty() }) OpeningHours(out) else null

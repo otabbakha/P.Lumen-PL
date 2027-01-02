@@ -100,7 +100,7 @@
     <string name="soh_explain_resistance">Reported by your car on %1$s. It bases this value on the battery\'s internal resistance, so it can differ from the capacity that is left.</string>
     <string name="soh_missing">Your car has not sent a value yet. As soon as it does, you will see it at the top of this page.</string>
     <string name="data_title">Saved data</string>
-    <string name="data_sub">Charging stations and map, per country</string>
+    <string name="data_sub">Charging stations, map, battery readings</string>
     <string name="data_stations">Charging stations</string>
     <string name="data_updated">updated %1$s</string>
     <string name="data_here">Now here</string>
@@ -121,6 +121,12 @@
     <string name="data_delete">Delete</string>
     <string name="data_deleted">%1$s deleted</string>
     <string name="data_not_deleted">Could not delete the map. Please try again.</string>
+    <string name="data_readings">Battery readings</string>
+    <string name="data_readings_sub">The last 12 months, only on this phone</string>
+    <string name="data_readings_what">Battery level, mileage, temperature, charging</string>
+    <string name="data_since">Since</string>
+    <string name="data_readings_note">So that P.Lumen can later compare your battery and range over the year. Without places, and not in backups or problem reports. Once deleted, these readings are gone. New ones are collected from then on.</string>
+    <string name="terms_update_readings">New: P.Lumen keeps the battery readings of your car for 12 months, to compare battery and range over the year. Without places and only on your phone. You can delete them under Saved data.</string>
     <string name="report_days">Last 14 days</string>
     <string name="report_size">Last 14 days · about %1$s</string>
     <string name="report_zip">Download ZIP</string>
@@ -274,7 +280,7 @@
     <string name="merge_trips_off">Every trip is shown on its own, also after charging.</string>
     <string name="trip_fast_charging">Fast charging</string>
     <string name="notify_charging">Charging</string>
-    <string name="notify_charging_sub">Charge limit reached, charging stopped</string>
+    <string name="notify_charging_sub">Charge limit reached, charging stopped, food on your route</string>
     <string name="notify_alerts">Alerts</string>
     <string name="notify_alerts_sub">New car alerts and expired sign-in</string>
     <string name="auto_wake">Wake car for the charge limit</string>
@@ -850,7 +856,7 @@
     <string name="route_air_uphill">uphill</string>
     <string name="route_air_downhill">downhill</string>
     <string name="route_air_temp">%1$s on the way</string>
-    <string name="terms_update_places">New: tap a shop, museum or other place on the map to see its address and opening hours. OpenStreetMap (Nominatim) then learns which place it is. Your trips now show in which shop\'s or museum\'s car park you parked. For this, the map area around the start, stops and destination goes to OpenFreeMap, and the shop or museum to OpenStreetMap.</string>
+    <string name="terms_update_places">New: tap a shop, museum or other place on the map for its address and opening hours. If you parked at a supermarket or museum, your trip shows its name. For this, the place goes to OpenStreetMap, and the map area around your start, stops and destination to OpenFreeMap.</string>
     <string name="terms_update_here">New for the weather, only if you turn it on: the approximate location of your phone goes to Open-Meteo, and to OpenStreetMap (Nominatim) for the name of the town, rounded to about 1 km. P.Lumen does not store it.</string>
     <string name="terms_update_route">New in the route planner, only if you turn it on: points along your route go to Open-Meteo for height and weather. Your exact start and destination are left out.</string>
     <string name="route_replan_note">Choosing another station plans the rest of the route again.</string>

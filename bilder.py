@@ -1,20 +1,27 @@
-MODE='neu'
 exec(open('smokehead.py').read())
 def big(n):
     im=Image.open(io.BytesIO(subprocess.run(['adb','exec-out','screencap','-p'],capture_output=True).stdout)).convert('RGB')
     o=io.BytesIO(); im.save(o,'JPEG',quality=90,subsampling=0); s=base64.b64encode(o.getvalue()).decode()
     for i in range(0,len(s),4000): print(f'SHOT|p_{n}|{i//4000}|{s[i:i+4000]}')
 def sh1(n): show('RES '+n); big(n)
-def tab(t):
+def hit(t):
     b=[b for x,b in nodes() if x==t]
-    if b: tapb(max(b,key=lambda b:b[1]))
-    else: print('!! tab',t)
-T={'de':'Fahrten','en':'Trips','fr':'Trajets'}
-def liste(l,ni,sc):
-    start(l,ni,sc); tab(T[l]); time.sleep(25); swipe(); time.sleep(8); sh1(f'markt_liste_{l}_{sc}'.replace('.','_')); swipe(); time.sleep(6); sh1(f'markt_liste2_{l}_{sc}'.replace('.','_'))
-for l,ni,sc in (('de',True,'1.0'),('en',False,'1.0'),('de',True,'1.5'),('fr',False,'1.5')): liste(l,ni,sc)
-start('de',True,'1.0'); tab('Fahrten'); time.sleep(5); swipe(); time.sleep(4)
-b=[b for x,b in nodes() if 'Aldi' in x]
-if b: tapb(b[0]); time.sleep(8); sh1('markt_blatt1'); swipe(); time.sleep(2); sh1('markt_blatt2')
-else: print('!! kein Markt')
+    if b: tapb(max(b,key=lambda b:b[1])); return True
+def low(t):
+    for _ in range(9):
+        b=[b for x,b in nodes() if x==t and 250<b[1]<1950]
+        if b: time.sleep(1); tapb(next((c for x,c in nodes() if x==t),b[0])); return
+        sh('input','swipe','500','1500','500','900','400'); time.sleep(1.5)
+    print('!! low',t)
+T={'de':('Einstellungen','Sicherheit und Daten','Gespeicherte Daten','Akkumesswerte'),'fr':('Réglages','Sécurité et données','Données enregistrées','Mesures de la batterie')}
+def daten(l,sc):
+    sh('setprop','debug.plumen.page','x'); start(l,True,sc); t=T[l]; hit(t[0]); low(t[1]); sh1(f'sicher_{l}'); low(t[2]); time.sleep(4); sh1(f'daten_{l}'); low(t[3]); time.sleep(2); sh1(f'daten_blatt_{l}'); swipe(); sh1(f'daten_blatt2_{l}')
+def note(l,sc,ni=True):
+    n=f"hinweis_{l}_{sc.replace('.','_')}"; sh('setprop','debug.plumen.page','note'); start(l,ni,sc); time.sleep(2); sh1(n); sh('input','swipe','540','1300','540','700','400'); time.sleep(2); sh1(n+'b')
+def essen(l,sc):
+    sh('pm','grant','app.plumen','android.permission.POST_NOTIFICATIONS'); sh('setprop','debug.plumen.page','essen'); start(l,True,sc); time.sleep(5); sh('cmd','statusbar','expand-notifications'); time.sleep(3); sh1(f"essen_{l}_{sc.replace('.','_')}"); sh('cmd','statusbar','collapse')
+for f,a in ((daten,('de','1.0')),(daten,('fr','1.5')),(note,('de','1.0')),(note,('fr','1.5')),(note,('en','1.0',False)),(essen,('de','1.0')),(essen,('fr','1.5')),(essen,('en','1.0'))):
+    try: f(*a)
+    except Exception as e: print('!!',f.__name__,a,e)
+print('RES crash',subprocess.run('adb logcat -d -b crash | grep -c "app.plumen"',shell=True,capture_output=True,text=True).stdout)
 print('RES done')

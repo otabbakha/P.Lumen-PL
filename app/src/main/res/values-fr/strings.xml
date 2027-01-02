@@ -99,7 +99,7 @@
     <string name="soh_explain_resistance">Le %1$s, votre voiture a transmis cette valeur. Elle la déduit de la résistance interne de la batterie : elle peut donc différer de la capacité restante.</string>
     <string name="soh_missing">Votre voiture n\'a encore envoyé aucune valeur. Dès qu\'elle le fera, elle s\'affichera en haut de cette page.</string>
     <string name="data_title">Données enregistrées</string>
-    <string name="data_sub">Bornes de recharge et carte, par pays</string>
+    <string name="data_sub">Bornes de recharge, carte, mesures de la batterie</string>
     <string name="data_stations">Bornes de recharge</string>
     <string name="data_updated">mis à jour le %1$s</string>
     <string name="data_here">Ici maintenant</string>
@@ -120,6 +120,12 @@
     <string name="data_delete">Supprimer</string>
     <string name="data_deleted">%1$s : données supprimées</string>
     <string name="data_not_deleted">Impossible de supprimer la carte. Veuillez réessayer.</string>
+    <string name="data_readings">Mesures de la batterie</string>
+    <string name="data_readings_sub">Les 12 derniers mois, seulement sur ce téléphone</string>
+    <string name="data_readings_what">Niveau de batterie, kilométrage, température, recharge</string>
+    <string name="data_since">Depuis</string>
+    <string name="data_readings_note">Pour que P.Lumen puisse plus tard comparer la batterie et l\'autonomie sur l\'année. Sans lieux, ni dans les sauvegardes ni dans les rapports de problème. Les mesures supprimées sont perdues, de nouvelles sont ensuite collectées.</string>
+    <string name="terms_update_readings">Nouveau : P.Lumen garde les mesures de batterie de votre voiture pendant 12 mois, pour comparer la batterie et l\'autonomie sur l\'année. Sans lieux et seulement sur votre téléphone. Vous pouvez les supprimer dans Données enregistrées.</string>
     <string name="report_days">14 derniers jours</string>
     <string name="report_size">14 derniers jours · env. %1$s</string>
     <string name="report_zip">Télécharger le ZIP</string>
@@ -273,7 +279,7 @@
     <string name="merge_trips_off">Chaque trajet est affiché séparément, même après une recharge.</string>
     <string name="trip_fast_charging">Recharge rapide</string>
     <string name="notify_charging">Recharge</string>
-    <string name="notify_charging_sub">Limite de charge atteinte, recharge arrêtée</string>
+    <string name="notify_charging_sub">Limite de charge atteinte, recharge arrêtée, repas sur votre itinéraire</string>
     <string name="notify_alerts">Alertes</string>
     <string name="notify_alerts_sub">Nouvelles alertes du véhicule et connexion expirée</string>
     <string name="auto_wake">Réveiller la voiture pour la limite de charge</string>
@@ -849,7 +855,7 @@
     <string name="route_air_uphill">montée</string>
     <string name="route_air_downhill">descente</string>
     <string name="route_air_temp">%1$s en route</string>
-    <string name="terms_update_places">Nouveau : touchez un magasin, un musée ou un autre lieu sur la carte pour voir son adresse et ses horaires. OpenStreetMap (Nominatim) apprend alors de quel lieu il s\'agit. Vos trajets indiquent maintenant le magasin ou le musée sur le parking duquel vous étiez. Pour cela, la zone de la carte autour du départ, des arrêts et de la destination est envoyée à OpenFreeMap, et le magasin ou le musée à OpenStreetMap.</string>
+    <string name="terms_update_places">Nouveau : touchez un magasin, un musée ou un autre lieu sur la carte pour voir son adresse et ses horaires. Si votre voiture était garée à un supermarché ou à un musée, votre trajet affiche son nom. Pour cela, le lieu est envoyé à OpenStreetMap, et la zone de la carte autour du départ, des arrêts et de la destination à OpenFreeMap.</string>
     <string name="terms_update_here">Nouveau pour la météo, seulement si vous l\'activez : la position approximative de votre téléphone est envoyée à Open-Meteo et, pour le nom de la ville, à OpenStreetMap (Nominatim), arrondie à environ 1 km. P.Lumen ne l\'enregistre pas.</string>
     <string name="terms_update_route">Nouveau dans le planificateur, seulement si vous l\'activez : des points de votre itinéraire sont envoyés à Open-Meteo pour le relief et la météo. Votre départ et votre destination exacts n\'en font pas partie.</string>
     <string name="route_replan_note">Si vous choisissez une autre borne, la suite de l\'itinéraire est recalculée.</string>
