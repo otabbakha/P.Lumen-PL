@@ -68,6 +68,8 @@ class RemoteControl(
 
     /** Enrolment steps 1 and 2: remember the customer number and have the SMS code sent. */
     suspend fun requestSms() = withContext(Dispatchers.IO) {
+        // A second set-up would end the one of the usual P.Lumen on the same phone.
+        check(!app.plumen.BuildConfig.BESIDE) { "Not in this version" }
         requireCode()
         store.put(SecureStore.CUSTOMER_ID, fetchCustomerId())
         api.requestSmsCode()

@@ -123,7 +123,7 @@ class Chargers(private val http: OkHttpClient, private val files: ChargerFiles) 
      * server answers 429/504, or 200 with a "remark" about a timeout and no results: both count
      * as errors, never as "no chargers".
      */
-    private fun query(q: String, seconds: Long = 15): String {
+    internal fun query(q: String, seconds: Long = 15): String {
         // A limit per server, so a dead one does not hold up the next. A long route takes longer to search than a circle.
         val perServer = http.newBuilder().callTimeout(seconds, java.util.concurrent.TimeUnit.SECONDS).readTimeout(seconds, java.util.concurrent.TimeUnit.SECONDS).build()
         var last: Exception? = null

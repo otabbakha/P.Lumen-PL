@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="navi_try">Navi-Test</string>
+    <string name="navi_test">Test: achte auf die Schilder</string>
+    <string name="navi_no_gps">Kein GPS</string>
+    <string name="navi_where">Wohin?</string>
+    <string name="navi_planned">Geplante Route</string>
+    <string name="navi_planning">Weg wird gesucht …</string>
+    <string name="navi_failed">Keine Route. Ist das Handy online?</string>
+    <string name="navi_need_place">Erlaube am Handy den genauen Standort</string>
+    <string name="navi_allow">Erlauben</string>
+    <string name="navi_arrived">Du bist da</string>
+    <string name="navi_stop">Beenden</string>
+    <string name="navi_play">Fahrt abspielen</string>
+    <string name="navi_drive">Starten</string>
+    <string name="navi_none">Plane zuerst am Handy eine Route oder lege dort Orte an.</string>
+    <string name="navi_again">Neue Route …</string>
+    <string name="navi_service">Die Navigation läuft</string>
+    <string name="navi_lasts_not">Unterwegs laden nötig</string>
+    <string name="navi_exit">Ausfahrt %1$d</string>
+    <string name="navi_stop_at">Ladestopp: %1$s</string>
+    <string name="navi_goal">Ziel</string>
+    <string name="navi_arrive_with">≈ %1$s am Ziel</string>
+    <string name="navi_arrive_stop">%1$s ≈ %2$s</string>
+</resources>

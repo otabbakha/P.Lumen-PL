@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">P.Lumen Navi</string>
+    <string name="navi_try">Navi test</string>
+    <string name="navi_test">Test: follow the signs</string>
+    <string name="navi_no_gps">No GPS</string>
+    <string name="navi_where">Where to?</string>
+    <string name="navi_planned">Planned route</string>
+    <string name="navi_planning">Looking for the way …</string>
+    <string name="navi_failed">No route. Is the phone online?</string>
+    <string name="navi_need_place">Allow the exact location on your phone</string>
+    <string name="navi_allow">Allow</string>
+    <string name="navi_arrived">You have arrived</string>
+    <string name="navi_stop">End</string>
+    <string name="navi_play">Play a drive</string>
+    <string name="navi_drive">Start</string>
+    <string name="navi_none">Plan a route on your phone first, or add places there.</string>
+    <string name="navi_again">New route …</string>
+    <string name="navi_service">Navigation is running</string>
+    <string name="navi_lasts_not">Charging needed on the way</string>
+    <string name="navi_exit">Exit %1$d</string>
+    <string name="navi_stop_at">Charging stop: %1$s</string>
+    <string name="navi_goal">Destination</string>
+    <string name="navi_arrive_with">≈ %1$s at the destination</string>
+    <string name="navi_arrive_stop">%1$s ≈ %2$s</string>
+</resources>

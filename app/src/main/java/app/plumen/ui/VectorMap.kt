@@ -131,7 +131,7 @@ internal fun List<MapPoint>.first(part: Float): List<MapPoint> {
 private var ready = false
 
 /** The map library needs no account and no key. Tiles come from OpenFreeMap, which asks apps to name themselves. */
-private fun setUp(ctx: Context) {
+internal fun setUp(ctx: Context) {
     if (ready) return
     ready = true
     val app = ctx.applicationContext
@@ -191,7 +191,7 @@ internal fun cityColors(colors: String, city: String): String {
     return JsonObject(Json.parseToJsonElement(colors).jsonObject.mapValues { (theme, c) -> JsonObject(c.jsonObject + more.getValue(theme).jsonObject) }).toString()
 }
 
-private fun asset(ctx: Context, name: String) = ctx.assets.open(name).bufferedReader().use { it.readText() }
+internal fun asset(ctx: Context, name: String) = ctx.assets.open(name).bufferedReader().use { it.readText() }
 
 private fun MapPoint.json(): JsonArray = buildJsonArray { add(lon); add(lat) }
 
@@ -219,7 +219,7 @@ internal fun linesJson(lines: List<MapLine>) = collection(lines.withIndex().filt
 /** How far the middle of a pin's picture lies from its place, in dp; [density] is pixels per dp. */
 private fun offset(p: MapPin, density: Float) = (0.5f - p.x) * p.bitmap.width / density to (0.5f - p.y) * p.bitmap.height / density
 
-private fun pinsJson(pins: List<MapPin>, density: Float) = collection(pins.mapIndexed { i, p ->
+internal fun pinsJson(pins: List<MapPin>, density: Float) = collection(pins.mapIndexed { i, p ->
     feature("Point", p.at.json()) {
         put("icon", p.icon)
         // The map multiplies it with the size.
@@ -257,7 +257,7 @@ private fun Style.shows(layer: String) = getLayer(layer)?.visibility?.value == P
 private fun Style.set(source: String, to: FeatureCollection) = getSourceAs<GeoJsonSource>(source)?.setGeoJson(to)
 
 /** The plain map with (or without) plain houses. What was drawn before gives its memory back. */
-private fun Style.plain(raised: Boolean) {
+internal fun Style.plain(raised: Boolean) {
     // Seen from the side the street names lie on the ground, and the houses stand in front of them.
     // The upper names stay, unseen: they hold their room, so that no place on the map takes it from a street.
     show(listOf("name_road_low"), raised); getLayer("name_road")?.setProperties(PropertyFactory.textOpacity(if (raised) UNSEEN else 1f))

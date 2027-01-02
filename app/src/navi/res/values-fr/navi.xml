@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="navi_try">Test de navigation</string>
+    <string name="navi_test">Test : suivez les panneaux</string>
+    <string name="navi_no_gps">Pas de GPS</string>
+    <string name="navi_where">Où aller ?</string>
+    <string name="navi_planned">Itinéraire prévu</string>
+    <string name="navi_planning">Recherche du chemin …</string>
+    <string name="navi_failed">Pas d’itinéraire. Le téléphone est-il en ligne ?</string>
+    <string name="navi_need_place">Autorisez la position exacte sur le téléphone</string>
+    <string name="navi_allow">Autoriser</string>
+    <string name="navi_arrived">Vous êtes arrivé</string>
+    <string name="navi_stop">Terminer</string>
+    <string name="navi_play">Simuler un trajet</string>
+    <string name="navi_drive">Démarrer</string>
+    <string name="navi_none">Préparez d’abord un itinéraire sur le téléphone ou ajoutez-y des lieux.</string>
+    <string name="navi_again">Nouvel itinéraire …</string>
+    <string name="navi_service">La navigation est en cours</string>
+    <string name="navi_lasts_not">Recharge nécessaire en route</string>
+    <string name="navi_exit">Sortie %1$d</string>
+    <string name="navi_stop_at">Recharge : %1$s</string>
+    <string name="navi_goal">Destination</string>
+    <string name="navi_arrive_with">≈ %1$s à l’arrivée</string>
+    <string name="navi_arrive_stop">%1$s ≈ %2$s</string>
+</resources>

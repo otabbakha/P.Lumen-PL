@@ -275,7 +275,7 @@ private fun SignInStep(vm: MainViewModel, onNext: () -> Unit) {
     LaunchedEffect(ok) { if (ok && again) onNext() }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { vm.signInLeft() }
     fun open() {
-        if (vm.startSignIn()) runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(vm.repo.auth.startSignIn()))) }.onFailure { vm.signInLeft() }
+        if (vm.startSignIn()) runCatching { app.plumen.SignInReturn.open(ctx); ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(vm.repo.auth.startSignIn()))) }.onFailure { vm.signInLeft() }
     }
     SignInPage(
         state, connected = if (ok && !again) vm.repo.auth.account else null, app = vm.repo.auth.chosenBrand.appName, carBrand = vm.repo.auth.chosenBrand.label,

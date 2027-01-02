@@ -117,7 +117,7 @@ private const val STEP = 3
 private const val FROM_ABOVE = 9
 
 /** The car on the tilted map, as long as the one seen from above. */
-private fun carTilted(ctx: Context, colors: CarColors, active: Int, turn: Int, tilt: Int, rough: Boolean) = mapBitmap(ctx, 80f, 80f) { c ->
+internal fun carTilted(ctx: Context, colors: CarColors, active: Int, turn: Int, tilt: Int, rough: Boolean) = mapBitmap(ctx, 80f, 80f) { c ->
     val dp = c.width / 80f
     val r = c.width / 2f
     val paint = Paint(Paint.ANTI_ALIAS_FLAG)

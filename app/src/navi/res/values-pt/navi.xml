@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="navi_try">Teste de navegação</string>
+    <string name="navi_test">Teste: siga os sinais</string>
+    <string name="navi_no_gps">Sem GPS</string>
+    <string name="navi_where">Para onde?</string>
+    <string name="navi_planned">Rota planeada</string>
+    <string name="navi_planning">A procurar o caminho …</string>
+    <string name="navi_failed">Sem rota. O telemóvel está online?</string>
+    <string name="navi_need_place">Permita a localização exata no telemóvel</string>
+    <string name="navi_allow">Permitir</string>
+    <string name="navi_arrived">Chegou</string>
+    <string name="navi_stop">Terminar</string>
+    <string name="navi_play">Simular uma viagem</string>
+    <string name="navi_drive">Iniciar</string>
+    <string name="navi_none">Planeie primeiro uma rota no telemóvel ou adicione lá locais.</string>
+    <string name="navi_again">Nova rota …</string>
+    <string name="navi_service">A navegação está ativa</string>
+    <string name="navi_lasts_not">É preciso carregar pelo caminho</string>
+    <string name="navi_exit">Saída %1$d</string>
+    <string name="navi_stop_at">Carregamento: %1$s</string>
+    <string name="navi_goal">Destino</string>
+    <string name="navi_arrive_with">≈ %1$s no destino</string>
+    <string name="navi_arrive_stop">%1$s ≈ %2$s</string>
+</resources>

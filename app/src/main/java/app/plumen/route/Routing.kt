@@ -82,6 +82,20 @@ object Routing {
     }
 
     /**
+     * The way through all [places] (latitude, longitude) with every turn, as the service answers; null without an answer.
+     * [toward] is the direction the car drives in at the start: it should not have to turn back on the spot.
+     */
+    suspend fun turns(places: List<Pair<Double, Double>>, toward: Double? = null): String? = withContext(Dispatchers.IO) {
+        suspend fun ask(more: String): String? {
+            val url = BASE + places.joinToString(";") { (lat, lon) -> String.format(Locale.US, "%.6f,%.6f", lon, lat) } + "?overview=full&geometries=polyline6&steps=true&annotations=nodes,distance$more"
+            waitTurn()
+            return runCatching { Http.client.newCall(okhttp3.Request.Builder().url(url).header("User-Agent", Http.USER_AGENT).build()).execute().use { if (it.isSuccessful) it.body?.string() else null } }.getOrNull()
+        }
+        // Not every road lies in that direction: then without it.
+        (if (toward == null) null else ask("&bearings=${(Math.round(toward) + 360) % 360},60" + ";".repeat(places.size - 1))) ?: ask("")
+    }
+
+    /**
      * The real extra way to stations along [road], each with [Candidate.roadMin]: from the road before a station
      * to it and back to the road behind it, against staying on the road. It finds what the distance to the road
      * does not tell: the rest area is on the other side, or the next exit is far. Those without a way there are

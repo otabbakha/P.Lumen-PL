@@ -101,8 +101,12 @@ class BackupWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx
 }
 
 object Scheduler {
+    /** Next to the usual P.Lumen nothing runs in the background: that one does it already. */
+    private val off = BuildConfig.BESIDE
+
     /** [again]: starts anew, with the first backup after [delayMin] minutes; otherwise a running schedule stays as it is. */
     fun scheduleBackup(ctx: Context, on: Boolean, again: Boolean = false, delayMin: Long = 0) {
+        if (off) return
         val wm = WorkManager.getInstance(ctx)
         if (!on) { wm.cancelUniqueWork("backup"); return }
         val req = PeriodicWorkRequestBuilder<BackupWorker>(7, TimeUnit.DAYS).setInitialDelay(delayMin, TimeUnit.MINUTES).build()
@@ -110,6 +114,7 @@ object Scheduler {
     }
 
     fun scheduleUpdates(ctx: Context, on: Boolean) {
+        if (off) return
         val wm = WorkManager.getInstance(ctx)
         if (!on) { wm.cancelUniqueWork("updates"); return }
         val req = PeriodicWorkRequestBuilder<UpdateWorker>(1, TimeUnit.DAYS).setConstraints(net).build()
@@ -119,18 +124,21 @@ object Scheduler {
     private val net = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
 
     fun schedulePolling(ctx: Context) {
+        if (off) return
         val req = PeriodicWorkRequestBuilder<PollWorker>(15, TimeUnit.MINUTES).setConstraints(net).build()
         WorkManager.getInstance(ctx).enqueueUniquePeriodicWork("poll", ExistingPeriodicWorkPolicy.KEEP, req)
     }
 
     /** The next check as the guard wants it; null ends the watch. */
     fun chargeWatchNext(ctx: Context, next: WatchNext?) {
+        if (off) return
         ChargeAlarm.set(ctx, next?.alarmAt)
         if (next != null) startChargeWatch(ctx, next.delaySec)
     }
 
     /** At once, also while the phone sleeps (from the alarm). Its own name, so it never cancels a running check. */
     fun chargeWatchNow(ctx: Context) {
+        if (off) return
         val req = OneTimeWorkRequestBuilder<ChargeWatchWorker>().setConstraints(net)
             // Before Android 12 this would need a foreground service.
             .apply { if (android.os.Build.VERSION.SDK_INT >= 31) setExpedited(androidx.work.OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST) }
@@ -139,6 +147,7 @@ object Scheduler {
     }
 
     fun startChargeWatch(ctx: Context, delaySec: Long) {
+        if (off) return
         val req = OneTimeWorkRequestBuilder<ChargeWatchWorker>().setInitialDelay(delaySec, TimeUnit.SECONDS).setConstraints(net).build()
         WorkManager.getInstance(ctx).enqueueUniqueWork("charge-watch", ExistingWorkPolicy.REPLACE, req)
     }

@@ -545,7 +545,7 @@ private fun LoginSteps(vm: MainViewModel) {
     Txt(stringResource(R.string.login_step1, vm.repo.auth.chosenBrand.appName), size = 14, color = p.muted)
     Spacer(Modifier.height(10.dp))
     PButton(stringResource(R.string.open_login), Modifier.fillMaxWidth(), icon = Ic.link) {
-        runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(vm.repo.auth.startSignIn()))) }
+        runCatching { app.plumen.SignInReturn.open(ctx); ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(vm.repo.auth.startSignIn()))) }
     }
     Spacer(Modifier.height(14.dp))
     Txt(stringResource(R.string.login_step2), size = 14, color = p.muted)

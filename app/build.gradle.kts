@@ -30,6 +30,8 @@ android {
         buildConfigField("String", "UPDATE_REPO", "\"otabbakha/P.Lumen-PL\"")
         // Installed from Google Play: updates come from there (see the "play" build type).
         buildConfigField("boolean", "PLAY", "false")
+        // Runs next to the usual P.Lumen on the same phone (see the "navi" build type): it only reads, and only while it is open.
+        buildConfigField("boolean", "BESIDE", "false")
         // Donation page (Ko-fi); empty = the "Support the project" row is hidden.
         buildConfigField("String", "DONATE_URL", "\"https://ko-fi.com/omartabbakha\"")
     }
@@ -63,6 +65,13 @@ android {
             matchingFallbacks += "release"
             buildConfigField("boolean", "PLAY", "true")
             buildConfigField("String", "DONATE_URL", "\"\"")
+        }
+        // "P.Lumen Navi" (./gradlew bundleNavi -Pplay=true): a second app with its own navigation in Android Auto, see src/navi.
+        create("navi") {
+            initWith(getByName("play"))
+            matchingFallbacks += "release"
+            applicationIdSuffix = ".navi"
+            buildConfigField("boolean", "BESIDE", "true")
         }
     }
     compileOptions {

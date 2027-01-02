@@ -1878,6 +1878,7 @@ class Repository(
         val time = delayedAt?.let { (h, m) -> "PT${h}H${m}M" }
         fun applied(s: VehicleStatus) = s.let { if (time != null) it.copy(nextDelayedTime = time) else it }
             .let { if (programs != null) it.copy(programsJson = programs) else it }
+        if (app.plumen.BuildConfig.BESIDE && !demo) return CommandResult(false, error = "rejected")
         if (demo) return sendDemo(cmd).also { r -> if (r.ok) _status.value = _status.value?.let(::applied) }
         val vin = vehicle?.vin ?: return CommandResult(false, error = "no_vehicle")
         val status = _status.value?.let(::applied)

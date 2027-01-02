@@ -101,6 +101,7 @@ class MainActivity : AppCompatActivity() {
         if (data.host == "oauth2redirect" && data.getQueryParameter("code") != null) {
             forSomething = true
             vm.signInCame(data.toString())
+            SignInReturn.close(this)
             setIntent(Intent(this, MainActivity::class.java))
         }
     }
