@@ -5,7 +5,7 @@ import app.plumen.db.Trip
 import app.plumen.domain.ChargeCalc
 import app.plumen.domain.ChargeSections
 import app.plumen.domain.Powertrain
-import app.plumen.domain.Pricing
+import app.plumen.domain.Evaluation
 import app.plumen.domain.Stats
 import app.plumen.domain.TripGroup
 import app.plumen.domain.VehicleStatus
@@ -66,8 +66,8 @@ internal data class AutoHome(
             val now = System.currentTimeMillis() / 1000
             suspend fun <T> part(block: suspend () -> T): T? = try { block() } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { null }
             val trips = part { repo.db.trips().since(id, now - 366 * 86400L) }.orEmpty()
-            val history = part { repo.tripEnergy.first().comparable(trips) }.orEmpty()
-            suspend fun cost(ts: List<Trip>) = Stats.summary(ts, 1, repo.db.charges().all(id), Pricing.typical(st), st.fuelPrice).let { if (it.hasCost) it.cost else null }
+            val history = part { repo.evaluation(now, trips).comparable }.orEmpty()
+            suspend fun cost(ts: List<Trip>) = Evaluation.summary(ts, 1, repo.db.charges().all(id), st).let { if (it.hasCost) it.cost else null }
             val trip = part { Stats.merge(trips.filter { it.distanceKm > 0 }, st.mergePauseMinutes, repo.db.charges().all(id)).firstOrNull()?.trips?.let { AutoTrip.of(it, history, cost(it)) } }
             val run = part { repo.liveTrip() }?.takeIf { it.running(now) }
             val fuel = s.powertrain == Powertrain.COMBUSTION
