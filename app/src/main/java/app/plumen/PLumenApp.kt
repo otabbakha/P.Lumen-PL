@@ -1,5 +1,6 @@
 package app.plumen
 
+import app.plumen.domain.VehicleStatus
 import android.app.Application
 import app.plumen.api.Http
 import app.plumen.api.StellantisApi
@@ -52,7 +53,7 @@ class PLumenApp : Application(), coil.ImageLoaderFactory {
                 last = v
                 val (_, st, soc) = v.split(":")
                 val now = System.currentTimeMillis() / 1000
-                val base = repository._status.value ?: continue
+                val base = repository._status.value ?: VehicleStatus(fetchedAt = now, rangeElectricKm = 200.0, energyCapacityKwh = 46.0)
                 repository._status.value = base.copy(fetchedAt = now, updatedAt = now, reportedAt = now, soc = soc.toDoubleOrNull(), charging = st == "charge", plugged = st == "charge", chargingMode = if (st == "charge") "Quick" else "No",
                     moving = st == "drive", movingAt = if (st == "drive") now else null, ignition = if (st == "drive") "StartUp" else "Stop", ignitionOn = st == "drive", remainingChargeSec = if (st == "charge") 1800 else null)
                 android.util.Log.i("TMPW", "set $v")

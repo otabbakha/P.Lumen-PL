@@ -17,9 +17,14 @@ sh('setprop','debug.plumen.pin','""'); sh('dumpsys','deviceidle','disable')
 k=[0]; bad=[0,0]
 def put(st,soc): k[0]+=1; sh('setprop','debug.plumen.car',f'{k[0]}:{st}:{soc}')
 def look(tag,soc,shot=False):
-    t=texts(); hit=sum(1 for x in t if x.strip()==str(soc)); bad[0]+=1
+    t=texts()
+    for d in (1,-1,-1):
+        if 'P.Lumen small' in t: break
+        sh('input','swipe','900' if d>0 else '180','1500','180' if d>0 else '900','1500','250'); time.sleep(2); t=texts()
+     hit=sum(1 for x in t if x.strip()==str(soc)); bad[0]+=1
     if hit<2 or shot:
-        if hit<2: bad[1]+=1; print('RES miss',tag,soc,'found',hit,'|',' / '.join(t)[:260])
+        if hit<2: bad[1]+=1
+        if hit<2 and bad[1]<15: print('RES miss',tag,soc,'found',hit,'|',' / '.join(t)[:260])
         if shot or bad[1]<12: big(tag)
 sh('input','keyevent','KEYCODE_HOME'); time.sleep(3); big('home'); print('RES home',texts())
 for dark in (False,True):
@@ -37,7 +42,7 @@ for j in range(12):
 print('RES pairs',q)
 sh('cmd','uimode','night','no')
 for j in range(36):
-    st='charge' if j<18 else 'drive'; put(st,40+j); time.sleep(50); look(f'long{j}',40+j,j%9==8)
+    st='charge' if j<18 else 'drive'; put(st,40+j); time.sleep(50 if j%3 else 4); look(f'long{j}',40+j,j%9==8)
 print('RES long done',bad)
 print('RES err',subprocess.run('adb logcat -d | grep -iE "glance|AppWidget|RemoteViews|TMPW.*E |exceeds" | grep -v "TMPW" | grep -iE " [EW] " | grep -i "plumen\\|glance\\|exceed\\|error" | cut -c1-220 | sort -k6 | uniq -f5 -c | head -30',shell=True,capture_output=True,text=True).stdout.replace('\n','\nRES '))
 print('RES crash',subprocess.run('adb logcat -d -b crash | grep "app.plumen" | head -5',shell=True,capture_output=True,text=True).stdout)
