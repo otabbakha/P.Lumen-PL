@@ -298,7 +298,7 @@ private fun TripDetails(g: TripGroup, vm: MainViewModel, context: TripsContext, 
     val electric = vm.status.collectAsStateWithLifecycle().value?.powertrain == app.plumen.domain.Powertrain.ELECTRIC
     var levels by remember { mutableStateOf(false) }
     var how by remember { mutableStateOf(false) }
-    var cat by remember(g) { mutableStateOf(g.category) }
+    var cat by remember(g) { mutableStateOf(if (app.plumen.tmpPage.contains("weg")) TripCategory.TAX else g.category) }
     val known = g.startSoc != null && g.endSoc != null
     val editable = electric && g.kwhOpen
     // Levels are typed in for one stretch between two charges.
@@ -325,7 +325,7 @@ private fun TripDetails(g: TripGroup, vm: MainViewModel, context: TripsContext, 
         if (!none) WholeTime(g, Modifier.fillMaxWidth().padding(bottom = 12.dp), androidx.compose.ui.text.style.TextAlign.Center)
         Segmented(TripCategory.entries.map { it to categoryLabel(it) }, cat) { c -> cat = c; vm.setCategory(g.ids, c) }
         val auto by vm.autoTax.collectAsStateWithLifecycle()
-        if (cat == TripCategory.TAX && g.trips.all { it.startTs in auto }) Txt(stringResource(R.string.commute_auto), size = 12, color = p.muted, modifier = Modifier.padding(start = 4.dp, top = 8.dp))
+        if (app.plumen.tmpPage.contains("weg") || cat == TripCategory.TAX && g.trips.all { it.startTs in auto }) Txt(stringResource(R.string.commute_auto), size = 12, color = p.muted, modifier = Modifier.padding(start = 4.dp, top = 8.dp))
         Spacer(Modifier.height(12.dp))
         Divider()
         Spacer(Modifier.height(4.dp))
