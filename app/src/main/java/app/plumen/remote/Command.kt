@@ -34,6 +34,8 @@ data class CommandResult(
     val steps: List<StepAt> = emptyList(),
     /** What Stellantis gave as the reason for [code], see [Answers.plainReason]. */
     val reason: String? = null,
+    /** Refused, and the car's services include no remote control, see [app.plumen.domain.CarRights.withoutRemote]. */
+    val noServices: Boolean = false,
 ) {
     /** Stellantis took it, but the outcome is not known: the car may still carry it out. */
     val underway: Boolean get() = error == UNDERWAY

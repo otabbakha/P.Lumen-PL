@@ -34,6 +34,12 @@ class TripRecalcTest {
         assertNull(plan(trip(-1, 4.5))); assertNull(TripRecalc.plan(listOf(trip(1, 4.5)), TripEnergy(45.0, 0), 45.0, emptyList())); assertNull(TripRecalc.plan(listOf(trip(1, 4.5)), energy, null, emptyList()))
     }
 
+    @Test fun aCorrectedTripKeepsItsValue() {
+        for (t in listOf(trip(1, 4.5), trip(1, 4.5, to = null), trip(1, 4.5, from = null, to = null)).map { it.copy(reportedOff = true) }) {
+            assertEquals(listOf(t), energy.comparable(listOf(t))); assertNull(plan(t))
+        }
+    }
+
     @Test fun typedInLevelsAreSharedOutAgain() {
         // 60 to 50 % for two trips: 3.6 kWh, of which one kWh was measured for the first.
         val e = since - 2 * 3600L

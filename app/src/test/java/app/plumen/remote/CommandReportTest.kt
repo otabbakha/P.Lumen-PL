@@ -32,10 +32,11 @@ class CommandReportTest {
         for (p in CommandProblem.entries) {
             val command = CommandReport(Command.WAKE, 0, p, emptyList())
             assertEquals(p.name, p in setup, command.setupAtFault)
-            assertEquals(p.name, p in setup || p == CommandProblem.CONNECTION, command.remoteDown)
+            assertEquals(p.name, p in setup || p == CommandProblem.CONNECTION || p == CommandProblem.SERVICES, command.remoteDown)
             // The connection check after the set-up.
             val check = CommandReport(null, 0, p, emptyList())
-            assertEquals(p.name, true, check.setupAtFault)
+            // Without the service a new SMS would not help either.
+            assertEquals(p.name, p != CommandProblem.SERVICES, check.setupAtFault)
             assertEquals(p.name, true, check.remoteDown)
         }
     }

@@ -1618,6 +1618,14 @@ S = {
 "play_update_text": ('Open P.Lumen in Google Play and tap “Update”.', 'Öffne P.Lumen in Google Play und tippe auf „Aktualisieren“.'),
 "play_open": ('Open Google Play', 'Google Play öffnen'),
 "play_keep": ("Please don't uninstall P.Lumen. Otherwise your data on this phone is deleted and you have to sign in again.", 'P.Lumen bitte nicht deinstallieren. Sonst sind deine Daten auf dem Handy weg und du musst dich neu anmelden.'),
+"no_level_title": ('No battery level from your car', 'Kein Akkustand von deinem Auto'),
+"no_level_text": ("Without it, P.Lumen can't show the range or charges. If the %1$s app doesn't show it either, ask your dealer whether the online services are active.", 'Ohne ihn zeigt P.Lumen keine Reichweite und keine Ladungen. Fehlt er auch in der %1$s-App, frag deinen Händler, ob die Online-Dienste aktiv sind.'),
+"no_level_text_hybrid": ("Without it, P.Lumen can't show the electric range or charges. If the %1$s app doesn't show it either, ask your dealer whether the online services are active.", 'Ohne ihn zeigt P.Lumen keine elektrische Reichweite und keine Ladungen. Fehlt er auch in der %1$s-App, frag deinen Händler, ob die Online-Dienste aktiv sind.'),
+"no_level_why": ('Why is the battery level missing?', 'Warum fehlt der Akkustand?'),
+"proof_title": ('Correct trip energy', 'Fahrtenergie berichtigen'),
+"proof_sub": ("The car's value doesn't fit the battery", 'Wert vom Auto passt nicht zum Akku'),
+"proof_explain": ('Your car reported energy for these trips that is far from what the battery lost. P.Lumen works it out from the battery instead, as an estimate (≈). Only the ticked months change.', 'Für diese Fahrten hat dein Auto Energie gemeldet, die nicht zu dem passt, was der Akku verloren hat. P.Lumen berechnet sie stattdessen aus dem Akku, als Schätzung (≈). Nur die Monate mit Haken ändern sich.'),
+"proof_note": ('A backup is saved first. Distances, times and battery levels stay; only kWh change, and with them consumption and cost.', 'Vorher wird eine Sicherung gespeichert. Strecken, Zeiten und Akkustände bleiben; nur die kWh ändern sich und damit Verbrauch und Kosten.'),
 }
 
 def esc(t):

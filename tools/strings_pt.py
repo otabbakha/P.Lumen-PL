@@ -1601,4 +1601,12 @@ PT = {
 'play_update_text': 'Abre a P.Lumen no Google Play e toca em “Atualizar”.',
 'play_open': 'Abrir o Google Play',
 'play_keep': 'Não desinstales a P.Lumen. Caso contrário, os teus dados neste telemóvel são apagados e tens de iniciar sessão de novo.',
+'no_level_title': 'O teu carro não envia o nível da bateria',
+'no_level_text': 'Sem ele, a P.Lumen não consegue mostrar a autonomia nem os carregamentos. Se também faltar na app %1$s, pergunta ao teu concessionário se os serviços ligados estão ativos.',
+'no_level_text_hybrid': 'Sem ele, a P.Lumen não consegue mostrar a autonomia elétrica nem os carregamentos. Se também faltar na app %1$s, pergunta ao teu concessionário se os serviços ligados estão ativos.',
+'no_level_why': 'Porque falta o nível da bateria?',
+'proof_title': 'Corrigir a energia das viagens',
+'proof_sub': 'O valor do carro não bate certo com a bateria',
+'proof_explain': 'Nestas viagens, a energia indicada pelo teu carro está muito longe do que a bateria perdeu. A P.Lumen calcula-a com a bateria, como estimativa (≈). Só os meses assinalados mudam.',
+'proof_note': 'Primeiro é guardada uma cópia de segurança. As distâncias, as horas e os níveis da bateria mantêm-se; só os kWh mudam e, com eles, o consumo e o custo.',
 }

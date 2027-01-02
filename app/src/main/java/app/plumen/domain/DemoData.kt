@@ -47,6 +47,7 @@ object DemoData {
         chargingMode = if (charging) "Slow" else null,
         chargingRate = if (charging) 42.0 else null,
         remainingChargeSec = if (charging) ((100 - soc) / 100 * CAPACITY / 7.4 * 3600).toLong() else null,
+        chargeTo = if (charging) 100 else null,
         nextDelayedTime = "PT22H30M",
         latitude = HOME_LAT,
         longitude = HOME_LON,

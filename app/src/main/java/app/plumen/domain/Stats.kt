@@ -33,7 +33,7 @@ data class TripGroup(
     /** Worked out from the level because the reported energy does not fit it, see [LevelUse]. */
     val byLevel: Boolean get() = trips.any { it.byLevel }
     /** At least one trip in it has no electric energy of its own: neither measured nor from the reported levels. */
-    val kwhOpen: Boolean get() = trips.any { !ManualSoc.measured(it) && !it.byLevel }
+    val kwhOpen: Boolean get() = trips.any { !ManualSoc.measured(it) && !it.byLevel && !it.reportedOff }
     /** The user typed in the battery levels. */
     val socManual: Boolean get() = trips.any { it.socEntry != null }
     val drivingSec get() = trips.sumOf { it.durationSec }

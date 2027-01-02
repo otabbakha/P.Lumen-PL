@@ -53,7 +53,7 @@ class CarTemplatesTest {
     }
 
     @Test fun theChargingPageIsAllowed() {
-        val rows = valueRows(ctx, listOf(R.string.state_charging to CarText.charging(ctx, home.copy(kw = 50.0, fullAt = 1893492000)), R.string.aa_last_trip to CarText.chargingTrip(home.trip)))
+        val rows = valueRows(ctx, listOf(R.string.state_charging to CarText.charging(ctx, home.copy(kw = 50.0, fullAt = app.plumen.domain.ChargeAt(90, 1893492000, about = false))), R.string.aa_last_trip to CarText.chargingTrip(home.trip)))
         val t = valuesTemplate(ctx, "P.Lumen", rows, null, "10:00", {}, {}, {}) as PaneTemplate
         assertTrue(t.pane.rows[0].texts[0].toString().contains("50"))
         assertTrue(t.pane.rows[0].texts[1].toString().contains("90 % at"))

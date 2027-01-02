@@ -37,7 +37,7 @@ object ManualSoc {
      */
     fun editable(trips: List<Trip>, charges: List<Charge>): List<Trip>? {
         val all = stretches(trips, charges)
-        val open = all.filter { s -> s.any { !measured(it) && !it.byLevel } }
+        val open = all.filter { s -> s.any { !measured(it) && !it.byLevel && !it.reportedOff } }
         return all.singleOrNull() ?: open.firstOrNull { s -> s.any { it.kwh == null && !it.byLevel } } ?: open.firstOrNull() ?: all.firstOrNull { s -> s.any { it.socEntry != null } }
     }
 
@@ -62,6 +62,8 @@ object ManualSoc {
                 startSoc = if (i == 0) start else t.startSoc,
                 endSoc = if (i == trips.lastIndex) end else t.endSoc,
                 socEntry = entry,
+                // What the user typed in counts now.
+                reportedOff = false,
             )
         }
         return share(out, kwh(start, end, capacityKwh))

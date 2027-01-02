@@ -724,7 +724,7 @@ internal fun SetupResult(s: SetupUi, onRetry: (() -> Unit)?) {
             SetupStep(stringResource(R.string.setup_checking), done = false, active = s.phase == SetupPhase.CHECKING)
         }
         SetupPhase.WORKS -> ResultLine(true, stringResource(R.string.setup_works))
-        SetupPhase.FAILED -> s.error?.let { ResultLine(false, stringResource(it), s.report?.let { { details = true } }) }
+        SetupPhase.FAILED -> s.error?.let { ResultLine(false, stringResource(it, s.report?.brand.orEmpty()), s.report?.let { { details = true } }) }
     }
     s.report?.let { r -> if (details) app.plumen.ui.CommandReportSheet(r, canRetry = !s.busy, onRetry = onRetry) { details = false } }
 }
@@ -1000,6 +1000,13 @@ private fun AdvancedPage(vm: MainViewModel, open: (SettingsPage) -> Unit) {
         if (starts > 0) {
             Divider()
             ListRow(Ic.bolt, stringResource(R.string.starts_title), sub = stringResource(R.string.starts_sub), value = starts.toString()) { vm.startComplete() }
+        }
+        // Only while a saved trip does not fit the battery, and its readings are still there.
+        val done by vm.recalculated.collectAsStateWithLifecycle()
+        val off by androidx.compose.runtime.produceState(0, trips, done, s.selectedVehicleId) { value = runCatching { vm.repo.proofPlan()?.months?.sumOf { it.changes.size } }.getOrNull() ?: 0 }
+        if (off > 0) {
+            Divider()
+            ListRow(Ic.bolt, stringResource(R.string.proof_title), sub = stringResource(R.string.proof_sub), value = off.toString()) { vm.startRecalc(proof = true) }
         }
         // Only with a measured size and trips it changes.
         val energy by vm.tripEnergy.collectAsStateWithLifecycle()

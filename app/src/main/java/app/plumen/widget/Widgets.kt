@@ -57,7 +57,7 @@ import kotlinx.coroutines.withContext
 /** What the widgets show, read from the last known vehicle status. */
 private data class WidgetData(
     val name: String, val soc: Int?, val rangeKm: Double?, val limit: Int, val electric: Boolean,
-    val charging: Boolean, val plugged: Boolean, val climate: Boolean, val updatedAt: Long?, val fullAt: Long?, val lockCommands: Boolean,
+    val charging: Boolean, val plugged: Boolean, val climate: Boolean, val updatedAt: Long?, val fullAt: app.plumen.domain.ChargeAt?, val lockCommands: Boolean,
     val hasLimit: Boolean, val car: android.graphics.Bitmap?, val kw: Double?, val state: CarState,
 )
 
@@ -126,7 +126,7 @@ private fun Big(d: WidgetData, size: Int) = Row(verticalAlignment = Alignment.Bo
 private fun StateLine(ctx: Context, d: WidgetData) {
     val state = ctx.getString(d.state.text)
     val updated = if (d.charging) null else Fmt.updated(d.updatedAt, ctx.getString(R.string.updated_now)) { ctx.getString(R.string.updated_ago, it) }
-    val line = listOfNotNull(state, if (d.charging) d.fullAt?.let { ctx.getString(R.string.full_at_short, Fmt.time(it)) } else updated).joinToString(" · ")
+    val line = listOfNotNull(state, if (d.charging) d.fullAt?.let { Fmt.chargeAt(ctx, it) } else updated).joinToString(" · ")
     // Beside the level on the right. What does not fit is left out, never cut: first the state, then the word "updated".
     val sp = android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_SP, 1f, ctx.resources.displayMetrics)
     val room = (androidx.glance.LocalSize.current.width.value - 28) * ctx.resources.displayMetrics.density - 78 * sp
@@ -202,13 +202,13 @@ private fun ChargingContent(ctx: Context, d: WidgetData) {
         LinearProgressIndicator(progress = f, modifier = GlanceModifier.fillMaxWidth().height(8.dp).cornerRadius(4.dp), color = Green, backgroundColor = Track)
         Spacer(GlanceModifier.height(6.dp))
         Row(GlanceModifier.fillMaxWidth()) {
-            val left = d.fullAt?.let { ((it - System.currentTimeMillis() / 1000) / 60).coerceAtLeast(0) }
+            val left = d.fullAt?.let { ((it.at - System.currentTimeMillis() / 1000) / 60).coerceAtLeast(0) }
             val leftText = left?.let { m -> if (m >= 60) "${m / 60} h ${m % 60} min" else "$m min" }
             Text(
-                if (leftText != null) ctx.getString(R.string.widget_left, d.limit, leftText) else ctx.getString(R.string.live_target, d.limit),
+                if (leftText != null) ctx.getString(R.string.widget_left, d.fullAt.level, Fmt.approx(d.fullAt.about, leftText)) else ctx.getString(R.string.live_target, d.limit),
                 style = TextStyle(color = Muted, fontSize = 12.sp), maxLines = 1, modifier = GlanceModifier.defaultWeight(),
             )
-            d.fullAt?.let { Text(ctx.getString(R.string.widget_at, Fmt.time(it)), style = TextStyle(color = Muted, fontSize = 12.sp), maxLines = 1) }
+            d.fullAt?.let { Text(ctx.getString(R.string.widget_at, Fmt.clock(it)), style = TextStyle(color = Muted, fontSize = 12.sp), maxLines = 1) }
         }
     }
 }
@@ -236,7 +236,7 @@ class SmallWidget : GlanceAppWidget() {
                 } else Spacer(GlanceModifier.defaultWeight())
                 Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
                     Column(GlanceModifier.defaultWeight()) { Big(d, if (roomy) 30 else 26) }
-                    val right = if (d.charging) d.fullAt?.let { context.getString(R.string.full_at_short, Fmt.time(it)) } else null
+                    val right = if (d.charging) d.fullAt?.let { Fmt.chargeAt(context, it) } else null
                     Text(right ?: Fmt.km(d.rangeKm), style = TextStyle(color = if (d.charging) Blue else Muted, fontSize = 12.sp), maxLines = 1)
                 }
                 Spacer(GlanceModifier.height(8.dp))

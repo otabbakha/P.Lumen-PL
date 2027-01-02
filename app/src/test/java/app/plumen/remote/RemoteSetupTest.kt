@@ -34,6 +34,18 @@ class RemoteSetupTest {
         assertEquals(R.string.setup_limit, r.copy(problem = CommandProblem.LIMIT).afterSetup)
     }
 
+    /** Connected, but not allowed to listen: with no remote service in the car's rights the sentence about the services comes, and no new SMS is asked for. */
+    @Test fun aCarWithoutRemoteServicesSaysSo() {
+        val r = CommandResult(false, error = "network", detail = "MQTT subscribe: code 128")
+        assertTrue(CommandProblem.isListeningRefused(r.detail)); assertFalse(CommandProblem.isListeningRefused("MQTT subscribe: code 1280")); assertFalse(CommandProblem.isListeningRefused(null))
+        assertEquals("rights unknown", CommandProblem.CONNECTION, CommandProblem.of(r))
+        assertEquals(CommandProblem.SERVICES, CommandProblem.of(r.copy(noServices = true)))
+        val check = CommandReport(null, 1, CommandProblem.SERVICES, emptyList(), "Peugeot")
+        assertEquals(R.string.sms_no_remote, check.explain); assertEquals(R.string.sms_no_remote, check.afterSetup)
+        assertFalse(check.setupAtFault); assertTrue(check.remoteDown); assertTrue("the buttons stay", check.problem.canRetry)
+        assertEquals(R.string.sms_no_remote, check.copy(command = Command.WAKE).explain)
+    }
+
     /** The reason of a refused one-time code reaches the details and survives copying, without the answer's free text. */
     @Test fun aRefusedCodeSaysWhy() {
         assertEquals("HTTP 400 · invalid_grant", refusal(400, "invalid_grant"))

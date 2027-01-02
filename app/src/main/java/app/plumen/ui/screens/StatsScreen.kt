@@ -163,7 +163,7 @@ fun StatsScreen(vm: MainViewModel, again: kotlinx.coroutines.flow.Flow<*>) {
                 FoldButton(stringResource(if (moreSince) R.string.less else R.string.more), moreSince) { moreSince = !moreSince }
                 Unfold(moreSince) {
                     Spacer(Modifier.height(4.dp))
-                    StatLine(Ic.calendar, stringResource(R.string.charged_at), since.charge?.let { Fmt.dateTime(it.endTs ?: it.startTs) } ?: stringResource(R.string.no_charge_yet))
+                    StatLine(Ic.calendar, stringResource(R.string.charged_at), since.charge?.let { Fmt.dateTime(it.endTs ?: it.startTs) } ?: "–")
                     Divider()
                     StatLine(Ic.battery, stringResource(R.string.charged_to), Fmt.pct(since.charge?.socEnd))
                     Divider()

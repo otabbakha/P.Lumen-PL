@@ -1602,4 +1602,12 @@ FR = {
 'play_update_text': 'Ouvrez P.Lumen dans Google Play et touchez «\xa0Mettre à jour\xa0».',
 'play_open': 'Ouvrir Google Play',
 'play_keep': 'Ne désinstallez pas P.Lumen. Sinon, vos données sur ce téléphone sont supprimées et vous devrez vous reconnecter.',
+'no_level_title': 'Niveau de batterie non reçu',
+'no_level_text': "Sans lui, P.Lumen ne peut afficher ni l'autonomie ni les recharges. S'il manque aussi dans l'application %1$s, demandez à votre concessionnaire si les services connectés sont actifs.",
+'no_level_text_hybrid': "Sans lui, P.Lumen ne peut afficher ni l'autonomie électrique ni les recharges. S'il manque aussi dans l'application %1$s, demandez à votre concessionnaire si les services connectés sont actifs.",
+'no_level_why': 'Pourquoi le niveau de batterie manque-t-il\xa0?',
+'proof_title': "Corriger l'énergie des trajets",
+'proof_sub': 'La valeur reçue ne correspond pas à la batterie',
+'proof_explain': "Pour ces trajets, l'énergie indiquée par votre voiture est très loin de ce que la batterie a perdu. P.Lumen la calcule donc avec la batterie, comme estimation (≈). Seuls les mois cochés sont modifiés.",
+'proof_note': "Une sauvegarde est d'abord enregistrée. Les distances, les heures et les niveaux de batterie sont conservés\xa0; seuls les kWh changent, et avec eux la consommation et le coût.",
 }

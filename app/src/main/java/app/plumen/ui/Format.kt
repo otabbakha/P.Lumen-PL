@@ -64,6 +64,16 @@ object Fmt {
         Instant.ofEpochSecond(it).atZone(Stats.zone).format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(loc))
     } ?: "–"
 
+    /** [time], with the day of the week when it is not today: "14:30", "Sat 02:10". */
+    fun clock(ts: Long, now: Long = System.currentTimeMillis() / 1000): String {
+        fun day(t: Long) = Instant.ofEpochSecond(t).atZone(Stats.zone).toLocalDate()
+        return if (day(ts) == day(now)) time(ts) else day(ts).format(DateTimeFormatter.ofPattern("EEE", words)).trimEnd('.') + "\u00a0" + time(ts)
+    }
+    fun clock(c: app.plumen.domain.ChargeAt): String = (if (c.about) "\u2248\u00a0" else "") + clock(c.at)
+    /** "80 % at 14:30", or "full at 15:10". */
+    fun chargeAt(ctx: android.content.Context, c: app.plumen.domain.ChargeAt): String =
+        if (c.level < 100) ctx.getString(app.plumen.R.string.limit_reached_at, c.level, clock(c)) else ctx.getString(app.plumen.R.string.full_at_short, clock(c))
+
     fun date(d: LocalDate): String = d.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(words))
     fun shortDate(d: LocalDate): String = d.format(DateTimeFormatter.ofPattern(when (words.language) { "de" -> "d.M."; "fr", "pt" -> "d MMM"; else -> "MMM d" }, words))
     /** One day, with the year only when it is another one: "24 Dec", "24. Dez.", "24 déc.". */

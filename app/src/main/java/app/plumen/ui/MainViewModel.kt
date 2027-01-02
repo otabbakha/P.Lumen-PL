@@ -837,8 +837,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val _recalculated = MutableStateFlow<Int?>(null)
     val recalculated = _recalculated.asStateFlow()
 
-    private suspend fun recalcPlan(byLevel: Boolean) = withContext(Dispatchers.Default) {
-        if (byLevel) LevelUse.plan(savedTrips.value, levelUse.value.since, repo.capacityKwh)
+    private suspend fun recalcPlan(byLevel: Boolean, proof: Boolean = false) = withContext(Dispatchers.Default) {
+        if (proof) repo.proofPlan() else if (byLevel) LevelUse.plan(savedTrips.value, levelUse.value.since, repo.capacityKwh)
         else app.plumen.domain.TripRecalc.plan(savedTrips.value, tripEnergy.value, repo.nominalKwh, repo.db.charges().all(repo.vehicleId))
     }
 
@@ -853,11 +853,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun closeLevelNotice() = viewModelScope.launch { repo.closeLevelNotice() }
 
-    /** Shows what would change. Nothing is changed yet. [byLevel]: older trips from the battery level instead of the reported energy. */
-    fun startRecalc(byLevel: Boolean = false) {
+    /** Shows what would change. Nothing is changed yet. [byLevel]: older trips from the battery level instead of the reported energy. [proof]: single trips whose energy does not fit the battery. */
+    fun startRecalc(byLevel: Boolean = false, proof: Boolean = false) {
         if (_recalc.value != null) return
         _recalculated.value = null
-        viewModelScope.launch { _recalc.value = recalcPlan(byLevel)?.let { RecalcUi(it) } }
+        viewModelScope.launch { _recalc.value = recalcPlan(byLevel, proof)?.let { RecalcUi(it) } }
     }
 
     fun closeRecalc() { if (_recalc.value?.busy != true) _recalc.value = null }
@@ -892,7 +892,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     if (r.plan.byLevel && r.off.isEmpty()) repo.closeLevelNotice()
                 } else {
                     // A trip changed since the preview: new preview with the same ticks.
-                    _recalc.value = recalcPlan(r.plan.byLevel)?.let { RecalcUi(it, error = R.string.recalc_changed, off = r.off) }
+                    _recalc.value = recalcPlan(r.plan.byLevel, r.plan.proof)?.let { RecalcUi(it, error = R.string.recalc_changed, off = r.off) }
                 }
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
@@ -934,6 +934,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val details = problemReport().trimEnd() + if (long.isEmpty()) "" else long.joinToString("\n", "\n\n--- Longer trips, measured and expected ---\n")
         return app.plumen.export.ReportMail.full(details, readings, app.plumen.ui.screens.logReport(ctx))
     }
+
+    /** The card about a missing battery level: closed, or asked for again. */
+    fun showNoLevel(show: Boolean) { viewModelScope.launch { repo.showNoLevel(show) } }
 
     fun setCarYears(years: Int) { viewModelScope.launch { repo.setCarYears(years) } }
 
@@ -997,6 +1000,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             }
             // Only counted: saved trips stay as they are.
             appendLine("Trips saved without energy correction, last import of the whole history: ${runCatching { repo.kv("import_uncorrected:${st.selectedVehicleId}") }.getOrNull() ?: "not done yet"}")
+            app.plumen.domain.TripProof.summary(runCatching { repo.db.trips().all(st.selectedVehicleId) }.getOrDefault(emptyList()), runCatching { repo.tripFactor() }.getOrDefault(1.0)).forEachIndexed { i, l -> appendLine("Trip energy replaced ${i + 1}: $l") }
+            app.plumen.domain.LevelDoubt.decode(runCatching { repo.kv("${app.plumen.domain.LevelDoubt.KEY}:${st.selectedVehicleId}") }.getOrNull())?.let { d ->
+                appendLine("Battery level held back: car said ${d.said} %, kept ${d.kept} % · ${(System.currentTimeMillis() / 1000 - d.ts) / 3600} h ago")
+            }
+            repo.noLevel.value?.takeIf { s?.soc == null }?.let { appendLine("No battery level: ${it.replies} answers · ${(System.currentTimeMillis() / 1000 - it.since) / 86400} days · ${if (it.had) "had one before" else "never one"}") }
+            app.plumen.domain.ReadingCheck.counts(runCatching { repo.kv("${app.plumen.domain.ReadingCheck.COUNTS}:${st.selectedVehicleId}") }.getOrNull()).takeIf { it.isNotEmpty() }?.let { c ->
+                appendLine("Values held back: " + c.entries.joinToString(" · ") { "${it.key.name.lowercase()} ${it.value}" })
+            }
+            appendLine("Charging time: remaining ${s?.remainingChargeSec?.let { "${it / 60} min" } ?: "–"} · counts to ${s?.chargeTo?.let { "$it %" } ?: "unknown"}")
             appendLine("Trips from the battery level: " + repo.levelUse.value.let { u -> (if (u.on) "yes" else "no") + " · " + (u.check ?: if (u.learning) "no battery size yet, energy looks too low" else "nothing to compare") })
             appendLine("kWh correction: ${st.kwhCorrection.name.lowercase()} · acting now: ${s?.let { if (it.kwhCorrected) "yes" else "no" } ?: "unknown"} · factor for trips ${runCatching { repo.tripFactor() }.getOrNull() ?: "–"} · battery size entered: ${st.batteryKwh.takeIf { it > 0 }?.let { "$it kWh" } ?: "none"}")
             appendLine("Trip energy against battery level, as reported, last import of the whole history:\n  " +
@@ -1010,6 +1022,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             app.plumen.domain.DriveCheck.summary(runCatching { repo.kv("${app.plumen.domain.DriveCheck.KEY}:${st.selectedVehicleId}") }.getOrNull())
                 .forEachIndexed { i, l -> appendLine("Drive ${i + 1}: $l") }
             val answers = runCatching { withContext(Dispatchers.IO) { repo.rawStore.read(RawKind.STATUS, st.selectedVehicleId, System.currentTimeMillis() / 1000) } }.getOrDefault(emptyList())
+            if (s != null && s.soc == null) answers.lastOrNull { it.json != null }?.let { appendLine("No battery level, fields sent: " + app.plumen.domain.StatusParser.energyFields(it.json)) }
             // Whether the car contradicts itself about the cable; no place.
             runCatching { withContext(Dispatchers.IO) { app.plumen.domain.CableCheck.summary(answers) } }
                 .getOrDefault(emptyList()).forEachIndexed { i, l -> appendLine("Cable ${i + 1}: $l") }
@@ -1126,7 +1139,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             } else fail(
                 CommandProgress.failedAt(r),
                 CommandProblem.of(r)?.text ?: R.string.msg_command_not_ready,
-                CommandProblem.of(r)?.let { CommandReport(cmd, sentAt * 1000, it, r.steps) },
+                CommandProblem.of(r)?.let { CommandReport(cmd, sentAt * 1000, it, r.steps, repo.auth.brand.label) },
             )
         } finally { slow.cancel(); _busy.value = null; updateRemoteInfo() }
     }

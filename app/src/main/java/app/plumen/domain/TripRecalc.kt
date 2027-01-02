@@ -23,8 +23,8 @@ object TripRecalc {
         }
     }
 
-    /** [byLevel]: the reported energy is replaced, see [LevelUse]. [months] newest first; [measured] and [noLevel]: older trips that stay as they are, with the reason. */
-    data class Plan(val nominalKwh: Double, val usableKwh: Double, val months: List<Month>, val measured: Int, val noLevel: Int, val byLevel: Boolean = false)
+    /** [byLevel]: the reported energy is replaced, see [LevelUse]; [proof]: that of single trips, see [TripProof]. [months] newest first; [measured] and [noLevel]: older trips that stay as they are, with the reason. */
+    data class Plan(val nominalKwh: Double, val usableKwh: Double, val months: List<Month>, val measured: Int, val noLevel: Int, val byLevel: Boolean = false, val proof: Boolean = false)
 
     /** Null when there is nothing to do, or no measured size to do it with ([energy] then has no time from which it applies). */
     fun plan(trips: List<Trip>, energy: TripEnergy, nominalKwh: Double?, charges: List<Charge>): Plan? {

@@ -2,6 +2,9 @@ package app.plumen.db
 
 import android.app.Application
 import android.content.Context
+import androidx.sqlite.db.SupportSQLiteDatabase
+import androidx.sqlite.db.SupportSQLiteOpenHelper
+import androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -56,7 +59,36 @@ class MigrationTest {
                 assertEquals(22.9, c.kwh!!, 0.0); assertEquals(0.3, c.pricePerKwh!!, 0.0); assertTrue(c.priceManual); assertEquals(false, c.dc)
                 assertNull(c.source); assertNull(c.meterKwh); assertFalse(c.provisional)
             }
-            assertEquals(8, db.openHelper.readableDatabase.version)
+            assertEquals(9, db.openHelper.readableDatabase.version)
+        } finally {
+            db.close()
+        }
+    }
+
+    /** From version 0.4.0 (schema 8): every trip and charge stays as it is, and no trip carries the new mark. */
+    @Test fun anUpdateFrom040KeepsEverything() {
+        val ctx = RuntimeEnvironment.getApplication()
+        ctx.deleteDatabase("plumen.db")
+        val steps = listOf(AppDatabase.MIGRATION_2_3, AppDatabase.MIGRATION_3_4, AppDatabase.MIGRATION_4_5, AppDatabase.MIGRATION_5_6, AppDatabase.MIGRATION_6_7, AppDatabase.MIGRATION_7_8)
+        val helper = FrameworkSQLiteOpenHelperFactory().create(SupportSQLiteOpenHelper.Configuration.builder(ctx).name("plumen.db").callback(object : SupportSQLiteOpenHelper.Callback(8) {
+            override fun onCreate(db: SupportSQLiteDatabase) {
+                v031.forEach(db::execSQL); steps.forEach { it.migrate(db) }
+                db.execSQL("INSERT INTO trips (vehicleId, startTs, endTs, distanceKm, kwh, kwhEstimated, packKwh, reportedStartSoc, reportedEndSoc, reportedWh, byLevel, source, category) " +
+                    "VALUES ('car', 9500, 9900, 20.0, 3.5, 1, 46.0, 70, 62, 2100, 1, 'cloud', 'TAX')")
+            }
+            override fun onUpgrade(db: SupportSQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
+        }).build())
+        fun rows(db: SupportSQLiteDatabase, table: String) = db.query("SELECT * FROM $table ORDER BY id").use { c ->
+            buildList { while (c.moveToNext()) add(c.columnNames.indices.associate { c.getColumnName(it) to c.getString(it) }) }
+        }
+        val trips = rows(helper.writableDatabase, "trips"); val charges = rows(helper.writableDatabase, "charges")
+        helper.close()
+        assertEquals(3, trips.size)
+        val db = AppDatabase.create(ctx)
+        try {
+            val new = db.openHelper.readableDatabase
+            assertEquals(trips.map { it + ("reportedOff" to "0") }, rows(new, "trips")); assertEquals(charges, rows(new, "charges"))
+            runBlocking { assertTrue(db.trips().all("car").none { it.reportedOff }) }
         } finally {
             db.close()
         }

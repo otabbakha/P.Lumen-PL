@@ -48,6 +48,8 @@ enum class CommandProblem(@StringRes val text: Int, @StringRes val explain: Int)
     QUOTA(R.string.cmd_err_quota, R.string.why_quota),
     RUNNING(R.string.cmd_err_running, R.string.why_running),
     TOO_OFTEN(R.string.cmd_err_too_often, R.string.why_too_often),
+    /** The text says where to look; it takes the name of the brand. */
+    SERVICES(R.string.cmd_err_refused, R.string.sms_no_remote),
     ;
 
     /** False where trying again right away cannot help. */
@@ -59,6 +61,7 @@ enum class CommandProblem(@StringRes val text: Int, @StringRes val explain: Int)
             r.ok -> null
             r.error == "not_ready" || r.error == "no_vehicle" -> null
             r.error == "limit" -> LIMIT
+            r.noServices -> SERVICES
             r.underway -> UNCONFIRMED
             r.error == "rejected" -> SETUP
             r.error == "no_answer" -> CAR
@@ -84,13 +87,17 @@ enum class CommandProblem(@StringRes val text: Int, @StringRes val explain: Int)
 
         fun isSignInRefused(detail: String?): Boolean = detail != null && SIGN_IN_REFUSED.containsMatchIn(detail)
 
+        /** Connected, but the server does not let the app listen for the answers. */
+        fun isListeningRefused(detail: String?): Boolean = detail != null && LISTENING_REFUSED.containsMatchIn(detail)
+        private val LISTENING_REFUSED = Regex("^MQTT subscribe: code 128(?!\\d)")
+
         /** The last line of the report for [r]. */
         fun lastStep(r: CommandResult): ReportStep? = when (of(r)) {
             null -> if (r.ok) ReportStep.ACCEPTED else null
             OFFLINE, CONNECTION -> ReportStep.NO_CONNECTION
             CAR -> if (r.detail != null) ReportStep.LOST else ReportStep.NO_ANSWER
             CAR_ERROR -> ReportStep.CAR_ERROR
-            REFUSED, SETUP, SIGN_IN, PRIVACY, BATTERY, QUOTA, RUNNING, TOO_OFTEN -> ReportStep.REFUSED
+            REFUSED, SETUP, SIGN_IN, PRIVACY, BATTERY, QUOTA, RUNNING, TOO_OFTEN, SERVICES -> ReportStep.REFUSED
             LIMIT -> ReportStep.LIMIT
             UNCONFIRMED -> ReportStep.UNCONFIRMED
         }
@@ -102,7 +109,7 @@ enum class CommandProblem(@StringRes val text: Int, @StringRes val explain: Int)
  * [command] null: the connection check after the set-up, which sends nothing to the car.
  */
 @Serializable
-data class CommandReport(val command: Command?, val atMs: Long, val problem: CommandProblem, val steps: List<StepAt>) {
+data class CommandReport(val command: Command?, val atMs: Long, val problem: CommandProblem, val steps: List<StepAt>, val brand: String = "") {
     /** Kept by an older version, which took an interim answer for a refusal. Nothing failed there. */
     val onlyInterim: Boolean get() = steps.lastOrNull()?.detail?.removePrefix("code ") in Answers.INTERIM
 
@@ -110,15 +117,15 @@ data class CommandReport(val command: Command?, val atMs: Long, val problem: Com
     val onlyThisCommand: Boolean get() = command != null && problem == CommandProblem.SETUP && steps.lastOrNull()?.detail == "code 400"
 
     /** Setting up again can help. For everything else it would only cost an SMS and one of the six codes of the day. */
-    val setupAtFault: Boolean get() = command == null || problem == CommandProblem.SIGN_IN || problem == CommandProblem.SETUP
+    val setupAtFault: Boolean get() = command == null && problem != CommandProblem.SERVICES || problem == CommandProblem.SIGN_IN || problem == CommandProblem.SETUP
 
     /** Remote control itself does not work; otherwise only this one command failed. */
-    val remoteDown: Boolean get() = setupAtFault || problem == CommandProblem.CONNECTION
+    val remoteDown: Boolean get() = setupAtFault || problem == CommandProblem.CONNECTION || problem == CommandProblem.SERVICES
 
     @get:StringRes val title: Int get() = command?.label ?: R.string.setup_check
 
     @get:StringRes val explain: Int get() = when {
-        command != null || problem == CommandProblem.LIMIT -> problem.explain
+        command != null || problem == CommandProblem.LIMIT || problem == CommandProblem.SERVICES -> problem.explain
         problem == CommandProblem.SIGN_IN || problem == CommandProblem.SETUP -> R.string.why_check_refused
         else -> R.string.why_check_connection
     }
@@ -127,6 +134,7 @@ data class CommandReport(val command: Command?, val atMs: Long, val problem: Com
     @get:StringRes val afterSetup: Int get() = when (problem) {
         CommandProblem.SIGN_IN, CommandProblem.SETUP -> R.string.setup_refused
         CommandProblem.LIMIT -> R.string.setup_limit
+        CommandProblem.SERVICES -> problem.explain
         else -> R.string.setup_no_connection
     }
 }
