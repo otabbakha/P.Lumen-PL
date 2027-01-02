@@ -1,6 +1,5 @@
 package app.plumen.ui
 
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.ui.draw.drawWithContent
@@ -798,8 +797,6 @@ private fun Modifier.belowStatusBar(): Modifier = statusBarsPadding()
 fun Sheet(title: String, onDismiss: () -> Unit, scroll: androidx.compose.foundation.ScrollState = rememberScrollState(), action: (@Composable () -> Unit)? = null, icon: ImageVector? = null,
     /** Asked before the sheet closes by itself (swipe, back, tap beside it); false keeps it open. */
     mayClose: () -> Boolean = { true },
-    /** Stands at the top instead of [icon] and [title]. */
-    head: (@Composable RowScope.() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val p = P.c
@@ -816,13 +813,11 @@ fun Sheet(title: String, onDismiss: () -> Unit, scroll: androidx.compose.foundat
         androidx.compose.runtime.CompositionLocalProvider(LocalSheetHandle provides { SheetHandle(state) }) {
             GlassColumn(scroll, title = {
                 Row(Modifier.padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    if (head != null) head() else {
-                        if (icon != null) {
-                            Icon(icon, null, tint = p.active, modifier = Modifier.size(22.dp))
-                            Spacer(Modifier.width(10.dp))
-                        }
-                        Txt(title, size = 20, weight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                    if (icon != null) {
+                        Icon(icon, null, tint = p.active, modifier = Modifier.size(22.dp))
+                        Spacer(Modifier.width(10.dp))
                     }
+                    Txt(title, size = 20, weight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                     action?.invoke()
                 }
             }) {

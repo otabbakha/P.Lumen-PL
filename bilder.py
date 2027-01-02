@@ -1,4 +1,4 @@
-MODE='neu'
+MODE='alt'
 exec(open('smokehead.py').read())
 def big(n):
     im=Image.open(io.BytesIO(subprocess.run(['adb','exec-out','screencap','-p'],capture_output=True).stdout)).convert('RGB')
