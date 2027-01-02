@@ -66,6 +66,9 @@ data class AppSettings(
     val dayRoads: Boolean = false,
     /** The question about [dayRoads] was answered. */
     val dayRoadsAsked: Boolean = false,
+    /** Direct trips between Home and Work get the category Tax by themselves; [commuteFirst]: only the first one of a day. */
+    val commuteTax: Boolean = false,
+    val commuteFirst: Boolean = false,
     /** Map: an arrow instead of the car. */
     val mapArrow: Boolean = false,
     /** The map tab opens tilted: the last choice with its 3D button. */
@@ -249,6 +252,7 @@ class Settings(context: Context) {
             notifyAlerts = prefs.getBoolean("notify_alerts", d.notifyAlerts),
             autoWake = prefs.getBoolean("auto_wake", d.autoWake),
             dayRoads = prefs.getBoolean("day_roads", d.dayRoads),
+            commuteTax = prefs.getBoolean("commute_tax", d.commuteTax), commuteFirst = prefs.getBoolean("commute_first", d.commuteFirst),
             dayRoadsAsked = prefs.getBoolean("day_roads_asked", d.dayRoadsAsked),
             mapArrow = prefs.getBoolean("map_arrow", d.mapArrow),
             map3d = prefs.getBoolean("map_3d", d.map3d),
@@ -343,6 +347,7 @@ class Settings(context: Context) {
             .putBoolean("notify_alerts", s.notifyAlerts)
             .putBoolean("auto_wake", s.autoWake)
             .putBoolean("day_roads", s.dayRoads)
+            .putBoolean("commute_tax", s.commuteTax).putBoolean("commute_first", s.commuteFirst)
             .putBoolean("day_roads_asked", s.dayRoadsAsked)
             .putBoolean("map_arrow", s.mapArrow)
             .putBoolean("map_3d", s.map3d)

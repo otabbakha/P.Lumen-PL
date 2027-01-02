@@ -55,5 +55,8 @@ class CommandProgressTest {
     @Test fun unconfirmedIsNoFailure() {
         val report = CommandReport(Command.CLIMATE_ON, 1, CommandProblem.UNCONFIRMED, emptyList())
         assertEquals(listOf(OK, StepState.WAITING, NEXT), states(c.copy(step = CommandStep.ACCEPTED, error = 1, report = report)))
+        // The car has reported, only not that it runs: nothing is red, the last step is open.
+        assertEquals(listOf(OK, OK, NEXT), states(c.copy(step = CommandStep.DONE, error = 1, report = report)))
+        assertEquals(listOf(OK, OK, FAILED), states(c.copy(step = CommandStep.DONE, error = 1, report = report.copy(problem = CommandProblem.NOT_STARTED))))
     }
 }

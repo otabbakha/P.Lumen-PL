@@ -68,6 +68,11 @@ data class VehicleStatus(
     /** State of charge of the 12 V battery in % (the API calls it "voltage"); see [volts12v]. */
     val battery12v: Double? = null,
     val preconditioning: Boolean = false,
+    /** What the car gives as the reason why the climate control did not start, in its own word, and when it said so. */
+    val climateFail: String? = null,
+    val climateAt: Long? = null,
+    /** The car keeps its location to itself, by its own privacy setting. */
+    val locationOff: Boolean = false,
     /** Preconditioning programs in the shape the ThermalPrecond command expects (JSON). */
     val programsJson: String? = null,
     val adBlueKm: Double? = null,

@@ -658,28 +658,30 @@ fun Divider() = Box(Modifier.fillMaxWidth().height(1.dp).background(P.c.border.c
 
 /** [inset] 0 in a card together with [ListRow], so that both start on one line. */
 @Composable
-fun ToggleRow(title: String, sub: String? = null, checked: Boolean, icon: ImageVector? = null, inset: Dp = 4.dp, onChange: (Boolean) -> Unit) {
+fun ToggleRow(title: String, sub: String? = null, checked: Boolean, icon: ImageVector? = null, inset: Dp = 4.dp, enabled: Boolean = true, onChange: (Boolean) -> Unit) {
     val p = P.c
-    Row(Modifier.fillMaxWidth().clickable { onChange(!checked) }.padding(vertical = 10.dp, horizontal = inset), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().clickable(enabled = enabled) { onChange(!checked) }.padding(vertical = 10.dp, horizontal = inset), verticalAlignment = Alignment.CenterVertically) {
         if (icon != null) {
             Icon(icon, null, tint = p.muted, modifier = Modifier.size(20.dp))
             Spacer(Modifier.width(14.dp))
         }
         Column(Modifier.weight(1f)) {
-            Txt(title, size = 15)
-            if (sub != null) Txt(sub, size = 12, color = p.dim)
+            Txt(title, size = 15, color = if (enabled) p.text else p.dim)
+            // Switched off for now, the line says why.
+            if (sub != null) Txt(sub, size = 12, color = if (enabled) p.dim else p.muted)
         }
         Spacer(Modifier.width(10.dp))
-        PSwitch(checked, onChange)
+        PSwitch(checked, enabled, onChange)
     }
 }
 
 @Composable
-fun PSwitch(checked: Boolean, onChange: (Boolean) -> Unit) {
+fun PSwitch(checked: Boolean, enabled: Boolean = true, onChange: (Boolean) -> Unit) {
     val p = P.c
     Switch(
-        checked, onChange,
+        checked, onChange, enabled = enabled,
         colors = SwitchDefaults.colors(
+            disabledUncheckedThumbColor = p.dim, disabledUncheckedTrackColor = p.surface, disabledUncheckedBorderColor = p.border,
             checkedThumbColor = p.gold, checkedTrackColor = p.surface, checkedBorderColor = p.gold,
             uncheckedThumbColor = p.muted, uncheckedTrackColor = p.surface, uncheckedBorderColor = p.border,
         ),

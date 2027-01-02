@@ -131,7 +131,7 @@ fun MapScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.flow
     val status by vm.status.collectAsStateWithLifecycle()
     val settings by vm.settings.collectAsStateWithLifecycle()
     val s = status
-    val lat = s?.latitude
+    val lat = s?.latitude?.takeIf { app.plumen.tmpPage != "ohneort" }
     val lon = s?.longitude
     /** The car may have driven on from where the map shows it. */
     val unsureCar by vm.unsureCar.collectAsStateWithLifecycle()
@@ -322,6 +322,10 @@ fun MapScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.flow
     }
     LaunchedEffect(shareFailed) { if (shareFailed) { delay(10_000); shareFailed = false } }
     val tipPrefs = remember { ctx.getSharedPreferences("ui", Context.MODE_PRIVATE) }
+    val noPlace by vm.noPlace.collectAsStateWithLifecycle()
+    var noPlaceSeen by remember { mutableStateOf(tipPrefs.getBoolean("no_place", false)) }
+    // It comes back should the location go away again.
+    LaunchedEffect(lat != null) { if (lat != null && noPlaceSeen) { noPlaceSeen = false; tipPrefs.edit().remove("no_place").apply() } }
     var showTip by remember { mutableStateOf(!tipPrefs.getBoolean("tip_drop_pin", false)) }
 
     val navName = remember(settings.navApp, active) { NavApps.label(ctx, settings.navApp) }
@@ -514,7 +518,17 @@ fun MapScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.flow
                         ResultPanel(pl, electric, settings.fahrenheit, navName, onStop = { stopOpen = it }, done = shownOf(pl), marks = marksOf(pl), onRestore = { restore(pl, it) }, arrive = arriveOf(pl), play = active && step.whole && !navStops && stopOpen == null, onGone = { seen(pl, it) }, onRetry = { planned = pl.copy(stations = Stations.LOADING) }, eat = eating, onNavigate = onNavigate)
                     }
                 } else if (lat == null || lon == null) {
-                    Card(padding = 14.dp) { Txt(stringResource(R.string.map_no_position), size = 14, color = p.muted) }
+                    if (!noPlace) Card(padding = 14.dp) { Txt(stringResource(R.string.map_no_position), size = 14, color = p.muted) }
+                    else if (!noPlaceSeen) app.plumen.ui.Dismissible("no place", true, { noPlaceSeen = true; tipPrefs.edit().putBoolean("no_place", true).apply() }) { close -> Card(padding = 14.dp) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Ic.pin, null, tint = p.active, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(10.dp))
+                            Txt(stringResource(R.string.no_place_title), size = 15, modifier = Modifier.weight(1f))
+                            Spacer(Modifier.width(10.dp))
+                            app.plumen.ui.CloseButton(close)
+                        }
+                        Txt(stringResource(R.string.no_place_text), size = 13, color = p.muted, modifier = Modifier.padding(top = 6.dp))
+                    } }
                 }
             }
         }
@@ -1093,7 +1107,7 @@ internal fun ConditionsSwitch(on: Boolean, onChange: (Boolean) -> Unit) {
             Txt(stringResource(R.string.route_air_sub), size = 12, color = P.c.muted)
         }
         Spacer(Modifier.width(12.dp))
-        PSwitch(on, onChange)
+        PSwitch(on, onChange = onChange)
     }
 }
 
@@ -1402,27 +1416,4 @@ private fun openNav(ctx: Context, lat: Double, lon: Double, name: String, pkg: S
     val intent = Intent(Intent.ACTION_VIEW, uri)
     val chosen = pkg.isNotEmpty() && runCatching { ctx.startActivity(Intent(intent).setPackage(pkg)) }.isSuccess
     if (!chosen) runCatching { ctx.startActivity(intent) }
-}
-
-@Composable internal fun TmpHere(page: String) {
-    val stars = page.contains("star"); val long = page.contains("long")
-    fun ch(name: String, km: Double, kw: Double?) = Candidate(app.plumen.car.Charger(name, 52.0 - km / 1000, 10.0, 0.0, 8, kw, true, false, name, preferred = stars), km, 0.4, 0.4)
-    val all = listOf(ch(if (stars) "EnBW" else if (long) "Ladepark Nord an der alten Landstraße" else "Ladepark Nord", 142.0, 300.0), ch(if (long) "Rasthof Eichental, Ladepark am Waldrand" else if (stars) "Ladepark Eichental" else "Rasthof Eichental", 238.0, 150.0), ch("Autohof Lindenau", 356.0, 300.0))
-    val road = app.plumen.route.Road(listOf(app.plumen.route.RoutePoint(52.0, 10.0, 0.0), app.plumen.route.RoutePoint(51.5, 10.0, 500.0)), 500.0, 295.0)
-    val input = PlanInput(85.0, 15, 80, 46.0, 18.5, 0.51, emptySet(), homePrice = 0.30, otherPrice = 0.59)
-    val pl = remember { Planned.start(road, input, Found("Würzburg", "", 51.5, 10.0), true).copy(at = System.currentTimeMillis() / 1000).withStations(all).let { if (it.plan.stops.size < 3) it.withStop(0, all[0]).withStop(1, all[1]).withStop(2, all[2]) else it } }
-    val n = if (page.contains("last") || page.contains("hist")) 2 else if (page.contains("one")) 1 else 0
-    var done by remember { mutableStateOf(StopsDone(pl.at, done = (0 until n).toSet(), seen = if (page.contains("leave")) emptySet() else (0 until n).toSet())) }
-    val marks = if (page.contains("hist")) done.marks(2, pl.places(), null, 0) else done.copy(hold = StopsDone.Hold(stop = n, running = true)).marks(0, pl.places(), app.plumen.domain.VehicleStatus(fetchedAt = 0), 0)
-    Box(Modifier.fillMaxSize().background(Color(app.plumen.ui.mapGround(P.c.dark))).padding(top = 40.dp, bottom = 30.dp, start = 12.dp, end = 12.dp), contentAlignment = Alignment.BottomCenter) {
-        if (page.startsWith("list")) Column(Modifier.clip(RoundedCornerShape(24.dp)).background(P.c.card).padding(top = 14.dp)) { ResultPanel(pl, true, false, "Waze", {}, {}, done = done, marks = marks, onRestore = { done = done.without(it) }, onGone = { done = done.copy(seen = done.seen + it) }) {} }
-    }
-    if (!page.startsWith("list")) {
-        val gone = done.done.filter { it in done.seen }.sorted()
-        var open by remember { mutableStateOf(page.contains("open")) }
-        Sheet(stringResource(R.string.route_open_in, "Waze"), {}, action = if (gone.isEmpty()) null else ({ HistoryButton(open) { open = !open } })) {
-            History(open, gone.map { it to pl.plan.stops[it].at.charger.label() }, onRestore = { done = done.without(it) }, Modifier.padding(horizontal = 12.dp))
-            NavStops("Waze", pl, if (page.contains("hist")) done.marks(2, pl.places(), null, 0) else marks, done, onGone = { done = done.copy(seen = done.seen + it) }, onClose = {}) {}
-        }
-    }
 }
