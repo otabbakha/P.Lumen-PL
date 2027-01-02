@@ -64,6 +64,7 @@ object Ic {
     val equal = line("equal", "M5 9h14M5 15h14")
     val chevron = line("chevron", "M9 6l6 6-6 6")
     val down = line("down", "M6 9l6 6 6-6")
+    val phone = line("phone", "M6.5 3.5h3l1.5 4.5-2.200 1.500a12 12 0 0 0 5.700 5.700l1.500-2.200 4.500 1.500v3a2 2 0 0 1-2.200 2A17 17 0 0 1 4.500 5.700a2 2 0 0 1 2-2.200z")
     val back = line("back", "M15 6l-6 6 6 6")
     val fan = line("fan", circle(12f, 12f, 2f), "M12 10c0-4 1-7 4-7s2 5-2 7", "M14 12c4 0 7 1 7 4s-5 2-7-2", "M12 14c0 4-1 7-4 7s-2-5 2-7", "M10 12c-4 0-7-1-7-4s5-2 7 2")
     val bolt = line("bolt", "M13 2L4 14h7l-1 8 9-12h-7z")

@@ -177,7 +177,7 @@ private fun PlanMap(vm: MainViewModel, groups: List<TripGroup>, context: TripsCo
     }
     val about = remember(groups, context) { groups.firstOrNull(context::unsure)?.let { DayPlan.stations(it).last() }?.let { stops.indexOf(DayPlan.stopOf(it, stops)) } }
     val names = rememberNames(stops, places, about)
-    val shown = stops.mapIndexed { i, s -> DayStop(s, names[i]) }
+    val shown = stops.mapIndexed { i, s -> DayStop(s, names[i]?.name) }
     val picked = routes.firstOrNull { it.id == selected }
     val hint = when {
         !on -> null
@@ -437,7 +437,7 @@ private fun AltitudeRow(g: TripGroup, places: List<MyPlace>, unsure: Boolean) {
                 Column(Modifier.fillMaxWidth().padding(start = 24.dp, end = 22.dp, bottom = 8.dp)) {
                     way.forEachIndexed { i, alt ->
                         Row(Modifier.fillMaxWidth().padding(vertical = 3.dp).semantics(mergeDescendants = true) {}) {
-                            Txt(names[i], size = 13, color = p.muted, modifier = Modifier.weight(1f))
+                            Txt(names[i].name, size = 13, color = p.muted, modifier = Modifier.weight(1f))
                             Spacer(Modifier.width(12.dp))
                             Txt(if (alt == null) "–" else n(alt) + " m", size = 13)
                         }

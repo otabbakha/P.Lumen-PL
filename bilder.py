@@ -1,4 +1,4 @@
-MODE='alt'
+MODE='neu'
 exec(open('smokehead.py').read())
 def big(n):
     im=Image.open(io.BytesIO(subprocess.run(['adb','exec-out','screencap','-p'],capture_output=True).stdout)).convert('RGB')
@@ -16,7 +16,7 @@ def ort():
 def karte(l,ni,sc,pg):
     sh('setprop','debug.plumen.page',pg); start(l,ni,sc); tab(K[l][0]); time.sleep(6)
     sh('input','tap','980','430') if False else None
-    b=[b for x,b in nodes() if x in(K[l][1],'Zum Auto','To the car')]
+    b=[b for x,b in nodes() if x in('Zu meinem Auto','Zum Auto','To my car','To the car','Vers ma voiture')]
     if b: tapb(b[-1])
     time.sleep(8)
 def crash(n):
@@ -35,13 +35,13 @@ if NEU:
         o=o[0]; sh('input','tap',o[1],o[2]); time.sleep(6); print('RES tap',o); sh1('blatt_'+want.lower())
         u=[b for x,b in nodes() if x.startswith('Heute')]
         if u and want in('SUPERMARKET','MUSEUM'): tapb(u[0]); sh1('woche_'+want.lower())
-        sh('input','keyevent','4'); time.sleep(2); b=[b for x,b in nodes() if x=='Zum Auto']
+        sh('input','keyevent','4'); time.sleep(2); b=[b for x,b in nodes() if x=='Zu meinem Auto']
         if b: tapb(b[-1]); time.sleep(6); first=ort() or first
     karte('fr',False,'1.5','ort17.5')
     o=[o for o in ort() if o[0] in('RESTAURANT','SUPERMARKET','MUSEUM') and 60<int(o[1])<1000 and 380<int(o[2])<1700]
     if o: sh('input','tap',o[0][1],o[0][2]); time.sleep(6); sh1('blatt_fr_150')
 for ni in (True,False):
-    karte('de',ni,'1.0','ort17'); tab('3D'); time.sleep(10); sh1(MODE+'_3d_'+('dunkel' if ni else 'hell'))
+    karte('de',ni,'1.0','ort17'); tab('Karte in 3D zeigen'); time.sleep(10); sh1(MODE+'_3d_'+('dunkel' if ni else 'hell'))
 for sc in ('1.0','1.5'):
     sh('setprop','debug.plumen.page','route'); start('de',True,sc); tab('Karte'); time.sleep(12); sh1(MODE+'_route_'+sc.replace('.','_'))
 crash('x'); print('RES done')
