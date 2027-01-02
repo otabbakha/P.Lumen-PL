@@ -1403,3 +1403,26 @@ private fun openNav(ctx: Context, lat: Double, lon: Double, name: String, pkg: S
     val chosen = pkg.isNotEmpty() && runCatching { ctx.startActivity(Intent(intent).setPackage(pkg)) }.isSuccess
     if (!chosen) runCatching { ctx.startActivity(intent) }
 }
+
+@Composable internal fun TmpHere(page: String) {
+    val stars = page.contains("star"); val long = page.contains("long")
+    fun ch(name: String, km: Double, kw: Double?) = Candidate(app.plumen.car.Charger(name, 52.0 - km / 1000, 10.0, 0.0, 8, kw, true, false, name, preferred = stars), km, 0.4, 0.4)
+    val all = listOf(ch(if (stars) "EnBW" else if (long) "Ladepark Nord an der alten Landstraße" else "Ladepark Nord", 142.0, 300.0), ch(if (long) "Rasthof Eichental, Ladepark am Waldrand" else if (stars) "Ladepark Eichental" else "Rasthof Eichental", 238.0, 150.0), ch("Autohof Lindenau", 356.0, 300.0))
+    val road = app.plumen.route.Road(listOf(app.plumen.route.RoutePoint(52.0, 10.0, 0.0), app.plumen.route.RoutePoint(51.5, 10.0, 500.0)), 500.0, 295.0)
+    val input = PlanInput(85.0, 15, 80, 46.0, 18.5, 0.51, emptySet(), homePrice = 0.30, otherPrice = 0.59)
+    val pl = remember { Planned.start(road, input, Found("Würzburg", "", 51.5, 10.0), true).copy(at = System.currentTimeMillis() / 1000).withStations(all).let { if (it.plan.stops.size < 3) it.withStop(0, all[0]).withStop(1, all[1]).withStop(2, all[2]) else it } }
+    val n = if (page.contains("last") || page.contains("hist")) 2 else if (page.contains("one")) 1 else 0
+    var done by remember { mutableStateOf(StopsDone(pl.at, done = (0 until n).toSet(), seen = if (page.contains("leave")) emptySet() else (0 until n).toSet())) }
+    val marks = if (page.contains("hist")) done.marks(2, pl.places(), null, 0) else done.copy(hold = StopsDone.Hold(stop = n, running = true)).marks(0, pl.places(), app.plumen.domain.VehicleStatus(fetchedAt = 0), 0)
+    Box(Modifier.fillMaxSize().background(Color(app.plumen.ui.mapGround(P.c.dark))).padding(top = 40.dp, bottom = 30.dp, start = 12.dp, end = 12.dp), contentAlignment = Alignment.BottomCenter) {
+        if (page.startsWith("list")) Column(Modifier.clip(RoundedCornerShape(24.dp)).background(P.c.card).padding(top = 14.dp)) { ResultPanel(pl, true, false, "Waze", {}, {}, done = done, marks = marks, onRestore = { done = done.without(it) }, onGone = { done = done.copy(seen = done.seen + it) }) {} }
+    }
+    if (!page.startsWith("list")) {
+        val gone = done.done.filter { it in done.seen }.sorted()
+        var open by remember { mutableStateOf(page.contains("open")) }
+        Sheet(stringResource(R.string.route_open_in, "Waze"), {}, action = if (gone.isEmpty()) null else ({ HistoryButton(open) { open = !open } })) {
+            History(open, gone.map { it to pl.plan.stops[it].at.charger.label() }, onRestore = { done = done.without(it) }, Modifier.padding(horizontal = 12.dp))
+            NavStops("Waze", pl, if (page.contains("hist")) done.marks(2, pl.places(), null, 0) else marks, done, onGone = { done = done.copy(seen = done.seen + it) }, onClose = {}) {}
+        }
+    }
+}
