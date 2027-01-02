@@ -68,7 +68,7 @@ internal fun RecalcSheet(r: RecalcUi, vm: MainViewModel) {
                             if (proof) Txt(change(Fmt.n(m.changes.sumOf { it.before.kwh ?: 0.0 }, 1), Fmt.approx(true, Fmt.n(m.changes.sumOf { it.after.kwh ?: 0.0 }, 1)), "kWh"), size = 13, color = p.muted)
                             Txt(change(rough(m, m.per100Before), if (level || proof) Fmt.approx(true, Fmt.use(m.per100After)) else rough(m, m.per100After), Units.distance.use), size = 13, color = p.muted)
                             val (before, after) = costs.getValue(m.month)
-                            Txt(changeMoney(before, after), size = 13, color = p.muted)
+                            Txt(changeMoney(before, after, level || proof), size = 13, color = p.muted)
                         }
                     }
                 }
@@ -77,7 +77,7 @@ internal fun RecalcSheet(r: RecalcUi, vm: MainViewModel) {
                 val sum = r.chosen.map { costs.getValue(it.month) }
                 SheetLine(
                     stringResource(R.string.match_total) + " · " + tripsText(r.chosen.sumOf { it.changes.size }),
-                    changeMoney(sum.sumOf { it.first }, sum.sumOf { it.second }),
+                    changeMoney(sum.sumOf { it.first }, sum.sumOf { it.second }, level || proof),
                 )
             }
         }

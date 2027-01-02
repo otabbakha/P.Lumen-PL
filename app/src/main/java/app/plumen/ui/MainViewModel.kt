@@ -2,6 +2,7 @@ package app.plumen.ui
 
 import app.plumen.BuildConfig
 import app.plumen.domain.LevelUse
+import app.plumen.domain.TripAltitude
 import app.plumen.domain.TripEnds
 import kotlinx.coroutines.flow.flowOn
 import android.app.Application
@@ -208,8 +209,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
     private fun parked(s: app.plumen.domain.VehicleStatus?) = s?.latitude?.let { la -> s.longitude?.let { lo -> TripEnds.Parked(la, lo, s.altitude, s.positionAt, s.odometerKm) } }
     private val arrived = vehicleId.flatMapLatest { repo.endChecks(it) }.map { EndCheck.sure(it) }.distinctUntilChanged()
-    /** The trips to show, with the places where they really ended; never to be saved. */
-    val trips: StateFlow<List<Trip>> = kotlinx.coroutines.flow.combine(savedTrips, status.map { parked(it) }.distinctUntilChanged(), vehicleId.flatMapLatest { repo.db.charges().observe(it) }, vehicleId.flatMapLatest { repo.stoodTrips(it) }.distinctUntilChanged(), arrived) { list, at, charges, stood, sure -> TripEnds.resolve(list, at, charges, stood, sure) }
+    private val altitudes = vehicleId.flatMapLatest { repo.altitudes(it) }.distinctUntilChanged()
+    /** Whether an altitude of 0 is one, see [TripAltitude.zeroCounts]. */
+    val zeroAltitude: StateFlow<Boolean> = kotlinx.coroutines.flow.combine(savedTrips, altitudes) { list, alts -> TripAltitude.zeroCounts(list, alts.second) }
+        .distinctUntilChanged().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
+    /** The trips to show, with the places where they really ended and how high they are; never to be saved. */
+    val trips: StateFlow<List<Trip>> = kotlinx.coroutines.flow.combine(savedTrips, status.map { parked(it) }.distinctUntilChanged(), vehicleId.flatMapLatest { repo.db.charges().observe(it) }, vehicleId.flatMapLatest { repo.stoodTrips(it) }.distinctUntilChanged(),
+        kotlinx.coroutines.flow.combine(arrived, altitudes) { sure, alts -> sure to alts }) { list, at, charges, stood, (sure, alts) ->
+        TripAltitude.fill(TripEnds.resolve(list, at, charges, stood, sure), list, alts.first, TripAltitude.zeroCounts(list, alts.second))
+    }
         .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
     /** The newest trip while its end is not sure; nothing of it is saved. The places of the demo are all right. */

@@ -70,6 +70,21 @@ internal fun rememberNames(points: List<DayPlan.Point?>, places: List<MyPlace>, 
     return points.indices.map { saved[it] ?: if (it == about) found[points[it]]?.let(DayPlan::aboutTown) else short[it] }
 }
 
+/** What the places of a shown trip are called: start, each stop, destination. [unsure]: the car may have driven on from the destination. */
+@Composable
+internal fun tripNames(g: TripGroup, places: List<MyPlace>, unsure: Boolean): List<String> {
+    val stations = remember(g) { DayPlan.stations(g) }
+    val written = remember(g) { DayPlan.addresses(g) }
+    return rememberNames(stations, places, about = stations.lastIndex.takeIf { unsure }).mapIndexed { i, n ->
+        n ?: written[i].takeIf { stations[i] == null } ?: when {
+            i > 0 && stations[i] == null -> stringResource(R.string.place_unknown)
+            i == 0 -> stringResource(R.string.start)
+            i == stations.lastIndex -> stringResource(R.string.destination)
+            else -> "–"
+        }
+    }
+}
+
 /** Below a place that is not sure. */
 @Composable
 internal fun DrivenOnNote(modifier: Modifier = Modifier) = Row(modifier, verticalAlignment = Alignment.Top) {
@@ -86,9 +101,7 @@ internal fun DrivenOnNote(modifier: Modifier = Modifier) = Row(modifier, vertica
 @Composable
 internal fun TripLine(g: TripGroup, places: List<MyPlace>, history: List<Trip>, unsure: Boolean, modifier: Modifier = Modifier) {
     val p = P.c
-    val stations = remember(g) { DayPlan.stations(g) }
-    val written = remember(g) { DayPlan.addresses(g) }
-    val names = rememberNames(stations, places, about = stations.lastIndex.takeIf { unsure }).mapIndexed { i, n -> n ?: written[i].takeIf { stations[i] == null } }
+    val names = tripNames(g, places, unsure)
     val chain = g.count > 1
     // On a very short trip the consumption says nothing.
     val cons = if (g.distanceKm < 2) null
@@ -100,12 +113,7 @@ internal fun TripLine(g: TripGroup, places: List<MyPlace>, history: List<Trip>, 
             val last = i == names.lastIndex
             Station(
                 time = if (i == 0) Fmt.time(g.startTs) else if (chain) Fmt.time(g.trips[i - 1].endTs) else "",
-                name = name ?: when {
-                    i > 0 && stations[i] == null -> stringResource(R.string.place_unknown)
-                    i == 0 -> stringResource(R.string.start)
-                    last -> stringResource(R.string.destination)
-                    else -> "–"
-                },
+                name = name,
                 number = (i + 1).takeIf { chain }, first = i == 0, last = last,
                 leg = if (chain && !last) legText(g.trips[i]) else null,
                 fastSec = g.fastSec.getOrNull(i - 1),
