@@ -200,6 +200,7 @@ internal fun StopList(pl: Planned, done: StopsDone, marks: StopsDone.Marks, arri
                         if (first != null && i > first) Divider()
                         row()
                         if (eat != null) EatHint(i, pl, eat)
+                        if (i == 0) TmpHint()
                     }
                 }
             }

@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -41,7 +42,7 @@ import app.plumen.ui.Txt
 
 /** Version of the terms the user accepts in the setup; raise it when the terms change. */
 // 5 was already used by 0.3.2-beta.36, so the next change was 6 (map services). 7: problem reports by email. 8: map by OpenFreeMap.
-const val TERMS_VERSION = 14
+const val TERMS_VERSION = 15
 
 /**
  * Full terms of use and privacy policy (English, bundled with the app). [startAt]: opened from the
@@ -95,6 +96,7 @@ internal const val SERVICES = "Services the app contacts"
 
 /** What is new since the version somebody [accepted], one text each. */
 internal fun termsNews(accepted: Int): List<Int> = listOfNotNull(
+    R.string.terms_update_readings.takeIf { accepted < 15 },
     R.string.terms_update_places.takeIf { accepted < 14 },
     R.string.terms_update_here.takeIf { accepted < 13 },
     R.string.terms_update_route.takeIf { accepted < 11 },
@@ -129,9 +131,12 @@ fun TermsUpdateDialog(vm: MainViewModel) {
             Spacer(Modifier.height(12.dp))
             Txt(stringResource(R.string.terms_update_title), size = 20, weight = FontWeight.SemiBold)
             Spacer(Modifier.height(6.dp))
-            termsNews(accepted).forEachIndexed { i, text ->
-                if (i > 0) Spacer(Modifier.height(10.dp))
-                Txt(stringResource(text), size = 14, color = p.muted)
+            // Several changes in a large font: the text scrolls, the buttons stay.
+            Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
+                termsNews(accepted).forEachIndexed { i, text ->
+                    if (i > 0) Spacer(Modifier.height(10.dp))
+                    Txt(stringResource(text), size = 14, color = p.muted)
+                }
             }
             Spacer(Modifier.height(18.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

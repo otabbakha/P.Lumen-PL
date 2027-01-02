@@ -44,7 +44,7 @@ class MainActivity : AppCompatActivity() {
         if (savedInstanceState == null) vm.refresh(app.plumen.core.LogText.OPENED)
         setContent {
             val s by vm.settings.collectAsStateWithLifecycle()
-            PLumenTheme(s.theme) { PLumenRoot(vm) }
+            PLumenTheme(s.theme) { if (tmpPage.startsWith("nah_")) app.plumen.ui.screens.TmpNear(vm, tmpPage.drop(4)) else PLumenRoot(vm); if (tmpPage.startsWith("note")) androidx.compose.runtime.LaunchedEffect(Unit) { kotlinx.coroutines.delay(4000); app.plumen.ui.screens.tmpNote(this@MainActivity, tmpPage) } }
         }
     }
 

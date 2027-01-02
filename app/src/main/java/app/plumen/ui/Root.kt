@@ -160,6 +160,7 @@ fun PLumenRoot(vm: MainViewModel) {
             "map" -> { go(Tab.MAP); vm.consumeOpen() }
             "places" -> { openSettings(SettingsPage.MAP); vm.consumeOpen() }
             "backup" -> openSettings(SettingsPage.SECURITY)   // the page scrolls to the backups and consumes it
+            app.plumen.sync.Live.EAT_TAB -> go(Tab.MAP)   // the map changes the stop and consumes it
             "location" -> go(Tab.VEHICLE)   // the vehicle screen opens the location sheet and consumes it
         }
     }
