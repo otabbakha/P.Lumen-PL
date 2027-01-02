@@ -55,7 +55,12 @@ object LevelUse {
     private fun drop(t: Trip): Double? = t.reportedStartSoc?.let { a -> t.reportedEndSoc?.let { a - it } }
 
     /** Trips that show what one percent stands for. */
-    private fun telling(trips: List<Trip>) = trips.filter { it.source == "cloud" && (it.reportedWh ?: 0.0) > 0 && (drop(it) ?: 0.0) >= MIN_PERCENT }
+    private fun telling(trips: List<Trip>): List<Trip> {
+        val all = trips.filter { it.source == "cloud" && (it.reportedWh ?: 0.0) > 0 && (drop(it) ?: 0.0) >= MIN_PERCENT }
+        // A single wrong report says nothing about the car; when many are wrong, that is what this looks for.
+        val (off, rest) = all.partition { it.reportedOff }
+        return if (off.size * 4 < all.size) rest else all
+    }
 
     /** [factor]: see [StatusParser.KWH_FACTOR]. Null without a size, or without any trip that tells something. */
     fun check(trips: List<Trip>, factor: Double, sizeKwh: Double?, learned: Boolean, typed: Boolean = false): Check? {
@@ -80,7 +85,7 @@ object LevelUse {
         if (t.source != "cloud" || t.socEntry != null) return null
         val d = drop(t) ?: return null
         val kwh = if (d >= SocLog.MIN_DROP) Math.round(d / 100 * sizeKwh * 100) / 100.0 else null
-        return t.copy(kwh = kwh, kwhEstimated = kwh != null, byLevel = true, packKwh = sizeKwh, startSoc = t.reportedStartSoc, endSoc = t.reportedEndSoc)
+        return t.copy(kwh = kwh, kwhEstimated = kwh != null, byLevel = true, reportedOff = false, packKwh = sizeKwh, startSoc = t.reportedStartSoc, endSoc = t.reportedEndSoc)
     }
 
     /** What changes after an import: new trips since [since] use the level, those that do keep their size but follow a corrected level. */

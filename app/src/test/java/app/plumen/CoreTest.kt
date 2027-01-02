@@ -18,6 +18,14 @@ import org.junit.Test
 
 class CoreTest {
 
+    @Test fun anEmptyListOfEnergiesHidesNothing() {
+        val j = app.plumen.core.AppJson.parseToJsonElement("""{"energies":[],"energy":[{"type":"Electric","level":61,"extension":{"electric":{"charging":{"status":"Finished"}}}}]}""")
+        val s = app.plumen.domain.StatusParser.parse(j, 1000, app.plumen.data.KwhCorrection.AUTOMATIC, null)
+        assertEquals(61.0, s.soc!!, 0.0); assertEquals(true, s.chargeFinished)
+        assertEquals("energies: [] · energy: [{type=Electric, level, extension{electric{charging{status}}}}]", app.plumen.domain.StatusParser.energyFields(j))
+        assertEquals("energies: missing · energy: missing", app.plumen.domain.StatusParser.energyFields(null))
+    }
+
     @Test
     fun isoDuration() {
         assertEquals(5400L, isoDurationSeconds("PT1H30M"))

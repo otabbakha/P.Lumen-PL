@@ -16,7 +16,8 @@ data class TripEnergy(
 ) {
     /** From the battery level: marked as such, or saved by another trip log that worked it out that way (see [Trip.source]). */
     private fun byLevel(t: Trip) = t.kwh != null && (t.kwhEstimated || t.source == "live")
-    fun old(t: Trip) = byLevel(t) && t.startTs < since && t.packKwh == null
+    /** A corrected trip (see [TripProof]) keeps its value: it comes from what the battery lost, not from its size. */
+    fun old(t: Trip) = byLevel(t) && t.startTs < since && t.packKwh == null && !t.reportedOff
 
     /**
      * [trips] with energy values of one kind: old ones worked out again from their own two levels.

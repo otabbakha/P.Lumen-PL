@@ -18,6 +18,8 @@ data class VehicleStatus(
     val updatedAt: Long? = null,
     val powertrain: Powertrain = Powertrain.ELECTRIC,
     val soc: Double? = null,
+    /** [soc] is the one before: the car reported another that cannot be true, see [LevelDoubt]. */
+    val levelHeld: Boolean = false,
     val rangeElectricKm: Double? = null,
     val fuelLevel: Double? = null,
     val rangeFuelKm: Double? = null,
@@ -38,7 +40,14 @@ data class VehicleStatus(
     val chargingMode: String? = null,
     /** Range gained per hour while charging, as reported (km/h). */
     val chargingRate: Double? = null,
+    /** As reported; 0 says nothing below 100 %. What it counts to: see [chargeTo]. */
     val remainingChargeSec: Long? = null,
+    /** Level (%) the remaining time counts to, as the last readings show ([ChargeTimes]); null while that is not known. */
+    val chargeTo: Int? = null,
+    /** Percent per hour in the last readings of this charge; null while too short. */
+    val chargeSpeed: Double? = null,
+    /** The car ended the charge by itself, maybe at its own limit. */
+    val chargeFinished: Boolean = false,
     val nextDelayedTime: String? = null,
     val latitude: Double? = null,
     val longitude: Double? = null,
@@ -115,18 +124,30 @@ data class VehicleStatus(
     /** DC fast charging: the car reports the charging mode "Quick" (AC is "Slow"). No value counts as AC. */
     val dcCharging: Boolean get() = chargingMode.equals("Quick", ignoreCase = true)
 
-    /** Epoch seconds when charging to 100 % is expected to finish. */
-    val chargeDoneAt: Long?
-        get() = remainingChargeSec?.let { (updatedAt ?: fetchedAt) + it }
-
-    /** Linear estimate of when [target] % is reached, from the remaining time to 100 %. */
-    fun reachAt(target: Int): Long? {
-        val s = soc ?: return null
-        val rem = remainingChargeSec ?: return null
-        if (s >= target) return null
-        if (s >= 100) return null
-        return (updatedAt ?: fetchedAt) + (rem * (target - s) / (100 - s)).toLong()
+    /**
+     * When the charge under way reaches [target] %, or the level where the car stops by itself if that is lower. From
+     * the remaining time of the car; without one, from the speed of the last readings. Null when neither is known,
+     * when the level is there already, and never a time that has passed.
+     */
+    fun reachAt(target: Int, now: Long = System.currentTimeMillis() / 1000): ChargeAt? {
+        val s = soc?.takeIf { charging } ?: return null
+        val end = chargeTo ?: 100
+        val level = minOf(target, end)
+        if (s >= level) return null
+        val left = remainingChargeSec?.takeIf { it > 0 }
+        val sec = when {
+            left != null -> left * (level - s) / (end - s)
+            // At a fast charger the last part is much slower than the readings so far.
+            chargeSpeed != null && (!dcCharging || level <= ChargeTimes.CARE) -> (level - s) / chargeSpeed * 3600
+            else -> return null
+        }
+        val at = (updatedAt ?: fetchedAt) + sec.toLong()
+        return if (at <= now) null else ChargeAt(level, at, about = left == null || chargeTo == null || dcCharging && level < end)
     }
+
+    /** The times to show: when the charge [limit] is reached (0 = none), and when the car stops. Only one when both are the same. */
+    fun chargeTimes(limit: Int, now: Long = System.currentTimeMillis() / 1000): List<ChargeAt> =
+        listOfNotNull(if (limit > 0) reachAt(limit, now) else null, reachAt(100, now)).distinctBy { it.level }
 
     companion object {
         /** Seconds for which a report from the road says what the car does now. */

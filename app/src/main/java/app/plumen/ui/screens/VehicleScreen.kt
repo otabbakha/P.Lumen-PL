@@ -233,11 +233,11 @@ fun VehicleScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Txt(stringResource(R.string.range).uppercase(), size = 12, color = p.dim, weight = FontWeight.SemiBold, letter = 1f)
                         Spacer(Modifier.width(6.dp))
-                        Icon(if (own != null) Ic.road else Ic.cockpit, null, tint = p.muted, modifier = Modifier.size(20.dp))
+                        Icon(if (own != null) Ic.road else if (s.powertrain == Powertrain.PLUGIN_HYBRID && s.rangeElectricKm == null && s.rangeFuelKm != null) Ic.fuel else Ic.cockpit, null, tint = p.muted, modifier = Modifier.size(20.dp))
                     }
                     Row(verticalAlignment = Alignment.Bottom) {
                         Txt(Fmt.dist(own ?: s.rangeTotalKm), size = 34, weight = FontWeight.SemiBold, letter = -1f)
-                        Txt(" " + app.plumen.data.Units.distance.short, size = 14, color = p.muted, modifier = Modifier.padding(bottom = 6.dp))
+                        if ((own ?: s.rangeTotalKm) != null) Txt(" " + app.plumen.data.Units.distance.short, size = 14, color = p.muted, modifier = Modifier.padding(bottom = 6.dp))
                     }
                     if (own != null) Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(Ic.cockpit, null, tint = p.muted, modifier = Modifier.size(20.dp))
@@ -318,7 +318,13 @@ fun VehicleScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.
             }
         }
 
-        if (s != null) LevelBlock(s, settings.chargeLimit, kw)
+        // No battery level for days: a card says why, until it is closed; then the line below the car asks for it again.
+        val noLevel by vm.repo.noLevel.collectAsStateWithLifecycle()
+        val missing = noLevel?.takeIf { s != null && s.soc == null && electric && !settings.demo && login == LoginState.OK && it.tells(System.currentTimeMillis() / 1000) }
+        if (s != null) LevelBlock(s, settings.chargeLimit, kw, if (missing != null) ({ vm.showNoLevel(true) }) else null)
+        if (missing?.closed == false && command == null) {
+            NoLevelCard(vm.repo.auth.brand.appName, s?.powertrain == Powertrain.PLUGIN_HYBRID) { vm.showNoLevel(false) }
+        }
 
         // ---- round actions (kept separate, below the card)
         Spacer(Modifier.height(20.dp))
@@ -470,12 +476,12 @@ fun VehicleScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.
             // While the charge limit holds, the car has another start time: show the user's own setting.
             val delayed = hold?.delayed ?: settings.delayedStart ?: app.plumen.remote.RemoteControl.hasDelayedTime(s)
             val limit = settings.chargeLimit
-            val limitAt = s?.takeIf { it.charging && limit > 0 }?.reachAt(limit)
-            val fullAt = s?.takeIf { it.charging }?.chargeDoneAt
-            if (limitAt != null || fullAt != null) {
+            val times = s?.chargeTimes(limit).orEmpty()
+            if (times.isNotEmpty()) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    if (limitAt != null) BigTime(stringResource(R.string.limit_at, limit), Fmt.time(limitAt), p.active, false, Modifier.weight(1f))
-                    if (fullAt != null) BigTime(stringResource(R.string.full_at), Fmt.time(fullAt), p.text, limitAt != null, Modifier.weight(1f))
+                    times.forEachIndexed { i, t ->
+                        BigTime(if (t.level < 100) stringResource(R.string.limit_at, t.level) else stringResource(R.string.full_at), Fmt.clock(t), if (t.level == limit) p.active else p.text, i > 0, Modifier.weight(1f))
+                    }
                 }
                 Spacer(Modifier.height(8.dp))
             }
@@ -681,8 +687,9 @@ private fun BigTime(label: String, time: String, color: Color, end: Boolean, mod
  * level, outside temperature, state and the charge limit.
  */
 @Composable
-private fun LevelBlock(s: VehicleStatus, limit: Int, kw: Double?) {
+private fun LevelBlock(s: VehicleStatus, limit: Int, kw: Double?, onNoLevel: (() -> Unit)?) {
     val p = P.c
+    val ctx = LocalContext.current
     val state = stringResource(s.state().text)
     val temp = s.outsideTemp?.let { Fmt.n(it, 1) to "°C" }
     if (s.powertrain != Powertrain.COMBUSTION && s.soc != null) {
@@ -694,10 +701,17 @@ private fun LevelBlock(s: VehicleStatus, limit: Int, kw: Double?) {
             // Breaks only between the values, never inside one.
             val line = buildList {
                 kw?.let { add(Fmt.aboutKw(it)) }
-                if (limit > 0) s.reachAt(limit)?.let { add(stringResource(R.string.limit_reached_at, limit, Fmt.time(it))) }
-                s.chargeDoneAt?.let { add(stringResource(R.string.full_at_short, Fmt.time(it))) }
+                s.chargeTimes(limit).forEach { add(Fmt.chargeAt(ctx, it)) }
             }.joinToString("\u00a0· ") { it.replace(' ', '\u00a0') }
             if (line.isNotEmpty()) { Spacer(Modifier.height(4.dp)); Txt(line, size = 12, color = p.blue) }
+        }
+        Spacer(Modifier.height(12.dp))
+    }
+    if (onNoLevel != null) {
+        val why = stringResource(R.string.no_level_why)
+        Spacer(Modifier.height(12.dp))
+        Box(Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(10.dp)).clickable(onClickLabel = why, role = androidx.compose.ui.semantics.Role.Button, onClick = onNoLevel), contentAlignment = Alignment.CenterStart) {
+            InfoRow(stringResource(R.string.battery), "–", null, p.muted, temp, state, null, why)
         }
         Spacer(Modifier.height(12.dp))
     }
@@ -712,7 +726,7 @@ private fun LevelBlock(s: VehicleStatus, limit: Int, kw: Double?) {
 }
 
 /** One value of the row under the level bar; [unit] is shown smaller behind it. */
-private class InfoItem(val label: String, val value: String, val unit: String? = null, val color: Color? = null)
+private class InfoItem(val label: String, val value: String, val unit: String? = null, val color: Color? = null, val asks: String? = null)
 
 /**
  * "Battery 65 % · Outside 4,0 °C · Status plugged in … Limit 90 %": the labels on one line, the
@@ -720,9 +734,9 @@ private class InfoItem(val label: String, val value: String, val unit: String? =
  * all values get smaller together.
  */
 @Composable
-private fun InfoRow(label: String, value: String, unit: String, color: Color, temp: Pair<String, String>?, state: String?, limit: String?) {
+private fun InfoRow(label: String, value: String, unit: String?, color: Color, temp: Pair<String, String>?, state: String?, limit: String?, asks: String? = null) {
     val left = listOfNotNull(
-        InfoItem(label, value, unit, color),
+        InfoItem(label, value, unit, color, asks),
         temp?.let { InfoItem(stringResource(R.string.outside), it.first, it.second) },
         state?.let { InfoItem(stringResource(R.string.status), it) },
     )
@@ -761,6 +775,28 @@ private fun InfoCell(item: InfoItem, size: Int, end: Boolean = false) {
         Row {
             Txt(item.value, size = size, weight = FontWeight.SemiBold, color = item.color ?: p.text, maxLines = 1, modifier = Modifier.alignByBaseline())
             if (item.unit != null) Txt(" ${item.unit}", size = 13, color = p.muted, maxLines = 1, modifier = Modifier.alignByBaseline())
+            if (item.asks != null) Icon(Ic.info, item.asks, tint = p.muted, modifier = Modifier.align(Alignment.CenterVertically).padding(start = 5.dp).size(15.dp))
+        }
+    }
+}
+
+/** The car answers, but sends no battery level. [appName]: the app of the brand, where to look for it. */
+@Composable
+internal fun NoLevelCard(appName: String, hybrid: Boolean, onClose: () -> Unit) {
+    val p = P.c
+    app.plumen.ui.Dismissible("no level", true, onClose) { close ->
+        Card(Modifier.padding(top = 4.dp), padding = 14.dp) {
+            Row(verticalAlignment = Alignment.Top) {
+                Icon(Ic.info, null, tint = p.muted, modifier = Modifier.padding(top = 1.dp).size(20.dp))
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Txt(stringResource(R.string.no_level_title), size = 15, weight = FontWeight.SemiBold)
+                    Spacer(Modifier.height(4.dp))
+                    Txt(stringResource(if (hybrid) R.string.no_level_text_hybrid else R.string.no_level_text, appName), size = 13, color = p.muted)
+                }
+                Spacer(Modifier.width(10.dp))
+                app.plumen.ui.CloseButton(close)
+            }
         }
     }
 }

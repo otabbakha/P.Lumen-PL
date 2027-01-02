@@ -35,7 +35,7 @@ object StatusParser {
 
     /** [prev]: the reading before of the same car, to see whether it got on. */
     fun parse(j: JsonElement, now: Long, correction: KwhCorrection, nominalKwh: Double?, prev: VehicleStatus? = null): VehicleStatus {
-        val energies = (j.arr("energies") ?: j.arr("energy")) ?: JsonArray(emptyList())
+        val energies = energies(j)
         val el = energies.firstWith("type", "Electric")
         val fuel = energies.firstWith("type", "Fuel")
         val powertrain = when {
@@ -85,6 +85,7 @@ object StatusParser {
             chargingMode = ch.str("chargingMode"),
             chargingRate = ch.num("chargingRate"),
             remainingChargeSec = isoDurationSeconds(ch.str("remainingTime")),
+            chargeFinished = ch.str("status").equals("Finished", ignoreCase = true),
             nextDelayedTime = ch.str("nextDelayedTime"),
             latitude = coord(1),
             longitude = coord(0),
@@ -141,16 +142,29 @@ object StatusParser {
         return km > 0.2 || m > 200
     }
 
+    /** Newer answers have "energies", older ones "energy"; an empty list says nothing. */
+    private fun energies(j: JsonElement): JsonArray = j.arr("energies")?.takeIf { it.isNotEmpty() } ?: j.arr("energy") ?: JsonArray(emptyList())
+
+    /** Which fields the answer has below "energies" and "energy", with no values but the type: to see why there is no battery level. */
+    fun energyFields(j: JsonElement?): String = listOf("energies", "energy").joinToString(" · ") { name ->
+        fun names(e: JsonElement): String = when (e) {
+            is JsonObject -> e.entries.joinToString(", ", "{", "}") { (k, v) -> if (k == "type") "type=${(v as? JsonPrimitive)?.contentOrNull}" else if (v is JsonObject || v is JsonArray) k + names(v) else k }
+            is JsonArray -> e.joinToString(", ", "[", "]", transform = ::names)
+            else -> ""
+        }
+        name + ": " + (j.el(name)?.let(::names) ?: "missing")
+    }
+
     /** What the car said about its cable, exactly as reported. */
     fun cable(j: JsonElement): CableTrust.Said {
-        val el = (j.arr("energies") ?: j.arr("energy")).firstWith("type", "Electric")
+        val el = energies(j).firstWith("type", "Electric")
         val ch = el.path("extension.electric.charging")
         return CableTrust.Said(ch.bool("plugged"), ch.str("status"), isoToEpoch(el.str("updatedAt")))
     }
 
     /** The part of the answer about the drive battery. */
     fun battery(j: JsonElement): JsonElement? =
-        (j.arr("energies") ?: j.arr("energy")).firstWith("type", "Electric").path("extension.electric.battery")
+        energies(j).firstWith("type", "Electric").path("extension.electric.battery")
 
     /** The energy values of the battery exactly as reported; null when there are none. */
     fun batteryLoad(j: JsonElement): BatteryLoad? {

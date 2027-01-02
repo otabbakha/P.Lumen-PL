@@ -1601,4 +1601,12 @@
     <string name="play_update_text">Öffne P.Lumen in Google Play und tippe auf „Aktualisieren“.</string>
     <string name="play_open">Google Play öffnen</string>
     <string name="play_keep">P.Lumen bitte nicht deinstallieren. Sonst sind deine Daten auf dem Handy weg und du musst dich neu anmelden.</string>
+    <string name="no_level_title">Kein Akkustand von deinem Auto</string>
+    <string name="no_level_text">Ohne ihn zeigt P.Lumen keine Reichweite und keine Ladungen. Fehlt er auch in der %1$s-App, frag deinen Händler, ob die Online-Dienste aktiv sind.</string>
+    <string name="no_level_text_hybrid">Ohne ihn zeigt P.Lumen keine elektrische Reichweite und keine Ladungen. Fehlt er auch in der %1$s-App, frag deinen Händler, ob die Online-Dienste aktiv sind.</string>
+    <string name="no_level_why">Warum fehlt der Akkustand?</string>
+    <string name="proof_title">Fahrtenergie berichtigen</string>
+    <string name="proof_sub">Wert vom Auto passt nicht zum Akku</string>
+    <string name="proof_explain">Für diese Fahrten hat dein Auto Energie gemeldet, die nicht zu dem passt, was der Akku verloren hat. P.Lumen berechnet sie stattdessen aus dem Akku, als Schätzung (≈). Nur die Monate mit Haken ändern sich.</string>
+    <string name="proof_note">Vorher wird eine Sicherung gespeichert. Strecken, Zeiten und Akkustände bleiben; nur die kWh ändern sich und damit Verbrauch und Kosten.</string>
 </resources>

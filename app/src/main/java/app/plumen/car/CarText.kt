@@ -65,7 +65,7 @@ internal object CarText {
 
     fun charging(ctx: Context, d: AutoHome): List<List<Part>> = listOf(
         listOf(Part(R.drawable.ic_a_plug, d.kw?.let { Fmt.aboutKw(it) } ?: "–", CarColor.GREEN)),
-        listOf(Part(R.drawable.ic_a_clock, d.fullAt?.let { ctx.getString(R.string.aa_at, (d.limit.takeIf { l -> l > 0 } ?: 100).toString() + " %", Fmt.time(it)) } ?: "–", CarColor.GREEN)),
+        listOf(Part(R.drawable.ic_a_clock, d.fullAt?.let { ctx.getString(R.string.aa_at, "${it.level} %", Fmt.clock(it.at)) } ?: "–", CarColor.GREEN)),
     )
 
     fun chargingTrip(t: AutoTrip?): List<List<Part>> = listOf(listOf(Part(R.drawable.ic_a_road, Fmt.km(t?.km, 1)), cost(t)))
