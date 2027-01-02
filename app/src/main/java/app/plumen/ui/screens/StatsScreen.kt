@@ -84,7 +84,6 @@ fun StatsScreen(vm: MainViewModel, again: kotlinx.coroutines.flow.Flow<*>) {
     val p = P.c
     val trips by vm.trips.collectAsStateWithLifecycle()
     val energy by vm.tripEnergy.collectAsStateWithLifecycle()
-    val evaluation by vm.evaluation.collectAsStateWithLifecycle()
     val charges by vm.charges.collectAsStateWithLifecycle()
     val status by vm.status.collectAsStateWithLifecycle()
     val settings by vm.settings.collectAsStateWithLifecycle()
@@ -103,8 +102,9 @@ fun StatsScreen(vm: MainViewModel, again: kotlinx.coroutines.flow.Flow<*>) {
     val combustion = status?.powertrain == Powertrain.COMBUSTION
     val today = LocalDate.now(Stats.zone)
     val now = System.currentTimeMillis() / 1000
+    val cap = vm.repo.capacityKwh
     // 100 % of the battery in kWh, on the scale of the measured trips.
-    val full = remember(evaluation) { evaluation.fullKwh(now) }
+    val full = remember(trips, cap, settings.batteryKwh, vm.repo.fixedSize) { Stats.fullKwh(trips, now, cap, vm.repo.fixedSize) }
 
     val scroll = rememberScrollState()
     app.plumen.ui.ScrollUpOn(again, scroll)
@@ -175,7 +175,7 @@ fun StatsScreen(vm: MainViewModel, again: kotlinx.coroutines.flow.Flow<*>) {
                     val capacity by vm.repo.capacity.collectAsStateWithLifecycle()
                     if (since.kwhUsed != null && !since.rough) Txt(stringResource(R.string.versus_note), size = 12, color = p.dim, modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp))
                     else if (since.charge != null) full?.let {
-                        val note = if (settings.batteryKwh > 0) R.string.size_note_own else if (it != evaluation.capacityKwh) R.string.size_note_trips else if ((capacity ?: measured) != null && !settings.demo) R.string.size_note_measured else R.string.size_note_nominal
+                        val note = if (settings.batteryKwh > 0) R.string.size_note_own else if (it != cap) R.string.size_note_trips else if ((capacity ?: measured) != null && !settings.demo) R.string.size_note_measured else R.string.size_note_nominal
                         Txt(stringResource(note, if (note == R.string.size_note_trips || note == R.string.size_note_measured && capacity != null) Fmt.aboutKwh(it) else Fmt.kwh(it)), size = 12, color = p.dim, modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp))
                     }
                 }
@@ -258,7 +258,7 @@ fun StatsScreen(vm: MainViewModel, again: kotlinx.coroutines.flow.Flow<*>) {
         }
         if (large) Txt(better, size = 12, color = p.muted, modifier = Modifier.padding(start = 4.dp, bottom = 8.dp))
         // Old and new trips only side by side when their energy was worked out the same way.
-        val alike = remember(evaluation, groups, settings.mergePauseMinutes) { if (evaluation.energy.byLevel) Stats.merge(evaluation.comparable, settings.mergePauseMinutes, charges) else groups }
+        val alike = remember(trips, groups, energy, settings.mergePauseMinutes) { if (energy.byLevel) Stats.merge(energy.comparable(trips), settings.mergePauseMinutes, charges) else groups }
         Card { TemperatureChart(alike, combustion, today) }
         remember(alike, status?.powertrain, full, today) { app.plumen.domain.RangeTips.of(alike, status?.powertrain, full, now) }?.let { RangeTipsCard(it) }
         BottomBarSpace()

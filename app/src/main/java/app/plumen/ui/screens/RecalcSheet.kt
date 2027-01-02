@@ -21,6 +21,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.plumen.R
 import app.plumen.data.Units
 import app.plumen.db.Trip
+import app.plumen.domain.Pricing
 import app.plumen.domain.Stats
 import app.plumen.domain.TripRecalc
 import app.plumen.ui.Fmt
@@ -41,7 +42,7 @@ internal fun RecalcSheet(r: RecalcUi, vm: MainViewModel) {
     val p = P.c
     val settings by vm.settings.collectAsStateWithLifecycle()
     val charges by vm.charges.collectAsStateWithLifecycle()
-    fun cost(trips: List<Trip>) = app.plumen.domain.Evaluation.summary(trips, trips.size, charges, settings).cost
+    fun cost(trips: List<Trip>) = Stats.summary(trips, trips.size, charges, Pricing.typical(settings), settings.fuelPrice).cost
     val costs = remember(r.plan, charges, settings) {
         r.plan.months.associate { m -> m.month to (cost(m.changes.map { it.before }) to cost(m.changes.map { it.after })) }
     }

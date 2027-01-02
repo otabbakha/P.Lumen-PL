@@ -1,7 +1,5 @@
 package app.plumen.ui
 
-import app.plumen.domain.Evaluation
-import app.plumen.domain.Readings
 import app.plumen.domain.NoPlace
 import app.plumen.remote.ClimateStart
 import app.plumen.BuildConfig
@@ -255,12 +253,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
     val tripEnergy: StateFlow<TripEnergy> = repo.tripEnergy.distinctUntilChanged()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), TripEnergy(null, 0))
-    /** Battery size, own consumption and range out of [trips], the same for every page. */
-    val evaluation: StateFlow<Evaluation> = kotlinx.coroutines.flow.combine(trips, repo.tripEnergy.distinctUntilChanged(), repo.batterySize.distinctUntilChanged()) { list, e, size -> Evaluation(list, e, size.kwh, size.fixed).also { it.comparable } }
-        .distinctUntilChanged().flowOn(Dispatchers.Default)
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), Evaluation.NONE)
     /** [trips] for comparisons and forecasts: their energy worked out with the same battery size. */
-    val comparableTrips: StateFlow<List<Trip>> = evaluation.map { it.comparable }.flowOn(Dispatchers.Default)
+    val comparableTrips: StateFlow<List<Trip>> = kotlinx.coroutines.flow.combine(trips, repo.tripEnergy.distinctUntilChanged()) { list, e -> e.comparable(list) }
+        .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
     val charges: StateFlow<List<Charge>> = vehicleId.flatMapLatest { repo.db.charges().observe(it) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
@@ -937,14 +932,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun deleteReadings(name: String) {
-        viewModelScope.launch {
-            repo.db.kv().deleteAll(Readings.KEY)
-            _savedVersion.value++
-            _toast.value = Toast(R.string.data_deleted, name, good = false)
-        }
-    }
-
     fun deleteMapStore() = clearMapStore(plumen) { ok ->
         _savedVersion.value++
         _toast.value = if (ok) Toast(R.string.data_deleted, plumen.getString(R.string.data_map), good = false) else Toast(R.string.data_not_deleted, error = true)
@@ -998,7 +985,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             appendLine("Alerts: ${alerts?.get(0) ?: "–"} · offered for this car: ${alerts?.get(1) ?: "–"}")
             appendLine("Not read: alerts ${part?.get(0)?.ifEmpty { null } ?: "–"} · maintenance ${part?.get(1)?.ifEmpty { null } ?: "–"} · ignition ${s?.ignition?.ifEmpty { null } ?: "–"} · state ${s?.state() ?: "–"}")
             appendLine("Usable capacity: " + (repo.capacity.value?.let { "%.1f kWh from %d charges".format(java.util.Locale.ROOT, it.kwh, it.charges) } ?: "–"))
-            appendLine("Measured trips per 100 %: " + (Evaluation(trips.value, tripEnergy.value, repo.capacityKwh, repo.fixedSize).measuredKwh(System.currentTimeMillis() / 1000)?.let { "$it kWh" } ?: "–") + if (repo.fixedSize) " (not used)" else "")
+            appendLine("Measured trips per 100 %: " + (app.plumen.domain.Stats.packNow(trips.value, System.currentTimeMillis() / 1000, repo.capacityKwh)?.let { "$it kWh" } ?: "–") + if (repo.fixedSize) " (not used)" else "")
             appendLine("Last error: ${repo.lastError.value ?: "–"}")
             // Services of the car's contract (which remote functions it has); no VIN, see the mask below.
             val rights = runCatching { repo.kv("raw:rights:${st.selectedVehicleId}") }.getOrNull()

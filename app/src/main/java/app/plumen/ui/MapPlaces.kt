@@ -210,3 +210,5 @@ private fun Hours(h: OpeningHours, now: LocalDateTime) {
 }
 
 private fun DayOfWeek.short() = getDisplayName(TextStyle.SHORT, Locale.getDefault()).removeSuffix(".")
+
+object TmpAt { fun MapLibreMap.at(p: PointF) = placeAt(p, 60f) }
