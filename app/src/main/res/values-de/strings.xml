@@ -273,7 +273,7 @@
     <string name="merge_trips_off">Jede Fahrt wird einzeln angezeigt, auch nach dem Laden.</string>
     <string name="trip_fast_charging">Schnellladen</string>
     <string name="notify_charging">Laden</string>
-    <string name="notify_charging_sub">Ladelimit erreicht, Laden gestoppt</string>
+    <string name="notify_charging_sub">Ladelimit erreicht, Laden gestoppt, Essen auf deiner Route</string>
     <string name="notify_alerts">Meldungen</string>
     <string name="notify_alerts_sub">Neue Fahrzeugmeldungen und abgelaufene Anmeldung</string>
     <string name="auto_wake">Auto fürs Ladelimit wecken</string>

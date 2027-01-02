@@ -1,6 +1,7 @@
 package app.plumen.ui.screens
 
 import app.plumen.car.Nearby
+import app.plumen.domain.StopsDone
 import app.plumen.route.Candidate
 import app.plumen.route.Detours
 import app.plumen.route.Road
@@ -45,6 +46,19 @@ internal fun Planned.arrivesAt(index: Int): Long {
     return at + ((drive + plan.stops.take(index).sumOf { it.at.detourMin + it.chargeMin }) * 60).toLong()
 }
 
+/**
+ * While the car charges at a stop of the plan: what is behind it, with this stop, and how much later than planned (s) it
+ * will go on, by its level and the clock; less than 0 when it is early. Else [StopsDone.done] and the times of the plan.
+ */
+internal fun Planned.ahead(stops: StopsDone, soc: Double?, now: Long): Pair<Set<Int>, Long> {
+    val i = stops.hold?.takeIf { it.running }?.stop?.takeIf { it in plan.stops.indices && it !in stops.done } ?: return stops.done to 0L
+    val stop = plan.stops[i]
+    fun minutes(from: Double) = RoutePlanner.chargeMinutes(from, stop.departSoc, input.capacityKwh, stop.at.charger.maxKw)
+    // Both with the time to plug in.
+    val left = if (soc == null || soc >= stop.departSoc) 0 else minutes(soc) - minutes(stop.departSoc)
+    return stops.done + (0..i) to now + left * 60 - (arrivesAt(i) + stop.chargeMin * 60)
+}
+
 /** Which meal it is at [sec], a number for each lunch and each dinner; null at any other time. */
 internal fun mealAt(sec: Long, zone: ZoneId): Long? {
     val t = Instant.ofEpochSecond(sec).atZone(zone)
@@ -74,12 +88,12 @@ internal suspend fun Planned.choicesFor(index: Int): List<Choice> {
 /**
  * The first stop at a time to eat where there is nothing, and the quickest station with food instead: a fast one, at most
  * [MEAL_MIN] longer for the whole trip, without another stop more and never away from the preferred networks. Nothing for a
- * meal in [Planned.mealsSeen], for one that another stop has food for, or for stops that are [done].
+ * meal in [Planned.mealsSeen], for one that another stop has food for, or for stops that are [done]. [late]: so much later than planned (s).
  */
-internal suspend fun Planned.findMeal(done: Set<Int>, zone: ZoneId): Meal? {
+internal suspend fun Planned.findMeal(done: Set<Int>, zone: ZoneId, late: Long = 0): Meal? {
     if (stations != Stations.LOADED || !plan.reachable) return null
     fun foreign(p: Planned) = if (input.preferred.isEmpty()) 0 else p.plan.stops.count { !it.at.charger.preferred }
-    val meals = plan.stops.indices.groupBy { mealAt(arrivesAt(it), zone) }
+    val meals = plan.stops.indices.groupBy { mealAt(arrivesAt(it) + late, zone) }
     for ((key, stops) in meals) {
         if (key == null || key in mealsSeen || stops.any { plan.stops[it].at.has(Nearby.FOOD, Nearby.CAFE) }) continue
         for (i in stops) {

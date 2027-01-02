@@ -273,7 +273,7 @@
     <string name="merge_trips_off">Chaque trajet est affiché séparément, même après une recharge.</string>
     <string name="trip_fast_charging">Recharge rapide</string>
     <string name="notify_charging">Recharge</string>
-    <string name="notify_charging_sub">Limite de charge atteinte, recharge arrêtée</string>
+    <string name="notify_charging_sub">Limite de charge atteinte, recharge arrêtée, repas sur votre itinéraire</string>
     <string name="notify_alerts">Alertes</string>
     <string name="notify_alerts_sub">Nouvelles alertes du véhicule et connexion expirée</string>
     <string name="auto_wake">Réveiller la voiture pour la limite de charge</string>

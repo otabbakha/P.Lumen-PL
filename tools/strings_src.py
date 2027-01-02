@@ -277,7 +277,7 @@ S = {
 "merge_trips_off": ("Every trip is shown on its own, also after charging.", "Jede Fahrt wird einzeln angezeigt, auch nach dem Laden."),
 "trip_fast_charging": ("Fast charging", "Schnellladen"),
 "notify_charging": ("Charging", "Laden"),
-"notify_charging_sub": ('Charge limit reached, charging stopped', 'Ladelimit erreicht, Laden gestoppt'),
+"notify_charging_sub": ('Charge limit reached, charging stopped, food on your route', 'Ladelimit erreicht, Laden gestoppt, Essen auf deiner Route'),
 "notify_alerts": ("Alerts", "Meldungen"),
 "notify_alerts_sub": ('New car alerts and expired sign-in', 'Neue Fahrzeugmeldungen und abgelaufene Anmeldung'),
 "auto_wake": ("Wake car for the charge limit", "Auto fürs Ladelimit wecken"),
