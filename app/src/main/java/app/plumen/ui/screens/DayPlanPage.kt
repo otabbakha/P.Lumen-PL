@@ -1,6 +1,5 @@
 package app.plumen.ui.screens
 
-import androidx.compose.foundation.layout.statusBarsPadding
 import app.plumen.ui.oneLine
 import app.plumen.domain.TripAltitude
 import androidx.compose.ui.unit.sp
@@ -298,7 +297,7 @@ private fun TripDetails(g: TripGroup, vm: MainViewModel, context: TripsContext, 
     val electric = vm.status.collectAsStateWithLifecycle().value?.powertrain == app.plumen.domain.Powertrain.ELECTRIC
     var levels by remember { mutableStateOf(false) }
     var how by remember { mutableStateOf(false) }
-    var cat by remember(g) { mutableStateOf(if (app.plumen.tmpPage.contains("weg")) TripCategory.TAX else g.category) }
+    var cat by remember(g) { mutableStateOf(g.category) }
     val known = g.startSoc != null && g.endSoc != null
     val editable = electric && g.kwhOpen
     // Levels are typed in for one stretch between two charges.
@@ -325,7 +324,7 @@ private fun TripDetails(g: TripGroup, vm: MainViewModel, context: TripsContext, 
         if (!none) WholeTime(g, Modifier.fillMaxWidth().padding(bottom = 12.dp), androidx.compose.ui.text.style.TextAlign.Center)
         Segmented(TripCategory.entries.map { it to categoryLabel(it) }, cat) { c -> cat = c; vm.setCategory(g.ids, c) }
         val auto by vm.autoTax.collectAsStateWithLifecycle()
-        if (app.plumen.tmpPage.contains("weg") || cat == TripCategory.TAX && g.trips.all { it.startTs in auto }) Txt(stringResource(R.string.commute_auto), size = 12, color = p.muted, modifier = Modifier.padding(start = 4.dp, top = 8.dp))
+        if (cat == TripCategory.TAX && g.trips.all { it.startTs in auto }) Txt(stringResource(R.string.commute_auto), size = 12, color = p.muted, modifier = Modifier.padding(start = 4.dp, top = 8.dp))
         Spacer(Modifier.height(12.dp))
         Divider()
         Spacer(Modifier.height(4.dp))
@@ -499,32 +498,5 @@ private fun SocSheet(g: TripGroup, entered: List<Long>, vm: MainViewModel, onDis
             val ok = both && startNow > endNow && fits
             PButton(stringResource(R.string.save), Modifier.weight(1f), selected = ok, enabled = ok) { vm.setTripSoc(g.ids, startNow.toDouble() to endNow.toDouble()); onDismiss() }
         }
-    }
-}
-
-/** Preview only: invented trips. */
-@Composable
-internal fun TmpAlt(vm: MainViewModel, page: String) {
-    val settings by vm.settings.collectAsStateWithLifecycle()
-    val day = java.time.LocalDate.now().minusDays(1)
-    val zone = java.time.ZoneId.systemDefault()
-    fun group(vararg st: Triple<String, Double?, Double>): TripGroup {
-        var t = day.atTime(9, 12).atZone(zone).toEpochSecond(); var soc = 78.0
-        return TripGroup(st.toList().zipWithNext().mapIndexed { i, (a, b) ->
-            val sec = (b.third / 38 * 3600).toLong(); val s0 = soc; soc -= b.third * 0.36
-            app.plumen.db.Trip(id = 100L + i, vehicleId = "demo", startTs = t, endTs = t + sec, distanceKm = b.third, kwh = b.third * 0.168, avgSpeed = 38.0, startSoc = s0, endSoc = soc,
-                startAlt = a.second, endAlt = b.second, temp = 6.0, source = "cloud", category = TripCategory.PRIVATE, startAddress = a.first, endAddress = b.first).also { t += sec + 540 }
-        })
-    }
-    val g = remember(page) { when {
-        page.startsWith("altnull") -> group(Triple("Wedel, Musterweg", null, 0.0), Triple("Pinneberg, Musterallee", 12.0, 11.8), Triple("Norderstedt, Am Musterwald", null, 15.6), Triple("Hamburg, Beispielufer", -2.0, 20.9))
-        page.startsWith("alt1") -> group(Triple("Wedel, Musterweg", 3.0, 0.0), Triple("Hamburg, Beispielufer", 1.0, 21.4))
-        page.startsWith("alt5") -> group(Triple("Wedel, Musterweg", 3.0, 0.0), Triple("Pinneberg, Musterallee", 12.0, 11.8), Triple("Norderstedt, Am Musterwald", 31.0, 15.6), Triple("Hamburg, Beispielufer", 1.0, 20.9))
-        page.startsWith("alt2") -> group(Triple("Wedel, Musterweg", 3.0, 0.0), Triple("Pinneberg, Musterallee", 12.0, 11.8), Triple("Hamburg, Beispielufer", 1.0, 19.6))
-        else -> group(Triple("Wedel, Musterweg", 3.0, 0.0), Triple("Pinneberg, Musterallee", 12.0, 11.8), Triple("Quickborn, Beispielstraße", 19.0, 13.1), Triple("Norderstedt, Am Musterwald", 31.0, 10.2),
-            Triple("Ahrensburg, Beispielring", 44.0, 19.3), Triple("Reinbek, Mustertwiete", 23.0, 18.7), Triple("Hamburg, Beispielufer", 1.0, 20.9))
-    } }
-    Box(Modifier.fillMaxSize().background(P.c.background).statusBarsPadding()) {
-        DayPlanPage(vm, OpenDay(day, g.first.id), listOf(g), TripsContext(emptyList(), settings, emptyList(), java.time.LocalDate.now()), emptyList(), {}) {}
     }
 }

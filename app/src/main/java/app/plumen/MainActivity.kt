@@ -44,7 +44,7 @@ class MainActivity : AppCompatActivity() {
         if (savedInstanceState == null) vm.refresh(app.plumen.core.LogText.OPENED)
         setContent {
             val s by vm.settings.collectAsStateWithLifecycle()
-            PLumenTheme(s.theme) { if (tmpPage.startsWith("klima")) app.plumen.ui.TmpClimate(tmpPage) else if (tmpPage.startsWith("alt")) app.plumen.ui.screens.TmpAlt(vm, tmpPage) else if (tmpPage == "lad") app.plumen.ui.screens.TmpCharge() else PLumenRoot(vm) }
+            PLumenTheme(s.theme) { PLumenRoot(vm) }
         }
     }
 
