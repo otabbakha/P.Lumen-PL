@@ -142,7 +142,7 @@ class Repository(
     private fun keepRaw(kind: RawKind, vid: String, answer: JsonElement, now: Long): Boolean =
         runCatching { rawStore.add(kind, vid, answer, now) }.getOrDefault(false)
 
-    private val _status = MutableStateFlow<VehicleStatus?>(null)
+    internal val _status = MutableStateFlow<VehicleStatus?>(null)
     val status: StateFlow<VehicleStatus?> = _status.asStateFlow()
     private val _vehicles = MutableStateFlow<List<StoredVehicle>>(emptyList())
     val vehicles: StateFlow<List<StoredVehicle>> = _vehicles.asStateFlow()

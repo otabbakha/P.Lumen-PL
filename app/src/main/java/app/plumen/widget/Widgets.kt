@@ -3,6 +3,9 @@ package app.plumen.widget
 import androidx.core.graphics.drawable.toBitmap
 import android.content.Context
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -44,14 +47,24 @@ import app.plumen.PLumenApp
 import app.plumen.R
 import app.plumen.domain.ChargeCalc
 import app.plumen.core.AppJson
+import app.plumen.core.AppLog
+import app.plumen.core.LogEvent
 import app.plumen.domain.Powertrain
 import app.plumen.domain.CarState
 import app.plumen.domain.VehicleStatus
 import app.plumen.quick.QuickCommand
 import app.plumen.remote.Command
 import app.plumen.ui.Fmt
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.dropWhile
+import kotlinx.coroutines.flow.mapNotNull
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withContext
 
 /** What the widgets show, read from the last known vehicle status. */
@@ -71,7 +84,8 @@ private suspend fun load(ctx: Context): WidgetData {
     val st = repo.settings.value
     val limit = if (st.chargeLimit > 0) st.chargeLimit else 100
     val pics = repo.vehicle?.pictures.orEmpty()
-    val car = pics.getOrNull(st.imageIndex.coerceIn(0, (pics.size - 1).coerceAtLeast(0)))?.let { carBitmap(ctx, it) }
+    val car = pics.getOrNull(st.imageIndex.coerceIn(0, (pics.size - 1).coerceAtLeast(0)))?.let { carBitmap(ctx, it) } ?: if (app.plumen.tmpProp("debug.plumen.pic") != "1") null else android.graphics.Bitmap.createBitmap(560, 260, android.graphics.Bitmap.Config.ARGB_8888).also { b ->
+        android.graphics.Canvas(b).drawRoundRect(20f, 60f, 540f, 220f, 80f, 80f, android.graphics.Paint().apply { color = 0xFF3D8FE0.toInt() }) }
     // average charging power of the running session (kWh added / hours)
     val kw = if (s?.charging == true) runCatching {
         repo.db.charges().running(repo.vehicleId)?.let { c -> ChargeCalc.runningKw(c, s, System.currentTimeMillis() / 1000, repo.chargeCourse(c).pauses) }
@@ -216,9 +230,17 @@ private fun ChargingContent(ctx: Context, d: WidgetData) {
 /** Small widget (2×2 and larger): level, range, bar; the car fills the middle when there is room, a flat (2×1) widget shows no picture. */
 class SmallWidget : GlanceAppWidget() {
     override val sizeMode = SizeMode.Exact
+
+    override fun onCompositionError(context: Context, glanceId: GlanceId, appWidgetId: Int, throwable: Throwable) {
+        Widgets.failed(throwable)
+        super.onCompositionError(context, glanceId, appWidgetId, throwable)
+    }
+
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val d = load(context)
+        val seen = Widgets.asked.value
+        val first = load(context)
         provideContent {
+            val d by remember { newest(Widgets.asked, seen, { load(context) }, Widgets::failed) }.collectAsState(first)
             if (d.charging && d.electric) { ChargingContent(context, d); return@provideContent }
             val size = androidx.glance.LocalSize.current
             val roomy = size.height >= 150.dp
@@ -249,9 +271,17 @@ class SmallWidget : GlanceAppWidget() {
 /** Large widget (4×2 and larger): state, level and range on top, the car in the middle, bar with limit and buttons below. */
 class LargeWidget : GlanceAppWidget() {
     override val sizeMode = SizeMode.Exact
+
+    override fun onCompositionError(context: Context, glanceId: GlanceId, appWidgetId: Int, throwable: Throwable) {
+        Widgets.failed(throwable)
+        super.onCompositionError(context, glanceId, appWidgetId, throwable)
+    }
+
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val d = load(context)
+        val seen = Widgets.asked.value
+        val first = load(context)
         provideContent {
+            val d by remember { newest(Widgets.asked, seen, { load(context) }, Widgets::failed) }.collectAsState(first)
             if (d.charging && d.electric) { ChargingContent(context, d); return@provideContent }
             val size = androidx.glance.LocalSize.current
             val roomy = size.height >= 160.dp
@@ -301,8 +331,26 @@ class SmallWidgetReceiver : GlanceAppWidgetReceiver() { override val glanceAppWi
 class LargeWidgetReceiver : GlanceAppWidgetReceiver() { override val glanceAppWidget: GlanceAppWidget = LargeWidget() }
 
 object Widgets {
+    private val _asked = MutableStateFlow(0)
+    /** Counts up each time the widgets should show what is new. */
+    internal val asked: StateFlow<Int> = _asked.asStateFlow()
+
     suspend fun updateAll(ctx: Context) {
-        SmallWidget().updateAll(ctx)
-        LargeWidget().updateAll(ctx)
+        _asked.update { it + 1 }
+        try {
+            SmallWidget().updateAll(ctx)
+            LargeWidget().updateAll(ctx)
+        } catch (e: CancellationException) { throw e } catch (e: Exception) { failed(e) }
     }
+
+    internal fun failed(e: Throwable) = AppLog.add(LogEvent.ACTION_FAILED, "Widget · " + AppLog.place(e))
 }
+
+/**
+ * What [load] gives each time [asked] moves on from [seen]. For some time after an update Glance only draws again what it has,
+ * without asking the widget for its data, so an open widget has to look for itself. A failed one leaves what is shown.
+ */
+internal fun <T : Any> newest(asked: StateFlow<Int>, seen: Int, load: suspend () -> T, failed: (Throwable) -> Unit): Flow<T> =
+    asked.dropWhile { it == seen }.mapNotNull {
+        try { load() } catch (e: CancellationException) { throw e } catch (e: Exception) { failed(e); null }
+    }
