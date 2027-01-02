@@ -231,19 +231,22 @@ fun MapScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.flow
     var quickDest by remember { mutableStateOf<Found?>(null) }
     var quickFailed by remember { mutableStateOf<Int?>(null) }
     val scope = rememberCoroutineScope()
-    val trips by vm.comparableTrips.collectAsStateWithLifecycle()
-    val own = remember(trips, s?.outsideTemp, vm.repo.capacityKwh) { Stats.ownUse(trips, vm.repo.capacityKwh, s?.outsideTemp, System.currentTimeMillis() / 1000 + 1) }
+    val evaluation by vm.evaluation.collectAsStateWithLifecycle()
+    val own = remember(evaluation, s?.outsideTemp) { evaluation.use(s?.outsideTemp, System.currentTimeMillis() / 1000) }
     var stopOpen by remember { mutableStateOf<Int?>(null) }
     var changing by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
     // Where one could eat while charging; looked for once the stops are known, and only shown with the plan it belongs to.
     var meal by remember { mutableStateOf<Pair<app.plumen.route.TripPlan, Meal>?>(null) }
-    val doneNow = planned?.let { doneOf(it).done }.orEmpty()
-    LaunchedEffect(planned?.plan, planned?.stations, planned?.mealsSeen, doneNow) {
+    // The plan it was looked for with, also when nothing was found.
+    var mealFor by remember { mutableStateOf<app.plumen.route.TripPlan?>(null) }
+    val (doneNow, late) = planned?.ahead(doneOf(planned!!), s?.soc, System.currentTimeMillis() / 1000) ?: (emptySet<Int>() to 0L)
+    LaunchedEffect(planned?.plan, planned?.stations, planned?.mealsSeen, doneNow, late / 600) {
         val route = planned?.takeIf { it.stations == Stations.LOADED } ?: return@LaunchedEffect
         val zone = java.time.ZoneId.systemDefault()
-        val (known, found) = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { route.known(Routing::detours, { findMeal(doneNow, zone) }) { m -> listOfNotNull(m?.choice) } }
+        val (known, found) = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { route.known(Routing::detours, { findMeal(doneNow, zone, late) }) { m -> listOfNotNull(m?.choice) } }
         planned = planned?.let { if (it.plan === route.plan) it.copy(candidates = known.candidates) else it }
         meal = found?.let { route.plan to it }
+        mealFor = route.plan
     }
     BackHandler(enabled = active && planned != null) { planned = null }
     // The route is shown at once; the stations along it follow. Closing the route or planning another one ends this.
@@ -264,6 +267,16 @@ fun MapScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.flow
             val real = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { next.checked(Routing::detours) }
             planned = planned.replacedBy(real.copy(next = planned?.next ?: real.next))
         }
+    }
+
+    // "Change stop" in the notification does what the button on the card does.
+    val openReq by vm.openRequest.collectAsStateWithLifecycle()
+    LaunchedEffect(openReq, savedRead, planned?.plan, mealFor) {
+        if (openReq != app.plumen.sync.Live.EAT_TAB || !savedRead) return@LaunchedEffect
+        val route = planned
+        if (route != null && route.stations == Stations.LOADED && mealFor !== route.plan) return@LaunchedEffect
+        vm.consumeOpen()
+        meal?.takeIf { it.first === route?.plan }?.second?.let { m -> change(route!!, m.stop, m.choice.at, Undo(m.stop, m.key, route)) }
     }
 
     // Hills and weather are only for cars that run on electricity alone; asked once, before the first route.
@@ -341,6 +354,8 @@ fun MapScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.flow
     // A tap on a charger picks it, on the map and in the list; a second tap hands it to the navigation app.
     var picked by remember { mutableStateOf<Charger?>(null) }
     LaunchedEffect(nearby, planned != null) { if (planned != null || nearby.orEmpty().none { it == picked }) picked = null }
+    // A shop, museum and so on that was tapped on the map.
+    var tapped by remember { mutableStateOf<app.plumen.ui.MapPlace?>(null) }
     var toCar by remember { mutableStateOf(0) }
     // Back from the tilted view the whole route is shown again.
     var overview by remember { mutableStateOf(0) }
@@ -366,6 +381,8 @@ fun MapScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.flow
     var frame by remember { mutableStateOf<LayoutCoordinates?>(null) }
     var topBar by remember { mutableIntStateOf(0) }
     var covered by remember(planned == null) { mutableIntStateOf(0) }
+    // The height of the credit, which stands above the panel.
+    var credit by remember { mutableIntStateOf(0) }
 
     Box(Modifier.fillMaxSize().background(p.background).onGloballyPositioned { frame = it }) {
         CarMap(
@@ -382,11 +399,12 @@ fun MapScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.flow
             toPicked = toPicked,
             overview = overview,
             topBar = topBar,
-            covered = covered,
+            covered = covered, credit = credit,
             mark = { bearing, tilt, moving -> carMark(vm, s?.heading, bearing, tilt, moving) },
             deep = settings.map3d, houses = settings.ownHouses,
             toward = planned?.plan?.road?.startsToward() ?: s?.heading,
             onStop = { i -> stopOpen = i },
+            tapped = tapped, onPlace = { tapped = it; picked = null; open = null },
             dropped = dropped?.let { MapPoint(it.lat, it.lon) },
             onLongPress = { g ->
                 dropped = DroppedPin(g.lat, g.lon, null, shared = false); shareFailed = false
@@ -465,7 +483,7 @@ fun MapScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.flow
                 }
                 Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.Bottom) {
                     // Required for the map data.
-                    Box(Modifier.weight(1f).padding(end = 12.dp)) { app.plumen.ui.MapCredit(faint = if (map.deep) 0.85f else 0.55f) }
+                    Box(Modifier.weight(1f).padding(end = 12.dp)) { app.plumen.ui.MapCredit(Modifier.onSizeChanged { credit = it.height }, faint = if (map.deep) 0.85f else 0.55f) }
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         // An open list needs its room.
                         if (open == null || pl != null) DepthButton(map.deep) {
@@ -534,6 +552,12 @@ fun MapScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.flow
         }
     }
 
+    tapped?.let { t ->
+        app.plumen.ui.MapPlaceSheet(
+            t, busy = quickBusy == DROP_ID, onDismiss = { tapped = null }, onRoute = { f -> tapped = null; quickPlan(DROP_ID, f) },
+            onSave = { f -> tapped = null; saving = app.plumen.domain.MyPlace(java.util.UUID.randomUUID().toString(), app.plumen.domain.PlaceKind.CUSTOM, address = f.name, detail = f.detail, lat = f.lat, lon = f.lon) },
+        )
+    }
     dropped?.let { d ->
         DropSheet(
             d, car = if (lat != null && lon != null) lat to lon else null, busy = quickBusy == DROP_ID,
@@ -937,7 +961,7 @@ private fun PlanSheet(
     val scope = rememberCoroutineScope()
     val status by vm.status.collectAsStateWithLifecycle()
     val settings by vm.settings.collectAsStateWithLifecycle()
-    val trips by vm.comparableTrips.collectAsStateWithLifecycle()
+    val evaluation by vm.evaluation.collectAsStateWithLifecycle()
     val s = status
     var query by rememberSaveable { mutableStateOf(initial?.name ?: initialQuery ?: "") }
     var dest by remember { mutableStateOf(initial) }
@@ -946,7 +970,7 @@ private fun PlanSheet(
     var busy by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(initialFailed) }
     val now = System.currentTimeMillis() / 1000
-    val own = remember(trips, s?.outsideTemp) { Stats.ownUse(trips, vm.repo.capacityKwh, s?.outsideTemp, now + 1) }
+    val own = remember(evaluation, s?.outsideTemp) { evaluation.use(s?.outsideTemp, now) }
     var networks by rememberSaveable { mutableStateOf(false) }
     val consumption = own?.per100 ?: DEFAULT_CONSUMPTION
 
@@ -1076,9 +1100,9 @@ private const val DEFAULT_CONSUMPTION = 18.0
 private fun MainViewModel.useAt(on: Boolean, own: Stats.OwnUse?): ((Double) -> Double?)? {
     if (!on) return null
     if (own == null) return { null }
-    val trips = comparableTrips.value; val cap = repo.capacityKwh; val now = System.currentTimeMillis() / 1000 + 1
+    val all = evaluation.value; val now = System.currentTimeMillis() / 1000
     val known = HashMap<Int, Double?>()
-    return { t -> known.getOrPut(t.roundToInt()) { Stats.ownUse(trips, cap, t, now)?.per100 } }
+    return { t -> known.getOrPut(t.roundToInt()) { all.use(t, now)?.per100 } }
 }
 
 @Composable
@@ -1263,8 +1287,8 @@ private fun Compass(map: app.plumen.ui.MapState, modifier: Modifier, onClick: ()
 @Composable
 private fun CarMap(
     map: app.plumen.ui.MapState, again: kotlinx.coroutines.flow.Flow<*>, car: MapPoint?, chargers: List<Charger>, planned: Planned?, done: Set<Int>,
-    picked: Charger?, onCharger: (Charger) -> Unit, onTap: () -> Unit, toCar: Int, toPicked: Int, overview: Int, topBar: Int, covered: Int, mark: @Composable (bearing: Double, tilt: Double, moving: Boolean) -> Pair<String, Bitmap>, deep: Boolean, houses: Boolean, toward: Double?, onStop: (Int) -> Unit,
-    dropped: MapPoint?, onLongPress: (MapPoint) -> Unit, modifier: Modifier,
+    picked: Charger?, onCharger: (Charger) -> Unit, onTap: () -> Unit, toCar: Int, toPicked: Int, overview: Int, topBar: Int, covered: Int, credit: Int, mark: @Composable (bearing: Double, tilt: Double, moving: Boolean) -> Pair<String, Bitmap>, deep: Boolean, houses: Boolean, toward: Double?, onStop: (Int) -> Unit,
+    tapped: app.plumen.ui.MapPlace?, onPlace: (app.plumen.ui.MapPlace) -> Unit, dropped: MapPoint?, onLongPress: (MapPoint) -> Unit, modifier: Modifier,
 ) {
     val p = P.c
     val ctx = LocalContext.current
@@ -1283,7 +1307,7 @@ private fun CarMap(
     LaunchedEffect(toPicked) { if (toPicked > 0) picked?.let { map.bring(MapPoint(it.lat, it.lon), 0.28f, animate = !still) } }
     // Once for each planning run and each way back from the tilted view. The panel grows when the stops arrive: then again, unless somebody has moved the map since.
     var fitFor by remember { mutableStateOf<Pair<Any, Int>?>(null) }
-    LaunchedEffect(planned?.run, map.ready, overview, topBar, covered) {
+    LaunchedEffect(planned?.run, map.ready, overview, topBar, covered, credit) {
         val route = planned?.takeIf { map.ready && covered > 0 } ?: return@LaunchedEffect
         val now = route.run to overview
         if (fitFor == now) {
@@ -1292,8 +1316,10 @@ private fun CarMap(
             if (!map.fitted) return@LaunchedEffect
         }
         fitFor = now
-        map.fit(route.plan.road.points.map { MapPoint(it.lat, it.lon) }, MapFree.of(map.size, map.density, topBar, covered), animate = !still)
+        map.fit(route.plan.road.points.map { MapPoint(it.lat, it.lon) }, MapFree.of(map.size, map.density, topBar, covered, credit), animate = !still)
     }
+    // Above its sheet.
+    LaunchedEffect(tapped) { tapped?.let { map.bring(MapPoint(it.lat, it.lon), 0.28f, animate = !still) } }
     // A long press anywhere drops a pin; the map moves so that it is in view.
     LaunchedEffect(dropped, map.ready) { if (map.ready) dropped?.let { map.show(it, animate = !still) } }
     val ring = p.active.toArgb(); val gold = p.gold.toArgb(); val dim = p.dim.toArgb()
@@ -1339,8 +1365,10 @@ private fun CarMap(
     // The car looks the way it stands while the map turns below it. A new picture for each step, so apart from the others.
     val step by remember(map) { androidx.compose.runtime.derivedStateOf { Math.round(map.bearing) to Math.round(map.tilt) } }
     val sign = mark(step.first.toDouble(), step.second.toDouble(), map.moving)
-    val pins = remember(others, car, sign, drop) { others + listOfNotNull(car?.let { MapPin(it, sign.first, sign.second) }, drop) }
-    VectorMap(map, lines, pins, modifier, deep = true, houses = houses, onLongPress = onLongPress, onTap = onTap)
+    val large = remember(tapped, p.dark) { tapped?.let { t -> t.sort?.icon?.let { MapPin(MapPoint(t.lat, t.lon), "large.${it.key}.$ground", app.plumen.ui.placePicture(ctx, it, p.dark, 16f)) } } }
+    val pins = remember(others, car, sign, drop, large) { others + listOfNotNull(car?.let { MapPin(it, sign.first, sign.second) }, large, drop) }
+    val pictures = remember(p.dark) { app.plumen.ui.placePictures(ctx, p.dark) }
+    VectorMap(map, lines, pins, modifier, deep = true, houses = houses, places = pictures, onPlace = onPlace, onLongPress = onLongPress, onTap = onTap)
 }
 
 internal const val BOLT = "M13 2L4 14h7l-1 8 9-12h-7z"

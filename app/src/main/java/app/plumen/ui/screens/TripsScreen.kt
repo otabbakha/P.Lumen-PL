@@ -92,7 +92,7 @@ internal class TripsContext(val charges: List<app.plumen.db.Charge>, val setting
     /** The car may have driven on from the destination of [g]. */
     fun unsure(g: TripGroup) = g.trips.last().id == unsureEnd
     fun stats(groups: List<TripGroup>) =
-        Stats.summary(groups.flatMap { it.trips }, groups.size, charges, app.plumen.domain.Pricing.typical(settings), settings.fuelPrice)
+        app.plumen.domain.Evaluation.summary(groups.flatMap { it.trips }, groups.size, charges, settings)
 }
 
 @Composable
@@ -528,8 +528,10 @@ private fun DayHead(day: LocalDate, sum: String, isOpen: Boolean, onClick: () ->
 /** The newest trips of a day up to a fixed height; what goes beyond it fades out softly. */
 @Composable
 private fun FirstTrips(trips: List<TripGroup>, row: @Composable (TripGroup) -> Unit) {
-    val max = 230.dp
     var full by remember { mutableStateOf(0) }
+    var first by remember { mutableStateOf(0) }
+    // The first trip is there as a whole, also with a large font; only one with many stops is cut.
+    val max = with(androidx.compose.ui.platform.LocalDensity.current) { (first.toDp() + 48.dp).coerceIn(230.dp, 460.dp) }
     Box(
         Modifier.fillMaxWidth().heightIn(max = max).clipToBounds()
             .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
@@ -537,7 +539,7 @@ private fun FirstTrips(trips: List<TripGroup>, row: @Composable (TripGroup) -> U
                 drawContent()
                 if (full > size.height + 1) drawRect(
                     androidx.compose.ui.graphics.Brush.verticalGradient(
-                        listOf(androidx.compose.ui.graphics.Color.Black, androidx.compose.ui.graphics.Color.Transparent), startY = size.height - 90.dp.toPx(), endY = size.height,
+                        listOf(androidx.compose.ui.graphics.Color.Black, androidx.compose.ui.graphics.Color.Transparent), startY = maxOf(size.height - 90.dp.toPx(), minOf(first.toFloat(), size.height - 40.dp.toPx())), endY = size.height,
                     ),
                     blendMode = androidx.compose.ui.graphics.BlendMode.DstIn,
                 )
@@ -545,7 +547,7 @@ private fun FirstTrips(trips: List<TripGroup>, row: @Composable (TripGroup) -> U
     ) {
         Column(Modifier.fillMaxWidth().wrapContentHeight(Alignment.Top, unbounded = true).onSizeChanged { full = it.height }) {
             // More than four never fit.
-            trips.take(5).forEachIndexed { i, g -> if (i > 0) Divider(); row(g) }
+            trips.take(5).forEachIndexed { i, g -> if (i > 0) Divider(); Box(if (i == 0) Modifier.onSizeChanged { first = it.height } else Modifier) { row(g) } }
         }
     }
 }

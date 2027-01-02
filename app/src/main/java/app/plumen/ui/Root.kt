@@ -160,6 +160,7 @@ fun PLumenRoot(vm: MainViewModel) {
             "map" -> { go(Tab.MAP); vm.consumeOpen() }
             "places" -> { openSettings(SettingsPage.MAP); vm.consumeOpen() }
             "backup" -> openSettings(SettingsPage.SECURITY)   // the page scrolls to the backups and consumes it
+            app.plumen.sync.Live.EAT_TAB -> go(Tab.MAP)   // the map changes the stop and consumes it
             "location" -> go(Tab.VEHICLE)   // the vehicle screen opens the location sheet and consumes it
         }
     }
@@ -241,6 +242,8 @@ fun PLumenRoot(vm: MainViewModel) {
         ToastPopup(toast, Modifier.align(Alignment.BottomEnd), onDone = { vm.consumeToast(it) }) { t ->
             if (t.good == true) openSettings(SettingsPage.UPDATES)
         }
+        // The demo has only invented places.
+        androidx.compose.runtime.SideEffect { Places.mayAskMarkets = settings.demo || settings.termsAccepted >= app.plumen.ui.screens.TERMS_VERSION }
         if (locked) LockCover()
         // Changed terms: shown once to people who accepted an older version.
         // In the demo nothing was accepted yet; the setup asks for it.

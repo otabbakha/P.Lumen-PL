@@ -3,9 +3,12 @@ package app.plumen.ui.screens
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -37,6 +40,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.plumen.R
 import app.plumen.car.ChargerLoad
 import app.plumen.car.StoredCountry
+import app.plumen.db.KvStored
+import app.plumen.domain.Readings
+import app.plumen.domain.Stats
 import app.plumen.ui.Card
 import app.plumen.ui.Divider
 import app.plumen.ui.Fmt
@@ -80,12 +86,13 @@ internal fun savedSize(vm: MainViewModel): Long? {
     val version by vm.savedVersion.collectAsStateWithLifecycle()
     val loads by vm.repo.chargerFiles.loads.collectAsStateWithLifecycle()
     val size by produceState<Long?>(null, version, loads.keys) {
-        value = withContext(Dispatchers.IO) { vm.repo.chargerFiles.stored().sumOf { it.bytes } + mapStoreSize(ctx) }
+        value = withContext(Dispatchers.IO) { vm.repo.chargerFiles.stored().sumOf { it.bytes } + mapStoreSize(ctx) + vm.repo.db.kv().stored(Readings.KEY).bytes }
     }
     return size
 }
 
-/** What the app loaded and can load again: charging stations per country, and the map as a whole. */
+/** What the app loaded and can load again, charging stations per country and the map as a whole, and the battery readings of 12 months. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun SavedDataPage(vm: MainViewModel) {
     val p = P.c
@@ -96,6 +103,7 @@ internal fun SavedDataPage(vm: MainViewModel) {
     val status by vm.status.collectAsStateWithLifecycle()
     var stored by remember { mutableStateOf<List<StoredCountry>?>(null) }
     var map by remember { mutableStateOf(0L) }
+    var readings by remember { mutableStateOf<KvStored?>(null) }
     var here by remember { mutableStateOf<String?>(null) }
     // Rows that are closing: gone from the phone, but not yet from the page.
     var leaving by remember { mutableStateOf(emptySet<String>()) }
@@ -103,6 +111,7 @@ internal fun SavedDataPage(vm: MainViewModel) {
     LaunchedEffect(version, loads.mapValues { it.value.failed }) {
         if (leaving.isNotEmpty()) delay(CLOSE_MS)
         val (s, m) = withContext(Dispatchers.IO) { vm.repo.chargerFiles.stored() to mapStoreSize(ctx) }
+        readings = vm.repo.db.kv().stored(Readings.KEY)
         stored = s; map = m
         leaving = emptySet()
     }
@@ -112,7 +121,7 @@ internal fun SavedDataPage(vm: MainViewModel) {
     }
     val rows = savedRows(stored ?: return, loads, here, ::countryName)
 
-    if (rows.isEmpty() && map == 0L) {
+    if (rows.isEmpty() && map == 0L && readings?.first == null) {
         Card(padding = 18.dp) {
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                 Icon(Ic.storage, null, tint = p.dim, modifier = Modifier.size(30.dp))
@@ -142,16 +151,27 @@ internal fun SavedDataPage(vm: MainViewModel) {
                 ListRow(Ic.globe, stringResource(R.string.data_map), sub = stringResource(R.string.data_all_countries), value = Fmt.size(map)) { open = MAP }
             }
         }
+        Spacer(Modifier.height(14.dp))
+    }
+    val kept = readings?.takeIf { it.first != null }
+    if (kept != null) {
+        Unfold(READINGS !in leaving) {
+            SectionLabel(stringResource(R.string.data_readings))
+            Card(padding = 8.dp) {
+                ListRow(Ic.battery, stringResource(R.string.data_readings), sub = stringResource(R.string.data_readings_sub), value = Fmt.size(kept.bytes)) { open = READINGS }
+            }
+        }
     }
     Txt(stringResource(R.string.data_kept), size = 12, color = p.dim, modifier = Modifier.padding(horizontal = 4.dp, vertical = 10.dp))
 
+    val readingsName = stringResource(R.string.data_readings)
     val delete = { what: String ->
         open = null
         scope.launch {
             // First the sheet closes, then the row.
             delay(200)
             leaving = leaving + what
-            if (what == MAP) vm.deleteMapStore() else vm.deleteStations(what, countryName(what))
+            if (what == MAP) vm.deleteMapStore() else if (what == READINGS) vm.deleteReadings(readingsName) else vm.deleteStations(what, countryName(what))
         }
         Unit
     }
@@ -164,6 +184,23 @@ internal fun SavedDataPage(vm: MainViewModel) {
         SheetNote(stringResource(R.string.data_map_again))
         Spacer(Modifier.height(14.dp))
         RemoveButton(stringResource(R.string.data_delete), Modifier.fillMaxWidth()) { delete(MAP) }
+    }
+    if (open == READINGS && kept != null) Sheet(readingsName, { open = null }) {
+        Txt(stringResource(R.string.data_readings_sub), size = 13, color = p.muted, modifier = Modifier.padding(start = 4.dp, bottom = 10.dp))
+        SheetCard {
+            // Long: below the label when both have no room beside each other.
+            row {
+                FlowRow(Modifier.fillMaxWidth().padding(vertical = 12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Txt(stringResource(R.string.data_saved), size = 14, color = p.muted, modifier = Modifier.padding(end = 12.dp))
+                    Txt(stringResource(R.string.data_readings_what), size = 14)
+                }
+            }
+            kept.first?.let(Readings::dayOf)?.let { from -> row { SheetLine(stringResource(R.string.data_since), Fmt.day(Stats.date(from))) } }
+            row { SheetLine(stringResource(R.string.data_size), Fmt.size(kept.bytes)) }
+        }
+        SheetNote(stringResource(R.string.data_readings_note))
+        Spacer(Modifier.height(14.dp))
+        RemoveButton(stringResource(R.string.data_delete), Modifier.fillMaxWidth()) { delete(READINGS) }
     }
     rows.firstOrNull { it.code == open }?.let { r ->
         val s = r.saved ?: return@let
@@ -183,6 +220,7 @@ internal fun SavedDataPage(vm: MainViewModel) {
 }
 
 private const val MAP = "map"
+private const val READINGS = "readings"
 private const val CLOSE_MS = 320L
 
 @Composable

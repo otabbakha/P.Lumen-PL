@@ -1,5 +1,11 @@
 package app.plumen.sync
 
+import app.plumen.ui.screens.known
+import app.plumen.ui.screens.findMeal
+import app.plumen.ui.screens.ahead
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.Dispatchers
 import android.Manifest
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
@@ -42,7 +48,55 @@ object Live {
         runCatching { charging(ctx, repo, prev, new, now) }
         runCatching { reminders(ctx, repo, prev, new, now) }
         runCatching { Widgets.updateAll(ctx) }
+        eatLater(ctx, repo, new, now)
     }
+
+    /** One look at a time, beside the reading of the car: nothing waits for the answer of the route service. */
+    private fun eatLater(ctx: Context, repo: Repository, s: VehicleStatus, now: Long) {
+        if (!repo.settings.value.notifyCharging || !s.charging || s.moving) return
+        val scope = (ctx.applicationContext as? app.plumen.PLumenApp)?.appScope ?: return
+        if (!eating.compareAndSet(false, true)) return
+        scope.launch {
+            try { runCatching { withTimeoutOrNull(EAT_MS) { eatAhead(ctx, repo, s, now) } } } finally { eating.set(false) }
+        }
+    }
+
+    /** Which try to look for food at [stop] this is, by the [entry] of the ones before: null after an answer or [EAT_TRIES] tries. */
+    internal fun eatTry(entry: String?, stop: String): Int? =
+        ((entry?.takeIf { it.substringBeforeLast(' ') == stop }?.substringAfterLast(' ')?.toIntOrNull() ?: 0) + 1).takeIf { it <= EAT_TRIES }
+
+    /**
+     * While the car charges at a stop of the route: the next one falls into a time to eat, there is nothing there, and another
+     * station has something. Looked for once at every stop and told once for every meal; never on the road.
+     */
+    private suspend fun eatAhead(ctx: Context, repo: Repository, s: VehicleStatus, now: Long) {
+        if (!allowed(ctx)) return
+        val at = repo.stopsDone()?.takeIf { it.hold?.running == true && it.hold.stop != null } ?: return
+        val plan = withContext(Dispatchers.IO) { app.plumen.ui.screens.RouteStore(ctx).load(repo.vehicleId, now) }?.planned?.takeIf { it.at == at.at } ?: return
+        val (done, late) = plan.ahead(at, s.soc, now)
+        val zone = java.time.ZoneId.systemDefault()
+        val looked = "${plan.at} ${at.hold!!.stop}"
+        repo.putKv(EAT_LOOKED, "$looked ${eatTry(repo.kv(EAT_LOOKED), looked) ?: return}")
+        val meal = withContext(Dispatchers.Default) { plan.known(app.plumen.route.Routing::detours, { findMeal(done, zone, late) }) { listOfNotNull(it?.choice) } }.second
+        repo.putKv(EAT_LOOKED, "$looked $EAT_TRIES")
+        val mark = "${plan.at} ${meal?.key ?: return}"
+        if (repo.kv(EAT_TOLD) == mark) return
+        repo.putKv(EAT_TOLD, mark)
+        val more = meal.choice.minutes ?: 0
+        val change = PendingIntent.getActivity(ctx, ID_EAT, QuickCommand.open(ctx, tab = EAT_TAB), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        Notifier.show(ctx, Notifier.CH_CHARGING, ID_EAT + 1, ctx.getString(R.string.route_eat),
+            if (more > 0) ctx.getString(R.string.route_eat_text, more) else ctx.getString(R.string.route_eat_text_same),
+            ctx.getString(R.string.route_change_stop) to change, tab = "map")
+    }
+
+    /** Changes the stop on the map, as the button on the card there. */
+    const val EAT_TAB = "eat"
+    private const val ID_EAT = 70
+    private const val EAT_MS = 30_000L
+    private const val EAT_TRIES = 3
+    private val eating = java.util.concurrent.atomic.AtomicBoolean()
+    private const val EAT_LOOKED = "raw:eat_looked"
+    private const val EAT_TOLD = "raw:eat_told"
 
     /** The same reading again after the user changed a setting that the notification or the widgets show. */
     suspend fun again(ctx: Context, repo: Repository, s: VehicleStatus, now: Long) {
