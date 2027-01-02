@@ -1468,8 +1468,8 @@ private const val N = "\u00a0"
         Txt(tt("This is already the fewest stops.", "Das sind schon die wenigsten Stopps.", "C'est déjà le minimum d'arrêts."), size = 13, color = p.muted)
     } else Row(Modifier.padding(top = 2.dp, bottom = 6.dp).fillMaxWidth().clip(shape).background(p.surface).border(1.dp, p.border, shape).clickable {}.heightIn(min = 48.dp).padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            Txt(tt("Fewer stops: 4 instead of 6", "Weniger Stopps: 4 statt 6", "Moins d'arrêts$N: 4 au lieu de 6"), size = 14, weight = FontWeight.SemiBold)
-            Txt(tt("≈${N}16${N}min longer", "≈${N}16${N}min länger", "≈${N}16${N}min de plus"), size = 13, color = p.muted)
+            Txt(tt("Fewer stops: 3 instead of 4", "Weniger Stopps: 3 statt 4", "Moins d'arrêts$N: 3 au lieu de 4"), size = 14, weight = FontWeight.SemiBold)
+            Txt(tt("≈${N}17${N}min longer", "≈${N}17${N}min länger", "≈${N}17${N}min de plus"), size = 13, color = p.muted)
         }
         Icon(Ic.chevron, null, tint = p.dim, modifier = Modifier.size(18.dp))
     }
@@ -1547,12 +1547,12 @@ internal fun tmpNote(ctx: android.content.Context, page: String) {
     val names = listOf("Ladepark Nord", "Autohof Lindenau", "Rasthof Birkenfeld", "Ladepark Waldrand", "Autohof Musterberg", "Rasthof Seeblick")
     val stops = if (near) listOf(if (page.startsWith("undo")) st("Rasthof Eichental", 117.0, 300.0, 16.0, 80.0, true) else st(names[0], 155.0, 300.0, 16.0, 80.0, true), st(names[1], 254.0, 300.0, 33.0, 80.0), st(names[2], 369.0, 250.0, 25.0, 80.0))
         else if (page.startsWith("same")) listOf(st(names[0], 142.0, 300.0, 22.0, 80.0), st(names[1], 270.0, 250.0, 19.0, 80.0), st(names[2], 398.0, 300.0, 19.0, 75.0))
-        else listOf(st(names[0], 155.0, 300.0, 16.0, 80.0), st(names[1], 254.0, 300.0, 33.0, 80.0), st(names[2], 369.0, 250.0, 25.0, 80.0), st(names[3], 499.0, 250.0, 18.0, 80.0), st(names[4], 547.0, 250.0, 57.0, 80.0), st(names[5], 671.0, 250.0, 21.0, 75.0))
-    val km = if (near || page.startsWith("same")) 509.0 else 776.0; val drive = if (km > 600) 452.0 else 300.0
+        else listOf(st(names[0], 156.8, 150.0, 15.0, 80.0), st(names[1], 278.1, 500.0, 22.0, 80.0), st(names[2], 411.9, 150.0, 16.0, 80.0), st(names[3], 489.3, 350.0, 43.0, 63.0))
+    val km = if (near || page.startsWith("same")) 509.0 else 574.0; val drive = if (km > 550) 345.0 else 300.0
     val road = app.plumen.route.Road(listOf(app.plumen.route.RoutePoint(53.55, 10.0, 0.0), app.plumen.route.RoutePoint(53.55 - km / 130, 10.0, km)), km, drive)
     val input = PlanInput(90.0, 15, 80, 46.0, 22.0, 0.59, if (near) setOf("Musterstrom") else emptySet(), homePrice = 0.30, otherPrice = 0.79)
     val plan = app.plumen.route.TripPlan(road, stops, km, drive, drive + stops.sumOf { it.chargeMin + it.at.detourMin }, 20.0, true)
-    val pl = Planned(plan, emptyList(), input, Found(if (km > 600) "München" else "Würzburg", "", 48.1, 11.5), Stations.LOADED)
+    val pl = Planned(plan, emptyList(), input, Found(if (km > 550) "Köln" else "Würzburg", "", 48.1, 11.5), Stations.LOADED)
     val done = StopsDone(pl.at)
     val arr = pl.arrivals(done, null).toMutableList(); if (near) arr[0] = Arrival(if (page.startsWith("undo")) 16.0 else 7.0, about = true, low = !page.startsWith("undo"))
     Box(Modifier.fillMaxSize().background(Color(app.plumen.ui.mapGround(P.c.dark))).padding(top = 40.dp, bottom = 30.dp, start = 12.dp, end = 12.dp), contentAlignment = Alignment.BottomCenter) {
