@@ -849,6 +849,7 @@
     <string name="route_air_uphill">subida</string>
     <string name="route_air_downhill">descida</string>
     <string name="route_air_temp">%1$s no caminho</string>
+    <string name="terms_update_places">Novo: toca numa loja, num museu ou noutro local do mapa para veres a morada e o horário. O OpenStreetMap (Nominatim) fica então a saber que local é. As tuas viagens mostram agora a loja ou o museu em cujo parque estacionaste. Para isso, a zona do mapa à volta da partida, das paragens e do destino vai para o OpenFreeMap, e a loja ou o museu para o OpenStreetMap.</string>
     <string name="terms_update_here">Novo na meteorologia, só se ativares: a localização aproximada do teu telemóvel vai para a Open-Meteo e, para o nome da localidade, para o OpenStreetMap (Nominatim), arredondada a cerca de 1 km. A P.Lumen não a guarda.</string>
     <string name="terms_update_route">Novo no planeador de percursos, apenas se o ativares: pontos ao longo do teu percurso vão para a Open-Meteo para obter altitude e meteorologia. A tua partida e o teu destino exatos ficam de fora.</string>
     <string name="route_replan_note">Ao escolher outro posto, o resto do percurso é planeado de novo.</string>

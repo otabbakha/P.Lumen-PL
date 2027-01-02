@@ -37,4 +37,9 @@ class MapPlacesTest {
         assertNull("another name", Places.parseDetails(one("Other", 50.0), p)); assertNull("far away", Places.parseDetails(one("Example Market", 50.1), p)); assertNull(Places.parseDetails("no", p))
         assertEquals(PlaceDetails(), Places.parseDetails("""{"lat":"50.0","lon":"10.0","name":"Example Market","extratags":{"website":"javascript:x"}}""", p))
     }
+
+    @Test fun tilesOnlyFromTheMapService() {
+        assertEquals("https://tiles.openfreemap.org/planet/1/{z}/{x}/{y}.pbf", Places.tileAddress("""{"tiles":["https://tiles.openfreemap.org/planet/1/{z}/{x}/{y}.pbf"]}"""))
+        assertNull(Places.tileAddress("""{"tiles":["https://example.org/{z}/{x}/{y}.pbf"]}""")); assertNull(Places.tileAddress("<html>"))
+    }
 }

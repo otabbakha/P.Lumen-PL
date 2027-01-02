@@ -3,9 +3,12 @@ package app.plumen.ui
 import android.content.Context
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.platform.LocalContext
 import app.plumen.domain.MyPlaces
+import app.plumen.domain.ParkedAt
 import app.plumen.export.PlaceAnswer
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -90,6 +93,66 @@ object Places {
         return if (code in 200..299) body to PlaceAnswer.Nothing else null to PlaceAnswer.Unreachable
     }
 
+    /** The shop or museum whose car park a trip ended on, and its address there; the empty name: none. */
+    @kotlinx.serialization.Serializable
+    data class Market(val name: String, val address: String? = null)
+
+    private val markets = ConcurrentHashMap<String, Market>()
+    private val tileLock = Mutex()
+    /** The tiles of the last places: trips often end in the same area. Only with the [tileLock]. */
+    private val tiles = LinkedHashMap<ParkedAt.Tile, ByteArray>()
+    private var tileUrl: Pair<String, Long>? = null
+    @Volatile private var tilePause = 0L
+
+    /** Nothing new is asked before the notice about it was read. */
+    var mayAskMarkets by androidx.compose.runtime.mutableStateOf(false)
+
+    /** What was found before, without asking. */
+    fun knownMarket(ctx: Context, lat: Double, lon: Double): Market? {
+        val key = key(lat, lon)
+        return markets[key] ?: ctx.getSharedPreferences("markets", Context.MODE_PRIVATE).getString(key, null)
+            ?.let { runCatching { app.plumen.core.AppJson.decodeFromString(Market.serializer(), it) }.getOrNull() }?.also { markets[key] = it }
+    }
+
+    /** Looks it up once for every place: the map service only learns which part of the map, about 1.5 km wide. Null while it can't be known. */
+    suspend fun market(ctx: Context, lat: Double, lon: Double): Market? = withContext(Dispatchers.IO) {
+        knownMarket(ctx, lat, lon)?.let { return@withContext it }
+        if (!mayAskMarkets) return@withContext null
+        val shop = tileLock.withLock {
+            knownMarket(ctx, lat, lon)?.let { return@withContext it }
+            ParkedAt.shop(lat, lon, ParkedAt.tiles(lat, lon).associateWith { tile(it) ?: return@withContext null })
+        }
+        // Without an answer about the address, the name alone; it is asked again another time.
+        val at = shop?.let { details(ctx, MapPlace(it.name, it.cls, it.sub, it.lat, it.lon, it.id)) ?: return@withContext Market(it.name) }
+        Market(shop?.name.orEmpty(), at?.address).also {
+            markets[key(lat, lon)] = it
+            ctx.getSharedPreferences("markets", Context.MODE_PRIVATE).edit().putString(key(lat, lon), app.plumen.core.AppJson.encodeToString(Market.serializer(), it)).apply()
+        }
+    }
+
+    private fun tile(t: ParkedAt.Tile): ByteArray? {
+        tiles[t]?.let { return it }
+        val now = System.currentTimeMillis()
+        if (now < tilePause) return null
+        fun load(url: String): ByteArray? = runCatching {
+            app.plumen.api.Http.client.newCall(okhttp3.Request.Builder().url(url).header("User-Agent", app.plumen.api.Http.USER_AGENT).build()).execute().use { r ->
+                // 204: nothing there, for example the sea.
+                if (!r.isSuccessful) null else r.body?.source()?.let { if (it.request(TILE_MAX + 1)) ByteArray(0) else it.readByteArray() }
+            }
+        }.getOrNull()
+        // The address of the tiles changes with every new map.
+        val url = tileUrl?.takeIf { now - it.second in 0..DAY_MS }?.first
+            ?: load("https://tiles.openfreemap.org/planet")?.let { tileAddress(String(it)) }?.also { tileUrl = it to now }
+        val found = url?.let { load(it.replace("{z}", "${ParkedAt.ZOOM}").replace("{x}", "${t.x}").replace("{y}", "${t.y}")) }
+        if (found == null) { tilePause = now + PAUSE_MS; return null }
+        if (tiles.size >= TILES_KEPT) tiles.remove(tiles.keys.first())
+        tiles[t] = found
+        return found
+    }
+
+    internal fun tileAddress(body: String): String? =
+        runCatching { org.json.JSONObject(body).getJSONArray("tiles").getString(0) }.getOrNull()?.takeIf { it.startsWith("https://tiles.openfreemap.org/") }
+
     @kotlinx.serialization.Serializable
     private data class Kept(val at: Long, val what: PlaceDetails)
 
@@ -133,6 +196,10 @@ object Places {
 
     private const val WEEK_MS = 7 * 86_400_000L
     private const val SAME_M = 300.0
+
+    private const val TILE_MAX = 3_000_000L
+    private const val TILES_KEPT = 6
+    private const val DAY_MS = 86_400_000L
 
     private const val PAUSE_MS = 10 * 60_000L
     private const val TOWN_NEAR_M = 1000.0

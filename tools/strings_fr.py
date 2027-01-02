@@ -842,6 +842,7 @@ FR = {
 'route_air_uphill': 'montée',
 'route_air_downhill': 'descente',
 'route_air_temp': '%1$s en route',
+'terms_update_places': "Nouveau\xa0: touchez un magasin, un musée ou un autre lieu sur la carte pour voir son adresse et ses horaires. OpenStreetMap (Nominatim) apprend alors de quel lieu il s'agit. Vos trajets indiquent maintenant le magasin ou le musée sur le parking duquel vous étiez. Pour cela, la zone de la carte autour du départ, des arrêts et de la destination est envoyée à OpenFreeMap, et le magasin ou le musée à OpenStreetMap.",
 'terms_update_here': "Nouveau pour la météo, seulement si vous l'activez\xa0: la position approximative de votre téléphone est envoyée à Open-Meteo et, pour le nom de la ville, à OpenStreetMap (Nominatim), arrondie à environ 1 km. P.Lumen ne l'enregistre pas.",
 'terms_update_route': "Nouveau dans le planificateur, seulement si vous l'activez\xa0: des points de votre itinéraire sont envoyés à Open-Meteo pour le relief et la météo. Votre départ et votre destination exacts n'en font pas partie.",
 'route_replan_note': "Si vous choisissez une autre borne, la suite de l'itinéraire est recalculée.",
