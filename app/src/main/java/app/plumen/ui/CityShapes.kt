@@ -255,7 +255,7 @@ internal class CityShapes(private val lat0: Double, private val lon0: Double) {
     fun windows(houses: List<House>, near: Spot, eye: Spot, within: Double = WINDOWS, most: Int = MOST): FeatureCollection {
         // A house on the edge of a tile comes in parts: they get their windows together.
         val whole = ArrayList<MutableList<House>>()
-        houses.filter { it.height - it.base >= ONE_FLOOR }.sortedBy { it.away(near) }.forEach { h ->
+        houses.filter { it.height - it.base >= TWO_FLOORS }.sortedBy { it.away(near) }.forEach { h ->
             val rest = if (h.cut) whole.firstOrNull { it[0].cut && it[0].height == h.height && it[0].base == h.base && it.any { part -> part.touches(h) } } else null
             if (rest != null) rest += h else if (h.away(near) < within) whole += mutableListOf(h)
         }
@@ -419,7 +419,7 @@ internal class CityShapes(private val lat0: Double, private val lon0: Double) {
         private const val SMALL = 8.0
         private const val ROUND = 1.1
         private const val ARC = 4
-        private const val ONE_FLOOR = 3.5
+        private const val TWO_FLOORS = 6.0
         private const val FLOOR = 3.0
         /** Between the windows and the ground, and below the roof. */
         private const val EDGE = 0.7
