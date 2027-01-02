@@ -86,20 +86,26 @@ def near(p):
         for Y in {int(fy-w),int(fy+w)}: a,b=tile(X,Y); pois+=a; lines+=b
     return pois,lines
 GOOD={'supermarket','department_store','museum','zoo','mall','doityourself','garden_centre','furniture'}
+NAMED=set()
 def pick(p,aisle=15,far=80,ratio=1.5):
     pois,lines=near(p)
     a=min((dist(p,l) for t,l,_ in lines if t.get('service')=='parking_aisle'),default=1e9)
     r=min((dist(p,l) for t,l,_ in lines if t.get('class') in('motorway','trunk','primary','secondary','tertiary','minor','busway') ),default=1e9)
     c=sorted({t['name']:math.hypot(p[0]-l[0][0],p[1]-l[0][1]) for t,l,_ in sorted(pois,key=lambda q:-math.hypot(p[0]-q[1][0][0],p[1]-q[1][0][1])) if t.get('subclass') in GOOD and t.get('name')}.items(),key=lambda q:q[1])
+    NAMED.update(t['name'] for t,l,_ in pois if t.get('subclass') in('supermarket','museum','zoo','castle') and t.get('name'))
     why=None
     if a>aisle: why=f'aisle {a:.0f}'
     elif a>=r: why=f'road {r:.0f} nearer than aisle {a:.0f}'
     elif not c or c[0][1]>far: why='no shop' if not c else f'shop {c[0][1]:.0f}'
+    elif c[0][0] not in NAMED: why='other kind'
+    elif r<12: why=f'road {r:.0f}'
     elif len(c)>1 and c[1][1]<ratio*c[0][1]: why=f'two: {c[0]} {c[1]}'
     return (None if why else c[0][0]),why,a,r,c[:2]
 def truth(p):
     d=sorted((dist(p,g),n) for n,g in shops); return d[:3]
 def cen(g): return (sum(x for x,_ in g[:-1])/max(1,len(g)-1),sum(y for _,y in g[:-1])/max(1,len(g)-1))
+hits=[]
+def res0(g,kind,ok,q): return g is not None and g in ok and kind=='lot' and len(hits)<3
 def run(kind,pts,show=True):
     for A,F,Q in((15,80,1.5),):
         c=collections.Counter()
@@ -107,7 +113,9 @@ def run(kind,pts,show=True):
             for dx,dy in((0,0),(10,0),(-10,0),(0,10),(0,-10)):
                 q=(p[0]+dx,p[1]+dy); g,why,a,r,cs=pick(q,A,F,Q); t=truth(q)
                 ok={n for d,n in t if d<=t[0][0]+12}
-                m=(0,0)==(dx,dy); res='none' if g is None else 'right' if kind=='lot' and g in ok else 'wrong'
+                m=(0,0)==(dx,dy); 
+                if res0(g,kind,ok,q): hits.append((g,q[1]/MY,q[0]/MX))
+                res='none' if g is None else 'right' if kind=='lot' and g in ok else 'wrong'
                 c[res+('' if m else '~')]+=1
                 if A==15 and Q==1.5 and m or res=='wrong': print(f'  {kind} {A}/{F}/{Q} {res} got={g} why={why} aisle={a:.0f} road={r:.0f} cand={[(n,round(d)) for n,d in cs]} true={[(round(d),n) for d,n in t[:2]]}')
         print('==',kind,A,F,Q,dict(c))
@@ -120,3 +128,5 @@ for g in roads:
 print('kerb',len(kerb)); run('kerb',kerb[:40])
 print('tiles',len(sizes),'max',max(sizes),'mean',sum(sizes)//len(sizes))
 print('services',collections.Counter(t.get('service') for v in cache.values() for t,_,_ in v[1]).most_common(8))
+
+print('HITS',hits)
