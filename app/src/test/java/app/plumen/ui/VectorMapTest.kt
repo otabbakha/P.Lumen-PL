@@ -168,6 +168,8 @@ class VectorMapTest {
     @Test fun streetNamesLieBelowTheHousesWhenTilted() {
         val ids = Json.parseToJsonElement(cityStyle(style, city)).jsonObject.getValue("layers").jsonArray.map { it.jsonObject.getValue("id").jsonPrimitive.content }
         assertTrue(ids.indexOf("city_middle") < ids.indexOf("name_road_low"))
+        // In 3D the unseen names above hold the room, and the ones on the ground are drawn in any case.
+        assertTrue(style.substringAfter("\"name_road_low\"").substringBefore("\n").let { "\"text-allow-overlap\": true" in it && "\"text-ignore-placement\": true" in it })
         assertTrue(ids.indexOf("name_road_low") < ids.indexOf("building_3d")); assertTrue(ids.indexOf("name_road_low") < ids.indexOf("city_wall"))
     }
 

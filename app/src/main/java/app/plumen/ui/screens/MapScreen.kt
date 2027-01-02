@@ -1358,6 +1358,12 @@ private fun CarMap(
     val large = remember(tapped, p.dark) { tapped?.let { t -> t.sort?.icon?.let { MapPin(MapPoint(t.lat, t.lon), "large.${it.key}.$ground", app.plumen.ui.placePicture(ctx, it, p.dark, 16f)) } } }
     val pins = remember(others, car, sign, drop, large) { others + listOfNotNull(car?.let { MapPin(it, sign.first, sign.second) }, large, drop) }
     val pictures = remember(p.dark) { app.plumen.ui.placePictures(ctx, p.dark) }
+    LaunchedEffect(map.rests, map.loads) { delay(1500); val m = map.map ?: return@LaunchedEffect
+        if (app.plumen.tmpPage.startsWith("m")) app.plumen.ui.PlaceIcon.entries.let { _ ->
+            (0..10).flatMap { x -> (0..22).mapNotNull { y -> m.run { with(app.plumen.ui.TmpAt) { at(android.graphics.PointF(50f + x * 98f, 300f + y * 75f)) } } } }.distinct().forEach { t -> map.pixel(MapPoint(t.lat, t.lon))?.let { android.util.Log.i("ORT", "${t.sort}|${it.x.toInt()}|${it.y.toInt()}|${t.id}|${t.shown}") } }
+            android.util.Log.i("ORT", "ENDE")
+        }
+    }
     val probeCtx = androidx.compose.ui.platform.LocalContext.current
     LaunchedEffect(Unit) { while (true) { delay(3000); val m = map.map ?: continue; val st = m.style ?: continue; val v = app.plumen.tmpPage
         fun vis(l: String, on: Boolean) = st.getLayer(l)?.setProperties(org.maplibre.android.style.layers.PropertyFactory.visibility(if (on) "visible" else "none"))

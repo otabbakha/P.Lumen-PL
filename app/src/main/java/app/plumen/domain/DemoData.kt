@@ -18,10 +18,10 @@ import kotlin.random.Random
 object DemoData {
     const val VEHICLE_ID = "demo"
     private const val CAPACITY = 46.3
-    private const val HOME_LAT = 53.6485
-    private const val HOME_LON = 10.1640
-    private const val WORK_LAT = 49.4093
-    private const val WORK_LON = 8.6936
+    private val HOME_LAT get() = if (app.plumen.tmpPage.startsWith("c")) 53.5522 else if (app.plumen.tmpPage.startsWith("m")) 53.5507 else 53.6485
+    private val HOME_LON get() = if (app.plumen.tmpPage.startsWith("c")) 9.9975 else if (app.plumen.tmpPage.startsWith("m")) 9.9918 else 10.1640
+    private const val WORK_LAT = 53.607575
+    private const val WORK_LON = 10.056454
 
     val vehicle = StoredVehicle(VEHICLE_ID, "VR3DEMO0000000000", "e-2008", emptyList())
 

@@ -239,6 +239,9 @@ internal fun mapBitmap(ctx: Context, width: Float, height: Float, draw: (Canvas)
     return b
 }
 
+/** A layer that is not to be seen at all gives up its room as well. */
+private const val UNSEEN = 0.01f
+
 /** What the app's own view of a town takes the place of. */
 private val PLAIN = listOf("building", "building_3d") +
     listOf("service", "minor", "tertiary", "secondary", "primary", "trunk", "motorway").flatMap { listOf("case_$it", "road_$it") }
@@ -256,7 +259,8 @@ private fun Style.set(source: String, to: FeatureCollection) = getSourceAs<GeoJs
 /** The plain map with (or without) plain houses. What was drawn before gives its memory back. */
 private fun Style.plain(raised: Boolean) {
     // Seen from the side the street names lie on the ground, and the houses stand in front of them.
-    show(listOf("name_road"), !raised); show(listOf("name_road_low"), raised)
+    // The upper names stay, unseen: they hold their room, so that no place on the map takes it from a street.
+    show(listOf("name_road_low"), raised); getLayer("name_road")?.setProperties(PropertyFactory.textOpacity(if (raised) UNSEEN else 1f))
     // Without the own houses in the style there is only this one layer to switch.
     if (getLayer("city_wall") == null) { show(listOf("building_3d"), raised); return }
     val own = shows("city_wall")
