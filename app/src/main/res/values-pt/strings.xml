@@ -273,7 +273,7 @@
     <string name="merge_trips_off">Cada viagem é mostrada em separado, mesmo depois de carregar.</string>
     <string name="trip_fast_charging">Carregamento rápido</string>
     <string name="notify_charging">Carregamento</string>
-    <string name="notify_charging_sub">Limite de carga atingido, carregamento interrompido</string>
+    <string name="notify_charging_sub">Limite de carga atingido, carregamento interrompido, comida no teu percurso</string>
     <string name="notify_alerts">Alertas</string>
     <string name="notify_alerts_sub">Novos alertas do carro e sessão expirada</string>
     <string name="auto_wake">Acordar o carro para o limite de carga</string>

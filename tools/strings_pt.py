@@ -272,7 +272,7 @@ PT = {
 'merge_trips_off': 'Cada viagem é mostrada em separado, mesmo depois de carregar.',
 'trip_fast_charging': 'Carregamento rápido',
 'notify_charging': 'Carregamento',
-'notify_charging_sub': 'Limite de carga atingido, carregamento interrompido',
+'notify_charging_sub': 'Limite de carga atingido, carregamento interrompido, comida no teu percurso',
 'notify_alerts': 'Alertas',
 'notify_alerts_sub': 'Novos alertas do carro e sessão expirada',
 'auto_wake': 'Acordar o carro para o limite de carga',

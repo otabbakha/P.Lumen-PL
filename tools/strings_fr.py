@@ -271,7 +271,7 @@ FR = {
 'merge_trips_off': "Chaque trajet est affiché séparément, même après une recharge.",
 'trip_fast_charging': "Recharge rapide",
 'notify_charging': 'Recharge',
-'notify_charging_sub': 'Limite de charge atteinte, recharge arrêtée',
+'notify_charging_sub': 'Limite de charge atteinte, recharge arrêtée, repas sur votre itinéraire',
 'notify_alerts': 'Alertes',
 'notify_alerts_sub': 'Nouvelles alertes du véhicule et connexion expirée',
 'auto_wake': 'Réveiller la voiture pour la limite de charge',

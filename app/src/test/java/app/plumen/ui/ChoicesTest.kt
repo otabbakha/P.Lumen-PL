@@ -2,11 +2,13 @@ package app.plumen.ui
 
 import app.plumen.car.Charger
 import app.plumen.car.Nearby
+import app.plumen.domain.StopsDone
 import app.plumen.route.Candidate
 import app.plumen.route.PlanInput
 import app.plumen.route.Road
 import app.plumen.route.RoutePoint
 import app.plumen.ui.screens.Planned
+import app.plumen.ui.screens.ahead
 import app.plumen.ui.screens.arrivesAt
 import app.plumen.ui.screens.choicesFor
 import app.plumen.ui.screens.findMeal
@@ -97,6 +99,29 @@ class ChoicesTest {
         // Never away from the preferred networks.
         assertNull(offer(at("Own", 150.0, op = "Ionity"), at("Eat", 146.0, food, min = 5.0), with = liking))
         assertEquals("Own 2", offer(at("Own", 150.0, op = "Ionity"), at("Own 2", 146.0, food, op = "Ionity", min = 5.0), with = liking)!!.choice.at.charger.name)
+    }
+
+    /** At the first stop the car charges while the second falls into lunch, by the clock and not by the plan. */
+    @Test fun whileChargingTheRealTimeCounts() = runBlocking {
+        val stations = listOf(at("First", 150.0), at("Now", 300.0), at("Eat", 298.0, food, min = 3.0))
+        val p = plan(440.0, 6, stations).let { q -> q.withStop(1, stations[1]) }
+        assertEquals(listOf("First", "Now"), names(p))
+        val first = p.plan.stops[0]; val end = p.arrivesAt(0) + first.chargeMin * 60
+        fun hold(running: Boolean = true) = StopsDone(p.at, hold = StopsDone.Hold(20.0, 0, running))
+        // As planned it goes on when it is full enough; half full at that time it is late.
+        assertEquals(setOf(0) to 0L, p.ahead(hold(), first.departSoc, end))
+        val (done, late) = p.ahead(hold(), (first.arriveSoc + first.departSoc) / 2, end)
+        assertEquals(setOf(0), done); assertTrue("$late", late in 60..first.chargeMin * 60L)
+        assertEquals(-600L, p.ahead(hold(), 100.0, end - 600).second)
+        // Not charging, or not at a stop of the plan: the times of the plan.
+        assertEquals(emptySet<Int>() to 0L, p.ahead(hold(running = false), 50.0, end + 9999))
+        assertEquals(emptySet<Int>() to 0L, p.ahead(StopsDone(p.at, hold = StopsDone.Hold(20.0, null, true)), 50.0, end + 9999))
+        // Planned for the morning, no meal; three hours late it is one.
+        assertNull(p.findMeal(setOf(0), utc))
+        val (d, l) = p.ahead(hold(), first.departSoc, end + 3 * 3600)
+        val m = p.findMeal(d, utc, l)!!
+        assertEquals(1, m.stop); assertEquals("Eat", m.choice.at.charger.name)
+        assertNull("that lunch was asked about", p.copy(mealsSeen = setOf(m.key)).findMeal(d, utc, l))
     }
 
     @Test fun undoIsExactlyThePlanFromBefore() = runBlocking {
