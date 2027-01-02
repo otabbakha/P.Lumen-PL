@@ -461,9 +461,8 @@ private fun SocSheet(g: TripGroup, entered: List<Long>, vm: MainViewModel, onDis
     var endNow by remember { mutableStateOf(end) }
     val both = startNow >= 0 && endNow >= 0
     val format: (Int) -> String = { if (it < 0) "–" else "$it %" }
-    val trips by vm.trips.collectAsStateWithLifecycle()
-    val capacity = vm.repo.capacityKwh; val fixed = vm.repo.fixedSize
-    val size = remember(trips, capacity, fixed) { Stats.fullKwh(trips, System.currentTimeMillis() / 1000, capacity, fixed) }
+    val evaluation by vm.evaluation.collectAsStateWithLifecycle()
+    val size = remember(evaluation) { evaluation.fullKwh(System.currentTimeMillis() / 1000) }
     val kwh = if (both) app.plumen.domain.ManualSoc.kwh(startNow.toDouble(), endNow.toDouble(), size) else null
     val fits = kwh == null || app.plumen.domain.ManualSoc.fits(g.trips, kwh)
     Sheet(stringResource(R.string.soc_title), onDismiss) {
