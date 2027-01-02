@@ -73,6 +73,28 @@ class ChargersTest {
         assertEquals(8, Chargers.places(all).single().points)
     }
 
+    @Test fun fastAndSlowPointsInOneSpotAreOneStation() {
+        val fast = Charger("Volt · Hub", 50.0, 11.0, 1.0, 4, 300.0, ccs = true, type2 = false, operator = "Volt", near = 1)
+        val slow = fast.copy(name = "Volt", points = 2, maxKw = 22.0, ccs = false, type2 = true, near = 2)
+        val other = slow.copy(name = "Ampere", operator = "Ampere")
+        val c = Chargers.spots(listOf(slow, other, fast))
+        assertEquals(listOf("Ampere", "Volt · Hub"), c.map { it.name })
+        // As many as there are with that power, never all of them.
+        assertEquals(4, c[1].points); assertEquals(300.0, c[1].maxKw!!, 0.0); assertEquals(Slower(2, 22.0), c[1].slower)
+        assertTrue(c[1].ccs && c[1].type2); assertEquals(3, c[1].near); assertEquals(null, c[0].slower)
+        // Filtered first: what is not wanted is not in it.
+        assertEquals(listOf(fast), Chargers.spots(Chargers.filter(listOf(slow, other, fast), 50, app.plumen.data.PlugFilter.ANY)))
+        // The two strongest, equal ones together.
+        assertEquals(Slower(3, 50.0), Chargers.spots(listOf(slow, fast, slow.copy(maxKw = 50.0, points = 1), slow.copy(maxKw = 50.0))).single().slower)
+        // What nobody has entered stays unknown.
+        assertEquals(Slower(null, 22.0), Chargers.spots(listOf(fast, slow, slow.copy(points = null))).single().slower)
+        assertEquals(null, Chargers.spots(listOf(fast, slow.copy(maxKw = null))).single().slower)
+        assertEquals(2, Chargers.spots(listOf(fast.copy(maxKw = null), slow)).size)
+        // Without an operator, or a few steps away, nobody knows whether they belong together.
+        assertEquals(2, Chargers.spots(listOf(fast.copy(name = ""), slow.copy(name = ""))).size)
+        assertEquals(2, Chargers.spots(listOf(fast, slow.copy(lat = 50.0001))).size)
+    }
+
     @Test fun parsesOverpass() {
         val json = """{"elements":[{"type":"node","lat":49.0,"lon":11.0,"tags":{"amenity":"charging_station","operator":"EnBW","capacity":"4","socket:type2_combo":"4","socket:type2_combo:output":"150 kW"}}]}"""
         val c = Chargers.parse(json, 49.0, 11.1).single()

@@ -1116,9 +1116,8 @@ private suspend fun planTrip(lat: Double, lon: Double, dest: Found, input: PlanI
 
 /** The fast chargers along the route; throws when no server answered, so that is never "none found". */
 private suspend fun stationsAlong(pl: Planned, files: app.plumen.car.ChargerFiles): List<Candidate> {
-    // Corridor search: points every 3 km with a 2.5 km radius leave no gaps along the road.
     val road = pl.plan.road
-    val found = Chargers(Http.client, files).alongRoute(Routing.sample(road.points, 3.0).map { it.lat to it.lon })
+    val found = Chargers(Http.client, files).alongRoute(road.points)
     return kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
         val fine = Routing.sample(road.points, 0.5)
         // Along the road first: which side a station is on matters, the other one can be a long way.

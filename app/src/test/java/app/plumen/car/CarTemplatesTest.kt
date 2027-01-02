@@ -76,6 +76,10 @@ class CarTemplatesTest {
         val ch = Charger("", 1.0, 1.0, 0.4, 2, 22.0, false, true)
         val row = list(listOf(chargerRow(ctx, 0, ch) {})).itemList!!.items.single() as androidx.car.app.model.Row
         assertEquals("2 × 22 kW · Type 2", row.texts[1].toString())
+        // Fast and slow ones in one spot: the slow ones only where there is room.
+        val both = chargerRow(ctx, 0, ch.copy(points = 4, maxKw = 300.0, ccs = true, slower = Slower(2, 22.0))) {}.texts[1]
+        assertEquals("4 × 300 kW, 2 × 22 kW · CCS / Type 2", both.toString())
+        assertEquals(listOf("4 × 300 kW · CCS / Type 2"), both.variants.map { it.toString() })
         // Nothing known about it: only the distance.
         assertEquals(1, chargerRow(ctx, 0, ch.copy(points = null, maxKw = null, type2 = false)) {}.texts.size)
     }

@@ -249,13 +249,13 @@ private fun distance(km: Double): DistanceSpan {
     return DistanceSpan.create(Distance.create(v, unit))
 }
 
-/** A place in a list beside the map: its marker, the name, the way there with [after] behind it, and a last line. */
-internal fun placeRow(c: CarContext, name: String, lat: Double, lon: Double, pin: android.graphics.Bitmap, km: Double, before: String, after: String, detail: CharSequence?, onClick: () -> Unit): Row {
+/** A place in a list beside the map: its marker, the name, the way there with [after] behind it, and a last line, [short] where [detail] does not fit. */
+internal fun placeRow(c: CarContext, name: String, lat: Double, lon: Double, pin: android.graphics.Bitmap, km: Double, before: String, after: String, detail: CharSequence?, short: CharSequence? = null, onClick: () -> Unit): Row {
     val way = SpannableStringBuilder(before).append(" ").append(after)
     way.setSpan(distance(km), before.length, before.length + 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
     val marker = PlaceMarker.Builder().setIcon(CarIcon.Builder(IconCompat.createWithBitmap(pin)).build(), PlaceMarker.TYPE_IMAGE).build()
     return Row.Builder().setTitle(name.ifEmpty { c.getString(R.string.charger_unnamed) }).addText(way)
-        .apply { if (!detail.isNullOrEmpty()) addText(detail) }
+        .apply { if (!detail.isNullOrEmpty()) addText(androidx.car.app.model.CarText.Builder(detail).apply { if (short != null) addVariant(short) }.build()) }
         .setMetadata(Metadata.Builder().setPlace(Place.Builder(CarLocation.create(lat, lon)).setMarker(marker).build()).build())
         .setOnClickListener { onClick() }.build()
 }
@@ -390,14 +390,19 @@ private const val AHEAD = 5
 internal fun aheadFirst(list: List<Charger>, road: Road, here: RoutePoint): List<Charger> =
     list.partition { !road.isBehind(it.lat, it.lon, here) }.let { (ahead, behind) -> ahead + behind }
 
-internal fun chargerRow(c: CarContext, i: Int, ch: Charger, open: () -> Unit): Row = placeRow(
-    c, ch.name, ch.lat, ch.lon, CarPicture.pin(c, "${i + 1}", i == 0, c.isDarkMode), ch.distanceKm, "\u2248 ", "",
-    listOfNotNull(
-        ch.points?.let { p -> ch.maxKw?.let { "$p × ${Fmt.n(it)} kW" } ?: "$p ×" } ?: ch.maxKw?.let { "${Fmt.n(it)} kW" },
+internal fun chargerRow(c: CarContext, i: Int, ch: Charger, open: () -> Unit): Row {
+    fun power(points: Int?, kw: Double?) = points?.let { p -> kw?.let { "$p × ${Fmt.n(it)} kW" } ?: "$p ×" } ?: kw?.let { "${Fmt.n(it)} kW" }
+    fun detail(vararg power: String?) = listOfNotNull(
+        power.filterNotNull().joinToString(", ").ifEmpty { null },
         listOfNotNull("CCS".takeIf { ch.ccs }, c.getString(R.string.plug_type2).takeIf { ch.type2 }).joinToString(" / ").ifEmpty { null },
         c.getString(R.string.pref_network_short).takeIf { ch.preferred },
-    ).joinToString(" · "), open,
-)
+    ).joinToString(" · ")
+    val strongest = power(ch.points, ch.maxKw)
+    return placeRow(
+        c, ch.name, ch.lat, ch.lon, CarPicture.pin(c, "${i + 1}", i == 0, c.isDarkMode), ch.distanceKm, "\u2248 ", "",
+        detail(strongest, ch.slower?.let { power(it.points, it.kw) }), ch.slower?.let { detail(strongest) }, open,
+    )
+}
 
 /** Hands the place to the chosen navigation app (Settings › Navigation and map), else to the car's default. */
 private fun Screen.navigate(lat: Double, lon: Double, name: String) {
