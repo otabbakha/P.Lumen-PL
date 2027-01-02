@@ -274,7 +274,7 @@
     <string name="merge_trips_off">Every trip is shown on its own, also after charging.</string>
     <string name="trip_fast_charging">Fast charging</string>
     <string name="notify_charging">Charging</string>
-    <string name="notify_charging_sub">Charge limit reached, charging stopped</string>
+    <string name="notify_charging_sub">Charge limit reached, charging stopped, food on your route</string>
     <string name="notify_alerts">Alerts</string>
     <string name="notify_alerts_sub">New car alerts and expired sign-in</string>
     <string name="auto_wake">Wake car for the charge limit</string>
