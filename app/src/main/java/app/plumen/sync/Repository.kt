@@ -50,7 +50,6 @@ import app.plumen.domain.HealthForAge
 import app.plumen.domain.ServiceEntry
 import app.plumen.domain.ServiceLog
 import app.plumen.domain.ServiceReset
-import app.plumen.domain.Readings
 import app.plumen.domain.SocLog
 import app.plumen.domain.SocPoint
 import app.plumen.domain.TripImporter
@@ -373,20 +372,12 @@ class Repository(
         else app.plumen.domain.TripEnergy(usable, since, level.on)
     }
 
-    /** [capacityKwh] and [fixedSize], as they change. */
-    data class BatterySize(val kwh: Double?, val fixed: Boolean)
-    val batterySize: Flow<BatterySize> = kotlinx.coroutines.flow.combine(settings.state, _capacity, _usable, _status, _levelUse) { _, _, _, _, _ -> BatterySize(capacityKwh, fixedSize) }
-
-    /** The saved [trips] of the last year with everything that belongs to them, for what works without the pages of the app. */
-    suspend fun evaluation(now: Long = nowSec(), trips: List<Trip>? = null) =
-        app.plumen.domain.Evaluation(trips ?: db.trips().since(vehicleId, now - 366 * 86400L), tripEnergy.first(), capacityKwh, fixedSize)
-
     /** The range everywhere outside the vehicle page, with the same number as there: from the own consumption, without one what the car shows. */
     suspend fun rangeKm(s: VehicleStatus): Double? {
         if (s.powertrain == app.plumen.domain.Powertrain.COMBUSTION) return s.rangeTotalKm
         val now = nowSec()
         val own = try {
-            evaluation(now).rangeKm(s.soc, s.outsideTemp, now)
+            Stats.ownRange(tripEnergy.first().comparable(db.trips().since(vehicleId, now - 366 * 86400L)), s.soc, capacityKwh, s.outsideTemp, now)?.first
         } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { null }
         return own ?: s.rangeTotalKm
     }
@@ -990,19 +981,6 @@ class Repository(
     /** The card about the missing level was closed, or asked for again. */
     suspend fun showNoLevel(show: Boolean) { _noLevel.value?.let { keepNoLevel(it.copy(closed = !show)) } }
 
-    /** Adds [p] to the readings of 12 months, see [Readings]; the very first time also what [log] still has. */
-    private suspend fun keepReading(p: SocPoint, log: List<SocPoint>, now: Long) {
-        val begun = "${Readings.BEGUN}:$vehicleId"
-        val new = if (kv(begun) == null) log else listOf(p)
-        new.groupBy { Readings.key(it.ts, vehicleId) }.forEach { (key, points) ->
-            val before = kv(key)
-            val entry = points.fold(before) { e, x -> Readings.add(e, Readings.of(x)) ?: e }
-            if (entry != null && entry != before) putKv(key, entry)
-            if (before == null) db.kv().deleteBefore(Readings.KEY, Readings.oldest(now))
-        }
-        if (new === log) putKv(begun, "1")
-    }
-
     /** Keeps the battery level of each reading (only on the phone, 14 days) for [estimateTrips] and problem reports. */
     private suspend fun recordSoc(s: VehicleStatus, raw: JsonElement, now: Long) {
         // Only with the car's own time: the fetch time of an old reading would place it wrongly.
@@ -1018,7 +996,6 @@ class Repository(
         val p = socPoint(s, raw) ?: return
         val log = SocLog.add(SocLog.decode(kv(key)), p, now)
         putKv(key, SocLog.encode(log))
-        runCatching { keepReading(p, log, now) }
         // Not only the part the app calculates with: a charge of the time without the app open counts too.
         val rises = "${Capacity.KEY}:$vehicleId"
         val kept = Capacity.decode(kv(rises))
@@ -1420,7 +1397,7 @@ class Repository(
                 if (old == null) t else t.copy(startSoc = old[0].toDoubleOrNull(), endSoc = old.getOrNull(1)?.toDoubleOrNull())
             } else {
                 // On the same scale as the estimates of the app.
-                val size = nowSec().let { evaluation(it).fullKwh(it) }
+                val size = Stats.fullKwh(db.trips().since(vehicleId, nowSec() - 366 * 86400L), nowSec(), capacityKwh, fixedSize)
                 app.plumen.domain.ManualSoc.set(trips, levels.first, levels.second, size).map { t ->
                     // Calculated with the size of today, however old the trip is.
                     if (t.kwhEstimated && (t.startTs < maxOf(dated.readingsFrom, dated.chargesFrom) || size != dated.at(trips.first().startTs))) t.copy(packKwh = size) else t

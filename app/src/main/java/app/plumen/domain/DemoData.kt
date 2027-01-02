@@ -18,8 +18,8 @@ import kotlin.random.Random
 object DemoData {
     const val VEHICLE_ID = "demo"
     private const val CAPACITY = 46.3
-    private const val HOME_LAT = 49.4875
-    private const val HOME_LON = 8.4660
+    private const val HOME_LAT = 53.6485
+    private const val HOME_LON = 10.1640
     private const val WORK_LAT = 49.4093
     private const val WORK_LON = 8.6936
 

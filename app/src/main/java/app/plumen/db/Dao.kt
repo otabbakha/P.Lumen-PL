@@ -112,20 +112,7 @@ interface KvDao {
 
     @Query("DELETE FROM kv WHERE `key` = :key")
     suspend fun delete(key: String)
-
-    /** Entries of [start] whose key comes before [end]. */
-    @Query("DELETE FROM kv WHERE substr(`key`, 1, length(:start)) = :start AND `key` < :end")
-    suspend fun deleteBefore(start: String, end: String)
-
-    @Query("DELETE FROM kv WHERE substr(`key`, 1, length(:start)) = :start")
-    suspend fun deleteAll(start: String)
-
-    /** How much text lies under [start], and its first key. */
-    @Query("SELECT COALESCE(SUM(length(`key`) + length(value)), 0) AS bytes, MIN(`key`) AS first FROM kv WHERE substr(`key`, 1, length(:start)) = :start")
-    suspend fun stored(start: String): KvStored
 }
-
-data class KvStored(val bytes: Long, val first: String?)
 
 /** Whole-table access for backup and restore. */
 @Dao

@@ -234,22 +234,19 @@ fun MapScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.flow
     var quickDest by remember { mutableStateOf<Found?>(null) }
     var quickFailed by remember { mutableStateOf<Int?>(null) }
     val scope = rememberCoroutineScope()
-    val evaluation by vm.evaluation.collectAsStateWithLifecycle()
-    val own = remember(evaluation, s?.outsideTemp) { evaluation.use(s?.outsideTemp, System.currentTimeMillis() / 1000) }
+    val trips by vm.comparableTrips.collectAsStateWithLifecycle()
+    val own = remember(trips, s?.outsideTemp, vm.repo.capacityKwh) { Stats.ownUse(trips, vm.repo.capacityKwh, s?.outsideTemp, System.currentTimeMillis() / 1000 + 1) }
     var stopOpen by remember { mutableStateOf<Int?>(null) }
     var changing by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
     // Where one could eat while charging; looked for once the stops are known, and only shown with the plan it belongs to.
     var meal by remember { mutableStateOf<Pair<app.plumen.route.TripPlan, Meal>?>(null) }
-    // The plan it was looked for with, also when nothing was found.
-    var mealFor by remember { mutableStateOf<app.plumen.route.TripPlan?>(null) }
-    val (doneNow, late) = planned?.ahead(doneOf(planned!!), s?.soc, System.currentTimeMillis() / 1000) ?: (emptySet<Int>() to 0L)
-    LaunchedEffect(planned?.plan, planned?.stations, planned?.mealsSeen, doneNow, late / 600) {
+    val doneNow = planned?.let { doneOf(it).done }.orEmpty()
+    LaunchedEffect(planned?.plan, planned?.stations, planned?.mealsSeen, doneNow) {
         val route = planned?.takeIf { it.stations == Stations.LOADED } ?: return@LaunchedEffect
         val zone = java.time.ZoneId.systemDefault()
-        val (known, found) = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { route.known(Routing::detours, { findMeal(doneNow, zone, late) }) { m -> listOfNotNull(m?.choice) } }
+        val (known, found) = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { route.known(Routing::detours, { findMeal(doneNow, zone) }) { m -> listOfNotNull(m?.choice) } }
         planned = planned?.let { if (it.plan === route.plan) it.copy(candidates = known.candidates) else it }
         meal = found?.let { route.plan to it }
-        mealFor = route.plan
     }
     BackHandler(enabled = active && planned != null) { planned = null }
     // The route is shown at once; the stations along it follow. Closing the route or planning another one ends this.
@@ -270,16 +267,6 @@ fun MapScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.flow
             val real = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { next.checked(Routing::detours) }
             planned = planned.replacedBy(real.copy(next = planned?.next ?: real.next))
         }
-    }
-
-    // "Change stop" in the notification does what the button on the card does.
-    val openReq by vm.openRequest.collectAsStateWithLifecycle()
-    LaunchedEffect(openReq, savedRead, planned?.plan, mealFor) {
-        if (openReq != app.plumen.sync.Live.EAT_TAB || !savedRead) return@LaunchedEffect
-        val route = planned
-        if (route != null && route.stations == Stations.LOADED && mealFor !== route.plan) return@LaunchedEffect
-        vm.consumeOpen()
-        meal?.takeIf { it.first === route?.plan }?.second?.let { m -> change(route!!, m.stop, m.choice.at, Undo(m.stop, m.key, route)) }
     }
 
     // Hills and weather are only for cars that run on electricity alone; asked once, before the first route.
@@ -964,7 +951,7 @@ private fun PlanSheet(
     val scope = rememberCoroutineScope()
     val status by vm.status.collectAsStateWithLifecycle()
     val settings by vm.settings.collectAsStateWithLifecycle()
-    val evaluation by vm.evaluation.collectAsStateWithLifecycle()
+    val trips by vm.comparableTrips.collectAsStateWithLifecycle()
     val s = status
     var query by rememberSaveable { mutableStateOf(initial?.name ?: initialQuery ?: "") }
     var dest by remember { mutableStateOf(initial) }
@@ -973,7 +960,7 @@ private fun PlanSheet(
     var busy by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(initialFailed) }
     val now = System.currentTimeMillis() / 1000
-    val own = remember(evaluation, s?.outsideTemp) { evaluation.use(s?.outsideTemp, now) }
+    val own = remember(trips, s?.outsideTemp) { Stats.ownUse(trips, vm.repo.capacityKwh, s?.outsideTemp, now + 1) }
     var networks by rememberSaveable { mutableStateOf(false) }
     val consumption = own?.per100 ?: DEFAULT_CONSUMPTION
 
@@ -1103,9 +1090,9 @@ private const val DEFAULT_CONSUMPTION = 18.0
 private fun MainViewModel.useAt(on: Boolean, own: Stats.OwnUse?): ((Double) -> Double?)? {
     if (!on) return null
     if (own == null) return { null }
-    val all = evaluation.value; val now = System.currentTimeMillis() / 1000
+    val trips = comparableTrips.value; val cap = repo.capacityKwh; val now = System.currentTimeMillis() / 1000 + 1
     val known = HashMap<Int, Double?>()
-    return { t -> known.getOrPut(t.roundToInt()) { all.use(t, now)?.per100 } }
+    return { t -> known.getOrPut(t.roundToInt()) { Stats.ownUse(trips, cap, t, now)?.per100 } }
 }
 
 @Composable
@@ -1297,7 +1284,7 @@ private fun CarMap(
     val ctx = LocalContext.current
     // Centre on the car once it is known; fit the whole route into what the panel leaves free.
     var centred by remember { mutableStateOf(false) }
-    LaunchedEffect(car, centred, map.ready) { if (map.ready && car != null && !centred) { map.show(car, 12.0); if (deep) map.look(car, toward, LOW); centred = true } }
+    LaunchedEffect(car, centred, map.ready) { if (map.ready && car != null && !centred) { map.show(car, app.plumen.tmpPage.substringAfter('_').toDoubleOrNull() ?: 12.0); if (deep) map.look(car, toward, LOW); centred = true } }
     // Map tab tapped again: back to the car, a planned route stays.
     val carNow = androidx.compose.runtime.rememberUpdatedState(car)
     val towardNow = androidx.compose.runtime.rememberUpdatedState(toward)
@@ -1306,7 +1293,7 @@ private fun CarMap(
         again.collect { carNow.value?.let { if (map.deep) map.look(it, towardNow.value, if (planned == null) LOW else ABOVE_PANEL, animate = !still) else map.show(it, animate = !still) } }
     }
     // Its round button also comes close again.
-    LaunchedEffect(toCar) { if (toCar > 0) carNow.value?.let { if (map.deep) map.look(it, towardNow.value, if (planned == null) LOW else ABOVE_PANEL, animate = !still) else map.show(it, 14.0, animate = !still) } }
+    LaunchedEffect(toCar) { if (toCar > 0) carNow.value?.let { if (map.deep) map.look(it, towardNow.value, if (planned == null) LOW else ABOVE_PANEL, animate = !still) else map.show(it, app.plumen.tmpPage.substringAfter('_').toDoubleOrNull() ?: 14.0, animate = !still) } }
     LaunchedEffect(toPicked) { if (toPicked > 0) picked?.let { map.bring(MapPoint(it.lat, it.lon), 0.28f, animate = !still) } }
     // Once for each planning run and each way back from the tilted view. The panel grows when the stops arrive: then again, unless somebody has moved the map since.
     var fitFor by remember { mutableStateOf<Pair<Any, Int>?>(null) }
@@ -1371,6 +1358,17 @@ private fun CarMap(
     val large = remember(tapped, p.dark) { tapped?.let { t -> t.sort?.icon?.let { MapPin(MapPoint(t.lat, t.lon), "large.${it.key}.$ground", app.plumen.ui.placePicture(ctx, it, p.dark, 16f)) } } }
     val pins = remember(others, car, sign, drop, large) { others + listOfNotNull(car?.let { MapPin(it, sign.first, sign.second) }, large, drop) }
     val pictures = remember(p.dark) { app.plumen.ui.placePictures(ctx, p.dark) }
+    val probeCtx = androidx.compose.ui.platform.LocalContext.current
+    LaunchedEffect(Unit) { while (true) { delay(3000); val m = map.map ?: continue; val st = m.style ?: continue; val v = app.plumen.tmpPage
+        fun vis(l: String, on: Boolean) = st.getLayer(l)?.setProperties(org.maplibre.android.style.layers.PropertyFactory.visibility(if (on) "visible" else "none"))
+        if (v.startsWith("b")) vis("building_3d", false)
+        if (v.startsWith("o")) { vis("name_road_low", false); vis("name_road", true) }
+        if (v.startsWith("p")) st.layers.filter { it.id.startsWith("places_") }.forEach { vis(it.id, false) }
+        if (v.startsWith("z")) { vis("building_3d", false); delay(1500); vis("building_3d", true) }
+        delay(1500)
+        fun n(l: String) = m.queryRenderedFeatures(android.graphics.RectF(0f, 0f, 1080f, 2000f), l).size
+        android.util.Log.i("NAMEN", "$v low=${n("name_road_low")} ${st.getLayer("name_road_low")?.visibility?.value} road=${n("name_road")} ${st.getLayer("name_road")?.visibility?.value} b3=${n("building_3d")} order=" + st.layers.map { it.id }.let { "${it.indexOf("name_road_low")}/${it.indexOf("building_3d")}/${it.size}" } + " zoom=${m.cameraPosition.zoom} tilt=${m.cameraPosition.tilt}")
+    } }
     VectorMap(map, lines, pins, modifier, deep = true, houses = houses, places = pictures, onPlace = onPlace, onLongPress = onLongPress, onTap = onTap)
 }
 

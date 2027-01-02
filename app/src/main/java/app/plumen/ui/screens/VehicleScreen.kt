@@ -130,7 +130,6 @@ fun VehicleScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.
     val alertsUnread by vm.repo.alertsUnread.collectAsStateWithLifecycle()
     val activeAlerts = alerts.count { it.active }
     val trips by vm.comparableTrips.collectAsStateWithLifecycle()
-    val evaluation by vm.evaluation.collectAsStateWithLifecycle()
     val weather by vm.weather.collectAsStateWithLifecycle()
     val here by vm.repo.weatherHere.collectAsStateWithLifecycle()
     val hereTown by vm.repo.hereTown.name.collectAsStateWithLifecycle()
@@ -226,9 +225,10 @@ fun VehicleScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.
             // ---- range directly under the state line (no empty space above the car)
             Column(Modifier.weight(1f)) {
                 if (s != null) {
+                    val cap = vm.repo.capacityKwh
                     // The time only decides which trips are recent enough: by the day is enough.
-                    val own = if (electric) remember(evaluation, s.soc, s.outsideTemp, java.time.LocalDate.now(Stats.zone)) {
-                        evaluation.rangeKm(s.soc, s.outsideTemp, System.currentTimeMillis() / 1000)
+                    val own = if (electric) remember(trips, s.soc, cap, s.outsideTemp, java.time.LocalDate.now(Stats.zone)) {
+                        Stats.ownRange(trips, s.soc, cap, s.outsideTemp, System.currentTimeMillis() / 1000)?.first
                     } else null
                     Spacer(Modifier.height(10.dp))
                     // The own calculation is the large number, what the car shows stands below. Without one, only the car's.
