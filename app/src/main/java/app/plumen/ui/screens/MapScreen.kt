@@ -1462,14 +1462,15 @@ private fun openNav(ctx: Context, lat: Double, lon: Double, name: String, pkg: S
 private const val N = "\u00a0"
 
 @Composable internal fun TmpCompare(same: Boolean) {
+    val back = app.plumen.tmpPage.contains("back")
     val p = P.c; val shape = RoundedCornerShape(14.dp)
     if (same) Row(Modifier.padding(start = 4.dp, end = 4.dp, top = 2.dp, bottom = 6.dp)) {
         Icon(Ic.check, null, tint = p.muted, modifier = Modifier.padding(top = 3.dp).size(15.dp)); Spacer(Modifier.width(6.dp))
-        Txt(tt("This is already the fewest stops.", "Das sind schon die wenigsten Stopps.", "C'est déjà le minimum d'arrêts."), size = 13, color = p.muted)
+        Txt(tt("Fewer stops makes no difference here.", "Weniger Stopps bringt hier nichts.", "Moins d'arrêts ne change rien ici."), size = 13, color = p.muted)
     } else Row(Modifier.padding(top = 2.dp, bottom = 6.dp).fillMaxWidth().clip(shape).background(p.surface).border(1.dp, p.border, shape).clickable {}.heightIn(min = 48.dp).padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            Txt(tt("Fewer stops: 3 instead of 4", "Weniger Stopps: 3 statt 4", "Moins d'arrêts$N: 3 au lieu de 4"), size = 14, weight = FontWeight.SemiBold)
-            Txt(tt("≈${N}17${N}min longer", "≈${N}17${N}min länger", "≈${N}17${N}min de plus"), size = 13, color = p.muted)
+            Txt(if (back) tt("Fastest: 4 instead of 3 stops", "Schnellste: 4 statt 3 Stopps", "Le plus rapide$N: 4 arrêts au lieu de 3") else tt("Fewer stops: 3 instead of 4", "Weniger Stopps: 3 statt 4", "Moins d'arrêts$N: 3 au lieu de 4"), size = 14, weight = FontWeight.SemiBold)
+            Txt(if (back) tt("≈${N}17${N}min shorter", "≈${N}17${N}min kürzer", "≈${N}17${N}min de moins") else tt("≈${N}17${N}min longer", "≈${N}17${N}min länger", "≈${N}17${N}min de plus"), size = 13, color = p.muted)
         }
         Icon(Ic.chevron, null, tint = p.dim, modifier = Modifier.size(18.dp))
     }
@@ -1515,7 +1516,7 @@ internal fun tmpNote(ctx: android.content.Context, page: String) {
     app.plumen.sync.Notifier.show(ctx, app.plumen.sync.Notifier.CH_CHARGING, 992, t("Battery gets low before your next stop", "Akku wird knapp vor deinem nächsten Stopp", "Batterie faible avant votre prochain arrêt"),
         if (none) t("≈${N}7${N}% at Ladepark Nord. No nearer station on your route. Drive a little slower.", "≈${N}7${N}% bei Ladepark Nord. Keine nähere Station auf deiner Route. Fahr etwas langsamer.", "≈${N}7${N}% à Ladepark Nord. Aucune borne plus proche sur votre itinéraire. Roulez un peu moins vite.")
         else t("≈${N}7${N}% at Ladepark Nord. Rasthof Eichental is nearer: ≈${N}16${N}%, ≈${N}6${N}min longer.", "≈${N}7${N}% bei Ladepark Nord. Rasthof Eichental ist näher: ≈${N}16${N}%, ≈${N}6${N}min länger.", "≈${N}7${N}% à Ladepark Nord. Rasthof Eichental est plus proche$N: ≈${N}16${N}%, ≈${N}6${N}min de plus."),
-        if (none) null else ctx.getString(R.string.route_change_stop) to pi, tab = "map")
+        if (none) null else t("Open in Waze", "In Waze öffnen", "Ouvrir dans Waze") to pi, tab = "map")
 }
 
 /** Android Auto, drawn after the template: 800 x 400. */
@@ -1531,7 +1532,7 @@ internal fun tmpNote(ctx: android.content.Context, page: String) {
             T(tt("≈ 7 % at Ladepark Nord", "≈ 7 % bei Ladepark Nord", "≈ 7 % à Ladepark Nord"), 24, Color(0xFFF0C04A).let { if (dark) it else Color(0xFF9A6B00) })
             T(if (none) tt("No nearer station. Drive a little slower.", "Keine nähere Station. Fahr etwas langsamer.", "Aucune borne plus proche. Roulez moins vite.") else tt("Rasthof Eichental: ≈ 16 %, ≈ 6 min longer", "Rasthof Eichental: ≈ 16 %, ≈ 6 min länger", "Rasthof Eichental$N: ≈ 16 %, ≈ 6 min de plus"), 24, sub)
             Spacer(Modifier.weight(1f))
-            if (!none) Box(Modifier.fillMaxWidth().height(u * 64).clip(RoundedCornerShape(u * 32)).background(if (dark) Color(0xFFF0C04A) else Color(0xFF3D8FE0)), contentAlignment = Alignment.Center) { T(stringResource(R.string.route_change_stop), 24, Color(0xFF16181C), true) }
+            if (!none) Box(Modifier.fillMaxWidth().height(u * 64).clip(RoundedCornerShape(u * 32)).background(if (dark) Color(0xFFF0C04A) else Color(0xFF3D8FE0)), contentAlignment = Alignment.Center) { T(stringResource(R.string.route_open_in, "Waze"), 24, Color(0xFF16181C), true) }
         }
     }
 }
@@ -1547,8 +1548,9 @@ internal fun tmpNote(ctx: android.content.Context, page: String) {
     val names = listOf("Ladepark Nord", "Autohof Lindenau", "Rasthof Birkenfeld", "Ladepark Waldrand", "Autohof Musterberg", "Rasthof Seeblick")
     val stops = if (near) listOf(if (page.startsWith("undo")) st("Rasthof Eichental", 117.0, 300.0, 16.0, 80.0, true) else st(names[0], 155.0, 300.0, 16.0, 80.0, true), st(names[1], 254.0, 300.0, 33.0, 80.0), st(names[2], 369.0, 250.0, 25.0, 80.0))
         else if (page.startsWith("same")) listOf(st(names[0], 142.0, 300.0, 22.0, 80.0), st(names[1], 270.0, 250.0, 19.0, 80.0), st(names[2], 398.0, 300.0, 19.0, 75.0))
+        else if (page.contains("back")) listOf(st(names[0], 156.8, 150.0, 15.0, 80.0), st(names[1], 292.7, 300.0, 15.0, 90.0), st(names[2], 449.5, 250.0, 15.0, 82.0))
         else listOf(st(names[0], 156.8, 150.0, 15.0, 80.0), st(names[1], 278.1, 500.0, 22.0, 80.0), st(names[2], 411.9, 150.0, 16.0, 80.0), st(names[3], 489.3, 350.0, 43.0, 63.0))
-    val km = if (near || page.startsWith("same")) 509.0 else 574.0; val drive = if (km > 550) 345.0 else 300.0
+    val km = if (near || page.startsWith("same")) 509.0 else 574.0; val drive = if (km > 550) { if (page.contains("back")) 463.0 - stops.sumOf { it.chargeMin + it.at.detourMin } else 345.0 } else 300.0
     val road = app.plumen.route.Road(listOf(app.plumen.route.RoutePoint(53.55, 10.0, 0.0), app.plumen.route.RoutePoint(53.55 - km / 130, 10.0, km)), km, drive)
     val input = PlanInput(90.0, 15, 80, 46.0, 22.0, 0.59, if (near) setOf("Musterstrom") else emptySet(), homePrice = 0.30, otherPrice = 0.79)
     val plan = app.plumen.route.TripPlan(road, stops, km, drive, drive + stops.sumOf { it.chargeMin + it.at.detourMin }, 20.0, true)
