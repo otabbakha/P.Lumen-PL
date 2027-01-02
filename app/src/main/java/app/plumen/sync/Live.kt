@@ -47,7 +47,7 @@ object Live {
     suspend fun after(ctx: Context, repo: Repository, prev: VehicleStatus?, new: VehicleStatus, now: Long) {
         runCatching { charging(ctx, repo, prev, new, now) }
         runCatching { reminders(ctx, repo, prev, new, now) }
-        runCatching { Widgets.updateAll(ctx) }
+        Widgets.updateAll(ctx)
         eatLater(ctx, repo, new, now)
     }
 
@@ -101,7 +101,7 @@ object Live {
     /** The same reading again after the user changed a setting that the notification or the widgets show. */
     suspend fun again(ctx: Context, repo: Repository, s: VehicleStatus, now: Long) {
         runCatching { charging(ctx, repo, null, s, now) }
-        runCatching { Widgets.updateAll(ctx) }
+        Widgets.updateAll(ctx)
     }
 
     // ---------------- live charging ----------------
