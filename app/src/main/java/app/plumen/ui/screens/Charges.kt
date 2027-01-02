@@ -1,5 +1,6 @@
 package app.plumen.ui.screens
 
+import app.plumen.ui.largeFont
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -275,7 +276,8 @@ private fun ChargeEntry(c: Charge, atHome: Boolean?, onClick: () -> Unit) {
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Txt(Fmt.time(c.startTs), size = 14, weight = FontWeight.Medium, maxLines = 1)
-                if (!refuel) Txt(" → " + (if (c.running) "–" else Fmt.time(c.endTs)), size = 14, color = p.dim, maxLines = 1)
+                // With a large font "running" needs the room; it says the same.
+                if (!refuel && !(c.running && largeFont)) Txt(" → " + (if (c.running) "–" else Fmt.time(c.endTs)), size = 14, color = p.dim, maxLines = 1)
                 if (!refuel) {
                     // AC or DC; not known counts as AC, like the cable on the car picture
                     val dc = c.dc == true

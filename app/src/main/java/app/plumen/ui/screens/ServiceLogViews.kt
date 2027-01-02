@@ -1,5 +1,6 @@
 package app.plumen.ui.screens
 
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -394,9 +395,9 @@ private fun PastDayDialog(day: LocalDate, today: LocalDate, onDismiss: () -> Uni
     ) { DatePicker(state, title = { Spacer(Modifier.height(16.dp)) }, showModeToggle = false, colors = colors) }
 }
 
-/** A short question before something is lost. */
+/** A short question before something is lost, or much is changed. */
 @Composable
-private fun AskCard(question: String, stay: String, go: String, onStay: () -> Unit, onGo: () -> Unit) = Dialog(onStay) {
+internal fun AskCard(question: String, stay: String, go: String, onStay: () -> Unit, accent: Color? = P.c.red, onGo: () -> Unit) = Dialog(onStay) {
     val p = P.c
     val shape = RoundedCornerShape(24.dp)
     Column(Modifier.fillMaxWidth().clip(shape).background(p.card).border(1.dp, p.border, shape).verticalScroll(rememberScrollState()).padding(18.dp)) {
@@ -404,7 +405,7 @@ private fun AskCard(question: String, stay: String, go: String, onStay: () -> Un
         Spacer(Modifier.height(16.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             PButton(stay, Modifier.weight(1f), onClick = onStay)
-            PButton(go, Modifier.weight(1f), accent = p.red, onClick = onGo)
+            PButton(go, Modifier.weight(1f), accent = accent, onClick = onGo)
         }
     }
 }

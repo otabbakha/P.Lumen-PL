@@ -1,5 +1,7 @@
 package app.plumen.sync
 
+import app.plumen.domain.Commute
+import app.plumen.db.TripCategory
 import androidx.room.withTransaction
 import android.content.Context
 import app.plumen.R
@@ -744,6 +746,7 @@ class Repository(
             runCatching { fitCharges(now) }
             // The trip to this place may only have come now.
             if (trips != null) runCatching { keepAltitude(new) }
+            runCatching { markCommutes() }
             logDone(trips)
             new
         } catch (e: AuthExpiredException) {
@@ -1261,6 +1264,69 @@ class Repository(
     fun altitudes(vid: String): Flow<Pair<List<app.plumen.domain.TripAltitude.Stop>, Boolean>> = kotlinx.coroutines.flow.combine(
         db.kv().observe("${app.plumen.domain.TripAltitude.KEY}:$vid"), db.kv().observe("${app.plumen.domain.TripAltitude.SEEN}:$vid"),
     ) { l, seen -> app.plumen.domain.TripAltitude.decode(l) to (seen != null) }
+
+    private val categories = Mutex()
+    private suspend fun chosen(key: String, vid: String) = Commute.decode(kv("$key:$vid"))
+
+    /** The category the user chose for the trips [ids]; from now on it stays. */
+    suspend fun chooseCategory(ids: List<Long>, c: TripCategory) = categories.withLock {
+        val vid = vehicleId
+        val starts = db.trips().byIds(ids).map { it.startTs }.toSet()
+        db.withTransaction {
+            db.trips().setCategory(ids, c)
+            putKv("${Commute.HAND}:$vid", Commute.encode(chosen(Commute.HAND, vid) + starts))
+            putKv("${Commute.AUTO}:$vid", Commute.encode(chosen(Commute.AUTO, vid) - starts))
+        }
+    }
+
+    /** The trips (by their start) that got their category by themselves. */
+    fun autoCategories(vid: String): Flow<Set<Long>> = db.kv().observe("${Commute.AUTO}:$vid").map { Commute.decode(it) }
+
+    private suspend fun commutes(vid: String, from: Long): Commute.Trips {
+        val saved = db.trips().since(vid, from)
+        val charges = db.charges().all(vid)
+        val s = _status.value
+        val parked = s?.latitude?.let { la -> s.longitude?.let { lo -> app.plumen.domain.TripEnds.Parked(la, lo, s.altitude, s.positionAt, s.odometerKm) } }
+        val places = MyPlaces.decode(kv(MyPlaces.KEY))
+        val sure = app.plumen.domain.EndCheck.sure(endChecks(vid).first())
+        return Commute.Trips(
+            app.plumen.domain.TripEnds.resolve(saved, parked, charges, stoodTrips(vid).first(), sure), places, settings.value.mergePauseMinutes, charges,
+            chosen(Commute.HAND, vid), chosen(Commute.AUTO, vid), app.plumen.domain.TripEnds.unsure(saved, parked, charges, places, sure)?.id, nowSec(),
+        )
+    }
+
+    /** Marks new direct trips between Home and Work as Tax, see [Commute]; only while it is switched on. */
+    suspend fun markCommutes() = categories.withLock {
+        val vid = vehicleId
+        if (demo || vid.isEmpty()) return@withLock
+        val key = "${Commute.FROM}:$vid"
+        val places = MyPlaces.decode(kv(MyPlaces.KEY))
+        val s = settings.value
+        if (!s.commuteTax || Commute.ready(places) != Commute.Ready.YES) { if (kv(key) != null) db.kv().delete(key); return@withLock }
+        val rule = Commute.rule(places, s.commuteFirst)
+        val since = kv(key)?.split(';')?.takeIf { it.size == 2 && it[1] == rule }?.get(0)?.toLongOrNull() ?: nowSec().also { putKv(key, "$it;$rule") }
+        val all = commutes(vid, since - 3 * 86400)
+        val wrong = all.wrong(since); val new = all.new(s.commuteFirst, since)
+        if (wrong.isEmpty() && new.isEmpty()) return@withLock
+        db.withTransaction {
+            if (wrong.isNotEmpty()) db.trips().setCategory(wrong.map { it.id }, TripCategory.PRIVATE)
+            if (new.isNotEmpty()) db.trips().setCategory(new.map { it.id }, TripCategory.TAX)
+            putKv("${Commute.AUTO}:$vid", Commute.encode(chosen(Commute.AUTO, vid) - wrong.map { it.startTs }.toSet() + new.map { it.startTs }))
+        }
+    }
+
+    /** How many past trips could be marked as well, as the list shows them. */
+    suspend fun pastCommutes(): Int = if (demo || Commute.ready(MyPlaces.decode(kv(MyPlaces.KEY))) != Commute.Ready.YES) 0 else commutes(vehicleId, 0).past(settings.value.commuteFirst).size
+
+    /** Marks them, once the user said so. */
+    suspend fun markPastCommutes() = categories.withLock {
+        val vid = vehicleId
+        val past = commutes(vid, 0).past(settings.value.commuteFirst).flatten()
+        db.withTransaction {
+            past.map { it.id }.chunked(500).forEach { db.trips().setCategory(it, TripCategory.TAX) }
+            putKv("${Commute.AUTO}:$vid", Commute.encode(chosen(Commute.AUTO, vid) + past.map { it.startTs }))
+        }
+    }
 
     /** The trips whose reported end was held against the length of the road, see [app.plumen.domain.EndCheck]. */
     fun endChecks(vid: String): Flow<List<app.plumen.domain.EndCheck.Result>> = db.kv().observe("${app.plumen.domain.EndCheck.KEY}:$vid").map { app.plumen.domain.EndCheck.decode(it) }
