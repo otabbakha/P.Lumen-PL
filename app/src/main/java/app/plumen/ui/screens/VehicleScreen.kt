@@ -113,8 +113,7 @@ fun VehicleScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.
     val ctx = LocalContext.current
     val status by vm.status.collectAsStateWithLifecycle()
     val vehicles by vm.vehicles.collectAsStateWithLifecycle()
-    val settings0 by vm.settings.collectAsStateWithLifecycle()
-    val settings = Regex("lim(\\d+)").find(app.plumen.tmpPage)?.let { settings0.copy(chargeLimit = it.groupValues[1].toInt()) } ?: settings0
+    val settings by vm.settings.collectAsStateWithLifecycle()
     val login by vm.loginState.collectAsStateWithLifecycle()
     val missing by vm.repo.missing.collectAsStateWithLifecycle()
     val hidden = app.plumen.domain.HiddenFunctions.hidden(settings, missing)
@@ -141,7 +140,7 @@ fun VehicleScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.
             do { runCatching { vm.repo.refreshHere() }; kotlinx.coroutines.delay(HERE_EVERY_MS) } while (settings.weatherHere)
         }
     }
-    var sheet by remember { mutableStateOf<VSheet?>(null) }
+    var sheet by remember { mutableStateOf<VSheet?>(VSheet.CLIMATE) }
     var priced by remember { mutableStateOf<app.plumen.db.Charge?>(null) }
     val ask by vm.repo.priceAsk.collectAsStateWithLifecycle()
     val openReq by vm.openRequest.collectAsStateWithLifecycle()
@@ -155,27 +154,7 @@ fun VehicleScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.
         app.plumen.domain.ServiceDue.of(maint?.km, maint?.days, app.plumen.domain.ServiceDue.kmPerDay(trips, System.currentTimeMillis() / 1000))
     }
     val vehicle = vehicles.firstOrNull { it.id == settings.selectedVehicleId } ?: vehicles.firstOrNull()
-    val s = status?.let { r ->
-        val pg = app.plumen.tmpPage; val n = System.currentTimeMillis() / 1000
-        when {
-            pg.startsWith("lade") -> r.copy(charging = true, plugged = true, soc = 54.0, updatedAt = n - 60, chargingMode = "Slow", remainingChargeSec = 5400, chargeTo = null).let {
-                when { "care" in pg -> it.copy(chargeTo = 80); "voll" in pg -> it.copy(chargeTo = 100); "nacht" in pg -> it.copy(remainingChargeSec = 0, chargeSpeed = 2.4); "null" in pg -> it.copy(remainingChargeSec = 0); else -> it }
-            }
-            pg.startsWith("soc") -> r.copy(soc = null, rangeElectricKm = null, charging = false, plugged = false, chargingRate = null, remainingChargeSec = null).let {
-                if ("hybrid" in pg) it.copy(powertrain = Powertrain.PLUGIN_HYBRID, fuelLevel = 58.0, rangeFuelKm = 390.0, soh = null) else it
-            }
-            else -> r
-        }
-    }
-    var tmpClosed by remember { mutableStateOf(false) }
-    if (app.plumen.tmpPage.startsWith("proof")) {
-        val plan = remember {
-            fun t(d: Int, km: Double, kwh: Double, a: Double, b: Double) = app.plumen.db.Trip(vehicleId = "x", startTs = 1_798_000_000L + d * 86400, endTs = 1_798_003_600L + d * 86400, distanceKm = km, kwh = kwh, startSoc = a, endSoc = b)
-            val b = t(0, 84.0, 4.1, 90.0, 55.0)
-            app.plumen.domain.TripRecalc.Plan(47.0, 47.0, listOf(app.plumen.domain.TripRecalc.Month(java.time.YearMonth.of(2026, 12), listOf(app.plumen.domain.TripRecalc.Change(b, b.copy(kwh = 16.4, reportedOff = true), false)))), 0, 0, proof = true)
-        }
-        RecalcSheet(app.plumen.ui.RecalcUi(plan), vm)
-    }
+    val s = status
     // Average power of the charge under way; nothing in its first minutes.
     val kw by androidx.compose.runtime.produceState<Double?>(null, charges, s) {
         val c = charges.firstOrNull { it.endTs == null }
@@ -341,10 +320,10 @@ fun VehicleScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.
 
         // No battery level for days: a card says why, until it is closed; then the line below the car asks for it again.
         val noLevel by vm.repo.noLevel.collectAsStateWithLifecycle()
-        val missing = app.plumen.domain.NoLevel(0, 9, closed = tmpClosed).takeIf { s != null && s.soc == null }
-        if (s != null) LevelBlock(s, settings.chargeLimit, kw, if (missing != null) ({ tmpClosed = false }) else null)
+        val missing = noLevel?.takeIf { s != null && s.soc == null && electric && !settings.demo && login == LoginState.OK && it.tells(System.currentTimeMillis() / 1000) }
+        if (s != null) LevelBlock(s, settings.chargeLimit, kw, if (missing != null) ({ vm.showNoLevel(true) }) else null)
         if (missing?.closed == false && command == null) {
-            NoLevelCard(if ("lang" in app.plumen.tmpPage) "MyCitroën" else "MyPeugeot", s?.powertrain == Powertrain.PLUGIN_HYBRID) { tmpClosed = true }
+            NoLevelCard(vm.repo.auth.brand.appName, s?.powertrain == Powertrain.PLUGIN_HYBRID) { vm.showNoLevel(false) }
         }
 
         // ---- round actions (kept separate, below the card)
@@ -484,6 +463,17 @@ fun VehicleScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.
             }
         }
         VSheet.CLIMATE -> Sheet(stringResource(R.string.row_climate_schedule), { sheet = null }) {
+            val de = java.util.Locale.getDefault().language == "de"
+            val parts = listOf(if (de) "Heute 07:00" else "Today 07:00", "≈ 25 min") + when {
+                app.plumen.tmpPage.endsWith("cable") -> listOf(if (de) "Am Kabel, Verbrauch nicht messbar" else "Plugged in, use not measurable")
+                app.plumen.tmpPage.endsWith("time") -> emptyList()
+                else -> if (de) listOf("≈ 0,6 kWh", "≈ 0,21 €") else listOf("≈ 0.6 kWh", "≈ €0.21")
+            }
+            app.plumen.ui.SheetCard {
+                // Goes on in the next line only behind a dot.
+                row { ListRow(Ic.fan, if (de) "Klima zuletzt" else "Last climate run", sub = parts.joinToString("\u00a0· ") { it.replace(' ', if (it.length > 15) ' ' else '\u00a0') }) }
+            }
+            Spacer(Modifier.height(12.dp))
             ProgramsEditor(
                 saved = Programs.parse(s?.programsJson), ready = ready, busy = busy == Command.PROGRAMS,
                 onSetup = { sheet = null; needSetup() },
