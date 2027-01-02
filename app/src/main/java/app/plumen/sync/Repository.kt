@@ -784,7 +784,7 @@ class Repository(
         changeStops(plan.at) {
             it.follow(plan.places(), charges, s.odometerKm, driven)
                 .charged(plan.places(), charges, plan.input.startSoc, plan.input.startOdo, plan.plan.road.km) { lat, lon -> app.plumen.car.AutoRoute.driven(plan, lat, lon) }
-                .standing(plan.input.startOdo, s.odometerKm, s.soc)
+                .standing(plan.input.startOdo, s.odometerKm, s.soc).charging(plan.places(), s.soc, now)
         }
     }
 
@@ -929,8 +929,19 @@ class Repository(
         SocPoint(ts, s.soc ?: return null, s.charging, s.preconditioning, SocLog.mileageAt(ts, s.odometerKm, s.odometerAt), StatusParser.batteryLoad(raw), s.outsideTemp, s.remainingChargeSec.takeIf { s.charging })
     }
 
-    /** [read] with what the readings before it tell: a level that cannot be true is held back once ([LevelDoubt]), and what the charging time counts to ([app.plumen.domain.ChargeTimes]). */
+    /** [read] with what the readings before it tell: values that cannot be true are left out ([app.plumen.domain.ReadingCheck]), a level that cannot is held back once ([LevelDoubt]), and what the charging time counts to ([app.plumen.domain.ChargeTimes]). */
     private suspend fun withReadings(read: VehicleStatus, raw: JsonElement, now: Long): VehicleStatus {
+        val prev = _status.value
+        val clean = app.plumen.domain.ReadingCheck.clean(read, prev, app.plumen.domain.ReadingCheck.odo(kv("${app.plumen.domain.ReadingCheck.ODO}:$vehicleId")))
+        clean.odo?.let { putKv("${app.plumen.domain.ReadingCheck.ODO}:$vehicleId", it.encode()) }
+        val s = withLevel(clean.status, raw, now)
+        // The same report read again counts once.
+        val held = clean.held + setOfNotNull(app.plumen.domain.ReadingCheck.What.LEVEL.takeIf { s.levelHeld })
+        if (held.isNotEmpty() && (prev == null || read.reportedAt != prev.reportedAt || read.updatedAt != prev.updatedAt)) "${app.plumen.domain.ReadingCheck.COUNTS}:$vehicleId".let { putKv(it, app.plumen.domain.ReadingCheck.count(kv(it), held)) }
+        return s
+    }
+
+    private suspend fun withLevel(read: VehicleStatus, raw: JsonElement, now: Long): VehicleStatus {
         val p = socPoint(read, raw) ?: return read
         val log = SocLog.decode(kv("${SocLog.KEY}:$vehicleId"))
         val key = "${LevelDoubt.KEY}:$vehicleId"
@@ -1038,12 +1049,24 @@ class Repository(
         if (demo || vehicleId.isEmpty() || _status.value?.powertrain != app.plumen.domain.Powertrain.ELECTRIC) return
         val key = "${TripProof.SINCE}:$vehicleId"
         val since = kv(key)?.toLongOrNull() ?: now.also { putKv(key, it.toString()) }
+        proof(since)?.let { (log, trips, charges) -> updateTrips(TripProof.update(log, trips, charges, tripFactor(), capacityKwh, since, now)) }
+    }
+
+    /** Trips from before that whose reported energy is far off as well. Only a preview: the user decides, see [applyRecalc]. Reaches as far back as the readings, 14 days. */
+    suspend fun proofPlan(now: Long = nowSec()): app.plumen.domain.TripRecalc.Plan? {
+        if (demo || vehicleId.isEmpty() || _status.value?.powertrain != app.plumen.domain.Powertrain.ELECTRIC) return null
+        val since = kv("${TripProof.SINCE}:$vehicleId")?.toLongOrNull() ?: return null
+        return proof(0)?.let { (log, trips, charges) -> TripProof.plan(log, trips, charges, tripFactor(), capacityKwh, since, now) }
+    }
+
+    /** The readings, and the trips and charges of their time. */
+    private suspend fun proof(since: Long): Triple<List<SocPoint>, List<Trip>, List<Charge>>? {
         // Cars that always report too little are worked out from the level anyway.
-        if (_levelUse.value.on) return
+        if (_levelUse.value.on) return null
         // All 14 days: the older readings were only kept for this and for reports.
         val log = SocLog.decode(kv("${SocLog.KEY}:$vehicleId")).sortedBy { it.ts }
-        val from = log.firstOrNull()?.ts ?: return
-        updateTrips(TripProof.update(log, db.trips().since(vehicleId, maxOf(from, since) - 86400), db.charges().since(vehicleId, from - 86400), tripFactor(), capacityKwh, since, now))
+        val from = log.firstOrNull()?.ts ?: return null
+        return Triple(log, db.trips().since(vehicleId, maxOf(from, since) - 86400), db.charges().since(vehicleId, from - 86400))
     }
 
     /** The battery size counts as it is: typed in, or the trips of this car measure too little (see [Stats.fullKwh]). */

@@ -837,8 +837,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val _recalculated = MutableStateFlow<Int?>(null)
     val recalculated = _recalculated.asStateFlow()
 
-    private suspend fun recalcPlan(byLevel: Boolean) = withContext(Dispatchers.Default) {
-        if (byLevel) LevelUse.plan(savedTrips.value, levelUse.value.since, repo.capacityKwh)
+    private suspend fun recalcPlan(byLevel: Boolean, proof: Boolean = false) = withContext(Dispatchers.Default) {
+        if (proof) repo.proofPlan() else if (byLevel) LevelUse.plan(savedTrips.value, levelUse.value.since, repo.capacityKwh)
         else app.plumen.domain.TripRecalc.plan(savedTrips.value, tripEnergy.value, repo.nominalKwh, repo.db.charges().all(repo.vehicleId))
     }
 
@@ -853,11 +853,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun closeLevelNotice() = viewModelScope.launch { repo.closeLevelNotice() }
 
-    /** Shows what would change. Nothing is changed yet. [byLevel]: older trips from the battery level instead of the reported energy. */
-    fun startRecalc(byLevel: Boolean = false) {
+    /** Shows what would change. Nothing is changed yet. [byLevel]: older trips from the battery level instead of the reported energy. [proof]: single trips whose energy does not fit the battery. */
+    fun startRecalc(byLevel: Boolean = false, proof: Boolean = false) {
         if (_recalc.value != null) return
         _recalculated.value = null
-        viewModelScope.launch { _recalc.value = recalcPlan(byLevel)?.let { RecalcUi(it) } }
+        viewModelScope.launch { _recalc.value = recalcPlan(byLevel, proof)?.let { RecalcUi(it) } }
     }
 
     fun closeRecalc() { if (_recalc.value?.busy != true) _recalc.value = null }
@@ -892,7 +892,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     if (r.plan.byLevel && r.off.isEmpty()) repo.closeLevelNotice()
                 } else {
                     // A trip changed since the preview: new preview with the same ticks.
-                    _recalc.value = recalcPlan(r.plan.byLevel)?.let { RecalcUi(it, error = R.string.recalc_changed, off = r.off) }
+                    _recalc.value = recalcPlan(r.plan.byLevel, r.plan.proof)?.let { RecalcUi(it, error = R.string.recalc_changed, off = r.off) }
                 }
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
@@ -1005,6 +1005,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 appendLine("Battery level held back: car said ${d.said} %, kept ${d.kept} % · ${(System.currentTimeMillis() / 1000 - d.ts) / 3600} h ago")
             }
             repo.noLevel.value?.takeIf { s?.soc == null }?.let { appendLine("No battery level: ${it.replies} answers · ${(System.currentTimeMillis() / 1000 - it.since) / 86400} days · ${if (it.had) "had one before" else "never one"}") }
+            app.plumen.domain.ReadingCheck.counts(runCatching { repo.kv("${app.plumen.domain.ReadingCheck.COUNTS}:${st.selectedVehicleId}") }.getOrNull()).takeIf { it.isNotEmpty() }?.let { c ->
+                appendLine("Values held back: " + c.entries.joinToString(" · ") { "${it.key.name.lowercase()} ${it.value}" })
+            }
             appendLine("Charging time: remaining ${s?.remainingChargeSec?.let { "${it / 60} min" } ?: "–"} · counts to ${s?.chargeTo?.let { "$it %" } ?: "unknown"}")
             appendLine("Trips from the battery level: " + repo.levelUse.value.let { u -> (if (u.on) "yes" else "no") + " · " + (u.check ?: if (u.learning) "no battery size yet, energy looks too low" else "nothing to compare") })
             appendLine("kWh correction: ${st.kwhCorrection.name.lowercase()} · acting now: ${s?.let { if (it.kwhCorrected) "yes" else "no" } ?: "unknown"} · factor for trips ${runCatching { repo.tripFactor() }.getOrNull() ?: "–"} · battery size entered: ${st.batteryKwh.takeIf { it > 0 }?.let { "$it kWh" } ?: "none"}")

@@ -2,6 +2,7 @@ package app.plumen.domain
 
 import app.plumen.db.Charge
 import app.plumen.db.Trip
+import java.time.YearMonth
 import java.util.Locale
 import kotlin.math.abs
 
@@ -69,6 +70,17 @@ object TripProof {
             t.reportedOff -> t.copy(kwh = reported, kwhEstimated = false, reportedOff = false)
             else -> t.copy(kwh = Math.round(battery * 100) / 100.0, kwhEstimated = true, reportedOff = true)
         }
+    }
+
+    /** What [update] would do with the trips that ended before [since]; null when there are none. */
+    fun plan(log: List<SocPoint>, trips: List<Trip>, charges: List<Charge>, factor: Double, sizeKwh: Double?, since: Long, now: Long): TripRecalc.Plan? {
+        val before = trips.filter { it.endTs < since }.associateBy { it.id }
+        val changes = update(log, before.values.toList(), charges, factor, sizeKwh, Long.MIN_VALUE, now).filter { it.reportedOff }.map { TripRecalc.Change(before.getValue(it.id), it, scaled = false) }
+        if (changes.isEmpty()) return null
+        return TripRecalc.Plan(
+            sizeKwh ?: 0.0, sizeKwh ?: 0.0, changes.groupBy { YearMonth.from(Stats.date(it.before.startTs)) }.map { (m, c) -> TripRecalc.Month(m, c) }.sortedByDescending { it.month },
+            measured = 0, noLevel = 0, proof = true,
+        )
     }
 
     /** For a problem report: no times and no places. */

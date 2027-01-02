@@ -12,6 +12,7 @@ def sheet(nm,lang):
         if h: break
         swipe()
     print('RES h',h); h and tapb(h[-1]); big(nm); show('RES '+nm)
+go('proof_en','proof','en',True,'1.0'); go('proof_de','proof','de',False,'1.0'); go('proof_fr_150','proof','fr',True,'1.5'); go('proof_pt_150','proof','pt',False,'1.5')
 go('laden_80_de','ladecare','de',True,'1.0'); sheet('laden_80_de_blatt','de')
 go('laden_ungefaehr_en','ladelim80','en',True,'1.0'); sheet('laden_ungefaehr_en_blatt','en')
 go('laden_limit100_de','ladevolllim100','de',False,'1.0'); sheet('laden_limit100_de_blatt','de')

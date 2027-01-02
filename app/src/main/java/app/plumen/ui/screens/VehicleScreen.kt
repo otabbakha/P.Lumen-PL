@@ -168,6 +168,14 @@ fun VehicleScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.
         }
     }
     var tmpClosed by remember { mutableStateOf(false) }
+    if (app.plumen.tmpPage.startsWith("proof")) {
+        val plan = remember {
+            fun t(d: Int, km: Double, kwh: Double, a: Double, b: Double) = app.plumen.db.Trip(vehicleId = "x", startTs = 1_798_000_000L + d * 86400, endTs = 1_798_003_600L + d * 86400, distanceKm = km, kwh = kwh, startSoc = a, endSoc = b)
+            val b = t(0, 84.0, 4.1, 90.0, 55.0)
+            app.plumen.domain.TripRecalc.Plan(47.0, 47.0, listOf(app.plumen.domain.TripRecalc.Month(java.time.YearMonth.of(2026, 12), listOf(app.plumen.domain.TripRecalc.Change(b, b.copy(kwh = 16.4, reportedOff = true), false)))), 0, 0, proof = true)
+        }
+        RecalcSheet(app.plumen.ui.RecalcUi(plan), vm)
+    }
     // Average power of the charge under way; nothing in its first minutes.
     val kw by androidx.compose.runtime.produceState<Double?>(null, charges, s) {
         val c = charges.firstOrNull { it.endTs == null }

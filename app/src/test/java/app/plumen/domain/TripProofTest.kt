@@ -76,6 +76,14 @@ class TripProofTest {
 
     @Test fun `saved trips from before stay`() = assertNull(update(parked, trip(4000.0), since = t0 + 3601))
 
+    @Test fun `saved trips only as a preview`() {
+        val plan = TripProof.plan(parked, listOf(trip(4000.0)), emptyList(), 1.0, 50.0, since = t0 + 3601, now)!!
+        val c = plan.months.single().changes.single()
+        assertEquals(4.0, c.before.kwh!!, 0.0); assertEquals(20.0, c.after.kwh!!, 0.01); assertTrue(plan.proof)
+        assertNull("fits", TripProof.plan(parked, listOf(trip(19_000.0)), emptyList(), 1.0, 50.0, t0 + 3601, now))
+        assertNull("new ones are done by themselves", TripProof.plan(parked, listOf(trip(4000.0)), emptyList(), 1.0, 50.0, t0, now))
+    }
+
     @Test fun `a later import does not bring the wrong value back`() {
         val off = update(parked, trip(4000.0))!!
         val fresh = trip(4000.0).copy(id = 0)

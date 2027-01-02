@@ -207,6 +207,9 @@
     <string name="end">Fim</string>
     <string name="level">Nível</string>
     <string name="duration">Duração</string>
+    <string name="trip_driving">Condução</string>
+    <string name="trip_in_total">%1$s no total</string>
+    <string name="trip_stopped">%1$s parado</string>
     <string name="avg_speed">Ø velocidade</string>
     <string name="category">Categoria</string>
     <string name="back">Voltar</string>
@@ -760,7 +763,8 @@
     <string name="route_one_stop">O %1$s aceita uma paragem de cada vez. Volta aqui para a seguinte.</string>
     <string name="route_one_stop_any">A tua app de navegação aceita uma paragem de cada vez. Volta aqui para a seguinte.</string>
     <string name="route_next">Seguinte</string>
-    <string name="route_stop_kind">Paragem para carregar</string>
+    <string name="route_here">Estás aqui</string>
+    <string name="route_leg">após %1$s</string>
     <string name="route_ask_title">Abrir em %1$s?</string>
     <string name="route_ask_text">%1$s recebe as tuas paragens e o destino.</string>
     <string name="route_open">Abrir</string>
@@ -776,11 +780,10 @@
     <string name="route_own_first">As tuas redes nos primeiros %1$s, depois outras</string>
     <string name="route_stop_more">Carrega aqui um pouco mais, poupa-te uma paragem noutro lado.</string>
     <string name="route_charge_more_sub" formatted="false">Nas paragens das tuas redes até 90 %, se isso poupar uma paragem.</string>
-    <string name="route_show_all">Mostrar todas as paragens</string>
-    <string name="route_show_next">Mostrar só a próxima</string>
+    <string name="route_history">Histórico</string>
     <string name="route_done">Concluída</string>
     <string name="route_done_mark">Marcar como concluída</string>
-    <string name="route_done_undo">Afinal, não está concluída</string>
+    <string name="route_restore">Repor</string>
     <string name="route_all_done">Todas as paragens para carregar concluídas</string>
     <string name="route_no_stop">Não é preciso parar para carregar.</string>
     <string name="route_unreachable">Nenhum carregador rápido ao alcance numa parte do percurso. Diminui a reserva ou carrega até um nível mais alto.</string>
@@ -1602,4 +1605,8 @@
     <string name="no_level_text">Sem ele, a P.Lumen não consegue mostrar a autonomia nem os carregamentos. Se também faltar na app %1$s, pergunta ao teu concessionário se os serviços ligados estão ativos.</string>
     <string name="no_level_text_hybrid">Sem ele, a P.Lumen não consegue mostrar a autonomia elétrica nem os carregamentos. Se também faltar na app %1$s, pergunta ao teu concessionário se os serviços ligados estão ativos.</string>
     <string name="no_level_why">Porque falta o nível da bateria?</string>
+    <string name="proof_title">Corrigir a energia das viagens</string>
+    <string name="proof_sub">O valor do carro não bate certo com a bateria</string>
+    <string name="proof_explain">Nestas viagens, a energia indicada pelo teu carro está muito longe do que a bateria perdeu. A P.Lumen calcula-a com a bateria, como estimativa (≈). Só os meses assinalados mudam.</string>
+    <string name="proof_note">Primeiro é guardada uma cópia de segurança. As distâncias, as horas e os níveis da bateria mantêm-se; só os kWh mudam e, com eles, o consumo e o custo.</string>
 </resources>

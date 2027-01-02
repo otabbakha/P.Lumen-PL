@@ -208,6 +208,9 @@
     <string name="end">End</string>
     <string name="level">Level</string>
     <string name="duration">Duration</string>
+    <string name="trip_driving">Driving</string>
+    <string name="trip_in_total">%1$s in total</string>
+    <string name="trip_stopped">%1$s stopped</string>
     <string name="avg_speed">Ø speed</string>
     <string name="category">Category</string>
     <string name="back">Back</string>
@@ -761,7 +764,8 @@
     <string name="route_one_stop">%1$s takes one stop at a time. Come back here for the next one.</string>
     <string name="route_one_stop_any">Your navigation app takes one stop at a time. Come back here for the next one.</string>
     <string name="route_next">Next</string>
-    <string name="route_stop_kind">Charging stop</string>
+    <string name="route_here">You\'re here</string>
+    <string name="route_leg">after %1$s</string>
     <string name="route_ask_title">Open in %1$s?</string>
     <string name="route_ask_text">%1$s gets your stops and destination.</string>
     <string name="route_open">Open</string>
@@ -777,11 +781,10 @@
     <string name="route_own_first">Your networks for the first %1$s, then others</string>
     <string name="route_stop_more">Charge a bit more here, it saves you a stop elsewhere.</string>
     <string name="route_charge_more_sub" formatted="false">At stops of your networks up to 90 %, if that saves a stop.</string>
-    <string name="route_show_all">Show all stops</string>
-    <string name="route_show_next">Show only the next one</string>
+    <string name="route_history">History</string>
     <string name="route_done">Done</string>
     <string name="route_done_mark">Mark as done</string>
-    <string name="route_done_undo">Not done after all</string>
+    <string name="route_restore">Restore</string>
     <string name="route_all_done">All charging stops done</string>
     <string name="route_no_stop">No charging stop needed.</string>
     <string name="route_unreachable">No fast charger in reach for part of the route. Lower the reserve or charge to a higher level.</string>
@@ -1603,4 +1606,8 @@
     <string name="no_level_text">Without it, P.Lumen can\'t show the range or charges. If the %1$s app doesn\'t show it either, ask your dealer whether the online services are active.</string>
     <string name="no_level_text_hybrid">Without it, P.Lumen can\'t show the electric range or charges. If the %1$s app doesn\'t show it either, ask your dealer whether the online services are active.</string>
     <string name="no_level_why">Why is the battery level missing?</string>
+    <string name="proof_title">Correct trip energy</string>
+    <string name="proof_sub">The car\'s value doesn\'t fit the battery</string>
+    <string name="proof_explain">Your car reported energy for these trips that is far from what the battery lost. P.Lumen works it out from the battery instead, as an estimate (≈). Only the ticked months change.</string>
+    <string name="proof_note">A backup is saved first. Distances, times and battery levels stay; only kWh change, and with them consumption and cost.</string>
 </resources>

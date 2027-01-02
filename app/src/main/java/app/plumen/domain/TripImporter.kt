@@ -354,7 +354,8 @@ class TripImporter(private val trips: TripDao, private val page: suspend (vehicl
             fun level(field: String) = o.arr(field)?.firstOrNull { it.str("type") == "Electric" }?.num("level")?.takeIf { it in 0.0..100.0 }
             val sp = o.obj("startPosition").obj("geometry").arr("coordinates")
             val ep = (o.obj("stopPosition") ?: o.obj("endPosition")).obj("geometry").arr("coordinates")
-            fun c(a: JsonArray?, i: Int) = (a?.getOrNull(i) as? JsonPrimitive)?.contentOrNull?.toDoubleOrNull()
+            fun n(a: JsonArray?, i: Int) = (a?.getOrNull(i) as? JsonPrimitive)?.contentOrNull?.toDoubleOrNull()
+            fun c(a: JsonArray?, i: Int) = n(a, i)?.takeIf { ReadingCheck.place(n(a, 1), n(a, 0)) }
             val startOdo = o.num("startMileage")
             return Trip(
                 vehicleId = vehicleId,
