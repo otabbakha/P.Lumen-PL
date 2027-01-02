@@ -99,7 +99,7 @@
     <string name="soh_explain_resistance">Indicado pelo teu carro em %1$s. Calcula este valor com base na resistência interna da bateria, por isso pode diferir da capacidade que resta.</string>
     <string name="soh_missing">O teu carro ainda não enviou nenhum valor. Assim que o fizer, vais vê-lo no topo desta página.</string>
     <string name="data_title">Dados guardados</string>
-    <string name="data_sub">Postos de carregamento e mapa, por país</string>
+    <string name="data_sub">Postos de carregamento, mapa, leituras da bateria</string>
     <string name="data_stations">Postos de carregamento</string>
     <string name="data_updated">atualizado %1$s</string>
     <string name="data_here">Aqui agora</string>
@@ -120,6 +120,12 @@
     <string name="data_delete">Eliminar</string>
     <string name="data_deleted">Eliminado: %1$s</string>
     <string name="data_not_deleted">Não foi possível eliminar o mapa. Tenta de novo.</string>
+    <string name="data_readings">Leituras da bateria</string>
+    <string name="data_readings_sub">Os últimos 12 meses, só neste telemóvel</string>
+    <string name="data_readings_what">Nível da bateria, quilometragem, temperatura, carregamento</string>
+    <string name="data_since">Desde</string>
+    <string name="data_readings_note">Para que a P.Lumen possa mais tarde comparar a bateria e a autonomia ao longo do ano. Sem locais, e fora das cópias de segurança e dos relatórios de problemas. As leituras eliminadas perdem-se; a partir daí são recolhidas novas.</string>
+    <string name="terms_update_readings">Novo: a P.Lumen guarda as leituras da bateria do teu carro durante 12 meses, para comparar a bateria e a autonomia ao longo do ano. Sem locais e só no teu telemóvel. Podes eliminá-las em Dados guardados.</string>
     <string name="report_days">Últimos 14 dias</string>
     <string name="report_size">Últimos 14 dias · cerca de %1$s</string>
     <string name="report_zip">Transferir ZIP</string>

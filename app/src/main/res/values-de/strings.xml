@@ -99,7 +99,7 @@
     <string name="soh_explain_resistance">Am %1$s von deinem Auto gemeldet. Es leitet den Wert aus dem Innenwiderstand des Akkus ab, daher kann er von der verbliebenen Kapazität abweichen.</string>
     <string name="soh_missing">Dein Auto hat noch keinen Wert geschickt. Sobald einer kommt, siehst du ihn oben auf dieser Seite.</string>
     <string name="data_title">Gespeicherte Daten</string>
-    <string name="data_sub">Ladestationen und Karte, je Land</string>
+    <string name="data_sub">Ladestationen, Karte, Akkumesswerte</string>
     <string name="data_stations">Ladestationen</string>
     <string name="data_updated">aktualisiert am %1$s</string>
     <string name="data_here">Gerade hier</string>
@@ -120,6 +120,12 @@
     <string name="data_delete">Löschen</string>
     <string name="data_deleted">%1$s gelöscht</string>
     <string name="data_not_deleted">Die Karte konnte nicht gelöscht werden. Bitte versuche es erneut.</string>
+    <string name="data_readings">Akkumesswerte</string>
+    <string name="data_readings_sub">Die letzten 12 Monate, nur auf diesem Handy</string>
+    <string name="data_readings_what">Akkustand, Kilometerstand, Temperatur, Laden</string>
+    <string name="data_since">Seit</string>
+    <string name="data_readings_note">Damit P.Lumen später Akku und Reichweite übers Jahr vergleichen kann. Ohne Orte, nicht in Sicherungen oder Fehlerberichten. Gelöschte Messwerte sind weg, neue werden ab dann wieder gesammelt.</string>
+    <string name="terms_update_readings">Neu: P.Lumen behält die Akkumesswerte deines Autos 12 Monate, um Akku und Reichweite übers Jahr zu vergleichen. Ohne Orte und nur auf deinem Handy. Löschen kannst du sie unter Gespeicherte Daten.</string>
     <string name="report_days">Letzte 14 Tage</string>
     <string name="report_size">Letzte 14 Tage · ca. %1$s</string>
     <string name="report_zip">ZIP herunterladen</string>

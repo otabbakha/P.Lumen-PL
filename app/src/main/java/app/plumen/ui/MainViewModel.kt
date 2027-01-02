@@ -1,6 +1,7 @@
 package app.plumen.ui
 
 import app.plumen.domain.Evaluation
+import app.plumen.domain.Readings
 import app.plumen.domain.NoPlace
 import app.plumen.remote.ClimateStart
 import app.plumen.BuildConfig
@@ -931,6 +932,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             repo.chargerFiles.delete(code)
             // The map searches again as well.
             repo.putKv(app.plumen.car.SavedChargers.KEY, "")
+            _savedVersion.value++
+            _toast.value = Toast(R.string.data_deleted, name, good = false)
+        }
+    }
+
+    fun deleteReadings(name: String) {
+        viewModelScope.launch {
+            repo.db.kv().deleteAll(Readings.KEY)
             _savedVersion.value++
             _toast.value = Toast(R.string.data_deleted, name, good = false)
         }
