@@ -322,6 +322,10 @@ fun MapScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.flow
     }
     LaunchedEffect(shareFailed) { if (shareFailed) { delay(10_000); shareFailed = false } }
     val tipPrefs = remember { ctx.getSharedPreferences("ui", Context.MODE_PRIVATE) }
+    val noPlace by vm.noPlace.collectAsStateWithLifecycle()
+    var noPlaceSeen by remember { mutableStateOf(tipPrefs.getBoolean("no_place", false)) }
+    // It comes back should the location go away again.
+    LaunchedEffect(lat != null) { if (lat != null && noPlaceSeen) { noPlaceSeen = false; tipPrefs.edit().remove("no_place").apply() } }
     var showTip by remember { mutableStateOf(!tipPrefs.getBoolean("tip_drop_pin", false)) }
 
     val navName = remember(settings.navApp, active) { NavApps.label(ctx, settings.navApp) }
@@ -514,7 +518,17 @@ fun MapScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.flow
                         ResultPanel(pl, electric, settings.fahrenheit, navName, onStop = { stopOpen = it }, done = shownOf(pl), marks = marksOf(pl), onRestore = { restore(pl, it) }, arrive = arriveOf(pl), play = active && step.whole && !navStops && stopOpen == null, onGone = { seen(pl, it) }, onRetry = { planned = pl.copy(stations = Stations.LOADING) }, eat = eating, onNavigate = onNavigate)
                     }
                 } else if (lat == null || lon == null) {
-                    Card(padding = 14.dp) { Txt(stringResource(R.string.map_no_position), size = 14, color = p.muted) }
+                    if (!noPlace) Card(padding = 14.dp) { Txt(stringResource(R.string.map_no_position), size = 14, color = p.muted) }
+                    else if (!noPlaceSeen) app.plumen.ui.Dismissible("no place", true, { noPlaceSeen = true; tipPrefs.edit().putBoolean("no_place", true).apply() }) { close -> Card(padding = 14.dp) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Ic.pin, null, tint = p.active, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(10.dp))
+                            Txt(stringResource(R.string.no_place_title), size = 15, modifier = Modifier.weight(1f))
+                            Spacer(Modifier.width(10.dp))
+                            app.plumen.ui.CloseButton(close)
+                        }
+                        Txt(stringResource(R.string.no_place_text), size = 13, color = p.muted, modifier = Modifier.padding(top = 6.dp))
+                    } }
                 }
             }
         }
@@ -1093,7 +1107,7 @@ internal fun ConditionsSwitch(on: Boolean, onChange: (Boolean) -> Unit) {
             Txt(stringResource(R.string.route_air_sub), size = 12, color = P.c.muted)
         }
         Spacer(Modifier.width(12.dp))
-        PSwitch(on, onChange)
+        PSwitch(on, onChange = onChange)
     }
 }
 

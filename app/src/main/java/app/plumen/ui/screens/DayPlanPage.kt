@@ -323,6 +323,8 @@ private fun TripDetails(g: TripGroup, vm: MainViewModel, context: TripsContext, 
         }
         if (!none) WholeTime(g, Modifier.fillMaxWidth().padding(bottom = 12.dp), androidx.compose.ui.text.style.TextAlign.Center)
         Segmented(TripCategory.entries.map { it to categoryLabel(it) }, cat) { c -> cat = c; vm.setCategory(g.ids, c) }
+        val auto by vm.autoTax.collectAsStateWithLifecycle()
+        if (cat == TripCategory.TAX && g.trips.all { it.startTs in auto }) Txt(stringResource(R.string.commute_auto), size = 12, color = p.muted, modifier = Modifier.padding(start = 4.dp, top = 8.dp))
         Spacer(Modifier.height(12.dp))
         Divider()
         Spacer(Modifier.height(4.dp))

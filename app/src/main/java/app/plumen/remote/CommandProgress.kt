@@ -37,6 +37,8 @@ data class CommandProgress(
     val offersClimateOff: Boolean get() =
         cmd == Command.CLIMATE_ON && error != null && (report?.problem == CommandProblem.UNCONFIRMED || report?.problem == CommandProblem.CAR)
 
+    val notStarted: Boolean get() = error != null && report?.problem == CommandProblem.NOT_STARTED
+
     /** How many steps are confirmed. */
     val reached: Int get() = if (finished) CommandStep.entries.size else step.ordinal
 
@@ -54,7 +56,8 @@ data class CommandProgress(
     fun state(of: CommandStep): StepState = when {
         finished || of < step -> StepState.OK
         of > step -> StepState.NEXT
-        error != null -> if (unconfirmed) StepState.WAITING else StepState.FAILED
+        // The car has reported, but not yet what was asked for: that step is still open.
+        error != null -> if (unconfirmed) { if (of == CommandStep.DONE) StepState.NEXT else StepState.WAITING } else StepState.FAILED
         else -> StepState.ACTIVE
     }
 
