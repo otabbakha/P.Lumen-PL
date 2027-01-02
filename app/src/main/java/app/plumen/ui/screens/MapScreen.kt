@@ -1371,6 +1371,7 @@ private fun CarMap(
         if (v.startsWith("o")) { vis("name_road_low", false); vis("name_road", true) }
         if (v.startsWith("p")) st.layers.filter { it.id.startsWith("places_") }.forEach { vis(it.id, false) }
         if (v.startsWith("z")) { vis("building_3d", false); delay(1500); vis("building_3d", true) }
+        Regex("z([0-9.]+)r([0-9]+)").find(v)?.destructured?.let { (z, r) -> m.moveCamera(org.maplibre.android.camera.CameraUpdateFactory.newCameraPosition(org.maplibre.android.camera.CameraPosition.Builder(m.cameraPosition).zoom(z.toDouble()).bearing(r.toDouble()).build())) }
         delay(1500)
         fun n(l: String) = m.queryRenderedFeatures(android.graphics.RectF(0f, 0f, 1080f, 2000f), l).size
         android.util.Log.i("NAMEN", "$v low=${n("name_road_low")} ${st.getLayer("name_road_low")?.visibility?.value} road=${n("name_road")} ${st.getLayer("name_road")?.visibility?.value} b3=${n("building_3d")} order=" + st.layers.map { it.id }.let { "${it.indexOf("name_road_low")}/${it.indexOf("building_3d")}/${it.size}" } + " zoom=${m.cameraPosition.zoom} tilt=${m.cameraPosition.tilt}")
