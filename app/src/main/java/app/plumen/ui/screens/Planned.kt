@@ -118,7 +118,7 @@ internal data class Planned(
     }
 
     /** The charging stops as [app.plumen.domain.StopsDone] needs them. */
-    fun places() = plan.stops.map { app.plumen.domain.StopsDone.Place(it.at.charger.lat, it.at.charger.lon, it.at.alongKm, it.departSoc) }
+    fun places() = plan.stops.zip(targets()) { s, t -> app.plumen.domain.StopsDone.Place(t.lat, t.lon, s.at.alongKm, s.departSoc, t.enough) }
 
     /** The charging stops with the level to go on with. When the plan does not get to the destination, the last level is not enough. */
     fun targets() = plan.stops.mapIndexed { i, s ->
