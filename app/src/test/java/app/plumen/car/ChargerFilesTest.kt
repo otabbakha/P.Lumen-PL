@@ -121,6 +121,30 @@ class ChargerFilesTest {
         assertEquals(listOf("Border A"), near(f, 49.2, 10.99)!!.map { it.name })
     }
 
+    @Test fun stationsBesideTheRoadAreFoundEverywhereAlongIt() {
+        val f = start()
+        // A straight road to the east, one point every 300 m or so.
+        val road = app.plumen.route.Routing.withDistance((0..60).map { 49.2 to 10.6 + it * 0.0041 })
+        val wide = app.plumen.route.Routing.sample(road, 3.0)
+        // In the middle between two points 3 km apart: 2.4 km beside the road, and 2.7 km.
+        val lon = ((wide[1].lon + wide[2].lon) / 2 * 1e5).toInt()
+        source["AA.tsv.gz"] = gz("4922158\t$lon\t4\t300\t1\tBeside\t", "4922428\t$lon\t4\t300\t1\tToo far\t")
+        assertEquals(emptyList<Charger>(), runBlocking { f.within(wide.map { it.lat to it.lon }, 2.5, fast = true) })
+        assertEquals(listOf("Beside"), runBlocking { Chargers(okhttp3.OkHttpClient(), f).alongRoute(road) }.map { it.name })
+    }
+
+    @Test fun aSpotWithTwoEntriesIsOneLineAndCountsOnce() {
+        val f = start()
+        source["AA.tsv.gz"] = gz(
+            *Array(3) { "492000$it\t1060000\t4\t300\t1\tNet $it\t" }, *Array(3) { "492000$it\t1060000\t2\t22\t2\tNet $it\t" },
+        )
+        val c = Chargers(okhttp3.OkHttpClient(), f)
+        val l = runBlocking { c.near(49.2, 10.6, radiusKm = 8, limit = 3, withFast = true) }
+        assertEquals(listOf("Net 0", "Net 1", "Net 2"), l.map { it.name })
+        assertEquals(setOf(Slower(2, 22.0)), l.map { it.slower }.toSet())
+        assertEquals(listOf(null), runBlocking { c.near(49.2, 10.6, radiusKm = 8, limit = 3, minKw = 50) }.map { it.slower }.distinct())
+    }
+
     @Test fun renewsOnlyTheCountryInUseAndOnlyWithACompleteFile() {
         val f = start()
         near(f, 49.2, 10.6); near(f, 49.2, 11.7)

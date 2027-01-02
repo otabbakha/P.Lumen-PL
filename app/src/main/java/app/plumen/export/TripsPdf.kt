@@ -203,7 +203,7 @@ internal class TripsPdf(
             add(Column(s(R.string.pdf_date), false) { Fmt.listDay(Stats.date(it.group.startTs)) })
             add(Column(s(R.string.pdf_time), false) { Fmt.time(it.group.startTs) + "–" + Fmt.time(it.group.endTs) })
             if (r.category == null) add(Column(s(R.string.category), false) { ctx.getString(label(it.group.category)) })
-            add(Column(s(R.string.trip_driving), false) { Fmt.duration(it.group.drivingSec) })
+            add(Column(s(R.string.duration), false) { Fmt.duration(it.group.drivingSec) })
             add(Column(Units.distance.short, true, bold = true) { Fmt.dist(it.group.distanceKm, 1) })
             if (r.hasOdometer) add(Column(s(R.string.row_odometer), true, pale = true) { v(it.group.trips.last().endOdo) { o -> Fmt.dist(o) } })
             if (r.hasBattery) add(Column(s(R.string.battery), true) { battery(it.group) })

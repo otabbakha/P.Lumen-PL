@@ -212,7 +212,7 @@ class TripImporter(private val trips: TripDao, private val page: suspend (vehicl
                 endTs = fresh.endTs, distanceKm = fresh.distanceKm, endOdo = fresh.endOdo ?: saved.endOdo, avgSpeed = fresh.avgSpeed ?: saved.avgSpeed,
                 kwh = fresh.kwh ?: saved.kwh, kwhEstimated = fresh.kwh == null && saved.kwhEstimated,
                 reportedStartSoc = fresh.reportedStartSoc, reportedEndSoc = fresh.reportedEndSoc, reportedWh = fresh.reportedWh,
-                byLevel = false, packKwh = saved.packKwh.takeIf { !saved.byLevel }, fuelL = fresh.fuelL ?: saved.fuelL,
+                byLevel = false, reportedOff = false, packKwh = saved.packKwh.takeIf { !saved.byLevel }, fuelL = fresh.fuelL ?: saved.fuelL,
                 endLat = fresh.endLat ?: saved.endLat, endLon = fresh.endLon ?: saved.endLon, endAlt = fresh.endAlt ?: saved.endAlt,
             )
         }
@@ -234,7 +234,7 @@ class TripImporter(private val trips: TripDao, private val page: suspend (vehicl
         fun extend(saved: Trip, fresh: Trip): Trip = saved.copy(
             endTs = fresh.endTs, distanceKm = fresh.distanceKm, endOdo = fresh.endOdo, avgSpeed = fresh.avgSpeed,
             kwh = fresh.kwh, kwhEstimated = false, reportedStartSoc = fresh.reportedStartSoc, reportedEndSoc = fresh.reportedEndSoc, reportedWh = fresh.reportedWh,
-            byLevel = false, packKwh = saved.packKwh.takeIf { !saved.byLevel }, fuelL = fresh.fuelL, endSoc = null, socEntry = null,
+            byLevel = false, reportedOff = false, packKwh = saved.packKwh.takeIf { !saved.byLevel }, fuelL = fresh.fuelL, endSoc = null, socEntry = null,
             endLat = fresh.endLat, endLon = fresh.endLon, endAlt = fresh.endAlt,
         )
 
@@ -285,7 +285,7 @@ class TripImporter(private val trips: TripDao, private val page: suspend (vehicl
 
         /** A saved trip that still lacks its energy use (or positions) and is long enough to have one. */
         fun hasGaps(t: Trip): Boolean =
-            t.source != TripFile.SOURCE && t.distanceKm >= MIN_FILL_KM && (((t.kwh == null || t.kwhEstimated) && !t.byLevel && t.fuelL == null) || t.startLat == null || t.endLat == null)
+            t.source != TripFile.SOURCE && t.distanceKm >= MIN_FILL_KM && (((t.kwh == null || t.kwhEstimated) && !t.byLevel && !t.reportedOff && t.fuelL == null) || t.startLat == null || t.endLat == null)
 
         /**
          * [saved] with the gaps that [fresh] can fill: energy use and positions, only where [saved]
@@ -298,8 +298,8 @@ class TripImporter(private val trips: TripDao, private val page: suspend (vehicl
             // Electricity and fuel separately, so a plug-in hybrid gets the part that was missing.
             // A value calculated from the battery level counts as a gap: the measured one replaces it.
             val measuredKwh = saved.kwh.takeIf { !saved.kwhEstimated }
-            // The value from the level stays when the reported energy is known not to fit it (LevelUse).
-            val freshKwh = fresh.kwh?.takeIf { it > 0 && !saved.byLevel }
+            // The value from the level or the battery stays when the reported energy is known not to fit it (LevelUse, TripProof).
+            val freshKwh = fresh.kwh?.takeIf { it > 0 && !saved.byLevel && !saved.reportedOff }
             val kwh = measuredKwh ?: freshKwh ?: saved.kwh
             val estimated = measuredKwh == null && freshKwh == null && saved.kwhEstimated
             val fuel = saved.fuelL ?: fresh.fuelL?.takeIf { it > 0 }

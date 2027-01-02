@@ -25,6 +25,7 @@ import app.plumen.db.Trip
 import app.plumen.domain.PriceAsk
 import app.plumen.domain.CableTrust
 import app.plumen.domain.Capacity
+import app.plumen.domain.LevelDoubt
 import app.plumen.domain.LevelUse
 import app.plumen.domain.CarLookup
 import app.plumen.domain.CarAlerts
@@ -51,6 +52,7 @@ import app.plumen.domain.SocLog
 import app.plumen.domain.SocPoint
 import app.plumen.domain.TripImporter
 import app.plumen.domain.VehicleStatus
+import app.plumen.domain.TripProof
 import app.plumen.remote.Command
 import app.plumen.remote.CommandProblem
 import app.plumen.remote.CommandReport
@@ -582,7 +584,7 @@ class Repository(
         listOf("raw:status:", "raw:maintenance:", "raw:alerts:").forEach { k -> db.kv().startingWith(k).forEach { db.kv().delete(it.key) } }
         db.kv().startingWith(DriveCheck.KEY).forEach { putKv(it.key, DriveCheck.recent(it.value, nowSec())) }
         retireDepartures()
-        loadMissing(); loadAlertsUnread(); loadHold(); loadPriceAsk(); loadFault(); loadUsable(); updateCapacity(); runCatching { updateLevelUse() }; loadHealth(); loadClimateQuiet(); chargesSince()
+        loadMissing(); loadAlertsUnread(); loadHold(); loadPriceAsk(); loadFault(); loadUsable(); updateCapacity(); runCatching { updateLevelUse() }; loadHealth(); loadNoLevel(); loadClimateQuiet(); chargesSince()
         _loginState.value = auth.state
         kv("weather")?.let { _weather.value = decode(WeatherNow.serializer(), it) }
         _loaded.value = true
@@ -667,7 +669,7 @@ class Repository(
     private suspend fun select(id: String) {
         settings.update { it.copy(selectedVehicleId = id) }
         _status.value = kv("status:$id")?.let { decode(VehicleStatus.serializer(), it) }
-        loadMissing(); loadAlertsUnread(); loadHold(); loadPriceAsk(); loadUsable(); updateCapacity(); runCatching { updateLevelUse() }; loadHealth(); loadClimateQuiet()
+        loadMissing(); loadAlertsUnread(); loadHold(); loadPriceAsk(); loadUsable(); updateCapacity(); runCatching { updateLevelUse() }; loadHealth(); loadNoLevel(); loadClimateQuiet()
         _maintenance.value = kv("maintenance:$id")?.let { decode(Maintenance.serializer(), it) }
     }
 
@@ -691,7 +693,7 @@ class Repository(
             val s = settings.value
             val prev = _status.value
             val read = StatusParser.parse(raw, now, s.kwhCorrection, s.batteryKwh.takeIf { it > 0 }, prev)
-            val new = read.copy(cableDoubt = learnCable(read, raw).doubt)
+            val new = runCatching { withReadings(read, raw, now) }.getOrDefault(read).copy(cableDoubt = learnCable(read, raw).doubt)
             val changed = keepRaw(RawKind.STATUS, vehicleId, raw, now)
             putKv("status:$vehicleId", AppJson.encodeToString(VehicleStatus.serializer(), new))
             suspend fun lastEnd() = db.trips().since(vehicleId, now - 7 * 86400).filter { it.source != app.plumen.domain.TripFile.SOURCE }.mapNotNull { it.endOdo }.maxOrNull()
@@ -711,6 +713,7 @@ class Repository(
             if (new.energyCapacityKwh != null) putKv("kwh_corrected:$vehicleId", new.kwhCorrected.toString())
             _lastError.value = null
             runCatching { recordSoc(new, raw, now) }
+            runCatching { noteLevel(new, now) }
             runCatching { recordHealth(new) }
             // Both with the same opinion about the cable: a doubt that begins or ends is no change of the cable.
             val before = prev?.copy(cableDoubt = new.cableDoubt)
@@ -735,6 +738,7 @@ class Repository(
             if (withTrips && !wait && (parkAt > lastImport || TripImporter.importDue(now, lastImport,
                     kv("import_recheck:$vehicleId")?.toLongOrNull(), new.odometerKm, new.odometerAt, lastEnd()))) runCatching { trips = importTrips() }
             runCatching { estimateTrips(now) }
+            runCatching { proveTrips(now) }
             runCatching { fillTemperatures(now) }
             runCatching { fitCharges(now) }
             logDone(trips)
@@ -780,7 +784,7 @@ class Repository(
         changeStops(plan.at) {
             it.follow(plan.places(), charges, s.odometerKm, driven)
                 .charged(plan.places(), charges, plan.input.startSoc, plan.input.startOdo, plan.plan.road.km) { lat, lon -> app.plumen.car.AutoRoute.driven(plan, lat, lon) }
-                .standing(plan.input.startOdo, s.odometerKm, s.soc).charging(plan.places(), s.soc, now)
+                .standing(plan.input.startOdo, s.odometerKm, s.soc)
         }
     }
 
@@ -852,10 +856,9 @@ class Repository(
     }
 
     private fun logStatus(s: VehicleStatus, raw: JsonElement, changed: Boolean) {
-        val level = s.soc ?: s.fuelLevel
         val range = s.rangeTotalKm
         AppLog.add(LogEvent.STATUS_READ,
-            listOfNotNull(level?.let { "${it.toInt()} %" }, range?.let { "${it.toInt()} km" }).joinToString(", ").ifEmpty { "–" },
+            listOfNotNull(s.soc?.let { "${it.toInt()} %" } ?: s.fuelLevel?.let { "fuel ${it.toInt()} %" }, range?.let { "${it.toInt()} km" }).joinToString(", ").ifEmpty { "–" },
             if (s.latitude != null && s.longitude != null) "%.4f, %.4f".format(java.util.Locale.ROOT, s.latitude, s.longitude) else null)
         // Implausible values of the battery health are not shown (see StatusParser.health).
         val health = StatusParser.batteryLoad(raw)?.healthPct
@@ -922,19 +925,58 @@ class Repository(
         _carYears.value = kv("car_new_at:$vehicleId")?.toLongOrNull()?.let { HealthForAge.years(it, nowSec()) }
     }
 
+    private fun socPoint(s: VehicleStatus, raw: JsonElement): SocPoint? = s.updatedAt?.let { ts ->
+        SocPoint(ts, s.soc ?: return null, s.charging, s.preconditioning, SocLog.mileageAt(ts, s.odometerKm, s.odometerAt), StatusParser.batteryLoad(raw), s.outsideTemp, s.remainingChargeSec.takeIf { s.charging })
+    }
+
+    /** [read] with what the readings before it tell: a level that cannot be true is held back once ([LevelDoubt]), and what the charging time counts to ([app.plumen.domain.ChargeTimes]). */
+    private suspend fun withReadings(read: VehicleStatus, raw: JsonElement, now: Long): VehicleStatus {
+        val p = socPoint(read, raw) ?: return read
+        val log = SocLog.decode(kv("${SocLog.KEY}:$vehicleId"))
+        val key = "${LevelDoubt.KEY}:$vehicleId"
+        val held = LevelDoubt.decode(kv(key))
+        LevelDoubt.of(log.maxByOrNull { it.ts }, p, held)?.let { d ->
+            if (d != held) putKv(key, d.encode())
+            return app.plumen.domain.ChargeTimes.with(read.copy(soc = d.kept, levelHeld = true), log)
+        }
+        return app.plumen.domain.ChargeTimes.with(read, SocLog.add(log, p, now))
+    }
+
+    private val _noLevel = MutableStateFlow<app.plumen.domain.NoLevel?>(null)
+    /** How long this car has sent no battery level; null when it is not known, and for cars without a drive battery. */
+    val noLevel: StateFlow<app.plumen.domain.NoLevel?> = _noLevel.asStateFlow()
+
+    private suspend fun noteLevel(s: VehicleStatus, now: Long) {
+        if (s.powertrain == app.plumen.domain.Powertrain.COMBUSTION) { _noLevel.value = null; return }
+        val last = app.plumen.domain.NoLevel.decode(kv("${app.plumen.domain.NoLevel.KEY}:$vehicleId"))
+        keepNoLevel(app.plumen.domain.NoLevel.after(last, s.soc != null, known = last == null && socLog(now = now).isNotEmpty(), now))
+    }
+
+    private suspend fun keepNoLevel(n: app.plumen.domain.NoLevel) {
+        _noLevel.value = n
+        putKv("${app.plumen.domain.NoLevel.KEY}:$vehicleId", n.encode())
+    }
+
+    private suspend fun loadNoLevel() {
+        _noLevel.value = if (_status.value?.powertrain == app.plumen.domain.Powertrain.COMBUSTION) null else app.plumen.domain.NoLevel.decode(kv("${app.plumen.domain.NoLevel.KEY}:$vehicleId"))
+    }
+
+    /** The card about the missing level was closed, or asked for again. */
+    suspend fun showNoLevel(show: Boolean) { _noLevel.value?.let { keepNoLevel(it.copy(closed = !show)) } }
+
     /** Keeps the battery level of each reading (only on the phone, 14 days) for [estimateTrips] and problem reports. */
     private suspend fun recordSoc(s: VehicleStatus, raw: JsonElement, now: Long) {
         // Only with the car's own time: the fetch time of an old reading would place it wrongly.
         val ts = s.updatedAt ?: return
-        val soc = s.soc
-        if (soc == null) {
+        if (s.levelHeld) return
+        if (s.soc == null) {
             // Without a battery level only how warm it is, for [fillTemperatures]; the 0 is never read.
             val key = "${SocLog.TEMP_KEY}:$vehicleId"
             if (s.outsideTemp != null) putKv(key, SocLog.encode(SocLog.recent(SocLog.add(SocLog.decode(kv(key)), SocPoint(ts, 0.0, temp = s.outsideTemp), now), now)))
             return
         }
         val key = "${SocLog.KEY}:$vehicleId"
-        val p = SocPoint(ts, soc, s.charging, s.preconditioning, SocLog.mileageAt(ts, s.odometerKm, s.odometerAt), StatusParser.batteryLoad(raw), s.outsideTemp)
+        val p = socPoint(s, raw) ?: return
         val log = SocLog.add(SocLog.decode(kv(key)), p, now)
         putKv(key, SocLog.encode(log))
         // Not only the part the app calculates with: a charge of the time without the app open counts too.
@@ -989,6 +1031,19 @@ class Repository(
                 new.takeIf { it != t }
             }
         updateTrips(changed)
+    }
+
+    /** Holds the reported energy of new trips against the battery, see [TripProof]. Trips from before this was there are not touched. */
+    suspend fun proveTrips(now: Long = nowSec()) {
+        if (demo || vehicleId.isEmpty() || _status.value?.powertrain != app.plumen.domain.Powertrain.ELECTRIC) return
+        val key = "${TripProof.SINCE}:$vehicleId"
+        val since = kv(key)?.toLongOrNull() ?: now.also { putKv(key, it.toString()) }
+        // Cars that always report too little are worked out from the level anyway.
+        if (_levelUse.value.on) return
+        // All 14 days: the older readings were only kept for this and for reports.
+        val log = SocLog.decode(kv("${SocLog.KEY}:$vehicleId")).sortedBy { it.ts }
+        val from = log.firstOrNull()?.ts ?: return
+        updateTrips(TripProof.update(log, db.trips().since(vehicleId, maxOf(from, since) - 86400), db.charges().since(vehicleId, from - 86400), tripFactor(), capacityKwh, since, now))
     }
 
     /** The battery size counts as it is: typed in, or the trips of this car measure too little (see [Stats.fullKwh]). */
@@ -1134,6 +1189,7 @@ class Repository(
             updateTrips(app.plumen.domain.ManualSoc.reshare(db.trips().all(vid), datedSizes()::at, db.charges().all(vid)))
         }
         runCatching { estimateTrips(now) }
+        runCatching { proveTrips(now) }
         runCatching { updateLevelUse() }
         runCatching { keepStood(vid) }
         putKv("import_at:$vehicleId", now.toString())
@@ -1697,7 +1753,7 @@ class Repository(
         val status = _status.value?.let(::applied)
         AppLog.add(LogEvent.COMMAND_SENT, AppLog.command(cmd))
         if (cmd == Command.CLIMATE_ON || cmd == Command.CLIMATE_OFF || cmd == Command.PROGRAMS) putKv("climate_command:$vehicleId", "${nowSec()};${cmd.name}")
-        val r = remote.send(cmd, status, vin, background, onStep)
+        val r = withServices(remote.send(cmd, status, vin, background, onStep))
         if (r.ok) AppLog.add(LogEvent.COMMAND_ACCEPTED, AppLog.command(cmd))
         else if (r.underway) AppLog.add(LogEvent.COMMAND_UNDERWAY, AppLog.command(cmd))
         else AppLog.add(LogEvent.COMMAND_FAILED, AppLog.command(cmd), when (r.error) {
@@ -1743,7 +1799,11 @@ class Repository(
     }
 
     private fun report(cmd: Command, r: CommandResult): CommandReport? =
-        CommandProblem.of(r)?.let { CommandReport(cmd, r.steps.firstOrNull()?.atMs ?: System.currentTimeMillis(), it, r.steps) }
+        CommandProblem.of(r)?.let { CommandReport(cmd, r.steps.firstOrNull()?.atMs ?: System.currentTimeMillis(), it, r.steps, auth.brand.label) }
+
+    /** The server lets the app in but not listen for answers: with no remote service in the car's rights, that is most likely why. */
+    private suspend fun withServices(r: CommandResult): CommandResult =
+        if (!r.ok && CommandProblem.isListeningRefused(r.detail) && withoutRemote()) r.copy(noServices = true) else r
 
     private suspend fun keepFault(f: CommandReport?, worked: Boolean) {
         if (f == null && !worked) return // nothing was sent
@@ -1753,8 +1813,8 @@ class Repository(
 
     /** After the set-up: connects to the command server without sending a command. Returns what went wrong, or null when it works. */
     suspend fun checkRemote(again: Boolean = false): CommandReport? {
-        val r = if (again) remote.checkAgain() else remote.check()
-        val f = if (r.ok) null else CommandReport(null, r.steps.first().atMs, CommandProblem.of(r) ?: CommandProblem.CONNECTION, r.steps)
+        val r = withServices(if (again) remote.checkAgain() else remote.check())
+        val f = if (r.ok) null else CommandReport(null, r.steps.first().atMs, CommandProblem.of(r) ?: CommandProblem.CONNECTION, r.steps, auth.brand.label)
         AppLog.add(if (f == null) LogEvent.REMOTE_CHECKED else LogEvent.REMOTE_CHECK_FAILED, r.detail ?: r.error)
         keepFault(f, worked = true)
         return f

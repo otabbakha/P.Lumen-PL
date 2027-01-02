@@ -314,6 +314,9 @@ class ChargerFiles(
             val dLat = radiusKm / KM_PER_DEGREE * 1.01
             val from = ((points.minOf { it.first } - dLat) * 1e5).toInt()
             val to = ((points.maxOf { it.first } + dLat) * 1e5).toInt()
+            // By latitude, so that a station is only compared with the points around it: a long route has many.
+            fun band(lat: Double) = floor(lat / dLat).toInt()
+            val bands = points.groupBy { band(it.first) }
             val out = mutableListOf<Charger>()
             lines(gz) { l ->
                 // The latitude first: most lines are out of it at once.
@@ -321,7 +324,8 @@ class ChargerFiles(
                 if (lat < from || lat > to) return@lines
                 val c = parse(l) ?: return@lines
                 if (fast && !c.ccs && (c.maxKw ?: 0.0) < 50) return@lines
-                if (points.any { (la, lo) -> abs(la - c.lat) <= dLat && Chargers.distanceKm(la, lo, c.lat, c.lon) <= radiusKm })
+                val here = band(c.lat)
+                if ((here - 1..here + 1).any { b -> bands[b].orEmpty().any { (la, lo) -> abs(la - c.lat) <= dLat && Chargers.distanceKm(la, lo, c.lat, c.lon) <= radiusKm } })
                     out += c.copy(distanceKm = Chargers.distanceKm(points[0].first, points[0].second, c.lat, c.lon))
             }
             return out

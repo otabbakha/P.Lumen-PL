@@ -169,7 +169,8 @@ object ChargeGuard {
      */
     fun rate(s: VehicleStatus, log: List<SocPoint>): Rate? {
         val soc = s.soc ?: return null
-        val byCar = s.remainingChargeSec?.takeIf { it > 0 && soc < 100 }?.let { (100 - soc) / it * HOUR }
+        val end = s.chargeTo ?: 100
+        val byCar = s.remainingChargeSec?.takeIf { it > 0 && soc < end }?.let { (end - soc) / it * HOUR }
         val run = log.takeLastWhile { it.charging }
         val last = run.lastOrNull()
         val first = last?.let { l -> run.firstOrNull { l.ts - it.ts in 600..2 * HOUR } }

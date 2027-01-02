@@ -83,20 +83,21 @@ object Live {
         val limit = if (s.chargeLimit > 0) s.chargeLimit else 100
         val name = repo.vehicle?.label ?: ctx.getString(R.string.app_name)
         val title = if (new.charging) ctx.getString(R.string.live_charging_title, name, soc) else ctx.getString(R.string.live_plugged_title, name, soc)
-        val doneAt = new.reachAt(limit)
+        // Ended by the car itself, maybe at its own limit: it does not go on to the target of the app.
+        val finished = new.chargeFinished && !new.charging
         val parts = listOfNotNull(
             power(session, new, now, session?.let { repo.chargeCourse(it).pauses } ?: 0)?.let { "Ø " + Fmt.n(it, 1) + " kW" },
             session?.kwh?.takeIf { it > 0.05 }?.let { "+" + Fmt.n(it, 1) + " kWh" },
-            if (new.charging) doneAt?.let { ctx.getString(R.string.full_at_short, Fmt.time(it)) } else null,
+            new.reachAt(limit, now)?.let { Fmt.chargeAt(ctx, it) },
             session?.cost?.takeIf { it > 0.01 }?.let { Fmt.money(it) },
         )
         val open = PendingIntent.getActivity(ctx, 0, QuickCommand.open(ctx), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val b = NotificationCompat.Builder(ctx, Notifier.CH_LIVE)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(title)
-            .setContentText(parts.joinToString(" · ").ifEmpty { ctx.getString(R.string.live_target, limit) })
+            .setContentText(parts.joinToString(" · ").ifEmpty { if (finished) null else ctx.getString(R.string.live_target, limit) })
             // Only beside other values; without any, the text itself is the target.
-            .setSubText(if (parts.isEmpty()) null else ctx.getString(R.string.live_target, limit))
+            .setSubText(if (parts.isEmpty() || finished) null else ctx.getString(R.string.live_target, limit))
             .setProgress(100, soc, false)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
@@ -109,7 +110,7 @@ object Live {
                 putString("android.shortCriticalText", "$soc %")
             })
         if (new.charging) b.addAction(0, ctx.getString(R.string.live_stop), action(ctx, repo, Command.CHARGE_STOP, 1))
-        else if (soc < limit) b.addAction(0, ctx.getString(R.string.action_charge), action(ctx, repo, Command.CHARGE_START, 2))
+        else if (soc < limit && !finished) b.addAction(0, ctx.getString(R.string.action_charge), action(ctx, repo, Command.CHARGE_START, 2))
         runCatching { nm.notify(ID_LIVE, b.build()) }
     }
 
@@ -148,8 +149,8 @@ object Live {
             repo.putKv("rem_limit:$vid", "${session.startTs} $stopAt")
             Notifier.show(ctx, Notifier.CH_CHARGING, ID_LIMIT, ctx.getString(R.string.notif_limit_title, soc.toInt()), ctx.getString(R.string.notif_limit_text, stopAt))
         }
-        // charging stopped before the limit while still plugged in, unless this charge was already said to be enough
-        if (s.remindInterrupted && electric && prev?.charging == true && !new.charging && new.cable && soc != null && soc < limit - 2 && session?.let { told(repo, it) } == null) {
+        // charging stopped before the limit while still plugged in, but not ended by the car itself, and unless this charge was already said to be enough
+        if (s.remindInterrupted && electric && prev?.charging == true && !new.charging && !new.chargeFinished && new.cable && soc != null && soc < limit - 2 && session?.let { told(repo, it) } == null) {
             Notifier.show(ctx, Notifier.CH_REMINDERS, ID_INTERRUPTED, ctx.getString(R.string.rem_interrupted_title), ctx.getString(R.string.rem_interrupted_text, soc.toInt()),
                 ctx.getString(R.string.action_charge) to action(ctx, repo, Command.CHARGE_START, 12))
         }

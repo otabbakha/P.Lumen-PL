@@ -1,6 +1,5 @@
 package app.plumen.ui.screens
 
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -302,22 +301,18 @@ private fun TripDetails(g: TripGroup, vm: MainViewModel, context: TripsContext, 
                 size = 13, color = p.muted, modifier = Modifier.weight(1f),
             )
             if (enter) { Spacer(Modifier.width(10.dp)); PButton(stringResource(R.string.soc_enter)) { levels = true } }
-        } else Row(Modifier.fillMaxWidth().padding(top = 2.dp, bottom = if (g.stoodMin == null) 10.dp else 6.dp)) {
+        } else Row(Modifier.fillMaxWidth().padding(top = 2.dp, bottom = 10.dp)) {
             val st = remember(g, context) { context.stats(listOf(g)) }
-            Figure(Fmt.duration(g.drivingSec), stringResource(R.string.trip_driving), 17, Modifier.weight(1f))
+            Figure(Fmt.duration(g.drivingSec), stringResource(R.string.duration), 17, Modifier.weight(1f))
             if (kwh != null) Figure(Fmt.approx(g.kwhEstimated, Fmt.kwh(kwh)), stringResource(R.string.energy), 17, Modifier.weight(1f))
             else Figure(Fmt.litres(fuel), stringResource(R.string.fuel), 17, Modifier.weight(1f))
             Figure(if (st.hasCost) Fmt.approx(g.kwhEstimated, Fmt.money(st.cost)) else "–", stringResource(R.string.cost), 17, Modifier.weight(1f))
         }
-        if (!none) WholeTime(g, Modifier.fillMaxWidth().padding(bottom = 12.dp), androidx.compose.ui.text.style.TextAlign.Center)
         Segmented(TripCategory.entries.map { it to categoryLabel(it) }, cat) { c -> cat = c; vm.setCategory(g.ids, c) }
         Spacer(Modifier.height(12.dp))
         Divider()
         Spacer(Modifier.height(4.dp))
-        if (none) {
-            Detail(Ic.clock, stringResource(R.string.trip_driving), Fmt.duration(g.drivingSec))
-            WholeTime(g, Modifier.padding(start = 24.dp, bottom = 6.dp))
-        }
+        if (none) Detail(Ic.clock, stringResource(R.string.duration), Fmt.duration(g.drivingSec))
         if (g.drivingSec > 0) Detail(Ic.gauge, stringResource(R.string.avg_speed), Fmt.speed(g.distanceKm / (g.drivingSec / 3600.0)))
         // Both kinds of energy in a plug-in hybrid.
         if (kwh != null && fuel != null) Detail(Ic.fuel, stringResource(R.string.fuel_used), Fmt.litres(fuel))
@@ -359,15 +354,6 @@ private fun TripDetails(g: TripGroup, vm: MainViewModel, context: TripsContext, 
     }
     if (levels && stretch != null) SocSheet(remember(stretch) { TripGroup(stretch) }, app.plumen.domain.ManualSoc.entryOf(stretch, g.trips).map { it.id }, vm) { levels = false }
     if (how) LevelSheet(g.trips.firstNotNullOfOrNull { t -> t.packKwh.takeIf { t.byLevel } } ?: 0.0, vm.levelUse.collectAsStateWithLifecycle().value.chargesLeft) { how = false }
-}
-
-/** The whole time with the stops, below the driving time. A narrow screen breaks it at the dot only. */
-@Composable
-private fun WholeTime(g: TripGroup, modifier: Modifier, align: androidx.compose.ui.text.style.TextAlign? = null) {
-    val stood = g.stoodMin ?: return
-    fun time(min: Int) = Fmt.duration(min * 60L)
-    val parts = listOf(stringResource(R.string.trip_in_total, time(g.wholeMin)), stringResource(R.string.trip_stopped, time(stood)))
-    Txt(parts.joinToString(" · ") { it.replace(' ', '\u00a0') }, size = 12, color = P.c.muted, modifier = modifier, align = align)
 }
 
 @Composable
@@ -436,30 +422,5 @@ private fun SocSheet(g: TripGroup, entered: List<Long>, vm: MainViewModel, onDis
             val ok = both && startNow > endNow && fits
             PButton(stringResource(R.string.save), Modifier.weight(1f), selected = ok, enabled = ok) { vm.setTripSoc(g.ids, startNow.toDouble() to endNow.toDouble()); onDismiss() }
         }
-    }
-}
-
-private class TmpLeg(val to: String, val km: Double, val min: Int, val pause: Int = 0, val charge: Int? = null, val soc: Double = 0.0)
-/** Preview only: invented trips. */
-@Composable
-internal fun TmpTime(vm: MainViewModel, page: String) {
-    val settings by vm.settings.collectAsStateWithLifecycle()
-    val day = java.time.LocalDate.now().minusDays(1)
-    fun group(from: String, legs: List<TmpLeg>): TripGroup {
-        var t = day.atTime(8, 20).atZone(java.time.ZoneId.systemDefault()).toEpochSecond(); var soc = 82.0; val none = page.startsWith("zeitohne"); var at = from
-        val trips = legs.mapIndexed { i, l ->
-            val end = soc - l.km * 0.42
-            app.plumen.db.Trip(id = 100L + i, vehicleId = "demo", startTs = t, endTs = t + l.min * 60L, distanceKm = l.km, kwh = if (page.startsWith("zeitohne")) null else l.km * 0.187, avgSpeed = l.km / l.min * 60, startSoc = soc.takeIf { !none }, endSoc = end.takeIf { !none },
-                temp = 6.0, source = "cloud", category = TripCategory.PRIVATE, startAddress = at, endAddress = l.to).also { t += (l.min + l.pause) * 60L; at = l.to; soc = if (l.charge != null) l.soc else end }
-        }
-        return TripGroup(trips, legs.dropLast(1).map { l -> l.charge?.let { it * 60L } })
-    }
-    val g = remember(page) { when {
-        page.startsWith("zeitkurz") -> group("Hamburg, Musterweg", listOf(TmpLeg("Lüneburg, Beispielstraße", 54.3, 47)))
-        page.startsWith("zeitpark") || page.startsWith("zeitohne") -> group("Hamburg, Musterweg", listOf(TmpLeg("Buchholz, Musterallee", 36.2, 34, 22), TmpLeg("Lüneburg, Beispielstraße", 48.1, 43)))
-        else -> group("Hamburg, Musterweg", listOf(TmpLeg("Ladepark Nord", 118.4, 88, 31, 26, 78.0), TmpLeg("Rasthof Eichental", 109.7, 79, 38, 24, 80.0), TmpLeg("Autohof Lindenau", 121.3, 84, 29, 27, 79.0), TmpLeg("Ladepark Waldrand", 88.6, 71, 24, 19, 70.0), TmpLeg("Würzburg, Beispielufer", 76.2, 62)))
-    } }
-    Box(Modifier.fillMaxSize().background(P.c.background).statusBarsPadding()) {
-        DayPlanPage(vm, OpenDay(day, g.first.id), listOf(g), TripsContext(emptyList(), settings, emptyList(), java.time.LocalDate.now()), emptyList(), {}) {}
     }
 }

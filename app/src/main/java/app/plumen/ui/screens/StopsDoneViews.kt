@@ -12,12 +12,8 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -29,7 +25,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LocalTextStyle
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -38,6 +33,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -57,10 +53,6 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.collapse
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.expand
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
@@ -177,34 +169,45 @@ internal class Held {
 @Composable
 internal fun rememberHeld() = remember { Held() }
 
-/** The open charging stops below the route; with [history] the ones that are done above them. */
+/** The charging stops below the route: all of them, or once some are done only the next one, with the way to the others. */
 @Composable
-internal fun StopList(pl: Planned, done: StopsDone, marks: StopsDone.Marks, arrive: List<Arrival>, play: Boolean, onGone: (Set<Int>) -> Unit, history: Boolean, onRestore: (Int) -> Unit, eat: Eating? = null, onStop: (Int) -> Unit) {
+internal fun StopList(pl: Planned, done: StopsDone, arrive: List<Arrival>, play: Boolean, onGone: (Set<Int>) -> Unit, eat: Eating? = null, onStop: (Int) -> Unit) {
+    val p = P.c
     val stops = pl.plan.stops
     if (stops.isEmpty()) return
     val leaving = done.done.filterTo(mutableSetOf()) { it !in done.seen && it in stops.indices }
     val gone = done.done.filterTo(mutableSetOf()) { it in done.seen && it in stops.indices }
-    val first = stops.indices.firstOrNull { it !in gone }
+    val next = done.firstOpen(stops.size)
+    var all by rememberSaveable(pl.at) { mutableStateOf(false) }
     val held = rememberHeld()
     // Opened again, the list is only as high as it has to be.
     LaunchedEffect(play) { if (!play) held.free() }
     val t = rememberLeaving(leaving, play, held::hold, onGone)
-    History(history, gone.sorted().map { it to stops[it].at.charger.label() }, onRestore, onClick = onStop)
+    // Before the first one has left, the list is still the whole one.
+    val whole = all || gone.isEmpty()
     Column(held.modifier()) {
         stops.forEachIndexed { i, st ->
             key(i) {
-                val row: @Composable () -> Unit = { StopRow(i, st, arrive[i], marks) { onStop(i) } }
+                val row: @Composable () -> Unit = { StopRow(i, st, arrive[i]) { onStop(i) } }
                 if (i in leaving) LeavingRow(t, RoundedCornerShape(14.dp)) { row() }
-                else AnimatedVisibility(i !in gone, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
+                else AnimatedVisibility(whole || i == next, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
                     Column {
-                        if (first != null && i > first) Divider()
-                        row()
-                        if (eat != null) EatHint(i, pl, eat)
+                        if (i > 0 && whole) Divider()
+                        if (i in gone) DoneRow(st) { onStop(i) } else row()
+                        if (eat != null && i !in gone) EatHint(i, pl, eat)
                     }
                 }
             }
         }
-        if (first == null) AllDone(pl.dest.name)
+        if (next == stops.size && leaving.isEmpty()) AllDone(pl.dest.name, divider = whole)
+        if (gone.isNotEmpty()) Row(
+            Modifier.clip(RoundedCornerShape(8.dp)).clickable(role = Role.Button) { held.free(); all = !all }.heightIn(min = 44.dp).padding(horizontal = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Txt(stringResource(if (all) R.string.route_show_next else R.string.route_show_all), size = 14, color = p.active, weight = FontWeight.SemiBold)
+            Spacer(Modifier.width(4.dp))
+            Icon(Ic.chevron, null, tint = p.active, modifier = Modifier.size(16.dp).rotate(if (all) -90f else 90f))
+        }
     }
 }
 
@@ -249,107 +252,26 @@ private fun EatHint(i: Int, pl: Planned, eat: Eating) {
     }
 }
 
-/** The stops that are done, by position and name, while [open]. Each can be brought back; [onClick] opens it where that is possible. */
+/** A stop that is done, in the opened list. */
 @Composable
-internal fun History(open: Boolean, stops: List<Pair<Int, String>>, onRestore: (Int) -> Unit, modifier: Modifier = Modifier, onClick: ((Int) -> Unit)? = null) =
-    AnimatedVisibility(open && stops.isNotEmpty(), enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
-        Column(modifier.padding(bottom = 8.dp)) {
-            stops.forEachIndexed { n, (i, name) ->
-                if (n > 0) Divider()
-                DoneRow(name, onClick?.let { { it(i) } }) { onRestore(i) }
-            }
-        }
-    }
-
-/** Shows and hides the stops that are done. */
-@Composable
-internal fun HistoryButton(open: Boolean, onClick: () -> Unit) = Row(
-    Modifier.clip(RoundedCornerShape(8.dp)).clickable(role = Role.Button, onClick = onClick)
-        .semantics { if (open) collapse { onClick(); true } else expand { onClick(); true } }.heightIn(min = 48.dp).padding(horizontal = 4.dp),
-    verticalAlignment = Alignment.CenterVertically,
-) {
-    Txt(stringResource(R.string.route_history), size = 14, color = P.c.active, weight = FontWeight.SemiBold, maxLines = 1)
-    Spacer(Modifier.width(4.dp))
-    Icon(Ic.chevron, null, tint = P.c.active, modifier = Modifier.size(16.dp).rotate(if (open) -90f else 90f))
-}
-
-@Composable
-private fun DoneRow(name: String, onClick: (() -> Unit)?, onRestore: () -> Unit) {
+private fun DoneRow(st: app.plumen.route.Stop, onClick: () -> Unit) {
     val p = P.c
-    val large = largeFont
-    val say = stringResource(R.string.route_restore) + ", " + name
-    val restore: @Composable () -> Unit = {
-        Box(Modifier.semantics { contentDescription = say }.clip(RoundedCornerShape(8.dp)).clickable(role = Role.Button, onClick = onRestore).heightIn(min = 48.dp).padding(horizontal = 4.dp), contentAlignment = Alignment.CenterStart) {
-            Txt(stringResource(R.string.route_restore), size = 13, color = p.active, weight = FontWeight.SemiBold)
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(onClick = onClick).padding(vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
+        DoneMark()
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Txt(st.at.charger.label(), size = 15, color = p.dim, maxLines = if (largeFont) 2 else 1)
+            Txt(stringResource(R.string.route_done), size = 12, color = p.dim)
         }
-    }
-    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        Row(
-            Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier).padding(vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            DoneMark()
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
-                Txt(name, size = 15, color = p.dim, maxLines = if (large) 2 else 1)
-                Txt(stringResource(R.string.route_done), size = 12, color = p.dim)
-                // With a large font the name needs the whole line.
-                if (large) restore()
-            }
-        }
-        if (!large) { Spacer(Modifier.width(8.dp)); restore() }
-    }
-}
-
-/** The colour of a place in a list of stops: green where the car stands. */
-@Composable
-internal fun StopsDone.Marks.color(i: Int): Color = if (i == here) P.c.green else P.c.active
-
-/**
- * The [name] of the place [i] of the route, behind it whether the car is there or goes there next, and the star of a preferred network.
- * What does not fit behind the name goes below it, so none of it is cut.
- */
-@Composable
-internal fun StopName(i: Int, name: String, marks: StopsDone.Marks, preferred: Boolean = false, color: Color = P.c.text) {
-    val word = when (i) { marks.here -> stringResource(R.string.route_here); marks.next -> stringResource(R.string.route_next); else -> null }
-    val say: @Composable (String) -> Unit = { Txt(it, size = 12, weight = FontWeight.SemiBold, color = marks.color(i), maxLines = 1) }
-    val liked = stringResource(R.string.route_preferred)
-    val star: @Composable () -> Unit = {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(Ic.star, null, tint = P.c.active, modifier = Modifier.size(13.dp))
-            Spacer(Modifier.width(3.dp))
-            Txt(liked, size = 12, color = P.c.active, maxLines = 1)
-        }
-    }
-    val large = largeFont
-    val measurer = rememberTextMeasurer(); val font = LocalTextStyle.current
-    BoxWithConstraints {
-        val room = constraints.maxWidth
-        val fits = with(LocalDensity.current) {
-            fun wide(text: String, size: Int, weight: FontWeight = FontWeight.Normal) = measurer.measure(text, font.copy(fontSize = size.sp, fontWeight = weight, letterSpacing = 0.sp), maxLines = 1).size.width
-            val rest = (if (word == null) 0 else wide(" · $word", 12, FontWeight.SemiBold)) + if (preferred) wide(liked, 12) + 22.dp.roundToPx() else 0
-            // Two pixels for rounding.
-            wide(name, 15) + rest + 2 <= room
-        }
-        // Only a name that stands alone with its star is cut, as long as the font is not large.
-        if (fits || word == null && !large) Row(verticalAlignment = Alignment.CenterVertically) {
-            Txt(name, size = 15, color = color, maxLines = 1, modifier = Modifier.weight(1f, fill = false))
-            if (word != null) say(" · $word")
-            if (preferred) { Spacer(Modifier.width(6.dp)); star() }
-        } else Column {
-            Txt(name, size = 15, color = color, maxLines = 2)
-            @OptIn(ExperimentalLayoutApi::class) FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                if (word != null) say(word)
-                if (preferred) star()
-            }
-        }
+        Icon(Ic.chevron, null, tint = p.dim, modifier = Modifier.size(18.dp))
     }
 }
 
 /** After the last stop: only the destination is left. */
 @Composable
-private fun AllDone(dest: String) {
+private fun AllDone(dest: String, divider: Boolean) {
     val p = P.c
+    if (divider) Divider()
     Row(Modifier.padding(vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
         DoneMark(); Spacer(Modifier.width(12.dp)); Txt(stringResource(R.string.route_all_done), size = 15)
     }

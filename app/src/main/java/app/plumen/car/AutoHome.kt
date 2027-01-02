@@ -47,7 +47,7 @@ internal data class AutoTrip(val km: Double, val cost: Double?, val use: Double?
 /** Everything the start page and the charging page show in the car. */
 internal data class AutoHome(
     val level: Double?, val rangeKm: Double?, val limit: Int, val charging: Boolean,
-    val kw: Double?, val fullAt: Long?, val updatedAt: Long?, val trip: AutoTrip?, val route: AutoRoute?,
+    val kw: Double?, val fullAt: app.plumen.domain.ChargeAt?, val updatedAt: Long?, val trip: AutoTrip?, val route: AutoRoute?,
     /** The drive under way; null in [onRoad] when its start is not known. */
     val run: AutoTrip? = null, val onRoad: Boolean = false,
     /** The power of a fast charge under way by level; empty until there is enough for a line. */
@@ -75,7 +75,7 @@ internal data class AutoHome(
                 level = if (fuel) s.fuelLevel else s.soc, rangeKm = repo.rangeKm(s), limit = if (fuel) 0 else st.chargeLimit,
                 charging = s.charging,
                 kw = if (s.charging) part { ChargeCalc.runningKw(repo.db.charges().running(id), s, now) } else null,
-                fullAt = s.reachAt(st.chargeLimit.takeIf { it > 0 } ?: 100), updatedAt = s.updatedAt ?: s.fetchedAt, trip = trip,
+                fullAt = s.reachAt(st.chargeLimit.takeIf { it > 0 } ?: 100, now), updatedAt = s.updatedAt ?: s.fetchedAt, trip = trip,
                 run = part { run?.trips(s, id, repo.capacityKwh.takeIf { repo.levelUse.value.on })?.let { parts -> run.whole(parts, trips, st.mergePauseMinutes, repo.db.charges().all(id)) }?.let { AutoTrip.live(it, history, cost(it)).copy(kmh = run.kmh(it)) } },
                 onRoad = run != null && !s.charging,
                 route = part { RouteStore(app).load(id, now)?.let { AutoRoute.of(it.planned, s.latitude, s.longitude, repo.stopsDone(), s, now) } },

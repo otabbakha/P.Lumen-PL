@@ -935,6 +935,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         return app.plumen.export.ReportMail.full(details, readings, app.plumen.ui.screens.logReport(ctx))
     }
 
+    /** The card about a missing battery level: closed, or asked for again. */
+    fun showNoLevel(show: Boolean) { viewModelScope.launch { repo.showNoLevel(show) } }
+
     fun setCarYears(years: Int) { viewModelScope.launch { repo.setCarYears(years) } }
 
     /** Problem report for testers: app, phone and vehicle model, no personal data (no VIN, place, account). */
@@ -997,6 +1000,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             }
             // Only counted: saved trips stay as they are.
             appendLine("Trips saved without energy correction, last import of the whole history: ${runCatching { repo.kv("import_uncorrected:${st.selectedVehicleId}") }.getOrNull() ?: "not done yet"}")
+            app.plumen.domain.TripProof.summary(runCatching { repo.db.trips().all(st.selectedVehicleId) }.getOrDefault(emptyList()), runCatching { repo.tripFactor() }.getOrDefault(1.0)).forEachIndexed { i, l -> appendLine("Trip energy replaced ${i + 1}: $l") }
+            app.plumen.domain.LevelDoubt.decode(runCatching { repo.kv("${app.plumen.domain.LevelDoubt.KEY}:${st.selectedVehicleId}") }.getOrNull())?.let { d ->
+                appendLine("Battery level held back: car said ${d.said} %, kept ${d.kept} % · ${(System.currentTimeMillis() / 1000 - d.ts) / 3600} h ago")
+            }
+            repo.noLevel.value?.takeIf { s?.soc == null }?.let { appendLine("No battery level: ${it.replies} answers · ${(System.currentTimeMillis() / 1000 - it.since) / 86400} days · ${if (it.had) "had one before" else "never one"}") }
+            appendLine("Charging time: remaining ${s?.remainingChargeSec?.let { "${it / 60} min" } ?: "–"} · counts to ${s?.chargeTo?.let { "$it %" } ?: "unknown"}")
             appendLine("Trips from the battery level: " + repo.levelUse.value.let { u -> (if (u.on) "yes" else "no") + " · " + (u.check ?: if (u.learning) "no battery size yet, energy looks too low" else "nothing to compare") })
             appendLine("kWh correction: ${st.kwhCorrection.name.lowercase()} · acting now: ${s?.let { if (it.kwhCorrected) "yes" else "no" } ?: "unknown"} · factor for trips ${runCatching { repo.tripFactor() }.getOrNull() ?: "–"} · battery size entered: ${st.batteryKwh.takeIf { it > 0 }?.let { "$it kWh" } ?: "none"}")
             appendLine("Trip energy against battery level, as reported, last import of the whole history:\n  " +
@@ -1010,6 +1019,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             app.plumen.domain.DriveCheck.summary(runCatching { repo.kv("${app.plumen.domain.DriveCheck.KEY}:${st.selectedVehicleId}") }.getOrNull())
                 .forEachIndexed { i, l -> appendLine("Drive ${i + 1}: $l") }
             val answers = runCatching { withContext(Dispatchers.IO) { repo.rawStore.read(RawKind.STATUS, st.selectedVehicleId, System.currentTimeMillis() / 1000) } }.getOrDefault(emptyList())
+            if (s != null && s.soc == null) answers.lastOrNull { it.json != null }?.let { appendLine("No battery level, fields sent: " + app.plumen.domain.StatusParser.energyFields(it.json)) }
             // Whether the car contradicts itself about the cable; no place.
             runCatching { withContext(Dispatchers.IO) { app.plumen.domain.CableCheck.summary(answers) } }
                 .getOrDefault(emptyList()).forEachIndexed { i, l -> appendLine("Cable ${i + 1}: $l") }
@@ -1126,7 +1136,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             } else fail(
                 CommandProgress.failedAt(r),
                 CommandProblem.of(r)?.text ?: R.string.msg_command_not_ready,
-                CommandProblem.of(r)?.let { CommandReport(cmd, sentAt * 1000, it, r.steps) },
+                CommandProblem.of(r)?.let { CommandReport(cmd, sentAt * 1000, it, r.steps, repo.auth.brand.label) },
             )
         } finally { slow.cancel(); _busy.value = null; updateRemoteInfo() }
     }

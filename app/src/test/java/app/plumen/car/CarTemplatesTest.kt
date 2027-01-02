@@ -53,7 +53,7 @@ class CarTemplatesTest {
     }
 
     @Test fun theChargingPageIsAllowed() {
-        val rows = valueRows(ctx, listOf(R.string.state_charging to CarText.charging(ctx, home.copy(kw = 50.0, fullAt = 1893492000)), R.string.aa_last_trip to CarText.chargingTrip(home.trip)))
+        val rows = valueRows(ctx, listOf(R.string.state_charging to CarText.charging(ctx, home.copy(kw = 50.0, fullAt = app.plumen.domain.ChargeAt(90, 1893492000, about = false))), R.string.aa_last_trip to CarText.chargingTrip(home.trip)))
         val t = valuesTemplate(ctx, "P.Lumen", rows, null, "10:00", {}, {}, {}) as PaneTemplate
         assertTrue(t.pane.rows[0].texts[0].toString().contains("50"))
         assertTrue(t.pane.rows[0].texts[1].toString().contains("90 % at"))
@@ -76,6 +76,10 @@ class CarTemplatesTest {
         val ch = Charger("", 1.0, 1.0, 0.4, 2, 22.0, false, true)
         val row = list(listOf(chargerRow(ctx, 0, ch) {})).itemList!!.items.single() as androidx.car.app.model.Row
         assertEquals("2 × 22 kW · Type 2", row.texts[1].toString())
+        // Fast and slow ones in one spot: the slow ones only where there is room.
+        val both = chargerRow(ctx, 0, ch.copy(points = 4, maxKw = 300.0, ccs = true, slower = Slower(2, 22.0))) {}.texts[1]
+        assertEquals("4 × 300 kW, 2 × 22 kW · CCS / Type 2", both.toString())
+        assertEquals(listOf("4 × 300 kW · CCS / Type 2"), both.variants.map { it.toString() })
         // Nothing known about it: only the distance.
         assertEquals(1, chargerRow(ctx, 0, ch.copy(points = null, maxKw = null, type2 = false)) {}.texts.size)
     }

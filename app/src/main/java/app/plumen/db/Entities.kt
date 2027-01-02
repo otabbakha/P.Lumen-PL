@@ -57,6 +57,8 @@ data class Trip(
     val reportedWh: Double? = null,
     /** The reported energy does not fit the battery level: [kwh] comes from the level and [packKwh] (see LevelUse). None when the drop is too small. */
     val byLevel: Boolean = false,
+    /** The reported energy is far from what the battery lost on this trip: [kwh] comes from the battery, [reportedWh] stays (see TripProof). */
+    val reportedOff: Boolean = false,
 ) {
     /** For sums and averages: also the small energy that a trip on its own does not show. */
     val sumKwh: Double? get() = kwh ?: app.plumen.domain.LevelUse.tiny(this)

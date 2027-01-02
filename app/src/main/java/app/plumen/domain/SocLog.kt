@@ -3,8 +3,11 @@ package app.plumen.domain
 import app.plumen.db.Trip
 import java.util.Locale
 
-/** One reading of the battery level: when the car reported it, whether it was charging or preconditioning, the mileage (km) and the temperature outside (°C). */
-data class SocPoint(val ts: Long, val soc: Double, val charging: Boolean = false, val precond: Boolean = false, val odo: Double? = null, val load: BatteryLoad? = null, val temp: Double? = null)
+/** One reading of the battery level: when the car reported it, whether it was charging or preconditioning, the mileage (km), the temperature outside (°C) and the remaining charging time the car reported (s). */
+data class SocPoint(
+    val ts: Long, val soc: Double, val charging: Boolean = false, val precond: Boolean = false, val odo: Double? = null, val load: BatteryLoad? = null, val temp: Double? = null,
+    val leftSec: Long? = null,
+)
 
 /**
  * What the car says about the energy in the battery, exactly as reported (Wh, no correction factor):
@@ -45,7 +48,7 @@ object SocLog {
     /** Trips shorter than this are not calculated. */
     const val MIN_KM = 1.0
     /** Charged right before or after a trip, its readings on the road must cover at least this part of the way. */
-    private const val MIN_SEEN = 0.75
+    const val MIN_SEEN = 0.75
 
     fun decode(s: String?): List<SocPoint> =
         s.orEmpty().split(';').mapNotNull { e ->
@@ -53,7 +56,7 @@ object SocLog {
             if (p.size < 2) return@mapNotNull null
             val ts = p[0].toLongOrNull() ?: return@mapNotNull null
             val soc = p[1].toDoubleOrNull() ?: return@mapNotNull null
-            SocPoint(ts, soc, p.getOrNull(2) == "1", p.getOrNull(3) == "1", p.getOrNull(4)?.toDoubleOrNull(), decodeLoad(p.drop(5)), p.getOrNull(9)?.toDoubleOrNull())
+            SocPoint(ts, soc, p.getOrNull(2) == "1", p.getOrNull(3) == "1", p.getOrNull(4)?.toDoubleOrNull(), decodeLoad(p.drop(5)), p.getOrNull(9)?.toDoubleOrNull(), p.getOrNull(10)?.toLongOrNull())
         }
 
     private fun decodeLoad(p: List<String>): BatteryLoad? {
@@ -65,7 +68,7 @@ object SocLog {
     private fun encodeRest(p: SocPoint): String {
         fun n(v: Double?) = v?.let { String.format(Locale.US, "%.1f", it) }.orEmpty()
         val l = p.load
-        return (listOf(n(p.odo), n(l?.residualWh), n(l?.capacityWh), n(l?.healthPct), l?.at?.toString().orEmpty(), n(p.temp)))
+        return (listOf(n(p.odo), n(l?.residualWh), n(l?.capacityWh), n(l?.healthPct), l?.at?.toString().orEmpty(), n(p.temp), p.leftSec?.toString().orEmpty()))
             .dropLastWhile { it.isEmpty() }.joinToString("") { ",$it" }
     }
 
@@ -80,7 +83,7 @@ object SocLog {
         fun v(x: Double?) = x?.let { String.format(Locale.US, "%.1f", it) } ?: "–"
         val l = p.load
         return "level ${v(p.soc)} % · residual ${v(l?.residualWh)} Wh · capacity ${v(l?.capacityWh)} Wh · health ${v(l?.healthPct)} %" +
-            " · energy time ${l?.at?.let { "${it - p.ts} s" } ?: "–"}" + if (p.charging) " · charging" else ""
+            " · energy time ${l?.at?.let { "${it - p.ts} s" } ?: "–"}" + if (p.charging) " · charging · remaining ${p.leftSec?.let { "${it / 60} min" } ?: "–"}" else ""
     }
 
     fun encode(list: List<SocPoint>): String =
@@ -208,10 +211,10 @@ object SocLog {
     private fun endOf(t: Trip) = maxOf(t.startTs + 1, t.endTs - END_TOLERANCE_SEC)
 
     /**
-     * Its energy came with another trip log (source "live"), from the level the history reports (LevelUse) or from levels the user typed in, which is not recalculated here.
+     * Its energy came with another trip log (source "live"), from the level the history reports (LevelUse), from the battery instead of a wrong report ([TripProof]) or from levels the user typed in, which is not recalculated here.
      * A trip from a file never gets an estimate: it only has whole minutes and kilometres.
      */
-    private fun imported(t: Trip) = t.socEntry != null || t.byLevel || t.source == TripFile.SOURCE || (t.kwh != null && t.source == "live")
+    private fun imported(t: Trip) = t.socEntry != null || t.byLevel || t.reportedOff || t.source == TripFile.SOURCE || (t.kwh != null && t.source == "live")
 
     private fun known(t: Trip) = t.kwh != null && (!t.kwhEstimated || imported(t))
 

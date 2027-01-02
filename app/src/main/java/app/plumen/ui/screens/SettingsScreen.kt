@@ -724,7 +724,7 @@ internal fun SetupResult(s: SetupUi, onRetry: (() -> Unit)?) {
             SetupStep(stringResource(R.string.setup_checking), done = false, active = s.phase == SetupPhase.CHECKING)
         }
         SetupPhase.WORKS -> ResultLine(true, stringResource(R.string.setup_works))
-        SetupPhase.FAILED -> s.error?.let { ResultLine(false, stringResource(it), s.report?.let { { details = true } }) }
+        SetupPhase.FAILED -> s.error?.let { ResultLine(false, stringResource(it, s.report?.brand.orEmpty()), s.report?.let { { details = true } }) }
     }
     s.report?.let { r -> if (details) app.plumen.ui.CommandReportSheet(r, canRetry = !s.busy, onRetry = onRetry) { details = false } }
 }
