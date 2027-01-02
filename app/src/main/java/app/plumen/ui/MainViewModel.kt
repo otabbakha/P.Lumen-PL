@@ -1280,7 +1280,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }.getOrNull()
 
     /** The command shown under the buttons: running, just finished, or failed. */
-    private val _command = MutableStateFlow<CommandProgress?>(null)
+    private val _command = MutableStateFlow<CommandProgress?>(if (app.plumen.tmpPage != "echt") null else CommandProgress(3, Command.CLIMATE_ON, step = CommandStep.DONE, error = CommandProblem.NOT_STARTED.text, report = CommandReport(Command.CLIMATE_ON, 1, CommandProblem.NOT_STARTED, emptyList(), "Peugeot", null, 50)))
     val command = _command.asStateFlow()
     private var retry: (() -> Unit)? = null
     fun retryCommand() { retry?.invoke() }
@@ -1293,6 +1293,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun closeFault(f: CommandReport) { viewModelScope.launch { repo.seeFault(f) } }
+
+    init {
+        // The card must not say that the climate control is off while the car reports it on.
+        viewModelScope.launch {
+            kotlinx.coroutines.flow.combine(status, _command, repo.commandFault) { s, c, f -> c?.takeIf { it.report?.overtaken(s) == true } to f?.takeIf { it.overtaken(s) } }
+                .distinctUntilChanged().collect { (c, f) -> if (c != null) closeCommand(c.id) else if (f != null) closeFault(f) }
+        }
+    }
 
     /**
      * Polls the car's status until it shows the command: the expected state (climate, charging,

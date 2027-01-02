@@ -25,15 +25,26 @@ def tab(t):
 def low(t,n=6):
     for _ in range(n):
         b=[b for x,b in nodes() if x==t and 300<b[1]<1900]
-        if b: return b[0]
+        if b:
+            time.sleep(1.5); return next((c for x,c in nodes() if x==t),b[0])
         sh('input','swipe','500','1500','500','900','400'); time.sleep(1.5)
     print('!! low',t)
-def weg(l,ni,sc,on):
-    sh('setprop','debug.plumen.page','weg'); start(l,ni,sc); tab(T[l][1]); tapb(low(T[l][2])); time.sleep(2); b=low(T[l][3])
-    if on: tapb(b); time.sleep(2)
-    low(T[l][4]); sh1('weg1_'+l)
 
-weg('fr',True,'1.5',True); weg('en',False,'1.0',False); tapb(low(T['en'][4])); sh1('weg3_en')
+def weg(l,ni,sc,on):
+    sh('setprop','debug.plumen.page','weg'); start(l,ni,sc); tab(T[l][1]); tapb(low(T[l][2])); time.sleep(3); b=low(T[l][3])
+    if on and b: tapb(b); time.sleep(3)
+    sh1('weg0_'+l)
+    if sc!='1.0': sh('input','swipe','500','1400','500','900','600'); time.sleep(2)
+    sh1('weg1_'+l)
+def crash(n):
+    x=subprocess.run('adb logcat -d -b crash',shell=True,capture_output=True,text=True).stdout
+    for q in x.splitlines():
+        if 'pid:' in q or 'signal' in q or '#0' in q or 'Cmdline' in q or 'FATAL' in q or 'Process' in q: print('RES',n,q[:220])
+for sc,l in (('1.5','fr'),('1.0','de')):
+    sh('setprop','debug.plumen.page','echt'); start(l,True,sc); sh1('echt0_'+l); swipe(); sh1('echt_'+l)
+crash('a'); weg('fr',True,'1.5',True); crash('b')
+try:
+    weg('en',False,'1.0',False); tapb(low(T['en'][4])); sh1('weg3_en')
+except Exception as e: print('!!',e)
 shot('weg4_de','alt1weg','de',True,'1.0'); shot('weg4_fr_150','alt1weg','fr',False,'1.5')
-x=subprocess.run('adb logcat -d -b crash',shell=True,capture_output=True,text=True).stdout
-print('RES crash',x[:3500]); print('RES done')
+sh('setprop','debug.plumen.page','ohneort'); start('en',False,'1.0'); tab('Map'); time.sleep(5); crash('karte'); print('RES done')

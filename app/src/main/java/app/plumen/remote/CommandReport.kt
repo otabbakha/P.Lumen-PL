@@ -115,6 +115,10 @@ data class CommandReport(val command: Command?, val atMs: Long, val problem: Com
     /** Why the climate control did not start, as the car said; and the level below which its battery can be the reason. */
     val climate: ClimateStart.Reason? = null, val lowLevel: Int? = null,
 ) {
+    /** A later report shows the climate control on: it started after all, and this is no longer true. */
+    fun overtaken(s: app.plumen.domain.VehicleStatus?): Boolean = command == Command.CLIMATE_ON && (problem == CommandProblem.NOT_STARTED || problem == CommandProblem.UNCONFIRMED) &&
+        s != null && s.preconditioning && (s.updatedAt ?: 0) * 1000 > atMs
+
     /** Kept by an older version, which took an interim answer for a refusal. Nothing failed there. */
     val onlyInterim: Boolean get() = steps.lastOrNull()?.detail?.removePrefix("code ") in Answers.INTERIM
 

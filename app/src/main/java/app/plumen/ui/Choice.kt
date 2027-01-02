@@ -205,7 +205,7 @@ fun <T> Segmented(options: List<Pair<T, String>>, selected: T, modifier: Modifie
             Box(
                 Modifier.weight(weights[i]).heightIn(min = 42.dp).selectable(i == at, interaction, null, role = Role.RadioButton) { onSelect(v) }.padding(horizontal = 4.dp),
                 contentAlignment = Alignment.Center,
-            ) { Txt(label, size = 14, color = color, weight = if (i == at) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1) }
+            ) { Txt(label, size = 14, color = color, weight = if (i == at) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1, modifier = Modifier.shrinkToFit()) }
         }
     }
 }

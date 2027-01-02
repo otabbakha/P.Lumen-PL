@@ -32,6 +32,15 @@ class ClimateStartTest {
         assertNull("not known", ClimateStart.reason(s(60, fail = "Something", failAt = sent + 30), null, sent)); assertNull(ClimateStart.reason(s(60), null, sent))
     }
 
+    @Test fun `a later report that it runs puts the card away`() {
+        fun r(pr: CommandProblem, c: Command = Command.CLIMATE_ON) = CommandReport(c, sent * 1000, pr, emptyList())
+        for (pr in listOf(CommandProblem.NOT_STARTED, CommandProblem.UNCONFIRMED)) {
+            assertTrue(r(pr).overtaken(s(600, on = true)))
+            assertFalse("still off", r(pr).overtaken(s(600))); assertFalse("from before", r(pr).overtaken(s(-5, on = true))); assertFalse(r(pr).overtaken(null))
+        }
+        assertFalse(r(CommandProblem.UNCONFIRMED, Command.LOCK).overtaken(s(600, on = true))); assertFalse(r(CommandProblem.CAR).overtaken(s(600, on = true)))
+    }
+
     @Test fun `the battery is named only where it can be the reason`() {
         assertEquals(50, ClimateStart.lowLevel(s(60, soc = 49.0))); assertNull(ClimateStart.lowLevel(s(60, soc = 50.0))); assertEquals(50, ClimateStart.lowLevel(s(60, soc = null)))
         assertEquals(20, ClimateStart.lowLevel(s(60, soc = 10.0, type = Powertrain.PLUGIN_HYBRID))); assertNull(ClimateStart.lowLevel(s(60, soc = 10.0, type = Powertrain.PLUGIN_HYBRID).copy(charging = true)))
