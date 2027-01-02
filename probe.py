@@ -6,10 +6,10 @@ def raw(u,d=None):
             b=urllib.request.urlopen(urllib.request.Request(u,data=d,headers=UA),timeout=60).read()
             return gzip.decompress(b) if b[:2]==b'\x1f\x8b' else b
         except Exception as e: print('ERR',e); time.sleep(8)
-BB='53.54,9.90,53.62,10.10'
-q=f'''[out:json][timeout:90];nwr["shop"="supermarket"]["name"]({BB})->.s;.s out geom;way(around.s:60)["amenity"="parking"]["parking"!="street_side"]["parking"!="multi-storey"]["parking"!="underground"];out geom 30;way(around.s:70)["highway"~"^(residential|tertiary|secondary|living_street|unclassified)$"];out geom 60;'''
+BB='48.09,11.45,48.20,11.68'
+q=f'''[out:json][timeout:90];nwr["shop"="supermarket"]["name"]({BB})->.s;.s out geom;way(around.s:60)["amenity"="parking"]["parking"!="street_side"]["parking"!="multi-storey"]["parking"!="underground"];out geom 45;way(around.s:70)["highway"~"^(residential|tertiary|secondary|living_street|unclassified)$"];out geom 60;'''
 els=json.loads(raw('https://overpass-api.de/api/interpreter',urllib.parse.urlencode({'data':q}).encode()))['elements']
-MX=111320*math.cos(math.radians(53.58)); MY=111320
+MX=111320*math.cos(math.radians(48.15)); MY=111320
 def xy(la,lo): return (lo*MX,la*MY)
 def seg(p,a,b):
     dx,dy=b[0]-a[0],b[1]-a[1]; L=dx*dx+dy*dy; t=0 if L==0 else max(0,min(1,((p[0]-a[0])*dx+(p[1]-a[1])*dy)/L)); return math.hypot(p[0]-a[0]-t*dx,p[1]-a[1]-t*dy)
@@ -84,7 +84,7 @@ def near(p):
     for X in {int(fx-w),int(fx+w)}:
         for Y in {int(fy-w),int(fy+w)}: a,b=tile(X,Y); pois+=a; lines+=b
     return pois,lines
-GOOD={'supermarket','department_store','museum','zoo','mall','castle','attraction','doityourself','garden_centre','furniture'}
+GOOD={'supermarket','department_store','museum','zoo','mall','doityourself','garden_centre','furniture'}
 def pick(p,aisle=15,far=80,ratio=1.5):
     pois,lines=near(p)
     a=min((dist(p,l) for t,l,_ in lines if t.get('service')=='parking_aisle'),default=1e9)
@@ -100,7 +100,7 @@ def truth(p):
     d=sorted((dist(p,g),n) for n,g in shops); return d[:3]
 def cen(g): return (sum(x for x,_ in g[:-1])/max(1,len(g)-1),sum(y for _,y in g[:-1])/max(1,len(g)-1))
 def run(kind,pts,show=True):
-    for A,F,Q in((15,80,1.5),(20,100,1.5),(15,80,1.3),(20,100,1.3),(25,120,1.3)):
+    for A,F,Q in((15,80,1.5),):
         c=collections.Counter()
         for p in pts:
             for dx,dy in((0,0),(10,0),(-10,0),(0,10),(0,-10)):
