@@ -31,18 +31,9 @@ def drei(v,ni,l='de',sc='1.0'):
     karte(l,ni,sc,v+'_17')
     b=[b for x,b in nodes() if x in('Karte in 3D zeigen','Show map in 3D')]
     if b: tapb(b[-1])
-    time.sleep(14); n=f"name_{v}_{'dunkel' if ni else 'hell'}"; sh1(n); log(); return n
-def auf(l,ni,sc,want,zs,post=''):
-    for z in zs:
-        karte(l,ni,sc,'m_'+z); o=[o for o in ort() if o[0]==want and 60<int(o[1])<880 and 380<int(o[2])<1750]
-        if not o: continue
-        o=o[0]; sh('input','tap',o[1],str(int(o[2])+126)); time.sleep(7); print('RES tap',want,z,o); sh1('blatt_'+want.lower()+post)
-        u=[b for x,b in nodes() if x.startswith(('Heute',"Aujourd",'Today'))]
-        if u: tapb(u[0]); time.sleep(1); sh1('woche_'+want.lower()+post)
-        return
-    print('!! none',want)
-def haus(v,ni):
-    n=drei(v,ni); sh('input','tap','984','1568'); time.sleep(30); sh1(n+'_haeuser'); log()
-auf('en',False,'1.0','RESTAURANT',('16','17'),'_en')
-haus('h',False); haus('c',False); haus('h',True)
+    time.sleep(45); n=f"name_{v}_{'dunkel' if ni else 'hell'}"; sh1(n); log(); return n
+
+def eig(v,ni):
+    n=drei(v,ni); time.sleep(10); sh1(n.replace('name_','eigene_'))
+eig('h',False); eig('c',False); eig('h',True); eig('c',True)
 print('RES done')

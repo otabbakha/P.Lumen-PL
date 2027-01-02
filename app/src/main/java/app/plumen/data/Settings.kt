@@ -74,7 +74,7 @@ data class AppSettings(
     /** The map tab opens tilted: the last choice with its 3D button. */
     val map3d: Boolean = false,
     /** A trial: the tilted map draws its houses with windows and soft corners. */
-    val ownHouses: Boolean = false,
+    val ownHouses: Boolean = true,
     /** Colours of the car on the map, a name of CarPaint; empty = as on its picture. */
     val carBody: String = "",
     val carRoof: String = "",
