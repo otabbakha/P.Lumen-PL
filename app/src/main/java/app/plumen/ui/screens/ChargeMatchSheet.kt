@@ -129,10 +129,11 @@ internal fun MatchSheet(m: MatchUi, vm: MainViewModel) {
     }
 }
 
-internal fun changeMoney(before: Double?, after: Double?): String {
+/** [about]: what comes out is an estimate. */
+internal fun changeMoney(before: Double?, after: Double?, about: Boolean = false): String {
     val (a, unit) = Fmt.moneyParts(before)
     val (b, unitAfter) = Fmt.moneyParts(after)
-    return change(a, b, unit ?: unitAfter ?: "").trimEnd()
+    return change(a, if (after != null) Fmt.approx(about, b) else b, unit ?: unitAfter ?: "").trimEnd()
 }
 
 internal fun change(before: String, after: String, unit: String) = if (before == after) "$after $unit" else "$before → $after $unit"

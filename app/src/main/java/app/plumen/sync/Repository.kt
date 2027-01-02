@@ -725,6 +725,7 @@ class Repository(
             if (prev?.inUse == true && !new.inUse) putKv("park_at:$vehicleId", now.toString())
             if (!statusOnly) runCatching { rightsIfStale() }
             runCatching { followStops(new, now) }
+            runCatching { keepAltitude(new) }
             Live.after(ctx, this, before, new, now)
             if (statusOnly) { logDone(null); return@withLock new }
             if (force || now - (kv("maint_at:$vehicleId")?.toLongOrNull() ?: 0) > 6 * 3600) part(LogText.MAINTENANCE) { refreshMaintenance(now) }
@@ -741,6 +742,8 @@ class Repository(
             runCatching { proveTrips(now) }
             runCatching { fillTemperatures(now) }
             runCatching { fitCharges(now) }
+            // The trip to this place may only have come now.
+            if (trips != null) runCatching { keepAltitude(new) }
             logDone(trips)
             new
         } catch (e: AuthExpiredException) {
@@ -1243,6 +1246,21 @@ class Repository(
 
     /** The trips (by their start) that began where the one before ended. */
     fun stoodTrips(vid: String): Flow<Set<Long>> = db.kv().observe("stood:$vid").map { stood(it) }
+
+    /** The altitude where the car stands, for the trip that ended there, see [app.plumen.domain.TripAltitude]. */
+    private suspend fun keepAltitude(s: VehicleStatus) {
+        if (s.altitude != null && s.altitude != 0.0 && app.plumen.domain.TripAltitude.real(s.altitude)) "${app.plumen.domain.TripAltitude.SEEN}:$vehicleId".let { if (kv(it) == null) putKv(it, "1") }
+        val stop = app.plumen.domain.TripAltitude.stop(s, db.trips().since(vehicleId, nowSec() - 30 * 86400L)) ?: return
+        val key = "${app.plumen.domain.TripAltitude.KEY}:$vehicleId"
+        val list = app.plumen.domain.TripAltitude.decode(kv(key))
+        val all = app.plumen.domain.TripAltitude.add(list, stop)
+        if (all !== list) putKv(key, app.plumen.domain.TripAltitude.encode(all))
+    }
+
+    /** The altitudes of the car where it stood, and whether it ever reported another one than 0. */
+    fun altitudes(vid: String): Flow<Pair<List<app.plumen.domain.TripAltitude.Stop>, Boolean>> = kotlinx.coroutines.flow.combine(
+        db.kv().observe("${app.plumen.domain.TripAltitude.KEY}:$vid"), db.kv().observe("${app.plumen.domain.TripAltitude.SEEN}:$vid"),
+    ) { l, seen -> app.plumen.domain.TripAltitude.decode(l) to (seen != null) }
 
     /** The trips whose reported end was held against the length of the road, see [app.plumen.domain.EndCheck]. */
     fun endChecks(vid: String): Flow<List<app.plumen.domain.EndCheck.Result>> = db.kv().observe("${app.plumen.domain.EndCheck.KEY}:$vid").map { app.plumen.domain.EndCheck.decode(it) }
