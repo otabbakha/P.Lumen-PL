@@ -20,8 +20,8 @@ object DemoData {
     private const val CAPACITY = 46.3
     private const val HOME_LAT = 53.5522
     private const val HOME_LON = 9.9975
-    private const val WORK_LAT = 49.4093
-    private const val WORK_LON = 8.6936
+    private const val WORK_LAT = 53.607575
+    private const val WORK_LON = 10.056454
 
     val vehicle = StoredVehicle(VEHICLE_ID, "VR3DEMO0000000000", "e-2008", emptyList())
 

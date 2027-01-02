@@ -172,7 +172,7 @@ internal fun mapStyle(style: String, colors: String, dark: Boolean): String {
     return Regex("\"@(\\w+)\"").replace(style) { "\"" + names.getValue(it.groupValues[1]).jsonPrimitive.content + "\"" }
 }
 
-/** [style] with the sources and layers of the own houses. Only with these it knows anything of them. */
+/** [style] with the sources and layers of the own houses, or of the places. Only with these it knows anything of them. */
 @VisibleForTesting
 internal fun cityStyle(style: String, city: String): String {
     val all = Json.parseToJsonElement(style).jsonObject
@@ -255,6 +255,8 @@ private fun Style.set(source: String, to: FeatureCollection) = getSourceAs<GeoJs
 
 /** The plain map with (or without) plain houses. What was drawn before gives its memory back. */
 private fun Style.plain(raised: Boolean) {
+    // Seen from the side the street names lie on the ground, and the houses stand in front of them.
+    show(listOf("name_road"), !raised); show(listOf("name_road_low"), raised)
     // Without the own houses in the style there is only this one layer to switch.
     if (getLayer("city_wall") == null) { show(listOf("building_3d"), raised); return }
     val own = shows("city_wall")
@@ -589,6 +591,10 @@ internal data class MapFree(val left: Int, val top: Int, val right: Int, val bot
     companion object {
         /** Half a pin and a little air, so that no pin is cut off (dp). */
         private const val PIN = 24
+        /** Half of the car, which is longer, and a little air (dp). */
+        private const val CAR = 34
+        /** Between the panel and the credit (dp). */
+        private const val GAP = 10
         /** The round buttons at the right with their distance to the edge (dp). */
         private const val BUTTONS = 60
         /** So much of the height is always left for the route (dp), or half of a very low map. */
@@ -601,12 +607,12 @@ internal data class MapFree(val left: Int, val top: Int, val right: Int, val bot
         internal fun southward(lat: Double) = 0.5 - asinh(tan(Math.toRadians(lat))) / (2 * PI)
 
         /**
-         * For a map of [size] with [top] and [bottom] pixels covered by the search field and the panel. When they leave
+         * For a map of [size] with [top] and [bottom] pixels covered by the search field and the panel; [credit] is the height of the line above the panel that names the makers of the map. When they leave
          * too little, both give way in proportion: without any room there would be no view at all.
          */
-        fun of(size: IntSize, density: Float, top: Int, bottom: Int): MapFree {
+        fun of(size: IntSize, density: Float, top: Int, bottom: Int, credit: Int = 0): MapFree {
             val pin = PIN * density
-            val up = top + pin; val down = bottom + pin
+            val up = top + pin; val down = bottom + (if (credit > 0) credit + GAP * density else 0f) + CAR * density
             val most = size.height - minOf(LEAST * density, size.height / 2f)
             val share = minOf(1f, most / (up + down))
             return MapFree(minOf(pin, size.width / 4f).toInt(), (up * share).toInt(), minOf(BUTTONS * density + pin, size.width / 4f).toInt(), (down * share).toInt())
@@ -617,14 +623,16 @@ internal data class MapFree(val left: Int, val top: Int, val right: Int, val bot
 /**
  * The map in the app's own colours, drawn from map data and so sharp at any size, with [lines] below
  * and [pins] above its names. [onTap]: a tap beside every pin. Not [interactive]: it does not move at all.
+ * With [places], the pictures by their name in the style, it shows shops, museums and so on; a tap on one gives it to [onPlace].
  * It can be turned and tilted only when it is [deep]. [houses]: with the app's own houses, trees and roads when it is tilted.
  */
 @Composable
-internal fun VectorMap(state: MapState, lines: List<MapLine>, pins: List<MapPin>, modifier: Modifier = Modifier, interactive: Boolean = true, deep: Boolean = false, houses: Boolean = false, onLongPress: ((MapPoint) -> Unit)? = null, onTap: (() -> Unit)? = null) {
+internal fun VectorMap(state: MapState, lines: List<MapLine>, pins: List<MapPin>, modifier: Modifier = Modifier, interactive: Boolean = true, deep: Boolean = false, houses: Boolean = false, places: Map<String, Bitmap> = emptyMap(), onPlace: (MapPlace) -> Unit = {}, onLongPress: ((MapPoint) -> Unit)? = null, onTap: (() -> Unit)? = null) {
     val ctx = LocalContext.current
     val dark = P.c.dark
     val press = rememberUpdatedState(onLongPress)
     val miss = rememberUpdatedState(onTap)
+    val place = rememberUpdatedState(onPlace)
     val shown = rememberUpdatedState(pins)
     val view = remember {
         setUp(ctx)
@@ -650,8 +658,10 @@ internal fun VectorMap(state: MapState, lines: List<MapLine>, pins: List<MapPin>
                     val (x, y) = offset(pin, state.density)
                     pin to hypot(p.x + x * pin.size * state.density - tap.x, p.y + y * pin.size * state.density - tap.y)
                 }.filter { it.second <= 22 * state.density }.minByOrNull { it.second }
-                if (hit != null) hit.first.onClick?.invoke() else miss.value?.invoke()
-                hit != null
+                // A pin goes first, also where a place is nearer.
+                val near = if (hit == null) m.placeAt(tap, 24 * state.density) else null
+                if (hit != null) hit.first.onClick?.invoke() else if (near != null) place.value(near) else miss.value?.invoke()
+                hit != null || near != null
             }
             state.map = m
         }
@@ -692,14 +702,14 @@ internal fun VectorMap(state: MapState, lines: List<MapLine>, pins: List<MapPin>
         onDispose { type.removeObserver(watch); inCar = null }
     }
     val city = ask && inCar == false
-    LaunchedEffect(map, dark, city) {
+    LaunchedEffect(map, dark, city, places) {
         state.style = null
         // The answer comes at once: not one map first and the other one after it.
         if (ask && inCar == null) delay(500)
         val more = if (city) asset(ctx, "map_city.json") else null
-        val style = asset(ctx, "map_style.json").let { if (more == null) it else cityStyle(it, more) }
+        val style = asset(ctx, "map_style.json").let { if (more == null) it else cityStyle(it, more) }.let { if (places.isEmpty()) it else cityStyle(it, asset(ctx, "map_places.json")) }
         val colors = asset(ctx, "map_colors.json").let { if (more == null) it else cityColors(it, more) }
-        map?.setStyle(Style.Builder().fromJson(mapStyle(style, colors, dark))) { state.style = it }
+        map?.setStyle(Style.Builder().fromJson(mapStyle(style, colors, dark))) { s -> places.forEach { (name, picture) -> s.addImage(name, picture) }; state.style = s }
     }
     // A style that is being replaced can not be changed any more.
     val style = state.style
