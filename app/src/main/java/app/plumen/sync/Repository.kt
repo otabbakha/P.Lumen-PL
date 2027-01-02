@@ -50,6 +50,7 @@ import app.plumen.domain.HealthForAge
 import app.plumen.domain.ServiceEntry
 import app.plumen.domain.ServiceLog
 import app.plumen.domain.ServiceReset
+import app.plumen.domain.Readings
 import app.plumen.domain.SocLog
 import app.plumen.domain.SocPoint
 import app.plumen.domain.TripImporter
@@ -989,6 +990,19 @@ class Repository(
     /** The card about the missing level was closed, or asked for again. */
     suspend fun showNoLevel(show: Boolean) { _noLevel.value?.let { keepNoLevel(it.copy(closed = !show)) } }
 
+    /** Adds [p] to the readings of 12 months, see [Readings]; the very first time also what [log] still has. */
+    private suspend fun keepReading(p: SocPoint, log: List<SocPoint>, now: Long) {
+        val begun = "${Readings.BEGUN}:$vehicleId"
+        val new = if (kv(begun) == null) log else listOf(p)
+        new.groupBy { Readings.key(it.ts, vehicleId) }.forEach { (key, points) ->
+            val before = kv(key)
+            val entry = points.fold(before) { e, x -> Readings.add(e, Readings.of(x)) ?: e }
+            if (entry != null && entry != before) putKv(key, entry)
+            if (before == null) db.kv().deleteBefore(Readings.KEY, Readings.oldest(now))
+        }
+        if (new === log) putKv(begun, "1")
+    }
+
     /** Keeps the battery level of each reading (only on the phone, 14 days) for [estimateTrips] and problem reports. */
     private suspend fun recordSoc(s: VehicleStatus, raw: JsonElement, now: Long) {
         // Only with the car's own time: the fetch time of an old reading would place it wrongly.
@@ -1004,6 +1018,7 @@ class Repository(
         val p = socPoint(s, raw) ?: return
         val log = SocLog.add(SocLog.decode(kv(key)), p, now)
         putKv(key, SocLog.encode(log))
+        runCatching { keepReading(p, log, now) }
         // Not only the part the app calculates with: a charge of the time without the app open counts too.
         val rises = "${Capacity.KEY}:$vehicleId"
         val kept = Capacity.decode(kv(rises))

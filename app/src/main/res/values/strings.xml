@@ -100,7 +100,7 @@
     <string name="soh_explain_resistance">Reported by your car on %1$s. It bases this value on the battery\'s internal resistance, so it can differ from the capacity that is left.</string>
     <string name="soh_missing">Your car has not sent a value yet. As soon as it does, you will see it at the top of this page.</string>
     <string name="data_title">Saved data</string>
-    <string name="data_sub">Charging stations and map, per country</string>
+    <string name="data_sub">Charging stations, map, battery readings</string>
     <string name="data_stations">Charging stations</string>
     <string name="data_updated">updated %1$s</string>
     <string name="data_here">Now here</string>
@@ -121,6 +121,12 @@
     <string name="data_delete">Delete</string>
     <string name="data_deleted">%1$s deleted</string>
     <string name="data_not_deleted">Could not delete the map. Please try again.</string>
+    <string name="data_readings">Battery readings</string>
+    <string name="data_readings_sub">The last 12 months, only on this phone</string>
+    <string name="data_readings_what">Battery level, mileage, temperature, charging</string>
+    <string name="data_since">Since</string>
+    <string name="data_readings_note">So that P.Lumen can later compare your battery and range over the year. Without places, and not in backups or problem reports. Once deleted, these readings are gone. New ones are collected from then on.</string>
+    <string name="terms_update_readings">New: P.Lumen keeps the battery readings of your car for 12 months, to compare battery and range over the year. Without places and only on your phone. You can delete them under Saved data.</string>
     <string name="report_days">Last 14 days</string>
     <string name="report_size">Last 14 days · about %1$s</string>
     <string name="report_zip">Download ZIP</string>
