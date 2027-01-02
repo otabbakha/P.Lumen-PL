@@ -231,8 +231,8 @@ fun MapScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.flow
     var quickDest by remember { mutableStateOf<Found?>(null) }
     var quickFailed by remember { mutableStateOf<Int?>(null) }
     val scope = rememberCoroutineScope()
-    val trips by vm.comparableTrips.collectAsStateWithLifecycle()
-    val own = remember(trips, s?.outsideTemp, vm.repo.capacityKwh) { Stats.ownUse(trips, vm.repo.capacityKwh, s?.outsideTemp, System.currentTimeMillis() / 1000 + 1) }
+    val evaluation by vm.evaluation.collectAsStateWithLifecycle()
+    val own = remember(evaluation, s?.outsideTemp) { evaluation.use(s?.outsideTemp, System.currentTimeMillis() / 1000) }
     var stopOpen by remember { mutableStateOf<Int?>(null) }
     var changing by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
     // Where one could eat while charging; looked for once the stops are known, and only shown with the plan it belongs to.
@@ -961,7 +961,7 @@ private fun PlanSheet(
     val scope = rememberCoroutineScope()
     val status by vm.status.collectAsStateWithLifecycle()
     val settings by vm.settings.collectAsStateWithLifecycle()
-    val trips by vm.comparableTrips.collectAsStateWithLifecycle()
+    val evaluation by vm.evaluation.collectAsStateWithLifecycle()
     val s = status
     var query by rememberSaveable { mutableStateOf(initial?.name ?: initialQuery ?: "") }
     var dest by remember { mutableStateOf(initial) }
@@ -970,7 +970,7 @@ private fun PlanSheet(
     var busy by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(initialFailed) }
     val now = System.currentTimeMillis() / 1000
-    val own = remember(trips, s?.outsideTemp) { Stats.ownUse(trips, vm.repo.capacityKwh, s?.outsideTemp, now + 1) }
+    val own = remember(evaluation, s?.outsideTemp) { evaluation.use(s?.outsideTemp, now) }
     var networks by rememberSaveable { mutableStateOf(false) }
     val consumption = own?.per100 ?: DEFAULT_CONSUMPTION
 
@@ -1100,9 +1100,9 @@ private const val DEFAULT_CONSUMPTION = 18.0
 private fun MainViewModel.useAt(on: Boolean, own: Stats.OwnUse?): ((Double) -> Double?)? {
     if (!on) return null
     if (own == null) return { null }
-    val trips = comparableTrips.value; val cap = repo.capacityKwh; val now = System.currentTimeMillis() / 1000 + 1
+    val all = evaluation.value; val now = System.currentTimeMillis() / 1000
     val known = HashMap<Int, Double?>()
-    return { t -> known.getOrPut(t.roundToInt()) { Stats.ownUse(trips, cap, t, now)?.per100 } }
+    return { t -> known.getOrPut(t.roundToInt()) { all.use(t, now)?.per100 } }
 }
 
 @Composable
