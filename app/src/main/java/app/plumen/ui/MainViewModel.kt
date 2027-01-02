@@ -1505,7 +1505,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         repo.settings.update(block)
         val after = repo.settings.value
         if (before.distanceUnit != after.distanceUnit || before.currency != after.currency)
-            viewModelScope.launch { app.plumen.widget.Widgets.updateAll(getApplication()) }
+            viewModelScope.launch { runCatching { app.plumen.widget.Widgets.updateAll(getApplication()) } }
         if (before.chargeLimit != after.chargeLimit || before.liveCharging != after.liveCharging)
             viewModelScope.launch { repo.chargingSettingsChanged(limit = before.chargeLimit != after.chargeLimit) }
     }

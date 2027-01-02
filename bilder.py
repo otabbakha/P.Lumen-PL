@@ -1,41 +1,25 @@
 exec(open('smokehead.py').read())
+sh('settings','put','global','hide_error_dialogs','1')
+for t,b in nodes():
+    if t=='Wait': tapb(b); break
 def big(n):
-    im=Image.open(io.BytesIO(subprocess.run(['adb','exec-out','screencap','-p'],capture_output=True).stdout)).convert('RGB').resize((720,1600))
-    o=io.BytesIO(); im.save(o,'JPEG',quality=82); s=base64.b64encode(o.getvalue()).decode()
+    im=Image.open(io.BytesIO(subprocess.run(['adb','exec-out','screencap','-p'],capture_output=True).stdout)).convert('RGB')
+    o=io.BytesIO(); im.save(o,'JPEG',quality=90,subsampling=0); s=base64.b64encode(o.getvalue()).decode()
     for i in range(0,len(s),4000): print(f'SHOT|p_{n}|{i//4000}|{s[i:i+4000]}')
-print('RES sdk',subprocess.run('adb shell getprop ro.build.version.release; adb shell getprop ro.build.version.sdk',shell=True,capture_output=True,text=True).stdout.split())
-def texts(): return [t for t,b in nodes() if t]
-for w in ('small','large'):
-    sh('setprop','debug.plumen.pin',w); start('en',False); time.sleep(3); big('pin_'+w)
-    n=nodes(); b=[x for t,x in n if t.lower() in('add to home screen','add automatically','add','add widget')]
-    print('RES pin',w,[t for t,_ in n][:8]); 
-    if b: tapb(b[0])
-sh('setprop','debug.plumen.pin','""'); sh('dumpsys','deviceidle','disable')
-k=[0]; bad=[0,0]
-def put(st,soc): k[0]+=1; sh('setprop','debug.plumen.car',f'{k[0]}:{st}:{soc}')
-def look(tag,soc,shot=False):
-    t=texts(); hit=sum(1 for x in t if x.strip()==str(soc)); bad[0]+=1
-    if hit<2 or shot:
-        if hit<2: bad[1]+=1; print('RES miss',tag,soc,'found',hit,'|',' / '.join(t)[:260])
-        if shot or bad[1]<12: big(tag)
-sh('input','keyevent','KEYCODE_HOME'); time.sleep(3); big('home'); print('RES home',texts())
-for dark in (False,True):
-    sh('cmd','uimode','night','yes' if dark else 'no'); time.sleep(4)
-    for p in ('0','1'):
-        sh('setprop','debug.plumen.pic',p); tag=('dark' if dark else 'light')+('_pic' if p=='1' else '')
-        for j,(st,soc) in enumerate((('park',70),('charge',71),('drive',69),('park',68),('charge','x'),('drive','x'))):
-            put(st,soc); time.sleep(9); look(f'{tag}_{j}{st}_{soc}','–' if soc=='x' else soc,True)
-print('RES states done',bad)
-# two readings shortly after each other
-q=[0,0]
-for j in range(12):
-    put('park',20+2*j); time.sleep(2+j%3); put('charge' if j%2 else 'park',21+2*j); time.sleep(7)
-    b=bad[1]; look(f'pair{j}',21+2*j); q[0]+=1; q[1]+=bad[1]>b
-print('RES pairs',q)
-sh('cmd','uimode','night','no')
-for j in range(36):
-    st='charge' if j<18 else 'drive'; put(st,40+j); time.sleep(50); look(f'long{j}',40+j,j%9==8)
-print('RES long done',bad)
-print('RES err',subprocess.run('adb logcat -d | grep -iE "glance|AppWidget|RemoteViews|TMPW.*E |exceeds" | grep -v "TMPW" | grep -iE " [EW] " | grep -i "plumen\\|glance\\|exceed\\|error" | cut -c1-220 | sort -k6 | uniq -f5 -c | head -30',shell=True,capture_output=True,text=True).stdout.replace('\n','\nRES '))
+def sh1(n): show('RES '+n); big(n)
+V=(('de',True,'1.0'),('en',False,'1.0'),('fr',True,'1.5'))
+def nm(a,l,ni,sc): return f"{a}_{l}_{'dunkel' if ni else 'hell'}"+('_150' if sc!='1.0' else '')
+def scroll(): sh('input','swipe','540','1700','540','1000','500'); time.sleep(1.5)
+def seite(pg,name,l,ni,sc):
+    sh('setprop','debug.plumen.page','nah_'+pg); start(l,ni,sc); n=nm(name,l,ni,sc); time.sleep(1); sh1(n)
+    if sc!='1.0' and pg=='undo': scroll(); sh1(n+'_2')
+def note(pg,l,ni,sc):
+    sh('pm','grant','app.plumen','android.permission.POST_NOTIFICATIONS'); sh('setprop','debug.plumen.page',pg); start(l,ni,sc); time.sleep(5); sh('cmd','statusbar','expand-notifications'); time.sleep(3); sh1(nm({'note':'1_mitteilung','note_after':'1_mitteilung_danach'}.get(pg,'3_keine_mitteilung'),l,ni,sc)); sh('cmd','statusbar','collapse'); sh('am','force-stop','app.plumen')
+J=[(note,('note','de',True,'1.0'))]
+for v in V: J+=[(note,('note',)+v)]+[(seite,x+v) for x in (('auto','4_auto_nachgebaut'),('same','stopps_4_schon'),('cmp_back','stopps_5_zurueck'))]
+J+=[(seite,('cmp_back','stopps_5_zurueck','de',False,'1.0'))]
+for f,a in J:
+    try: f(*a)
+    except Exception as e: print('!!',f.__name__,a,e)
 print('RES crash',subprocess.run('adb logcat -d -b crash | grep "app.plumen" | head -5',shell=True,capture_output=True,text=True).stdout)
 print('RES done')

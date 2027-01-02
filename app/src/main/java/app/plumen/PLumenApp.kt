@@ -44,23 +44,6 @@ class PLumenApp : Application(), coil.ImageLoaderFactory {
         Scheduler.schedulePolling(this)
         Scheduler.scheduleUpdates(this, settings.value.autoUpdate)
         Scheduler.scheduleBackup(this, backup.auto)
-        appScope.launch(kotlinx.coroutines.Dispatchers.Default) {
-            var last = ""
-            while (true) {
-                kotlinx.coroutines.delay(400)
-                val v = tmpProp("debug.plumen.car"); if (v == last || v.isEmpty()) continue
-                last = v
-                val (_, st, soc) = v.split(":")
-                val now = System.currentTimeMillis() / 1000
-                val base = repository._status.value ?: continue
-                repository._status.value = base.copy(fetchedAt = now, updatedAt = now, reportedAt = now, soc = soc.toDoubleOrNull(), charging = st == "charge", plugged = st == "charge", chargingMode = if (st == "charge") "Quick" else "No",
-                    moving = st == "drive", movingAt = if (st == "drive") now else null, ignition = if (st == "drive") "StartUp" else "Stop", ignitionOn = st == "drive", remainingChargeSec = if (st == "charge") 1800 else null)
-                android.util.Log.i("TMPW", "set $v")
-                app.plumen.widget.Widgets.updateAll(this@PLumenApp)
-            }
-        }
         appScope.launch { runCatching { app.plumen.ui.screens.RouteStore(this@PLumenApp).expire(System.currentTimeMillis()) }; repository.load() }
     }
 }
-
-fun tmpProp(k: String) = Runtime.getRuntime().exec(arrayOf("getprop", k)).inputStream.bufferedReader().readText().trim()
