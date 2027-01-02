@@ -780,7 +780,7 @@ class Repository(
         changeStops(plan.at) {
             it.follow(plan.places(), charges, s.odometerKm, driven)
                 .charged(plan.places(), charges, plan.input.startSoc, plan.input.startOdo, plan.plan.road.km) { lat, lon -> app.plumen.car.AutoRoute.driven(plan, lat, lon) }
-                .standing(plan.input.startOdo, s.odometerKm, s.soc)
+                .standing(plan.input.startOdo, s.odometerKm, s.soc).charging(plan.places(), s.soc, now)
         }
     }
 

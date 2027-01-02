@@ -10,6 +10,7 @@ import java.time.ZoneId
 import java.time.temporal.IsoFields
 import java.time.temporal.TemporalAdjusters
 import kotlin.math.exp
+import kotlin.math.roundToInt
 
 /** Several trips with short pauses in between, shown as one. */
 data class TripGroup(
@@ -36,6 +37,10 @@ data class TripGroup(
     /** The user typed in the battery levels. */
     val socManual: Boolean get() = trips.any { it.socEntry != null }
     val drivingSec get() = trips.sumOf { it.durationSec }
+    /** Minutes from the first departure to the last arrival. */
+    val wholeMin: Int get() = ((endTs - startTs) / 60.0).roundToInt()
+    /** Minutes of them without a drive; adds up with the driving time as it is shown. Null without a stop, or with [STOOD_MIN] not reached. */
+    val stoodMin: Int? get() = if (count < 2) null else (wholeMin - (drivingSec / 60.0).roundToInt()).takeIf { it >= STOOD_MIN }
     val startSoc get() = trips.first().startSoc
     val endSoc get() = trips.last().endSoc
     val altDiff: Double? get() = trips.mapNotNull { it.altDiff }.takeIf { it.isNotEmpty() }?.sum()
@@ -50,6 +55,8 @@ data class TripGroup(
         val km = with.sumOf { it.distanceKm }
         return if (with.isEmpty() || km <= 0) null else with.sumOf(amount) / km * 100
     }
+
+    private companion object { const val STOOD_MIN = 5 }
 }
 
 /** A stop at a fast charger on the way does not split a trip, also when it takes longer than the pause in Settings. */

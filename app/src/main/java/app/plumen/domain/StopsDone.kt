@@ -3,6 +3,7 @@ package app.plumen.domain
 import app.plumen.car.Chargers
 import app.plumen.db.Charge
 import kotlinx.serialization.Serializable
+import kotlin.math.roundToInt
 
 /**
  * Which charging stops of the planned route are behind the user, by their position in the plan. Kept apart from
@@ -29,6 +30,11 @@ data class StopsDone(
     val hold: Hold? = null,
     /** The level the car drove off with, see [Left]. */
     val left: Left? = null,
+    /**
+     * When (epoch seconds) the car had the planned level at an open stop where it charges. Soon after that the stop is not shown
+     * any more, see [shown]; [done] waits until the car has gone on, because the level it leaves with counts for the arrival.
+     */
+    val reached: Map<Int, Long> = emptyMap(),
 ) {
     /** Where on the road (km), with which mileage and level (%), as far as known. [stop]: at this planned stop. */
     @Serializable
@@ -42,13 +48,51 @@ data class StopsDone(
     @Serializable
     data class Hold(val soc: Double? = null, val stop: Int? = null, val running: Boolean = false)
 
-    /** A stop of the plan: where, how far along the road (km), and the level (%) the plan goes on with. */
-    data class Place(val lat: Double, val lon: Double, val km: Double, val departSoc: Double)
+    /** A stop of the plan: where, how far along the road (km), and the level (%) the plan goes on with. Not [enough]: that does not get the car to the destination. */
+    data class Place(val lat: Double, val lon: Double, val km: Double, val departSoc: Double, val enough: Boolean = true)
 
     fun firstOpen(count: Int): Int = (0 until count).firstOrNull { it !in done } ?: count
 
     /** The place to open next in a navigation app, where [next] was the one after the last opened. */
     fun next(next: Int, count: Int): Int = if (moved || next in done) firstOpen(count) else next
+
+    /** What is [Marks.next] and where the car is, of the [stops] as [shown]; [opened] is the place after the last one opened in a navigation app, [driving]: a drive is under way. */
+    fun marks(opened: Int, stops: List<Place>, s: VehicleStatus?, now: Long, driving: Boolean = false): Marks {
+        val here = (if (driving) null else here(stops, s, now)) ?: return Marks(null, next(opened, stops.size))
+        return Marks(here, (here + 1 until stops.size).firstOrNull { it !in done } ?: stops.size)
+    }
+
+    /** The places of the route with a word behind their name, the number of stops for the destination. */
+    data class Marks(val here: Int?, val next: Int)
+
+    /** The open stop the car stands at: it charges or charged there, or it has parked there since the route was planned. */
+    private fun here(stops: List<Place>, s: VehicleStatus?, now: Long): Int? {
+        if (s == null || s.moving) return null
+        val i = hold?.stop ?: parkedAt(stops, s, now) ?: return null
+        val odo = from?.takeIf { hold?.running == false && it.stop == i }?.odoKm
+        val gone = odo != null && s.odometerKm != null && s.odometerKm - odo >= MOVED_KM
+        return i.takeIf { it in stops.indices && it !in done && !gone }
+    }
+
+    private fun parkedAt(stops: List<Place>, s: VehicleStatus, now: Long): Int? {
+        val lat = s.latitude ?: return null; val lon = s.longitude ?: return null; val seen = s.positionAt ?: return null
+        // On the road the car can keep an old position, and an old report does not tell where it is now.
+        if (s.ignitionOn || seen <= at || seen < (s.odometerAt ?: 0) - SAME_TIME_SEC || now - s.fetchedAt > VehicleStatus.FRESH) return null
+        val near = stops.map { Chargers.distanceKm(lat, lon, it.lat, it.lon) }.withIndex().filter { it.index !in done }.minByOrNull { it.value } ?: return null
+        return near.index.takeIf { near.value <= ChargeTarget.AT_STOP_KM }
+    }
+
+    /** As the lists show it at [now]: a stop with the planned level is behind the user as well, like those before it that were not brought back. */
+    fun shown(now: Long): StopsDone {
+        val last = reached.filter { (i, since) -> i !in done && now - since >= REACHED_SEC }.keys.maxOrNull() ?: return this
+        return copy(done = done + (0..last).filter { it !in kept })
+    }
+
+    /** With the car's level [soc] at [now]: remembers when it was the planned one at the stop where it charges. A higher or lower one later changes nothing. */
+    fun charging(stops: List<Place>, soc: Double?, now: Long): StopsDone {
+        val i = hold?.stop?.takeIf { it in stops.indices && it !in done && it !in kept && it !in reached } ?: return this
+        return if (soc == null || !stops[i].enough || soc.roundToInt() < stops[i].departSoc.roundToInt()) this else copy(reached = reached + (i to now))
+    }
 
     /** Done by hand or by driving on: the stops before it are behind the user as well. [short] is null when it is not known. */
     fun with(index: Int, short: Double? = 0.0): StopsDone {
@@ -56,12 +100,13 @@ data class StopsDone(
         return if (all == done) this else copy(done = all, kept = kept - index, moved = true, short = if (index == all.max()) short ?: 0.0 else this.short, unknown = if (index == all.max()) short == null else unknown)
     }
 
-    fun without(index: Int) = copy(done = done - index, seen = seen - index, kept = kept + index, short = 0.0, unknown = false)
+    /** Brought back by the user: it stays until it is done by hand, and it is next when it is the first open one. */
+    fun without(index: Int) = copy(done = done - index, seen = seen - index, kept = kept + index, moved = true, short = 0.0, unknown = false, reached = reached - index)
 
     /** Another station for the stop [index]: from there on the plan is a new one. */
     fun before(index: Int): StopsDone = copy(
         done = done.before(index), seen = seen.before(index), kept = kept.before(index),
-        from = from?.let { if ((it.stop ?: -1) >= index) it.copy(stop = null) else it }, hold = hold?.takeIf { (it.stop ?: -1) < index },
+        from = from?.let { if ((it.stop ?: -1) >= index) it.copy(stop = null) else it }, hold = hold?.takeIf { (it.stop ?: -1) < index }, reached = reached.filterKeys { it < index },
     )
 
     private fun Set<Int>.before(index: Int) = filterTo(mutableSetOf()) { it < index }
@@ -133,5 +178,9 @@ data class StopsDone(
         const val KEY = "raw:stops_done"
         /** The car has gone on when it is this much further (km). */
         const val GONE_KM = 2.0
+        /** With the planned level, a stop is still shown this long (s): time to unplug. */
+        const val REACHED_SEC = 180L
+        /** A position this much older (s) than the mileage is from before. */
+        private const val SAME_TIME_SEC = 120L
     }
 }

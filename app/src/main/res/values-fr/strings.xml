@@ -207,6 +207,9 @@
     <string name="end">Arrivée</string>
     <string name="level">Niveau</string>
     <string name="duration">Durée</string>
+    <string name="trip_driving">Conduite</string>
+    <string name="trip_in_total">%1$s au total</string>
+    <string name="trip_stopped">%1$s à l\'arrêt</string>
     <string name="avg_speed">Vitesse moyenne</string>
     <string name="category">Catégorie</string>
     <string name="back">Retour</string>
@@ -760,7 +763,8 @@
     <string name="route_one_stop">%1$s ne prend qu\'un arrêt à la fois. Revenez ici pour le suivant.</string>
     <string name="route_one_stop_any">Votre application de navigation ne prend qu\'un arrêt à la fois. Revenez ici pour le suivant.</string>
     <string name="route_next">Suivant</string>
-    <string name="route_stop_kind">Arrêt recharge</string>
+    <string name="route_here">Vous êtes ici</string>
+    <string name="route_leg">après %1$s</string>
     <string name="route_ask_title">Ouvrir dans %1$s ?</string>
     <string name="route_ask_text">%1$s reçoit vos arrêts et votre destination.</string>
     <string name="route_open">Ouvrir</string>
@@ -776,11 +780,10 @@
     <string name="route_own_first">Vos réseaux pendant les premiers %1$s, puis d\'autres</string>
     <string name="route_stop_more">Chargez un peu plus ici, cela vous évite un arrêt ailleurs.</string>
     <string name="route_charge_more_sub" formatted="false">Aux arrêts de vos réseaux jusqu\'à 90 %, si cela évite un arrêt.</string>
-    <string name="route_show_all">Afficher tous les arrêts</string>
-    <string name="route_show_next">Afficher seulement le prochain</string>
+    <string name="route_history">Historique</string>
     <string name="route_done">Terminé</string>
     <string name="route_done_mark">Marquer comme terminé</string>
-    <string name="route_done_undo">Finalement pas terminé</string>
+    <string name="route_restore">Rétablir</string>
     <string name="route_all_done">Toutes les recharges sont faites</string>
     <string name="route_no_stop">Aucun arrêt recharge nécessaire.</string>
     <string name="route_unreachable">Aucune borne rapide à portée sur une partie du trajet. Baissez la réserve ou rechargez davantage.</string>
