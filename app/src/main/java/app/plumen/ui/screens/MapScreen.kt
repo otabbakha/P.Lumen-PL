@@ -341,6 +341,8 @@ fun MapScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.flow
     // A tap on a charger picks it, on the map and in the list; a second tap hands it to the navigation app.
     var picked by remember { mutableStateOf<Charger?>(null) }
     LaunchedEffect(nearby, planned != null) { if (planned != null || nearby.orEmpty().none { it == picked }) picked = null }
+    // A shop, museum and so on that was tapped on the map.
+    var tapped by remember { mutableStateOf<app.plumen.ui.MapPlace?>(null) }
     var toCar by remember { mutableStateOf(0) }
     // Back from the tilted view the whole route is shown again.
     var overview by remember { mutableStateOf(0) }
@@ -366,6 +368,8 @@ fun MapScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.flow
     var frame by remember { mutableStateOf<LayoutCoordinates?>(null) }
     var topBar by remember { mutableIntStateOf(0) }
     var covered by remember(planned == null) { mutableIntStateOf(0) }
+    // The height of the credit, which stands above the panel.
+    var credit by remember { mutableIntStateOf(0) }
 
     Box(Modifier.fillMaxSize().background(p.background).onGloballyPositioned { frame = it }) {
         CarMap(
@@ -382,11 +386,12 @@ fun MapScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.flow
             toPicked = toPicked,
             overview = overview,
             topBar = topBar,
-            covered = covered,
+            covered = covered, credit = credit,
             mark = { bearing, tilt, moving -> carMark(vm, s?.heading, bearing, tilt, moving) },
             deep = settings.map3d, houses = settings.ownHouses,
             toward = planned?.plan?.road?.startsToward() ?: s?.heading,
             onStop = { i -> stopOpen = i },
+            tapped = tapped, onPlace = { tapped = it; picked = null; open = null },
             dropped = dropped?.let { MapPoint(it.lat, it.lon) },
             onLongPress = { g ->
                 dropped = DroppedPin(g.lat, g.lon, null, shared = false); shareFailed = false
@@ -465,7 +470,7 @@ fun MapScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.flow
                 }
                 Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.Bottom) {
                     // Required for the map data.
-                    Box(Modifier.weight(1f).padding(end = 12.dp)) { app.plumen.ui.MapCredit(faint = if (map.deep) 0.85f else 0.55f) }
+                    Box(Modifier.weight(1f).padding(end = 12.dp)) { app.plumen.ui.MapCredit(Modifier.onSizeChanged { credit = it.height }, faint = if (map.deep) 0.85f else 0.55f) }
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         // An open list needs its room.
                         if (open == null || pl != null) DepthButton(map.deep) {
@@ -534,6 +539,12 @@ fun MapScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.flow
         }
     }
 
+    tapped?.let { t ->
+        app.plumen.ui.MapPlaceSheet(
+            t, busy = quickBusy == DROP_ID, onDismiss = { tapped = null }, onRoute = { f -> tapped = null; quickPlan(DROP_ID, f) },
+            onSave = { f -> tapped = null; saving = app.plumen.domain.MyPlace(java.util.UUID.randomUUID().toString(), app.plumen.domain.PlaceKind.CUSTOM, address = f.name, detail = f.detail, lat = f.lat, lon = f.lon) },
+        )
+    }
     dropped?.let { d ->
         DropSheet(
             d, car = if (lat != null && lon != null) lat to lon else null, busy = quickBusy == DROP_ID,
@@ -1263,8 +1274,8 @@ private fun Compass(map: app.plumen.ui.MapState, modifier: Modifier, onClick: ()
 @Composable
 private fun CarMap(
     map: app.plumen.ui.MapState, again: kotlinx.coroutines.flow.Flow<*>, car: MapPoint?, chargers: List<Charger>, planned: Planned?, done: Set<Int>,
-    picked: Charger?, onCharger: (Charger) -> Unit, onTap: () -> Unit, toCar: Int, toPicked: Int, overview: Int, topBar: Int, covered: Int, mark: @Composable (bearing: Double, tilt: Double, moving: Boolean) -> Pair<String, Bitmap>, deep: Boolean, houses: Boolean, toward: Double?, onStop: (Int) -> Unit,
-    dropped: MapPoint?, onLongPress: (MapPoint) -> Unit, modifier: Modifier,
+    picked: Charger?, onCharger: (Charger) -> Unit, onTap: () -> Unit, toCar: Int, toPicked: Int, overview: Int, topBar: Int, covered: Int, credit: Int, mark: @Composable (bearing: Double, tilt: Double, moving: Boolean) -> Pair<String, Bitmap>, deep: Boolean, houses: Boolean, toward: Double?, onStop: (Int) -> Unit,
+    tapped: app.plumen.ui.MapPlace?, onPlace: (app.plumen.ui.MapPlace) -> Unit, dropped: MapPoint?, onLongPress: (MapPoint) -> Unit, modifier: Modifier,
 ) {
     val p = P.c
     val ctx = LocalContext.current
@@ -1283,7 +1294,7 @@ private fun CarMap(
     LaunchedEffect(toPicked) { if (toPicked > 0) picked?.let { map.bring(MapPoint(it.lat, it.lon), 0.28f, animate = !still) } }
     // Once for each planning run and each way back from the tilted view. The panel grows when the stops arrive: then again, unless somebody has moved the map since.
     var fitFor by remember { mutableStateOf<Pair<Any, Int>?>(null) }
-    LaunchedEffect(planned?.run, map.ready, overview, topBar, covered) {
+    LaunchedEffect(planned?.run, map.ready, overview, topBar, covered, credit) {
         val route = planned?.takeIf { map.ready && covered > 0 } ?: return@LaunchedEffect
         val now = route.run to overview
         if (fitFor == now) {
@@ -1292,8 +1303,10 @@ private fun CarMap(
             if (!map.fitted) return@LaunchedEffect
         }
         fitFor = now
-        map.fit(route.plan.road.points.map { MapPoint(it.lat, it.lon) }, MapFree.of(map.size, map.density, topBar, covered), animate = !still)
+        map.fit(route.plan.road.points.map { MapPoint(it.lat, it.lon) }, MapFree.of(map.size, map.density, topBar, covered, credit), animate = !still)
     }
+    // Above its sheet.
+    LaunchedEffect(tapped) { tapped?.let { map.bring(MapPoint(it.lat, it.lon), 0.28f, animate = !still) } }
     // A long press anywhere drops a pin; the map moves so that it is in view.
     LaunchedEffect(dropped, map.ready) { if (map.ready) dropped?.let { map.show(it, animate = !still) } }
     val ring = p.active.toArgb(); val gold = p.gold.toArgb(); val dim = p.dim.toArgb()
@@ -1339,8 +1352,10 @@ private fun CarMap(
     // The car looks the way it stands while the map turns below it. A new picture for each step, so apart from the others.
     val step by remember(map) { androidx.compose.runtime.derivedStateOf { Math.round(map.bearing) to Math.round(map.tilt) } }
     val sign = mark(step.first.toDouble(), step.second.toDouble(), map.moving)
-    val pins = remember(others, car, sign, drop) { others + listOfNotNull(car?.let { MapPin(it, sign.first, sign.second) }, drop) }
-    VectorMap(map, lines, pins, modifier, deep = true, houses = houses, onLongPress = onLongPress, onTap = onTap)
+    val large = remember(tapped, p.dark) { tapped?.let { t -> t.sort?.icon?.let { MapPin(MapPoint(t.lat, t.lon), "large.${it.key}.$ground", app.plumen.ui.placePicture(ctx, it, p.dark, 16f)) } } }
+    val pins = remember(others, car, sign, drop, large) { others + listOfNotNull(car?.let { MapPin(it, sign.first, sign.second) }, large, drop) }
+    val pictures = remember(p.dark) { app.plumen.ui.placePictures(ctx, p.dark) }
+    VectorMap(map, lines, pins, modifier, deep = true, houses = houses, places = pictures, onPlace = onPlace, onLongPress = onLongPress, onTap = onTap)
 }
 
 internal const val BOLT = "M13 2L4 14h7l-1 8 9-12h-7z"

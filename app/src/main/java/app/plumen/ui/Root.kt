@@ -241,6 +241,8 @@ fun PLumenRoot(vm: MainViewModel) {
         ToastPopup(toast, Modifier.align(Alignment.BottomEnd), onDone = { vm.consumeToast(it) }) { t ->
             if (t.good == true) openSettings(SettingsPage.UPDATES)
         }
+        // The demo has only invented places.
+        androidx.compose.runtime.SideEffect { Places.mayAskMarkets = settings.demo || settings.termsAccepted >= app.plumen.ui.screens.TERMS_VERSION }
         if (locked) LockCover()
         // Changed terms: shown once to people who accepted an older version.
         // In the demo nothing was accepted yet; the setup asks for it.

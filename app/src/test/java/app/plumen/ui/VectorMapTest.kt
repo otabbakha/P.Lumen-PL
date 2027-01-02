@@ -139,6 +139,40 @@ class VectorMapTest {
         assertTrue(size.height - free.top - free.bottom > 500)
     }
 
+    @Test fun theCarDoesNotCoverTheCredit() {
+        val size = IntSize(1080, 2400); val density = 2.625f
+        // The line with a normal and with a large font, and the panel open and swiped down.
+        for (credit in listOf(66, 82)) for (panel in listOf(1400, 700)) {
+            val free = MapFree.of(size, density, 200, panel, credit)
+            // Half of the car is 28 dp.
+            assertTrue("$credit $panel", free.bottom >= panel + 10 * density + credit + 28 * density)
+            assertTrue(size.height - free.top - free.bottom > 300)
+        }
+    }
+
+    @Test fun placesOnlyAddToTheMap() {
+        val places = File("src/main/assets/map_places.json").readText()
+        val more = Json.parseToJsonElement(cityStyle(cityStyle(style, city), places)).jsonObject
+        val layers = more.getValue("layers").jsonArray.map { it.jsonObject }
+        val ids = layers.map { it.getValue("id").jsonPrimitive.content }
+        assertEquals(ids.size, ids.toSet().size)
+        // Above the houses, below the names, the route's stops, the chargers and the car.
+        val own = ids.withIndex().filter { it.value.startsWith("places_") }.map { it.index }
+        assertTrue(own.min() > ids.indexOf("city_seen")); assertTrue(own.max() < ids.indexOf("name_road")); assertEquals("pins", ids.last())
+        // Every picture that is asked for is there.
+        val asked = Regex("\"(place_[a-z]+)\"").findAll(places).map { it.groupValues[1] }.toSet()
+        assertEquals(PlaceIcon.entries.map { it.key }.toSet(), asked)
+        assertFalse(mapStyle(cityStyle(style, places), cityColors(colors, places), true).contains("\"@"))
+    }
+
+    @Test fun streetNamesLieBelowTheHousesWhenTilted() {
+        val ids = Json.parseToJsonElement(cityStyle(style, city)).jsonObject.getValue("layers").jsonArray.map { it.jsonObject.getValue("id").jsonPrimitive.content }
+        assertTrue(ids.indexOf("city_middle") < ids.indexOf("name_road_low"))
+        // In 3D the unseen names above hold the room, and the ones on the ground are drawn in any case.
+        assertTrue(style.substringAfter("\"name_road_low\"").substringBefore("\n").let { "\"text-allow-overlap\": true" in it && "\"text-ignore-placement\": true" in it })
+        assertTrue(ids.indexOf("name_road_low") < ids.indexOf("building_3d")); assertTrue(ids.indexOf("name_road_low") < ids.indexOf("city_wall"))
+    }
+
     @Test fun littleRoomStillGivesAView() {
         for (size in listOf(IntSize(1080, 2400), IntSize(720, 600), IntSize(300, 120))) for (covered in listOf(0, size.height / 2, size.height, size.height * 2)) {
             val free = MapFree.of(size, 2.625f, 200, covered)
