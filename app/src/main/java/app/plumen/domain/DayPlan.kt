@@ -55,9 +55,6 @@ object DayPlan {
         return names.map { it?.substringAfter(", ") }
     }
 
-    /** "Town, Shop" for a looked up place ("Town, Street") on the car park of a shop. */
-    fun withShop(name: String, shop: String): String = if (", " in name) name.substringBefore(", ") + ", " + shop else shop
-
     /** A looked up place ("Town, Street") that is not sure: only its town. */
     fun aboutTown(name: String): String = "≈ " + name.substringBefore(", ")
 

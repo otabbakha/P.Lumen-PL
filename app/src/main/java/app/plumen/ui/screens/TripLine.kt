@@ -52,16 +52,12 @@ import app.plumen.ui.Places
 import app.plumen.ui.Txt
 import app.plumen.ui.largeFont
 
-/** What a place is called; on the car park of a shop or museum its [street] stands below. */
-internal data class PlaceName(val name: String, val street: String? = null)
-
 /**
  * Names for [points]: saved places by their own name, the others looked up one after another (null until then).
- * On the car park of a shop or museum its name stands in place of the street, "Town, Shop".
  * The one at [about] is not sure: only its town, with "≈".
  */
 @Composable
-internal fun rememberNames(points: List<DayPlan.Point?>, places: List<MyPlace>, about: Int? = null): List<PlaceName?> {
+internal fun rememberNames(points: List<DayPlan.Point?>, places: List<MyPlace>, about: Int? = null): List<String?> {
     val ctx = LocalContext.current
     val saved = points.map { pt -> pt?.let { MyPlaces.near(places, it.lat, it.lon) }?.let { placeName(it) } }
     val open = points.filterIndexed { i, pt -> pt != null && saved[i] == null }.filterNotNull().distinct()
@@ -70,34 +66,22 @@ internal fun rememberNames(points: List<DayPlan.Point?>, places: List<MyPlace>, 
         value = start
         open.filter { it !in start }.forEach { pt -> Places.name(ctx, pt.lat, pt.lon)?.let { value = value + (pt to it) } }
     }
-    val sure = open.filter { about == null || it != points[about] }
-    val before = remember(sure) { sure.mapNotNull { pt -> Places.knownMarket(ctx, pt.lat, pt.lon)?.let { pt to it } }.toMap() }
-    val markets by produceState(before, sure, Places.mayAskMarkets) {
-        value = before
-        sure.filter { it !in before }.forEach { pt -> Places.market(ctx, pt.lat, pt.lon)?.let { value = value + (pt to it) } }
-    }
-    val at = points.map { pt -> markets[pt]?.takeIf { it.name.isNotEmpty() } }
-    val short = DayPlan.shortNames(points.mapIndexed { i, pt ->
-        if (saved[i] != null || i == about) null else found[pt]?.let { n -> at[i]?.let { DayPlan.withShop(n, it.name) } ?: n }
-    })
-    return points.indices.map { i ->
-        saved[i]?.let { PlaceName(it) }
-            ?: if (i == about) found[points[i]]?.let { PlaceName(DayPlan.aboutTown(it)) } else short[i]?.let { PlaceName(it, at[i]?.address) }
-    }
+    val short = DayPlan.shortNames(points.mapIndexed { i, pt -> if (saved[i] == null && i != about) found[pt] else null })
+    return points.indices.map { saved[it] ?: if (it == about) found[points[it]]?.let(DayPlan::aboutTown) else short[it] }
 }
 
 /** What the places of a shown trip are called: start, each stop, destination. [unsure]: the car may have driven on from the destination. */
 @Composable
-internal fun tripNames(g: TripGroup, places: List<MyPlace>, unsure: Boolean): List<PlaceName> {
+internal fun tripNames(g: TripGroup, places: List<MyPlace>, unsure: Boolean): List<String> {
     val stations = remember(g) { DayPlan.stations(g) }
     val written = remember(g) { DayPlan.addresses(g) }
     return rememberNames(stations, places, about = stations.lastIndex.takeIf { unsure }).mapIndexed { i, n ->
-        n ?: PlaceName(written[i].takeIf { stations[i] == null } ?: when {
+        n ?: written[i].takeIf { stations[i] == null } ?: when {
             i > 0 && stations[i] == null -> stringResource(R.string.place_unknown)
             i == 0 -> stringResource(R.string.start)
             i == stations.lastIndex -> stringResource(R.string.destination)
             else -> "–"
-        })
+        }
     }
 }
 
@@ -129,7 +113,7 @@ internal fun TripLine(g: TripGroup, places: List<MyPlace>, history: List<Trip>, 
             val last = i == names.lastIndex
             Station(
                 time = if (i == 0) Fmt.time(g.startTs) else if (chain) Fmt.time(g.trips[i - 1].endTs) else "",
-                name = name.name, street = name.street,
+                name = name,
                 number = (i + 1).takeIf { chain }, first = i == 0, last = last,
                 leg = if (chain && !last) legText(g.trips[i]) else null,
                 fastSec = g.fastSec.getOrNull(i - 1),
@@ -173,7 +157,7 @@ private fun legText(t: Trip): String =
 
 /** A place on the way: time, dot or number, name; below it the line on to the next one, as long as the name needs. */
 @Composable
-private fun Station(time: String, name: String, street: String?, number: Int?, first: Boolean, last: Boolean, leg: String?, fastSec: Long?, line: Color) {
+private fun Station(time: String, name: String, number: Int?, first: Boolean, last: Boolean, leg: String?, fastSec: Long?, line: Color) {
     val p = P.c
     // In text units, so everything still lines up with a large system font.
     val (row, mark, clock) = with(LocalDensity.current) { Triple(20.sp.toDp(), 16.sp.toDp(), 13.sp.toDp() * (if (Fmt.time(0).length > 5) 5.1f else 3.1f)) }
@@ -193,7 +177,6 @@ private fun Station(time: String, name: String, street: String?, number: Int?, f
         Spacer(Modifier.width(9.dp))
         Column(Modifier.weight(1f)) {
             Text(name, color = if (first) p.muted else p.text, fontSize = 14.sp, lineHeight = 20.sp)
-            if (street != null) Text(street, color = p.muted, fontSize = 12.sp, lineHeight = 17.sp)
             if (fastSec != null) Row(Modifier.padding(top = 3.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(Ic.bolt, null, tint = p.green, modifier = Modifier.size(12.dp))
                 Spacer(Modifier.width(4.dp))
