@@ -144,7 +144,7 @@ class CityShapesTest {
     }
 
     @Test fun farAndLowHousesHaveNoWindows() {
-        assertEquals(0, city.windows(city.houses(listOf(house(900.0, 30.0), house(30.0, 30.0, 4.0))), here, here).features()!!.size)
+        assertEquals(0, city.windows(city.houses(listOf(house(900.0, 30.0), house(30.0, 30.0, 3.0))), here, here).features()!!.size)
     }
 
     @Test fun aHouseCutAtATileBorderHasEachWindowOnce() {

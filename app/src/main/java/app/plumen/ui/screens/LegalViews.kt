@@ -41,7 +41,7 @@ import app.plumen.ui.Txt
 
 /** Version of the terms the user accepts in the setup; raise it when the terms change. */
 // 5 was already used by 0.3.2-beta.36, so the next change was 6 (map services). 7: problem reports by email. 8: map by OpenFreeMap.
-const val TERMS_VERSION = 13
+const val TERMS_VERSION = 14
 
 /**
  * Full terms of use and privacy policy (English, bundled with the app). [startAt]: opened from the
@@ -95,6 +95,7 @@ internal const val SERVICES = "Services the app contacts"
 
 /** What is new since the version somebody [accepted], one text each. */
 internal fun termsNews(accepted: Int): List<Int> = listOfNotNull(
+    R.string.terms_update_places.takeIf { accepted < 14 },
     R.string.terms_update_here.takeIf { accepted < 13 },
     R.string.terms_update_route.takeIf { accepted < 11 },
     R.string.terms_update_report_days.takeIf { accepted < 10 },
