@@ -21,7 +21,7 @@ def look(tag,soc,shot=False):
     for d in (1,-1,-1):
         if 'P.Lumen small' in t: break
         sh('input','swipe','900' if d>0 else '180','1500','180' if d>0 else '900','1500','250'); time.sleep(2); t=texts()
-     hit=sum(1 for x in t if x.strip()==str(soc)); bad[0]+=1
+    hit=sum(1 for x in t if x.strip()==str(soc)); bad[0]+=1
     if hit<2 or shot:
         if hit<2: bad[1]+=1
         if hit<2 and bad[1]<15: print('RES miss',tag,soc,'found',hit,'|',' / '.join(t)[:260])
