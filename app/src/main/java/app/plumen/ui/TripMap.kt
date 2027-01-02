@@ -1,5 +1,9 @@
 package app.plumen.ui
 
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalDensity
 import android.content.Context
 import android.content.Intent
 import android.graphics.Paint
@@ -40,7 +44,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.onSizeChanged
@@ -203,17 +206,21 @@ fun DayMap(routes: List<DayRoute>, stops: List<DayStop>, selected: Long?, modifi
 /**
  * Required credit for the map and its data. With [links] it opens their pages, and "Fix the map"
  * the page to report a mistake, as the OpenStreetMap services ask for. No position is sent.
- * It lies [faint] on the map, with a soft edge in the colour of the ground. [plain]: on a card instead.
+ * It lies [faint] on the map, with an edge in the colour of the ground like the names of the streets. [plain]: on a card instead.
  */
 @Composable
 internal fun MapCredit(modifier: Modifier = Modifier, links: Boolean = true, plain: Boolean = false, faint: Float = 0.55f) {
     val p = P.c
     val ctx = LocalContext.current
     fun open(url: String) { runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } }
-    val edge = if (plain) null else Shadow(Color(mapGround(p.dark)), blurRadius = 6f)
+    val edge = Color(mapGround(p.dark)); val wide = with(LocalDensity.current) { 2.5.dp.toPx() }
     @Composable fun Part(text: String, url: String) {
         val space = if (links) Modifier.padding(horizontal = 6.dp, vertical = 6.dp) else Modifier.padding(horizontal = 3.dp, vertical = 1.dp)
-        Text(text, fontSize = 9.sp, lineHeight = 13.sp, color = if (plain) p.muted else p.text, maxLines = 1, style = LocalTextStyle.current.merge(TextStyle(shadow = edge)), modifier = (if (links) Modifier.clickable(role = Role.Button) { open(url) } else Modifier).then(space))
+        @Composable fun Line(color: Color, style: TextStyle = TextStyle(), modifier: Modifier = Modifier) = Text(text, fontSize = 9.sp, lineHeight = 13.sp, color = color, maxLines = 1, style = LocalTextStyle.current.merge(style), modifier = modifier)
+        Box((if (links) Modifier.clickable(role = Role.Button) { open(url) } else Modifier).then(space)) {
+            if (!plain) Line(edge, TextStyle(drawStyle = Stroke(wide, join = StrokeJoin.Round)), Modifier.clearAndSetSemantics { })
+            Line(if (plain) p.muted else p.text)
+        }
     }
     Row(if (plain) modifier else modifier.alpha(faint)) {
         Part("© OpenMapTiles", "https://openmaptiles.org/")
