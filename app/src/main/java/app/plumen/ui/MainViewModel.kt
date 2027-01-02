@@ -1,5 +1,6 @@
 package app.plumen.ui
 
+import app.plumen.tmpPage
 import app.plumen.domain.NoPlace
 import app.plumen.remote.ClimateStart
 import app.plumen.BuildConfig
@@ -1280,7 +1281,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }.getOrNull()
 
     /** The command shown under the buttons: running, just finished, or failed. */
-    private val _command = MutableStateFlow<CommandProgress?>(null)
+    private val _command = MutableStateFlow<CommandProgress?>(if (tmpPage != "echt") null else CommandProgress(3, Command.CLIMATE_ON, step = CommandStep.DONE, error = CommandProblem.NOT_STARTED.text, report = CommandReport(Command.CLIMATE_ON, 1, CommandProblem.NOT_STARTED, emptyList(), "Peugeot", null, 50)))
     val command = _command.asStateFlow()
     private var retry: (() -> Unit)? = null
     fun retryCommand() { retry?.invoke() }

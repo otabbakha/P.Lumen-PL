@@ -18,10 +18,10 @@ import kotlin.random.Random
 object DemoData {
     const val VEHICLE_ID = "demo"
     private const val CAPACITY = 46.3
-    private const val HOME_LAT = 53.5522
-    private const val HOME_LON = 9.9975
-    private const val WORK_LAT = 49.4093
-    private const val WORK_LON = 8.6936
+    private const val HOME_LAT = 49.4875
+    private const val HOME_LON = 8.4660
+    const val WORK_LAT = 49.4093
+    const val WORK_LON = 8.6936
 
     val vehicle = StoredVehicle(VEHICLE_ID, "VR3DEMO0000000000", "e-2008", emptyList())
 
@@ -121,9 +121,9 @@ object DemoData {
             val temp = 3.0 + 7.0 * kotlin.math.sin(back / 75.0 * 2.0) + rnd.nextDouble(-2.0, 2.0)
             val weekend = d.dayOfWeek == DayOfWeek.SATURDAY || d.dayOfWeek == DayOfWeek.SUNDAY
             if (!weekend) {
-                drive(ts(d, 7, 20 + rnd.nextInt(20)), 23.4 + rnd.nextDouble(-0.4, 0.8), TripCategory.TAX, temp, work, home)
+                drive(ts(d, 7, 20 + rnd.nextInt(20)), 23.4 + rnd.nextDouble(-0.4, 0.8), TripCategory.PRIVATE, temp, work, home)
                 if (rnd.nextInt(5) == 0) drive(ts(d, 12, 10), 8.0 + rnd.nextDouble(0.0, 6.0), TripCategory.BUSINESS, temp + 2, work, work)
-                drive(ts(d, 16, 30 + rnd.nextInt(30)), 23.4 + rnd.nextDouble(-0.4, 0.8), TripCategory.TAX, temp + 1, home, work)
+                drive(ts(d, 16, 30 + rnd.nextInt(30)), 23.4 + rnd.nextDouble(-0.4, 0.8), TripCategory.PRIVATE, temp + 1, home, work)
                 if (rnd.nextInt(3) == 0) {
                     // Shopping with a short stop: two trips that are shown merged.
                     val t = ts(d, 18, 15)

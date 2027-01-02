@@ -323,3 +323,8 @@ private fun SessionBar(from: Double?, to: Double?, color: androidx.compose.ui.gr
         if (b < 0.97f) drawCircle(p.gold, 2.dp.toPx(), androidx.compose.ui.geometry.Offset(size.width - h / 2f, h / 2f))
     }
 }
+
+@Composable internal fun TmpCharge() {
+    fun c(run: Boolean, dc: Boolean) = Charge(vehicleId = "v", startTs = 1_798_000_000L, endTs = if (run) null else 1_798_009_000L, socStart = 28.0, socEnd = if (run) 64.0 else 100.0, kwh = 33.4, pricePerKwh = 0.59, dc = dc)
+    Column(Modifier.fillMaxWidth().background(P.c.background).padding(top = 60.dp, start = 20.dp, end = 20.dp)) { ChargeEntry(c(true, true), true) {}; ChargeEntry(c(true, false), true) {}; ChargeEntry(c(false, true), false) {}; ChargeEntry(c(false, false), true) {} }
+}

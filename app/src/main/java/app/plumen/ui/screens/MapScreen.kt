@@ -131,7 +131,7 @@ fun MapScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.flow
     val status by vm.status.collectAsStateWithLifecycle()
     val settings by vm.settings.collectAsStateWithLifecycle()
     val s = status
-    val lat = s?.latitude
+    val lat = s?.latitude?.takeIf { app.plumen.tmpPage != "ohneort" }
     val lon = s?.longitude
     /** The car may have driven on from where the map shows it. */
     val unsureCar by vm.unsureCar.collectAsStateWithLifecycle()
@@ -171,10 +171,7 @@ fun MapScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.flow
     }
 
     var planOpen by rememberSaveable { mutableStateOf(false) }
-    var planned by remember { mutableStateOf<Planned?>(if (!app.plumen.tmpPage.startsWith("route")) null else {
-        val pts = (0..40).map { app.plumen.route.RoutePoint(53.5522 + it * 0.02, 9.9975 + it * 0.004 * (if (it % 2 == 0) 1 else -1), it * 2.3) }
-        Planned.start(app.plumen.route.Road(pts, 92.0, 70.0), PlanInput(85.0, 15, 80, 46.0, 18.5, 0.51, emptySet(), homePrice = 0.30, otherPrice = 0.59), Found("Flensburg", "", pts.last().lat, pts.last().lon), true).copy(at = System.currentTimeMillis() / 1000).withStations(emptyList())
-    }) }
+    var planned by remember { mutableStateOf<Planned?>(null) }
     // Kept for a day, so the next stop is still there after charging. Closing the route deletes it.
     val routeStore = remember { RouteStore(ctx.applicationContext) }
     var savedRead by remember { mutableStateOf(false) }
@@ -1282,7 +1279,7 @@ private fun CarMap(
         again.collect { carNow.value?.let { if (map.deep) map.look(it, towardNow.value, if (planned == null) LOW else ABOVE_PANEL, animate = !still) else map.show(it, animate = !still) } }
     }
     // Its round button also comes close again.
-    LaunchedEffect(toCar) { if (toCar > 0) carNow.value?.let { if (map.deep) map.look(it, towardNow.value, if (planned == null) LOW else ABOVE_PANEL, animate = !still) else map.show(it, app.plumen.tmpPage.removePrefix("ort").toDoubleOrNull() ?: 14.0, animate = !still) } }
+    LaunchedEffect(toCar) { if (toCar > 0) carNow.value?.let { if (map.deep) map.look(it, towardNow.value, if (planned == null) LOW else ABOVE_PANEL, animate = !still) else map.show(it, 14.0, animate = !still) } }
     LaunchedEffect(toPicked) { if (toPicked > 0) picked?.let { map.bring(MapPoint(it.lat, it.lon), 0.28f, animate = !still) } }
     // Once for each planning run and each way back from the tilted view. The panel grows when the stops arrive: then again, unless somebody has moved the map since.
     var fitFor by remember { mutableStateOf<Pair<Any, Int>?>(null) }
