@@ -92,7 +92,7 @@ internal class TripsContext(val charges: List<app.plumen.db.Charge>, val setting
     /** The car may have driven on from the destination of [g]. */
     fun unsure(g: TripGroup) = g.trips.last().id == unsureEnd
     fun stats(groups: List<TripGroup>) =
-        Stats.summary(groups.flatMap { it.trips }, groups.size, charges, app.plumen.domain.Pricing.typical(settings), settings.fuelPrice)
+        app.plumen.domain.Evaluation.summary(groups.flatMap { it.trips }, groups.size, charges, settings)
 }
 
 @Composable

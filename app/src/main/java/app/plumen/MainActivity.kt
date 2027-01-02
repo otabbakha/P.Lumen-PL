@@ -44,7 +44,7 @@ class MainActivity : AppCompatActivity() {
         if (savedInstanceState == null) vm.refresh(app.plumen.core.LogText.OPENED)
         setContent {
             val s by vm.settings.collectAsStateWithLifecycle()
-            PLumenTheme(s.theme) { PLumenRoot(vm) }
+            PLumenTheme(s.theme) { PLumenRoot(vm); if (tmpPage == "note") app.plumen.ui.screens.TermsUpdateDialog(vm); if (tmpPage == "essen") androidx.compose.runtime.LaunchedEffect(Unit) { kotlinx.coroutines.delay(4000); app.plumen.sync.Live.tmpEat(this@MainActivity) } }
         }
     }
 

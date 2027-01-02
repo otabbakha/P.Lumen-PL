@@ -208,6 +208,7 @@ fun DayMap(routes: List<DayRoute>, stops: List<DayStop>, selected: Long?, modifi
  * the page to report a mistake, as the OpenStreetMap services ask for. No position is sent.
  * It lies [faint] on the map, with an edge in the colour of the ground like the names of the streets. [plain]: on a card instead.
  */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 internal fun MapCredit(modifier: Modifier = Modifier, links: Boolean = true, plain: Boolean = false, faint: Float = 0.55f) {
     val p = P.c
@@ -222,9 +223,12 @@ internal fun MapCredit(modifier: Modifier = Modifier, links: Boolean = true, pla
             Line(if (plain) p.muted else p.text)
         }
     }
-    Row(if (plain) modifier else modifier.alpha(faint)) {
-        Part("© OpenMapTiles", "https://openmaptiles.org/")
-        Part("© OpenStreetMap", "https://www.openstreetmap.org/copyright")
+    // In a large font "Improve this map" may have no room: then it is left out, not cut off.
+    androidx.compose.foundation.layout.FlowRow(if (plain) modifier else modifier.alpha(faint), maxLines = 1) {
+        Row {
+            Part("© OpenMapTiles", "https://openmaptiles.org/")
+            Part("© OpenStreetMap", "https://www.openstreetmap.org/copyright")
+        }
         if (links) Part(stringResource(R.string.fix_map), "https://www.openstreetmap.org/fixthemap")
     }
 }
