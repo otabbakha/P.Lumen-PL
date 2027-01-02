@@ -298,13 +298,3 @@ private const val LINE_MS = 400
 
 /** Between the round buttons and the card; it closes together with the card. */
 private val CARD_GAP = 16.dp
-
-@Composable fun TmpClimate(page: String) {
-    fun rep(pr: app.plumen.remote.CommandProblem, r: app.plumen.remote.ClimateStart.Reason? = null, l: Int? = null) = CommandReport(Command.CLIMATE_ON, 1, pr, emptyList(), "Peugeot", r, l)
-    val run = CommandProgress(1, Command.CLIMATE_ON, step = app.plumen.remote.CommandStep.DONE)
-    val no = app.plumen.remote.CommandProblem.NOT_STARTED; val un = app.plumen.remote.CommandProblem.UNCONFIRMED
-    val list = listOf(run, run.copy(id = 2, error = no.text, report = rep(no, app.plumen.remote.ClimateStart.Reason.DOOR)), run.copy(id = 3, error = no.text, report = rep(no, null, 50)), run.copy(id = 4, error = no.text, report = rep(no)), run.copy(id = 5, error = un.text, report = rep(un)))
-    Column(Modifier.fillMaxWidth().background(P.c.background).padding(top = 44.dp, start = 12.dp, end = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        (if (page.endsWith("b")) list.drop(3) else if (page.endsWith("a")) list.take(3) else list).forEach { CommandCard(it, true, {}, {}, {}, {}) }
-    }
-}

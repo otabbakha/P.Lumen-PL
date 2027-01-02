@@ -49,7 +49,6 @@ import java.util.UUID
 internal fun PlacesList(vm: MainViewModel) {
     val p = P.c
     val places by vm.places.collectAsStateWithLifecycle()
-    androidx.compose.runtime.LaunchedEffect(Unit) { if (app.plumen.tmpPage.startsWith("weg")) { vm.savePlace(MyPlace("home", PlaceKind.HOME, address = "Musterstraße 1", lat = 49.4875, lon = 8.4660)); if (app.plumen.tmpPage != "weg2") vm.savePlace(MyPlace("work", PlaceKind.WORK, address = "Beispielweg 5", lat = app.plumen.domain.DemoData.WORK_LAT, lon = app.plumen.domain.DemoData.WORK_LON)) } }
     // The place being edited; a new own place has an id that is not saved yet.
     var editing by remember { mutableStateOf<MyPlace?>(null) }
     fun fixed(kind: PlaceKind) = places.firstOrNull { it.kind == kind }

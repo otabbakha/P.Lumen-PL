@@ -1298,7 +1298,7 @@ class Repository(
     /** Marks new direct trips between Home and Work as Tax, see [Commute]; only while it is switched on. */
     suspend fun markCommutes() = categories.withLock {
         val vid = vehicleId
-        if (vid.isEmpty()) return@withLock
+        if (demo || vid.isEmpty()) return@withLock
         val key = "${Commute.FROM}:$vid"
         val places = MyPlaces.decode(kv(MyPlaces.KEY))
         val s = settings.value
@@ -1316,7 +1316,7 @@ class Repository(
     }
 
     /** How many past trips could be marked as well, as the list shows them. */
-    suspend fun pastCommutes(): Int = if (Commute.ready(MyPlaces.decode(kv(MyPlaces.KEY))) != Commute.Ready.YES) 0 else commutes(vehicleId, 0).past(settings.value.commuteFirst).size
+    suspend fun pastCommutes(): Int = if (demo || Commute.ready(MyPlaces.decode(kv(MyPlaces.KEY))) != Commute.Ready.YES) 0 else commutes(vehicleId, 0).past(settings.value.commuteFirst).size
 
     /** Marks them, once the user said so. */
     suspend fun markPastCommutes() = categories.withLock {

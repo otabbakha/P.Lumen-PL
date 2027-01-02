@@ -71,18 +71,68 @@ object Places {
     private suspend fun lookUp(lat: Double, lon: Double, zoom: Int, known: () -> String? = { null }, parse: (String) -> String?): PlaceAnswer =
         lock.withLock {
             known()?.let { return PlaceAnswer.Name(it) }
-            if (System.currentTimeMillis() < pauseUntil) return PlaceAnswer.Refused
-            val wait = 1100 - (System.currentTimeMillis() - last)
-            if (wait > 0) delay(wait)
-            last = System.currentTimeMillis()
-            val url = String.format(Locale.US, "https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=%d&lat=%.5f&lon=%.5f&accept-language=%s", zoom, lat, lon, Locale.getDefault().language)
-            val req = okhttp3.Request.Builder().url(url).header("User-Agent", app.plumen.api.Http.USER_AGENT).build()
-            val (code, body) = runCatching { app.plumen.api.Http.client.newCall(req).execute().use { it.code to it.body?.string().orEmpty() } }.getOrNull()
-                ?: return PlaceAnswer.Unreachable
-            if (code == 429 || code == 403) { pauseUntil = System.currentTimeMillis() + PAUSE_MS; return PlaceAnswer.Refused }
-            if (code !in 200..299) return PlaceAnswer.Unreachable
-            parse(body)?.let { PlaceAnswer.Name(it) } ?: PlaceAnswer.Nothing
+            val (body, no) = get(reverse(lat, lon, zoom))
+            if (body == null) no else parse(body)?.let { PlaceAnswer.Name(it) } ?: PlaceAnswer.Nothing
         }
+
+    private fun reverse(lat: Double, lon: Double, zoom: Int) = String.format(Locale.US, "reverse?format=jsonv2&zoom=%d&lat=%.5f&lon=%.5f", zoom, lat, lon)
+
+    /** The answer, or why there is none. Only with the [lock]. */
+    private suspend fun get(what: String): Pair<String?, PlaceAnswer> {
+        if (System.currentTimeMillis() < pauseUntil) return null to PlaceAnswer.Refused
+        val wait = 1100 - (System.currentTimeMillis() - last)
+        if (wait > 0) delay(wait)
+        last = System.currentTimeMillis()
+        val req = okhttp3.Request.Builder().url("https://nominatim.openstreetmap.org/$what&accept-language=${Locale.getDefault().language}").header("User-Agent", app.plumen.api.Http.USER_AGENT).build()
+        val (code, body) = runCatching { app.plumen.api.Http.client.newCall(req).execute().use { it.code to it.body?.string().orEmpty() } }.getOrNull()
+            ?: return null to PlaceAnswer.Unreachable
+        if (code == 429 || code == 403) { pauseUntil = System.currentTimeMillis() + PAUSE_MS; return null to PlaceAnswer.Refused }
+        return if (code in 200..299) body to PlaceAnswer.Nothing else null to PlaceAnswer.Unreachable
+    }
+
+    @kotlinx.serialization.Serializable
+    private data class Kept(val at: Long, val what: PlaceDetails)
+
+    /** Address, hours and so on of a place the user tapped on the map; null when nobody answered. Hours change: the answer is kept for a week at most. */
+    suspend fun details(ctx: Context, place: MapPlace): PlaceDetails? = withContext(Dispatchers.IO) {
+        val store = ctx.getSharedPreferences("map_places", Context.MODE_PRIVATE)
+        val now = System.currentTimeMillis()
+        val kept = store.all.mapValues { (_, v) -> runCatching { app.plumen.core.AppJson.decodeFromString(Kept.serializer(), v as String) }.getOrNull() }
+        val old = kept.filterValues { it == null || now - it.at !in 0..WEEK_MS }.keys
+        if (old.isNotEmpty()) store.edit().apply { old.forEach(::remove) }.apply()
+        val key = place.id?.toString() ?: key(place.lat, place.lon)
+        kept[key]?.takeIf { key !in old }?.let { return@withContext it.what }
+        val found = lock.withLock {
+            val ids = osmIds(place.id)
+            val first = if (ids.isEmpty()) null else get("lookup?format=jsonv2&extratags=1&osm_ids=" + ids.joinToString(",")).let { (body, _) -> body ?: return@withContext null }
+            // The number did not lead to it: what is there, if it has the same name.
+            first?.let { parseDetails(it, place) } ?: get(reverse(place.lat, place.lon, 18) + "&layer=poi&extratags=1").let { (body, _) -> parseDetails(body ?: return@withContext null, place) ?: PlaceDetails() }
+        }
+        store.edit().putString(key, app.plumen.core.AppJson.encodeToString(Kept.serializer(), Kept(now, found))).apply()
+        found
+    }
+
+    /** The map numbers a place with ten times its number in OpenStreetMap plus a digit for what it is there; what a 1 means depends on who made the map. */
+    internal fun osmIds(id: Long?): List<String> = if (id == null || id < 10) emptyList() else when (id % 10) {
+        0L -> listOf("N"); 1L -> listOf("N", "W"); 2L -> listOf("W"); 3L, 4L -> listOf("R"); else -> emptyList()
+    }.map { it + id / 10 }
+
+    /** The one of the answers that is [place]: near it and with its name. */
+    internal fun parseDetails(body: String, place: MapPlace): PlaceDetails? = runCatching {
+        val all = if (body.trimStart().startsWith("[")) org.json.JSONArray(body).let { a -> (0 until a.length()).map(a::getJSONObject) } else listOf(org.json.JSONObject(body))
+        val one = all.firstOrNull { o ->
+            MyPlaces.distanceM(o.optDouble("lat"), o.optDouble("lon"), place.lat, place.lon) < SAME_M && (place.name == null || o.optString("name").trim().equals(place.name.trim(), ignoreCase = true))
+        } ?: return null
+        val street = one.optJSONObject("address")?.let { a -> a.first("road", "pedestrian", "square")?.let { r -> listOfNotNull(r, a.first("house_number")).joinToString(" ") } }
+        val tags = one.optJSONObject("extratags") ?: org.json.JSONObject()
+        PlaceDetails(
+            street, tags.first("opening_hours"), tags.first("phone", "contact:phone")?.substringBefore(';')?.trim(),
+            tags.first("website", "contact:website", "url")?.substringBefore(';')?.trim()?.takeIf { it.startsWith("https://") || it.startsWith("http://") },
+        )
+    }.getOrNull()
+
+    private const val WEEK_MS = 7 * 86_400_000L
+    private const val SAME_M = 300.0
 
     private const val PAUSE_MS = 10 * 60_000L
     private const val TOWN_NEAR_M = 1000.0
