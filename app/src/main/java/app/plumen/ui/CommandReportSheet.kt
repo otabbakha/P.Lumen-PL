@@ -58,7 +58,7 @@ private fun export(ctx: Context, r: CommandReport): String = buildString {
     appendLine("P.Lumen ${BuildConfig.VERSION_NAME} · Android ${android.os.Build.VERSION.RELEASE} · ${android.os.Build.MODEL}")
     appendLine("${ctx.getString(r.title)} · ${at(r.atMs).format(STAMP)}")
     r.steps.forEachIndexed { i, s -> appendLine(listOfNotNull(at(s.atMs).format(CLOCK), text(ctx, r.steps, i), s.detail).joinToString(" | ")) }
-    append(ctx.getString(r.explain, r.brand))
+    append(ctx.getString(r.explain, r.explainArg))
 }.let { Redact.text(it) }
 
 /** "What happened": the way of a failed command, step by step, and what it means. [onRetry] null: only to read. */
@@ -86,7 +86,7 @@ fun CommandReportSheet(r: CommandReport, canRetry: Boolean, onRetry: (() -> Unit
             }
         }
         Spacer(Modifier.height(12.dp))
-        Card(padding = 14.dp) { Txt(stringResource(r.explain, r.brand), size = 14) }
+        Card(padding = 14.dp) { Txt(stringResource(r.explain, r.explainArg), size = 14) }
         Spacer(Modifier.height(10.dp))
         Txt(stringResource(R.string.report_note), size = 12, color = p.dim)
         Spacer(Modifier.height(14.dp))

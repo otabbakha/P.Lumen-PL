@@ -92,7 +92,7 @@ val Command.label: Int get() = when (this) {
 
 /** The command under the round buttons: what it is, how far it got, and why it failed. [canSend]: remote control is ready and the phone is online. A failed one can be put away. */
 @Composable
-fun CommandCard(c: CommandProgress, canSend: Boolean, onRetry: () -> Unit, onClimateOff: () -> Unit, onClose: () -> Unit) {
+fun CommandCard(c: CommandProgress, canSend: Boolean, onRetry: () -> Unit, onClimateOff: () -> Unit, onReport: () -> Unit, onClose: () -> Unit) {
     val p = P.c
     var details by remember(c.id) { mutableStateOf(false) }
     // Every confirmed step turns green at once; then the line runs to the next one, which starts after that.
@@ -141,33 +141,55 @@ fun CommandCard(c: CommandProgress, canSend: Boolean, onRetry: () -> Unit, onCli
         }
         Spacer(Modifier.height(5.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            listOf(R.string.cmd_step_sent to TextAlign.Start, R.string.cmd_step_accepted to TextAlign.Center, R.string.cmd_step_done to TextAlign.End).forEachIndexed { i, (name, align) ->
+            val last = if (c.notStarted && settled) R.string.cmd_step_not_started else if (c.cmd == Command.CLIMATE_ON) R.string.cmd_step_running else R.string.cmd_step_done
+            listOf(R.string.cmd_step_sent to TextAlign.Start, R.string.cmd_step_accepted to TextAlign.Center, last to TextAlign.End).forEachIndexed { i, (name, align) ->
                 Txt(stringResource(name), size = 11, color = steps[i].second, align = align, modifier = Modifier.weight(1f))
             }
         }
         if (c.running && c.slow) Txt(stringResource(R.string.cmd_slow), size = 12, color = p.yellow, modifier = Modifier.padding(top = 8.dp))
-        c.error?.takeIf { settled }?.let { e ->
+        if (c.notStarted) { if (settled) c.report?.let { NotStarted(it, canSend, onRetry, onReport) } }
+        else c.error?.takeIf { settled }?.let { e ->
             Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                 Txt(stringResource(e), size = 13, color = if (c.unconfirmed) p.active else p.red, modifier = Modifier.weight(1f))
                 if (c.report?.problem?.canRetry != false && !c.offersClimateOff) {
                     Spacer(Modifier.width(10.dp))
                     SmallButton(stringResource(R.string.try_again), Ic.refresh, enabled = canSend, onClick = onRetry)
                 }
-                if (c.report != null) {
+                // The two buttons below are all there is to do.
+                if (c.report != null && !(c.offersClimateOff && c.unconfirmed)) {
                     Spacer(Modifier.width(8.dp))
                     DetailsButton { details = true }
                 }
             }
-            if (c.offersClimateOff) RetryOrOff(canSend, onRetry, onClimateOff)
+            if (c.offersClimateOff) TwoButtons(stringResource(R.string.try_again), Ic.refresh, canSend, onRetry, stringResource(R.string.cmd_climate_off), Ic.fan, canSend, onClimateOff)
         }
     } }
 }
 
-/** "Try again" and "Turn climate off", equally wide. Narrow screens leave out the icons, a very large font puts one below the other. */
+/** The climate control is still off: the reason the car gave, or what to check. */
 @Composable
-private fun RetryOrOff(enabled: Boolean, onRetry: () -> Unit, onOff: () -> Unit) {
-    val retry = stringResource(R.string.try_again)
-    val off = stringResource(R.string.cmd_climate_off)
+private fun NotStarted(r: CommandReport, canSend: Boolean, onRetry: () -> Unit, onReport: () -> Unit) {
+    val p = P.c
+    val why: @Composable (Modifier) -> Unit = { m ->
+        Column(m) {
+            Txt(stringResource(R.string.climate_not_started), size = 13, color = p.red)
+            Txt(stringResource(r.explain, r.explainArg), size = 13, modifier = Modifier.padding(top = 2.dp))
+        }
+    }
+    if (r.climate != null && !largeFont) Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        why(Modifier.weight(1f))
+        Spacer(Modifier.width(10.dp))
+        SmallButton(stringResource(R.string.try_again), Ic.refresh, enabled = canSend, onClick = onRetry)
+    } else {
+        why(Modifier.fillMaxWidth().padding(top = 10.dp))
+        if (r.climate != null) SmallButton(stringResource(R.string.try_again), Ic.refresh, canSend, Modifier.fillMaxWidth().padding(top = 10.dp), onClick = onRetry)
+        else TwoButtons(stringResource(R.string.try_again), Ic.refresh, canSend, onRetry, stringResource(R.string.cmd_report), Ic.doc, true, onReport)
+    }
+}
+
+/** Two buttons, equally wide. Narrow screens leave out the icons, a very large font puts one below the other. */
+@Composable
+private fun TwoButtons(retry: String, retryIcon: ImageVector, retryOn: Boolean, onRetry: () -> Unit, off: String, offIcon: ImageVector, offOn: Boolean, onOff: () -> Unit) {
     val measurer = rememberTextMeasurer()
     val style = LocalTextStyle.current
     val density = LocalDensity.current
@@ -180,8 +202,8 @@ private fun RetryOrOff(enabled: Boolean, onRetry: () -> Unit, onOff: () -> Unit)
         val icons = rest >= 40.dp || rest < 14.dp
         val side = if (rest < 14.dp) 12.dp else ((rest - if (icons) 24.dp else 2.dp) / 2).coerceAtMost(12.dp)
         val buttons: @Composable (Modifier) -> Unit = { m ->
-            SmallButton(retry, Ic.refresh.takeIf { icons }, enabled, m, side, onRetry)
-            SmallButton(off, Ic.fan.takeIf { icons }, enabled, m, side, onOff)
+            SmallButton(retry, retryIcon.takeIf { icons }, retryOn, m, side, onRetry)
+            SmallButton(off, offIcon.takeIf { icons }, offOn, m, side, onOff)
         }
         if (rest < 14.dp) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { buttons(Modifier.fillMaxWidth()) }
         else Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { buttons(Modifier.weight(1f)) }

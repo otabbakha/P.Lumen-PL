@@ -151,7 +151,6 @@
     <string name="weeks">Semaines</string>
     <string name="n_trips">%1$d trajets</string>
     <string name="energy">Énergie</string>
-    <string name="elevation">Dénivelé</string>
     <string name="cat_private">Privé</string>
     <string name="cat_tax">Fiscal</string>
     <string name="cat_business">Professionnel</string>
@@ -961,7 +960,7 @@
     <string name="cmd_lock">Verrouiller la voiture</string>
     <string name="cmd_unlock">Déverrouiller la voiture</string>
     <string name="cmd_step_sent">Envoyée</string>
-    <string name="cmd_step_accepted">Acceptée par la voiture</string>
+    <string name="cmd_step_accepted">Reçue par la voiture</string>
     <string name="cmd_step_done">Exécutée</string>
     <string name="cmd_slow">Réveil de la voiture. Cela peut prendre quelques minutes.</string>
     <string name="cmd_no_answer">Voiture injoignable.</string>
@@ -1609,4 +1608,30 @@
     <string name="proof_sub">La valeur reçue ne correspond pas à la batterie</string>
     <string name="proof_explain">Pour ces trajets, l\'énergie indiquée par votre voiture est très loin de ce que la batterie a perdu. P.Lumen la calcule donc avec la batterie, comme estimation (≈). Seuls les mois cochés sont modifiés.</string>
     <string name="proof_note">Une sauvegarde est d\'abord enregistrée. Les distances, les heures et les niveaux de batterie sont conservés ; seuls les kWh changent, et avec eux la consommation et le coût.</string>
+    <string name="cmd_step_running">En marche</string>
+    <string name="cmd_step_not_started">Pas démarrée</string>
+    <string name="cmd_report">Signaler</string>
+    <string name="climate_not_started">La climatisation n\'a pas démarré.</string>
+    <string name="climate_why_door">Une porte ou le coffre est ouvert.</string>
+    <string name="climate_why_window">Une vitre ou le toit est ouvert.</string>
+    <string name="climate_why_battery">Le niveau de la batterie est trop bas.</string>
+    <string name="climate_why_fuel">Il reste trop peu de carburant.</string>
+    <string name="climate_why_often">Elle a fonctionné trop souvent sans que vous rouliez. Roulez un peu, puis réessayez.</string>
+    <string name="climate_why_defect">Votre voiture signale un défaut de la climatisation.</string>
+    <string name="climate_check">Votre voiture n\'a pas dit pourquoi. Vérifiez : voiture verrouillée, portes et coffre fermés.</string>
+    <string name="climate_check_level">Votre voiture n\'a pas dit pourquoi. Avec moins de %1$s %% de batterie, elle peut ne pas démarrer. Vérifiez aussi : voiture verrouillée, portes et coffre fermés.</string>
+    <string name="no_place_title">Position de la voiture non reçue</string>
+    <string name="no_place_text">Elle est peut-être désactivée dans la voiture. Regardez-y dans les réglages, à la rubrique confidentialité ou partage de données.</string>
+    <string name="commute_title">Trajets domicile-travail en Fiscal</string>
+    <string name="commute_sub">Trajets directs entre Domicile et Travail. Vous pouvez modifier chacun.</string>
+    <string name="commute_missing">Définissez d\'abord Domicile et Travail.</string>
+    <string name="commute_close">Domicile et Travail sont trop proches.</string>
+    <string name="commute_which">Quels trajets comptent</string>
+    <string name="commute_both">Aller et retour</string>
+    <string name="commute_first">Premier du jour</string>
+    <string name="commute_past">Classer les anciens trajets</string>
+    <string name="commute_ask">Classer %1$d anciens trajets en Fiscal ?</string>
+    <string name="commute_ask_one">Classer 1 ancien trajet en Fiscal ?</string>
+    <string name="commute_mark">Classer</string>
+    <string name="commute_auto">Défini automatiquement</string>
 </resources>

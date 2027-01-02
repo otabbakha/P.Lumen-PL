@@ -101,6 +101,8 @@ object StatusParser {
             kwhCorrected = corrected,
             battery12v = j.obj("battery").num("voltage"),
             preconditioning = ac.str("status") in setOf("Enabled", "Running", "On"),
+            climateFail = ac.str("failureCause"), climateAt = isoToEpoch(ac.str("updatedAt")) ?: isoToEpoch(ac.str("createdAt")),
+            locationOff = j.obj("privacy").str("state") in setOf("Geolocation", "Full"),
             // A missing list says nothing: what is known stays, or it would look (and be sent back) as four empty slots.
             programsJson = if (ac.arr("programs") != null) programs(ac).toString() else prev?.programsJson,
             adBlueKm = findAdBlue(j),

@@ -1,7 +1,10 @@
 package app.plumen.ui
 
+import app.plumen.domain.NoPlace
+import app.plumen.remote.ClimateStart
 import app.plumen.BuildConfig
 import app.plumen.domain.LevelUse
+import app.plumen.domain.TripAltitude
 import app.plumen.domain.TripEnds
 import kotlinx.coroutines.flow.flowOn
 import android.app.Application
@@ -206,10 +209,20 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** The trips as they are saved. */
     private val savedTrips: StateFlow<List<Trip>> = vehicleId.flatMapLatest { repo.db.trips().observe(it) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    /** The car does not send its location, see [app.plumen.domain.NoPlace]. */
+    val noPlace: StateFlow<Boolean> = kotlinx.coroutines.flow.combine(savedTrips, status) { list, s -> NoPlace.silent(s, list) }
+        .distinctUntilChanged().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
     private fun parked(s: app.plumen.domain.VehicleStatus?) = s?.latitude?.let { la -> s.longitude?.let { lo -> TripEnds.Parked(la, lo, s.altitude, s.positionAt, s.odometerKm) } }
     private val arrived = vehicleId.flatMapLatest { repo.endChecks(it) }.map { EndCheck.sure(it) }.distinctUntilChanged()
-    /** The trips to show, with the places where they really ended; never to be saved. */
-    val trips: StateFlow<List<Trip>> = kotlinx.coroutines.flow.combine(savedTrips, status.map { parked(it) }.distinctUntilChanged(), vehicleId.flatMapLatest { repo.db.charges().observe(it) }, vehicleId.flatMapLatest { repo.stoodTrips(it) }.distinctUntilChanged(), arrived) { list, at, charges, stood, sure -> TripEnds.resolve(list, at, charges, stood, sure) }
+    private val altitudes = vehicleId.flatMapLatest { repo.altitudes(it) }.distinctUntilChanged()
+    /** Whether an altitude of 0 is one, see [TripAltitude.zeroCounts]. */
+    val zeroAltitude: StateFlow<Boolean> = kotlinx.coroutines.flow.combine(savedTrips, altitudes) { list, alts -> TripAltitude.zeroCounts(list, alts.second) }
+        .distinctUntilChanged().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
+    /** The trips to show, with the places where they really ended and how high they are; never to be saved. */
+    val trips: StateFlow<List<Trip>> = kotlinx.coroutines.flow.combine(savedTrips, status.map { parked(it) }.distinctUntilChanged(), vehicleId.flatMapLatest { repo.db.charges().observe(it) }, vehicleId.flatMapLatest { repo.stoodTrips(it) }.distinctUntilChanged(),
+        kotlinx.coroutines.flow.combine(arrived, altitudes) { sure, alts -> sure to alts }) { list, at, charges, stood, (sure, alts) ->
+        TripAltitude.fill(TripEnds.resolve(list, at, charges, stood, sure), list, alts.first, TripAltitude.zeroCounts(list, alts.second))
+    }
         .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
     /** The newest trip while its end is not sure; nothing of it is saved. The places of the demo are all right. */
@@ -1072,6 +1085,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (_busy.value != null) return@launch
         _busy.value = cmd
         val sentAt = System.currentTimeMillis() / 1000
+        val before = status.value
         val id = System.nanoTime()
         val setting = onOk != null && (cmd == Command.CHARGE_START || cmd == Command.CHARGE_STOP)
         _command.value = CommandProgress(id, cmd, setting)
@@ -1116,8 +1130,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 // "0" only means Stellantis took the command. The button stays busy until the car
                 // itself shows it (new state or a fresh report), at most [CONFIRM_TIMEOUT_S].
                 show { it.copy(step = maxOf(it.step, CommandStep.ACCEPTED)) }
+                var seen: app.plumen.domain.VehicleStatus? = null
                 val confirmed = repo.demo || answer == null || (r.ok || visible) && waitForCar(
                     sentAt, if (r.ok) CONFIRM_AFTER_S else LAST_LOOK_S, shown = { if (r.ok) shows(cmd, it, sentAt, delayedAt) else showsEarly(cmd, it, sentAt, delayedAt) },
+                    failed = { seen = it; cmd == Command.CLIMATE_ON && ClimateStart.reason(it, before, sentAt) != null && !it.preconditioning },
                 ) { show { it.copy(step = CommandStep.DONE) } }
                 when {
                     confirmed -> {
@@ -1130,6 +1146,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                             if (_command.value?.id == id) _command.value = null
                         }
                     }
+                    cmd == Command.CLIMATE_ON && ClimateStart.failed(seen, before, sentAt) -> fail(CommandStep.DONE, CommandProblem.NOT_STARTED.text, CommandReport(
+                        cmd, sentAt * 1000, CommandProblem.NOT_STARTED, r.steps + StepAt(ReportStep.UNCONFIRMED, System.currentTimeMillis()),
+                        climate = ClimateStart.reason(seen, before, sentAt), lowLevel = ClimateStart.lowLevel(seen),
+                    ))
                     r.ok && noReply(cmd) -> { _command.value = null; say(R.string.msg_hidden_no_reply) }
                     else -> fail(null, R.string.cmd_not_confirmed, CommandReport(
                         cmd, sentAt * 1000, CommandProblem.UNCONFIRMED, if (r.ok) r.steps + StepAt(ReportStep.UNCONFIRMED, System.currentTimeMillis()) else r.steps,
@@ -1274,13 +1294,21 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun closeFault(f: CommandReport) { viewModelScope.launch { repo.seeFault(f) } }
 
+    init {
+        // The card must not say that the climate control is off while the car reports it on.
+        viewModelScope.launch {
+            kotlinx.coroutines.flow.combine(status, _command, repo.commandFault) { s, c, f -> c?.takeIf { it.report?.overtaken(s) == true } to f?.takeIf { it.overtaken(s) } }
+                .distinctUntilChanged().collect { (c, f) -> if (c != null) closeCommand(c.id) else if (f != null) closeFault(f) }
+        }
+    }
+
     /**
      * Polls the car's status until it shows the command: the expected state (climate, charging,
      * locks, delayed time) or, for commands without a state (horn, lights, wake), any report
-     * newer than the command. False when nothing came in time. [onReport]: the car has reported since.
+     * newer than the command. False when nothing came in time, or once [failed] says why. [onReport]: the car has reported since.
      */
     private suspend fun waitForCar(
-        sentAt: Long, atLeast: Long, gapMs: Long = 8_000, shown: (app.plumen.domain.VehicleStatus) -> Boolean, onReport: () -> Unit,
+        sentAt: Long, atLeast: Long, gapMs: Long = 8_000, shown: (app.plumen.domain.VehicleStatus) -> Boolean, failed: (app.plumen.domain.VehicleStatus) -> Boolean = { false }, onReport: () -> Unit,
     ): Boolean {
         // The answer from Stellantis may itself have taken minutes.
         val until = maxOf(sentAt + CONFIRM_TIMEOUT_S, System.currentTimeMillis() / 1000 + atLeast)
@@ -1289,6 +1317,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val s = withContext(Dispatchers.IO) { runCatching { repo.refresh(force = true, why = LogText.COMMAND, statusOnly = true) }.getOrNull() }
             if (s != null && shown(s)) return true
             if ((s?.updatedAt ?: 0L) > sentAt) onReport()
+            if (s != null && failed(s)) return false
             kotlinx.coroutines.delay(gapMs)
         }
         return false
@@ -1411,7 +1440,25 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun resetRemote() { repo.remote.reset(); _setup.value = SetupUi(); updateRemoteInfo() }
 
-    fun setCategory(ids: List<Long>, c: TripCategory) = viewModelScope.launch(Dispatchers.IO) { repo.db.trips().setCategory(ids, c) }
+    fun setCategory(ids: List<Long>, c: TripCategory) = viewModelScope.launch(Dispatchers.IO) { repo.chooseCategory(ids, c) }
+
+    /** The trips (by their start) that were marked as Tax by themselves. */
+    val autoTax: StateFlow<Set<Long>> = vehicleId.flatMapLatest { repo.autoCategories(it) }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptySet())
+    private val _markingPast = MutableStateFlow(false)
+    val markingPast = _markingPast.asStateFlow()
+
+    /** A checked backup first, then the past direct trips between Home and Work become Tax. */
+    fun markPastCommutes() {
+        if (_markingPast.value) return
+        _markingPast.value = true
+        viewModelScope.launch {
+            try {
+                try { backup.writeSafe() } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { say(R.string.dup_backup_failed); return@launch }
+                loadBackupUi()
+                withContext(Dispatchers.IO) { repo.markPastCommutes() }
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { failed(e) } finally { _markingPast.value = false }
+        }
+    }
 
     /** Battery levels (start, end) typed in for a shown trip; null lets the app calculate them again. */
     fun setTripSoc(ids: List<Long>, levels: Pair<Double, Double>?) = viewModelScope.launch {
@@ -1454,8 +1501,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val places: StateFlow<List<app.plumen.domain.MyPlace>> = repo.places
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
-    fun savePlace(p: app.plumen.domain.MyPlace) { viewModelScope.launch { repo.savePlace(p) } }
-    fun deletePlace(id: String) { viewModelScope.launch { repo.deletePlace(id) } }
+    fun savePlace(p: app.plumen.domain.MyPlace) { viewModelScope.launch { repo.savePlace(p); markCommutes() } }
+    fun deletePlace(id: String) { viewModelScope.launch { repo.deletePlace(id); markCommutes() } }
+
+    /** The switch or an address has changed: it counts from now on. */
+    private suspend fun markCommutes() { runCatching { withContext(Dispatchers.IO) { repo.markCommutes() } } }
+    fun setCommutes(on: Boolean, firstOnly: Boolean) {
+        update { it.copy(commuteTax = on, commuteFirst = firstOnly) }
+        viewModelScope.launch { markCommutes() }
+    }
 
     val serviceLog: StateFlow<List<app.plumen.domain.ServiceEntry>> = vehicleId.flatMapLatest { repo.serviceLog(it) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())

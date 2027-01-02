@@ -163,6 +163,8 @@ fun VehicleScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.
     val electric = s?.powertrain != Powertrain.COMBUSTION
     // The last value the car sent, also when its newest answer has none.
     val kept by vm.repo.health.collectAsStateWithLifecycle()
+    val zero by vm.zeroAltitude.collectAsStateWithLifecycle()
+    var report by remember { mutableStateOf(false) }
     val unsureCar by vm.unsureCar.collectAsStateWithLifecycle()
     val health = if (settings.demo) s?.soh?.let { BatteryHealth(it, s.updatedAt ?: System.currentTimeMillis() / 1000) } else kept
     val online by vm.online.collectAsStateWithLifecycle()
@@ -360,8 +362,9 @@ fun VehicleScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.
         RoundRow(actions)
         // How far the last command is, so a tap never looks like nothing happened.
         command?.let { c ->
-            CommandCard(c, canSend = ready && net, onRetry = { vm.retryCommand() }, onClimateOff = { vm.send(Command.CLIMATE_OFF) }, onClose = { vm.closeCommand(c.id) })
+            CommandCard(c, canSend = ready && net, onRetry = { vm.retryCommand() }, onClimateOff = { vm.send(Command.CLIMATE_OFF) }, onReport = { report = true }, onClose = { vm.closeCommand(c.id) })
         }
+        if (report) ReportSheet(vm) { report = false }
         val failed = fault?.takeIf { command == null && ready && it.atMs != faultSeen }
         failed?.let { f ->
             LastCommandFailed(f, onClose = { vm.closeFault(f) })
@@ -453,7 +456,7 @@ fun VehicleScreen(vm: MainViewModel, active: Boolean, again: kotlinx.coroutines.
         VSheet.LOCATION -> Sheet(stringResource(R.string.row_location), { sheet = null }) {
             SheetCard {
                 row { SheetLine(stringResource(R.string.coordinates), (if (unsureCar != null) "≈ " else "") + "${Fmt.n(s?.latitude, 5)}, ${Fmt.n(s?.longitude, 5)}", icon = Ic.pin) }
-                s?.altitude?.let { alt -> row { SheetLine(stringResource(R.string.altitude), Fmt.n(alt) + " m", icon = Ic.mountain) } }
+                s?.altitude?.takeIf { app.plumen.domain.TripAltitude.real(it) && (it != 0.0 || zero) }?.let { alt -> row { SheetLine(stringResource(R.string.altitude), Fmt.n(alt) + " m", icon = Ic.mountain) } }
             }
             if (unsureCar != null) DrivenOnNote(Modifier.padding(top = 10.dp, start = 4.dp, end = 4.dp))
             Spacer(Modifier.height(14.dp))

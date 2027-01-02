@@ -1,5 +1,13 @@
 package app.plumen.ui.screens
 
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
+import app.plumen.ui.Segmented
+import app.plumen.ui.Unfold
+import app.plumen.ui.ToggleRow
+import app.plumen.domain.Commute
+import androidx.compose.runtime.produceState
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -61,11 +69,39 @@ internal fun PlacesList(vm: MainViewModel) {
         ListRow(Ic.plus, stringResource(R.string.place_add), chevron = false, titleColor = p.active) {
             editing = MyPlace(UUID.randomUUID().toString(), PlaceKind.CUSTOM, lat = Double.NaN, lon = Double.NaN)
         }
+        Divider()
+        CommuteRows(vm, places)
     }
     SheetNote(stringResource(R.string.place_note))
     editing?.let { e ->
         PlaceSheet(vm, e, isNew = places.none { it.id == e.id }, onDismiss = { editing = null })
     }
+}
+
+/** Direct trips between Home and Work as Tax: the switch, which of them, and the ones from before. */
+@Composable
+private fun ColumnScope.CommuteRows(vm: MainViewModel, places: List<MyPlace>) {
+    val p = P.c
+    val s by vm.settings.collectAsStateWithLifecycle()
+    val ready = remember(places) { Commute.ready(places) }
+    val on = s.commuteTax && ready == Commute.Ready.YES
+    ToggleRow(
+        stringResource(R.string.commute_title),
+        stringResource(when (ready) { Commute.Ready.YES -> R.string.commute_sub; Commute.Ready.MISSING -> R.string.commute_missing; Commute.Ready.TOO_CLOSE -> R.string.commute_close }),
+        on, icon = Ic.bookmark, inset = 0.dp, enabled = ready == Commute.Ready.YES,
+    ) { v -> vm.setCommutes(v, s.commuteFirst) }
+    val trips by vm.trips.collectAsStateWithLifecycle()
+    val marking by vm.markingPast.collectAsStateWithLifecycle()
+    val past by produceState(0, trips, on, s.commuteFirst, s.mergePauseMinutes, marking) { value = if (on) runCatching { withContext(Dispatchers.IO) { vm.repo.pastCommutes() } }.getOrDefault(0) else 0 }
+    var ask by remember { mutableStateOf(false) }
+    Unfold(on) {
+        Txt(stringResource(R.string.commute_which), size = 12, color = p.muted, modifier = Modifier.padding(top = 2.dp, bottom = 6.dp))
+        Segmented(listOf(false to stringResource(R.string.commute_both), true to stringResource(R.string.commute_first)), s.commuteFirst) { vm.setCommutes(true, it) }
+        if (past > 0) ListRow(null, stringResource(R.string.commute_past), value = past.toString()) { if (!marking) ask = true } else Spacer(Modifier.height(8.dp))
+    }
+    if (ask && past > 0) AskCard(
+        if (past == 1) stringResource(R.string.commute_ask_one) else stringResource(R.string.commute_ask, past), stringResource(R.string.cancel), stringResource(R.string.commute_mark), { ask = false }, accent = null,
+    ) { ask = false; vm.markPastCommutes() }
 }
 
 /** One place: name (fixed for Home and Work), address search or the car's position, Delete and Save. */

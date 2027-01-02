@@ -152,7 +152,6 @@
     <string name="weeks">Weeks</string>
     <string name="n_trips">%1$d trips</string>
     <string name="energy">Energy</string>
-    <string name="elevation">Elevation</string>
     <string name="cat_private">Private</string>
     <string name="cat_tax">Tax</string>
     <string name="cat_business">Business</string>
@@ -962,7 +961,7 @@
     <string name="cmd_lock">Lock the car</string>
     <string name="cmd_unlock">Unlock the car</string>
     <string name="cmd_step_sent">Sent</string>
-    <string name="cmd_step_accepted">Accepted by car</string>
+    <string name="cmd_step_accepted">Received by car</string>
     <string name="cmd_step_done">Done</string>
     <string name="cmd_slow">Waking the car. This can take a few minutes.</string>
     <string name="cmd_no_answer">Car not reachable.</string>
@@ -1610,4 +1609,30 @@
     <string name="proof_sub">The car\'s value doesn\'t fit the battery</string>
     <string name="proof_explain">Your car reported energy for these trips that is far from what the battery lost. P.Lumen works it out from the battery instead, as an estimate (≈). Only the ticked months change.</string>
     <string name="proof_note">A backup is saved first. Distances, times and battery levels stay; only kWh change, and with them consumption and cost.</string>
+    <string name="cmd_step_running">Running</string>
+    <string name="cmd_step_not_started">Didn\'t start</string>
+    <string name="cmd_report">Report</string>
+    <string name="climate_not_started">Climate didn\'t start.</string>
+    <string name="climate_why_door">A door or the boot is open.</string>
+    <string name="climate_why_window">A window or the roof is open.</string>
+    <string name="climate_why_battery">The battery level is too low.</string>
+    <string name="climate_why_fuel">There is too little fuel in the tank.</string>
+    <string name="climate_why_often">It ran too often without a drive. Drive a bit, then try again.</string>
+    <string name="climate_why_defect">Your car reports a fault in the climate control.</string>
+    <string name="climate_check">Your car didn\'t say why. Check: car locked, doors and boot closed.</string>
+    <string name="climate_check_level">Your car didn\'t say why. Below %1$s %% battery it may not start. Also check: car locked, doors and boot closed.</string>
+    <string name="no_place_title">No location from your car</string>
+    <string name="no_place_text">It may be turned off in the car. Look for the privacy or data sharing setting there.</string>
+    <string name="commute_title">Mark commutes as Tax</string>
+    <string name="commute_sub">Direct trips between Home and Work. You can change each one.</string>
+    <string name="commute_missing">Set Home and Work first.</string>
+    <string name="commute_close">Home and Work are too close together.</string>
+    <string name="commute_which">Which trips count</string>
+    <string name="commute_both">Both ways</string>
+    <string name="commute_first">First of the day</string>
+    <string name="commute_past">Mark past trips</string>
+    <string name="commute_ask">Mark %1$d past trips as Tax?</string>
+    <string name="commute_ask_one">Mark 1 past trip as Tax?</string>
+    <string name="commute_mark">Mark</string>
+    <string name="commute_auto">Set automatically</string>
 </resources>

@@ -48,6 +48,8 @@ enum class CommandProblem(@StringRes val text: Int, @StringRes val explain: Int)
     QUOTA(R.string.cmd_err_quota, R.string.why_quota),
     RUNNING(R.string.cmd_err_running, R.string.why_running),
     TOO_OFTEN(R.string.cmd_err_too_often, R.string.why_too_often),
+    /** The car reported afterwards, and the climate control is off. */
+    NOT_STARTED(R.string.climate_not_started, R.string.climate_check),
     /** The text says where to look; it takes the name of the brand. */
     SERVICES(R.string.cmd_err_refused, R.string.sms_no_remote),
     ;
@@ -99,7 +101,7 @@ enum class CommandProblem(@StringRes val text: Int, @StringRes val explain: Int)
             CAR_ERROR -> ReportStep.CAR_ERROR
             REFUSED, SETUP, SIGN_IN, PRIVACY, BATTERY, QUOTA, RUNNING, TOO_OFTEN, SERVICES -> ReportStep.REFUSED
             LIMIT -> ReportStep.LIMIT
-            UNCONFIRMED -> ReportStep.UNCONFIRMED
+            UNCONFIRMED, NOT_STARTED -> ReportStep.UNCONFIRMED
         }
     }
 }
@@ -109,7 +111,14 @@ enum class CommandProblem(@StringRes val text: Int, @StringRes val explain: Int)
  * [command] null: the connection check after the set-up, which sends nothing to the car.
  */
 @Serializable
-data class CommandReport(val command: Command?, val atMs: Long, val problem: CommandProblem, val steps: List<StepAt>, val brand: String = "") {
+data class CommandReport(val command: Command?, val atMs: Long, val problem: CommandProblem, val steps: List<StepAt>, val brand: String = "",
+    /** Why the climate control did not start, as the car said; and the level below which its battery can be the reason. */
+    val climate: ClimateStart.Reason? = null, val lowLevel: Int? = null,
+) {
+    /** A later report shows the climate control on: it started after all, and this is no longer true. */
+    fun overtaken(s: app.plumen.domain.VehicleStatus?): Boolean = command == Command.CLIMATE_ON && (problem == CommandProblem.NOT_STARTED || problem == CommandProblem.UNCONFIRMED) &&
+        s != null && s.preconditioning && (s.updatedAt ?: 0) * 1000 > atMs
+
     /** Kept by an older version, which took an interim answer for a refusal. Nothing failed there. */
     val onlyInterim: Boolean get() = steps.lastOrNull()?.detail?.removePrefix("code ") in Answers.INTERIM
 
@@ -124,7 +133,11 @@ data class CommandReport(val command: Command?, val atMs: Long, val problem: Com
 
     @get:StringRes val title: Int get() = command?.label ?: R.string.setup_check
 
+    /** Goes into [explain] where the text has a place for it. */
+    val explainArg: String get() = if (problem == CommandProblem.NOT_STARTED) lowLevel?.toString().orEmpty() else brand
+
     @get:StringRes val explain: Int get() = when {
+        problem == CommandProblem.NOT_STARTED -> climate?.text ?: if (lowLevel != null) R.string.climate_check_level else R.string.climate_check
         command != null || problem == CommandProblem.LIMIT || problem == CommandProblem.SERVICES -> problem.explain
         problem == CommandProblem.SIGN_IN || problem == CommandProblem.SETUP -> R.string.why_check_refused
         else -> R.string.why_check_connection

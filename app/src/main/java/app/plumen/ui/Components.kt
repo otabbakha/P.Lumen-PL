@@ -1,5 +1,7 @@
 package app.plumen.ui
 
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Paint
@@ -190,9 +192,39 @@ fun Txt(
     text: String, size: Int = 14, color: Color = P.c.text, weight: FontWeight = FontWeight.Normal,
     modifier: Modifier = Modifier, maxLines: Int = Int.MAX_VALUE, letter: Float = 0f,
     align: androidx.compose.ui.text.style.TextAlign? = null,
-) = Text(
+) = if ('→' in text) Text(
+    remember(text) { androidx.compose.ui.text.buildAnnotatedString { text.split('→').forEachIndexed { i, part -> if (i > 0) appendInlineContent(ARROW, "→"); append(part) } } },
+    modifier = modifier, color = color, fontSize = size.sp, fontWeight = weight, maxLines = maxLines,
+    overflow = TextOverflow.Ellipsis, letterSpacing = letter.sp, textAlign = align, inlineContent = remember(color, weight) { mapOf(ARROW to arrow(color, weight)) },
+) else Text(
     text, modifier = modifier, color = color, fontSize = size.sp, fontWeight = weight, maxLines = maxLines,
     overflow = TextOverflow.Ellipsis, letterSpacing = letter.sp, textAlign = align,
+)
+
+private const val ARROW = "arrow"
+/** As high as a digit of the font (em): on the baseline, its middle is the middle of the digits. */
+private const val DIGIT = 0.711f
+/** Air on both sides of the arrow (em), besides the spaces in the text. */
+private const val AIR = 0.2f
+private val arrowRoom = androidx.compose.ui.text.Placeholder(
+    androidx.compose.ui.unit.TextUnit(0.86f + 2 * AIR, androidx.compose.ui.unit.TextUnitType.Em), androidx.compose.ui.unit.TextUnit(DIGIT, androidx.compose.ui.unit.TextUnitType.Em),
+    androidx.compose.ui.text.PlaceholderVerticalAlign.AboveBaseline,
+)
+
+/** The arrow between two values, drawn: the one of the font sits too low and is too thin. */
+private fun arrow(color: Color, weight: FontWeight) = androidx.compose.foundation.text.InlineTextContent(arrowRoom) {
+    androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+        val em = size.height / DIGIT; val line = em * (if (weight.weight >= 600) 0.135f else 0.11f)
+        val y = size.height / 2; val from = AIR * em + line / 2; val tip = size.width - from; val head = em * 0.22f
+        val path = androidx.compose.ui.graphics.Path().apply { moveTo(from, y); lineTo(tip, y); moveTo(tip - head, y - head); lineTo(tip, y); lineTo(tip - head, y + head) }
+        drawPath(path, color, style = androidx.compose.ui.graphics.drawscope.Stroke(line, cap = androidx.compose.ui.graphics.StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
+    }
+}
+
+/** [text] in one line, as [Txt] draws it. */
+fun androidx.compose.ui.text.TextMeasurer.oneLine(text: String, style: androidx.compose.ui.text.TextStyle) = measure(
+    androidx.compose.ui.text.AnnotatedString(text), style, softWrap = false, maxLines = 1,
+    placeholders = text.indices.filter { text[it] == '→' }.map { androidx.compose.ui.text.AnnotatedString.Range(arrowRoom, it, it + 1) },
 )
 
 /** The phone's font is set clearly larger: words get a second line, and what stood side by side may stand below each other. */
@@ -207,7 +239,7 @@ fun FitTxt(text: String, size: Int, color: Color = P.c.text, weight: FontWeight 
         val room = constraints.maxWidth
         val fits = remember(text, size, weight, room, style, androidx.compose.ui.platform.LocalDensity.current) {
             (size downTo 6).firstOrNull {
-                measurer.measure(text, style.copy(fontSize = it.sp, fontWeight = weight, letterSpacing = 0.sp), softWrap = false, maxLines = 1).size.width <= room
+                measurer.oneLine(text, style.copy(fontSize = it.sp, fontWeight = weight, letterSpacing = 0.sp)).size.width <= room
             } ?: 6
         }
         Txt(text, size = fits, color = color, weight = weight, maxLines = 1)
@@ -626,28 +658,30 @@ fun Divider() = Box(Modifier.fillMaxWidth().height(1.dp).background(P.c.border.c
 
 /** [inset] 0 in a card together with [ListRow], so that both start on one line. */
 @Composable
-fun ToggleRow(title: String, sub: String? = null, checked: Boolean, icon: ImageVector? = null, inset: Dp = 4.dp, onChange: (Boolean) -> Unit) {
+fun ToggleRow(title: String, sub: String? = null, checked: Boolean, icon: ImageVector? = null, inset: Dp = 4.dp, enabled: Boolean = true, onChange: (Boolean) -> Unit) {
     val p = P.c
-    Row(Modifier.fillMaxWidth().clickable { onChange(!checked) }.padding(vertical = 10.dp, horizontal = inset), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().clickable(enabled = enabled) { onChange(!checked) }.padding(vertical = 10.dp, horizontal = inset), verticalAlignment = Alignment.CenterVertically) {
         if (icon != null) {
             Icon(icon, null, tint = p.muted, modifier = Modifier.size(20.dp))
             Spacer(Modifier.width(14.dp))
         }
         Column(Modifier.weight(1f)) {
-            Txt(title, size = 15)
-            if (sub != null) Txt(sub, size = 12, color = p.dim)
+            Txt(title, size = 15, color = if (enabled) p.text else p.dim)
+            // Switched off for now, the line says why.
+            if (sub != null) Txt(sub, size = 12, color = if (enabled) p.dim else p.muted)
         }
         Spacer(Modifier.width(10.dp))
-        PSwitch(checked, onChange)
+        PSwitch(checked, enabled, onChange)
     }
 }
 
 @Composable
-fun PSwitch(checked: Boolean, onChange: (Boolean) -> Unit) {
+fun PSwitch(checked: Boolean, enabled: Boolean = true, onChange: (Boolean) -> Unit) {
     val p = P.c
     Switch(
-        checked, onChange,
+        checked, onChange, enabled = enabled,
         colors = SwitchDefaults.colors(
+            disabledUncheckedThumbColor = p.dim, disabledUncheckedTrackColor = p.surface, disabledUncheckedBorderColor = p.border,
             checkedThumbColor = p.gold, checkedTrackColor = p.surface, checkedBorderColor = p.gold,
             uncheckedThumbColor = p.muted, uncheckedTrackColor = p.surface, uncheckedBorderColor = p.border,
         ),

@@ -1,5 +1,6 @@
 package app.plumen.ui.screens
 
+import app.plumen.ui.oneLine
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -108,7 +109,7 @@ private fun SectionList(sections: List<ChargeSections.Section>, running: Boolean
     val style = LocalTextStyle.current.merge(TextStyle(fontSize = 13.sp, letterSpacing = 0.sp))
     val density = LocalDensity.current
     fun widest(texts: List<String?>, weight: FontWeight) = with(density) {
-        (texts.filterNotNull().maxOfOrNull { measurer.measure(it, style.merge(TextStyle(fontWeight = weight)), softWrap = false, maxLines = 1).size.width } ?: 0).toDp()
+        (texts.filterNotNull().maxOfOrNull { measurer.oneLine(it, style.merge(TextStyle(fontWeight = weight))).size.width } ?: 0).toDp()
     }
     val time = widest(times, FontWeight.SemiBold) + 2.dp; val level = widest(levels, FontWeight.Normal) + 2.dp
     BoxWithConstraints(Modifier.fillMaxWidth()) {
